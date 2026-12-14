@@ -1,17 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { isCommitView } from '../../app/historyView';
 import { t } from '../../i18n';
-import { reviewEntries } from '../../model';
+import { projectIndex, reviewEntries, type Change, type ReviewEntry } from '../../model';
+import { readIncoming, type MergeIncoming } from '../../store/mergeIncoming';
 import { isMergeProposal } from '../review/mergeText';
-import type { ReviewView } from '../../store/review';
+import type { MergeFilter, ReviewView } from '../../store/review';
+import { selectItems } from '../../store/ui';
 import { useEditor } from '../EditorContext';
-import { IconButton } from '../controls';
+import { IconButton, Segmented } from '../controls';
 import { Icon } from '../icons';
 import { ChangeBadge } from '../review/ChangeBadge';
 import { ChangeInline } from '../review/ChangeInline';
 import { rowDomId } from '../review/levelRows';
 import { LARGE_PROPOSAL, useVirtualWindow } from '../review/ReviewLevels';
 import { useReviewNames, useReviewNavigate } from '../review/useReview';
+import { useProjectHistory } from './useMergeInProgress';
 import { scrollTopToShow } from '../review/virtualRows';
 import { ToolWindow } from '../ToolWindow';
 import {
@@ -27,6 +30,7 @@ import {
   visibleKey,
   type ChangeRow,
   type ChangesRow,
+  type IncomingSection,
   type MergeSide,
   type MergeStates,
 } from './changesRows';
@@ -78,6 +82,70 @@ function useGoTo(): (row: ChangeRow) => void {
     if (row.pageChange && row.pageId !== null) session.page.open(row.pageId);
     navigate({ level: 'change', id: row.changeId });
   };
+}
+
+/**
+ * What the merge brings in with no conflict (stage #5229, RV8, D9, D30), read when the filter is All: `HEAD`'s project
+ * against the merged one in view, minus the conflicts. Never written. `null` while it loads, on Only conflicts and
+ * without History (the filter is off then).
+ */
+function useIncoming(): IncomingSection | null {
+  const { review, store } = useEditor();
+  const history = useProjectHistory();
+  const filter = review.mergeFilter.value;
+  const proposal = review.derived.proposal.value;
+  const merged = store.committed.value;
+  const [read, setRead] = useState<MergeIncoming | null>(null);
+  const changes = proposal?.changes;
+  const wanted = filter === 'all' && history !== null && merged !== null;
+  useEffect(() => {
+    if (!wanted || !history || !merged || !changes) return;
+    let alive = true;
+    const done = (value: MergeIncoming | null) => alive && setRead(value);
+    readIncoming(history, merged, { changes }).then(done, () => done(null));
+    return () => {
+      alive = false;
+    };
+  }, [wanted, history, merged, changes]);
+  return wanted && read ? read : null;
+}
+
+/** Selects the item of an incoming marking row on the canvas (its page opens, the view centers); the review decides nothing. */
+function useGoToIncoming(): (row: ChangeRow) => void {
+  const { ui, session, store, canvas } = useEditor();
+  return (row) => {
+    const id = row.incoming?.markingId;
+    const merged = store.committed.peek();
+    if (!id || !merged) return;
+    const page = projectIndex(merged).pageOf.get(id);
+    if (page !== undefined) session.page.open(page);
+    const kind = row.incoming?.entity === 'arrow' ? 'arrow' : 'marking';
+    selectItems(ui, [{ kind, id }]);
+    canvas.current?.centerSelection();
+  };
+}
+
+/** Only conflicts | All (D9). All reads `HEAD`: without History it is off and its tooltip says why (D15). */
+function MergeFilterBar({ canAll }: { readonly canAll: boolean }) {
+  const { review } = useEditor();
+  return (
+    <div class="changes-filter" data-merge-filter>
+      <Segmented<MergeFilter>
+        label={t('history.changes.filter.label')}
+        value={review.mergeFilter.value}
+        onSelect={(id) => review.setMergeFilter(id)}
+        items={[
+          { id: 'conflicts', label: t('history.changes.filter.conflicts') },
+          {
+            id: 'all',
+            label: t('history.changes.filter.all'),
+            disabled: !canAll,
+            ...(canAll ? {} : { tooltip: t('history.changes.filter.noHistory') }),
+          },
+        ]}
+      />
+    </div>
+  );
 }
 
 function Header({
@@ -159,6 +227,7 @@ function GroupRow(props: RowProps & { readonly row: Exclude<ChangesRow, ChangeRo
       {...rowAttrs(props)}
       data-changes-page={row.kind === 'page' ? (row.pageId ?? 'other') : undefined}
       data-changes-conflicts={row.kind === 'conflicts' ? '' : undefined}
+      data-changes-incoming={row.kind === 'incoming' ? '' : undefined}
       onClick={() => onPick(row)}
     >
       <IconButton
@@ -198,14 +267,20 @@ function ChangeRowView(props: RowProps & { readonly row: ChangeRow }) {
   const label =
     row.entryKind === 'new' && history ? createdBadgeText(history.target) : undefined;
   const inline = useMemo(
-    () => (expanded ? (changes ?? []).filter((c) => row.changeIds.includes(c.id)) : []),
-    [expanded, changes, row.changeIds],
+    () =>
+      expanded
+        ? (row.incoming?.changes ?? changes ?? []).filter((c) =>
+            row.changeIds.includes(c.id),
+          )
+        : [],
+    [expanded, changes, row.changeIds, row.incoming],
   );
   return (
     <div
       {...rowAttrs(props)}
       class={`${rowAttrs(props).class}${expanded ? ' is-open' : ''}`}
-      data-change={row.changeId}
+      data-change={row.incoming ? undefined : row.changeId}
+      data-incoming-change={row.incoming ? row.changeId : undefined}
       data-entry-kind={row.entryKind}
       data-open={expanded ? 'true' : undefined}
       onClick={() => onPick(row)}
@@ -221,7 +296,7 @@ function ChangeRowView(props: RowProps & { readonly row: ChangeRow }) {
       </span>
       {expanded && (
         <div class="changes-row-inline" onClick={(e) => e.stopPropagation()}>
-          <ChangeInline changes={inline} />
+          <ChangeInline changes={inline} readOnly={row.incoming !== undefined} />
         </div>
       )}
     </div>
@@ -279,7 +354,11 @@ function useCollapsed(proposalId: string) {
 }
 
 /** The rows with nothing collapsed (to find a change's groups) and as drawn, with their positions. */
-function useChangeRows(fresh: Names, collapsed: ReadonlySet<string>) {
+function useChangeRows(
+  fresh: Names,
+  collapsed: ReadonlySet<string>,
+  incoming: IncomingSection | null,
+) {
   const { review } = useEditor();
   const d = review.derived;
   // `useReviewNames` builds a new object on every render: the rows follow its three parts.
@@ -300,15 +379,32 @@ function useChangeRows(fresh: Names, collapsed: ReadonlySet<string>) {
     [names.proposal, conflictIds, decisions],
   );
   const all = useMemo(
-    () => changesRows({ names, pages, proposed, types, collapsed: NO_KEYS, merge }),
-    [names, pages, proposed, types, merge],
+    () =>
+      changesRows({
+        names,
+        pages,
+        proposed,
+        types,
+        collapsed: NO_KEYS,
+        merge,
+        ...(incoming ? { incoming } : {}),
+      }),
+    [names, pages, proposed, types, merge, incoming],
   );
   const rows = useMemo(
     () =>
       collapsed.size === 0
         ? all
-        : changesRows({ names, pages, proposed, types, collapsed, merge }),
-    [all, names, pages, proposed, types, collapsed, merge],
+        : changesRows({
+            names,
+            pages,
+            proposed,
+            types,
+            collapsed,
+            merge,
+            ...(incoming ? { incoming } : {}),
+          }),
+    [all, names, pages, proposed, types, collapsed, merge, incoming],
   );
   const positions = useMemo(() => positionsOf(rows), [rows]);
   return { all, rows, positions };
@@ -353,12 +449,19 @@ function useCursor(
   return { cursor, setCursor };
 }
 
-function ChangesList({ names }: { readonly names: Names }) {
+function ChangesList({
+  names,
+  incoming,
+}: {
+  readonly names: Names;
+  readonly incoming: IncomingSection | null;
+}) {
   const goTo = useGoTo();
+  const goToIncoming = useGoToIncoming();
   const selectedChanges = useSelectedChanges();
   const scroller = useRef<HTMLDivElement>(null);
   const { collapsed, setKeys, toggle } = useCollapsed(names.proposal.id);
-  const { all, rows, positions } = useChangeRows(names, collapsed);
+  const { all, rows, positions } = useChangeRows(names, collapsed, incoming);
   const { cursor: picked, setCursor } = useCursor(all, collapsed, setKeys);
   // A cursor row hidden by a collapse stands on the closed group that hides it.
   const cursor = visibleKey(all, rows, picked);
@@ -386,8 +489,9 @@ function ChangesList({ names }: { readonly names: Names }) {
     setInline(next);
   };
   // A marking (or a page) row selects it; any other row opens Before / After in place (D2).
+  const goRow = (row: ChangeRow) => (row.incoming ? goToIncoming(row) : goTo(row));
   const activate = (row: ChangeRow) => {
-    goTo(row);
+    goRow(row);
     if (!row.isItem && !row.pageChange) toggleInline(row.key);
   };
   const pick = (row: ChangesRow) => {
@@ -409,7 +513,7 @@ function ChangesList({ names }: { readonly names: Names }) {
     if (row?.kind === 'change') {
       // The arrows only move and select; Enter and Space also open a row that is not a marking.
       if (e.key === 'Enter' || e.key === ' ') activate(row);
-      else goTo(row);
+      else goRow(row);
     }
   };
   const described = cursor !== null && cursorAt >= start && cursorAt < end;
@@ -442,37 +546,75 @@ function ChangesList({ names }: { readonly names: Names }) {
   );
 }
 
+/** The entries the header counts: the review's own and, on All, what comes in directly. */
+function useHeaderEntries(
+  names: Names | null,
+  incoming: IncomingSection | null,
+): readonly ReviewEntry[] {
+  return useMemo(
+    () => [
+      ...(names ? reviewEntries(names.proposal) : []),
+      ...(incoming
+        ? reviewEntries({ changes: incoming.changes as readonly Change[] })
+        : []),
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `names` follows `names.proposal`
+    [names?.proposal, incoming],
+  );
+}
+
+/** The empty list's words: a merge on Only conflicts with none says so and points to All. */
+function emptyText(merge: boolean, onlyConflicts: boolean): string {
+  return t(
+    merge && onlyConflicts ? 'history.changes.noConflicts' : 'history.changes.empty',
+  );
+}
+
+function ChangesContent({
+  names,
+  incoming,
+  merge,
+}: {
+  readonly names: Names;
+  readonly incoming: IncomingSection | null;
+  readonly merge: boolean;
+}) {
+  const { open, review } = useEditor();
+  const projectHistory = useProjectHistory();
+  const history = open.history;
+  // The header counts entries (D21), not changes: a marking and its annotations are one.
+  const entries = useHeaderEntries(names, incoming);
+  return (
+    <div class="changes-window">
+      {merge && <MergeFilterBar canAll={projectHistory !== null} />}
+      <Header
+        total={entries.length}
+        compared={history ? comparedText(history.target) : null}
+        kinds={kindsText(kindCounts(entries))}
+      />
+      {entries.length === 0 ? (
+        <p class="muted changes-empty">
+          {emptyText(merge, review.mergeFilter.value === 'conflicts')}
+        </p>
+      ) : (
+        <ChangesList names={names} incoming={incoming} />
+      )}
+    </div>
+  );
+}
+
 function ChangesBody() {
   const { open } = useEditor();
   const names = useReviewNames();
+  const incoming = useIncoming();
   const history = open.history;
   const merge = isMergeProposal(names?.proposal);
-  // The header counts entries (D21), not changes: a marking and its annotations are one.
-  const entries = useMemo(
-    () => (names ? reviewEntries(names.proposal) : []),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `names` follows `names.proposal`
-    [names?.proposal],
-  );
-  const total = entries.length;
   // A commit whose parent cannot be read is a plain snapshot: no diff, and the window says so.
   if (history?.proposalId === null) {
     return <p class="muted changes-empty">{t('history.changes.noParent')}</p>;
   }
   if (!names || (!history && !merge)) return null;
-  return (
-    <div class="changes-window">
-      <Header
-        total={total}
-        compared={history ? comparedText(history.target) : null}
-        kinds={kindsText(kindCounts(entries))}
-      />
-      {total === 0 ? (
-        <p class="muted changes-empty">{t('history.changes.empty')}</p>
-      ) : (
-        <ChangesList names={names} />
-      )}
-    </div>
-  );
+  return <ChangesContent names={names} incoming={incoming} merge={merge} />;
 }
 
 /**

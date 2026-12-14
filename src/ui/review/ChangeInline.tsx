@@ -12,10 +12,17 @@ import { useDecidable, useDecide, useReviewNames } from './useReview';
 // from the review's origin (Before/After, Ours/Theirs, Current/Restored). A review that decides keeps
 // the decision of each change here, where the popover of the removed "+" button had it.
 
-export function ChangeInline({ changes }: { readonly changes: readonly Change[] }) {
+export function ChangeInline({
+  changes,
+  readOnly = false,
+}: {
+  readonly changes: readonly Change[];
+  /** The rows of what a merge brings in directly (RV8): nothing to decide there. */
+  readonly readOnly?: boolean;
+}) {
   const names = useReviewNames();
   const { review } = useEditor();
-  const decidable = useDecidable();
+  const decidable = useDecidable() && !readOnly;
   const decide = useDecide();
   if (!names) return null;
   const open = names.proposal.status === 'open';

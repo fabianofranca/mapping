@@ -102,6 +102,7 @@ export interface FakeHistory extends GitHistory {
     prepareMerge: ReturnType<typeof vi.fn>;
     discardMerge: ReturnType<typeof vi.fn>;
     commitMerge: ReturnType<typeof vi.fn>;
+    readHeadProject: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -159,6 +160,7 @@ export function fakeHistory(
     commitMerge: vi.fn(() =>
       Promise.resolve({ status: 'committed', hash: HASHES[0], branch: 'main' }),
     ),
+    readHeadProject: vi.fn(() => Promise.resolve(null)),
   };
   return {
     connection,

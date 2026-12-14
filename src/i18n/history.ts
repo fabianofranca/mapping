@@ -102,6 +102,14 @@ export const historyEnUS = {
   'history.changes.empty': 'No changes in the project.',
   // The Changes window of a merge review (stage #5229, RV6, D15, D37)
   'history.changes.conflicts': 'Conflicts',
+  'history.changes.incoming': 'Coming in directly',
+  'history.changes.noConflicts':
+    'No conflicts in this merge. Choose All to see what comes in.',
+  'history.changes.filter.label': 'What to list',
+  'history.changes.filter.conflicts': 'Only conflicts',
+  'history.changes.filter.all': 'All',
+  'history.changes.filter.noHistory':
+    'Needs the History connected: what comes in is compared with the commit you are on (HEAD).',
   'history.changes.side.none': 'No side',
   'history.changes.side.ours': 'Ours',
   'history.changes.side.theirs': 'Theirs',
@@ -242,7 +250,8 @@ export const historyEnUS = {
   'history.merge.keptOne': '1 item stays as ours',
   'history.merge.next.conflicts': 'Next step: review the {count} conflicts',
   'history.merge.next.conflictsOne': 'Next step: review the conflict',
-  'history.merge.next.commit': 'No conflicts: the next step is the commit',
+  'history.merge.next.commit':
+    'No conflicts: review what comes in first, or merge right away',
   'history.merge.fastForward':
     'In the terminal this would be a fast-forward; the app creates a merge commit.',
   'history.merge.terminal.title': 'This merge has to be done in the terminal',
@@ -271,6 +280,8 @@ export const historyEnUS = {
   'history.merge.error': 'The merge could not be planned. Try again.',
   'history.merge.discard': 'You can discard the merge until you commit.',
   'history.merge.prepare': 'Prepare merge',
+  'history.merge.reviewFirst': 'Review first',
+  'history.merge.mergeDirect': 'Merge directly',
   'history.merge.preparing': 'Preparing the merge…',
   'history.merge.prepareFail.permission': 'Write permission was not granted.',
   'history.merge.prepareFail.error': 'Could not prepare the merge. Try again.',
@@ -568,6 +579,14 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.changes.new': 'Novo',
   'history.changes.empty': 'Nenhuma alteração no projeto.',
   'history.changes.conflicts': 'Conflitos',
+  'history.changes.incoming': 'Entram direto',
+  'history.changes.noConflicts':
+    'Nenhum conflito neste merge. Escolha Tudo para ver o que entra.',
+  'history.changes.filter.label': 'O que listar',
+  'history.changes.filter.conflicts': 'Só conflitos',
+  'history.changes.filter.all': 'Tudo',
+  'history.changes.filter.noHistory':
+    'Precisa do Histórico conectado: o que entra é comparado com o commit em que você está (HEAD).',
   'history.changes.side.none': 'Sem escolha',
   'history.changes.side.ours': 'Nosso',
   'history.changes.side.theirs': 'Deles',
@@ -708,7 +727,8 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.merge.keptOne': '1 item fica como está',
   'history.merge.next.conflicts': 'Próximo passo: revisar os {count} conflitos',
   'history.merge.next.conflictsOne': 'Próximo passo: revisar o conflito',
-  'history.merge.next.commit': 'Sem conflitos: o próximo passo é o commit',
+  'history.merge.next.commit':
+    'Sem conflitos: revise o que entra antes, ou mescle direto',
   'history.merge.fastForward':
     'No terminal isto seria um fast-forward; o app cria um commit de mesclagem.',
   'history.merge.terminal.title': 'Esta mesclagem precisa ser feita no terminal',
@@ -737,6 +757,8 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.merge.error': 'Não foi possível planejar a mesclagem. Tente de novo.',
   'history.merge.discard': 'Você pode descartar a mesclagem até fazer o commit.',
   'history.merge.prepare': 'Preparar mesclagem',
+  'history.merge.reviewFirst': 'Revisar antes',
+  'history.merge.mergeDirect': 'Mesclar direto',
   'history.merge.preparing': 'Preparando a mesclagem…',
   'history.merge.prepareFail.permission': 'A permissão de escrita não foi concedida.',
   'history.merge.prepareFail.error':

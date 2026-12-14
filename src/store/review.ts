@@ -83,6 +83,9 @@ export type DecisionControlKind = 'accept' | 'reject';
 /** Where the pair is: the annotation card (Details) or the footer of the marker popover. */
 export type DecisionSurface = 'card' | 'popover';
 
+/** What the Changes window of a merge review lists (stage #5229, RV8, D9): only the conflicts, or also what enters directly. */
+export type MergeFilter = 'conflicts' | 'all';
+
 export type OpenReviewResult =
   | {
       readonly ok: true;
@@ -150,6 +153,15 @@ export interface ReviewState {
 
   /** Opens the review (read-only project) and returns to where it stopped. */
   open(proposalId: string): OpenReviewResult;
+  /**
+   * Opens the review of a merge with no conflict (D31): `proposal` (an open merge proposal with no change) lives in
+   * memory only, is never written to `proposals/` and is dropped when the review closes. Nothing can be decided in it,
+   * and the Changes window opens on All.
+   */
+  openInMemory(proposal: Proposal): OpenReviewResult;
+  /** What the Changes window of a merge review lists (D9); back to the conflicts when the review closes. */
+  readonly mergeFilter: ReadonlySignal<MergeFilter>;
+  setMergeFilter(filter: MergeFilter): void;
   /**
    * Leaves the review, keeping where it stopped. The decisions stay in the proposal. Does nothing
    * and returns `false` while the open proposal applies (the read-only lock holds until the
@@ -400,9 +412,19 @@ export function createReviewState(session: ProjectSession): ReviewState {
   const writeMemory = (blob: ResumeBlob): void => {
     if (keeps) writeBlob(blob);
   };
-  // Nothing can be decided in a read-only session (a past version): the controls do not render.
-  const decidable = computed(() => !store.readOnly.value);
   const proposalId = signal<string | null>(null);
+  // The review of a merge with no conflict (D31): one proposal that lives here only, never in `proposals/`.
+  const inMemory = signal<Proposal | null>(null);
+  const inMemoryOpen = computed(
+    () => inMemory.value !== null && inMemory.value.id === proposalId.value,
+  );
+  const mergeFilter = signal<MergeFilter>('conflicts');
+  // Nothing can be decided in a read-only session (a past version) or in the in-memory review.
+  const decidable = computed(() => !store.readOnly.value && !inMemoryOpen.value);
+  const lookup = (id: string): Proposal | null => {
+    const mine = inMemory.peek();
+    return mine !== null && mine.id === id ? mine : proposals.get(id);
+  };
   const selected = signal<ReviewTarget | null>(null);
   const view = signal<ReviewView>(START_VIEW);
   const filters = signal<ReviewFilters>(NO_FILTERS);
@@ -442,7 +464,10 @@ export function createReviewState(session: ProjectSession): ReviewState {
   // (the proposal and the project in view before the layout): the late holder breaks that circle.
   const proposedComponents = signal<ProposedComponents | null>(null);
   const derived = createReviewDerived(store, {
-    proposals: proposals.list,
+    proposals: computed(() => {
+      const mine = inMemory.value;
+      return mine === null ? proposals.list.value : [...proposals.list.value, mine];
+    }),
     proposalId,
     view,
     filters,
@@ -552,7 +577,8 @@ export function createReviewState(session: ProjectSession): ReviewState {
    */
   const remember = (known?: readonly string[]) => {
     const id = proposalId.peek();
-    if (id === null) return;
+    // The in-memory review leaves nothing behind: no resume entry and no "seen".
+    if (id === null || inMemory.peek()?.id === id) return;
     const blob = currentBlob();
     const key = keyOf(scope, id);
     const entry: ReviewResume = {
@@ -598,7 +624,7 @@ export function createReviewState(session: ProjectSession): ReviewState {
     // during the review (external reload) and was left undecided comes back as new on the next
     // opening (P6). A proposal deleted from outside does not gain an entry (P11).
     const p = derived.proposal.peek();
-    if (p) {
+    if (p && inMemory.peek()?.id !== p.id) {
       const known = new Set([...knownAtOpen.peek(), ...conflictsAtOpen]);
       for (const id of derived.conflictIds.peek()) {
         if (p.decisions[id] !== undefined) known.add(id);
@@ -619,6 +645,8 @@ export function createReviewState(session: ProjectSession): ReviewState {
       controlFocus = null;
       view.value = START_VIEW;
       filters.value = NO_FILTERS;
+      mergeFilter.value = 'conflicts';
+      inMemory.value = null;
       store.setReviewing(null);
     });
   }
@@ -653,7 +681,7 @@ export function createReviewState(session: ProjectSession): ReviewState {
     return id === null ? Promise.resolve(null) : run(id);
   };
 
-  return {
+  const state: ReviewState = {
     proposalId,
     selected,
     decidable,
@@ -675,8 +703,26 @@ export function createReviewState(session: ProjectSession): ReviewState {
     derived,
     components,
 
+    mergeFilter,
+    setMergeFilter(filter) {
+      mergeFilter.value = filter;
+    },
+
+    openInMemory(proposal) {
+      // Another review is left first (never while its apply runs); then this one is the only in-memory proposal.
+      if (proposalId.peek() !== null && derived.applying.peek()) {
+        return { ok: false, error: 'applying' };
+      }
+      if (proposalId.peek() !== null) closeReview();
+      inMemory.value = proposal;
+      const opened = state.open(proposal.id);
+      if (opened.ok) mergeFilter.value = 'all';
+      else inMemory.value = null;
+      return opened;
+    },
+
     open(id) {
-      const p = proposals.get(id);
+      const p = lookup(id);
       if (!p) return { ok: false, error: 'unknown-proposal' };
       if (p.status === 'withdrawn') return { ok: false, error: 'withdrawn' };
       if (!store.committed.peek()) return { ok: false, error: 'no-project' };
@@ -947,4 +993,5 @@ export function createReviewState(session: ProjectSession): ReviewState {
       components.dispose();
     },
   };
+  return state;
 }

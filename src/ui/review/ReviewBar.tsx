@@ -1,8 +1,10 @@
 import type { ComponentChildren } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { ariaKeys } from '../../app/shortcuts';
 import { t } from '../../i18n';
 import { effectiveFilters, hasActiveFilters, type ReviewTarget } from '../../model';
+import type { GitHistory } from '../../store/gitHistory';
+import { INCOMING_REVIEW_ID } from '../../store/mergeIncoming';
 import { BREAKPOINTS } from '../../theme/breakpoints';
 import { Button } from '../controls';
 import { useEditor } from '../EditorContext';
@@ -181,6 +183,44 @@ export function useApplyState() {
   };
 }
 
+/**
+ * The in-memory review of a merge with no conflict (stage #5229, RV8, D31): it closes by itself once the merge it
+ * showed is over (committed here, discarded or ended in the terminal), having seen it in progress first.
+ */
+function useCloseWhenMergeEnds(
+  history: GitHistory | null,
+  active: boolean,
+  close: () => void,
+) {
+  const inProgress = history !== null && history.mergeInProgress.value !== null;
+  const seen = useRef(false);
+  useEffect(() => {
+    if (!active) return;
+    if (inProgress) seen.current = true;
+    else if (seen.current) close();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the end of the merge closes it
+  }, [active, inProgress]);
+}
+
+/** What the bar of the in-memory merge review offers: Discard merge and Conclude merge… (the commit dialog). */
+function IncomingActions({
+  history,
+  onConclude,
+}: {
+  readonly history: GitHistory;
+  readonly onConclude: () => void;
+}) {
+  return (
+    <>
+      <MergeDiscard history={history} />
+      <Button variant="primary" data-merge-conclude onClick={onConclude}>
+        <Icon name="check" />
+        {t('review.applyCommit')}
+      </Button>
+    </>
+  );
+}
+
 export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
   const { review, session } = useEditor();
   const compact = useMediaQuery(`(max-width: ${BREAKPOINTS.compact}px)`);
@@ -197,6 +237,8 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
   const history = useProjectHistory();
   // The commit dialog lives here: the button goes once the proposal is applied.
   const [committing, setCommitting] = useState(false);
+  const incoming = p?.id === INCOMING_REVIEW_ID;
+  useCloseWhenMergeEnds(history, incoming, onExit);
   if (!p) return null;
   // The merge proposal of the merge the app has in progress: Apply and commit… takes the button's place.
   const mergeApply =
@@ -329,6 +371,9 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
           </div>
         )}
         <div class="review-bar-actions">
+          {incoming && history !== null && (
+            <IncomingActions history={history} onConclude={() => setCommitting(true)} />
+          )}
           {decidable && (
             <>
               {applyState.blocked && (

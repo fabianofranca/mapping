@@ -59,7 +59,8 @@ import { describe, expect, it } from 'vitest';
 // BR6 of #5063 raised it by 2,000 (352,000 -> 354,000): R123 (18 steps, about 35,000 characters, from the epic) took block 7 to 354,031 and block 5, the smallest, to 353,540; it sits in block 5.
 // CL1 of #5222 raised it by 2,000 (352,000 -> 354,000): the corrected steps of R126 (real command lines and longer expected results, from the epic) took block 5 from about 351,550 to 353,334.
 // SM of #5100 (merge of main into the epic, at the closing): R123 (from main) took block 5 to about 353,500, so R126 (from the epic) went to block 2, the roomiest (359,698 with it); with R126 block 5 had measured 379,860, block 3 363,180 and block 4 363,305. The ceiling went up by 6,000 (354,000 -> 360,000).
-const MAX_BLOCK_GUIDE_CHARS = 360_000;
+// RV8 of #5229 raised it by 1,000 (360,000 -> 361,000): the corrected step R107.11 (the no-conflict merge now offers Review first and Merge directly) took block 2, where R107 sits, from 359,9xx to about 360,7xx.
+const MAX_BLOCK_GUIDE_CHARS = 361_000;
 
 /**
  * Stage #1533 (TE1, decisions 3 and 5): the limit above measures what the tester reads, the block's guide without the

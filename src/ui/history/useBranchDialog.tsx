@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { openMergeReview } from '../../app/historyView';
+import { INCOMING_REVIEW_ID } from '../../store/mergeIncoming';
 import { openProject } from '../../app/controller';
 import type { GitHistory } from '../../store/gitHistory';
 import type { MergeCandidate } from '../../store/gitMerge';
@@ -29,7 +30,11 @@ export function BranchDialogs({
 }: {
   readonly history: GitHistory;
   readonly dialog: BranchDialogState;
-  readonly prepared: (noConflict: boolean, proposalId: string | null) => void;
+  readonly prepared: (
+    noConflict: boolean,
+    proposalId: string | null,
+    review: boolean,
+  ) => void;
   readonly close: () => void;
 }) {
   return (
@@ -50,14 +55,22 @@ export function BranchDialogs({
   );
 }
 
-/** The open dialog; a merge with no conflict goes straight to the commit, one with conflicts to its review. */
+/** The open dialog; a merge with no conflict goes to the commit (Merge directly) or to the review of what comes in (Review first), one with conflicts to its review. */
 export function useBranchDialog() {
   const [dialog, setDialog] = useState<BranchDialogState>({ kind: null });
   const open = (kind: BranchDialogKind, extra: Omit<BranchDialogState, 'kind'> = {}) =>
     setDialog({ kind, ...extra });
   const close = () => setDialog({ kind: null });
-  const prepared = (noConflict: boolean, proposalId: string | null): void => {
-    if (noConflict) setDialog({ kind: 'commit' });
+  const prepared = (
+    noConflict: boolean,
+    proposalId: string | null,
+    review: boolean,
+  ): void => {
+    if (noConflict && review) {
+      // Review first (RV8, D31): the in-memory review of what comes in; its bar has Conclude merge… and Discard merge.
+      close();
+      openMergeReview(openProject.value, INCOMING_REVIEW_ID);
+    } else if (noConflict) setDialog({ kind: 'commit' });
     else {
       close();
       if (proposalId !== null) openMergeReview(openProject.value, proposalId);
