@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import { ariaKeys } from '../../app/shortcuts';
 import { t } from '../../i18n';
 import { effectiveFilters, hasActiveFilters, type ReviewTarget } from '../../model';

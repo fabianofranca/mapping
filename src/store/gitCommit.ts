@@ -225,11 +225,21 @@ function mergeRefusal(
   if (proposal?.status === 'open') return unsupported('merge-proposal-open');
   // The conflict is the session's to resolve through the proposal; with none, Prepare did not finish,
   // unless Conclude merge… removed it and left its resolved line (D32).
-  const concluded = parseMergeResolved(merge.message ?? '') !== null;
-  return unmerged.length > 0 && proposal === null && !concluded
+  return conflictLeft(unmerged.length, proposal, merge)
     ? unsupported('unmerged', mapping)
     : null;
 }
+
+/** An unmerged `mapping.json` that no proposal (and no Conclude merge… line) resolves: Prepare did not finish. */
+const conflictLeft = (
+  unmerged: number,
+  proposal: Proposal | null,
+  merge: MergeInProgress,
+): boolean => unmerged > 0 && proposal === null && !isConcluded(merge);
+
+/** Conclude merge… already ran: `MERGE_MSG` has the resolved line (D32). */
+const isConcluded = (merge: MergeInProgress): boolean =>
+  parseMergeResolved(merge.message ?? '') !== null;
 
 /**
  * The index of an own merge with the project's `mapping.json` conflict stages turned into stage 0
@@ -478,6 +488,20 @@ export async function commitSafely(
   }
 }
 
+/** Writes the resolved line for `proposal`'s decisions; the refusal, or `null` when it is written. */
+async function writeResolvedLine(
+  env: CommitEnv,
+  proposal: Proposal | null,
+): Promise<GitWriteRefusal | null> {
+  const resolved = resolvedOf(proposal) ?? { total: 0, theirs: 0, ours: 0, edited: 0 };
+  const written = await writeMergeResolved({
+    root: env.root,
+    resolved,
+    ...(env.inflate === undefined ? {} : { inflate: env.inflate }),
+  });
+  return written.ok ? null : written.refusal;
+}
+
 export type ConcludeMergeOutcome =
   | { readonly status: 'concluded' }
   | { readonly status: 'refused'; readonly refusal: GitWriteRefusal }
@@ -501,13 +525,8 @@ export async function concludeMerge(
     return { status: 'refused', refusal: unsupported('merge-proposal-open') };
   }
   if (writeLine) {
-    const resolved = resolvedOf(proposal) ?? { total: 0, theirs: 0, ours: 0, edited: 0 };
-    const written = await writeMergeResolved({
-      root: env.root,
-      resolved,
-      ...(env.inflate === undefined ? {} : { inflate: env.inflate }),
-    });
-    if (!written.ok) return { status: 'refused', refusal: written.refusal };
+    const refusal = await writeResolvedLine(env, proposal);
+    if (refusal !== null) return { status: 'refused', refusal };
   }
   // Already gone (a retry): nothing left to remove.
   if (proposal === null) return { status: 'concluded' };
