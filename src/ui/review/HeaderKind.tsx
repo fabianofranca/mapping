@@ -1,10 +1,11 @@
 import { t } from '../../i18n';
+import { entryCount } from '../../model/reviewEntries';
 import type { HistoryTarget } from '../../store/historySession';
 import { useEditor } from '../EditorContext';
 import { isCommitTarget } from '../history/changesRows';
 import { useProjectHistory } from '../history/useMergeInProgress';
 import type { HeaderVariant } from './ReviewHeader';
-import type { ReviewOrigin } from './reviewOrigin';
+import { reviewOrigin, type ReviewOrigin } from './reviewOrigin';
 import { useReviewOrigin } from './useReview';
 
 // The title of the review header (stage #5229, RV1, D1, D18 and D19): what the review is called by where
@@ -53,7 +54,10 @@ function mergeLabel(merge: { branchLabel: string; subject: string; mergeHead: st
 }
 
 /** The merge's two names (D19): theirs from `MERGE_MSG` (else `MERGE_HEAD`), ours from the current branch (else `HEAD`). */
-function useMergeNames(): { readonly theirs: string; readonly ours: string } | null {
+export function useMergeNames(): {
+  readonly theirs: string;
+  readonly ours: string;
+} | null {
   const history = useProjectHistory();
   const merge = history?.mergeInProgress.value ?? null;
   const branch = history?.branch.value ?? null;
@@ -79,9 +83,12 @@ function OriginKind({
   readonly count: number;
 }) {
   const { review, open } = useEditor();
-  const id = review.derived.proposal.value?.id ?? '';
+  const proposal = review.derived.proposal.value;
+  const id = proposal?.id ?? '';
   if (origin === 'history') {
-    return <>{historyText(id, count, open.history?.target ?? null)}</>;
+    // The header counts entries like the Changes window (D21): an item and its annotations are one.
+    const entries = proposal === null ? count : entryCount(proposal);
+    return <>{historyText(id, entries, open.history?.target ?? null)}</>;
   }
   if (origin === 'restore') {
     return (
@@ -105,4 +112,17 @@ export function HeaderKind({
     return <>{t(`review.header.kind.${variant}`)}</>;
   }
   return <OriginKind origin={origin} count={count} />;
+}
+
+/**
+ * The title of a review where the app shows it by name (the bar and the Details identity): a merge reads
+ * "Merge of <theirs> → <ours>" while the merge is known (D19), every other review its stored title.
+ */
+export function useReviewTitle(
+  p: { readonly id: string; readonly title: string; readonly merge?: unknown } | null,
+): string {
+  const names = useMergeNames();
+  if (p === null) return '';
+  if (reviewOrigin(p) !== 'merge' || names === null) return p.title;
+  return t('review.header.origin.merge', names);
 }

@@ -7,6 +7,8 @@ import {
   type ProposalNote,
   type ProposalPerson,
 } from '../../../src/model';
+import { act } from '@testing-library/preact';
+import { clearIdentity, setIdentity } from '../../../src/store/identity';
 import { locale } from '../../../src/store/settings';
 import { AT, decided } from '../../model/proposalFixtures';
 import { richScenario } from '../../store/proposalHarness';
@@ -158,5 +160,49 @@ describe('the face of a by', () => {
     const faces = screen.getByRole('img', { name: /^Reviewed by/ });
     expect(within(faces).getByText('AC')).toBeTruthy();
     expect(within(faces).getByText('MA')).toBeTruthy();
+  });
+});
+
+describe('the faces in the live session (stage #5229, CL1: 3.5)', () => {
+  it('the Proposals row shows the faces right after a decision, with no reload', async () => {
+    clearIdentity();
+    const { proposal } = richScenario();
+    const h = await openReviewHarness({ proposals: [proposal] });
+    renderInEditor(h, <ProposalsWindow onHelp={() => {}} />);
+    expect(document.querySelector('.decider-faces')).toBeNull();
+    setIdentity(ANA.name, ANA.email);
+    await act(async () => {
+      await h.session.proposalActions.decide('P1', WHOLE, 'accepted');
+    });
+    const row = document.querySelector('.proposal-row') as HTMLElement;
+    await waitFor(() =>
+      expect(
+        within(row).getByRole('img', { name: 'Reviewed by Ana Costa' }),
+      ).toBeTruthy(),
+    );
+    clearIdentity();
+  });
+});
+
+describe('the opened field panel (stage #5229, CL1: 3.3)', () => {
+  it('names who decided the change, with the face', async () => {
+    await openItem(acceptedBy());
+    const panel = rv3OpenField(0);
+    expect(panel.textContent).toContain('Accepted by');
+    expect(panel.textContent).toContain('Marina Alves');
+    expect(panel.querySelector('.person-tag .avatar')).not.toBeNull();
+  });
+
+  it('an applied change reads "Accepted on <date> by <name> · applied on <date> by <name>"', async () => {
+    await openItem(acceptedBy({ applied: true }));
+    const panel = rv3OpenField(0);
+    expect(panel.textContent).toMatch(/Accepted on .* by Marina Alves/);
+    expect(panel.textContent).toMatch(/applied on .* by Marina Alves/);
+  });
+
+  it('with no by it keeps the panel as before', async () => {
+    await openItem(acceptedBy({ withBy: false }));
+    const panel = rv3OpenField(0);
+    expect(panel.textContent).not.toContain('Accepted by');
   });
 });

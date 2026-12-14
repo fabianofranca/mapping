@@ -7,6 +7,7 @@ import {
   moveRootsToPage,
   renameMarking,
   renamePage,
+  setMarkingRect,
   type Project,
 } from '../../src/model';
 import { changesByPage } from '../../src/store/changePages';
@@ -377,5 +378,22 @@ describe('changesRows of a merge', () => {
     const { rows } = rowsFor(base, renameMarking(base, 'M1', 'One'));
     expect(rows.some((r) => r.kind === 'conflicts')).toBe(false);
     expect(rows.some((r) => 'side' in r)).toBe(false);
+  });
+});
+
+// Stage #5229, CL1 (4.4): a renamed item's row names it by the new name.
+describe('changesRows › a renamed item', () => {
+  it('a row of several changes of one item leads with the new name', () => {
+    const base = pagesProject();
+    let after = renameMarking(base, 'M1', 'Renamed one');
+    const rect = base.markings.find((m) => m.id === 'M1')!.rect;
+    after = setMarkingRect(after, 'M1', {
+      ...rect,
+      x: rect.x + 3,
+      width: rect.width + 5,
+    });
+    const { rows } = rowsFor(base, after);
+    const change = rows.find((r) => r.kind === 'change');
+    expect(change?.kind === 'change' && change.text).toMatch(/^Renamed one/);
   });
 });

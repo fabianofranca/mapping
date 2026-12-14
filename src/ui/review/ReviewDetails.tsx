@@ -24,6 +24,7 @@ import { ReviewDesign } from './ReviewDesign';
 import { ImagesSection, OtherChangesSection } from './OtherChanges';
 import { isMergeProposal } from './mergeText';
 import { IdentityFlags, ReviewHeader } from './ReviewHeader';
+import { useReviewTitle } from './HeaderKind';
 import { useReviewNames } from './useReview';
 
 // Details in the review without a normal panel (HANDOFF-REVIEW-DETAILS 5.6, phase 9.6): the
@@ -109,6 +110,7 @@ export function ReviewLevelPanel({ target }: { readonly target: ReviewTarget }) 
   const d = review.derived;
   const tree = d.tree.value;
   const p = d.proposal.value;
+  const title = useReviewTitle(p);
   const change =
     target.level === 'change' && target.id !== null && p
       ? (proposalIndex(p).changes.get(target.id) ?? null)
@@ -135,7 +137,7 @@ export function ReviewLevelPanel({ target }: { readonly target: ReviewTarget }) 
     identity = (
       <DetailsIdentity
         icon="proposal"
-        name={p.title}
+        name={title}
         sub={joinParts([p.origin, p.author, formatFullDate(p.createdAt, locale.value)])}
         id={p.id}
         flags={<IdentityFlags target={header} />}

@@ -22,6 +22,7 @@ import { MergeApplyButton, MergeDiscard } from './MergeApplyButton';
 import { useMediaQuery } from '../useMediaQuery';
 import { REVIEW_KEYS } from './DecisionControl';
 import { DecisionMark } from './DecisionMark';
+import { useReviewTitle } from './HeaderKind';
 import { Flag } from './Flag';
 import { reviewOrigin } from './reviewOrigin';
 import { ProgressBar } from './ReviewLevels';
@@ -274,6 +275,7 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
   const narrow = useMediaQuery(`(max-width: ${BREAKPOINTS.design - 1}px)`);
   const d = review.derived;
   const p = d.proposal.value;
+  const title = useReviewTitle(p);
   const decideVisible = useDecideVisible();
   const decidable = useDecidable();
   const apply = useApplyAccepted();
@@ -359,8 +361,8 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
             <Icon name="proposal" />
             {t('review.mode')}
           </span>
-          <span class="review-bar-title" title={p.title}>
-            {p.title}
+          <span class="review-bar-title" title={title}>
+            {title}
           </span>
           {p.status === 'superseded' && (
             <Flag tone="warn">{t('proposals.status.superseded')}</Flag>

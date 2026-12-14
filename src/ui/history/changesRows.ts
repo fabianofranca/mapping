@@ -233,7 +233,7 @@ function entryText(input: ChangesRowsInput, c: Change, entry: ReviewEntry): stri
   }
   const head =
     entry.markingId !== null && (entry.entity === 'marking' || entry.entity === 'arrow')
-      ? markingName(names, entry.markingId)
+      ? markingName(names, entry.markingId, 'after')
       : changeTitle(names, c);
   return joinParts([head, changesCountText(entry.changeIds.length)]);
 }

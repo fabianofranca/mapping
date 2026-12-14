@@ -1,3 +1,5 @@
+import { locale } from '../../store/settings';
+import { formatFullDate } from './format';
 import { computed, signal, type Signal } from '@preact/signals';
 import { createContext } from 'preact';
 import {
@@ -17,7 +19,13 @@ import { ChangeBadge } from './ChangeBadge';
 import { ChangeBelow } from './ChangeBelow';
 import { EditedBadge, MergeEdit, editShape, type EditShape } from './MergeEdit';
 import { MergeSide } from './MergeSide';
-import { markFieldLabel, markSides, PopoverDecision } from './ChangePopover';
+import {
+  ClosedLine,
+  markFieldLabel,
+  markSides,
+  PopoverDecision,
+  PopoverState,
+} from './ChangePopover';
 import { partsText, type ReviewNames } from './changeText';
 import { NoteField, useHasNote, useNotesAllowed } from './NoteField';
 import { RectSketch, changeSketch } from './RectSketch';
@@ -137,6 +145,32 @@ function useDecisionAnnouncement(changeId: string, fieldName: string): string {
   return announce;
 }
 
+/** Who decided the field and, once applied, what closed it. */
+function DecidedLines({
+  decided,
+  applied,
+  names,
+}: {
+  readonly decided: ReviewNames['proposal']['decisions'][string] | undefined;
+  readonly applied: ReviewNames['proposal']['applied'][string] | undefined;
+  readonly names: ReviewNames;
+}) {
+  return (
+    <>
+      {decided?.by !== undefined && (
+        <PopoverState state={decided.state} by={decided.by} merge={names.proposal} />
+      )}
+      {decided && applied && (
+        <ClosedLine
+          decision={decided}
+          applied={applied}
+          when={(iso) => formatFullDate(iso, locale.value)}
+        />
+      )}
+    </>
+  );
+}
+
 /** The agent's part of the panel: what it revised, the decision, the note. */
 function AgentDecision({
   change,
@@ -158,7 +192,9 @@ function AgentDecision({
   const note = useNoteShown(change.id);
   const announce = useDecisionAnnouncement(change.id, markFieldLabel(names, subject));
   const situation = review.derived.situation.value.get(change.id);
-  const decision = names.proposal.decisions[change.id]?.state ?? null;
+  const decided = names.proposal.decisions[change.id];
+  const appliedEntry = names.proposal.applied[change.id];
+  const decision = decided?.state ?? null;
   const applied = situation?.applied === true;
   const open = names.proposal.status === 'open';
   const reason = closedReason(names.proposal.status, decision, applied);
@@ -170,6 +206,7 @@ function AgentDecision({
           {reason}
         </p>
       )}
+      <DecidedLines decided={decided} applied={appliedEntry} names={names} />
       <PopoverDecision
         subject={subject}
         names={names}
