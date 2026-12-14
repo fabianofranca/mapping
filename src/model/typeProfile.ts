@@ -79,6 +79,8 @@ function declaredEmphasis(type: SpecAnnotationType): TypeProfileEmphasis | undef
 interface EnumField {
   readonly key: string;
   readonly options: readonly string[];
+  /** Whether the key reads as an emphasis field (`variant`, `style`, `kind`…). */
+  readonly keyed: boolean;
 }
 
 /** The top-level enum fields: the ones whose key reads as an emphasis field first, then the others. */
@@ -87,8 +89,12 @@ function enumFields(fields: readonly SpecField[]): EnumField[] {
   const others: EnumField[] = [];
   for (const field of fields) {
     if (field.type !== 'enum') continue;
-    const entry = { key: field.key, options: field.options ?? [] };
-    (isEmphasisField(field.key) ? keyed : others).push(entry);
+    const entry = {
+      key: field.key,
+      options: field.options ?? [],
+      keyed: isEmphasisField(field.key),
+    };
+    (entry.keyed ? keyed : others).push(entry);
   }
   return [...keyed, ...others];
 }
@@ -97,6 +103,9 @@ function enumFields(fields: readonly SpecField[]): EnumField[] {
 function byField(field: EnumField): TypeProfileByField | undefined {
   const { options } = field;
   const levels = options.map((option) => emphasisOf(option));
+  // Decision 29 of #5128: a field the key does not name as emphasis counts only when every option reads as a level
+  // (icon-name and color-role enums never do).
+  if (!field.keyed && levels.some((level) => level === undefined)) return undefined;
   if (!levels.includes('high')) return undefined;
   if (!levels.some((level) => level === 'medium' || level === 'low')) return undefined;
   const at = (wanted: SpecUsageLevel) =>
