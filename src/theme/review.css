@@ -2319,3 +2319,34 @@ del.identity-name {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* A changed field of the Details in review (stage #5229, RV3, D5): warning background and a left
+   bar on the value cell; a click shows the previous value below it. */
+.props-value:has(> .field-change) {
+  background: var(--color-warning-bg);
+  border-left: var(--space-1) solid var(--color-warning);
+  padding-left: var(--space-2);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.field-change-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  cursor: auto;
+}
+
+.field-change-label {
+  color: var(--color-text-muted);
+}
+
+.field-change-before del {
+  color: var(--color-text-muted);
+}
+
+.field-change-flag[aria-current='true'] {
+  outline: 2px solid var(--color-focus);
+}

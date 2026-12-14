@@ -333,7 +333,7 @@ function ClosedLine({
 }
 
 /** Footer actions: the field's decision. In conflict, the labels state the effect. */
-function PopoverDecision({
+export function PopoverDecision({
   subject,
   names,
   situation,

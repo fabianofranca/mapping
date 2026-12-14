@@ -1,5 +1,5 @@
 import type { Signal } from '@preact/signals';
-import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { t } from '../../i18n';
 import { projectIndex, proposalIndex } from '../../model';
 import {
@@ -18,15 +18,16 @@ import { MarkingPanel } from '../MarkingPanel';
 import { Notice } from '../Notice';
 import { SelectionPanel } from '../SelectionPanel';
 import { OpenMarkContext } from './ChangeMark';
+import { OpenFieldsContext, toggleFieldAt } from './FieldChange';
 import { reviewKey } from './mergeText';
 import { ReviewDetails } from './ReviewDetails';
 import { sectionsFor, sectionsForChange } from './reviewExtension';
 import { useReviewItemExtension, useShownReviewItem, type ShownItem } from './reviewItem';
 import { ReplacementCard } from './ReplacementCard';
 import { decideEachOf, setDecideEach } from './replacementUi';
+import { ReviewPreview } from './ReviewPreview';
 import { ReviewSummary } from './ReviewSummary';
 import { useReviewOrigin } from './useReview';
-import { formFieldCount } from './whatChangesRows';
 
 // Details in review (phases 9.5 and 9.6, HANDOFF-REVIEW-DETAILS 5.1): an image and an item show
 // the normal panel (`MarkingPanel`/`SelectionPanel` with the annotations), read-only, over
@@ -160,13 +161,11 @@ function ReviewItemPanel({
   const current = store.committed.value;
   const { kind, id, project } = item;
   const index = d.fieldIndex.value;
-  // The full form stays closed every time an item is reached (the panel is keyed by the item).
-  const [formOpen, setFormOpen] = useState(false);
   // A marking in a replacement pair shows the Replacement card in place of its summary, until the
   // person chooses to decide each side (stage #3206, RV7).
   const pair = kind === 'marking' ? d.replacements.value.of.get(id) : undefined;
   const eachSide = pair !== undefined && decideEachOf(review).value.has(pair.removed);
-  const { ext, reveal, hasNode, openMark } = useReviewItemExtension(item);
+  const { ext, reveal, hasNode, openMark, openFields } = useReviewItemExtension(item);
 
   // When showing the item, the sections with changes open (the others stay as the person left them).
   const proposalId = review.proposalId.value;
@@ -218,79 +217,70 @@ function ReviewItemPanel({
 
   const image = resolved?.kind === 'image' ? resolved.image : null;
   const itemId = item.id;
-  const fieldCount = formFieldCount(project, kind, itemId, item.arrow);
   const sameFile =
     image !== null && projectIndex(current).containers.get(image.id)?.file === image.file;
 
   return (
-    <div class="review-details review-details-panel">
+    // A click on a changed field shows its previous value (D5); the keyboard has the toggle of the flag.
+    <div
+      class="review-details review-details-panel"
+      onClick={(e) => toggleFieldAt(openFields, e.target)}
+    >
       <DetailsExtensionContext.Provider value={ext}>
         <OpenMarkContext.Provider value={openMark}>
-          {away}
-          {hasNode && pair && !eachSide && <ReplacementCard pair={pair} />}
-          {hasNode && pair && eachSide && (
-            <Button
-              size="sm"
-              class="review-replacement-back"
-              onClick={() => setDecideEach(review, pair.removed, false)}
-            >
-              <Icon name="chevronLeft" />
-              {t('review.replacement.back')}
-            </Button>
-          )}
-          {hasNode && (!pair || eachSide) && (
-            <ReviewSummary kind={kind} id={itemId} formOpen={formOpen} />
-          )}
-          {hasNode && (
-            <Button
-              size="sm"
-              class="review-show-fields"
-              aria-expanded={formOpen}
-              onClick={() => setFormOpen(!formOpen)}
-            >
-              <Icon name={formOpen ? 'chevronDown' : 'chevronRight'} />
-              {formOpen
-                ? t('review.hideAllFields')
-                : t('review.showAllFields', { count: fieldCount })}
-            </Button>
-          )}
-          {(formOpen || !hasNode) && (
-            <div class="review-panel">
-              {resolved?.kind === 'arrow' ? (
-                <ArrowPanel
-                  project={project}
-                  arrow={resolved.arrow}
-                  readOnly
-                  onDelete={noop}
-                  onGoToAnnotation={onGoToAnnotation}
-                />
-              ) : resolved?.kind === 'marking' ? (
-                <MarkingPanel
-                  project={project}
-                  marking={resolved.marking}
-                  image={resolved.image}
-                  readOnly
-                  onDelete={noop}
-                  onGoToAnnotation={onGoToAnnotation}
-                />
-              ) : (
-                <SelectionPanel
-                  image={image}
-                  project={project}
-                  display={
-                    image?.file && sameFile
-                      ? display.images.value.get(image.file)
-                      : undefined
-                  }
-                  readOnly
-                  busy={false}
-                  onReplace={noop}
-                  onDelete={noop}
-                />
-              )}
-            </div>
-          )}
-          <FollowTarget item={item} reveal={reveal} />
+          <OpenFieldsContext.Provider value={openFields}>
+            {away}
+            {hasNode && pair && !eachSide && <ReplacementCard pair={pair} />}
+            {hasNode && pair && eachSide && (
+              <Button
+                size="sm"
+                class="review-replacement-back"
+                onClick={() => setDecideEach(review, pair.removed, false)}
+              >
+                <Icon name="chevronLeft" />
+                {t('review.replacement.back')}
+              </Button>
+            )}
+            {hasNode && (!pair || eachSide) && <ReviewSummary kind={kind} id={itemId} />}
+            {
+              <div class="review-panel">
+                {resolved?.kind === 'arrow' ? (
+                  <ArrowPanel
+                    project={project}
+                    arrow={resolved.arrow}
+                    readOnly
+                    onDelete={noop}
+                    onGoToAnnotation={onGoToAnnotation}
+                  />
+                ) : resolved?.kind === 'marking' ? (
+                  <MarkingPanel
+                    project={project}
+                    marking={resolved.marking}
+                    image={resolved.image}
+                    readOnly
+                    onDelete={noop}
+                    onGoToAnnotation={onGoToAnnotation}
+                  />
+                ) : (
+                  <SelectionPanel
+                    image={image}
+                    project={project}
+                    display={
+                      image?.file && sameFile
+                        ? display.images.value.get(image.file)
+                        : undefined
+                    }
+                    readOnly
+                    busy={false}
+                    onReplace={noop}
+                    onDelete={noop}
+                  />
+                )}
+              </div>
+            }
+            {hasNode && <ReviewPreview kind={kind} id={itemId} />}
+            <FollowTarget item={item} reveal={reveal} />
+          </OpenFieldsContext.Provider>
         </OpenMarkContext.Provider>
       </DetailsExtensionContext.Provider>
     </div>
