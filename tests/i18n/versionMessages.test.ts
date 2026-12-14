@@ -246,18 +246,21 @@ function next(): Spec {
     },
   ];
   return parsed(
-    spec({ version: 2, formatVersion: 42, fonts: [{ family: 'F', file: 'fonts/a.ttf' }] }, [
-      t,
-      { id: 'u', name: 'U', fields: [], component: 'components/u.json' },
-      { id: 'fresh', name: 'Fresh', fields: [] },
-      {
-        id: 'v',
-        name: 'V',
-        allowedChildren: ['u'],
-        childRoles: [{ id: 'q', name: 'Q' }],
-        fields: [],
-      },
-    ]),
+    spec(
+      { version: 2, formatVersion: 42, fonts: [{ family: 'F', file: 'fonts/a.ttf' }] },
+      [
+        t,
+        { id: 'u', name: 'U', fields: [], component: 'components/u.json' },
+        { id: 'fresh', name: 'Fresh', fields: [] },
+        {
+          id: 'v',
+          name: 'V',
+          allowedChildren: ['u'],
+          childRoles: [{ id: 'q', name: 'Q' }],
+          fields: [],
+        },
+      ],
+    ),
   ).spec;
 }
 
