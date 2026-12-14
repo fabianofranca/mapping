@@ -758,7 +758,7 @@
   overflow: hidden;
   display: flex;
   align-items: center;
-  gap: var(--space-1-5);
+  gap: var(--space-1);
   min-width: 0;
   padding-left: calc(var(--depth, 0) * var(--space-4));
 }
@@ -2309,4 +2309,13 @@ del.identity-name {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-1-5);
+}
+
+/* In the review row the badge is compact: the name column is narrow (the Summary column needs the rest). */
+.review-row-name .change-badge {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0 var(--space-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
