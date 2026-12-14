@@ -295,7 +295,6 @@ export function resolveSlotLayout(
   // `baseline` only applies in a `row`: in a `column` it falls back to `start`, as in the engine.
   const aligns =
     type === 'row' ? LAYOUT_ALIGNS : LAYOUT_ALIGNS.filter((a) => a !== 'baseline');
-  const wrapped = resolveWrap(layout, values);
   return {
     type,
     gap,
@@ -303,9 +302,19 @@ export function resolveSlotLayout(
     align: choice(layout.align, aligns, 'start', values),
     justify: choice(layout.justify, LAYOUT_JUSTIFIES, 'start', values),
     reverse,
-    ...wrapped,
-    ...(wrapped.wrap === 'none' ? { itemSize: resolveItemSize(layout, values) } : {}),
+    ...resolveWrapAndItemSize(layout, values),
   };
+}
+
+/** The `wrap` fields of a `row`/`column`, plus its `itemSize` (a wrapped line has no page size). */
+function resolveWrapAndItemSize(
+  layout: NonNullable<SlotTemplate['layout']>,
+  values: FieldValues,
+) {
+  const wrapped = resolveWrap(layout, values);
+  return wrapped.wrap === 'none'
+    ? { ...wrapped, itemSize: resolveItemSize(layout, values) }
+    : wrapped;
 }
 
 /** Absolute box (on screen) of an instance's slot, instantiating the component in the instance's box (in the screen's `direction`, `ltr` by default); none if the slot is invisible. */
@@ -538,7 +547,10 @@ function imposedMain(
   const size = itemSize === 'fill' ? fill : itemSize;
   if (size === undefined || size === null) return children;
   return children.map((c) => {
-    const { weight: _weight, minMain: _min, maxMain: _max, ...rest } = c;
+    const rest: LayoutChild = { ...c };
+    delete rest.weight;
+    delete rest.minMain;
+    delete rest.maxMain;
     return withMain(rest, row, Math.max(0, size));
   });
 }
