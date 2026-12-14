@@ -341,7 +341,7 @@ const SCALES: Readonly<Record<string, TokenValue>> = {
    * rows (`ReviewRow`) and the counts of the proposal list (`ProposalRow`). The
    * action columns are derived from the size of the controls.
    */
-  'size-review-col-name-min': '194px',
+  'size-review-col-name-min': '224px',
   'size-review-col-summary': '232px',
   'size-proposal-col-counts': '236px',
   /** Height of a Before/After thumbnail of the review Details and width of the position sketch (decision 10 of #3206). */
