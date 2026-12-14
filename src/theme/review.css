@@ -2330,6 +2330,11 @@ del.identity-name {
   cursor: pointer;
 }
 
+/* A disabled control takes no click in the browser: the click goes through it to the cell. */
+.props-value:has(> .field-change) :disabled:not(.field-change-panel :disabled) {
+  pointer-events: none;
+}
+
 .field-change-panel {
   display: flex;
   flex-direction: column;

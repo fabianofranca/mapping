@@ -178,13 +178,12 @@ test('rejecting the creation through the header takes the annotation along; Undo
   // A created item has no mark per field: its header decides the creation.
   await expect(page.locator('.field-change')).toHaveCount(0);
   await header.getByRole('button', { name: /^Reject [^:]+: Coupon field$/ }).click();
-  await expect(
-    header.getByText(/^1 change\(s\) rejected together: Annotation Input/),
-  ).toBeVisible();
+  // The header decides the creation level: the marking and its annotation, one batch with an Undo.
+  await expect(page.getByText('2 change(s) rejected.')).toBeVisible();
   await expect(header.getByText('0 accepted, 2 rejected, 0 undecided')).toBeVisible();
 
   // Undo brings both back.
-  await header.getByRole('button', { name: 'Undo' }).click();
+  await page.getByRole('button', { name: 'Undo', disabled: false }).click();
   await expect(header.getByText('0 accepted, 0 rejected, 2 undecided')).toBeVisible();
 
   // Reject again and accept the annotation through its card (the creation comes back along).
@@ -321,7 +320,7 @@ test('rejecting the creation through the popover Reject with Enter keeps focus o
   expect(await focusedLabel(page)).not.toBe('BODY');
 });
 
-test('a rejected removal does not say "Will be removed", also after Apply (bug #3204)', async ({
+test('a rejected removal does not show the Removed badge, also after Apply (bug #3204)', async ({
   page,
 }) => {
   await importFixture(page);
@@ -331,17 +330,17 @@ test('a rejected removal does not say "Will be removed", also after Apply (bug #
     .first()
     .click();
 
-  // The proposal removes the Promo banner: while it can still happen, the flag says so.
+  // The proposal removes the Promo banner: while it can still happen, the Removed badge says so.
   await row(page, 'Promo banner').click();
   const summary = page.locator('.review-summary');
-  await expect(summary.getByText('Will be removed')).toBeVisible();
+  await expect(summary.getByText('Removed', { exact: true })).toBeVisible();
 
   // Rejecting the removal drops the flag.
   await summary
     .getByRole('region', { name: 'Decision' })
     .getByRole('button', { name: /^Reject/ })
     .click();
-  await expect(summary.getByText('Will be removed')).toHaveCount(0);
+  await expect(summary.getByText('Removed', { exact: true })).toHaveCount(0);
 
   // Accepts something else and applies: the rejected removal stays without the flag.
   await row(page, 'Coupon field')
@@ -353,7 +352,7 @@ test('a rejected removal does not say "Will be removed", also after Apply (bug #
     .click();
   await expect(page.getByText(/change\(s\) applied/).first()).toBeVisible();
   await row(page, 'Promo banner').click();
-  await expect(page.locator('.review-summary').getByText('Will be removed')).toHaveCount(
+  await expect(page.locator('.review-summary').getByText('Removed', { exact: true })).toHaveCount(
     0,
   );
 });
