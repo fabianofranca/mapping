@@ -77,9 +77,39 @@ describe('marking nodes on demand (2,000 markings)', () => {
   }, 120_000);
 
   // DA1 baseline (jsdom, 2,000): 223 ms. Opened zoomed in, only the markings in view get a node
-  // (~50 ms). Fit all creates all of them (none becomes smaller than 2 px): outside this budget.
-  it('the first frame when opening zoomed in fits in half the baseline (223 ms)', () => {
-    const s = (scenario = openWholeProject(2000, 'close'));
-    expect(s.firstFrameMs).toBeLessThan(223 / 2);
+  // (~50 ms); Fit all creates all of them (none becomes smaller than 2 px). The check is relative, not
+  // a fixed number of ms: both frames are measured in the same run and process, so the ratio cancels
+  // the runner speed and the coverage instrumentation (the #4724 runner factor does not follow the
+  // instrumented `src/` code). It fails if opening zoomed in creates every node (ratio ~1).
+  it('the first frame when opening zoomed in costs under half of the Fit all one (same run)', () => {
+    const firstFrame = (mode: 'close' | 'fit') => {
+      const s = openWholeProject(2000, mode);
+      try {
+        return s.firstFrameMs;
+      } finally {
+        s.destroy();
+      }
+    };
+    firstFrame('close');
+    firstFrame('fit');
+    const close: number[] = [];
+    const fit: number[] = [];
+    for (let round = 0; round < 5; round++) {
+      if (round % 2 === 0) {
+        close.push(firstFrame('close'));
+        fit.push(firstFrame('fit'));
+      } else {
+        fit.push(firstFrame('fit'));
+        close.push(firstFrame('close'));
+      }
+    }
+    const median = (xs: number[]) =>
+      [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
+    const closeMs = median(close);
+    const fitMs = median(fit);
+    console.info(
+      `[perf] lazyNodes first frame: close ${closeMs.toFixed(1)} ms, fit ${fitMs.toFixed(1)} ms, ratio ${(closeMs / fitMs).toFixed(2)} (limit 0.5)`,
+    );
+    expect(closeMs).toBeLessThan(fitMs / 2);
   }, 120_000);
 });
