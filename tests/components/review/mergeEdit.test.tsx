@@ -100,6 +100,31 @@ describe('Editar', () => {
     );
   });
 
+  it('Edit on an already edited conflict reopens the editor with the saved value', async () => {
+    const { project, proposal } = mergeScenario();
+    const h = await showReviewPanel(
+      { project, proposals: [proposal] },
+      { level: 'item', id: 'M1' },
+    );
+    const pop = rv3OpenField();
+    const editButton = () =>
+      pop.querySelector<HTMLElement>('[data-merge-side]')?.querySelectorAll('button')[2] as
+        | HTMLButtonElement
+        | undefined;
+    act(() => editButton()?.click());
+    const first = document.querySelector('[data-merge-edit]') as HTMLElement;
+    fireEvent.input(first.querySelector('input') as HTMLInputElement, {
+      target: { value: 'Both M1' },
+    });
+    act(() => (first.querySelectorAll('button')[0] as HTMLButtonElement).click());
+    await waitFor(() => expect(decisions(h)[0]?.value).toBe('Both M1'));
+    await waitFor(() => expect(document.querySelector('[data-merge-edit]')).toBeNull());
+    act(() => editButton()?.click());
+    const again = document.querySelector('[data-merge-edit]') as HTMLElement | null;
+    expect(again).not.toBeNull();
+    expect(again?.querySelector('input')?.value).toBe('Both M1');
+  });
+
   it('picking a side afterwards drops the edit', async () => {
     const { project, proposal } = mergeScenario();
     const h = await showReviewPanel(

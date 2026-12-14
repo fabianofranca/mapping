@@ -76,7 +76,7 @@ export function MergeSide({
         ]}
         onSelect={(chosen) => {
           if (chosen === 'edit') {
-            if (side !== 'edit') onEdit?.();
+            if (editing !== true) onEdit?.();
             return;
           }
           onDecide(chosen === side ? null : DECISION_OF[chosen]);
