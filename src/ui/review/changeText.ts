@@ -132,9 +132,16 @@ function arrowName(names: ReviewNames, id: string): string | null {
 }
 
 /** Name of the review item: the marking, or the arrow (the ids share the space, ME4). */
-export function markingName(names: ReviewNames, id: string): string {
+export function markingName(
+  names: ReviewNames,
+  id: string,
+  /** `after`: the name the item has in the result (the preview) comes first, so a rename reads new. */
+  prefer: 'current' | 'after' = 'current',
+): string {
   // The label uses the project where the marking was found (the type comes from its annotations).
-  for (const p of [names.current, names.preview]) {
+  const order =
+    prefer === 'after' ? [names.preview, names.current] : [names.current, names.preview];
+  for (const p of order) {
     const found = p ? projectIndex(p).markings.get(id) : undefined;
     if (found && p) return markingLabel(p, found);
   }

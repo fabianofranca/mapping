@@ -1,3 +1,5 @@
+import { locale } from '../../store/settings';
+import { formatFullDate } from './format';
 import { computed, signal, type Signal } from '@preact/signals';
 import { createContext } from 'preact';
 import {
@@ -17,7 +19,13 @@ import { ChangeBadge } from './ChangeBadge';
 import { ChangeBelow } from './ChangeBelow';
 import { EditedBadge, MergeEdit, editShape, type EditShape } from './MergeEdit';
 import { MergeSide } from './MergeSide';
-import { markFieldLabel, markSides, PopoverDecision } from './ChangePopover';
+import {
+  ClosedLine,
+  markFieldLabel,
+  markSides,
+  PopoverDecision,
+  PopoverState,
+} from './ChangePopover';
 import { partsText, type ReviewNames } from './changeText';
 import { NoteField, useHasNote, useNotesAllowed } from './NoteField';
 import { RectSketch, changeSketch } from './RectSketch';
@@ -158,7 +166,9 @@ function AgentDecision({
   const note = useNoteShown(change.id);
   const announce = useDecisionAnnouncement(change.id, markFieldLabel(names, subject));
   const situation = review.derived.situation.value.get(change.id);
-  const decision = names.proposal.decisions[change.id]?.state ?? null;
+  const decided = names.proposal.decisions[change.id];
+  const appliedEntry = names.proposal.applied[change.id];
+  const decision = decided?.state ?? null;
   const applied = situation?.applied === true;
   const open = names.proposal.status === 'open';
   const reason = closedReason(names.proposal.status, decision, applied);
@@ -169,6 +179,16 @@ function AgentDecision({
         <p class="muted" id={reasonId}>
           {reason}
         </p>
+      )}
+      {decided?.by !== undefined && (
+        <PopoverState state={decided.state} by={decided.by} merge={names.proposal} />
+      )}
+      {decided && appliedEntry && (
+        <ClosedLine
+          decision={decided}
+          applied={appliedEntry}
+          when={(iso) => formatFullDate(iso, locale.value)}
+        />
       )}
       <PopoverDecision
         subject={subject}

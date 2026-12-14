@@ -272,7 +272,7 @@ export function popoverTitle(names: ReviewNames, subject: MarkSubject): string {
 }
 
 /** "Decision: Accepted", or "Accepted by <face> Ana Costa" when the decision has a `by`. */
-function PopoverState({
+export function PopoverState({
   state,
   by,
   merge,
@@ -297,7 +297,7 @@ function PopoverState({
 }
 
 /** "Accepted on <date> and applied on <date>", with "by <name>" on each part that has one. */
-function ClosedLine({
+export function ClosedLine({
   decision,
   applied,
   when,

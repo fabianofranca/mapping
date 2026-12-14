@@ -12,6 +12,7 @@ import {
 import { t } from '../../../src/i18n';
 import { locale } from '../../../src/store/settings';
 import type { MergeInProgressState } from '../../../src/store/gitHistory';
+import { ReviewBar } from '../../../src/ui/review/ReviewBar';
 import { ProposalsWindow } from '../../../src/ui/review/ProposalsWindow';
 import { decided, propose } from '../../model/proposalFixtures';
 import { layerOf } from '../../model/specFixtures';
@@ -294,5 +295,29 @@ describe('the merge in progress and the review (stage #4763, GWF2: G1 to G3)', (
     expect(document.querySelector('.review-merge-end')?.textContent).toContain(
       'git add .',
     );
+  });
+});
+
+describe('the merge review title (stage #5229, CL1: 4.5)', () => {
+  const MERGE: MergeInProgressState = {
+    mergeHead: 'd'.repeat(40),
+    branchLabel: 'topic-conflict',
+    subject: "Merge branch 'topic-conflict' into main",
+    ownMerge: true,
+    proposalId: 'P1',
+  };
+
+  it('the Details identity and the bar read "Merge of <theirs> → <ours>", not the stored title', async () => {
+    const history = fakeHistory();
+    history.set.mergeInProgress(MERGE);
+    mocks.history = history;
+    const { proposal, files } = mergeProposal(current());
+    const h = await openReviewHarness({ project: current(), proposals: [proposal], files });
+    expect(h.review.open('P1').ok).toBe(true);
+    act(() => h.review.select({ level: 'proposal', id: null }));
+    renderInEditor(h, <PanelWithShortcuts />, { form: false });
+    renderInEditor(h, <ReviewBar onExit={() => {}} />, { form: false });
+    expect(screen.queryAllByText('Merge of theirs')).toHaveLength(0);
+    expect(screen.getAllByText('Merge of topic-conflict → main').length).toBeGreaterThan(0);
   });
 });

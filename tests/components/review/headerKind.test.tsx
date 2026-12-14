@@ -1,6 +1,9 @@
 import { act, cleanup, screen, within } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  addAnnotation,
+  createMarking,
+  entryCount,
   PROPOSAL_MERGE_FORMAT_VERSION,
   renameContainer,
   replaceContainer,
@@ -91,5 +94,30 @@ describe('ReviewHeader › one title per review origin', () => {
       merge: { kept: [] },
     });
     expect(title).not.toBe('Proposal');
+  });
+});
+
+// Stage #5229, CL1 (4.3, D21): the History header counts entries, like the Changes window.
+describe('ReviewHeader › History counts entries', () => {
+  it('a new item with its annotation is one entry: "Commit <hash> · 1 change"', async () => {
+    const base = sampleProject();
+    let after = createMarking(base, {
+      id: 'M9',
+      containerId: 'I1',
+      rect: { x: 10, y: 10, width: 100, height: 50 },
+      name: 'Button',
+    });
+    after = addAnnotation(after, { id: 'A9', markingId: 'M9', layerId: 'L1' });
+    const proposal = propose(base, after, { id: 'history-abc1234-def5678' });
+    expect(proposal.changes.length).toBeGreaterThan(1);
+    expect(entryCount(proposal)).toBe(1);
+    const h = await openReviewHarness({ project: base, proposals: [proposal] });
+    expect(h.review.open(proposal.id).ok).toBe(true);
+    act(() => h.review.select({ level: 'proposal', id: null }));
+    renderInEditor(h, <PanelWithShortcuts />);
+    const header = screen.getByRole('region', { name: 'Decision' });
+    expect(header.querySelector('.review-header-state b')?.textContent).toBe(
+      'Commit def5678 · 1 change',
+    );
   });
 });

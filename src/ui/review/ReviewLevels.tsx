@@ -32,6 +32,7 @@ import {
 } from './changeText';
 import { REVIEW_KEYS, type DecisionValue } from './DecisionControl';
 import { Flag } from './Flag';
+import { useReviewTitle } from './HeaderKind';
 import { LevelCounts } from './ProposalRow';
 import { changeBadge, levelBadge } from './RevisedFlag';
 import { ReviewRow } from './ReviewRow';
@@ -506,6 +507,7 @@ export function ReviewLevels() {
   const names = useReviewNames();
   const d = review.derived;
   const p = d.proposal.value;
+  const proposalTitle = useReviewTitle(p);
   const tree = d.tree.value;
   const decide = useDecide();
   const decidable = useDecidable();
@@ -736,7 +738,8 @@ export function ReviewLevels() {
     const ids = tree.changeIdsOf(row.target);
     const hasConflict = ids.some((id) => conflicts.has(id));
     const hasLock = ids.some((id) => situation.get(id)?.locked === true);
-    const label = targetName(names, row.target);
+    const label =
+      row.target.level === 'proposal' ? proposalTitle : targetName(names, row.target);
     const isInvalid = ids.some((id) => invalid.changeIds.has(id));
     return (
       <ReviewRow
