@@ -326,6 +326,44 @@ describe('Tree: padlock on the row', () => {
     expect(treeLock('Porta').disabled).toBe(true);
   });
 
+  describe('in View', () => {
+    it('the padlock is disabled, with the "Available in Edit" hint', () => {
+      const harness = createHarness(sampleProject(), false, { editing: false });
+      renderTree(harness);
+      for (const name of ['Porta', 'images/lateral.jpg']) {
+        expect(treeLock(name).disabled).toBe(true);
+        expect(treeLock(name).title).toBe(t('editor.editOnly'));
+      }
+    });
+
+    it('a click changes nothing', async () => {
+      const harness = createHarness(sampleProject(), false, { editing: false });
+      const { user } = renderTree(harness);
+      const before = harness.project();
+      await user.click(treeLock('Porta'));
+      expect(harness.project()).toBe(before);
+      expect(marking(harness.project(), 'M1').locked).toBeFalsy();
+    });
+
+    it('in Edit the padlock is enabled and locks with one undo entry', async () => {
+      const harness = createHarness(sampleProject(), false, { editing: true });
+      const { user } = renderTree(harness);
+      expect(treeLock('Porta').disabled).toBe(false);
+      expect(treeLock('Porta').title).toBe(t('lock.treeLock', { name: 'Porta' }));
+      await user.click(treeLock('Porta'));
+      expect(marking(harness.project(), 'M1').locked).toBe(true);
+      harness.store.undo();
+      expect(marking(harness.project(), 'M1').locked).toBeFalsy();
+    });
+
+    it('a read-only project keeps the old wording', () => {
+      const harness = createHarness(sampleProject(), true, { editing: false });
+      renderTree(harness);
+      expect(treeLock('Porta').disabled).toBe(true);
+      expect(treeLock('Porta').title).toBe(t('lock.treeLock', { name: 'Porta' }));
+    });
+  });
+
   it('the button label carries the item name', () => {
     const harness = createHarness(sampleProject());
     renderTree(harness);
