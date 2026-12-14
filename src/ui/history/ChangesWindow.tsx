@@ -297,7 +297,6 @@ function useChangeRows(fresh: Names, collapsed: ReadonlySet<string>) {
   const merge = useMemo(
     (): MergeStates | undefined =>
       isMergeProposal(names.proposal) ? { conflictIds, decisions } : undefined,
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `names.proposal` follows `decisions`
     [names.proposal, conflictIds, decisions],
   );
   const all = useMemo(
