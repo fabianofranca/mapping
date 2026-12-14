@@ -1,4 +1,4 @@
-# Quota view and git fixes — [Não lançado] (épico `epic/quota-view-git-fixes`, PR #5271, MCP unchanged, schema v32 unchanged)
+# Quota view and git fixes — 2026-12-14 (épico `epic/quota-view-git-fixes`, PR #5271, MCP unchanged, schema v32 unchanged)
 
 ## Corrigido
 
