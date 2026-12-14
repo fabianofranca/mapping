@@ -97,6 +97,11 @@ export interface ResolvedSlotLayout {
   readonly maxPerLine?: number | undefined;
   readonly maxLines?: number | undefined;
   /**
+   * `layout.itemSize` (`row`/`column`, without `wrap`; decision 26 of #5128): the size each child gets on the main axis,
+   * a number of px or `"fill"` (the slot's content extent); absent when the key is absent or invalid.
+   */
+  readonly itemSize?: 'fill' | number | undefined;
+  /**
    * The step the placed boxes are rounded to, in the slot's units (default 1). A marking drawn at a density above 1
    * works in component units: a layout that rounds to whole units would be off by up to `density` pixels, so the
    * caller asks for `1 / density`, a whole image pixel (stage #3350).
@@ -178,6 +183,18 @@ function resolveWrap(
     maxPerLine: limitCount(layout.maxPerLine, values),
     maxLines: limitCount(layout.maxLines, values),
   };
+}
+
+/** The slot's `itemSize`: `"fill"` or a number of px ≥ 0; anything else (no key, a wrong value) is no `itemSize`. */
+function resolveItemSize(
+  layout: LayoutSpec,
+  values: FieldValues,
+): 'fill' | number | undefined {
+  if (layout.itemSize === undefined) return undefined;
+  const value = evaluate<unknown>(layout.itemSize as Expr<unknown>, values, undefined);
+  if (value === 'fill') return value;
+  const n = toNumber(value, NaN);
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
 }
 
 /** The tracks of the grid; an invalid key (or none) falls into one track of its orientation. */
@@ -285,8 +302,19 @@ export function resolveSlotLayout(
     align: choice(layout.align, aligns, 'start', values),
     justify: choice(layout.justify, LAYOUT_JUSTIFIES, 'start', values),
     reverse,
-    ...resolveWrap(layout, values),
+    ...resolveWrapAndItemSize(layout, values),
   };
+}
+
+/** The `wrap` fields of a `row`/`column`, plus its `itemSize` (a wrapped line has no page size). */
+function resolveWrapAndItemSize(
+  layout: NonNullable<SlotTemplate['layout']>,
+  values: FieldValues,
+) {
+  const wrapped = resolveWrap(layout, values);
+  return wrapped.wrap === 'none'
+    ? { ...wrapped, itemSize: resolveItemSize(layout, values) }
+    : wrapped;
 }
 
 /** Absolute box (on screen) of an instance's slot, instantiating the component in the instance's box (in the screen's `direction`, `ltr` by default); none if the slot is invisible. */
@@ -505,6 +533,30 @@ function mainOf(child: LayoutChild, row: boolean): number {
   return row ? child.box.width : child.box.height;
 }
 
+/**
+ * The children with the main size of the slot's `itemSize` (`"fill"` is the content extent `fill`; with none, or with
+ * a `"fill"` and no extent, they come back as they are); the weight and its floor and ceiling no longer apply.
+ */
+function imposedMain(
+  layout: ResolvedSlotLayout,
+  row: boolean,
+  children: readonly LayoutChild[],
+  fill: number | null,
+): readonly LayoutChild[] {
+  const { itemSize } = layout;
+  const size = itemSize === 'fill' ? fill : itemSize;
+  if (size === undefined || size === null) return children;
+  return children.map((c) => {
+    const rest: LayoutChild = {
+      ...c,
+      weight: undefined,
+      minMain: undefined,
+      maxMain: undefined,
+    };
+    return withMain(rest, row, Math.max(0, size));
+  });
+}
+
 function withMain(child: LayoutChild, row: boolean, size: number): LayoutChild {
   return {
     ...child,
@@ -619,6 +671,8 @@ function layoutPhysical(
   const geometry = slotGeometry(slot, layout);
   const { row } = geometry;
   const wrapped = layout.wrap !== 'none';
+  // An `itemSize` slot imposes the main size on each child (a pager): nothing is left to share by `weight`.
+  children = imposedMain(layout, row, children, geometry.mainContent);
   const mains = children.map((c) => mainOf(c, row));
   const broken = wrapped
     ? breakLines(mains, geometry.mainContent, {
@@ -709,6 +763,8 @@ export function contentExtent(
       height: Math.max(0, ...children.map((c) => c.box.height)),
     };
   const row = layout.type === 'row';
+  // `"fill"` has no extent to give here: the children ask for their own size.
+  children = imposedMain(layout, row, children, null);
   const mains = children.map((c) => mainOf(c, row));
   const lines =
     layout.wrap === 'none'

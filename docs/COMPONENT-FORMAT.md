@@ -1216,6 +1216,29 @@ A component's root `weight` (a number greater than 0, literal or expression with
 - A `grid` or `none` slot has no main axis: the root `weight` is ignored there (and the `layoutScreen` wrap path does not read it).
 - In a `formatVersion` from 1 to 3, the root `weight` is `only allowed with formatVersion 4`; a non-positive literal is `weight: expected a number greater than 0`.
 
+#### Page size: `itemSize`
+
+A pager (a carousel, a swipeable page list) gives every child the same size on the main axis, whatever the child is. `layout.itemSize` on a **slot** whose layout is `row` or `column` (`formatVersion` 4, no version raise) says that size:
+
+- **`"fill"`**: the slot's inner extent on the main axis, the box less the padding (each page is as wide as the slot in a `row`, as tall in a `column`).
+- **A number of px**, or **an expression** that gives `"fill"` or a number (`{ "$mul": [{ "$field": "$container.width" }, 0.8] }` is a page of 80% of the container's width).
+
+```json
+{
+  "type": "slot",
+  "id": "pages",
+  "clip": true,
+  "layout": { "type": "row", "gap": 8, "itemSize": "fill" }
+}
+```
+
+- **It beats the child's own size on the main axis**: its `sizing`, root `weight`, `fill`, `minSize` and `minWidth`/`maxWidth` (or the height ones) no longer apply there. The cross axis behaves as without `itemSize`, and a `hug` height is measured again at the page's width, as in "`fill` in a slot". The children follow one another with `gap`.
+- **The overflow is intended.** The pages add up to more than the slot, so the main axis raises no overflow warning (`component-overflow`, `<label>: content is larger than the container`): the drawing is cut by the slot's `clip`. A slot with a number `itemSize` that is `hug` on the main axis asks for the pages' sum.
+- **A `"fill"` in a slot that is `hug` on the main axis** has no extent to give: each child keeps its own size, and the engine warns `<id>: itemSize fill inside hug: using the child's size`.
+- **Refused:** with `wrap` (`itemSize is not allowed with wrap`), on `grid` or `none` (`itemSize needs a row or column layout`), on a frame (`itemSize is only valid on a slot`), a value that is not `"fill"` or a number greater than or equal to 0 (`expected "fill" or a number greater than or equal to 0`), all at `layout.itemSize`.
+- In a `formatVersion` from 1 to 3, `itemSize` is `only allowed with formatVersion 4`, at `layout.itemSize`.
+- It works in the app, in the MCP and in the screen layout (`layoutScreen`): all three give each child the same size.
+
 ### Anchors (`layout: none`)
 
 In a `none` frame the children are not stacked: each one starts from the top-left corner (or from where the frame's `align`/`justify` puts it, see "Aligned overlay"), unless it has `anchors`, a fixed distance from the edge, like a design tool's constraints.
