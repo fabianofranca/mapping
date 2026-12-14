@@ -2066,6 +2066,24 @@ del.identity-name {
   height: 100%;
 }
 
+/* The mini canvas of the Details (D6 of #5229, RV5): the side control above one zoomable box. */
+.review-preview-sides {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.review-preview-sides .review-thumb-view {
+  align-self: stretch;
+}
+
+.preview-host-controls {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  display: flex;
+  gap: var(--space-0-5);
+}
+
 .review-thumb-caption {
   color: var(--color-text-muted);
   font: var(--t-text-small);
@@ -2387,4 +2405,9 @@ del.identity-name {
 
 .grid-cell.is-changed .field-change-panel {
   cursor: auto;
+}
+
+.preview-host-interactive {
+  cursor: grab;
+  touch-action: none;
 }

@@ -6,6 +6,7 @@
 - RV2: the change row (title, text badge **Novo / Alterado / Removido**, trailing chevron that rotates, hover background, inline Before/After) is new and needs a Design System entry.
 - RV3: the changed field (warning background, left bar on the value cell, chevron toggle in the label column) and its previous-value panel ("Before" struck, decision in an agent proposal) are new and need a Design System entry.
 - RV4: the **Only changed** filter and the **Show previous / Hide previous** button above the fields of a changed item, the "New" / "Removed" badge beside a pair or field, and the Table window's changed cell (warning background, previous value on click), new row badge and struck removed row are new and need a Design System entry.
+- RV5: the mini canvas side control (`Segmented` Before | After) above one zoomable box with the zoom − / + and fit icon buttons in its top corner is new and needs a Design System entry.
 
 ## Sincronização
 

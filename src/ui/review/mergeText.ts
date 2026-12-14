@@ -33,8 +33,6 @@ export type MergeWorded =
   | 'preview.after'
   | 'preview.beforeName'
   | 'preview.afterName'
-  | 'preview.cropName'
-  | 'preview.cropCaption'
   | 'panel.notInView.before'
   | 'panel.notInView.after'
   | 'panel.seeBefore'
@@ -104,8 +102,6 @@ const RESTORE_WORDED: ReadonlySet<MergeWorded> = new Set<RestoreWorded>([
   'preview.after',
   'preview.beforeName',
   'preview.afterName',
-  'preview.cropName',
-  'preview.cropCaption',
   'panel.notInView.before',
   'panel.notInView.after',
   'panel.seeBefore',
