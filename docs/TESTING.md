@@ -132,6 +132,7 @@ Mapping is a web app to mark rectangular areas on images, organize them into lay
 | 120 | R124 — Paste into another project | `REPO/examples/full-example` (two folder copies, `a` and `b`, with their `specs/` materialized), `REPO/examples/libraries/type-styles`, the shell, `python3`, Playwright over CDP with the clipboard permissions and the app, in two tabs; no MCP and no section 6; with its own visual pass | 25 min |
 | 121 | R125 — Authorship of markings and the note's author footer | `REPO` built (`npm run build` and `npm run build:mcp`), the shell with `jq` and `sha256sum`, the MCP over stdio (no section 6), Playwright over CDP and the app (`select_folder`, `accept_permission_prompt`); with its own visual pass | 25 min |
 | 122 | R126 — Notes 13: columns, tags and the Look of the note | `REPO` built (`npm run build` and `npm run build:mcp`), `git` with the history of `REPO` (the notes 12 library), the shell with `jq` and `sha256sum`, the MCP over stdio (no section 6), Playwright over CDP and the app (`select_folder`, `accept_permission_prompt`); with its own visual pass | 35 min |
+| 123 | R127 — Library format requests: hug text, icon values, rows, `$sum`, `itemSize`, nested icons and emphasis | `REPO` built (`npm run build` and `npm run build:mcp`), `REPO/tests/fixtures/materialized-size`, `REPO/tests/fixtures/icons`, `REPO/tests/fixtures/screen-libraries/blocks` and `REPO/libraries/material3-compose` (the shell copies them and edits the copies with `jq`), the shell with `jq`, `sha256sum`, ImageMagick and Node, the MCP over stdio (no section 6), Playwright over CDP and the app (`select_folder`, `accept_permission_prompt`); with its own visual pass | 40 min |
 | on demand | RP — Installed app (PWA), in the **on-demand scripts (manual)** | main version or preview (`https:`) and the installable app; only when the owner asks | 15 min |
 | on demand | RF — `index.html` over `file://` (formerly R0.5), in the **on-demand scripts (manual)** | shell with access to GitHub Pages and the computer's Chrome; only when the owner asks | 10 min |
 | on demand | RA — Close the tab in the middle of a save (formerly R6.2), in the **on-demand scripts (manual)** | the `principal` folder and a `tela2.png`; only when the owner asks | 10 min |
@@ -139,7 +140,7 @@ Mapping is a web app to mark rectangular areas on images, organize them into lay
 | on demand | RT — Folder on an Android tablet, in the **on-demand scripts (manual)** | an Android tablet with Chrome and a real project folder; only when the owner asks | 15 min |
 | on demand | RQ — Concept question in a clean Claude Code session (formerly R3.6a), in the **on-demand scripts (manual)** | section 6, the `principal` from R1 moved into the test repository and a new Claude Code session; only when the owner asks | 5 min |
 
-The times are approximate (by number of steps); record the real time in the report. Without the MCP, do only step 2 of section 6 from row 4 (the test repository and the folders, without the `mapping-mcp.js`), run R3.1 to R3.5 and skip R3.6, R3.21, R3.23 and R5, marking them "not executed (no MCP)". The main scripts (R0 to R126) are made for the cloud agent to run **alone**. The **on-demand scripts (manual)**, today RP, RF, RA, RB, RT and RQ, are not part of the full round or the directed one: they run apart, in an on-demand session, only when the owner asks (end of section 8). The dependencies between the scripts are at the start of section 8. Section 9 (advanced manual testing) is a script of its own, after a full round without high or medium findings.
+The times are approximate (by number of steps); record the real time in the report. Without the MCP, do only step 2 of section 6 from row 4 (the test repository and the folders, without the `mapping-mcp.js`), run R3.1 to R3.5 and skip R3.6, R3.21, R3.23 and R5, marking them "not executed (no MCP)". The main scripts (R0 to R127) are made for the cloud agent to run **alone**. The **on-demand scripts (manual)**, today RP, RF, RA, RB, RT and RQ, are not part of the full round or the directed one: they run apart, in an on-demand session, only when the owner asks (end of section 8). The dependencies between the scripts are at the start of section 8. Section 9 (advanced manual testing) is a script of its own, after a full round without high or medium findings.
 
 What this guide **does not** test: whether a panel is easy to find or whether a text is clear to someone who has not read the documentation. That is left to people, in real use.
 
@@ -360,7 +361,7 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 - **[person]** marks the steps the cloud agent does not do alone (appendix A); whoever tests by hand can ignore the mark. The "or `action`" names the recipe that replaces the person in native dialogs (`select_folder`, `save_file`, `open_file`, `accept_permission_prompt`, `cancel_dialog`; each name is a recipe in appendix A, "Native dialogs in the cloud (Xvfb)") and the MCP client over stdio in the requests to Claude Code. In the main scripts no step is left without a substitute (a test checks).
 - **Who changes the guide: marked passages.** `round-guide.mjs` generates the guide with only the requested scripts (also by step range, `R6.3-R6.7`). A passage of this introduction or of appendix A that only certain scripts use goes between `<!-- roteiros: R12 R22 -->` and `<!-- /roteiros -->`, on their own lines; it only enters the guide if one of them is requested. Without a mark, it goes in all of them (when in doubt, do not mark).
 - **A project opens in View.** Before the first step that draws, moves, resizes, deletes or adds images, containers or components, choose **Edit** in the main bar (`edit(page)`, appendix A); reopening the project or reloading the page goes back to View. A step that fails only because **Edit** was forgotten is a script defect (cause `roteiro`). R62 tests the two modes.
-- **Rule for whoever changes the scripts (agents and people).** The main scripts (R0 to R126) are made for the cloud agent to run **alone**: every new or changed step needs a way for the cloud agent to do it (cloud recipe from appendix A, Playwright over CDP, shell or MCP client over stdio) and must say so in the Action.
+- **Rule for whoever changes the scripts (agents and people).** The main scripts (R0 to R127) are made for the cloud agent to run **alone**: every new or changed step needs a way for the cloud agent to do it (cloud recipe from appendix A, Playwright over CDP, shell or MCP client over stdio) and must say so in the Action.
 - **A step a test already covers: the `**Automated:**` mark.** In a main script's step row (never R0 or an on-demand script) the **Expected** cell, the last one, starts with ``**Automated:** `<test file>` › "<title>".`` and then the original text; several tests are separated by `; `, and a mark anywhere else is not a mark. `tests/tooling/testingAutomatedMarks.test.ts` fails on a missing file, a file CI does not run or an absent title.
 - **What the mark does.** `round-guide.mjs` skips a marked step (guide, `--grupos`, `--faixas` and `cloud.mjs passo`, which prints one line; `--include-automated` keeps it) and a script whose steps are all marked; numbering and cross-references stay.
 - **When a step gets the mark.** The test, read in its body, asserts **every** check of the Expected on the same surface (Screen: an e2e or a component test with the same text; Disk: a test that reads what is saved; Response: the same tool or function with the step's input; pixel: a probe of the same point) and CI runs it. A step whose state a later unmarked step needs stays unmarked, so what is left of a script runs alone. Whoever adds such a test may mark the step.
@@ -935,6 +936,12 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 <!-- roteiros: R126 -->
 
 - R126 uses a work folder `W126` with a workspace of its own (`W126/ws/projects/notas`, made by the MCP, and `velho`, a project with the notes library at version 12 taken from `git archive`), the shell with `jq` and `sha256sum`, the MCP over stdio (no section 6), Playwright over CDP and the app; the steps follow in sequence and depend on no other script.
+
+<!-- /roteiros -->
+
+<!-- roteiros: R127 -->
+
+- R127 uses a work folder `W127` with a workspace of its own (`W127/ws/projects`: libraries the shell copies from `REPO` fixtures or writes inline, and the projects `base`, `tabs-demo` and `pager-demo`, made by the MCP), the shell with `jq`, `sha256sum`, ImageMagick and Node, the MCP over stdio (no section 6), Playwright over CDP and the app (R127.13 and R127.28 accept proposals in it); the steps follow in sequence and depend on no other script.
 
 <!-- /roteiros -->
 <!-- roteiros: R81 -->
@@ -9173,9 +9180,316 @@ issues() { mcp get_project '{"project":"notas"}' | jq -c '[.pending[]?|.kind]|so
 
 R126 leaves `W126` and its projects `notas` and `velho`; no other script uses them.
 
+### R127 — Library format requests: hug text, icon values, rows, `$sum`, `itemSize`, nested icons and emphasis
+
+**What it covers:** the delivery "Library format requests" (#5128, epic `epic/library-format-requests`; MCP 0.129.0, project schema 32, spec `formatVersion` 42, component `formatVersion` 4), in five parts, each with its own block of steps. **A** (#5133, R127.2 to R127.6), the layout: a `fill × hug` text inside a `hug` box that the image's edge limits is as tall as its lines at the width it gets, and the box and the sibling follow in the same layout call, seen in the `render_container` PNG of a screen with a `hug` column. **B** (#5125, R127.7 to R127.17), spec `formatVersion` 42: `sources[].values` and `code.<platform>.values` on an `icon` field, the `validate_library` warnings for an icon name outside the set, the lossless `enum` → `icon` change (`plan_library_update` and `validate_library` with `previous`: no `fill-field`; below 42 it stays a `field-type` break) and `code.<platform>.rows` (row constructors and the `map`) in `get_code_hints`, `get_marking`, `get_annotation` and `find_by_code`. **C** (#5126, R127.18 to R127.29), component format: `$sum` over a `table` field (the running sum `before` inside a `repeat`) drawing a donut from one `slices` table, the `$sum` errors, and `layout.itemSize` on a slot (a carousel with one page per child, the `hug` slot that keeps each child's size, the refusal on `wrap`, `grid` and `none`). **E** (#5138, R127.30 to R127.32), `validate_library` level 3 and `plan_library_update` draw the inner components of `component` nodes with the library's icons: no false `unknown icon`, and a real unknown icon still warns once. **F** (#5139, R127.33 to R127.36), `search_components` and the Catalog infer no emphasis from an `enum` of icon names or color roles. **Rules:** the shell writes no `mapping.json` (the two proposals of R127.12 and R127.27 are applied in the app, in R127.13 and R127.28); every check reads the disk or the MCP response; the one visual pass opens each PNG.
+
+**Setup.** The shell with `jq`, `sha256sum`, ImageMagick (`convert`, `compare`) and Node, the MCP over stdio (appendix A; section 6 is not needed), Playwright over CDP and the app (`select_folder`, `accept_permission_prompt`), in **English (US)** at 1280×720, light theme. `REPO` is the Mapping clone at the commit under test, built (`npm run build` and `npm run build:mcp`), and `W127` a work folder of its own, **outside any git work tree**. Every library and project is built by the shell from files of `REPO` (`tests/fixtures/materialized-size`, `tests/fixtures/icons`, `tests/fixtures/screen-libraries/blocks`, `libraries/material3-compose`) or written inline, in `W127/ws/projects`, which is the server's root. The helpers: `mcp` runs one MCP call and prints the response as JSON, `mcpi` does the same for a tool that returns an image (saved as `W127/shots/<name>`), `edit <file> <jq filter>` rewrites a JSON file, `px <png> <x,y>` prints the hex color of a pixel, `box <png>` the size of the non-white area, `ink <png> <y> <height> <color>` how many pixels of a 393-wide band differ from a flat color, `fixo` the hash of `base/mapping.json` (the project the previews run against, which no step writes). The shell block of each part is run once, in R127.1.
+
+Common block:
+
+```bash
+export W127=<work folder>/r127 && rm -rf "$W127" && mkdir -p "$W127/ws/projects" "$W127/ws/scratch" "$W127/shots"
+export PRJ="$W127/ws/projects"
+export MAPPING_MCP_ARGS="[\"$REPO/dist-mcp/mapping-mcp.js\",\"--root\",\"projects\",\"--scratch\",\"scratch\"]"
+call() { (cd "$W127/ws" && WS="$W127/ws" IMGDIR="$W127/shots" node "$REPO/scripts/testing/mcp-stdio-client.mjs" "$W127/call.json" 2> "$W127/err.txt"); }
+mcp() { printf '[{"name":"%s","args":%s}]' "$1" "$2" > "$W127/call.json"; call | sed "1,/^=== $1\$/d" | jq -r '.[0]' | jq -c .; }
+mcpi() { printf '[{"name":"%s","args":%s,"save":"%s"}]' "$1" "$2" "$3" > "$W127/call.json"; call | sed "1,/^=== $1\$/d" | jq -r '.[0]' | jq -c .; }
+edit() { jq -c "$2" "$1" > "$W127/x.json" && mv "$W127/x.json" "$1"; }
+mcp create_project '{"path":"base","name":"Base"}' > /dev/null
+px() { convert "$W127/shots/$1" -format '%[hex:p{'"$2"'}]\n' info:; }
+box() { convert "$W127/shots/$1" -bordercolor white -border 1 -trim -format '%wx%h\n' info:; }
+ink() { convert "$W127/shots/$1" -crop "393x$3+0+$2" +repage "$W127/crop.png"; convert -size "393x$3" "xc:$4" "$W127/flat.png"; compare -metric AE "$W127/crop.png" "$W127/flat.png" null: 2>&1; echo; }
+fixo() { sha256sum "$PRJ/base/mapping.json"; }
+```
+
+Part A block (the `materialized-size` library twice: `ms-hug`, a `hug` box with a `gap` 0 column slot and a `fill × hug` label, and `ms-fixed`, the same box fixed at 393 px, the control):
+
+```bash
+LONG='The quick brown fox jumps over the lazy dog while the sun sets behind the hills and the river runs quietly past the old stone bridge near the village market square today'
+for n in ms-hug ms-fixed; do
+  cp -r "$REPO/tests/fixtures/materialized-size" "$PRJ/$n"
+  edit "$PRJ/$n/components/label.json" '.sizing={"width":"fill","height":"hug"}'
+  edit "$PRJ/$n/components/box.json" '.template.children[0].layout={"type":"column","gap":0,"padding":0}'
+done
+edit "$PRJ/ms-fixed/components/box.json" '.sizing.width=393'
+aops() { jq -nc --arg lib "$1" --arg t "$2" '[{"op":"apply_specialization","file":($lib+"/materialized-size.spec.json")},{"op":"add_container","as":"$s","name":"Screen","width":393,"height":852,"background":"#FFFFFF"},{"op":"create_tree","container":"$s","at":{"x":0,"y":0},"tree":{"type":"materialized-size/box","children":[{"type":"materialized-size/label","values":{"text":$t}},{"type":"materialized-size/label","values":{"text":"Short"}}]}}]'; }
+arender() { mcpi render_container "$(jq -nc --argjson o "$(aops "$1" "$2")" '{project:"base",ref:"$s",operations:$o}')" "$3"; }
+```
+
+Part B block (the `icons` fixture as three libraries: `lib-v41`, a `formatVersion` 41 spec with `glyph` an `enum` of `check`, `close` and `gone`; `lib-v42`, version 2 at `formatVersion` 42 with `glyph` an `icon` field with `sources[].values` and `code.android.values`; and `lib-v41icon`, the same change at 41. `p41` is `lib-v41` applied by `scripts/testing/applied-project.mjs`, the state the app leaves after **Apply**. `lib-tabs` is a spec with `code.compose.rows` and `code.compose.values`, `tabs-as-41.json` and `v42-as-41.json` the same specs at 41, and `ops-tabs.json` the batch of R127.12):
+
+```bash
+ICONS="$REPO/tests/fixtures/icons"
+P='[{"id":"android","name":"Android","language":"kotlin"}]'
+for n in lib-v41 lib-v42 lib-v41icon; do cp -r "$ICONS" "$PRJ/$n"; done
+edit "$PRJ/lib-v41/icons.spec.json" ".formatVersion=41|.platforms=$P|.layers[0].annotationTypes[0].fields+=[{\"key\":\"glyph\",\"type\":\"enum\",\"options\":[\"check\",\"close\",\"gone\"],\"default\":\"check\"}]"
+edit "$PRJ/lib-v41icon/icons.spec.json" ".formatVersion=41|.version=2|.platforms=$P|.layers[0].annotationTypes[0].fields+=[{\"key\":\"glyph\",\"type\":\"icon\"}]"
+edit "$PRJ/lib-v42/icons.spec.json" ".formatVersion=42|.version=2|.platforms=$P|.layers[0].annotationTypes[0].fields+=[{\"key\":\"glyph\",\"type\":\"icon\",\"sources\":[{\"system\":\"design\",\"name\":\"Glyph\",\"values\":{\"plus\":\"check\",\"gear\":\"nowhere\"}}]}]|.layers[0].annotationTypes[0].code={\"android\":{\"symbol\":\"Badge\",\"params\":{\"glyph\":\"icon\"},\"values\":{\"glyph\":{\"check\":\"IconToken.IC_CHECK\",\"nowhere\":\"IconToken.IC_NOWHERE\"}}}}"
+jq -c '.formatVersion=41' "$PRJ/lib-v42/icons.spec.json" > "$PRJ/v42-as-41.json"
+node "$REPO/scripts/testing/applied-project.mjs" --library "$PRJ/lib-v41" --spec icons.spec.json --out "$PRJ/p41" > /dev/null
+mkdir -p "$PRJ/lib-tabs" && cat > "$PRJ/lib-tabs/tabs.spec.json" <<'JSON'
+{
+  "format": "mapping-spec",
+  "formatVersion": 42,
+  "id": "tabs",
+  "name": "Tabs",
+  "version": 1,
+  "platforms": [
+    {
+      "id": "compose",
+      "name": "Compose",
+      "language": "kotlin",
+      "repo": {
+        "url": "https://github.com/org/ds",
+        "urlTemplate": "https://github.com/org/ds/blob/main/{path}",
+        "ref": "main"
+      }
+    }
+  ],
+  "layers": [
+    {
+      "id": "ui",
+      "name": "UI",
+      "color": "#1E88E5",
+      "annotationTypes": [
+        {
+          "id": "tabs",
+          "name": "Tabs",
+          "fields": [
+            { "key": "glyph", "type": "icon" },
+            {
+              "key": "items",
+              "type": "table",
+              "columns": [
+                { "key": "title", "type": "string" },
+                { "key": "icon", "type": "icon" }
+              ]
+            },
+            {
+              "key": "flags",
+              "type": "table",
+              "columns": [
+                { "key": "name", "type": "string" },
+                { "key": "on", "type": "string" }
+              ]
+            }
+          ],
+          "code": {
+            "compose": {
+              "symbol": "ds.Tabs",
+              "path": "ds/Tabs.kt",
+              "params": { "glyph": "glyph", "items": "items", "flags": "flags" },
+              "values": { "glyph": { "add": "IconToken.IC_ADD" } },
+              "rows": {
+                "items": {
+                  "symbol": "ds.TabMetadata",
+                  "path": "ds/TabMetadata.kt",
+                  "params": { "title": "title", "icon": "icon" },
+                  "values": { "icon": { "add": "IconToken.IC_ADD" } }
+                },
+                "flags": { "map": { "key": "name", "value": "on" } }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
+JSON
+jq -c '.formatVersion=41' "$PRJ/lib-tabs/tabs.spec.json" > "$PRJ/tabs-as-41.json"
+mcp create_project '{"path":"tabs-demo","name":"Tabs demo"}' > /dev/null
+cat > "$W127/ops-tabs.json" <<'JSON'
+[
+  {"op":"apply_specialization","file":"lib-tabs/tabs.spec.json"},
+  {"op":"add_container","as":"$c","name":"Screen","width":400,"height":300,"background":"#FFFFFF"},
+  {"op":"create_marking","name":"Tabs","container":"$c","rect":{"x":20,"y":20,"width":300,"height":60},"annotation":{"type":"tabs/tabs","values":{"glyph":"add","items":[{"title":"Home","icon":"add"},{"title":"Search","icon":"close"}],"flags":[{"name":"dark","on":"true"},{"name":"","on":"false"}]}}}
+]
+JSON
+```
+
+Part C block (`lib-donut`, a donut drawn from the `slices` table with `$sum`; `lib-donut-bad` and `lib-donut-range` with a wrong `$sum`; `pager`, `pager-open`, `pager-hug` and `pager-px`, the `materialized-size` Box edited into a row slot with `itemSize`, and `pager-wrap`, `pager-grid` and `pager-none`, the same with a layout that refuses it; `donut` and `pops` write the batches the `render_container` and `propose_changes` calls take, `pops` with a Box and three labels, `Page one`, `Page two` and `Page three`):
+
+```bash
+mkdir -p "$PRJ/lib-donut/components" && cat > "$PRJ/lib-donut/donut.spec.json" <<'JSON'
+{
+  "format": "mapping-spec",
+  "formatVersion": 42,
+  "id": "donut",
+  "name": "Donut",
+  "version": 1,
+  "layers": [
+    {
+      "id": "charts",
+      "name": "Charts",
+      "color": "#7C3AED",
+      "annotationTypes": [
+        {
+          "id": "donut",
+          "name": "Donut",
+          "component": "components/donut.json",
+          "fields": [
+            {
+              "key": "slices",
+              "type": "table",
+              "columns": [
+                { "key": "value", "type": "number" },
+                { "key": "color", "type": "string" }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+JSON
+cat > "$PRJ/lib-donut/components/donut.json" <<'JSON'
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "donut",
+  "name": "Donut",
+  "size": { "width": 100, "height": 100 },
+  "sizing": { "width": 100, "height": 100 },
+  "preview": { "slices": [{ "value": 10, "color": "#E53935" }, { "value": 90, "color": "#1E88E5" }] },
+  "template": {
+    "type": "frame",
+    "layout": { "type": "none" },
+    "width": 100,
+    "height": 100,
+    "children": [
+      {
+        "type": "repeat",
+        "field": "slices",
+        "gap": -100,
+        "template": {
+          "type": "frame",
+          "width": 100,
+          "height": 100,
+          "children": [
+            {
+              "type": "ellipse",
+              "width": 100,
+              "height": 100,
+              "stroke": { "color": { "$field": "color" }, "width": 20 },
+              "startAngle": { "$mul": [360, { "$div": [{ "$sum": { "field": "slices", "template": { "$field": "value" }, "range": "before" } }, { "$sum": { "field": "slices", "template": { "$field": "value" } } }] }] },
+              "sweepAngle": { "$mul": [360, { "$div": [{ "$field": "value" }, { "$sum": { "field": "slices", "template": { "$field": "value" } } }] }] }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
+JSON
+cp -r "$PRJ/lib-donut" "$PRJ/lib-donut-bad"
+edit "$PRJ/lib-donut-bad/donut.spec.json" '.layers[0].annotationTypes[0].fields+=[{"key":"title","type":"string"}]'
+edit "$PRJ/lib-donut-bad/components/donut.json" '.template.children[0].template.children[0].sweepAngle["$mul"][1]["$div"][1]["$sum"].field="title"'
+cp -r "$PRJ/lib-donut" "$PRJ/lib-donut-range"
+edit "$PRJ/lib-donut-range/components/donut.json" '.template.children[0].template.children[0].sweepAngle["$mul"][1]["$div"][1]["$sum"].range="middle"'
+donut() { jq -nc --argjson v "$1" '[{"op":"apply_specialization","file":"lib-donut/donut.spec.json"},{"op":"add_container","as":"$s","name":"Chart","width":200,"height":200,"background":"#FFFFFF"},{"op":"create_marking","name":"Donut","container":"$s","rect":{"x":50,"y":50,"width":100,"height":100},"annotation":{"type":"donut/donut","values":{"slices":$v}}}]'; }
+S4='[{"value":10,"color":"#E53935"},{"value":20,"color":"#1E88E5"},{"value":30,"color":"#43A047"},{"value":40,"color":"#FDD835"}]'
+for n in pager pager-open pager-hug pager-px pager-wrap pager-grid pager-none; do cp -r "$REPO/tests/fixtures/materialized-size" "$PRJ/$n"; done
+SL='.template.children[0]'
+W300='.sizing={"width":300,"height":"hug"}'
+WHUG='.sizing={"width":"hug","height":"hug"}'
+ITEM='{"type":"row","gap":8,"padding":0,"itemSize":"fill"}'
+edit "$PRJ/pager/components/box.json" "$W300|$SL.clip=true|$SL.layout=$ITEM"
+edit "$PRJ/pager-open/components/box.json" "$W300|$SL.layout=$ITEM"
+edit "$PRJ/pager-hug/components/box.json" "$WHUG|$SL.clip=true|$SL.layout=$ITEM"
+edit "$PRJ/pager-px/components/box.json" "$W300|$SL.clip=false|$SL.layout={\"type\":\"row\",\"gap\":8,\"padding\":0,\"itemSize\":120}"
+edit "$PRJ/pager-wrap/components/box.json" "$W300|$SL.layout={\"type\":\"row\",\"wrap\":\"wrap\",\"itemSize\":\"fill\"}"
+edit "$PRJ/pager-grid/components/box.json" "$W300|$SL.layout={\"type\":\"grid\",\"columns\":2,\"itemSize\":\"fill\"}"
+edit "$PRJ/pager-none/components/box.json" "$W300|$SL.layout={\"type\":\"none\",\"itemSize\":100}"
+pops() { jq -nc --arg lib "$1" '[{"op":"apply_specialization","file":($lib+"/materialized-size.spec.json")},{"op":"add_container","as":"$s","name":"Screen","width":1000,"height":300,"background":"#FFFFFF"},{"op":"create_tree","container":"$s","at":{"x":0,"y":0},"tree":{"type":"materialized-size/box","children":[{"type":"materialized-size/label","values":{"text":"Page one"}},{"type":"materialized-size/label","values":{"text":"Page two"}},{"type":"materialized-size/label","values":{"text":"Page three"}}]}}]'; }
+mcp create_project '{"path":"pager-demo","name":"Pager demo"}' > /dev/null
+```
+
+Parts E and F block (`lib-icons` and `lib-icons-bad`, the `icons` fixture plus a `wrapper` type that draws the `badge` component with the icon `close` or `cloud`; `lib-emph`, five types with one `enum` each; `blocks` and `m3`, copies of two repository libraries; `emph <library> <question>` prints the first match's type, its emphasis field and the source of that emphasis):
+
+```bash
+mkicons() { cp -r "$REPO/tests/fixtures/icons" "$PRJ/$1"
+  edit "$PRJ/$1/icons.spec.json" '.layers[0].annotationTypes+=[{"id":"wrapper","name":"Wrapper","component":"components/wrapper.json","fields":[]}]'
+  jq -nc --arg i "$2" '{format:"mapping-component",formatVersion:4,id:"wrapper",name:"Wrapper",size:{width:64,height:64},template:{type:"frame",layout:{type:"none"},children:[{type:"component",id:"badge",width:48,height:48,values:{icon:$i}}]}}' > "$PRJ/$1/components/wrapper.json"; }
+mkicons lib-icons close
+mkicons lib-icons-bad cloud
+mkdir -p "$PRJ/lib-emph/components" && cat > "$PRJ/lib-emph/lib-emph.spec.json" <<'JSON'
+{
+  "format": "mapping-spec",
+  "formatVersion": 42,
+  "id": "lib-emph",
+  "name": "Emphasis library",
+  "version": 1,
+  "layers": [
+    {
+      "id": "ui",
+      "name": "UI",
+      "color": "#6750A4",
+      "annotationTypes": [
+        { "id": "header", "name": "Header", "component": "components/box.json", "fields": [{ "key": "icon", "type": "enum", "options": ["chart-bar-filled", "high-heels", "link", "home", "settings"], "default": "link" }] },
+        { "id": "chip", "name": "Chip", "component": "components/box.json", "fields": [{ "key": "containerColor", "type": "enum", "options": ["primary", "secondary", "surface", "error"], "default": "surface" }] },
+        { "id": "badge", "name": "Badge", "component": "components/box.json", "fields": [{ "key": "look", "type": "enum", "options": ["solid", "outline", "plain"], "default": "solid" }] },
+        { "id": "pill", "name": "Pill", "component": "components/box.json", "fields": [{ "key": "shade", "type": "enum", "options": ["solid", "outline", "plain", "teal"], "default": "solid" }] },
+        { "id": "button", "name": "Button", "component": "components/box.json", "fields": [{ "key": "style", "type": "enum", "options": ["filled", "tonal", "outlined", "text", "teal"], "default": "filled" }] }
+      ]
+    }
+  ]
+}
+JSON
+echo '{"format":"mapping-component","formatVersion":4,"id":"box","name":"Box","size":{"width":80,"height":32},"template":{"type":"frame","layout":{"type":"none"},"fill":"#E8DEF8"}}' > "$PRJ/lib-emph/components/box.json"
+cp -r "$REPO/tests/fixtures/screen-libraries/blocks" "$PRJ/blocks"
+cp -r "$REPO/libraries/material3-compose" "$PRJ/m3"
+emph() { mcp search_components "{\"path\":\"$1\",\"query\":\"$2\"}" | jq -c '[.matches[0].type,(.matches[0].emphasis.field // "none"),(.matches[0].emphasis.source // "-")]'; }
+```
+
+| Step | Action | Expected |
+| --- | --- | --- |
+| R127.1 | **Setup (shell).** Run the common block and then the blocks of parts A, B, C, E and F, in this order, in the same shell. Then `jq -c '[.schemaVersion,.revision]' "$PRJ/base/mapping.json"; grep -n 'SPEC_ROWS_ICONS_FORMAT_VERSION =' "$REPO/src/model/spec.ts"; ls "$PRJ" \| tr '\n' ' '; echo; for n in lib-v42 lib-tabs lib-donut lib-emph pager; do jq -c '[.id,.formatVersion]' "$PRJ/$n"/*.spec.json; done; fixo > "$W127/fixo0.txt"`. | **Disk:** `[32,0]`; `248:export const SPEC_ROWS_ICONS_FORMAT_VERSION = 42;`; the folder lists `base blocks lib-donut lib-donut-bad lib-donut-range lib-emph lib-icons lib-icons-bad lib-tabs lib-v41 lib-v41icon lib-v42 m3 ms-fixed ms-hug p41 pager pager-demo pager-grid pager-hug pager-none pager-open pager-px pager-wrap tabs-as-41.json tabs-demo v42-as-41.json`; the five `jq` lines are `["icons",42]`, `["tabs",42]`, `["donut",42]`, `["lib-emph",42]` and `["materialized-size",42]` (the specs are written at the version the constant says). |
+| R127.2 | **A: the plan of a `hug` column with `fill × hug` labels (shell).** `mcp plan_changes "$(jq -nc --argjson o "$(aops ms-hug "$LONG")" '{project:"base",operations:$o}')" \| jq -c '[.valid,.errors,.operations,.issues.new]'`. | **Response:** `[true,null,3,[]]`: the batch (apply the library, a 393 × 852 container, a `create_tree` of a Box with the long and the short label) is valid and gives no new issue, so no `component-overflow` (the batch lays out in one call). |
+| R127.3 | **A: the PNG of the long text (shell).** `arender ms-hug "$LONG" a-hug.png \| jq -c '{width,height,drawings}'; box a-hug.png; for y in 0 20 40 60; do ink a-hug.png $y 20 '#E8DEF8'; done; ink a-hug.png 80 772 white`. | **Response:** `{"width":393,"height":852,"drawings":3}`; `box` prints `393x80`, the Box is 393 wide (the image's edge limits it) and **80** high, as tall as the three lines of the long label (20 px each) plus the one line of `Short`; each of the four 20 px bands has text ink (the numbers are greater than 0, about `2074`, `1948`, `1531` and `208`: the last is the short label, right under the long one) and the last `ink` (from y 80 to the bottom) prints `0`: nothing is drawn below the Box. |
+| R127.4 | **A: the same as a box fixed at 393 (shell).** `arender ms-fixed "$LONG" a-fixed.png \| jq -c '{width,height,drawings}'; box a-fixed.png; cmp "$W127/shots/a-hug.png" "$W127/shots/a-fixed.png" && echo same`. | **Response:** `{"width":393,"height":852,"drawings":3}`, `393x80` and `same`: the `hug` column cut to the image gives the long label the same width and height, the short label the same place and the box the same size as the control with the width fixed at 393 (the two PNGs are byte-identical). |
+| R127.5 | **A: a short text shrinks the box back (shell).** `arender ms-hug Short a-short.png \| jq -c '{width,height}'; box a-short.png`. | **Response:** `{"width":393,"height":852}` and `34x40`: with a one-line text in both labels the Box is as wide as the word and **40** high (two lines), not the 80 of R127.3 (no height is kept from the long text). |
+| R127.6 | **A: the previews wrote nothing (shell).** `fixo \| cmp - "$W127/fixo0.txt" && echo same; ls "$PRJ/base" \| grep -c proposals`. | **Disk:** `same` and `0`: `render_container` and `plan_changes` with `operations` write nothing in `base` (no proposal folder, `mapping.json` unchanged). |
+| R127.7 | **B: the version of the new keys (shell).** `mcp validate_specialization '{"path":"lib-tabs/tabs.spec.json"}' \| jq -c '[.valid,.errors]'`; the same with `tabs-as-41.json` (the same file at `formatVersion` 41) and `v42-as-41.json` (the `icons` library's spec with `values` on an `icon` field, at 41). | **Response:** the first is `[true,[]]` (`code.compose.rows` and `code.compose.values` on an `icon` field are valid at 42). The second is `[false,[...]]` with `layers[0].annotationTypes[0].code.compose.values.glyph: "glyph" must be an enum field of the type` and `layers[0].annotationTypes[0].code.compose.rows: only allowed with formatVersion 42`. The third is `[false,[...]]` with `layers[0].annotationTypes[0].fields[2].sources[0].values: only allowed in enum fields` and `layers[0].annotationTypes[0].code.android.values.glyph: "glyph" must be an enum field of the type` (before 42 the old messages stay). |
+| R127.8 | **B: an icon name outside the set is a warning (shell).** `mcp validate_library '{"path":"lib-v42"}' \| jq -c '[.valid,.spec.formatVersion,.errors,[.warnings[]\|.path+" \| "+.message]]'`. | **Response:** `valid` true, `formatVersion` 42, no error and **two** warnings: at `layers[0].annotationTypes[0].fields[2].sources[0].values.gear`, `the icon "nowhere" that the source value "gear" of the field "glyph" maps to is not in the icon set; the drawing falls back to the placeholder`, and at `layers[0].annotationTypes[0].code.android.values.glyph.nowhere`, `the icon "nowhere" in the code values of the field "glyph" on the platform "android" is not in the icon set` (the `plus` source maps to `check`, which is in the set: it is quiet). |
+| R127.9 | **B: the old enum options, with `previous` (shell).** `mcp validate_library '{"path":"lib-v42","previous":"lib-v41/icons.spec.json"}' \| jq -c '[.valid,.errors,[.warnings[]\|.message]]'`. | **Response:** `valid` true, no error and **three** warnings: the two of R127.8 and, first, `the old option "gone" of the field "glyph", now an icon, is not in the icon set; a value stored with it falls back to the placeholder` (once, for the one option of the old `enum` that is outside the set; `check` and `close` are in it). No `fill-field` is asked. |
+| R127.10 | **B: the lossless `enum` → `icon` in the update plan (shell).** `mcp plan_library_update '{"project":"p41","path":"lib-v42"}' \| jq -c '{decision,additive,refused,missingMigrations,changes:[.changes[]\|{code,kind}],losses,steps}'; jq -c '[.specializations[]\|[.id,.version]]' "$PRJ/p41/mapping.json"`. | **Response:** `{"decision":"update","additive":true,"refused":false,"missingMigrations":[],"changes":[{"code":"enum-to-icon","kind":"additive"}],"losses":[],"steps":[]}`: no step, no loss, and the update needs no impact dialog. **Disk:** `[["icons",1]]` (the plan wrote nothing: `p41` is the version 1 library at `formatVersion` 41 that `applied-project.mjs` applied). |
+| R127.11 | **B: below 42 it stays a break (shell).** `mcp plan_library_update '{"project":"p41","path":"lib-v41icon"}' \| jq -c '{decision,additive,refused,missingMigrations:[.missingMigrations[]\|.message],changes:[.changes[]\|{code,kind}]}'`; then `mcp validate_library '{"path":"lib-v41icon","previous":"lib-v41/icons.spec.json"}' \| jq -c '[.valid,[.errors[]\|.message]]'`. | **Response:** the first is `{"decision":"update","additive":false,"refused":true,"missingMigrations":["the field \"glyph\" of the type \"badge\" changed type (\"enum\" to \"icon\"); declare a \"fill-field\" step in migrations"],"changes":[{"code":"field-type","kind":"breaking"}]}`; the second is `[false,["the field \"glyph\" of the type \"badge\" changed type (\"enum\" to \"icon\"); declare a \"fill-field\" step in migrations"]]` (the same change, at `formatVersion` 41, is the `field-type` break that asks for the step). |
+| R127.12 | **B: a proposal with a Tabs marking (shell).** `mcp plan_changes "$(jq -nc --argjson o "$(cat $W127/ops-tabs.json)" '{project:"tabs-demo",operations:$o}')" \| jq -c '[.valid,.errors,.operations]'`; then `mcp propose_changes "$(jq -nc --argjson o "$(cat $W127/ops-tabs.json)" '{project:"tabs-demo",title:"R127 tabs",operations:$o}')" \| jq -c '[.valid,.proposal.status]'; jq -c '.markings\|length' "$PRJ/tabs-demo/mapping.json"; ls "$PRJ/tabs-demo/proposals" \| wc -l`. | **Response:** `[true,null,3]` and `[true,"open"]`. **Disk:** `0` markings in `tabs-demo` (a proposal does not write the project) and `1` proposal folder. |
+| R127.13 | **B: accept it in the app (app).** **Open folder** `W127/ws/projects/tabs-demo` (`select_folder`; `accept_permission_prompt` if it asks), choose **Edit** if the app offers View and Edit, **Proposals** (`Ctrl+Shift+7`) › **Review** the proposal, **Accept all changes**, **Apply accepted**, **Exit review**; wait for **Saved**. | **Screen:** the **Screen** container with the **Tabs** marking and its annotation; **Diagnostics** (`Ctrl+Shift+6`) with no error. **Disk:** `jq -c '[.markings\|length,(.specializations\|map([.id,.version]))]' "$PRJ/tabs-demo/mapping.json"` prints `[1,[["tabs",1]]]`. |
+| R127.14 | **B: the stored values (shell).** `jq -c '[.annotations[]\|select(.type.typeId=="tabs")][0]\|.values\|{glyph,items:[.items[]\|del(._id)]}' "$PRJ/tabs-demo/mapping.json"`. | **Disk:** `{"glyph":"add","items":[{"title":"Home","icon":"add"},{"title":"Search","icon":"close"}]}` (the icon names are stored as typed; the translation to code text happens only in the MCP reads). |
+| R127.15 | **B: `get_code_hints` with `rows` and icon `values` (shell).** `M=$(mcp list_markings '{"project":"tabs-demo"}' \| jq -r '.markings[0].ref'); mcp get_code_hints "{\"ref\":\"$M\",\"platform\":\"compose\"}" \| jq -c '.tree.annotations[0].args'`. | **Response:** three arguments in the table order. `glyph` is `IconToken.IC_ADD` (the `icon` value `add` translated through `code.compose.values`). `items` is the list of the two row calls, `{"call":"ds.TabMetadata","args":[{"key":"title","name":"title","value":"Home"},{"key":"icon","name":"icon","value":"IconToken.IC_ADD"}]}` and the same for `Search` with `{"key":"icon","name":"icon","value":"close"}` (`close` has no entry in `values`: it passes as it is). `flags` is the `map`, `{"dark":"true"}` (the row with an empty key is left out). |
+| R127.16 | **B: the `code` of the reads carries `rows` (shell).** `mcp get_code_hints "{\"ref\":\"$M\",\"platform\":\"compose\"}" \| jq -c '.types["tabs/tabs"]\|{symbol,values,rows}'; AR=$(mcp get_marking "{\"ref\":\"$M\"}" \| jq -r '[..\|objects\|select(has("ref") and (.ref\|test("/a/")))][0].ref'); mcp get_annotation "{\"ref\":\"$AR\",\"platform\":\"compose\"}" \| jq -c '.code.compose.rows.items\|{symbol,definition:.definition.path}'`. | **Response:** the first is `{"symbol":"ds.Tabs","values":{"glyph":{"add":"IconToken.IC_ADD"}},"rows":{"items":{"symbol":"ds.TabMetadata","definition":{"path":"ds/TabMetadata.kt","url":"https://github.com/org/ds/blob/main/ds/TabMetadata.kt","ref":"main","localFile":null,"exists":null},"params":{"title":"title","icon":"icon"},"values":{"icon":{"add":"IconToken.IC_ADD"}}},"flags":{"map":{"key":"name","value":"on"}}}}`: the row constructor has its `definition` (the `path` moved there) and the `map` has none. The second is `{"symbol":"ds.TabMetadata","definition":"ds/TabMetadata.kt"}`. |
+| R127.17 | **B: `find_by_code` finds the row constructor (shell).** `for q in '"symbol":"ds.TabMetadata"' '"path":"ds/TabMetadata.kt"' '"symbol":"ds.Tabs"' '"symbol":"ds.Nothing"'; do mcp find_by_code "{\"project\":\"tabs-demo\",$q}" \| jq -c '[.total,.annotationTotal,.matches[0].type.typeId]'; done`. | **Response:** `[1,1,"tabs"]`, `[1,1,"tabs"]`, `[1,1,"tabs"]` and `[0,0,null]`: the symbol and the path of a row constructor find the Tabs type and its one annotation, as the type's own symbol does. |
+| R127.18 | **C: a donut library is valid (shell).** `mcp validate_library '{"path":"lib-donut"}' \| jq -c '[.valid,.errors,.warnings]'`. | **Response:** `[true,[],[]]` (a `$sum` over the `slices` table, with `range` `before` inside the `repeat` over the same table, is valid; the table field counts as used, the columns `value` and `color` are not reported as undeclared). |
+| R127.19 | **C: a donut from one table (shell).** `mcpi render_container "$(jq -nc --argjson o "$(donut "$S4")" '{project:"base",ref:"$s",operations:$o}')" donut.png \| jq -c '{width,height,drawings}'; for p in 138,112 112,138 62,112 112,62 100,100; do px donut.png $p; done \| tr '\n' ' '`. | **Response:** `{"width":200,"height":200,"drawings":1}`; the five pixels are `E53935FF 1E88E5FF 43A047FF FDD835FF FFFFFFFF`: the table (10, 20, 30, 40) gives four arcs that start at `360 × before / total` and sweep `360 × value / total` (red from 0° to 36°, blue to 108°, green to 216°, yellow to 360°, clockwise from the right), read at the middle of each arc, and the hole of the ring is white. There is no field for the total or the running sum. |
+| R127.20 | **C: the same table, other values (shell).** `mcpi render_container "$(jq -nc --argjson o "$(donut "$(jq -c 'map(.value=25)' <<<"$S4")")" '{project:"base",ref:"$s",operations:$o}')" donut25.png \| jq -c '{drawings}'; for p in 128,128 72,128 72,72 128,72; do px donut25.png $p; done \| tr '\n' ' '`. | **Response:** `{"drawings":1}` and `E53935FF 1E88E5FF 43A047FF FDD835FF`: four equal quarters (red below right, blue below left, green above left, yellow above right), so the arcs follow the sum of the rows. |
+| R127.21 | **C: the two `$sum` errors (shell).** `for n in lib-donut-bad lib-donut-range; do mcp validate_library "{\"path\":\"$n\"}" \| jq -c '[.valid,[.errors[]\|[.file,.path,.message]]]'; done`. | **Response:** `[false,[["components/donut.json","template.children[0].template.children[0].sweepAngle.$mul[1].$div[1].$sum.field","the $sum adds the rows of \"title\", which is a string field of the type \"donut\", not a table"]]]` (`library.sumNotTable`, at the `$sum` field) and `[false,[["components/donut.json","template.children[0].template.children[0].sweepAngle.$mul[1].$div[1].$sum.range","expected all, before or through"]]]`. |
+| R127.22 | **C: the pager libraries are valid (shell).** `for n in pager pager-open pager-hug pager-px; do mcp validate_library "{\"path\":\"$n\"}" \| jq -c '[.valid,.errors]'; done`. | **Response:** four lines `[true,[]]`: `layout.itemSize` `"fill"` (with `clip`, without it, and in a `hug` box) and a number (`120`) on a `row` slot are valid, with no overflow warning at the library level. |
+| R127.23 | **C: a carousel, one page per child (shell).** `for n in pager pager-open; do mcpi render_container "$(jq -nc --argjson o "$(pops $n)" '{project:"base",ref:"$s",operations:$o}')" $n.png \| jq -c '{width,height,drawings}'; done; for x in 299 300 307 308 607 608 615 616 915 916; do echo "$x $(px pager-open.png $x,1) $(px pager.png $x,1)"; done`. | **Response:** two `{"width":1000,"height":300,"drawings":4}` (the Box and the three labels). The ten lines are `299 E8DEF8FF E8DEF8FF`, `300` to `307` white in both, `308 E8DEF8FF FFFFFFFF`, `607 E8DEF8FF FFFFFFFF`, `608` and `615` white in both, `616 E8DEF8FF FFFFFFFF`, `915 E8DEF8FF FFFFFFFF` and `916 FFFFFFFF FFFFFFFF`: in `pager-open` (no `clip`) each of the three labels is a page 300 wide, whatever its own `hug` size, with the `gap` of 8 between them (0 to 299, 308 to 607, 616 to 915); in `pager` (`clip`) only the first page shows, the others are cut by the slot. |
+| R127.24 | **C: `"fill"` inside a `hug` slot keeps each child's size (shell).** `mcpi render_container "$(jq -nc --argjson o "$(pops pager-hug)" '{project:"base",ref:"$s",operations:$o}')" pager-hug.png \| jq -c '{drawings}'; box pager-hug.png; for x in 59 60 67 68 126 127 134 135 203 204; do echo "$x $(px pager-hug.png $x,1)"; done`. | **Response:** `{"drawings":4}`; `box` prints `204x20`; the ten lines are `59 E8DEF8FF`, `60` to `67` `F3EDF7FF` (the Box's fill in the gap), `68` and `126` `E8DEF8FF`, `127` and `134` `F3EDF7FF`, `135` and `203` `E8DEF8FF` and `204 FFFFFFFF`: the Box hugs its three pages, which keep their own widths (60, 59 and 69 px, the width of each text) with the gap of 8, instead of three pages of 300. (The engine's warning `itemSize fill inside hug: using the child's size` is a layout warning that the `render_container` response does not list.) |
+| R127.25 | **C: a number `itemSize` (shell).** `mcpi render_container "$(jq -nc --argjson o "$(pops pager-px)" '{project:"base",ref:"$s",operations:$o}')" pager-px.png \| jq -c '{drawings}'; box pager-px.png; for x in 119 120 127 128 247 248 255 256 375 376; do echo "$x $(px pager-px.png $x,1)"; done`. | **Response:** `{"drawings":4}`; `box` prints `376x20`; `119 E8DEF8FF`, `120` and `127` `F3EDF7FF`, `128` and `247` `E8DEF8FF`, `248` and `255` `F3EDF7FF`, `256` and `375` `E8DEF8FF`, `376 FFFFFFFF`: three pages of 120 px, 8 apart (0 to 119, 128 to 247, 256 to 375). |
+| R127.26 | **C: `wrap`, `grid` and `none` refuse it (shell).** `for n in pager-wrap pager-grid pager-none; do mcp validate_library "{\"path\":\"$n\"}" \| jq -c '[.valid,[.errors[]\|[.path,.message]]]'; done`. | **Response:** `[false,[["template.children[0].layout.itemSize","itemSize is not allowed with wrap"]]]`, then `[false,[["template.children[0].layout.itemSize","itemSize needs a row or column layout"]]]` twice (the `grid` and the `none`), all at `layout.itemSize`. |
+| R127.27 | **C: a proposal with the carousel (shell).** `mcp propose_changes "$(jq -nc --argjson o "$(pops pager)" '{project:"pager-demo",title:"R127 pager",operations:$o}')" \| jq -c '[.valid,.proposal.status]'`. | **Response:** `[true,"open"]`. **Disk:** `jq -c '.markings\|length' "$PRJ/pager-demo/mapping.json"` prints `0`. |
+| R127.28 | **C: accept it in the app and read the rectangles (app).** **Open folder** `W127/ws/projects/pager-demo` (`select_folder`), choose **Edit** if offered, **Proposals** (`Ctrl+Shift+7`) › **Review**, **Accept all changes**, **Apply accepted**, **Exit review**; wait for **Saved**. Then `jq -c '[.markings[].rect]' "$PRJ/pager-demo/mapping.json"`. | **Disk:** `[{"x":0,"y":0,"width":300,"height":20},{"x":0,"y":0,"width":300,"height":20},{"x":308,"y":0,"width":300,"height":20},{"x":616,"y":0,"width":300,"height":20}]`: the Box (300 × 20, `hug` in height) and the three pages, each 300 wide, 308 apart, the app laying them out as the MCP's PNG did in R127.23. **Screen:** the container shows the first page in the Box; the other two are cut by the slot's `clip`. |
+| R127.29 | **C: the layout is stable on reopening (app and shell).** `sha256sum "$PRJ/pager-demo/mapping.json" > "$W127/pager1.txt"`; close the project (project actions menu › **Close project**), **Open folder** `W127/ws/projects/pager-demo` again (choose **Edit** if offered), wait for the canvas and do not edit; then `sha256sum "$PRJ/pager-demo/mapping.json" \| cmp - "$W127/pager1.txt" && echo same; jq -c '[.markings[].rect.x]' "$PRJ/pager-demo/mapping.json"`. | **Screen:** the same canvas, no **Saved** indicator after opening (nothing to save). **Disk:** `same` (opening does not lay the pages out again or write the file) and `[0,0,308,616]`. (Written from the model test that a second layout changes nothing.) |
+| R127.30 | **E: level 3 and the inner icon (shell).** `mcp validate_library '{"path":"lib-icons","level":3}' \| jq -c '[.valid,.errors,.warnings]'`. | **Response:** `[true,[],[]]`: the `wrapper` type draws the `badge` component with the icon `close` (an inner `component` node) and level 3 gives no `unknown icon` warning. |
+| R127.31 | **E: the update plan draws the same way (shell).** `mcp plan_library_update '{"project":"base","path":"lib-icons"}' \| jq -c '[.decision,.validation]'`. | **Response:** `["apply",{"valid":true,"errors":[],"warnings":[]}]`: `plan_library_update` validates with the inner icons too (no false warning). |
+| R127.32 | **E: a real unknown icon still warns once (shell).** `mcp validate_library '{"path":"lib-icons-bad","level":3}' \| jq -c '[.valid,[.errors[]\|.message],[.warnings[]\|.message]]'; mcp plan_library_update '{"project":"base","path":"lib-icons-bad"}' \| jq -c '[.decision,.validation.valid,[.validation.warnings[]\|.message]]'`. | **Response:** the first is `[false,["\"cloud\" is not an option of the field \"icon\""],["type \"wrapper\", the default values, initial size 64×64: unknown icon: cloud (approximate)"]]` and the second `["apply",false,["type \"wrapper\", the default values, initial size 64×64: unknown icon: cloud (approximate)"]]`: exactly **one** `unknown icon: cloud` warning in each (and the error that `cloud` is not an option of the `badge`'s `icon` field, which keeps the library invalid). |
+| R127.33 | **F: no emphasis from an enum of icon names or color roles (shell).** `mcp validate_library '{"path":"lib-emph"}' \| jq -c '[.valid,.errors]'; for q in header chip badge pill button; do emph lib-emph $q; done`. | **Response:** `[true,[]]`, then `["lib-emph/header","none","-"]` (an `icon` enum of icon names: no emphasis), `["lib-emph/chip","none","-"]` (`containerColor`, an enum of color roles: none), `["lib-emph/badge","look","inferred"]` (`look` is not an emphasis key, but all its options, `solid`, `outline` and `plain`, read as levels: it counts), `["lib-emph/pill","none","-"]` (`shade` with the extra option `teal`: one option that does not read as a level, so none) and `["lib-emph/button","style","inferred"]` (`style` reads as an emphasis key: it counts even with `teal` among its options). |
+| R127.34 | **F: the existing emphasis keeps working (R81.4) (shell).** `emph blocks 'the main action of the screen'`. | **Response:** `["blocks/action","tone","inferred"]`: the `tone` enum (`solid`, `outline`, `plain`) still gives the `blocks` action its inferred emphasis. |
+| R127.35 | **F: Material 3 (R120.4) (shell).** `emph m3 chip; emph m3 button`. | **Response:** `["material3-compose/chip","none","-"]` (its color-role enums, such as `containerColor`, no longer read as emphasis) and `["material3-compose/button","style","inferred"]` (its `style` field keeps it). |
+| R127.36 | **F: the Catalog shows the same (app).** On the home screen click **Open library** (a real click) and choose `W127/ws/projects/lib-emph` (`select_folder`). Click **Header**, then **Badge**; read the **Profile** of each (as in R120.4) and take a screenshot of each page (`shots/catalog-header.png`, `shots/catalog-badge.png`). | **Screen:** the page of **Header** has a **Profile** with **Kind** (inferred) and **no** **Emphasis**; the page of **Badge** has **Emphasis** `look`: `high` = `solid`, `medium` = `outline`, `low` = `plain`, marked "(inferred)". (Written from R120.4 and the unit tests; the Catalog reads the same profile as `search_components`.) |
+
+**Visual pass, 1280 × 720**, in the light theme (the PNGs are the MCP's drawing; only R127.36 is the app). Open each PNG with the image reader and capture ("Visual: <name>"): `a-hug.png` (R127.3), `a-short.png` (R127.5), `donut.png` (R127.19), `donut25.png` (R127.20), the first 60 rows of `pager-open.png`, `pager.png`, `pager-hug.png` and `pager-px.png` (`convert "$W127/shots/pager-open.png" -crop 1000x60+0+0 +repage "$W127/shots/pager-open-crop.png"`, and the same for the others), and the two Catalog screenshots of R127.36. **Expected:** `a-hug.png` shows one purple box the width of the screen with the three lines of the sentence, none cut at the right edge, and `Short` right under it, all inside the 80 px; `a-short.png` a small box with two `Short` lines; `donut.png` a ring of four arcs in red, blue, green and yellow that close the circle with no gap and no overlap (the red one is the smallest, the yellow the biggest) around a white hole; `donut25.png` four equal quarters; `pager-open` three purple pages with the text `Page one`, `Page two` and `Page three` at the left of each page and a white gap between them; `pager.png` only the first page; `pager-hug.png` three narrow pages with a thin gap of the box's lighter color; `pager-px.png` three pages of the same width, narrower than in `pager-open`; the Catalog pages with the **Profile** block reading as part of the header area, no **Emphasis** on **Header** and the **Emphasis** `look` row on **Badge**.
+
+R127 leaves `W127` and its projects `base`, `tabs-demo` and `pager-demo` (and the libraries beside them); no other script uses them.
+
 ### On-demand scripts (manual)
 
-**Entry criterion.** The main test scripts (R0 to R126) are made for the cloud agent to run on its own. A test goes here when it needs the owner's interaction and is **not very relevant** (the rule is in the conventions at the start of this section). These test scripts **only run when the owner asks**, in an on-demand session: they never enter the full round or the directed one, and outside the requested session they do not even appear in the report. The codes and the content do not change. R0.5, R6.2 and R3.6a have already moved here (RF, RA and RQ), by the owner's decision, after not working on their own in a round without interaction.
+**Entry criterion.** The main test scripts (R0 to R127) are made for the cloud agent to run on its own. A test goes here when it needs the owner's interaction and is **not very relevant** (the rule is in the conventions at the start of this section). These test scripts **only run when the owner asks**, in an on-demand session: they never enter the full round or the directed one, and outside the requested session they do not even appear in the report. The codes and the content do not change. R0.5, R6.2 and R3.6a have already moved here (RF, RA and RQ), by the owner's decision, after not working on their own in a round without interaction.
 
 #### RP — Installed app (PWA)
 
