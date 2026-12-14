@@ -87,7 +87,10 @@ beforeAll(() => {
   root = mkdtempSync(path.join(tmpdir(), 'quota-text-'));
   dir = path.join(root, 'state');
   mkdirSync(path.join(root, 'config'));
-  writeFileSync(path.join(root, 'config', 'queue.json'), '{"max_sessions":1}');
+  writeFileSync(
+    path.join(root, 'config', 'queue.json'),
+    '{"max_sessions":1,"quota_stage_hold":true}',
+  );
   run(NOW, 'init', dir);
   run(NOW, 'start', dir, '--paralelo', '2');
   run(
@@ -133,11 +136,11 @@ describe('usage-limit text (QL4, #4470): the terms come from the real output of 
     expect(seen.schedule).toMatch(/^quota wake-up: schedule at \S+ \(in \d+ min\)$/);
     expect(seen.notify).toMatch(/^notify owner: quota hold/);
     expect(seen.creditsNotify).toContain('use credits');
-    expect(seen.quotaLine).toMatch(/^quota: five_hour allowed until 16:10Z; /);
-    expect(seen.wakeupLine).toBe('quota wake-up: trig_1 at 16:12Z');
+    expect(seen.quotaLine).toMatch(/^quota: five_hour allowed until 13:10 \(GMT-3\); /);
+    expect(seen.wakeupLine).toBe('quota wake-up: trig_1 at 13:12 (GMT-3)');
     expect(seen.sessions).toBe('sessions: 1 of 1');
     expect(seen.hold).toMatch(/^quota hold: no new stage until /);
-    expect(seen.pausesUntil).toBe('quota pauses: #7 alpha (until 16:10Z)');
+    expect(seen.pausesUntil).toBe('quota pauses: #7 alpha (until 13:10 GMT-3)');
     expect(seen.pausesResume).toBe('quota pauses: #7 alpha (resume now)');
     expect(seen.wakeupNone).toBe('quota wake-up: none');
     expect(seen.creditsOut).not.toContain('usage credits are off');
@@ -163,6 +166,8 @@ describe('usage-limit text (QL4, #4470): the terms come from the real output of 
       'notify owner:',
       'notify-owner',
       'quota hold:',
+      'quota_stage_hold',
+      'GMT-3',
       seen.sessions.split(' ')[0]!,
       '--credits-ok',
       'use credits',
@@ -207,6 +212,7 @@ describe('usage-limit text (QL4, #4470): the terms come from the real output of 
     ]) {
       expect(block).toContain(term);
     }
+    expect(panel).toContain('quota_stage_hold');
   });
 
   it('the supervisor reports the `quota:`, `quota hold:` and `quota pauses:` lines and sends no request about them', () => {
