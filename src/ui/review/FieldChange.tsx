@@ -15,7 +15,7 @@ import { IconButton } from '../controls';
 import { useEditor } from '../EditorContext';
 import { ChangeBadge } from './ChangeBadge';
 import { ChangeBelow } from './ChangeBelow';
-import { EditedBadge, MergeEdit, editShape } from './MergeEdit';
+import { EditedBadge, MergeEdit, editShape, type EditShape } from './MergeEdit';
 import { MergeSide } from './MergeSide';
 import { markFieldLabel, markSides, PopoverDecision } from './ChangePopover';
 import { partsText, type ReviewNames } from './changeText';
@@ -229,7 +229,6 @@ function MergeFieldDecision({
 }) {
   const { review } = useEditor();
   const decide = useDecide();
-  const decideEdited = useDecideEdited();
   const [editing, setEditing] = useState(false);
   const situation = review.derived.situation.value.get(change.id);
   if (situation?.conflict !== true) return null;
@@ -254,21 +253,45 @@ function MergeFieldDecision({
       />
       {edited && !editing && <EditedBadge />}
       {editing && shape !== null && (
-        <MergeEdit
+        <MergeFieldEditor
           change={change}
           shape={shape}
           ours={situation.current}
-          {...(edited && decision?.value !== undefined
-            ? { initial: shape.textOf(decision.value) }
-            : {})}
-          onSave={(value) => {
-            setEditing(false);
-            decideEdited(change.id, value);
-          }}
-          onCancel={() => setEditing(false)}
+          saved={decision?.value}
+          onClose={() => setEditing(false)}
         />
       )}
     </>
+  );
+}
+
+/** The editor of "Editar" with its save wired to the decision (formatVersion 21). */
+function MergeFieldEditor({
+  change,
+  shape,
+  ours,
+  saved,
+  onClose,
+}: {
+  readonly change: Change;
+  readonly shape: EditShape;
+  readonly ours: JsonValue | undefined;
+  readonly saved: JsonValue | undefined;
+  readonly onClose: () => void;
+}) {
+  const decideEdited = useDecideEdited();
+  return (
+    <MergeEdit
+      change={change}
+      shape={shape}
+      ours={ours}
+      {...(saved === undefined ? {} : { initial: shape.textOf(saved) })}
+      onSave={(value) => {
+        onClose();
+        decideEdited(change.id, value);
+      }}
+      onCancel={onClose}
+    />
   );
 }
 

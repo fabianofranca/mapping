@@ -531,7 +531,16 @@ function hasContainerClasses(value: JsonValue): boolean {
   );
 }
 
-/** 19 (reviewers, only kept), 18 (styles), 17 (perspectives) or 16 (the merge marker, never written by a creation or revision): the versions above the loop. */
+/** A 20 file, or changes that carry custom columns or tags: formatVersion 20. */
+function keepsOrUsesColumnsTags(changes: readonly Change[], current: number): boolean {
+  return (
+    current === PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION ||
+    usesColumns(changes) ||
+    usesTags(changes)
+  );
+}
+
+/** 21 (merge edit, only kept), 19 (reviewers, only kept), 18 (styles), 17 (perspectives) or 16 (the merge marker, never written by a creation or revision): the versions above the loop. */
 function newestVersionFor(
   changes: readonly Change[],
   current: number,
@@ -539,11 +548,7 @@ function newestVersionFor(
   if (current === PROPOSAL_MERGE_EDIT_FORMAT_VERSION) {
     return PROPOSAL_MERGE_EDIT_FORMAT_VERSION;
   }
-  if (
-    current === PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION ||
-    usesColumns(changes) ||
-    usesTags(changes)
-  ) {
+  if (keepsOrUsesColumnsTags(changes, current)) {
     return PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION;
   }
   if (current === PROPOSAL_REVIEWERS_FORMAT_VERSION) {
