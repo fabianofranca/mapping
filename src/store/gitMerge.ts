@@ -1321,6 +1321,22 @@ async function ownMerge(env: MergeEnv): Promise<
     : { state, merge, head: head.hash };
 }
 
+/** Whether `HEAD`'s project reads: a Discard that would write a `mapping.json` the app cannot open stops before anything is written. */
+async function headProjectReads(
+  env: MergeEnv,
+  repo: GitRepo,
+  hash: string,
+): Promise<boolean> {
+  const commit = await readCommit(repo, hash);
+  const source: HistorySource = {
+    id: shortHash(hash),
+    tree: await resolveProjectTree(repo, commit.tree, env.projectPath),
+    author: commit.author.name,
+    at: new Date(commit.author.timestamp * 1000).toISOString(),
+  };
+  return (await readHistoryProject(repo, source)).ok;
+}
+
 /** What Discard needs of the merge it found, besides the environment. */
 interface DiscardPlan {
   readonly taken: readonly TakenPath[];
@@ -1345,17 +1361,6 @@ function restoreTree(
   });
 }
 
-/** The restore, then `MERGE_HEAD` last: the outcome that stops Discard, or `discarded`. */
-async function restoreAndFinish(
-  env: MergeEnv,
-  plan: DiscardPlan,
-  hooks: MergeHooks,
-): Promise<DiscardMergeOutcome> {
-  const restored = await restoreTree(env, plan, hooks);
-  if (!restored.ok) return { status: 'refused', refusal: restored.refusal };
-  return finishDiscard(env, hooks);
-}
-
 /**
  * A merge that touched the project's `mapping.json` (decision 19): the proposal first, then the
  * session is suspended, `.git` and the working tree (`mapping.json` from `HEAD`'s blob) are written,
@@ -1372,13 +1377,21 @@ async function discardWithProject(
   const stopped = await removeMergeProposal(deps, plan.proposalId);
   if (stopped !== null) return stopped;
   await hooks.afterProposal?.();
+  // Once the files are written the old session is not coming back (it holds the merged project): a
+  // later failure still reopens the project and answers as it failed; a rerun finishes the Discard.
+  let written = false;
   const guarded = await runSuspended(
     session,
-    () => restoreAndFinish(env, plan, hooks),
-    (outcome) => outcome.status === 'discarded',
+    async () => {
+      const restored = await restoreTree(env, plan, hooks);
+      if (!restored.ok) return { status: 'refused', refusal: restored.refusal } as const;
+      written = true;
+      return finishDiscard(env, hooks);
+    },
+    () => written,
   );
   if (guarded.busy) return { status: 'busy' };
-  if (guarded.value.status === 'discarded') await reopenProject(session);
+  if (written) await reopenProject(session);
   return guarded.value;
 }
 
@@ -1422,9 +1435,10 @@ async function runDiscard(
     mappingPath: touch.mapping ? mappingPath : null,
     proposalId: parseMergeMessage(merge.message ?? '').proposalId,
   };
-  return touch.mapping
-    ? discardWithProject(env, deps, plan, hooks)
-    : discardKeepingProject(env, deps, plan, hooks);
+  if (!touch.mapping) return discardKeepingProject(env, deps, plan, hooks);
+  // Read first: a `HEAD` project that cannot be read leaves everything as it is.
+  if (!(await headProjectReads(env, state.repo, head))) return { status: 'error' };
+  return discardWithProject(env, deps, plan, hooks);
 }
 
 /**

@@ -1245,7 +1245,18 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
   };
 
   /** "Discard merge": asks for the permission first; reloads after, also after an unfinished one (the merge is still shown). */
+  let discardRunning = false;
   const discard = async (): Promise<DiscardMergeResult> => {
+    // One writer at a time: a switch or another Discard that is suspending the session answers `busy`.
+    if (switchRunning || discardRunning) return { status: 'busy' };
+    discardRunning = true;
+    try {
+      return await discardOnce();
+    } finally {
+      discardRunning = false;
+    }
+  };
+  const discardOnce = async (): Promise<DiscardMergeResult> => {
     let outcome: DiscardMergeOutcome;
     try {
       if (!(await ensureWrite())) {

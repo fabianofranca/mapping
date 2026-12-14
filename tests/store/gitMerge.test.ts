@@ -1734,6 +1734,29 @@ describe('discardMerge, decision 31', () => {
     expect(refusing.events).toEqual(['remove-proposal', 'suspend', 'resume']);
   });
 
+  it('a failure after the files were written reopens the project instead of resuming the stale session', async () => {
+    const b = build(CONFLICT_MERGE);
+    const { harness } = await prepared(b);
+    await toDisk(b, harness);
+    const copy = await b.fixture.toMemory();
+    const failing = harnessOf(copy);
+    failing.created.push(harness.created[0] as Proposal);
+    const outcome = await discardMerge(envOf(copy, [PROJECT]), failing.deps, {
+      // A lock another process takes after the working tree was written: `MERGE_*` cannot go.
+      write: (step) => {
+        if (step === 'worktree') copy.put('.git/MERGE_MSG.lock', '');
+      },
+    });
+    expect(outcome.status).toBe('refused');
+    expect(failing.events).toEqual(['remove-proposal', 'suspend', 'reopen']);
+    await b.fixture.fromMemory(copy);
+    expect(hasGitFile(b, 'MERGE_HEAD')).toBe(true);
+    // mapping.json is already HEAD's: the project reopens from it.
+    expect(readFileSync(join(b.fixture.dir, MAPPING), 'utf8')).toBe(
+      b.fixture.git('show', `HEAD:${MAPPING}`),
+    );
+  });
+
   it('a reopen that throws closes the project; the merge is discarded all the same', async () => {
     const b = build(CONFLICT_MERGE);
     const { harness } = await prepared(b);
