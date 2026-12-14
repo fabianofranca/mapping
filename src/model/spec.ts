@@ -2644,7 +2644,8 @@ function checkNoFieldResources(
 /**
  * Before `SPEC_ROWS_ICONS_FORMAT_VERSION`, `values` on an `icon` field or column (`sources[].values`) and
  * `code.<platform>.values` (base and `variants` cases) of an `icon` field keep the errors they had: `only allowed in
- * enum fields` and `must be an enum field of the type`, at the exact path.
+ * enum fields` and `must be an enum field of the type`, at the exact path (an invalid icon name in them adds its own
+ * error at the deeper path, as at the current version).
  */
 function checkNoIconValues(
   layers: readonly {

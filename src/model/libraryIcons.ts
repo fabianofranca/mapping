@@ -127,6 +127,7 @@ interface IconFieldLike {
   readonly default?: unknown;
   readonly sources?: readonly { readonly values?: Readonly<Record<string, string>> }[];
   readonly columns?: readonly IconFieldLike[];
+  readonly fields?: readonly IconFieldLike[];
 }
 
 function defaultIssues(
@@ -256,7 +257,14 @@ export function enumIconOptionIssues(
             `${here}.columns`,
             set,
           )
-        : [];
+        : field.type === 'object' && old?.type === 'object'
+          ? enumIconOptionIssues(
+              specPath,
+              { previous: old.fields ?? [], next: field.fields ?? [] },
+              `${here}.fields`,
+              set,
+            )
+          : [];
     if (field.type !== 'icon' || old?.type !== 'enum') return nested;
     return [
       ...nested,

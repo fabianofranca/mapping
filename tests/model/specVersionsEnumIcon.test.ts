@@ -134,19 +134,34 @@ describe('enum to icon: level 2 of validateLibrary', () => {
   const DIR = 'tests/fixtures/icons';
   const read = (path: string) => readFileSync(join(DIR, path), 'utf8');
 
-  function pack(oldOptions: string[]): { files: LibraryFile[]; previous: Spec } {
+  function pack(
+    oldOptions: string[],
+    inObject = false,
+  ): { files: LibraryFile[]; previous: Spec } {
     const json = JSON.parse(read('icons.spec.json')) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
     const oldJson = structuredClone(json);
-    oldJson.layers[0].annotationTypes[0].fields[0] = {
-      key: 'icon',
-      type: 'enum',
-      options: oldOptions,
-    };
+    const fieldsOf = (j: Record<string, any>) =>
+      j.layers[0].annotationTypes[0].fields as unknown[]; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const enumField = { key: 'icon', type: 'enum', options: oldOptions };
+    if (inObject) {
+      oldJson.formatVersion = 41;
+      fieldsOf(oldJson).push({ key: 'wrap', type: 'object', fields: [enumField] });
+    } else {
+      fieldsOf(oldJson)[0] = enumField;
+    }
     const old = parseSpec(oldJson);
     if (!old.ok) throw new Error(old.errors.join('\n'));
     json.formatVersion = V;
     json.version = 2;
-    json.layers[0].annotationTypes[0].fields[0] = { key: 'icon', type: 'icon' };
+    if (inObject) {
+      fieldsOf(json).push({
+        key: 'wrap',
+        type: 'object',
+        fields: [{ key: 'icon', type: 'icon' }],
+      });
+    } else {
+      fieldsOf(json)[0] = { key: 'icon', type: 'icon' };
+    }
     const files: LibraryFile[] = [
       { path: 'icons.spec.json', text: JSON.stringify(json) },
       { path: 'components/badge.json', text: read('components/badge.json') },
@@ -163,6 +178,19 @@ describe('enum to icon: level 2 of validateLibrary', () => {
     expect(warns).toHaveLength(2);
     expect(warns[0]?.message).toContain('gone');
     expect(warns[1]?.message).toContain('missing');
+  });
+
+  it('warns for an enum that became an icon inside an object field', () => {
+    const { files, previous } = pack(['check', 'gone'], true);
+    const report = validateLibrary({ files, previous });
+    expect(report.errors).toEqual([]);
+    const warns = report.issues.filter((i) => i.severity === 'warning');
+    const missing = warns.filter((w) => w.code === 'library.iconEnumOptionMissing');
+    expect(missing).toHaveLength(1);
+    expect(missing[0]?.path).toBe(
+      'layers[0].annotationTypes[0].fields[2].fields[0].type',
+    );
+    expect(missing[0]?.message).toContain('gone');
   });
 
   it('is quiet when every old option is in the set', () => {
