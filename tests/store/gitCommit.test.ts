@@ -490,7 +490,7 @@ describe('planCommit during a merge', () => {
     expect(plan.merge).toMatchObject({
       own: true,
       proposalId: 'merge-1-abcd',
-      resolved: { total: 3, theirs: 2, ours: 1 },
+      resolved: { total: 3, theirs: 2, ours: 1, edited: 0 },
     });
   });
 
@@ -539,31 +539,38 @@ describe('the merge commit refuses (decision 29)', () => {
     });
   });
 
-  it('refuses while the merge proposal is open, and commits once it is applied', async () => {
+  it('refuses while the merge proposal is open, and commits once it is concluded (the proposal is gone)', async () => {
     const c = mergeable(['proj/mapping.json']);
     merging(c);
-    writeFileSync(
-      gitPath(c.fixture, 'MERGE_MSG'),
-      `Merge branch 'other' into main\n\n${MARKED}# Mapping merge proposal: merge-1-abcd\n`,
-    );
+    const msg = `Merge branch 'other' into main\n\n${MARKED}# Mapping merge proposal: merge-1-abcd\n`;
+    writeFileSync(gitPath(c.fixture, 'MERGE_MSG'), msg);
     // What the session writes for the project: the resolved file.
-    put(c.fixture, {
-      'proj/mapping.json': '{"v":"resolved"}\n',
-      'proj/proposals/merge-1-abcd/proposal.json': '{"id":"merge-1-abcd"}\n',
-    });
-    let status = 'open';
+    put(c.fixture, { 'proj/mapping.json': '{"v":"resolved"}\n' });
     const proposal = () =>
-      ({ id: 'merge-1-abcd', status, changes: [], decisions: {} }) as unknown as Proposal;
-    const env = { ...(await envFor(c.fixture)), proposal };
+      ({
+        id: 'merge-1-abcd',
+        status: 'open',
+        changes: [],
+        decisions: {},
+      }) as unknown as Proposal;
     const open = { kind: 'unsupported-write', reason: 'merge-proposal-open' };
-    expect(planOf(await planCommit(env)).refusal).toEqual(open);
-    expect(await commitSafely(env, { message: 'm', author: AUTHOR })).toEqual({
+    const openEnv = { ...(await envFor(c.fixture)), proposal };
+    expect(planOf(await planCommit(openEnv)).refusal).toEqual(open);
+    expect(await commitSafely(openEnv, { message: 'm', author: AUTHOR })).toEqual({
       status: 'refused',
       refusal: open,
     });
-    status = 'applied';
-    expect(planOf(await planCommit(env)).files.map((f) => f.path)).toContain(
-      'proj/proposals/merge-1-abcd/proposal.json',
+    // Conclude merge…: the line is written, the proposal's folder is removed (D32).
+    writeFileSync(
+      gitPath(c.fixture, 'MERGE_MSG'),
+      `${msg}# Mapping merge resolved: 3 (1 theirs, 1 ours, 1 edited)\n`,
+    );
+    const env = { ...(await envFor(c.fixture)), proposal: () => null };
+    const plan = planOf(await planCommit(env));
+    expect(plan.refusal).toBeNull();
+    expect(plan.merge?.resolved).toEqual({ total: 3, theirs: 1, ours: 1, edited: 1 });
+    expect(plan.files.map((f) => f.path).filter((p) => p.includes('proposals/'))).toEqual(
+      [],
     );
     const outcome = await commitSafely(env, { message: 'Merge other\n', author: AUTHOR });
     if (outcome.status !== 'committed') throw new Error(JSON.stringify(outcome));
@@ -571,8 +578,8 @@ describe('the merge commit refuses (decision 29)', () => {
     c.fixture.git('fsck', '--strict');
     expect(c.fixture.git('ls-files', '-u')).toBe('');
     expect(c.fixture.git('show', 'HEAD:proj/mapping.json')).toBe('{"v":"resolved"}\n');
-    expect(c.fixture.git('ls-tree', '-r', '--name-only', 'HEAD')).toContain(
-      'proj/proposals/merge-1-abcd/proposal.json',
+    expect(c.fixture.git('ls-tree', '-r', '--name-only', 'HEAD')).not.toContain(
+      'proposals/',
     );
   });
 

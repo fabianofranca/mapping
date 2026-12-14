@@ -1,7 +1,7 @@
 import type { ReadonlySignal } from '@preact/signals';
 import { createContext, type ComponentChildren } from 'preact';
 import { useContext } from 'preact/hooks';
-import type { Entry, Layer, RowParent } from '../model';
+import type { Entry, Layer, RowParent, TableRow } from '../model';
 import type { DetailsSection } from '../store/ui';
 
 // Details extension point (phase 9.5): the normal panels (`MarkingPanel`,
@@ -30,6 +30,14 @@ export interface RemovedAnnotation {
 /** Rows of a table that the shown value gained, and the note of those that went away. */
 export interface TableRowsExtra {
   readonly added: ReadonlySet<string>;
+  /** Cells that changed (row id, then column key) with the text they had before (stage #5229, RV4, D24). */
+  readonly changedCells?: ReadonlyMap<string, ReadonlyMap<string, string>>;
+  /** Rows of this level that left, to draw struck through with "Removed" where they were (D24). */
+  readonly removedRows?: readonly {
+    readonly row: TableRow;
+    /** The id of the row it followed that is still here (`null`: it was first, or nothing before it stayed). */
+    readonly after: string | null;
+  }[];
   /** Name of the badge + the new rows ("New row"). */
   readonly addedLabel: string;
   /** Text below the table (e.g. the rows that go away); `null` with nothing to say. */
@@ -49,6 +57,11 @@ export interface DetailsExtension {
    * or `null`.
    */
   readonly below: (entityId: string, field: string) => ComponentChildren;
+  /**
+   * "Only changed" (RV4, D5): the field has no change while its entity has others, so the filter hides it. `false`
+   * for a field with a change and for an entity with no field-level changes (a new or removed one).
+   */
+  readonly unchanged: (entityId: string, field: string) => boolean;
   /** Item header right below the identity (the decision and the warnings); `null` without it. */
   readonly header: (entityId: string) => ComponentChildren;
   /** Decision of the created or removed annotation (✓ ✕), in its header; `null` on the others. */

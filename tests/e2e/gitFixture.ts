@@ -17,6 +17,7 @@ import {
   deletePage,
   moveRootsToPage,
   removeMarking,
+  renameContainer,
   renameLayer,
   renameMarking,
   serialize,
@@ -380,6 +381,38 @@ export function buildChangesFixture(): GitFixture {
       { message: 'Delete a page', project: h3 },
     ],
     h3,
+  );
+}
+
+/**
+ * A container and a marking renamed in one commit (stage #5229, CL2, finding 1.2; R132.3). Commits, oldest first:
+ *   R1 "Login screen": the container `Login` (I1) with the marking `Email` (M1)
+ *   R2 "Rename both": `Login` → `Sign in` and `Email` → `Email address`
+ * The open project is R2 as committed. The Changes window of R2 has a container row (it expands in
+ * place) and a marking row (it selects).
+ */
+export function buildRenameFixture(): GitFixture {
+  let r1 = projectWithLayer({
+    id: '00000000-0000-4000-8000-000000005259',
+    name: 'History',
+    now: NOW,
+    firstLayer: { id: 'L1', name: 'Components', color: '#1e88e5' },
+  });
+  r1 = addContainer(r1, { id: 'I1', file: 'images/home.png', width: 800, height: 600 });
+  r1 = renameContainer(r1, 'I1', 'Login');
+  r1 = createMarking(r1, {
+    id: 'M1',
+    containerId: 'I1',
+    name: 'Email',
+    rect: { x: 10, y: 10, width: 300, height: 100 },
+  });
+  const r2 = renameMarking(renameContainer(r1, 'I1', 'Sign in'), 'M1', 'Email address');
+  return buildRepo(
+    [
+      { message: 'Login screen', project: r1 },
+      { message: 'Rename both', project: r2 },
+    ],
+    r2,
   );
 }
 

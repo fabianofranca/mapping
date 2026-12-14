@@ -187,13 +187,13 @@ export const pagesPtBR: Record<keyof typeof pagesEnUS, string> = {
   'page.move.menuEmpty': 'Não há outra página',
   'page.move.done': 'Movido para {name}',
   'page.move.open': 'Abrir a página',
-  'page.move.refusedTitle': 'A mudança cortaria setas',
+  'page.move.refusedTitle': 'A alteração cortaria setas',
   'page.move.refusedText':
     'Uma seta não pode ligar marcações de páginas diferentes. Nada foi movido. Estas setas cruzam entre o grupo e o resto da página:',
   'page.move.refusedArrow': '{from} → {to}',
   'page.move.goToArrow': 'Ir para a seta',
-  'page.move.refusedAnchorsTitle': 'A mudança cortaria âncoras',
-  'page.move.refusedBothTitle': 'A mudança cortaria setas e âncoras',
+  'page.move.refusedAnchorsTitle': 'A alteração cortaria âncoras',
+  'page.move.refusedBothTitle': 'A alteração cortaria setas e âncoras',
   'page.move.refusedAnchorsText':
     'Uma âncora não pode ligar marcações de páginas diferentes. Nada foi movido. Estas âncoras cruzam entre o grupo e o resto da página:',
   'page.move.refusedAnchor': '{marking} ancorada em {to}',

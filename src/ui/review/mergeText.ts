@@ -1,5 +1,6 @@
 import type { TranslationKey } from '../../i18n';
 import type { Project } from '../../model';
+import { reviewOrigin, type ReviewOrigin } from './reviewOrigin';
 
 // The wording of the review of a merge proposal (stage #3231, MR4, decisions 15 to 20 and 25): ours
 // and theirs in place of before and after. The one test lives here: components never read `merge`
@@ -32,12 +33,12 @@ export type MergeWorded =
   | 'preview.after'
   | 'preview.beforeName'
   | 'preview.afterName'
-  | 'preview.cropName'
-  | 'preview.cropCaption'
   | 'panel.notInView.before'
   | 'panel.notInView.after'
   | 'panel.seeBefore'
   | 'panel.seeAfter'
+  | 'panel.createdByProposal'
+  | 'tree.removed'
   | 'diff.current'
   | 'diff.before'
   | 'diff.after'
@@ -56,17 +57,91 @@ export type MergeWorded =
   | 'hint.conflictEntity'
   | 'details.decideHint';
 
-/** The key of a text: the merge variant on a merge proposal, the ordinary one otherwise. */
-export function reviewKey(merge: boolean, name: MergeWorded): TranslationKey {
-  return merge ? `review.merge.${name}` : `review.${name}`;
+/** The texts a History comparison says in its own words (`review.history.<name>`): the rest is the agent's. */
+type HistoryWorded =
+  'diff.current' | 'pop.proposed' | 'panel.createdByProposal' | 'tree.removed';
+
+const HISTORY_WORDED: ReadonlySet<MergeWorded> = new Set<HistoryWorded>([
+  'diff.current',
+  'pop.proposed',
+  'panel.createdByProposal',
+  'tree.removed',
+]);
+
+/** The texts a restore says in its own words (`review.restore.<name>`): Current and Restored. */
+type RestoreWorded = Exclude<
+  MergeWorded,
+  | 'pop.decidedBy.accepted'
+  | 'pop.decidedBy.rejected'
+  | 'pop.overwrite'
+  | 'pop.keepCurrent'
+  | 'pop.acceptConflict'
+  | 'pop.rejectConflict'
+  | 'decide.acceptConflict'
+  | 'decide.rejectConflict'
+  | 'decide.acceptConflictHint'
+  | 'decide.rejectConflictHint'
+  | 'hint.conflict'
+  | 'hint.conflictEntity'
+  | 'details.decideHint'
+>;
+
+const RESTORE_WORDED: ReadonlySet<MergeWorded> = new Set<RestoreWorded>([
+  'view.before',
+  'view.after',
+  'compare.before',
+  'compare.after',
+  'compare.beforeTag',
+  'compare.afterTag',
+  'compare.names',
+  'compare.handle',
+  'compare.blend',
+  'compare.valueText',
+  'compare.valueTextBefore',
+  'preview.before',
+  'preview.after',
+  'preview.beforeName',
+  'preview.afterName',
+  'panel.notInView.before',
+  'panel.notInView.after',
+  'panel.seeBefore',
+  'panel.seeAfter',
+  'diff.current',
+  'diff.before',
+  'diff.after',
+  'pop.proposed',
+  'panel.createdByProposal',
+  'tree.removed',
+]);
+
+/**
+ * The key of a text per review origin (D17): the merge variant on a merge, the History and restore
+ * variants where they differ, the agent's (ordinary) one otherwise. A boolean stands for a merge.
+ */
+export function reviewKey(
+  origin: boolean | ReviewOrigin,
+  name: MergeWorded,
+): TranslationKey {
+  const o: ReviewOrigin = origin === true ? 'merge' : origin === false ? 'agent' : origin;
+  if (o === 'merge') return `review.merge.${name}`;
+  if (o === 'history' && HISTORY_WORDED.has(name)) {
+    return `review.history.${name as HistoryWorded}`;
+  }
+  if (o === 'restore' && RESTORE_WORDED.has(name)) {
+    return `review.restore.${name as RestoreWorded}`;
+  }
+  return `review.${name}`;
 }
 
 /** The same, for a caller that holds the proposal (the pure helpers) rather than the hook's flag. */
 export function proposalKey(
-  p: { readonly merge?: unknown } | null | undefined,
+  p: { readonly id?: string; readonly merge?: unknown } | null | undefined,
   name: MergeWorded,
 ): TranslationKey {
-  return reviewKey(isMergeProposal(p), name);
+  return reviewKey(
+    p?.id === undefined ? isMergeProposal(p) : reviewOrigin({ id: p.id, merge: p.merge }),
+    name,
+  );
 }
 
 const usageByProject = new WeakMap<Project, ReadonlyMap<string, number>>();

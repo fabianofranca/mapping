@@ -292,10 +292,18 @@ export function setChangesAvailable(available: boolean): void {
     changesAvailableSignal.value = available;
 }
 
+/**
+ * A merge review of the live project also gets the Changes window (stage #5229, RV6, D37). A flag of its
+ * own: `App` rewrites the History one on every render.
+ */
+const mergeReviewChangesSignal = signal(false);
+
 /** The window can be shown for the open project. */
 export function isToolWindowAvailable(id: ToolWindowId): boolean {
   if (id === 'history') return historyAvailableSignal.value;
-  if (id === 'changes') return changesAvailableSignal.value;
+  if (id === 'changes') {
+    return changesAvailableSignal.value || mergeReviewChangesSignal.value;
+  }
   return true;
 }
 
@@ -441,6 +449,19 @@ export function enterHistoryLayout(): void {
   for (const id of leftBeforeHistory) next.delete(id);
   next.add('changes');
   openIds.value = next;
+}
+
+/** A merge review opened: Changes is available and takes the left column (the windows there come back after). */
+export function enterMergeReviewLayout(): void {
+  mergeReviewChangesSignal.value = true;
+  enterHistoryLayout();
+}
+
+/** The merge review closed: Changes goes away and the left windows come back. */
+export function leaveMergeReviewLayout(): void {
+  if (!mergeReviewChangesSignal.value) return;
+  mergeReviewChangesSignal.value = false;
+  leaveHistoryLayout();
 }
 
 /**

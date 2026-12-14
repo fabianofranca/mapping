@@ -19,8 +19,9 @@ import { PrepareOutcome, usePrepareMerge, type PrepareState } from './PrepareMer
 
 // Merge branch… (stage #4763, GW4, decisions 23 and 24): choose a branch, see what the merge would
 // do, and, when it has to go to the terminal, open its steps. **Prepare merge** (GW5, decision 25)
-// asks for the write permission from the click and starts the merge: a merge with no conflict goes
-// to the commit dialog, one with conflicts to the review of its merge proposal; an unfinished one
+// asks for the write permission from the click and starts the merge: a merge with no conflict offers
+// Review first (the in-memory review of what comes in) or Merge directly (the commit dialog), one with
+// conflicts goes to the review of its merge proposal; an unfinished one
 // says the merge is in progress and offers Discard. It publishes
 // `data-merge-branch`, `data-merge-ahead`, `data-merge-capped` and `data-merge-merged` on each row,
 // and `data-merge-preview` (with `data-merge-status` and the counts) for the tests and the tester.
@@ -423,28 +424,66 @@ function BranchList({
   );
 }
 
+/** A ready plan with no conflict: the dialog says so and offers the review before the merge (stage #5229, RV8, D9). */
+function isCleanPlan(plan: MergePlan | null): boolean {
+  return plan?.status === 'ready' && plan.conflicts === 0;
+}
+
+/** With no conflict the button merges directly (Review first is the primary); else it prepares the merge. */
+function prepareLabel(clean: boolean): TranslationKey {
+  return clean ? 'history.merge.mergeDirect' : 'history.merge.prepare';
+}
+
+/** A ready or terminal plan, and no Prepare under way or finished: the buttons are on. */
+function canPrepare(plan: MergePlan | null, prepare: PrepareState): boolean {
+  const idle = prepare.status === 'idle' || prepare.status === 'failed';
+  return idle && (plan?.status === 'ready' || plan?.status === 'terminal');
+}
+
+function ReviewFirstButton({
+  enabled,
+  onReview,
+}: {
+  readonly enabled: boolean;
+  readonly onReview: () => void;
+}) {
+  return (
+    <Button
+      variant="primary"
+      data-merge-review-first
+      disabled={!enabled}
+      onClick={onReview}
+    >
+      {t('history.merge.reviewFirst')}
+    </Button>
+  );
+}
+
 function PrepareButton({
   plan,
   prepare,
   onPrepare,
+  onReview,
 }: {
   readonly plan: MergePlan | null;
   readonly prepare: PrepareState;
   readonly onPrepare: () => void;
+  readonly onReview: () => void;
 }) {
   const [terminal, setTerminal] = useState(false);
   const status = plan?.status;
-  const idle = prepare.status === 'idle' || prepare.status === 'failed';
-  const enabled = idle && (status === 'ready' || status === 'terminal');
+  const enabled = canPrepare(plan, prepare);
+  const clean = isCleanPlan(plan);
   return (
     <>
+      {clean && <ReviewFirstButton enabled={enabled} onReview={onReview} />}
       <Button
-        variant="primary"
+        variant={clean ? 'default' : 'primary'}
         data-merge-prepare
         disabled={!enabled}
         onClick={status === 'ready' ? onPrepare : () => setTerminal(true)}
       >
-        {t('history.merge.prepare')}
+        {t(prepareLabel(clean))}
       </Button>
       {terminal && plan?.status === 'terminal' && (
         <MergeInTerminalDialog plan={plan} onClose={() => setTerminal(false)} />
@@ -465,11 +504,13 @@ function DialogActions({
   plan,
   prepare,
   onPrepare,
+  onReview,
   onClose,
 }: {
   readonly plan: MergePlan | null;
   readonly prepare: PrepareState;
   readonly onPrepare: () => void;
+  readonly onReview: () => void;
   readonly onClose: () => void;
 }) {
   return (
@@ -478,7 +519,12 @@ function DialogActions({
       <Button disabled={prepare.status === 'running'} onClick={onClose}>
         {prepare.status === 'incomplete' ? t('common.close') : t('common.cancel')}
       </Button>
-      <PrepareButton plan={plan} prepare={prepare} onPrepare={onPrepare} />
+      <PrepareButton
+        plan={plan}
+        prepare={prepare}
+        onPrepare={onPrepare}
+        onReview={onReview}
+      />
     </>
   );
 }
@@ -492,8 +538,12 @@ export function MergeBranchDialog({
   readonly history: GitHistory;
   /** A row already picked on open (Merge into <current>…, decision 19). */
   readonly initial?: MergeCandidate;
-  /** The merge started: `noConflict` goes to the commit dialog, else to the review of the proposal. */
-  readonly onPrepared: (noConflict: boolean, proposalId: string | null) => void;
+  /** The merge started: `noConflict` goes to the commit dialog (or, with `review`, to the review of what comes in), else to the review of the proposal. */
+  readonly onPrepared: (
+    noConflict: boolean,
+    proposalId: string | null,
+    review: boolean,
+  ) => void;
   readonly onClose: () => void;
 }) {
   const entries = useEntries(history);
@@ -516,6 +566,7 @@ export function MergeBranchDialog({
           plan={plan}
           prepare={prepare.state}
           onPrepare={() => chosen && prepare.run(chosen.candidate)}
+          onReview={() => chosen && prepare.run(chosen.candidate, true)}
           onClose={onClose}
         />
       }

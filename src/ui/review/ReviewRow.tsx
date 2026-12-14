@@ -3,7 +3,7 @@ import { t } from '../../i18n';
 import type { ChangeType, LevelState } from '../../model';
 import { classes } from '../controls/classes';
 import { Icon } from '../icons';
-import { ChangeKind } from './ChangeKind';
+import { ChangeBadge, badgeKindOf } from './ChangeBadge';
 import { DecisionControl, type DecisionValue } from './DecisionControl';
 import { useDecidable } from './useReview';
 import { DecisionMark, type DecisionCounts } from './DecisionMark';
@@ -169,7 +169,7 @@ export function ReviewRow({
           <span class="review-row-toggle" aria-hidden="true" />
         )}
         {decidable && <DecisionMark state={state} counts={counts} />}
-        {type && <ChangeKind type={type} size="sm" />}
+        {type && <ChangeBadge kind={badgeKindOf(type)} />}
         <span class="review-row-label" title={label}>
           {label}
         </span>

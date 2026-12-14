@@ -22,7 +22,7 @@ import { ChangeKind } from './ChangeKind';
 import { DecisionControl, REVIEW_KEYS } from './DecisionControl';
 import { ImageCompare } from './ImageCompare';
 import { reviewKey } from './mergeText';
-import { useDecidable, useDecide, useMergeReview } from './useReview';
+import { useDecidable, useDecide, useReviewOrigin } from './useReview';
 
 // Canvas controls in review (HANDOFF-PROPOSALS 4.6 and 5.2): Current / Proposed (P), the
 // mark legend (L) and "Compare" on the swapped image, which opens the ImageCompare.
@@ -99,7 +99,7 @@ function useComparable(): string | null {
 
 export function ReviewViewToggle() {
   const { review } = useEditor();
-  const merge = useMergeReview();
+  const merge = useReviewOrigin();
   return (
     <Segmented
       label={t('review.view.label')}
@@ -201,7 +201,7 @@ function LegendSwatch({ side }: { readonly side: 'in' | 'out' }) {
 
 function LegendPanel() {
   const { ui } = useEditor();
-  const merge = useMergeReview();
+  const merge = useReviewOrigin();
   const panel = legendPanel;
   useLegendPlacement(panel);
   // Closing (X or Esc) gives focus back to the button that opens it, never to body (stage #515,
@@ -308,7 +308,7 @@ export function CompareDialog() {
   const decide = useDecide();
   const decidable = useDecidable();
   const imageId = ui.compareImage.value;
-  const merge = useMergeReview();
+  const merge = useReviewOrigin();
   const p = review.derived.proposal.value;
   // The "before" image is the confirmed project's by definition (not the view's): it is the base
   // of the comparison with the proposed file.

@@ -31,6 +31,7 @@ import { DetailsExtensionContext } from '../DetailsExtension';
 import { useEditor } from '../EditorContext';
 import { annotationLabel, arrowText, markingLabel } from '../labels';
 import { OpenMarkContext } from '../review/ChangeMark';
+import { OpenFieldsContext } from '../review/FieldChange';
 import { useReviewItemExtension, useShownReviewItem } from '../review/reviewItem';
 import { ToolWindow } from '../ToolWindow';
 import { BoundTable, styledTableRows, type NestedLevel } from './BoundTable';
@@ -165,17 +166,17 @@ function useSource() {
   const reviewing = review.proposalId.value !== null;
   const reviewed = useShownReviewItem();
   const item = reviewing ? reviewed : null;
-  const { ext, openMark } = useReviewItemExtension(item);
+  const { ext, openMark, openFields } = useReviewItemExtension(item);
   const project = item?.project ?? review.derived.shownProject.value;
   const selection: Selection = item
     ? { kind: item.arrow ? 'arrow' : item.kind, id: item.id }
     : ui.selection.value;
-  return { project, selection, ext, openMark, reviewing };
+  return { project, selection, ext, openMark, openFields, reviewing };
 }
 
 export function TableWindow({ panel }: { readonly panel: EditorPanelProps }) {
   const { store } = useEditor();
-  const { project, selection, ext, openMark, reviewing } = useSource();
+  const { project, selection, ext, openMark, openFields, reviewing } = useSource();
   const location = tableLocation.value;
   const body = useRef<HTMLDivElement>(null);
   useLocationSync(project, selection);
@@ -195,60 +196,62 @@ export function TableWindow({ panel }: { readonly panel: EditorPanelProps }) {
     <ToolWindow id="table">
       <DetailsExtensionContext.Provider value={ext}>
         <OpenMarkContext.Provider value={openMark}>
-          <div class="table-window" ref={body}>
-            {location && shown ? (
-              <TableNavigator
-                annotationName={ownerName(project, shown.annotation)}
-                tables={tables}
-                location={location}
-                view={tableView.value}
-                onLocation={setTableLocation}
-                actions={actions}
-                bindLevel={(level, index) => {
-                  const bound = levelBinding(shown.fields, location, level.rows, index);
-                  if (!bound) return null;
-                  const levelReadOnly = readOnly || (index > 0 && followsStyle);
-                  return {
-                    aside: (ctx, rowId) => {
-                      const row = level.rows.find((r) => r._id === rowId);
-                      return row ? (
-                        <ObjectPane
-                          key={row._id}
-                          project={project}
+          <OpenFieldsContext.Provider value={openFields}>
+            <div class="table-window" ref={body}>
+              {location && shown ? (
+                <TableNavigator
+                  annotationName={ownerName(project, shown.annotation)}
+                  tables={tables}
+                  location={location}
+                  view={tableView.value}
+                  onLocation={setTableLocation}
+                  actions={actions}
+                  bindLevel={(level, index) => {
+                    const bound = levelBinding(shown.fields, location, level.rows, index);
+                    if (!bound) return null;
+                    const levelReadOnly = readOnly || (index > 0 && followsStyle);
+                    return {
+                      aside: (ctx, rowId) => {
+                        const row = level.rows.find((r) => r._id === rowId);
+                        return row ? (
+                          <ObjectPane
+                            key={row._id}
+                            project={project}
+                            annotation={shown.annotation}
+                            readOnly={levelReadOnly}
+                            onGoToAnnotation={panel.onGoToAnnotation}
+                            rootKey={location.fieldKey}
+                            table={bound.field}
+                            row={row}
+                            subTables={ctx.subTables}
+                          />
+                        ) : null;
+                      },
+                      render: (ctx) => (
+                        <BoundTable
+                          field={bound.field}
+                          {...(bound.level ? { level: bound.level } : {})}
                           annotation={shown.annotation}
+                          project={project}
                           readOnly={levelReadOnly}
                           onGoToAnnotation={panel.onGoToAnnotation}
-                          rootKey={location.fieldKey}
-                          table={bound.field}
-                          row={row}
                           subTables={ctx.subTables}
+                          chrome="pane"
                         />
-                      ) : null;
-                    },
-                    render: (ctx) => (
-                      <BoundTable
-                        field={bound.field}
-                        {...(bound.level ? { level: bound.level } : {})}
-                        annotation={shown.annotation}
-                        project={project}
-                        readOnly={levelReadOnly}
-                        onGoToAnnotation={panel.onGoToAnnotation}
-                        subTables={ctx.subTables}
-                        chrome="pane"
-                      />
-                    ),
-                  };
-                }}
-              />
-            ) : (
-              <>
-                <div class="table-bar table-bar-end">{actions}</div>
-                <p class="table-window-empty">
-                  {emptyText(selection, location !== null)}
-                </p>
-              </>
-            )}
-          </div>
+                      ),
+                    };
+                  }}
+                />
+              ) : (
+                <>
+                  <div class="table-bar table-bar-end">{actions}</div>
+                  <p class="table-window-empty">
+                    {emptyText(selection, location !== null)}
+                  </p>
+                </>
+              )}
+            </div>
+          </OpenFieldsContext.Provider>
         </OpenMarkContext.Provider>
       </DetailsExtensionContext.Provider>
     </ToolWindow>

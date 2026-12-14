@@ -236,6 +236,12 @@ export function changeRow(c: Change, labels: ProposalLabels): Json {
   };
 }
 
+/** An edited merge decision (formatVersion 21): `edited: true` and the value that applies in place of `to`. */
+function editedView(p: Proposal, id: string): { edited?: true; editedValue?: JsonValue } {
+  const value = p.decisions[id]?.value;
+  return value === undefined ? {} : { edited: true, editedValue: value };
+}
+
 /** A change: state, target and values before and after (and conflict/lock, if any). */
 export function changeView(
   p: Proposal,
@@ -254,6 +260,7 @@ export function changeView(
     ...(conflict ? { conflict } : {}),
     ...(status.locked ? { locked: true } : {}),
     ...(revised ? { revised } : {}),
+    ...editedView(p, c.id),
     ...(p.decisions[c.id]?.by ? { decidedBy: personView(p.decisions[c.id]!.by!) } : {}),
     ...(p.applied[c.id]?.by ? { appliedBy: personView(p.applied[c.id]!.by!) } : {}),
   };
@@ -422,7 +429,7 @@ function shellQuoted(path: string): string {
 
 /** What finishes a git merge: one `git add` of the project folder (its absolute real path works from any folder of the repository). */
 export function mergeAddText(folder: string): string {
-  return `git add ${shellQuoted(folder)} (the merged mapping.json, the proposal folder and the files the merge copied) and a commit`;
+  return `git add ${shellQuoted(folder)} (the merged mapping.json and the files the merge copied; the app removes the proposal folder when the review ends) and a commit`;
 }
 
 /**

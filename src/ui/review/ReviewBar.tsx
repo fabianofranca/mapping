@@ -1,21 +1,31 @@
 import type { ComponentChildren } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import { ariaKeys } from '../../app/shortcuts';
 import { t } from '../../i18n';
-import { effectiveFilters, hasActiveFilters } from '../../model';
+import {
+  bulkDecidable,
+  effectiveFilters,
+  hasActiveFilters,
+  type Proposal,
+  type ReviewTarget,
+} from '../../model';
+import type { GitHistory, MergeInProgressState } from '../../store/gitHistory';
+import { INCOMING_REVIEW_ID } from '../../store/mergeIncoming';
 import { BREAKPOINTS } from '../../theme/breakpoints';
 import { Button } from '../controls';
 import { useEditor } from '../EditorContext';
-import { CommitDialog } from '../history/CommitDialog';
 import { useProjectHistory } from '../history/useMergeInProgress';
 import { useMergeEnd } from './mergeEnd';
 import { Icon } from '../icons';
 import { MenuPopover } from '../MenuPopover';
-import { MergeApplyButton } from './MergeApplyButton';
+import { mergeCommitRequested } from './MergeCommitHost';
+import { MergeApplyButton, MergeDiscard } from './MergeApplyButton';
 import { useMediaQuery } from '../useMediaQuery';
 import { REVIEW_KEYS } from './DecisionControl';
 import { DecisionMark } from './DecisionMark';
+import { useReviewTitle } from './HeaderKind';
 import { Flag } from './Flag';
+import { reviewOrigin } from './reviewOrigin';
 import { ProgressBar } from './ReviewLevels';
 import { ReplacementApplyDialog } from './ReplacementApplyDialog';
 import { reviewBarRef } from './reviewBarRef';
@@ -26,6 +36,7 @@ import {
   useDecideVisible,
   useShowProblem,
 } from './useReview';
+import { useReviewCommands } from './useReviewCommands';
 
 // Review mode strip (HANDOFF-PROPOSALS 5.2, ReviewBar): REVIEW badge, title,
 // source, progress, counts and the four actions (Reject all changes, Accept all changes, Apply
@@ -52,6 +63,72 @@ function Stat({
       <b>{value}</b>
       <span class={compact ? 'visually-hidden' : 'review-stat-label'}>{label}</span>
     </span>
+  );
+}
+
+/** The counts of a merge review: conflicts without a side, ours, theirs and edited (an edit is an accepted decision with its own value). */
+function MergeStats({ narrow }: { readonly narrow: boolean }) {
+  const { review } = useEditor();
+  const c = review.derived.counts.value;
+  const none = Math.max(0, c.conflicts - c.ours - c.theirs - c.edited);
+  return (
+    <>
+      <Stat
+        label={t('review.merge.count.none')}
+        value={none}
+        compact={narrow}
+        warn={none > 0}
+      >
+        <DecisionMark state="undecided" decorative />
+      </Stat>
+      <Stat label={t('review.merge.count.ours')} value={c.ours} compact={narrow}>
+        <Icon name="merge" />
+      </Stat>
+      <Stat label={t('review.merge.count.theirs')} value={c.theirs} compact={narrow}>
+        <Icon name="merge" />
+      </Stat>
+      <Stat label={t('review.merge.count.edited')} value={c.edited} compact={narrow}>
+        <Icon name="note" />
+      </Stat>
+    </>
+  );
+}
+
+/** "All ours" / "All theirs": decide every conflict of the whole merge, in one decision. */
+function MergeBulk({ open }: { readonly open: boolean }) {
+  const { review } = useEditor();
+  const { report } = useReviewCommands();
+  const decideAll = (state: 'accepted' | 'rejected'): void => {
+    const p = review.derived.proposal.value;
+    const ids = p
+      ? bulkDecidable(p, review.derived.conflictIds.value)
+      : [...review.derived.conflictIds.value];
+    if (ids.length === 0) return;
+    const targets = ids.map((id): ReviewTarget => ({ level: 'change', id }));
+    void review.decideMany(targets, state).then((result) => {
+      if (result && !result.ok) report(result.error);
+    });
+  };
+  const disabled = !open || review.derived.conflictIds.value.size === 0;
+  return (
+    <>
+      <Button
+        data-merge-all="ours"
+        title={t('review.merge.allOursTip')}
+        disabled={disabled}
+        onClick={() => decideAll('rejected')}
+      >
+        {t('review.merge.allOurs')}
+      </Button>
+      <Button
+        data-merge-all="theirs"
+        title={t('review.merge.allTheirsTip')}
+        disabled={disabled}
+        onClick={() => decideAll('accepted')}
+      >
+        {t('review.merge.allTheirs')}
+      </Button>
+    </>
   );
 }
 
@@ -115,6 +192,85 @@ export function useApplyState() {
   };
 }
 
+/**
+ * The in-memory review of a merge with no conflict (stage #5229, RV8, D31): it closes by itself once the merge it
+ * showed is over (committed here, discarded or ended in the terminal), having seen it in progress first.
+ */
+function useCloseWhenMergeEnds(
+  history: GitHistory | null,
+  active: boolean,
+  close: () => void,
+) {
+  const inProgress = history !== null && history.mergeInProgress.value !== null;
+  const seen = useRef(false);
+  useEffect(() => {
+    if (!active) return;
+    if (inProgress) seen.current = true;
+    else if (seen.current) close();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the end of the merge closes it
+  }, [active, inProgress]);
+}
+
+/**
+ * Conclude merge… (stage #5229, RV9, D32/D33): once a merge proposal's review ends (the bar's button, the
+ * apply shortcut, the exit dialog's "Apply now" or a reload that finds it ended), the resolved line goes
+ * into `MERGE_MSG` and its folder is removed, so the merge commit never carries it; for the app's own
+ * merge the commit dialog opens after. A merge started in the terminal only loses the folder. A failure
+ * leaves the proposal as it was and the next time the review shows it retries.
+ */
+function useConcludeWhenEnded(
+  history: GitHistory | null,
+  p: Proposal | null,
+  commit: (open: boolean) => void,
+) {
+  const running = useRef<string | null>(null);
+  const target = mergeToConclude(history?.mergeInProgress.value ?? null, p);
+  const wanted = target?.id ?? null;
+  useEffect(() => {
+    if (history === null || target === null || running.current === target.id) return;
+    running.current = target.id;
+    void history.concludeMerge(target.id, target.own).then((result) => {
+      if (result.status === 'concluded') {
+        if (target.own) commit(true);
+      } else {
+        running.current = null;
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the end of the review concludes
+  }, [wanted]);
+}
+
+/** The ended review of the merge in progress: the app's own (named by `MERGE_MSG`) or a terminal merge's proposal. */
+function mergeToConclude(
+  progress: MergeInProgressState | null,
+  p: Proposal | null,
+): { readonly id: string; readonly own: boolean } | null {
+  if (progress === null || p === null || p.status === 'open') return null;
+  if (progress.ownMerge)
+    return progress.proposalId === p.id ? { id: p.id, own: true } : null;
+  const terminal = reviewOrigin(p) === 'merge' && p.id !== INCOMING_REVIEW_ID;
+  return terminal ? { id: p.id, own: false } : null;
+}
+
+/** What the bar of the in-memory merge review offers: Discard merge and Conclude merge… (the commit dialog). */
+function IncomingActions({
+  history,
+  onConclude,
+}: {
+  readonly history: GitHistory;
+  readonly onConclude: () => void;
+}) {
+  return (
+    <>
+      <MergeDiscard history={history} />
+      <Button variant="primary" data-merge-conclude onClick={onConclude}>
+        <Icon name="check" />
+        {t('review.applyCommit')}
+      </Button>
+    </>
+  );
+}
+
 export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
   const { review, session } = useEditor();
   const compact = useMediaQuery(`(max-width: ${BREAKPOINTS.compact}px)`);
@@ -122,6 +278,7 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
   const narrow = useMediaQuery(`(max-width: ${BREAKPOINTS.design - 1}px)`);
   const d = review.derived;
   const p = d.proposal.value;
+  const title = useReviewTitle(p);
   const decideVisible = useDecideVisible();
   const decidable = useDecidable();
   const apply = useApplyAccepted();
@@ -129,14 +286,20 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
   const showProblem = useShowProblem();
   const applyState = useApplyState();
   const history = useProjectHistory();
-  // The commit dialog lives here: the button goes once the proposal is applied.
-  const [committing, setCommitting] = useState(false);
+  // The commit dialog is the editor's (`MergeCommitHost`): concluding removes the proposal and closes this bar.
+  const setCommitting = (open: boolean): void => {
+    mergeCommitRequested.value = open ? history : null;
+  };
+  useConcludeWhenEnded(history, p, setCommitting);
+  const incoming = p?.id === INCOMING_REVIEW_ID;
+  useCloseWhenMergeEnds(history, incoming, onExit);
   if (!p) return null;
   // The merge proposal of the merge the app has in progress: Apply and commit… takes the button's place.
   const mergeApply =
     history !== null &&
     p.status === 'open' &&
     history.mergeInProgress.value?.proposalId === p.id;
+  const merge = reviewOrigin(p) === 'merge';
   const counts = d.counts.value;
   const filtered = hasActiveFilters(
     effectiveFilters(review.filters.value, session.perspective.id.value),
@@ -151,7 +314,9 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
     : t('review.rejectAll');
   const bulkDisabled = !open || (filtered && shown === 0);
 
-  const bulk = compact ? (
+  const bulk = merge ? (
+    <MergeBulk open={open} />
+  ) : compact ? (
     <MenuPopover label={t('review.bulk')} buttonLabel={t('review.bulkName')}>
       <Button
         role="menuitem"
@@ -199,8 +364,8 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
             <Icon name="proposal" />
             {t('review.mode')}
           </span>
-          <span class="review-bar-title" title={p.title}>
-            {p.title}
+          <span class="review-bar-title" title={title}>
+            {title}
           </span>
           {p.status === 'superseded' && (
             <Flag tone="warn">{t('proposals.status.superseded')}</Flag>
@@ -220,40 +385,49 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
         {decidable && (
           <div class="review-bar-stats">
             <ProgressBar summary={counts} />
-            <Stat
-              label={t('review.count.undecided')}
-              value={counts.undecided}
-              compact={narrow}
-            >
-              <DecisionMark state="undecided" decorative />
-            </Stat>
-            <Stat
-              label={t('review.count.accepted')}
-              value={counts.accepted}
-              compact={narrow}
-            >
-              <DecisionMark state="accepted" decorative />
-            </Stat>
-            <Stat
-              label={t('review.count.rejected')}
-              value={counts.rejected}
-              compact={narrow}
-            >
-              <DecisionMark state="rejected" decorative />
-            </Stat>
-            {counts.conflicts > 0 && (
-              <Stat
-                label={t('review.count.conflicts')}
-                value={counts.conflicts}
-                compact={narrow}
-                warn
-              >
-                <Icon name="warning" />
-              </Stat>
+            {merge ? (
+              <MergeStats narrow={narrow} />
+            ) : (
+              <>
+                <Stat
+                  label={t('review.count.undecided')}
+                  value={counts.undecided}
+                  compact={narrow}
+                >
+                  <DecisionMark state="undecided" decorative />
+                </Stat>
+                <Stat
+                  label={t('review.count.accepted')}
+                  value={counts.accepted}
+                  compact={narrow}
+                >
+                  <DecisionMark state="accepted" decorative />
+                </Stat>
+                <Stat
+                  label={t('review.count.rejected')}
+                  value={counts.rejected}
+                  compact={narrow}
+                >
+                  <DecisionMark state="rejected" decorative />
+                </Stat>
+                {counts.conflicts > 0 && (
+                  <Stat
+                    label={t('review.count.conflicts')}
+                    value={counts.conflicts}
+                    compact={narrow}
+                    warn
+                  >
+                    <Icon name="warning" />
+                  </Stat>
+                )}
+              </>
             )}
           </div>
         )}
         <div class="review-bar-actions">
+          {incoming && history !== null && (
+            <IncomingActions history={history} onConclude={() => setCommitting(true)} />
+          )}
           {decidable && (
             <>
               {applyState.blocked && (
@@ -275,9 +449,9 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
                 </span>
               )}
               {bulk}
+              {merge && history !== null && <MergeDiscard history={history} />}
               {mergeApply ? (
                 <MergeApplyButton
-                  onApplied={() => setCommitting(true)}
                   undecided={counts.undecided}
                   apply={applyState.conclude ? conclude : apply}
                   view={applyState}
@@ -307,9 +481,6 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
         </div>
       </section>
       <ReplacementApplyDialog />
-      {committing && history !== null && (
-        <CommitDialog history={history} onClose={() => setCommitting(false)} />
-      )}
     </>
   );
 }

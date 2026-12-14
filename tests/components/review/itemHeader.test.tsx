@@ -18,7 +18,12 @@ import { locale } from '../../../src/store/settings';
 import { sampleProject } from '../../model/fixtures';
 import { changeOf, propose } from '../../model/proposalFixtures';
 import { richScenario } from '../../store/proposalHarness';
-import { firstImport, showReviewPanel, type ReviewHarness } from './reviewHarness';
+import {
+  firstImport,
+  rv3OpenField,
+  showReviewPanel,
+  type ReviewHarness,
+} from './reviewHarness';
 
 // The item header (phase 9.6, HANDOFF-REVIEW-DETAILS 5.4): the three-state decision with the
 // text of each kind of item, the creation ("+ N annotations created"), the removal (what goes
@@ -59,10 +64,11 @@ describe('item header', () => {
     expect(
       within(header()).getByText('1 accepted, 0 rejected, 0 undecided'),
     ).toBeTruthy();
-    // The field marker follows.
+    // The field's decision follows (in the panel opened by a click on the field).
+    rv3OpenField();
     expect(
-      screen.getByRole('button', { name: /^Name: changed, accepted\./ }),
-    ).toBeTruthy();
+      screen.getByRole('button', { name: 'Accept: Name' }).getAttribute('aria-pressed'),
+    ).toBe('true');
     // Pressing the marked button again goes back to "undecided".
     fireEvent.click(within(header()).getByRole('button', { name: /^Accept marking: / }));
     await waitFor(() => expect(stateOf(h, ids.name)).toBeNull());
@@ -95,7 +101,7 @@ describe('item header', () => {
     ).toBe('false');
   });
 
-  it('creation: "+ N annotations created", the help and the "Created by the proposal" seal', async () => {
+  it('creation: "+ N annotations created", the help and the "New" flag', async () => {
     const { base, proposal } = firstImport();
     await showReviewPanel(
       { project: base, proposals: [proposal] },
@@ -108,7 +114,8 @@ describe('item header', () => {
         'Creating is one change: the fields marked + come in together.',
       ),
     ).toBeTruthy();
-    expect(screen.getByText('Created by the proposal')).toBeTruthy();
+    expect(screen.getAllByText('New').length).toBeGreaterThan(0);
+    expect(document.querySelector('.field-change')).toBeNull();
     expect(
       within(header()).getByRole('button', { name: 'Accept marking: Formulário' })
         .textContent,
@@ -124,14 +131,14 @@ describe('item header', () => {
     const annotation = changeOf(proposal, 'annotation', 'A1');
     const card = () => document.querySelector('[data-annotation="A1"]') as HTMLElement;
     fireEvent.click(
-      within(card()).getByRole('button', { name: /^Reject Annotation onClick created$/ }),
+      within(card()).getByRole('button', { name: /^Reject Annotation onClick$/ }),
     );
     await waitFor(() => expect(stateOf(h, annotation.id)).toBe('rejected'));
     // The Proposed view does not have the rejected annotation: the card takes its place.
     expect(within(card()).getByText('Creation rejected')).toBeTruthy();
     expect(
       within(card()).getByRole('button', {
-        name: /^Annotation onClick created: new, rejected/,
+        name: /^Annotation onClick: new, rejected/,
       }),
     ).toBeTruthy();
     // The marking was not decided together: the annotation only depends on it, not the other way around.
@@ -141,7 +148,7 @@ describe('item header', () => {
     fireEvent.click(
       within(card().querySelector('.decision-control') as HTMLElement).getByRole(
         'button',
-        { name: /^Accept Annotation onClick created$/ },
+        { name: /^Accept Annotation onClick$/ },
       ),
     );
     await waitFor(() => expect(stateOf(h, annotation.id)).toBe('accepted'));
@@ -161,10 +168,10 @@ describe('item header', () => {
     });
     expect(stateOf(h, annotation.id)).toBe('rejected');
     const notice = screen.getByText(/^1 change\(s\) rejected together: /);
-    expect(notice.textContent).toContain('Annotation onClick created');
+    expect(notice.textContent).toContain('Annotation onClick');
     expect(
       screen.getByRole('button', {
-        name: /^Annotation onClick created: new, rejected, decided together/,
+        name: /^Annotation onClick: new, rejected, decided together/,
       }),
     ).toBeTruthy();
     fireEvent.click(
@@ -186,7 +193,7 @@ describe('item header', () => {
     );
     expect(within(header()).getByText('Marking removed')).toBeTruthy();
     expect(document.querySelector('del.identity-name')?.textContent).toBe('Porta');
-    expect(screen.getAllByText('Will be removed').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Removed').length).toBeGreaterThan(0);
     // What goes along: the children (with a link) and the annotations per layer.
     expect(within(header()).getByText('Accepting also removes:')).toBeTruthy();
     fireEvent.click(within(header()).getByRole('button', { name: 'Maçaneta' }));
@@ -215,17 +222,16 @@ describe('item header', () => {
       return { base, proposal };
     };
 
-    it('open proposal, removal rejected: no "Will be removed" flag, the list stays (accepting is still possible)', async () => {
+    it('open proposal, removal rejected: no "Removed" flag, the list stays (accepting is still possible)', async () => {
       const { base, proposal } = removalWithOther();
       const h = await showReviewPanel(
         { project: base, proposals: [proposal] },
         { level: 'item', id: 'M1' },
       );
-      expect(screen.getAllByText('Will be removed').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('Removed').length).toBeGreaterThan(0);
       await act(async () => {
         await h.review.decide({ level: 'item', id: 'M1' }, 'rejected');
       });
-      expect(screen.queryByText('Will be removed')).toBeNull();
       expect(screen.queryByText('Removed')).toBeNull();
       expect(within(header()).getByText('Accepting also removes:')).toBeTruthy();
     });
@@ -247,7 +253,6 @@ describe('item header', () => {
         expect(h.review.derived.proposal.value?.status).toBe('applied'),
       );
       act(() => h.review.select({ level: 'item', id: 'M1' }));
-      expect(screen.queryByText('Will be removed')).toBeNull();
       expect(screen.queryByText('Removed')).toBeNull();
       expect(screen.queryByText('Accepting also removes:')).toBeNull();
     });
@@ -268,7 +273,6 @@ describe('item header', () => {
         expect(h.review.derived.proposal.value?.status).toBe('applied'),
       );
       act(() => h.review.select({ level: 'item', id: 'M1' }));
-      expect(screen.queryByText('Will be removed')).toBeNull();
       expect(screen.getAllByText('Removed').length).toBeGreaterThan(0);
       expect(screen.queryByText('Accepting also removes:')).toBeNull();
     });
@@ -336,10 +340,12 @@ describe('item header', () => {
       { level: 'project', id: null },
     );
     await h.review.decide({ level: 'project', id: null }, 'accepted');
-    const mark = await screen.findByRole('button', {
-      name: /involved in the invalid set/,
-    });
-    expect(mark.classList.contains('is-invalid')).toBe(true);
+    const row = (
+      await screen.findByRole('button', {
+        name: /involved in the invalid set/,
+      })
+    ).closest('li');
+    expect(row?.classList.contains('is-invalid')).toBe(true);
   });
 });
 

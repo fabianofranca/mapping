@@ -219,7 +219,7 @@ function summary(
   } else if (result.merged > 0) {
     parts.push(`merged ${result.merged} changes from theirs`);
   }
-  // One `git add` of the project folder covers the merged file, the proposal, the copied files and any binary conflict.
+  // One `git add` of the project folder covers the merged file, the copied files and any binary conflict; the app removes the proposal's folder when its review ends (stage #5229, D10).
   const project = dirname(path);
   if (proposal !== null) {
     const folder = posix.join(project, PROPOSALS_DIR, proposal);

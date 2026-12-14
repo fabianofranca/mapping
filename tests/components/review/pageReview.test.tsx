@@ -133,7 +133,7 @@ describe('the rows of the page entity read as text', () => {
 
   it('create', async () => {
     await levels((b) => createPage(b, { id: 'PG4', name: 'Cart' }));
-    expect(rowNames()).toContain('Page Cart created');
+    expect(rowNames()).toContain('Page Cart');
     expect(screen.getByText('Cart')).toBeTruthy();
   });
 
@@ -151,7 +151,7 @@ describe('the rows of the page entity read as text', () => {
 
   it('remove', async () => {
     await levels((b) => deletePage(b, 'PG3', { discard: true }));
-    expect(rowNames()).toContain('Page Page 3 removed');
+    expect(rowNames()).toContain('Page Page 3');
   });
 });
 

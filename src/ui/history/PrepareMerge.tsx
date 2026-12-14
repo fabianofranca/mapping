@@ -33,8 +33,15 @@ function failureText(result: PrepareMergeResult): string | null {
 }
 
 export interface PrepareHandlers {
-  /** The merge started: `noConflict` goes to the commit dialog, else to the review of `proposalId`. */
-  readonly onPrepared: (noConflict: boolean, proposalId: string | null) => void;
+  /**
+   * The merge started: `noConflict` goes to the commit dialog, or, with `review`, to the in-memory review of
+   * what comes in (RV8); else to the review of `proposalId`.
+   */
+  readonly onPrepared: (
+    noConflict: boolean,
+    proposalId: string | null,
+    review: boolean,
+  ) => void;
   /** The plan was recomputed and is no longer ready: the preview shows it instead. */
   readonly onPlan: (plan: UnpreparedPlan) => void;
 }
@@ -48,7 +55,7 @@ function settle(result: PrepareMergeResult, handlers: PrepareHandlers): PrepareS
     const text = t('history.merge.incomplete', { step: incompleteStepText(result.step) });
     return { status: 'incomplete', text };
   } else if (result.status === 'prepared') {
-    handlers.onPrepared(result.noConflict, result.proposalId);
+    handlers.onPrepared(result.noConflict, result.proposalId, result.review);
   }
   return IDLE;
 }
@@ -56,10 +63,14 @@ function settle(result: PrepareMergeResult, handlers: PrepareHandlers): PrepareS
 export function usePrepareMerge(history: GitHistory, handlers: PrepareHandlers) {
   const [state, setState] = useState<PrepareState>(IDLE);
   // The permission prompt needs the click's user activation: nothing is awaited before the call.
-  const run = (candidate: MergeCandidate): void => {
+  // `review`: stop before the commit and show what comes in (a merge with no conflict, D9). Without it the call is as it was.
+  const run = (candidate: MergeCandidate, review = false): void => {
     setState({ status: 'running' });
     const done = (result: PrepareMergeResult): void => setState(settle(result, handlers));
-    void history.prepareMerge(candidate).then(done, () => done({ status: 'error' }));
+    const prepared = review
+      ? history.prepareMerge(candidate, { review: true })
+      : history.prepareMerge(candidate);
+    void prepared.then(done, () => done({ status: 'error' }));
   };
   return { state, run, reset: () => setState(IDLE) };
 }

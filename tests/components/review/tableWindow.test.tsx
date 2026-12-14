@@ -19,7 +19,7 @@ import { cadastroProject } from '../../model/specFixtures';
 import { openReviewHarness, type ReviewHarness } from './reviewHarness';
 
 // The review in the Table window (TW5, decision 16 of #4118): the window follows the reviewed item,
-// read-only, with the review's field mark, the "New row" badge and the removed-rows note.
+// read-only, with the "New" badge, the removed rows struck with "Removed" and the changed cells (RV4, D24).
 // pt-BR kept: shared fixture data (cadastroProject) asserted by tests/model
 
 beforeEach(() => {
@@ -86,14 +86,32 @@ describe('the Table window in a review', () => {
     ).toBe(true);
   });
 
-  it('marks the added row, notes the removed one and marks the field in the pane header', async () => {
+  it('marks the added row "New" and draws the removed one struck with "Removed" (D24)', async () => {
     await open();
     expect(rowIds()).toContain('R2');
     const badge = document.querySelector('[data-row-id="R2"] .grid-row-added');
-    expect(badge?.getAttribute('aria-label')).toBe(t('review.panel.rowAdded'));
+    expect(badge?.textContent).toBe('New');
     expect(document.querySelector('[data-row-id="R1"] .grid-row-added')).toBeNull();
-    expect(screen.getByText(t('review.panel.rowsRemoved', { count: 1 }))).toBeTruthy();
-    expect(document.querySelector('.table-field-head .change-mark-host')).not.toBeNull();
+    const removed = document.querySelector<HTMLElement>('[data-removed-row="R3"]');
+    expect(removed).not.toBeNull();
+    expect(removed?.querySelector('del')?.textContent).toBe('phone');
+    expect(removed?.querySelector('.change-badge')?.textContent).toBe('Removed');
+    // The removed row is not a live one: no `data-row-id`, no editor.
+    expect(rowIds()).not.toContain('R3');
+  });
+
+  it('a changed cell is marked; a click shows its previous value, a second one hides it (D24)', async () => {
+    await open();
+    const cell = document.querySelector<HTMLElement>('[data-row-id="R1"] .is-changed');
+    expect(cell).not.toBeNull();
+    expect(document.querySelector('.table-window .field-change-before')).toBeNull();
+    act(() => cell!.click());
+    const before = document.querySelector('.table-window .field-change-before');
+    expect(before?.querySelector('del')?.textContent).toBe('ana@exemplo.com');
+    act(() => cell!.click());
+    expect(document.querySelector('.table-window .field-change-before')).toBeNull();
+    // An unchanged cell of the same row has no mark.
+    expect(document.querySelectorAll('[data-row-id="R1"] .is-changed').length).toBe(1);
   });
 
   it('Before and After show each view’s rows', async () => {

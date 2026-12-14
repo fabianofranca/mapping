@@ -1,3 +1,4 @@
+import { useEffect } from 'preact/hooks';
 import type { ProjectContainer } from '../model';
 import {
   existingItems,
@@ -5,11 +6,13 @@ import {
   selectedItems,
   type AnnotationLocation,
 } from '../store/ui';
+import { enterMergeReviewLayout, leaveMergeReviewLayout } from '../store/toolWindows';
 import { useEditor } from '../ui/EditorContext';
 import { ArrowPanel } from '../ui/ArrowPanel';
 import { MarkingPanel } from '../ui/MarkingPanel';
 import { MultiSelectionPanel } from '../ui/MultiSelectionPanel';
 import { SelectionPanel } from '../ui/SelectionPanel';
+import { isMergeProposal } from '../ui/review/mergeText';
 import { ReviewPanel } from '../ui/review/ReviewPanel';
 import { ReviewReturnNotice } from '../ui/review/ReviewReturnNotice';
 import type { EditorDialogs } from './useEditorDialogs';
@@ -21,8 +24,26 @@ export interface EditorPanelProps {
   readonly onGoToAnnotation: (annotation: AnnotationLocation) => void;
 }
 
+/**
+ * A merge review of the live project shows the Changes window on the left (stage #5229, RV6, D37): it
+ * takes the column when the review opens and gives it back when the review closes. Leaving Details
+ * with the review still open leaves it as it is.
+ */
+function useMergeReviewChanges(): void {
+  const { review } = useEditor();
+  const merge = isMergeProposal(review.derived.proposal.value);
+  useEffect(() => {
+    if (!merge) return;
+    enterMergeReviewLayout();
+    return () => {
+      if (!isMergeProposal(review.derived.proposal.peek())) leaveMergeReviewLayout();
+    };
+  }, [merge, review]);
+}
+
 /** Details: the window on the right, with the way back to a review that was left at the top. */
 export function EditorPanel(props: EditorPanelProps) {
+  useMergeReviewChanges();
   return (
     <>
       <ReviewReturnNotice />

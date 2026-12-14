@@ -1,4 +1,6 @@
 import { useState } from 'preact/hooks';
+import { openMergeReview } from '../../app/historyView';
+import { openProject } from '../../app/controller';
 import { t } from '../../i18n';
 import type { DiscardMergeResult, GitHistory } from '../../store/gitHistory';
 import { showToast } from '../../store/ui';
@@ -12,8 +14,8 @@ import { incompleteStepText, repoRefusalText } from './mergeText';
 // The merge in progress, in the History window (stage #4763, GW5, decisions 28, 29 and 31): "The
 // merge of <branch> is not committed yet", with Commit merge… and, for the app's own merge, Discard
 // merge behind a confirmation. A merge started in the terminal has no Discard: it says how to abort
-// it there. It publishes `data-merge-notice` (`own` or `terminal`) on its root, `data-merge-commit`
-// and `data-merge-discard` on the buttons, and `data-merge-discard-failure` on a failure.
+// it there. It publishes `data-merge-notice` (`own` or `terminal`) on its root, `data-merge-commit`,
+// `data-merge-review` (Review merge, with a proposal) and `data-merge-discard` on the buttons, and `data-merge-discard-failure` on a failure.
 
 /** Why Discard did not finish, in the user's words; `null` when it did. */
 export function discardFailureText(result: DiscardMergeResult): string | null {
@@ -112,6 +114,20 @@ export function DiscardMergeButton({ history }: { readonly history: GitHistory }
   );
 }
 
+/** Review merge: opens the review of the merge's proposal (stage #5229, RV6, D37). */
+function ReviewMergeButton({ proposalId }: { readonly proposalId: string }) {
+  return (
+    <Button
+      size="sm"
+      data-merge-review
+      onClick={() => openMergeReview(openProject.value, proposalId)}
+    >
+      <Icon name="proposal" />
+      {t('history.mergeNotice.review')}
+    </Button>
+  );
+}
+
 function TerminalHelp() {
   return (
     <>
@@ -143,6 +159,9 @@ export function MergeInProgressNotice({
         title={t('history.mergeNotice.title', { branch: merge.branchLabel })}
         actions={
           <>
+            {merge.proposalId !== null && (
+              <ReviewMergeButton proposalId={merge.proposalId} />
+            )}
             <Button size="sm" variant="primary" data-merge-commit onClick={onCommit}>
               <Icon name="check" />
               {t('history.mergeNotice.commit')}

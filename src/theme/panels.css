@@ -1968,3 +1968,15 @@ button.tree-toggle:hover {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+
+/* An entry row expanded in place (stage #5229, RV2, D2): it grows to hold Before / After. */
+.changes-row.is-open {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: var(--row-height);
+}
+
+.changes-row-inline {
+  flex: 1 0 100%;
+  cursor: default;
+}

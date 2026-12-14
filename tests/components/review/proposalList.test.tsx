@@ -8,7 +8,11 @@ import {
 } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { supersedeProposal, type Proposal } from '../../../src/model';
+import {
+  PROPOSAL_MERGE_FORMAT_VERSION,
+  supersedeProposal,
+  type Proposal,
+} from '../../../src/model';
 import { locale } from '../../../src/store/settings';
 import { ProposalNotices } from '../../../src/ui/review/ProposalNotices';
 import { ProposalsWindow } from '../../../src/ui/review/ProposalsWindow';
@@ -81,6 +85,43 @@ describe('Proposals window: list', () => {
     );
     fireEvent.click(action);
     expect(h.review.proposalId.value).toBe('P1');
+  });
+
+  it('a merge proposal is not listed and not counted; an ordinary one still is (D27)', async () => {
+    const ordinary = { ...richScenario('P1').proposal, title: 'Checkout' };
+    const merge = {
+      ...richScenario('MERGE').proposal,
+      title: 'Merge of feature',
+      merge: { kept: [] },
+      formatVersion: PROPOSAL_MERGE_FORMAT_VERSION,
+    } as Proposal;
+    const h = await openReviewHarness({ proposals: [ordinary, merge] });
+    renderInEditor(
+      h,
+      <>
+        <ProposalList onHelp={noop} onScan={noop} />
+        <StatusBar />
+      </>,
+    );
+    expect(
+      screen.getAllByRole('listitem').filter((r) => r.dataset.proposal),
+    ).toHaveLength(1);
+    expect(screen.queryByText('Merge of feature')).toBeNull();
+    expect(screen.getByText('Checkout')).toBeTruthy();
+    expect(h.review.derived.freshIds.value).toEqual(['P1']);
+    expect(h.review.open('MERGE').ok).toBe(true);
+  });
+
+  it('only a merge proposal: the list shows the empty state', async () => {
+    const merge = {
+      ...richScenario('MERGE').proposal,
+      merge: { kept: [] },
+      formatVersion: PROPOSAL_MERGE_FORMAT_VERSION,
+    } as Proposal;
+    const h = await openReviewHarness({ proposals: [merge] });
+    renderInEditor(h, <ProposalList onHelp={noop} onScan={noop} />);
+    expect(screen.getByRole('heading', { name: 'No proposals yet' })).toBeTruthy();
+    expect(h.review.derived.freshIds.value).toEqual([]);
   });
 
   it('in progress: "In review", Continue and the accepted changes awaiting apply', async () => {

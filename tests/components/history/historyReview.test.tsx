@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/preact';
+import { act, within, cleanup, render, screen, waitFor } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { t } from '../../../src/i18n';
@@ -13,12 +13,15 @@ import { ProposalsWindow } from '../../../src/ui/review/ProposalsWindow';
 import { QuickReviewBar } from '../../../src/ui/review/QuickReviewBar';
 import { ReviewBar } from '../../../src/ui/review/ReviewBar';
 import { sampleProject } from '../../model/fixtures';
+import { richScenario } from '../../store/proposalHarness';
 import { propose } from '../../model/proposalFixtures';
 import {
   PanelWithShortcuts,
   firstImport,
   openReviewHarness,
   renderInEditor,
+  rv3FieldCell,
+  rv3OpenField,
   type ReviewHarness,
 } from '../review/reviewHarness';
 import { EditorContext } from '../../../src/ui/EditorContext';
@@ -114,14 +117,15 @@ const names = (els: readonly HTMLElement[]) =>
   els.map((e) => e.getAttribute('aria-label') ?? e.textContent);
 
 describe('history review: no decision control anywhere', () => {
-  it('Details of an item: the decision card shows no ✓ ✕, no note, and What changes has no controls', async () => {
-    const h = await openReview(importScenario(), true);
+  it('Details of an item: the decision card shows no ✓ ✕, no note, and the opened field has no controls', async () => {
+    const h = await openReview(richScenario(), true);
     act(() => h.review.select({ level: 'item', id: 'M1' }));
     renderInEditor(h, <PanelWithShortcuts />, { form: false });
     expect(document.querySelector('.review-header')).toBeTruthy();
-    expect(document.querySelector('.what-changes-row')).toBeTruthy();
+    expect(rv3FieldCell()).toBeTruthy();
+    // The opened field shows the previous value only.
+    expect(rv3OpenField().querySelector('.field-change-before')).toBeTruthy();
     expect(names(decisionControls())).toEqual([]);
-    expect(document.querySelector('.what-changes-actions')).toBeNull();
     expect(document.querySelector('.review-note-field')).toBeNull();
     expect(document.querySelector('[data-decision-control]')).toBeNull();
   });
@@ -204,13 +208,12 @@ describe('history review: no decision control anywhere', () => {
 });
 
 describe('a writable session still shows every control', () => {
-  it('Details of an item: the decision card, the rows and the note buttons', async () => {
-    const h = await openReview(importScenario(), false);
+  it('Details of an item: the decision card, the opened field and the note buttons', async () => {
+    const h = await openReview(richScenario(), false);
     act(() => h.review.select({ level: 'item', id: 'M1' }));
     renderInEditor(h, <PanelWithShortcuts />, { form: false });
-    expect(document.querySelector('.review-header [data-decision-control]')).toBeTruthy();
     expect(
-      document.querySelector('.what-changes-row [data-decision-control]'),
+      within(rv3OpenField()).getByRole('button', { name: /^Accept: / }),
     ).toBeTruthy();
     expect(
       screen.getAllByRole('button', { name: t('review.note.add') }).length,
@@ -258,8 +261,8 @@ describe('a commit view: a tap on a commit opens its diff at After (HC2, decisio
     expect(view.review.decidable.value).toBe(false);
   });
 
-  it('Details shows What changes for a changed item, and no decision control', async () => {
-    const { base, proposal } = importScenario();
+  it('Details shows the changed field and its previous value, and no decision control', async () => {
+    const { base, proposal } = richScenario();
     const view = await openHistoryContext(base, proposal, COMMIT_TARGET);
     act(() => view.review.select({ level: 'item', id: 'M1' }));
     renderInEditor(
@@ -267,7 +270,7 @@ describe('a commit view: a tap on a commit opens its diff at After (HC2, decisio
       <PanelWithShortcuts />,
       { form: false },
     );
-    expect(document.querySelector('.what-changes-row')).toBeTruthy();
+    expect(rv3OpenField().querySelector('.field-change-before')).toBeTruthy();
     expect(names(decisionControls())).toEqual([]);
     expect(document.querySelector('[data-decision-control]')).toBeNull();
   });

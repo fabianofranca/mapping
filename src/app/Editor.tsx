@@ -29,6 +29,7 @@ import { ImageInputs, useImageIntake } from './useImageIntake';
 import { useProjectCommands } from './useProjectCommands';
 import { useReviewSync } from './useReviewSync';
 import { useSharedSettingsRequest } from './useSharedSettingsRequest';
+import { MergeCommitHost } from '../ui/review/MergeCommitHost';
 import { ReviewBar } from '../ui/review/ReviewBar';
 import { QuickReviewBar } from '../ui/review/QuickReviewBar';
 import { CompareDialog, ReviewLegend } from '../ui/review/ReviewCanvasControls';
@@ -83,8 +84,20 @@ function ReviewOrHistoryBar({
   readonly onExit: () => void;
 }) {
   const { open } = useEditor();
-  if (open.history) return <HistoryBar />;
-  return reviewing ? <ReviewBar onExit={onExit} /> : null;
+  if (open.history) {
+    return (
+      <>
+        <HistoryBar />
+        <MergeCommitHost />
+      </>
+    );
+  }
+  return (
+    <>
+      {reviewing && <ReviewBar onExit={onExit} />}
+      <MergeCommitHost />
+    </>
+  );
 }
 
 /**

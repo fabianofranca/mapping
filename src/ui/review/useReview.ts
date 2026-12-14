@@ -1,12 +1,13 @@
 import { useContext } from 'preact/hooks';
 import { t } from '../../i18n';
-import type { ReviewTarget } from '../../model';
+import type { JsonValue, ReviewTarget } from '../../model';
 import type { DecisionResult } from '../../store/proposalActions';
 import { showToast } from '../../store/ui';
 import { EditorContext, useEditor } from '../EditorContext';
 import type { ReviewNames } from './changeText';
 import type { DecisionValue } from './DecisionControl';
 import { isMergeProposal } from './mergeText';
+import { reviewOrigin, type ReviewOrigin } from './reviewOrigin';
 import { askReplacementApply } from './replacementUi';
 import { useReviewCommands } from './useReviewCommands';
 import { openToolWindow } from '../toolWindowLayout';
@@ -21,6 +22,11 @@ export function useReviewNames(): ReviewNames | null {
   const current = store.committed.value;
   if (!proposal || !current) return null;
   return { current, preview: review.derived.preview.value?.project ?? null, proposal };
+}
+
+/** The origin of the review under way (D16): agent, merge, History or restore. */
+export function useReviewOrigin(): ReviewOrigin {
+  return reviewOrigin(useContext(EditorContext)?.review.derived.proposal.value);
 }
 
 /** Is the proposal under review a git merge? Components ask `reviewKey` for the words, never `merge`. */
@@ -44,6 +50,17 @@ export function useDecide(): (target: ReviewTarget, state: DecisionValue) => voi
   return (target, state) => {
     void review.decide(target, state).then((result: DecisionResult) => {
       if (!result.ok) report(result.error);
+    });
+  };
+}
+
+/** Writes the merge review's edited value of a change; an error is reported. */
+export function useDecideEdited(): (changeId: string, value: JsonValue) => void {
+  const { review } = useEditor();
+  const { report } = useReviewCommands();
+  return (changeId, value) => {
+    void review.decideEdited(changeId, value).then((result) => {
+      if (result && !result.ok) report(result.error);
     });
   };
 }
