@@ -943,6 +943,7 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 <!-- roteiros: R127 -->
 
 - R127 uses a work folder `W127` with a workspace of its own (`W127/ws/projects`: libraries the shell copies from `REPO` fixtures or writes inline, and the projects `base`, `tabs-demo` and `pager-demo`, made by the MCP), the shell with `jq`, `sha256sum`, ImageMagick and Node, the MCP over stdio (no section 6), Playwright over CDP and the app (R127.13 and R127.28 accept proposals in it); the steps follow in sequence and depend on no other script.
+
 <!-- /roteiros -->
 
 <!-- roteiros: R132 -->
