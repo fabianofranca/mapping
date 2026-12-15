@@ -720,14 +720,14 @@ export async function closeProject(): Promise<void> {
   }
 }
 
-/** What `reopenAfterSwitch` found in the folder after a branch switch. */
+/** What `reopenAfterSwitch` found in the folder after a branch switch or a Discard merge. */
 export type ReopenAfterSwitch =
   | { readonly status: 'opened'; readonly project: Project }
   /** The target's project could not be opened: the project is closed (the open's usual error is reported). */
   | { readonly status: 'failed'; readonly error: AppErrorCode };
 
 /**
- * Opens the project again from the same folder after a branch switch (stage #5063, decision 17): as
+ * Opens the project again from the same folder after a branch switch (#5063, decision 17) or Discard merge: as
  * **Open folder** does, then it replaces `previous`, whose History view, History state, display and
  * suspended session (nothing left to save) are released. The undo history of the new session is empty.
  * If the target's project cannot be opened, the project closes and the failure is returned.

@@ -333,4 +333,154 @@ describe('PreviewController', () => {
       expect(has()).toBe(false);
     });
   });
+
+  describe('interactive: zoom, pan and refit (stage #5229, RV5, D6 and D26)', () => {
+    function mountInteractive(interactive = true) {
+      const m = mount('M5');
+      // `mount` builds a plain controller; build the interactive one on its own container.
+      m.controller.destroy();
+      const container = document.createElement('div');
+      Object.defineProperty(container, 'clientWidth', { value: 800 });
+      Object.defineProperty(container, 'clientHeight', { value: 600 });
+      document.body.append(container);
+      const controller = new PreviewController({
+        container,
+        project: cutProject(),
+        itemId: 'M5',
+        display: createDisplayImages<ImageBitmap>(() => new Promise(() => undefined)),
+        drawings: NO_DRAWINGS,
+        interactive,
+      });
+      flush();
+      return { container, controller };
+    }
+    const pointer = (type: string, x: number, y: number) =>
+      new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, button: 0 });
+
+    it('does nothing on a wheel, a drag or a double click when it is not interactive', () => {
+      const { container, controller } = mountInteractive(false);
+      const start = controller.viewport;
+      container.dispatchEvent(
+        new WheelEvent('wheel', { deltaY: -100, cancelable: true }),
+      );
+      container.dispatchEvent(pointer('pointerdown', 10, 10));
+      container.dispatchEvent(pointer('pointermove', 60, 60));
+      container.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      flush();
+      expect(controller.viewport).toEqual(start);
+    });
+
+    it('the wheel zooms at the pointer and cancels the page scroll', () => {
+      const { container, controller } = mountInteractive();
+      const start = controller.viewport;
+      const wheel = new WheelEvent('wheel', {
+        deltaY: -100,
+        clientX: 400,
+        clientY: 300,
+        cancelable: true,
+      });
+      container.dispatchEvent(wheel);
+      flush();
+      expect(wheel.defaultPrevented).toBe(true);
+      expect(controller.viewport.scale).toBeGreaterThan(start.scale);
+      // The canvas point under the pointer stays under it.
+      const under = (v: typeof start) => (400 - v.x) / v.scale;
+      expect(under(controller.viewport)).toBeCloseTo(under(start));
+      container.dispatchEvent(
+        new WheelEvent('wheel', {
+          deltaY: 400,
+          clientX: 400,
+          clientY: 300,
+          cancelable: true,
+        }),
+      );
+      flush();
+      expect(controller.viewport.scale).toBeLessThan(start.scale * 1.25);
+    });
+
+    it('dragging pans by the pointer movement, and stops on release', () => {
+      const { container, controller } = mountInteractive();
+      const start = controller.viewport;
+      container.dispatchEvent(pointer('pointerdown', 100, 100));
+      container.dispatchEvent(pointer('pointermove', 130, 120));
+      flush();
+      expect(controller.viewport).toEqual({
+        x: start.x + 30,
+        y: start.y + 20,
+        scale: start.scale,
+      });
+      container.dispatchEvent(pointer('pointerup', 130, 120));
+      container.dispatchEvent(pointer('pointermove', 200, 200));
+      flush();
+      expect(controller.viewport.x).toBe(start.x + 30);
+    });
+
+    it('a double click refits the frame', () => {
+      const { container, controller } = mountInteractive();
+      const start = controller.viewport;
+      container.dispatchEvent(
+        new WheelEvent('wheel', { deltaY: -200, cancelable: true }),
+      );
+      container.dispatchEvent(pointer('pointerdown', 0, 0));
+      container.dispatchEvent(pointer('pointermove', 50, 50));
+      container.dispatchEvent(pointer('pointerup', 50, 50));
+      flush();
+      expect(controller.viewport).not.toEqual(start);
+      container.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      flush();
+      expect(controller.viewport).toEqual(start);
+    });
+
+    it('zoomIn, zoomOut and fit are the buttons: about the center, and fit goes back', () => {
+      const { controller } = mountInteractive();
+      const start = controller.viewport;
+      controller.zoomIn();
+      flush();
+      const zoomed = controller.viewport;
+      expect(zoomed.scale).toBeGreaterThan(start.scale);
+      // The box center stays fixed.
+      expect((400 - zoomed.x) / zoomed.scale).toBeCloseTo((400 - start.x) / start.scale);
+      controller.zoomOut();
+      controller.zoomOut();
+      flush();
+      expect(controller.viewport.scale).toBeLessThan(start.scale);
+      controller.fit();
+      flush();
+      expect(controller.viewport).toEqual(start);
+    });
+
+    it('draws at most once per frame, however many events come in', () => {
+      const { container } = mountInteractive();
+      for (let i = 0; i < 5; i++) {
+        container.dispatchEvent(
+          new WheelEvent('wheel', { deltaY: -10, cancelable: true }),
+        );
+      }
+      container.dispatchEvent(pointer('pointerdown', 0, 0));
+      container.dispatchEvent(pointer('pointermove', 5, 5));
+      expect(frames).toHaveLength(1);
+      flush();
+    });
+
+    it('keeps the person’s zoom when only the project changes (the side switch), and refits on a new item', () => {
+      const { controller } = mountInteractive();
+      controller.zoomIn();
+      flush();
+      const zoomed = controller.viewport;
+      controller.update({ project: cutProject() });
+      flush();
+      expect(controller.viewport).toEqual(zoomed);
+      controller.update({ itemId: 'M6' });
+      flush();
+      expect(controller.viewport).not.toEqual(zoomed);
+    });
+
+    it('removes its listeners on destroy', () => {
+      const { container, controller } = mountInteractive();
+      controller.destroy();
+      const wheel = new WheelEvent('wheel', { deltaY: -100, cancelable: true });
+      container.dispatchEvent(wheel);
+      expect(wheel.defaultPrevented).toBe(false);
+    });
+  });
 });

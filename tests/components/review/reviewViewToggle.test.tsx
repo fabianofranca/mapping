@@ -132,3 +132,37 @@ describe('the selector in the History view (HC2, decision 11)', () => {
     expect(h.review.view.value).toBe('both');
   });
 });
+
+describe('side labels per review origin (D17)', () => {
+  async function labelsOf(id: string, history: boolean): Promise<(string | undefined)[]> {
+    const { base, proposal } = richScenario();
+    const renamed = { ...proposal, id };
+    const h = history
+      ? await openHistoryContext(base, renamed, PAIR_TARGET)
+      : await openReviewHarness({ project: base, proposals: [renamed] });
+    expect(h.review.open(id).ok).toBe(true);
+    render(
+      <EditorContext.Provider value={h.context}>
+        <ReviewCanvasControls />
+      </EditorContext.Provider>,
+    );
+    const group = screen.getByRole('group', { name: t('review.view.label') });
+    return [...group.querySelectorAll('button')].map((el) => el.textContent?.trim());
+  }
+
+  it('History: Both / Before / After', async () => {
+    expect(await labelsOf('history-aaaaaaa-bbbbbbb', true)).toEqual([
+      'Both',
+      'Before',
+      'After',
+    ]);
+  });
+
+  it('restore: Both / Current / Restored', async () => {
+    expect(await labelsOf('restore-aaaaaaa', false)).toEqual([
+      'Both',
+      'Current',
+      'Restored',
+    ]);
+  });
+});

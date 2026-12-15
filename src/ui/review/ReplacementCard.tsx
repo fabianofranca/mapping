@@ -10,7 +10,7 @@ import { Button, IconButton } from '../controls';
 import { Notice } from '../Notice';
 import { useEditor } from '../EditorContext';
 import { DecisionMark } from './DecisionMark';
-import { NoteField, useHasNote } from './NoteField';
+import { NoteField, useHasNote, useNotesAllowed } from './NoteField';
 import { pairPreviewPlan } from './previewPlan';
 import { IssueNotices } from './ReviewHeader';
 import { Thumb } from './ReviewPreview';
@@ -83,6 +83,7 @@ function ReplacementActions({
   const { review } = useEditor();
   const decideMany = useDecideMany();
   const decidable = useDecidable();
+  const notesAllowed = useNotesAllowed();
   if (!decidable) return null;
   return (
     <div class="review-header-actions">
@@ -108,7 +109,7 @@ function ReplacementActions({
       >
         {t('review.replacement.decideEach')}
       </Button>
-      {open && (
+      {open && notesAllowed && (
         <IconButton
           icon="note"
           size="sm"

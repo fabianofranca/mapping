@@ -268,3 +268,30 @@ describe('who signs the review', () => {
     expect((await diskProposal(h.root)).notes[0]?.by).toEqual(MARINA);
   });
 });
+
+describe('the deciders in the live session (stage #5229, CL1: 3.5)', () => {
+  it('rows carry the deciders right after each decision, with no reload', async () => {
+    const proposal = twoRenames();
+    const [first, second] = proposal.changes;
+    const h = await open(proposal);
+    expect(h.review.derived.rows.value[0]?.deciders).toEqual([]);
+    setIdentity(ANA.name, ANA.email);
+    await h.session.proposalActions.decide(
+      'P1',
+      { level: 'change', id: first!.id },
+      'accepted',
+    );
+    expect(h.review.derived.rows.value[0]?.deciders.map((d) => d.person.email)).toEqual([
+      ANA.email,
+    ]);
+    setIdentity(MARINA.name, MARINA.email);
+    await h.session.proposalActions.decide(
+      'P1',
+      { level: 'change', id: second!.id },
+      'rejected',
+    );
+    expect(
+      h.review.derived.rows.value[0]?.deciders.map((d) => d.person.email).sort(),
+    ).toEqual([ANA.email, MARINA.email]);
+  });
+});

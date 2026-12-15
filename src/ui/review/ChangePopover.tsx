@@ -34,11 +34,11 @@ import { PersonTag, usePersonName } from './DeciderFaces';
 import { DiffValue, type DiffRow } from './DiffValue';
 import { Flag } from './Flag';
 import { formatFullDate, joinParts } from './format';
-import { NoteField, useHasNote } from './NoteField';
+import { NoteField, useHasNote, useNotesAllowed } from './NoteField';
 import { RevisedBefore } from './RevisedBefore';
 import { replaceChangeOf } from './ReviewCanvasControls';
 import { proposalKey, reviewKey } from './mergeText';
-import { useDecidable, useDecide, useMergeReview, useReviewNames } from './useReview';
+import { useDecidable, useDecide, useReviewOrigin, useReviewNames } from './useReview';
 
 // Content of a marker's popover (HANDOFF-REVIEW-DETAILS 2.1 and 5.3, phases 9.5 and 9.6):
 // title with the kind and the field, the values (the other side first; in conflict, Current,
@@ -172,7 +172,7 @@ function TableSides({
   readonly all: boolean;
   readonly order: 'current-first' | 'proposed-first';
 }) {
-  const merge = useMergeReview();
+  const merge = useReviewOrigin();
   const inProposed = new Set(proposed.map((r) => r.id));
   const inCurrent = new Set(current.map((r) => r.id));
   const side = (kind: 'current' | 'proposed') => {
@@ -272,7 +272,7 @@ export function popoverTitle(names: ReviewNames, subject: MarkSubject): string {
 }
 
 /** "Decision: Accepted", or "Accepted by <face> Ana Costa" when the decision has a `by`. */
-function PopoverState({
+export function PopoverState({
   state,
   by,
   merge,
@@ -297,7 +297,7 @@ function PopoverState({
 }
 
 /** "Accepted on <date> and applied on <date>", with "by <name>" on each part that has one. */
-function ClosedLine({
+export function ClosedLine({
   decision,
   applied,
   when,
@@ -333,7 +333,7 @@ function ClosedLine({
 }
 
 /** Footer actions: the field's decision. In conflict, the labels state the effect. */
-function PopoverDecision({
+export function PopoverDecision({
   subject,
   names,
   situation,
@@ -487,6 +487,7 @@ export function ChangePopover({
   const [noteFocus, setNoteFocus] = useState(0);
   const reasonId = useId();
   const hasNote = useHasNote({ level: 'change', id: subject.change.id });
+  const notesAllowed = useNotesAllowed();
   // Rejecting with the mouse asks for the note suggested by the store (`review.requestNote`): the
   // decision can swap the created annotation's card and remount the marker, and the new popover
   // (which reopens through `OpenMarkContext`) fulfils the request in the commit that draws it,
@@ -658,7 +659,7 @@ export function ChangePopover({
               />
             )}
             <div class="change-popover-more">
-              {open && (
+              {open && notesAllowed && (
                 <IconButton
                   icon="note"
                   size="sm"

@@ -107,6 +107,13 @@ describe('dictionaries', () => {
       // "Tag" is the same word in both languages.
       'inconsistent.entity.tag',
       'review.entity.tag',
+      // The row title is only the name now (stage #5229, D2: the badge says created / changed / removed).
+      'review.title.created',
+      'review.title.removed',
+      'review.title.updated',
+      'review.titleMasc.created',
+      'review.titleMasc.removed',
+      'review.titleMasc.updated',
       // The branch dialog: "Commit" is the same word in both languages; the commit line is only
       // {parameters}; the name placeholder is a literal.
       'history.newBranch.commit',
@@ -230,6 +237,7 @@ describe('dictionaries', () => {
       // "Base" (the common ancestor of a git merge) is the same word in both languages (the review of a merge proposal, #3231).
       'review.merge.diff.before',
       'review.merge.what.base',
+      'review.merge.edit.base',
       // "{type} · {style}" and "{label}: {name} · {style}": only parameters and separators, the same in both languages (Type · Style entries, #4147 TS7).
       'typed.typeStyle',
       'library.styleAdd',

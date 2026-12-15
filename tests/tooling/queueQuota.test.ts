@@ -87,6 +87,7 @@ describe('painel.py quota: recording a reading (#4470)', () => {
         status: 'allowed',
         resetsAt: '2026-12-06T16:10:00Z',
         at: NOW,
+        by: '',
       });
       expect(quota().types.seven_day?.status).toBe('allowed_warning');
       expect(quota().types.seven_day?.resetsAt).toBe('2026-12-10T00:00:00Z');
@@ -219,7 +220,7 @@ describe('painel.py show: the quota lines (#4470)', () => {
       run('quota', dir, FIVE_HOUR);
       run('quota', dir, SEVEN_DAY);
       expect(showLines()[0]).toBe(
-        'quota: five_hour allowed until 16:10Z; seven_day allowed_warning until 00:00Z (read 15:04Z)',
+        'quota: five_hour allowed until 13:10 (GMT-3); seven_day allowed_warning until 2026-12-09 21:00 (GMT-3) (read 12:04 GMT-3)',
       );
     },
     SUBPROCESS_TIMEOUT,
@@ -234,7 +235,7 @@ describe('painel.py show: the quota lines (#4470)', () => {
         FIVE_HOUR.replace('"isUsingOverage":false', '"isUsingOverage":true'),
       );
       expect(showLines()[0]).toBe(
-        'quota: five_hour allowed until 16:10Z (read 15:04Z); usage credits in use',
+        'quota: five_hour allowed until 13:10 (GMT-3) (read 12:04 GMT-3); usage credits in use',
       );
     },
     SUBPROCESS_TIMEOUT,
@@ -245,7 +246,7 @@ describe('painel.py show: the quota lines (#4470)', () => {
     () => {
       run('quota', dir, EVENT);
       expect(showLines('2026-12-06T16:05:00Z')[0]).toBe(
-        'quota: five_hour allowed until 16:10Z; seven_day reset at 16:00Z (read 15:04Z)',
+        'quota: five_hour allowed until 13:10 (GMT-3); seven_day reset at 13:00 (GMT-3) (read 12:04 GMT-3)',
       );
     },
     SUBPROCESS_TIMEOUT,
@@ -265,7 +266,7 @@ describe('painel.py quota: the wake-up (#4470)', () => {
       const rec = run('quota', dir, '--wakeup', 'trig_1', '--at', FIVE_HOUR_WAKE);
       expect(rec).toContain('alterados: meta.json');
       expect(run('quota', dir, FIVE_HOUR)).not.toContain('wake-up');
-      expect(showLines()[1]).toBe('quota wake-up: trig_1 at 16:12Z');
+      expect(showLines()[1]).toBe('quota wake-up: trig_1 at 13:12 (GMT-3)');
       expect(quota().wakeup).toEqual({ id: 'trig_1', at: FIVE_HOUR_WAKE, by: '' });
     },
     SUBPROCESS_TIMEOUT,

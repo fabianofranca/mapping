@@ -23,7 +23,6 @@ const NEXT_SEVEN_RESET = 1797465600;
 const START_NOW = 'começar agora:';
 const CONCLUDED = 'concluída';
 const NO_WORD = 'n\u00e3o';
-const BRASILIA = 'Bras\u00edlia';
 const STARTED = 'em andamento';
 const WAITING_DELIVERY = 'esperando entrega';
 
@@ -104,7 +103,11 @@ const holdLine = (now = NOW) => showLine('quota hold:', now);
 
 function setConfig(config: Record<string, unknown>) {
   mkdirSync(path.join(root, 'config'), { recursive: true });
-  writeFileSync(path.join(root, 'config', 'queue.json'), JSON.stringify(config));
+  // The stage hold is opt-in (decision 3 of #4514): these tests of the holds turn it on.
+  writeFileSync(
+    path.join(root, 'config', 'queue.json'),
+    JSON.stringify({ quota_stage_hold: true, ...config }),
+  );
 }
 
 function ficha(toca: string, fases: string): string {
@@ -160,6 +163,7 @@ beforeEach(() => {
   dir = path.join(root, 'state');
   mkdirSync(dir);
   run('init', dir);
+  setConfig({});
 });
 
 afterEach(() => {
@@ -171,37 +175,37 @@ describe('(a) the decision 7 table: which reading holds what', () => {
     {
       name: 'five_hour allowed_warning holds a session until its reset',
       readings: [reading('five_hour', 'allowed_warning', FIVE_RESET)],
-      line: 'quota hold: no new session until 16:10Z (five_hour allowed_warning)',
+      line: 'quota hold: no new session until 13:10 (GMT-3) (five_hour allowed_warning)',
     },
     {
       name: 'five_hour rejected holds a session until its reset',
       readings: [reading('five_hour', 'rejected', FIVE_RESET)],
-      line: 'quota hold: no new session until 16:10Z (five_hour rejected)',
+      line: 'quota hold: no new session until 13:10 (GMT-3) (five_hour rejected)',
     },
     {
       name: 'seven_day rejected holds a session until its reset',
       readings: [reading('seven_day', 'rejected', SEVEN_RESET)],
-      line: 'quota hold: no new session until 00:00Z (seven_day rejected)',
+      line: 'quota hold: no new session until 2026-12-09 21:00 (GMT-3) (seven_day rejected)',
     },
     {
       name: 'an unknown status on five_hour holds a session until its reset',
       readings: [reading('five_hour', 'paused', FIVE_RESET)],
-      line: 'quota hold: no new session until 16:10Z (five_hour paused)',
+      line: 'quota hold: no new session until 13:10 (GMT-3) (five_hour paused)',
     },
     {
       name: 'an unknown status on seven_day_opus holds a session until its reset',
       readings: [reading('seven_day_opus', 'paused', SEVEN_RESET)],
-      line: 'quota hold: no new session until 00:00Z (seven_day_opus paused)',
+      line: 'quota hold: no new session until 2026-12-09 21:00 (GMT-3) (seven_day_opus paused)',
     },
     {
       name: 'seven_day allowed_warning holds a stage until its reset',
       readings: [reading('seven_day', 'allowed_warning', SEVEN_RESET)],
-      line: 'quota hold: no new stage until 00:00Z (seven_day allowed_warning)',
+      line: 'quota hold: no new stage until 2026-12-09 21:00 (GMT-3) (seven_day allowed_warning)',
     },
     {
       name: 'a type other than five_hour (seven_day_opus) allowed_warning holds a stage until its reset',
       readings: [reading('seven_day_opus', 'allowed_warning', SEVEN_RESET)],
-      line: 'quota hold: no new stage until 00:00Z (seven_day_opus allowed_warning)',
+      line: 'quota hold: no new stage until 2026-12-09 21:00 (GMT-3) (seven_day_opus allowed_warning)',
     },
     {
       name: 'isUsingOverage true without credits holds a session until a reading with false',
@@ -262,7 +266,7 @@ describe('(a) the decision 7 table: which reading holds what', () => {
       expect(at).toBeGreaterThan(0);
       expect(lines[at - 1]!.startsWith('quota:')).toBe(true);
       expect(lines[at + 1]).toBe(
-        'quota hold: no new session until 16:10Z (five_hour allowed_warning)',
+        'quota hold: no new session until 13:10 (GMT-3) (five_hour allowed_warning)',
       );
     },
     SUBPROCESS_TIMEOUT,
@@ -299,8 +303,8 @@ describe('(b) the effects of a stage hold and of a session hold', () => {
       const text = showText();
       expect(lineOf(text, START_NOW)).toBe(`${START_NOW} nenhuma`);
       const slots = lineOf(text, 'vagas:');
-      expect(slots).toContain('#2 quota hold until 00:00Z');
-      expect(slots).toContain('#5 quota hold until 00:00Z');
+      expect(slots).toContain('#2 quota hold until 2026-12-09 21:00 (GMT-3)');
+      expect(slots).toContain('#5 quota hold until 2026-12-09 21:00 (GMT-3)');
       expect(slots).not.toContain('começa');
       expect(slots).not.toContain('vagas cheias');
       expect(lineOf(text, 'phases to start:')).toBe('phases to start: #1 P1');
@@ -318,8 +322,8 @@ describe('(b) the effects of a stage hold and of a session hold', () => {
       const text = showText();
       expect(lineOf(text, START_NOW)).toBe(`${START_NOW} nenhuma`);
       const slots = lineOf(text, 'vagas:');
-      expect(slots).toContain('#2 quota hold until 16:10Z');
-      expect(slots).toContain('#5 quota hold until 16:10Z');
+      expect(slots).toContain('#2 quota hold until 13:10 (GMT-3)');
+      expect(slots).toContain('#5 quota hold until 13:10 (GMT-3)');
       expect(slots).not.toContain('começa');
       expect(lineOf(text, 'phases to start:')).toBe('phases to start: none');
       expect(lineOf(text, 'pode sincronizar:')).toBe('pode sincronizar: nenhuma');
@@ -395,7 +399,7 @@ describe('(c) a hold ends by itself at its resetsAt', () => {
     () => {
       scenario();
       setQuota(reading('five_hour', 'allowed_warning', FIVE_RESET));
-      expect(holdLine()).toContain('no new session until 16:10Z');
+      expect(holdLine()).toContain('no new session until 13:10 (GMT-3)');
       const text = showText(AFTER_FIVE_HOUR);
       expect(lineOf(text, 'quota hold:')).toBe('quota hold: none');
       expect(lineOf(text, START_NOW)).toBe(`${START_NOW} #2 #5`);
@@ -412,7 +416,7 @@ describe('(c) a hold ends by itself at its resetsAt', () => {
     () => {
       setQuota(reading('seven_day', 'allowed_warning', SEVEN_RESET));
       expect(holdLine()).toBe(
-        'quota hold: no new stage until 00:00Z (seven_day allowed_warning)',
+        'quota hold: no new stage until 2026-12-09 21:00 (GMT-3) (seven_day allowed_warning)',
       );
       expect(holdLine('2026-12-10T00:01:00Z')).toBe('quota hold: none');
     },
@@ -440,13 +444,13 @@ describe('(c) a hold ends by itself at its resetsAt', () => {
         }),
       );
       expect(holdLine()).toBe(
-        'quota hold: no new session until 16:10Z (five_hour allowed_warning); ' +
-          'no new stage until 00:00Z (seven_day allowed_warning); ' +
+        'quota hold: no new session until 13:10 (GMT-3) (five_hour allowed_warning); ' +
+          'no new stage until 2026-12-09 21:00 (GMT-3) (seven_day allowed_warning); ' +
           'no new session until usage credits are off (isUsingOverage); ' +
           'no new session while sessions 1 of 1',
       );
       expect(holdLine(AFTER_FIVE_HOUR)).toBe(
-        'quota hold: no new stage until 00:00Z (seven_day allowed_warning); ' +
+        'quota hold: no new stage until 2026-12-09 21:00 (GMT-3) (seven_day allowed_warning); ' +
           'no new session until usage credits are off (isUsingOverage); ' +
           'no new session while sessions 1 of 1',
       );
@@ -474,8 +478,8 @@ describe('(d) the owner notices of quota', () => {
     SUBPROCESS_TIMEOUT,
   );
 
-  const brasilia = (utc: string, local: string, kind: string, because: string) =>
-    `notify owner: quota hold — ${kind} until ${utc} UTC (${local} ${BRASILIA}, UTC-3) because ${because}`;
+  const brasilia = (when: string, kind: string, because: string) =>
+    `notify owner: quota hold — ${kind} until ${when} (GMT-3) because ${because}`;
   const notices = (out: string) =>
     out.split('\n').filter((l) => l.startsWith('notify owner:'));
 
@@ -486,12 +490,7 @@ describe('(d) the owner notices of quota', () => {
       const first = run('quota', dir, seven);
       expect(notices(first)).toHaveLength(1);
       expect(first).toContain(
-        brasilia(
-          '2026-12-10 00:00Z',
-          '2026-12-09 21:00',
-          'no new stage',
-          'seven_day allowed_warning',
-        ),
+        brasilia('2026-12-09 21:00', 'no new stage', 'seven_day allowed_warning'),
       );
       expect(Object.keys(quota().notified ?? {})).toContain(
         'seven_day@2026-12-10T00:00:00Z',
@@ -504,7 +503,7 @@ describe('(d) the owner notices of quota', () => {
         reading('seven_day', 'allowed_warning', NEXT_SEVEN_RESET),
       );
       expect(next).toContain('notify owner: quota hold');
-      expect(next).toContain('2026-12-17 00:00Z UTC');
+      expect(next).toContain('2026-12-16 21:00 (GMT-3)');
     },
     SUBPROCESS_TIMEOUT,
   );
@@ -514,21 +513,11 @@ describe('(d) the owner notices of quota', () => {
     () => {
       const rejected = run('quota', dir, reading('seven_day', 'rejected', SEVEN_RESET));
       expect(rejected).toContain(
-        brasilia(
-          '2026-12-10 00:00Z',
-          '2026-12-09 21:00',
-          'no new session',
-          'seven_day rejected',
-        ),
+        brasilia('2026-12-09 21:00', 'no new session', 'seven_day rejected'),
       );
       const unknown = run('quota', dir, reading('seven_day_opus', 'paused', SEVEN_RESET));
       expect(unknown).toContain(
-        brasilia(
-          '2026-12-10 00:00Z',
-          '2026-12-09 21:00',
-          'no new session',
-          'seven_day_opus paused',
-        ),
+        brasilia('2026-12-09 21:00', 'no new session', 'seven_day_opus paused'),
       );
     },
     SUBPROCESS_TIMEOUT,
@@ -629,7 +618,7 @@ describe('(e) usage credits: --credits-ok and the end of the overage', () => {
       expect(holdLine()).toBe('quota hold: none');
       run('quota', dir, reading('seven_day', 'rejected', SEVEN_RESET, true));
       expect(holdLine()).toBe(
-        'quota hold: no new session until 00:00Z (seven_day rejected)',
+        'quota hold: no new session until 2026-12-09 21:00 (GMT-3) (seven_day rejected)',
       );
     },
     SUBPROCESS_TIMEOUT,
@@ -814,12 +803,12 @@ describe('(g) render-md: the Quota hold bullet of Needs Owner Attention', () => 
     () => {
       setQuota(reading('seven_day', 'allowed_warning', SEVEN_RESET));
       expect(render()).toContain(
-        '- **Quota hold:** no new stage until 00:00Z (seven_day allowed_warning)',
+        '- **Quota hold:** no new stage until 2026-12-09 21:00 (GMT-3) (seven_day allowed_warning)',
       );
       setQuota(reading('five_hour', 'rejected', FIVE_RESET, true));
       expect(render()).toContain(
-        '- **Quota hold:** no new session until 16:10Z (five_hour rejected); ' +
-          'no new stage until 00:00Z (seven_day allowed_warning); ' +
+        '- **Quota hold:** no new session until 13:10 (GMT-3) (five_hour rejected); ' +
+          'no new stage until 2026-12-09 21:00 (GMT-3) (seven_day allowed_warning); ' +
           'no new session until usage credits are off (isUsingOverage)',
       );
     },

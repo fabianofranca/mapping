@@ -1,4 +1,4 @@
-import { act, cleanup, render } from '@testing-library/preact';
+import { act, cleanup, render, screen } from '@testing-library/preact';
 import { signal } from '@preact/signals';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -22,6 +22,9 @@ const controllers = vi.hoisted(() => ({
   update: vi.fn(),
   ctor: vi.fn(),
   destroy: vi.fn(),
+  zoomIn: vi.fn(),
+  zoomOut: vi.fn(),
+  fit: vi.fn(),
 }));
 vi.mock('../../src/canvas/PreviewController', () => ({
   PreviewController: class {
@@ -30,6 +33,9 @@ vi.mock('../../src/canvas/PreviewController', () => ({
     }
     update = controllers.update;
     destroy = controllers.destroy;
+    zoomIn = controllers.zoomIn;
+    zoomOut = controllers.zoomOut;
+    fit = controllers.fit;
   },
 }));
 
@@ -38,11 +44,19 @@ beforeEach(() => {
   controllers.update.mockClear();
   controllers.ctor.mockClear();
   controllers.destroy.mockClear();
+  controllers.zoomIn.mockClear();
+  controllers.zoomOut.mockClear();
+  controllers.fit.mockClear();
 });
 afterEach(cleanup);
 
 function mount(
-  extra: { frame?: Rect; outlines?: readonly PreviewOutline[]; project?: Project } = {},
+  extra: {
+    frame?: Rect;
+    outlines?: readonly PreviewOutline[];
+    project?: Project;
+    interactive?: boolean;
+  } = {},
 ) {
   const catalog = signal<ComponentCatalog>(EMPTY_CATALOG);
   const fontsEpoch = signal(0);
@@ -177,6 +191,29 @@ describe('PreviewHost', () => {
     expect(controllers.update.mock.lastCall?.[0]).toMatchObject({
       frame: null,
       outlines: [],
+    });
+  });
+
+  describe('interactive (stage #5229, RV5, D26)', () => {
+    it('is not interactive by default: no controls, and the controller is told so', () => {
+      mount();
+      expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull();
+      expect(
+        (controllers.ctor.mock.lastCall?.[0] as { interactive?: boolean }).interactive,
+      ).toBeFalsy();
+    });
+
+    it('passes interactive to the controller and shows zoom out, zoom in and fit', () => {
+      mount({ interactive: true });
+      expect(
+        (controllers.ctor.mock.lastCall?.[0] as { interactive?: boolean }).interactive,
+      ).toBe(true);
+      screen.getByRole('button', { name: 'Zoom in' }).click();
+      screen.getByRole('button', { name: 'Zoom out' }).click();
+      screen.getByRole('button', { name: 'Fit' }).click();
+      expect(controllers.zoomIn).toHaveBeenCalledTimes(1);
+      expect(controllers.zoomOut).toHaveBeenCalledTimes(1);
+      expect(controllers.fit).toHaveBeenCalledTimes(1);
     });
   });
 });

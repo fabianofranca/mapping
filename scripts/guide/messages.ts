@@ -262,7 +262,7 @@ const ptBR: GuideMessages = {
   hint: 'Cada contorno é uma marcação, na cor da camada da sua anotação. A perspectiva recorta as abas.',
   proposalHeading: 'A proposta de exemplo',
   proposalText:
-    'Na janela <b>{ui:proposals.title}</b> (<kbd>Ctrl+Shift+7</kbd>) há uma proposta pronta, escrita por um agente: <b>{n:proposalTitle}</b>. Clique em <b>{ui:proposals.action.review}</b>, compare <b>{ui:review.view.before}</b> × <b>{ui:review.view.after}</b> e aceite ou rejeite cada mudança; no fim, <b>{ui:review.applyCount|count=N}</b>.',
+    'Na janela <b>{ui:proposals.title}</b> (<kbd>Ctrl+Shift+7</kbd>) há uma proposta pronta, escrita por um agente: <b>{n:proposalTitle}</b>. Clique em <b>{ui:proposals.action.review}</b>, compare <b>{ui:review.view.before}</b> × <b>{ui:review.view.after}</b> e aceite ou rejeite cada alteração; no fim, <b>{ui:review.applyCount|count=N}</b>.',
   diffCurrentLabel: '{ui:review.view.before}',
   diffCurrent:
     'Botão do {n:signup}: “{n:registerButton}”<br />Containers: {n:signup}, {n:login}, {n:settings}, {n:orderDetails}',
@@ -274,7 +274,7 @@ const ptBR: GuideMessages = {
     'Com o foco fora da janela, o atalho leva o foco a ela e a abre, se estiver fechada. Com o foco dentro dela, o atalho esconde a janela.',
   mcpHeading: 'Para agentes (MCP)',
   mcpText:
-    'Um agente lê o projeto com <code>get_project</code> e sugere mudanças com <code>propose_changes</code>. Quando o tipo é ambíguo (como “Button”), informe <code>specId/typeId</code>, por exemplo <code>material3-compose/button</code>. As sugestões chegam na janela {ui:proposals.title}, nunca direto no projeto.',
+    'Um agente lê o projeto com <code>get_project</code> e sugere alterações com <code>propose_changes</code>. Quando o tipo é ambíguo (como “Button”), informe <code>specId/typeId</code>, por exemplo <code>material3-compose/button</code>. As sugestões chegam na janela {ui:proposals.title}, nunca direto no projeto.',
   try: 'Experimente:',
   noPhoto: 'container sem foto',
   free: 'livre',

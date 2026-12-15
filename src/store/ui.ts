@@ -120,6 +120,8 @@ export interface EditorUi {
   readonly canvasMenu: Signal<CanvasMenu | null>;
   /** Proposal review: legend of the canvas marks open (shortcut L). */
   readonly reviewLegend: Signal<boolean>;
+  /** "Only changed" of the Details in review (stage #5229, RV4, D5): hides the unchanged fields of a changed item. */
+  readonly reviewChangedOnly: Signal<boolean>;
   /** Review: before/after comparison of the replaced image open (image id). */
   readonly compareImage: Signal<string | null>;
   /**
@@ -220,6 +222,7 @@ function buildEditorUi(): EditorUi {
     toast: signal<string | null>(null),
     canvasMenu: signal<CanvasMenu | null>(null),
     reviewLegend: signal<boolean>(false),
+    reviewChangedOnly: signal<boolean>(false),
     compareImage: signal<string | null>(null),
     conversation: signal<ConversationTarget | null>(null),
     reviewReturn: signal<string | null>(null),

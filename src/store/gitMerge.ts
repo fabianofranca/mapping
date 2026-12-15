@@ -23,6 +23,7 @@ import {
   GitFormatError,
   GitIndexPathError,
   type GitWriteRefusal,
+  type GitWriteResult,
 } from '../storage/git/errors';
 import { readIndexModified } from '../storage/git/gitFiles';
 import { findEntries, type GitIndex } from '../storage/git/gitIndex';
@@ -67,6 +68,7 @@ import { attributesFor } from '../storage/git/attributes';
 import { MAPPING_FILE } from '../storage/types';
 import { reportError } from '../utils/report';
 import { readHistoryProject, type HistorySource } from './historySession';
+import { closeAfterReopenFailure, runSuspended, type SwitchEnv } from './gitSwitch';
 import type { ProposalStore } from './proposals';
 import type { AdoptProjectResult } from './session';
 
@@ -1062,11 +1064,17 @@ export function createMergeRowReader(
 /** What Prepare and Discard need of the open project: its proposals and its session. */
 export interface MergeDeps {
   readonly proposals: Pick<ProposalStore, 'create' | 'remove'>;
-  /** `session.adoptProject`: the only writer of `mapping.json` (decision 27). */
+  /** `session.adoptProject`, which Prepare uses (decision 27); Discard writes `mapping.json` itself (decision 18). */
   readonly adoptProject: (project: Project) => Promise<AdoptProjectResult>;
+  /**
+   * The switch's hooks (`gitHistory.ts` holds them): Discard suspends the session, writes `mapping.json`
+   * from `HEAD` and reopens the project (decision 19). Without them a Discard of a merge that touched
+   * `mapping.json` answers `error` and writes nothing.
+   */
+  readonly switch?: Pick<SwitchEnv, 'suspend' | 'resume' | 'reopen' | 'close'>;
 }
 
-/** Test hooks: `write` sees each `.git` step; `afterProposal` and `afterAdopt` the steps 3 and 4. A throw interrupts there. */
+/** Test hooks: `write` sees each `.git` step; `afterProposal` and `afterAdopt` the steps 3 and 4 of Prepare (Discard has `afterProposal` only). A throw interrupts there. */
 export interface MergeHooks {
   readonly write?: MergeStepHook;
   readonly afterProposal?: () => void | Promise<void>;
@@ -1079,14 +1087,27 @@ export type UnpreparedPlan = Exclude<MergePlan, MergeReadyPlan>;
 /** Why a step after the `.git` write did not finish: the merge is in progress all the same (decision 25, last paragraph). */
 export type IncompleteStep = 'proposal' | 'project' | 'stage';
 
+/** What Prepare merge is asked beyond the candidate. */
+export interface PrepareMergeOptions {
+  /**
+   * Stop before the commit dialog and show what comes in (stage #5229, RV8, D9): a merge with no conflict
+   * is prepared the same way and the outcome says `review`. A merge with conflicts always goes to its proposal.
+   */
+  readonly review?: boolean;
+}
+
 export type PrepareMergeOutcome =
-  /** `git merge --no-ff --no-commit` is done. `noConflict`: go straight to the commit dialog (decision 32). */
+  /**
+   * `git merge --no-ff --no-commit` is done. `noConflict`: go to the commit dialog (decision 32), or, with
+   * `review` (asked for, and there is no conflict), to the in-memory review of what comes in first (RV8, D31).
+   */
   | {
       readonly status: 'prepared';
       readonly conflicts: number;
       readonly proposalId: string | null;
       readonly noConflict: boolean;
       readonly fastForward: boolean;
+      readonly review: boolean;
     }
   /** The recomputed plan is not `ready` (a refusal, the terminal, or an error): nothing was written. */
   | { readonly status: 'plan'; readonly plan: UnpreparedPlan }
@@ -1172,6 +1193,7 @@ async function runPrepare(
   candidate: MergeCandidate,
   deps: MergeDeps,
   hooks: MergeHooks,
+  options: PrepareMergeOptions,
 ): Promise<PrepareMergeOutcome> {
   const { plan, prepared } = await computeMergePlan(env, candidate);
   if (plan.status !== 'ready' || prepared === null) {
@@ -1194,6 +1216,7 @@ async function runPrepare(
     proposalId: prepared.proposal?.id ?? null,
     noConflict: prepared.proposal === null,
     fastForward: plan.fastForward,
+    review: options.review === true && prepared.proposal === null,
   };
 }
 
@@ -1209,9 +1232,10 @@ export async function prepareMerge(
   candidate: MergeCandidate,
   deps: MergeDeps,
   hooks: MergeHooks = {},
+  options: PrepareMergeOptions = {},
 ): Promise<PrepareMergeOutcome> {
   try {
-    return await runPrepare(env, candidate, deps, hooks);
+    return await runPrepare(env, candidate, deps, hooks, options);
   } catch (error) {
     reportError('history.mergePrepare', error);
     return { status: 'error' };
@@ -1223,6 +1247,8 @@ export type DiscardMergeOutcome =
   /** The merge is not the app's own (its `MERGE_MSG` has no marker): the terminal's `git merge --abort`. */
   | { readonly status: 'not-own' }
   | { readonly status: 'refused'; readonly refusal: GitWriteRefusal }
+  /** The session could not be suspended (a gesture, a save in error, the conflict dialog): nothing was written to `.git` or the working tree. */
+  | { readonly status: 'busy' }
   /** The files went back but a later step failed; the merge is still in progress and Discard can run again. */
   | {
       readonly status: 'incomplete';
@@ -1230,23 +1256,6 @@ export type DiscardMergeOutcome =
       readonly error: string;
     }
   | { readonly status: 'error' };
-
-/** `HEAD`'s project, read from its commit; `null` when it cannot be read. */
-async function headProject(
-  env: MergeEnv,
-  repo: GitRepo,
-  hash: string,
-): Promise<Project | null> {
-  const commit = await readCommit(repo, hash);
-  const source: HistorySource = {
-    id: shortHash(hash),
-    tree: await resolveProjectTree(repo, commit.tree, env.projectPath),
-    author: commit.author.name,
-    at: new Date(commit.author.timestamp * 1000).toISOString(),
-  };
-  const read = await readHistoryProject(repo, source);
-  return read.ok ? read.project : null;
-}
 
 /** What the merge of `MERGE_HEAD` into `HEAD` wrote, recomputed (decision 31, step 2). */
 interface MergeTouch {
@@ -1277,41 +1286,45 @@ async function mergeTouch(
   };
 }
 
-/** The session adopts `HEAD`'s project (`null`: the merge never touched the file); the outcome that stops Discard, or `null`. */
-async function adoptHead(
-  deps: MergeDeps,
-  project: Project | null,
-): Promise<DiscardMergeOutcome | null> {
-  if (project === null) return null;
-  const adopted = await deps.adoptProject(project);
-  return adopted.ok
-    ? null
-    : { status: 'incomplete', step: 'project', error: adopted.error };
-}
-
-async function finishDiscard(
-  env: MergeEnv,
+/** The merge proposal goes (open or not); `unknown-proposal` is fine, so a rerun finishes. The outcome that stops Discard, or `null`. */
+async function removeMergeProposal(
   deps: MergeDeps,
   proposalId: string | null,
-  project: Project | null,
+): Promise<DiscardMergeOutcome | null> {
+  if (proposalId === null) return null;
+  const removed = await deps.proposals.remove(proposalId, undefined, { open: true });
+  return removed.ok || removed.error === 'unknown-proposal'
+    ? null
+    : { status: 'incomplete', step: 'proposal', error: removed.error };
+}
+
+/** `MERGE_HEAD` goes last: until then the merge is in progress and Discard can run again. */
+async function finishDiscard(
+  env: MergeEnv,
   hooks: MergeHooks,
 ): Promise<DiscardMergeOutcome> {
-  const adopted = await adoptHead(deps, project);
-  if (adopted !== null) return adopted;
-  await hooks.afterAdopt?.();
-  if (proposalId !== null) {
-    const removed = await deps.proposals.remove(proposalId, undefined, { open: true });
-    if (!removed.ok && removed.error !== 'unknown-proposal') {
-      return { status: 'incomplete', step: 'proposal', error: removed.error };
-    }
-  }
-  await hooks.afterProposal?.();
   const done = await finishMergeDiscard({
     root: env.root,
     ...(env.inflate ? { inflate: env.inflate } : {}),
     ...(hooks.write ? { afterStep: hooks.write } : {}),
   });
   return done.ok ? { status: 'discarded' } : { status: 'refused', refusal: done.refusal };
+}
+
+/**
+ * `finishDiscard` for a Discard whose files are already written: a throw becomes the `error` outcome,
+ * because a throw would resume the old session (which holds the merged project) instead of reopening.
+ */
+async function finishDiscardCaught(
+  env: MergeEnv,
+  hooks: MergeHooks,
+): Promise<DiscardMergeOutcome> {
+  try {
+    return await finishDiscard(env, hooks);
+  } catch (error) {
+    reportError('history.mergeDiscard', error);
+    return { status: 'error' };
+  }
 }
 
 /** The merge in progress, when it is the app's own, with `HEAD`'s hash; else the outcome that ends Discard. */
@@ -1340,15 +1353,102 @@ async function ownMerge(env: MergeEnv): Promise<
     : { state, merge, head: head.hash };
 }
 
-/** `HEAD`'s project when `wanted`; `null` when not wanted; `undefined` when it cannot be read. */
-async function headProjectIf(
-  wanted: boolean,
+/** Whether `HEAD`'s project reads: a Discard that would write a `mapping.json` the app cannot open stops before anything is written. */
+async function headProjectReads(
   env: MergeEnv,
   repo: GitRepo,
-  head: string,
-): Promise<Project | null | undefined> {
-  if (!wanted) return null;
-  return (await headProject(env, repo, head)) ?? undefined;
+  hash: string,
+): Promise<boolean> {
+  const commit = await readCommit(repo, hash);
+  const source: HistorySource = {
+    id: shortHash(hash),
+    tree: await resolveProjectTree(repo, commit.tree, env.projectPath),
+    author: commit.author.name,
+    at: new Date(commit.author.timestamp * 1000).toISOString(),
+  };
+  return (await readHistoryProject(repo, source)).ok;
+}
+
+/** What Discard needs of the merge it found, besides the environment. */
+interface DiscardPlan {
+  readonly taken: readonly TakenPath[];
+  /** The project's `mapping.json` when the merge touched it, else `null`. */
+  readonly mappingPath: string | null;
+  readonly proposalId: string | null;
+}
+
+/** The index and the working tree go back to `HEAD`, `mapping.json` included (decision 18); `MERGE_*` stay. */
+function restoreTree(
+  env: MergeEnv,
+  plan: DiscardPlan,
+  hooks: MergeHooks,
+): Promise<GitWriteResult<void>> {
+  return discardMergeWrite({
+    root: env.root,
+    taken: plan.taken,
+    mappingPath: plan.mappingPath,
+    finish: false,
+    ...(env.inflate ? { inflate: env.inflate } : {}),
+    ...(hooks.write ? { afterStep: hooks.write } : {}),
+  });
+}
+
+/**
+ * A merge that touched the project's `mapping.json` (decision 19): the proposal first, then the
+ * session is suspended, `.git` and the working tree (`mapping.json` from `HEAD`'s blob) are written,
+ * `MERGE_*` go last and the project reopens from the folder, as after a branch switch.
+ */
+async function discardWithProject(
+  env: MergeEnv,
+  deps: MergeDeps,
+  plan: DiscardPlan,
+  hooks: MergeHooks,
+): Promise<DiscardMergeOutcome> {
+  const session = deps.switch;
+  if (session === undefined) return { status: 'error' };
+  const stopped = await removeMergeProposal(deps, plan.proposalId);
+  if (stopped !== null) return stopped;
+  await hooks.afterProposal?.();
+  // Once the files are written the old session is not coming back (it holds the merged project): a
+  // later failure still reopens the project and answers as it failed; a rerun finishes the Discard.
+  let written = false;
+  const guarded = await runSuspended(
+    session,
+    async () => {
+      const restored = await restoreTree(env, plan, hooks);
+      if (!restored.ok) return { status: 'refused', refusal: restored.refusal } as const;
+      written = true;
+      return finishDiscardCaught(env, hooks);
+    },
+    () => written,
+  );
+  if (guarded.busy) return { status: 'busy' };
+  if (written) await reopenProject(session);
+  return guarded.value;
+}
+
+/** The old session is gone after the write: the project opens again, or closes when it cannot. */
+async function reopenProject(session: NonNullable<MergeDeps['switch']>): Promise<void> {
+  try {
+    await session.reopen();
+  } catch (error) {
+    await closeAfterReopenFailure(session, error);
+  }
+}
+
+/** A merge that never touched the project's `mapping.json`: work on the file stays the person's, the session stays. */
+async function discardKeepingProject(
+  env: MergeEnv,
+  deps: MergeDeps,
+  plan: DiscardPlan,
+  hooks: MergeHooks,
+): Promise<DiscardMergeOutcome> {
+  const restored = await restoreTree(env, plan, hooks);
+  if (!restored.ok) return { status: 'refused', refusal: restored.refusal };
+  const stopped = await removeMergeProposal(deps, plan.proposalId);
+  if (stopped !== null) return stopped;
+  await hooks.afterProposal?.();
+  return finishDiscard(env, hooks);
 }
 
 async function runDiscard(
@@ -1362,28 +1462,23 @@ async function runDiscard(
   const folder = env.projectPath.length === 0 ? '' : `${env.projectPath.join('/')}/`;
   const mappingPath = `${folder}${MAPPING_FILE}`;
   const touch = await mergeTouch(state.repo, head, merge.mergeHead, mappingPath);
-  // Read first: a `HEAD` project that cannot be read leaves everything as it is. A merge that never
-  // touched the project's `mapping.json` has nothing to adopt: work on the file stays the person's.
-  const project = await headProjectIf(touch.mapping, env, state.repo, head);
-  if (project === undefined) return { status: 'error' };
-  const restored = await discardMergeWrite({
-    root: env.root,
+  const plan: DiscardPlan = {
     taken: touch.taken,
     mappingPath: touch.mapping ? mappingPath : null,
-    finish: false,
-    ...(env.inflate ? { inflate: env.inflate } : {}),
-    ...(hooks.write ? { afterStep: hooks.write } : {}),
-  });
-  if (!restored.ok) return { status: 'refused', refusal: restored.refusal };
-  const proposalId = parseMergeMessage(merge.message ?? '').proposalId;
-  return finishDiscard(env, deps, proposalId, project, hooks);
+    proposalId: parseMergeMessage(merge.message ?? '').proposalId,
+  };
+  if (!touch.mapping) return discardKeepingProject(env, deps, plan, hooks);
+  // Read first: a `HEAD` project that cannot be read leaves everything as it is.
+  if (!(await headProjectReads(env, state.repo, head))) return { status: 'error' };
+  return discardWithProject(env, deps, plan, hooks);
 }
 
 /**
- * Discard merge, decision 31 (`git merge --abort`), only for the app's own merge: the paths the merge
- * touched go back to `HEAD`'s content in the index and the working tree, the session adopts `HEAD`'s
- * project, the merge proposal is removed (open or not) and `MERGE_HEAD`, `MERGE_MSG` and `MERGE_MODE`
- * go last, so an interrupted Discard is a merge in progress that Discard can finish.
+ * Discard merge, decisions 31 and 18 to 20 (`git merge --abort`), only for the app's own merge: the
+ * merge proposal is removed (open or not), the paths the merge touched go back to `HEAD`'s content in
+ * the index and the working tree (the project's `mapping.json` byte for byte, with the session
+ * suspended, and then the project reopens) and `MERGE_HEAD`, `MERGE_MSG` and `MERGE_MODE` go last, so
+ * an interrupted Discard is a merge in progress that Discard can finish.
  */
 export async function discardMerge(
   env: MergeEnv,

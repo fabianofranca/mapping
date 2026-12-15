@@ -57,7 +57,7 @@ describe('R4.5: rejecting the creation with a dependent annotation', () => {
 
     // Details header notice: `review.panel.together.rejected`, with the name and Undo.
     const headerNotice = screen.getByText(/^1 change\(s\) rejected together: /);
-    expect(headerNotice.textContent).toContain('Annotation onClick created');
+    expect(headerNotice.textContent).toContain('Annotation onClick');
     expect(
       within(headerNotice.closest('.notice-box') as HTMLElement).getByRole('button', {
         name: 'Undo',
@@ -66,7 +66,7 @@ describe('R4.5: rejecting the creation with a dependent annotation', () => {
 
     // Annotation card: the mark is only an icon; "decided together" is in the accessible name.
     const mark = screen.getByRole('button', {
-      name: /^Annotation onClick created: new, rejected, decided together/,
+      name: /^Annotation onClick: new, rejected, decided together/,
     });
     expect(mark.textContent?.trim()).toBe('');
 

@@ -13,6 +13,7 @@ import {
   type ProjectIndex,
 } from '../model';
 import {
+  editBlocked,
   isItemSelected,
   revealInTree,
   selectedItems,
@@ -25,10 +26,13 @@ import {
 import { ItemMenu } from './CopyActions';
 import { useEditor, type EditorContextValue } from './EditorContext';
 import { isMultiSelectClick } from '../utils/platform';
+import { editOnlyTitle } from './editOnly';
 import { Icon } from './icons';
 import { arrowEndLabel, arrowShort, arrowText, imageLabel, markingLabel } from './labels';
 import { treeRows, treeSegments, type TreeRow } from './treeRows';
 import { useTreeWindow, type TreeWindow } from './useTreeWindow';
+import { reviewKey } from './review/mergeText';
+import { reviewOrigin } from './review/reviewOrigin';
 
 const NO_REMOVED: ReadonlySet<string> = new Set();
 
@@ -105,6 +109,8 @@ interface RowEnv {
   readonly locks: ReadonlyMap<string, MarkingLockState>;
   readonly containerLocks: ReadonlyMap<string, MarkingLockState>;
   readonly readOnly: boolean;
+  /** Locked project or View (`editBlocked`): the Edit-only padlock is disabled. */
+  readonly editBlocked: boolean;
   readonly isSelected: (kind: SelectionItem['kind'], id: string) => boolean;
   readonly isGrouped: (kind: SelectionItem['kind'], id: string) => boolean;
   readonly pick: (e: MouseEvent, item: SelectionItem) => void;
@@ -137,14 +143,16 @@ function lockControl(
       </span>
     );
   }
+  // View blocks the padlock like any Edit-only control; a locked project keeps its own wording.
+  const viewHint = editOnlyTitle(env.editBlocked, env.readOnly);
   return (
     <button
       type="button"
       class={locked ? 'tree-lock tree-lock-on' : 'tree-lock'}
       aria-pressed={locked}
       aria-label={t('lock.treeLock', { name })}
-      title={t('lock.treeLock', { name })}
-      disabled={env.readOnly}
+      title={viewHint ?? t('lock.treeLock', { name })}
+      disabled={env.readOnly || env.editBlocked}
       onClick={toggle}
     >
       <Icon name={locked ? 'lock' : 'unlock'} />
@@ -208,6 +216,12 @@ function canvasParts(env: RowEnv, row: TreeRow): RowParts {
   };
 }
 
+/** "<name>, removed by the proposal": worded per review origin (stage #5229, D17). */
+function removedLabel(env: RowEnv, name: string): string {
+  const origin = reviewOrigin(env.editor.review.derived.proposal.value);
+  return t(reviewKey(origin, 'tree.removed'), { name });
+}
+
 function imageParts(env: RowEnv, row: TreeRow, image: ProjectContainer): RowParts {
   const name = imageLabel(image);
   const current = env.isSelected('image', image.id);
@@ -221,7 +235,7 @@ function imageParts(env: RowEnv, row: TreeRow, image: ProjectContainer): RowPart
         type="button"
         class="tree-item tree-image"
         title={name}
-        aria-label={row.removed ? t('review.tree.removed', { name }) : undefined}
+        aria-label={row.removed ? removedLabel(env, name) : undefined}
         aria-current={current || undefined}
         onClick={(e) => env.pick(e, item)}
         onContextMenu={(e) => env.openMenu(e, item)}
@@ -258,7 +272,7 @@ function markingButton(
       type="button"
       class="tree-item"
       title={name}
-      aria-label={row.removed ? t('review.tree.removed', { name }) : undefined}
+      aria-label={row.removed ? removedLabel(env, name) : undefined}
       aria-current={current || undefined}
       onClick={(e) => env.pick(e, item)}
       onContextMenu={(e) => env.openMenu(e, item)}
@@ -431,6 +445,7 @@ export function MarkingTree({
     locks: derived.markingLocks.value,
     containerLocks,
     readOnly: store.locked.value,
+    editBlocked: editBlocked(store, ui),
     isSelected: (kind, id) => selection?.kind === kind && selection.id === id,
     isGrouped: (kind, id) => items.length > 1 && isItemSelected(items, { kind, id }),
     /** Shift, Ctrl (outside macOS) or Cmd+click adds or removes the item from the selection; a plain click selects. */

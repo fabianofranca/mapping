@@ -1,6 +1,7 @@
 import { useContext, useId, useState } from 'preact/hooks';
 import { t, type TranslationKey } from '../../i18n';
 import {
+  bulkDecidable,
   changeLayerId,
   projectIndex,
   reviewKey,
@@ -28,14 +29,23 @@ import { OpenMarkContext } from './ChangeMark';
 import { DecisionControl, type DecisionValue } from './DecisionControl';
 import { DecisionMark } from './DecisionMark';
 import { Flag } from './Flag';
+import { HeaderKind } from './HeaderKind';
+import { MergeSide } from './MergeSide';
 import { useMergeEnd } from './mergeEnd';
 import { isMergeProposal, proposalKey } from './mergeText';
 import { removalFlag, removalListShown } from './removalState';
 import { formatFullDate } from './format';
-import { NoteField, useHasNote } from './NoteField';
+import { NoteField, useHasNote, useNotesAllowed } from './NoteField';
 import { OpenNewer } from './ReviewLevels';
 import { RevisionLine } from './RevisedFlag';
-import { useDecidable, useDecide, useDecideMany, useReviewNames } from './useReview';
+import {
+  useDecidable,
+  useDecide,
+  useDecideMany,
+  useReviewNames,
+  useReviewOrigin,
+} from './useReview';
+import { useReviewCommands } from './useReviewCommands';
 
 // Header for what is selected in the review Details (HANDOFF-REVIEW-DETAILS 5.4, 5.5
 // and 5.7, phase 9.6): what it is (changed, created or removed marking; image; proposal; the
@@ -525,14 +535,9 @@ export function IdentityFlags({
   const removal = removalFlag(whole, d.proposal.value, d.situation.value);
   return (
     <>
-      {whole?.kind === 'create' && (
-        <Flag icon="plus">{t('review.panel.createdByProposal')}</Flag>
-      )}
-      {removal === 'pending' && (
-        <Flag icon="minus">{t('review.panel.willBeRemoved')}</Flag>
-      )}
-      {removal === 'removed' && (
-        <Flag icon="minus">{t('review.panel.removedByProposal')}</Flag>
+      {whole?.kind === 'create' && <Flag tone="ok">{t('review.badge.new')}</Flag>}
+      {removal !== null && removal !== undefined && (
+        <Flag tone="danger">{t('review.badge.removed')}</Flag>
       )}
       {locked && (
         <Flag icon="lock" title={t('review.lockedItem')}>
@@ -545,6 +550,47 @@ export function IdentityFlags({
         </Flag>
       )}
     </>
+  );
+}
+
+/** The side every conflict of the level shares, or `null` while they differ or one has none. */
+function sharedSide(
+  p: { readonly decisions: Readonly<Record<string, { readonly state: string }>> },
+  ids: readonly string[],
+): DecisionValue {
+  const first = p.decisions[ids[0] ?? '']?.state;
+  if (first !== 'accepted' && first !== 'rejected') return null;
+  return ids.every((id) => p.decisions[id]?.state === first) ? first : null;
+}
+
+/** Ours | Theirs in the header of a merge level: decides every conflict below it, in one decision. */
+function MergeHeaderSide({
+  ids,
+  name,
+  disabled,
+}: {
+  readonly ids: readonly string[];
+  readonly name: string;
+  readonly disabled: boolean;
+}) {
+  const { review } = useEditor();
+  const { report } = useReviewCommands();
+  const names = useReviewNames();
+  if (!names) return null;
+  return (
+    <MergeSide
+      value={sharedSide(names.proposal, ids)}
+      name={name}
+      disabled={disabled}
+      onDecide={(next) => {
+        const decidable = bulkDecidable(names.proposal, ids);
+        if (decidable.length === 0) return;
+        const targets = decidable.map((id): ReviewTarget => ({ level: 'change', id }));
+        void review.decideMany(targets, next).then((result) => {
+          if (result && !result.ok) report(result.error);
+        });
+      }}
+    />
   );
 }
 
@@ -590,6 +636,19 @@ interface ReviewHeaderProps {
   readonly whole?: Change | null;
 }
 
+/** "N changes", except where the History title already says it (the proposal level of a History view). */
+function ChangesCount({
+  variant,
+  count,
+}: {
+  readonly variant: HeaderVariant;
+  readonly count: number;
+}) {
+  const origin = useReviewOrigin();
+  if (variant === 'proposal' && origin === 'history') return null;
+  return <span class="muted">{t('review.panel.changes', { count })}</span>;
+}
+
 /**
  * The card of a history session (a read-only synthetic proposal): what is selected and how many
  * changes it holds, with no decision, count of decisions, note or exit.
@@ -611,8 +670,10 @@ function ReadOnlyHeader({ target, whole = null }: ReviewHeaderProps) {
   return (
     <div class="review-header">
       <div class="review-header-state">
-        <b>{t(`review.header.kind.${variant}`)}</b>
-        <span class="muted">{t('review.panel.changes', { count: ids.length })}</span>
+        <b>
+          <HeaderKind variant={variant} count={ids.length} />
+        </b>
+        <ChangesCount variant={variant} count={ids.length} />
       </div>
       {whole?.kind === 'create' && target.level !== 'proposal' && (
         <CreationInfo names={names} target={target} ids={ids} />
@@ -635,10 +696,12 @@ function DecisionHeader({ target, whole = null }: ReviewHeaderProps) {
   const { review } = useEditor();
   const names = useReviewNames();
   const decide = useDecide();
+  const origin = useReviewOrigin();
   const [noteShown, setNoteShown] = useState(false);
   const [noteFocus, setNoteFocus] = useState(0);
   const reasonId = useId();
   const hasNote = useHasNote(target);
+  const notesAllowed = useNotesAllowed();
   const d = review.derived;
   const tree = d.tree.value;
   const p = d.proposal.value;
@@ -664,6 +727,7 @@ function DecisionHeader({ target, whole = null }: ReviewHeaderProps) {
   const disabled = !open || (summary != null && summary.applied === summary.total);
   const rejected = (summary?.rejected ?? 0) > 0;
   const reason = !open ? t('review.closedReason') : t('review.appliedReason');
+  const conflictIds = ids.filter((id) => d.conflictIds.value.has(id));
 
   return (
     <section class="review-header" aria-label={t('review.details.decision')}>
@@ -673,7 +737,9 @@ function DecisionHeader({ target, whole = null }: ReviewHeaderProps) {
       />
       <div class="review-header-state">
         <DecisionMark state={state} counts={summary ?? undefined} />
-        <b>{t(`review.header.kind.${variant}`)}</b>
+        <b>
+          <HeaderKind variant={variant} count={ids.length} />
+        </b>
         {summary && (
           <span class="muted">
             {t('proposals.progressLabel', {
@@ -685,18 +751,22 @@ function DecisionHeader({ target, whole = null }: ReviewHeaderProps) {
         )}
       </div>
       <div class="review-header-actions">
-        <DecisionControl
-          variant="text"
-          value={value}
-          name={name}
-          acceptText={t(`review.header.accept.${action}`)}
-          rejectText={t(`review.header.reject.${action}`)}
-          disabled={disabled}
-          disabledReason={reason}
-          describedBy={reasonId}
-          onDecide={(next) => decide(target, next)}
-        />
-        {open && (
+        {origin === 'merge' && conflictIds.length > 0 ? (
+          <MergeHeaderSide ids={conflictIds} name={name} disabled={disabled} />
+        ) : (
+          <DecisionControl
+            variant="text"
+            value={value}
+            name={name}
+            acceptText={t(`review.header.accept.${action}`)}
+            rejectText={t(`review.header.reject.${action}`)}
+            disabled={disabled}
+            disabledReason={reason}
+            describedBy={reasonId}
+            onDecide={(next) => decide(target, next)}
+          />
+        )}
+        {open && notesAllowed && (
           <IconButton
             icon="note"
             size="sm"
@@ -708,7 +778,7 @@ function DecisionHeader({ target, whole = null }: ReviewHeaderProps) {
             }}
           />
         )}
-        {rejected && open && (
+        {rejected && open && notesAllowed && (
           <span class="review-note-hint muted">{t('review.note.suggested')}</span>
         )}
       </div>

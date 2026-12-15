@@ -10,7 +10,10 @@ import {
   finishMergeDiscard,
   mergeMessage,
   parseMergeMessage,
+  parseMergeResolved,
   prepareMergeWrite,
+  withMergeResolved,
+  writeMergeResolved,
   type MergeWritePlan,
   type MergeWriteStep,
 } from '../../src/storage/git/mergeWrite';
@@ -757,19 +760,29 @@ describe('discardMergeWrite', () => {
     await expectCleanRepo(b);
   });
 
-  it('with no conflict, resets the mapping.json entry to HEAD’s and leaves its working file to the session', async () => {
+  it('with no conflict, writes mapping.json from HEAD’s blob byte for byte (decision 18)', async () => {
     const b = await build(CLEAN);
     expect((await prepare(b)).ok).toBe(true);
-    // The session adopted theirs' project, and then Discard: it writes HEAD's again.
+    // The session adopted theirs' project, and its revision counts the write: Discard puts HEAD's back.
     b.root.put(MAPPING, THEIRS_JSON);
     expect((await discard(b)).ok).toBe(true);
-    expect(await b.root.read(MAPPING)).toBe(THEIRS_JSON);
-    b.root.put(MAPPING, BASE_JSON);
-    await b.fixture.fromMemory(b.root);
+    expect(await b.root.read(MAPPING)).toBe(BASE_JSON);
+    await expectCleanRepo(b);
     expect(b.fixture.git('ls-files', '-s', MAPPING).trim().split(/\s+/)[2]).toBe('0');
-    expect(b.fixture.git('status', '--porcelain=v2')).toBe('');
+    expect(b.fixture.git('status', '--porcelain')).toBe('');
+    expect(b.fixture.git('diff', 'HEAD', '--', MAPPING)).toBe('');
     expect(existsSync(join(b.fixture.dir, 'new'))).toBe(false);
-    b.fixture.git('fsck', '--strict', '--no-dangling');
+  });
+
+  it('after a conflict, mapping.json is HEAD’s blob too, and status and diff are empty', async () => {
+    const b = await build(CONFLICT);
+    expect((await prepare(b)).ok).toBe(true);
+    b.root.put(MAPPING, '{"v":9,"edited":"by the session"}\n');
+    expect((await discard(b)).ok).toBe(true);
+    expect(await b.root.read(MAPPING)).toBe(OURS_JSON);
+    await expectCleanRepo(b);
+    expect(b.fixture.git('status', '--porcelain')).toBe('');
+    expect(b.fixture.git('diff', 'HEAD', '--', MAPPING)).toBe('');
   });
 
   it('leaves an unrelated file staged before Prepare, in the index and the working tree', async () => {
@@ -922,5 +935,56 @@ describe("Chrome's policy on new files with an extension directly in .git (GWF3,
     for (const file of ['MERGE_HEAD', 'MERGE_MSG', 'MERGE_MODE']) {
       expect(existsSync(join(b.fixture.dir, '.git', file))).toBe(false);
     }
+  });
+});
+
+describe('the # Mapping merge resolved: line (stage #5229, D32)', () => {
+  const counts = { total: 3, theirs: 1, ours: 1, edited: 1 };
+
+  it('writes and parses the line, and a retry replaces it', () => {
+    const text = mergeMessage({ name: 'a', remote: null }, 'main', 'merge-1-abcd');
+    const once = withMergeResolved(text, counts);
+    expect(once).toBe(
+      `${text}# Mapping merge resolved: 3 (1 theirs, 1 ours, 1 edited)\n`,
+    );
+    expect(parseMergeResolved(once)).toEqual(counts);
+    const twice = withMergeResolved(once, { total: 2, theirs: 2, ours: 0, edited: 0 });
+    expect(twice.match(/Mapping merge resolved/g)).toHaveLength(1);
+    expect(parseMergeResolved(twice)).toEqual({
+      total: 2,
+      theirs: 2,
+      ours: 0,
+      edited: 0,
+    });
+    expect(parseMergeResolved(text)).toBeNull();
+    expect(parseMergeMessage(once).proposalId).toBe('merge-1-abcd');
+  });
+
+  it('writeMergeResolved puts the line in MERGE_MSG of a merge in progress', async () => {
+    const b = await build(CONFLICT);
+    expect((await prepare(b)).ok).toBe(true);
+    const root = chromeGitPolicy(b.root);
+    expect(await writeMergeResolved({ root, resolved: counts, inflate })).toEqual({
+      ok: true,
+      value: undefined,
+    });
+    await b.fixture.fromMemory(b.root);
+    const text = gitFile(b.fixture, 'MERGE_MSG');
+    expect(parseMergeResolved(text)).toEqual(counts);
+    expect(text).toContain("Merge branch 'theirs'");
+    expect(existsSync(join(b.fixture.dir, '.git', 'MERGE_MSG.lock'))).toBe(false);
+  });
+
+  it('refuses no-merge when none is in progress', async () => {
+    const b = await build(CONFLICT);
+    const result = await writeMergeResolved({
+      root: chromeGitPolicy(b.root),
+      resolved: counts,
+      inflate,
+    });
+    expect(result).toEqual({
+      ok: false,
+      refusal: { kind: 'unsupported-write', reason: 'no-merge' },
+    });
   });
 });

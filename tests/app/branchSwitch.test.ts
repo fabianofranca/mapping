@@ -102,7 +102,6 @@ describe('the branch notice follows the open project', () => {
       kind: 'deleted',
       branch: 'x',
       tip: 'a'.repeat(40),
-      section: null,
     };
     await app.closeProject();
     expect(branchNotice.value).toBeNull();
@@ -115,7 +114,6 @@ describe('the branch notice follows the open project', () => {
       kind: 'deleted',
       branch: 'x',
       tip: 'a'.repeat(40),
-      section: null,
     };
     await openFolder(folder(serialize({ ...sampleProject(), revision: 2 })));
     expect(branchNotice.value).toBeNull();

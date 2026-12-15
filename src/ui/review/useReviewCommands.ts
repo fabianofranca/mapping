@@ -1,4 +1,5 @@
 import { t } from '../../i18n';
+import type { Proposal } from '../../model';
 import { showConversation } from '../../store/threadUi';
 import { setEditing, showToast } from '../../store/ui';
 import type { ProposalActionError } from '../../store/proposalActions';
@@ -37,15 +38,17 @@ function reportOpenError(
 
 /**
  * Opens the proposal in the review (Proposals and Details windows) and warns by toast when it
- * cannot. Not a hook: it serves the click of a citation chip, which has the editor context at hand.
+ * cannot; `inMemory` opens that proposal from memory, with nothing read or written in `proposals/`. Not a hook: it serves the click of a citation chip, which has the editor context at hand.
  */
 export function openReviewIn(
   editor: EditorContextValue,
   proposalId: string,
   threadId?: string,
+  inMemory?: Proposal,
 ): boolean {
   const { review, ui, canvas, derived } = editor;
-  const result = review.open(proposalId);
+  // `inMemory`: the review of a merge with no conflict (RV8, D31), a proposal that is never stored.
+  const result = inMemory ? review.openInMemory(inMemory) : review.open(proposalId);
   if (!result.ok) {
     reportOpenError(editor, result.error);
     return false;

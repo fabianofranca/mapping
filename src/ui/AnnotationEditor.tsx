@@ -1,3 +1,4 @@
+import type { DisplayFieldLike, DisplayItem } from '../model/specFieldDisplay';
 import { useEffect, useId, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import {
@@ -19,6 +20,7 @@ import {
   annotationSizeFields,
   detailsFieldDisplay,
   hiddenSizeFields,
+  onlyChangedFields,
 } from './detailsFields';
 import {
   expandSections,
@@ -99,6 +101,18 @@ function useExpandFocusedGroup(project: Project, annotation: Annotation): void {
       sectionsKey.split('\n').map((id) => ({ kind: 'fieldGroup', id }) as const),
     );
   }, [ui, sectionsKey, focusedField]);
+}
+
+/** "Only changed" in a review keeps the changed fields and drops the hidden-fields line. */
+function reviewFieldItems<F extends DisplayFieldLike>(
+  items: readonly DisplayItem<F>[],
+  hiddenCount: number,
+  ext: ReturnType<typeof useDetailsExtension>,
+  changedOnly: boolean,
+  annotationId: string,
+) {
+  if (ext === null || !changedOnly) return { items, hiddenCount };
+  return { items: onlyChangedFields(items, ext, annotationId), hiddenCount: 0 };
 }
 
 /** Fields of the typed annotation; nonexistent type: read-only values and "Convert". */
@@ -187,6 +201,14 @@ function TypedBody({
         sizeFields,
       )
     : base;
+  // "Only changed" (stage #5229, RV4, D5): in a review, only the fields with a change; the hidden line goes too.
+  const { items, hiddenCount } = reviewFieldItems(
+    display.items,
+    base.hidden.length,
+    ext,
+    ui.reviewChangedOnly.value,
+    annotation.id,
+  );
   const groupSection = (groupId: string) =>
     ({ kind: 'fieldGroup', id: `${resolved.spec.id}/${type.id}/${groupId}` }) as const;
   return (
@@ -199,14 +221,14 @@ function TypedBody({
           onConfigure={configureStyles}
         />
         <FieldDisplayItems
-          items={display.items}
+          items={items}
           isCollapsed={(id) => isSectionCollapsed(ui, groupSection(id))}
           onToggle={(id) => toggleSection(ui, groupSection(id))}
           renderField={(field) => <TypedField key={field.key} field={field} {...ctx} />}
         />
-        {base.hidden.length > 0 && (
+        {hiddenCount > 0 && (
           <HiddenFieldsLine
-            count={base.hidden.length}
+            count={hiddenCount}
             shown={showAll}
             onToggle={() =>
               setShowAllFor((id) => (id === annotation.id ? null : annotation.id))

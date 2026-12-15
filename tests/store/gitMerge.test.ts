@@ -1206,10 +1206,16 @@ interface Harness {
   readonly adopted: Project[];
   readonly removed: string[];
   readonly createdFiles: string[];
+  /** The session's calls in order: `suspend`, `resume`, `reopen`, `close` and the proposal's `remove`. */
+  readonly events: string[];
 }
 
 /** The session's adoptProject and the proposal store, as far as the merge needs: they write into the folder copy. */
-function harnessOf(root: MemoryDirectory, options: { adopt?: 'conflict' } = {}): Harness {
+function harnessOf(
+  root: MemoryDirectory,
+  options: { adopt?: 'conflict'; suspend?: 'busy'; reopen?: 'throw' } = {},
+): Harness {
+  const events: string[] = [];
   const created: Proposal[] = [];
   const adopted: Project[] = [];
   const removed: string[] = [];
@@ -1232,6 +1238,7 @@ function harnessOf(root: MemoryDirectory, options: { adopt?: 'conflict' } = {}):
         return { ok: true, proposal };
       },
       remove: async (id) => {
+        events.push('remove-proposal');
         removed.push(id);
         if ((await root.read(`${PROJECT}/proposals/${id}/proposal.json`)) === null) {
           return { ok: false, error: 'unknown-proposal' };
@@ -1244,8 +1251,27 @@ function harnessOf(root: MemoryDirectory, options: { adopt?: 'conflict' } = {}):
         return { ok: true, proposal: created.find((p) => p.id === id) as Proposal };
       },
     },
+    switch: {
+      suspend: async () => {
+        events.push('suspend');
+        return options.suspend === 'busy'
+          ? { ok: false, error: 'busy' as const }
+          : { ok: true as const };
+      },
+      resume: () => {
+        events.push('resume');
+      },
+      reopen: async () => {
+        events.push('reopen');
+        if (options.reopen === 'throw') throw new Error('reopen failed');
+        return { status: 'failed' as const };
+      },
+      close: async () => {
+        events.push('close');
+      },
+    },
   };
-  return { root, deps, created, adopted, removed, createdFiles };
+  return { root, deps, created, adopted, removed, createdFiles, events };
 }
 
 const CONFLICT_MERGE: BuildOptions = {
@@ -1263,6 +1289,7 @@ async function prepared(
   b: Built,
   hooks: MergeHooks = {},
   tweak: (root: MemoryDirectory) => Promise<void> | void = () => undefined,
+  options: { readonly review?: boolean } = {},
 ) {
   const root = await b.fixture.toMemory();
   await tweak(root);
@@ -1272,6 +1299,7 @@ async function prepared(
     theirsOf(b),
     harness.deps,
     hooks,
+    options,
   );
   return { harness, outcome };
 }
@@ -1300,6 +1328,7 @@ describe('prepareMerge, decision 25', () => {
       proposalId: 'merge-20261203-120000-abcd',
       noConflict: false,
       fastForward: false,
+      review: false,
     });
     expect(harness.created.map((p) => p.id)).toEqual(['merge-20261203-120000-abcd']);
     expect(harness.adopted).toHaveLength(1);
@@ -1364,6 +1393,37 @@ describe('prepareMerge, decision 25', () => {
       b.oursSha,
       b.theirsSha,
     ]);
+  });
+
+  // Stage #5229, RV8 (D9, D31): asked to review, the merge is prepared the same way and stops before the commit.
+  it('asked to review a merge with no conflict: the same writes, review set, nothing committed or proposed', async () => {
+    const b = build(CLEAN_MERGE);
+    const { harness, outcome } = await prepared(b, {}, undefined, { review: true });
+    expect(outcome).toMatchObject({
+      status: 'prepared',
+      conflicts: 0,
+      proposalId: null,
+      noConflict: true,
+      review: true,
+    });
+    expect(harness.created).toEqual([]);
+    expect(harness.adopted).toHaveLength(1);
+    await toDisk(b, harness);
+    expect(gitText(b, 'MERGE_HEAD').trim()).toBe(b.theirsSha);
+    expect(b.fixture.git('rev-parse', 'HEAD').trim()).toBe(b.oursSha);
+    expect(b.fixture.git('ls-files', '-u')).toBe('');
+  });
+
+  it('without the request a merge with no conflict has review false', async () => {
+    const { outcome } = await prepared(build(CLEAN_MERGE));
+    expect(outcome).toMatchObject({ noConflict: true, review: false });
+  });
+
+  it('asked to review a merge with conflicts: its proposal review as always, review false', async () => {
+    const { outcome } = await prepared(build(CONFLICT_MERGE), {}, undefined, {
+      review: true,
+    });
+    expect(outcome).toMatchObject({ noConflict: false, review: false });
   });
 
   it('passes a terminal, refused or failed plan through and writes nothing', async () => {
@@ -1542,9 +1602,15 @@ describe('discardMerge, decision 31', () => {
     const outcome = await discardMerge(envOf(copy, [PROJECT]), again.deps);
     expect(outcome).toEqual({ status: 'discarded' });
     expect(again.removed).toEqual(['merge-20261203-120000-abcd']);
-    expect(again.adopted).toHaveLength(1);
+    // Decision 18: the git writer puts `HEAD`'s blob back; the session adopts nothing.
+    expect(again.adopted).toHaveLength(0);
     await b.fixture.fromMemory(copy);
     refreshed(b);
+    expect(b.fixture.git('status', '--porcelain')).toBe('');
+    expect(b.fixture.git('diff', 'HEAD', '--', MAPPING)).toBe('');
+    expect(readFileSync(join(b.fixture.dir, MAPPING), 'utf8')).toBe(
+      b.fixture.git('show', `HEAD:${MAPPING}`),
+    );
     expect(b.fixture.git('status', '--porcelain=v2')).toBe('');
     expect(b.fixture.git('rev-parse', 'HEAD').trim()).toBe(b.oursSha);
     expect(b.fixture.git('ls-files', '-u')).toBe('');
@@ -1611,21 +1677,178 @@ describe('discardMerge, decision 31', () => {
     });
   });
 
-  it('a session that cannot adopt HEAD’s project leaves the merge in progress, and Discard can run again', async () => {
+  it('follows decision 19: the proposal, suspend, .git and the working tree, MERGE_* last, reopen', async () => {
     const b = build(CONFLICT_MERGE);
     const { harness } = await prepared(b);
     await toDisk(b, harness);
     const copy = await b.fixture.toMemory();
-    const failing = harnessOf(copy, { adopt: 'conflict' });
-    const first = await discardMerge(envOf(copy, [PROJECT]), failing.deps);
-    expect(first).toEqual({ status: 'incomplete', step: 'project', error: 'conflict' });
+    const again = harnessOf(copy);
+    again.created.push(harness.created[0] as Proposal);
+    const steps: string[] = [];
+    const outcome = await discardMerge(envOf(copy, [PROJECT]), again.deps, {
+      write: (step) => {
+        steps.push(`${again.events.length}:${step}`);
+      },
+    });
+    expect(outcome).toEqual({ status: 'discarded' });
+    expect(again.events).toEqual(['remove-proposal', 'suspend', 'reopen']);
+    expect(steps.map((x) => x.split(':')[1])).toEqual([
+      'index',
+      'worktree',
+      'merge-mode',
+      'merge-msg',
+      'merge-head',
+    ]);
+    // Every `.git` and working-tree step ran after `suspend` and before `reopen`.
+    for (const step of steps) expect(step.startsWith('2:')).toBe(true);
+    expect(again.adopted).toHaveLength(0);
+  });
+
+  it('a busy session refuses with nothing written to .git or the working tree', async () => {
+    const b = build(CONFLICT_MERGE);
+    const { harness } = await prepared(b);
+    await toDisk(b, harness);
+    const copy = await b.fixture.toMemory();
+    const busy = harnessOf(copy, { suspend: 'busy' });
+    busy.created.push(harness.created[0] as Proposal);
+    const outsideProposals = async () =>
+      (await snapshotOf(copy)).filter((entry) => !entry.includes('/proposals/'));
+    const before = await outsideProposals();
+    const outcome = await discardMerge(envOf(copy, [PROJECT]), busy.deps);
+    expect(outcome).toEqual({ status: 'busy' });
+    expect(busy.events).toEqual(['remove-proposal', 'suspend']);
+    expect(await outsideProposals()).toEqual(before);
+    // The merge is still in progress, and a Discard with a free session finishes it.
+    const free = harnessOf(copy);
+    expect(await discardMerge(envOf(copy, [PROJECT]), free.deps)).toEqual({
+      status: 'discarded',
+    });
+  });
+
+  it('an interrupted Discard resumes the session, stays a merge in progress and a rerun finishes it', async () => {
+    const b = build(CONFLICT_MERGE);
+    const { harness } = await prepared(b);
+    await toDisk(b, harness);
+    const copy = await b.fixture.toMemory();
+    const first = harnessOf(copy);
+    first.created.push(harness.created[0] as Proposal);
+    const stop = new Error('interrupted after the working tree');
+    const outcome = await discardMerge(envOf(copy, [PROJECT]), first.deps, {
+      write: (step) => {
+        if (step === 'worktree') throw stop;
+      },
+    });
+    expect(outcome).toEqual({ status: 'error' });
+    expect(first.events).toEqual(['remove-proposal', 'suspend', 'resume']);
     await b.fixture.fromMemory(copy);
     expect(hasGitFile(b, 'MERGE_HEAD')).toBe(true);
     const copy2 = await b.fixture.toMemory();
     const again = harnessOf(copy2);
-    again.created.push(harness.created[0] as Proposal);
     expect(await discardMerge(envOf(copy2, [PROJECT]), again.deps)).toEqual({
       status: 'discarded',
     });
+    // The proposal is already gone: `unknown-proposal` is fine.
+    expect(again.events).toEqual(['remove-proposal', 'suspend', 'reopen']);
+    await b.fixture.fromMemory(copy2);
+    refreshed(b);
+    expect(b.fixture.git('status', '--porcelain')).toBe('');
+    expect(hasGitFile(b, 'MERGE_HEAD')).toBe(false);
+  });
+
+  it('a refused write resumes the session and writes nothing', async () => {
+    const b = build(CONFLICT_MERGE);
+    const { harness } = await prepared(b);
+    await toDisk(b, harness);
+    const copy = await b.fixture.toMemory();
+    // A lock another process holds: the git writer refuses before it changes the tree.
+    copy.put('.git/MERGE_HEAD.lock', '');
+    const refusing = harnessOf(copy);
+    const outcome = await discardMerge(envOf(copy, [PROJECT]), refusing.deps);
+    expect(outcome.status).toBe('refused');
+    expect(refusing.events).toEqual(['remove-proposal', 'suspend', 'resume']);
+  });
+
+  it('a failure after the files were written reopens the project instead of resuming the stale session', async () => {
+    const b = build(CONFLICT_MERGE);
+    const { harness } = await prepared(b);
+    await toDisk(b, harness);
+    const copy = await b.fixture.toMemory();
+    const failing = harnessOf(copy);
+    failing.created.push(harness.created[0] as Proposal);
+    const outcome = await discardMerge(envOf(copy, [PROJECT]), failing.deps, {
+      // A lock another process takes after the working tree was written: `MERGE_*` cannot go.
+      write: (step) => {
+        if (step === 'worktree') copy.put('.git/MERGE_MSG.lock', '');
+      },
+    });
+    expect(outcome.status).toBe('refused');
+    expect(failing.events).toEqual(['remove-proposal', 'suspend', 'reopen']);
+    await b.fixture.fromMemory(copy);
+    expect(hasGitFile(b, 'MERGE_HEAD')).toBe(true);
+    // mapping.json is already HEAD's: the project reopens from it.
+    expect(readFileSync(join(b.fixture.dir, MAPPING), 'utf8')).toBe(
+      b.fixture.git('show', `HEAD:${MAPPING}`),
+    );
+  });
+
+  it('a step that throws after the files were written reopens the project and answers error, never resuming the stale session', async () => {
+    const b = build(CONFLICT_MERGE);
+    const { harness } = await prepared(b);
+    await toDisk(b, harness);
+    const copy = await b.fixture.toMemory();
+    const failing = harnessOf(copy);
+    failing.created.push(harness.created[0] as Proposal);
+    const outcome = await discardMerge(envOf(copy, [PROJECT]), failing.deps, {
+      // An I/O error while `MERGE_*` are removed, after the working tree was restored.
+      write: (step) => {
+        if (step === 'merge-mode') throw new Error('disk error');
+      },
+    });
+    expect(outcome).toEqual({ status: 'error' });
+    expect(failing.events).toEqual(['remove-proposal', 'suspend', 'reopen']);
+  });
+
+  it('a reopen that throws closes the project; the merge is discarded all the same', async () => {
+    const b = build(CONFLICT_MERGE);
+    const { harness } = await prepared(b);
+    await toDisk(b, harness);
+    const copy = await b.fixture.toMemory();
+    const throwing = harnessOf(copy, { reopen: 'throw' });
+    expect(await discardMerge(envOf(copy, [PROJECT]), throwing.deps)).toEqual({
+      status: 'discarded',
+    });
+    expect(throwing.events).toEqual(['remove-proposal', 'suspend', 'reopen', 'close']);
+  });
+
+  it('a proposal that cannot be removed leaves the merge in progress, before anything is suspended', async () => {
+    const b = build(CONFLICT_MERGE);
+    const { harness } = await prepared(b);
+    await toDisk(b, harness);
+    const copy = await b.fixture.toMemory();
+    const failing = harnessOf(copy);
+    failing.created.push(harness.created[0] as Proposal);
+    const remove = vi.fn(async () => ({
+      ok: false as const,
+      error: 'read-only' as const,
+    }));
+    const outcome = await discardMerge(envOf(copy, [PROJECT]), {
+      ...failing.deps,
+      proposals: { ...failing.deps.proposals, remove },
+    });
+    expect(outcome).toMatchObject({ status: 'incomplete', step: 'proposal' });
+    expect(failing.events).toEqual([]);
+  });
+
+  it('a session with no switch hooks answers error and writes nothing', async () => {
+    const b = build(CONFLICT_MERGE);
+    const { harness } = await prepared(b);
+    await toDisk(b, harness);
+    const copy = await b.fixture.toMemory();
+    const bare = harnessOf(copy);
+    const { switch: omitted, ...deps } = bare.deps;
+    void omitted;
+    expect(await discardMerge(envOf(copy, [PROJECT]), deps)).toEqual({ status: 'error' });
+    await b.fixture.fromMemory(copy);
+    expect(hasGitFile(b, 'MERGE_HEAD')).toBe(true);
   });
 });

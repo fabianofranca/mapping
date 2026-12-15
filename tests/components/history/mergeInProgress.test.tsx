@@ -243,6 +243,32 @@ describe('the notice', () => {
     expect(q('[data-merge-discard]')?.textContent).toContain('Discard merge');
   });
 
+  it('Review merge opens the merge proposal review (stage #5229, RV6, D37)', () => {
+    const history = fakeHistory();
+    history.set.mergeInProgress(OWN);
+    render(<HistoryWindow history={history} />);
+    const review = q('[data-merge-review]');
+    expect(review?.textContent).toContain('Review merge');
+    fireEvent.click(review as HTMLElement);
+    expect(openMergeReview).toHaveBeenCalledWith(null, 'merge-1');
+  });
+
+  it('a merge without a proposal has no Review merge', () => {
+    const history = fakeHistory();
+    history.set.mergeInProgress({ ...OWN, proposalId: null });
+    render(<HistoryWindow history={history} />);
+    expect(q('[data-merge-review]')).toBeNull();
+    expect(q('[data-merge-commit]')).not.toBeNull();
+  });
+
+  it('pt-BR: Revisar merge', () => {
+    locale.value = 'pt-BR';
+    const history = fakeHistory();
+    history.set.mergeInProgress(OWN);
+    render(<HistoryWindow history={history} />);
+    expect(q('[data-merge-review]')?.textContent).toContain('Revisar merge');
+  });
+
   it('Commit merge… opens the merge commit dialog', async () => {
     const history = fakeHistory();
     history.spies.commitPlan.mockResolvedValue(mergePlan());
@@ -292,6 +318,7 @@ describe('the notice', () => {
   it.each([
     [{ status: 'permission' }, 'Write permission was not granted'],
     [{ status: 'error' }, 'Could not discard the merge'],
+    [{ status: 'busy' }, 'Finish the edit in progress, then discard the merge again.'],
     [{ status: 'incomplete', step: 'project', error: 'x' }, 'saving the merged project'],
   ])('a failed Discard (%j) says why', async (outcome, expected) => {
     const history = fakeHistory();

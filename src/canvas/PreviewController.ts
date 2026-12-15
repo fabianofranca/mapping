@@ -32,7 +32,14 @@ import { HALO_WIDTH } from './renderers/metrics';
 import { ImageRenderer } from './renderers/images';
 import { MarkingRenderer } from './renderers/markings';
 import { readCanvasTokens, watchTheme, type CanvasTokens } from './theme';
-import type { Size, Viewport } from './viewport';
+import {
+  WHEEL_ZOOM_STEP,
+  panBy,
+  wheelAction,
+  zoomAt,
+  type Size,
+  type Viewport,
+} from './viewport';
 
 /** A rectangle outlined over the preview (canvas units): what comes is solid, what leaves is dashed. */
 export interface PreviewOutline {
@@ -66,12 +73,22 @@ export interface PreviewControllerOptions {
   readonly frame?: Rect;
   /** Rectangles outlined over the drawing; with any, the item is not highlighted as selected. */
   readonly outlines?: readonly PreviewOutline[];
+  /**
+   * Zoom (wheel, `zoomIn`/`zoomOut`) and pan (drag) like the main canvas, and a double click refits
+   * (stage #5229, RV5, D26). Off by default: the cross-page reference preview stays static.
+   */
+  readonly interactive?: boolean;
 }
 
 const NO_ITEMS: readonly SelectionItem[] = [];
 const NO_INCOMPLETE: ReadonlySet<string> = new Set();
 const NO_PLACEMENTS_FRAME: readonly never[] = [];
 const NO_OUTLINES: readonly PreviewOutline[] = [];
+
+function sameRect(a: Rect | null, b: Rect | null): boolean {
+  if (a === null || b === null) return a === b;
+  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+}
 
 export class PreviewController {
   private readonly container: HTMLElement;
@@ -89,6 +106,10 @@ export class PreviewController {
   private tokens: CanvasTokens = readCanvasTokens();
   private size: Size = { width: 1, height: 1 };
   private viewportValue: Viewport = { x: 0, y: 0, scale: 1 };
+  private readonly interactive: boolean;
+  /** The person moved the viewport: an update of the same item and frame keeps it. */
+  private touched = false;
+  private dragFrom: { readonly x: number; readonly y: number } | null = null;
 
   private readonly stage: Konva.Stage;
   private readonly layers: {
@@ -129,6 +150,7 @@ export class PreviewController {
     this.drawings = options.drawings;
     this.frameRect = options.frame ?? null;
     this.outlines = options.outlines ?? NO_OUTLINES;
+    this.interactive = Boolean(options.interactive);
 
     this.stage = new Konva.Stage({
       container: this.container as HTMLDivElement,
@@ -208,6 +230,7 @@ export class PreviewController {
         this.requestRender();
       }) ?? (() => undefined),
       this.observeSize(),
+      this.observeGestures(),
     );
     this.ensureBitmaps();
     this.measure();
@@ -227,6 +250,7 @@ export class PreviewController {
     },
   ): void {
     if (this.destroyed) return;
+    const keep = this.keepsViewport(next);
     if (next.project !== undefined) this.project = next.project;
     if (next.itemId !== undefined) this.itemId = next.itemId;
     if (next.drawings !== undefined) this.drawings = next.drawings;
@@ -234,8 +258,105 @@ export class PreviewController {
     if (next.outlines !== undefined) this.outlines = next.outlines;
     this.derived = null;
     this.ensureBitmaps();
+    if (!keep) this.fit();
+    this.requestRender();
+  }
+
+  /** Zooms in about the center of the box (the + button). */
+  zoomIn(): void {
+    this.zoomAbout(WHEEL_ZOOM_STEP);
+  }
+
+  /** Zooms out about the center of the box (the − button). */
+  zoomOut(): void {
+    this.zoomAbout(1 / WHEEL_ZOOM_STEP);
+  }
+
+  /** Goes back to the fitted frame (the fit button and the double click). */
+  fit(): void {
+    this.touched = false;
     this.viewportValue = this.fitViewport();
     this.requestRender();
+  }
+
+  /** An interactive preview keeps the person's zoom and pan while only the drawn project changes (the side switch). */
+  private keepsViewport(next: {
+    readonly itemId?: string;
+    readonly frame?: Rect | null;
+  }): boolean {
+    if (!this.interactive || !this.touched) return false;
+    if (next.itemId !== undefined && next.itemId !== this.itemId) return false;
+    return sameRect(
+      next.frame === undefined ? this.frameRect : next.frame,
+      this.frameRect,
+    );
+  }
+
+  private moveViewport(next: Viewport): void {
+    this.touched = true;
+    this.viewportValue = next;
+    this.requestRender();
+  }
+
+  private zoomAbout(factor: number): void {
+    const center = { x: this.size.width / 2, y: this.size.height / 2 };
+    this.moveViewport(zoomAt(this.viewportValue, center, factor));
+  }
+
+  /** Wheel, drag and double click on the box (the stage itself listens to nothing). */
+  private observeGestures(): () => void {
+    if (!this.interactive) return () => undefined;
+    const box = this.container;
+    const local = (e: MouseEvent) => {
+      const at = box.getBoundingClientRect();
+      return { x: e.clientX - at.left, y: e.clientY - at.top };
+    };
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const action = wheelAction(e, true);
+      this.moveViewport(
+        action.kind === 'zoom'
+          ? zoomAt(this.viewportValue, local(e), action.factor)
+          : panBy(this.viewportValue, action.dx, action.dy),
+      );
+    };
+    const onDown = (e: MouseEvent) => {
+      if (e.button !== 0) return;
+      this.dragFrom = { x: e.clientX, y: e.clientY };
+      // The drag goes on outside the box and ends on release wherever it happens.
+      const id = (e as PointerEvent).pointerId;
+      try {
+        if (typeof id === 'number') box.setPointerCapture?.(id);
+      } catch {
+        // A pointer that is already gone: the drag just ends with the next release.
+      }
+    };
+    const onMove = (e: MouseEvent) => {
+      const from = this.dragFrom;
+      if (!from) return;
+      this.dragFrom = { x: e.clientX, y: e.clientY };
+      this.moveViewport(
+        panBy(this.viewportValue, e.clientX - from.x, e.clientY - from.y),
+      );
+    };
+    const onUp = () => {
+      this.dragFrom = null;
+    };
+    const onDouble = () => this.fit();
+    box.addEventListener('wheel', onWheel, { passive: false });
+    box.addEventListener('pointerdown', onDown);
+    box.addEventListener('pointermove', onMove);
+    box.addEventListener('pointerup', onUp);
+    box.addEventListener('pointercancel', onUp);
+    box.addEventListener('dblclick', onDouble);
+    return () => {
+      box.removeEventListener('wheel', onWheel);
+      box.removeEventListener('pointerdown', onDown);
+      box.removeEventListener('pointermove', onMove);
+      box.removeEventListener('pointerup', onUp);
+      box.removeEventListener('pointercancel', onUp);
+      box.removeEventListener('dblclick', onDouble);
+    };
   }
 
   /** Re-reads the container size (also done by the `ResizeObserver`). */
@@ -297,6 +418,7 @@ export class PreviewController {
     const height = Math.max(1, this.container.clientHeight);
     if (width === this.size.width && height === this.size.height) return;
     this.size = { width, height };
+    this.touched = false;
     this.viewportValue = this.fitViewport();
     this.requestRender();
   }

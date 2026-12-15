@@ -1006,9 +1006,9 @@ export const ptBR: Dictionary = {
     'Só as conversas ancoradas no item selecionado ou que citam o item, as anotações ou os campos dele',
   'comments.filter.citesSelectionNone': 'Selecione um item para usar este filtro',
   'thread.proposal.cardLabel': 'Proposta: {title}',
-  'thread.proposal.changesOne': '1 mudança para revisar',
-  'thread.proposal.changesMany': '{count} mudanças para revisar',
-  'thread.proposal.allDecided': 'Todas as mudanças com decisão',
+  'thread.proposal.changesOne': '1 alteração para revisar',
+  'thread.proposal.changesMany': '{count} alterações para revisar',
+  'thread.proposal.allDecided': 'Todas as alterações com decisão',
   'thread.proposal.removed': 'Proposta removida',
   'thread.proposal.inReview': 'Em revisão',
   'thread.proposal.revisedOne': 'Revisada · 1 para conferir',
@@ -1468,7 +1468,7 @@ export const ptBR: Dictionary = {
   'proposal.error.noTarget': 'O item não existe nesta proposta.',
   'proposal.error.emptyNote': 'A nota está vazia.',
   'proposal.error.blocked':
-    'As mudanças aceitas deixariam o projeto inválido. Aceite o que falta ou rejeite o que causa o problema.',
+    'As alterações aceitas deixariam o projeto inválido. Aceite o que falta ou rejeite o que causa o problema.',
   'proposal.error.stale': 'O projeto ou a proposta mudou desde a última ação.',
   'proposal.error.imageMissing': 'A imagem da proposta não foi encontrada: {path}',
   'proposal.error.imageExists':
@@ -1477,7 +1477,7 @@ export const ptBR: Dictionary = {
     'Os arquivos do pacote da biblioteca não foram encontrados na proposta: {path}',
   'proposal.error.packageInvalid':
     'O pacote da biblioteca da proposta não passa na validação: {path}',
-  'proposal.error.readOnly': 'O projeto está somente leitura e não recebe mudanças.',
+  'proposal.error.readOnly': 'O projeto está somente leitura e não recebe alterações.',
   'proposal.error.reviewing': 'Saia da revisão para apagar uma proposta.',
   'proposal.error.notRemovable':
     'Esta proposta está aberta: só propostas retiradas, substituídas, aplicadas ou rejeitadas podem ser apagadas.',

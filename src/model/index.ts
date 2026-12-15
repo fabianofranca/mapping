@@ -217,3 +217,5 @@ export * from './authorship';
 // The screen from a Catalog pattern (stage #3658, A1).
 export * from './patternApply';
 export * from './patternPreview';
+// The entries of a review: one per item, with a Novo / Alterado / Removido kind (stage #5229, D3 and D21).
+export * from './reviewEntries';

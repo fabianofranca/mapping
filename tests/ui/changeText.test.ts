@@ -940,3 +940,46 @@ describe('changeTitle: a layer created by a rejected proposal (CL1 1.1)', () => 
     expect(title).not.toContain('L2');
   });
 });
+
+// Stage #5229 (RV2), D22: a tag's summary names its set by the field label ("Tags"), never the set id.
+describe('changeSummary: the tag set label (stage #5229, RV2, D22)', () => {
+  it('names the set by its field label, not by the set id', () => {
+    const project = {
+      specializations: [
+        {
+          id: 'notes',
+          spec: {
+            layers: [
+              {
+                id: 'L',
+                annotationTypes: [
+                  {
+                    id: 'note',
+                    fields: [
+                      { key: 'topics', label: 'Tags', type: 'tagSet', set: 'topics' },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    } as unknown as Project;
+    const change: Change = {
+      id: 'C1',
+      kind: 'create',
+      entity: 'tag',
+      entityId: 'T1',
+      imageId: null,
+      markingId: null,
+      field: null,
+      from: null,
+      to: { name: 'urgent', set: 'topics' },
+    };
+    const names = { current: project, preview: project, proposal: proposalOf([change]) };
+    const summary = changeSummary(names, change);
+    expect(summary).toContain('Tags');
+    expect(summary).not.toContain('topics');
+  });
+});

@@ -36,14 +36,16 @@ import {
   firstImport,
   openReviewHarness,
   renderInEditor,
+  rv3FieldCell,
+  rv3OpenField,
   type ReviewHarness,
 } from './reviewHarness';
 
-// Details in the review (phases 9.5 and 9.6, HANDOFF-REVIEW-DETAILS): image and item show
-// the normal panel, read-only, over the project on view, with a marker on each changed field
-// and the popover with the values and the field's decision; the item header decides the item.
+// Details in the review (phases 9.5 and 9.6, HANDOFF-REVIEW-DETAILS; stage #5229, RV3): image and
+// item show the normal panel, read-only, over the project on view; a changed field is highlighted and
+// a click on it shows the previous value and the field's decision; the item header decides the item.
 // The decisions, creation, removal, notes, "Other changes" and navigation have their own
-// files in this folder; here live the panel, the values and the marker keyboard.
+// files in this folder; here live the panel, the values and the keyboard toggle of a field.
 // pt-BR kept: shared fixture data asserted by tests/model and tests/store (names from sampleProject, richScenario and firstImport: Porta, Fechadura, Lataria, Vidros, Amassado, gravidade, Formulário, Importação, Eventos)
 
 beforeEach(() => {
@@ -70,39 +72,39 @@ async function showLevel(
 /** The (disabled) text field with the label. */
 const field = (name: string) => screen.getByRole('textbox', { name }) as HTMLInputElement;
 
-describe('Details in the review: the normal panel with the markers', () => {
-  it('change: the field shows the proposed value, the marker says current and proposed, and the popover opens', async () => {
+describe('Details in the review: the normal panel with the changed fields', () => {
+  it('change: the field shows the proposed value; a click shows the previous one and the Current view follows', async () => {
     const { proposal } = richScenario();
     const h = await showLevel({ proposals: [proposal] }, { level: 'item', id: 'M1' });
     // The normal panel, read-only, with the value of the Proposed view.
     expect(field('Name').value).toBe('Porta dianteira');
     expect(field('Name').disabled).toBe(true);
-    const mark = screen.getByRole('button', {
-      name: 'Name: changed, pending. Current: Porta. Proposed: Porta dianteira',
-    });
-    expect(mark.getAttribute('aria-expanded')).toBe('false');
-    // Only the changed field has a marker; the popover content only exists when open.
-    expect(screen.queryAllByRole('button', { name: /: changed, / })).toHaveLength(1);
+    // Only the changed field is marked, and it starts closed: no panel, no dialog, no marker button.
+    expect(document.querySelectorAll('.field-change')).toHaveLength(1);
+    expect(rv3FieldCell().querySelector('.field-change')?.getAttribute('data-open')).toBe(
+      'false',
+    );
+    expect(document.querySelector('.field-change-panel')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
+    const toggle = screen.getByRole('button', { name: 'Previous value: Name' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
 
-    fireEvent.click(mark);
-    const pop = screen.getByRole('dialog', { name: 'Name · changed' });
-    expect(mark.getAttribute('aria-expanded')).toBe('true');
-    expect(mark.getAttribute('aria-controls')).toBe(pop.id);
-    // In the Proposed view, the other side (Current) first.
-    expect([...pop.querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual([
-      'Current',
-      'Proposed',
-    ]);
-    expect(within(pop).getByText('Porta')).toBeTruthy();
-    expect(within(pop).getByText('Decision: Undecided')).toBeTruthy();
+    fireEvent.click(rv3FieldCell());
+    const panel = rv3OpenField();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    // The previous value (the project's current one), struck through.
+    expect(panel.querySelector('.field-change-before del')?.textContent).toBe('Porta');
+    // The popover-only lines are gone: no dialog, no Current / Proposed rows, no state line.
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(panel.querySelector('dt')).toBeNull();
+    expect(screen.queryByText('Decision: Undecided')).toBeNull();
 
-    // Current view: the panel follows and the popover puts the proposed value first.
+    // Current view: the panel follows the project and the previous value is the same current one.
     act(() => h.review.setView('before'));
     expect(field('Name').value).toBe('Porta');
-    expect(
-      [...screen.getByRole('dialog').querySelectorAll('dt')].map((dt) => dt.textContent),
-    ).toEqual(['Proposed', 'Current']);
+    expect(rv3OpenField().querySelector('.field-change-before del')?.textContent).toBe(
+      'Porta',
+    );
   });
 
   it('every HelpTip of the review Details has a name with the subject (Position / Size included)', async () => {
@@ -120,20 +122,14 @@ describe('Details in the review: the normal panel with the markers', () => {
     expect(screen.getByRole('button', { name: 'About Position / Size' })).toBeTruthy();
   });
 
-  it('the item header decides the item and the marker shows the decision', async () => {
+  it('the item header decides the item and the field panel shows the decision', async () => {
     const { proposal } = richScenario();
     const h = await showLevel({ proposals: [proposal] }, { level: 'item', id: 'M4' });
-    // Position and size: a single marker, with the help and only the number that changes in bold.
-    const mark = screen.getByRole('button', { name: /^Position: moved, pending\./ });
-    fireEvent.click(mark);
-    const pop = screen.getByRole('dialog', { name: 'Position · moved' });
-    expect([...pop.querySelectorAll('b')].map((b) => b.textContent)).toEqual([
-      'x 0',
-      'y 0',
-      'x 10',
-      'y 10',
-    ]);
-    expect(within(pop).getByText('Position and size are decided together.')).toBeTruthy();
+    // Position and size: a single changed field; its panel shows the previous rect.
+    const panel = rv3OpenField();
+    expect(panel.querySelector('.field-change-before del')?.textContent).toMatch(/0/);
+    const accept = within(panel).getByRole('button', { name: /^Accept: Position/ });
+    expect(accept.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(
       screen.getByRole('button', { name: /^Accept marking: Unnamed marking$/ }),
     );
@@ -141,36 +137,28 @@ describe('Details in the review: the normal panel with the markers', () => {
       expect(h.review.derived.levels.value.get('item:M4')?.state).toBe('accepted'),
     );
     expect(
-      screen.getByRole('button', { name: /^Position: moved, accepted\./ }),
-    ).toBeTruthy();
+      within(rv3OpenField())
+        .getByRole('button', { name: /^Accept: Position/ })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
   });
 
-  it('all new: in the Proposed view, the fields with the "new" marker; in the Current one, the notice', async () => {
+  it('all new: in the Proposed view, no per-field marks and one "New" flag in the header; in the Current one, the notice', async () => {
     const { base, proposal } = firstImport();
     const h = await showLevel(
       { project: base, proposals: [proposal] },
       { level: 'item', id: 'M1' },
     );
     expect(field('Name').value).toBe('Formulário');
-    expect(screen.getByText('Created by the proposal')).toBeTruthy();
-    // Part of the creation: the type only, with no decision of its own; the popover says where to decide.
-    const name = screen.getByRole('button', {
-      name: 'Name: new, part of creating Formulário. Proposed: Formulário',
-    });
-    expect(name.querySelector('.decision-mark')).toBeNull();
-    expect(
-      screen.getByRole('button', { name: /^Position: new, part of creating/ }),
-    ).toBeTruthy();
-    fireEvent.click(name);
-    const pop = screen.getByRole('dialog');
-    expect(within(pop).getByText("(doesn't exist)")).toBeTruthy();
-    expect(
-      within(pop).getByText('Part of creating the marking: decide in the header above.'),
-    ).toBeTruthy();
-    // The created annotation, in the created layer, with the creation marker in the header.
-    expect(
-      screen.getByRole('button', { name: /^Annotation onClick created: new, pending\./ }),
-    ).toBeTruthy();
+    // A created item has no per-field marks or toggles: the creation is one flag in the header.
+    expect(document.querySelector('.field-change')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Previous value/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /: new, part of creating/ })).toBeNull();
+    const flags = document.querySelectorAll('.identity-flags');
+    expect([...flags].some((f) => f.textContent === 'New')).toBe(true);
+    // The created annotation, in the created layer, with its own "New" flag.
+    const card = document.querySelector('[data-annotation="A1"]') as HTMLElement;
+    expect(card.querySelector('.field-change')).toBeNull();
 
     // In the Current view the item does not exist yet: the panel shows how it would look, with the notice.
     act(() => h.review.setView('before'));
@@ -201,7 +189,7 @@ describe('Details in the review: the normal panel with the markers', () => {
     expect(field('Name').value).toBe('Formulário');
   });
 
-  it('removal: in the Proposed view, the current project with "Will be removed"; in the Current one, no notice', async () => {
+  it('removal: in the Proposed view, the current project with the "Removed" flag; in the Current one, no notice', async () => {
     const base = sampleProject();
     const proposal = propose(base, removeMarking(base, 'M3'));
     const h = await showLevel(
@@ -216,14 +204,12 @@ describe('Details in the review: the normal panel with the markers', () => {
         "Not in After. This item doesn't exist once the proposal is applied: showing the project as it is.",
       ),
     ).toBeTruthy();
-    expect(screen.getAllByText('Will be removed').length).toBeGreaterThan(0);
+    // The removed item has no per-field marks: one "Removed" flag in the header, name struck through.
+    expect(document.querySelector('.identity-flags')?.textContent).toBe('Removed');
     expect(document.querySelector('del.identity-name')?.textContent).toBe('Fechadura');
     expect(field('Name').value).toBe('Fechadura');
-    expect(
-      screen.getByRole('button', {
-        name: 'Name: removed with Fechadura. Current: Fechadura',
-      }),
-    ).toBeTruthy();
+    expect(document.querySelector('.field-change')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Previous value/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'See Before' }));
     expect(h.review.view.value).toBe('before');
     expect(
@@ -242,39 +228,37 @@ describe('Details in the review: the normal panel with the markers', () => {
       { project: base, proposals: [propose(base, after)] },
       { level: 'item', id: 'M1' },
     );
-    // The pair that goes away: struck through, with the marker in the actions column.
+    // The pair that goes away: struck through, with the previous-value toggle in the actions column.
     const pairs = screen.getByRole('table', { name: 'Annotation pairs' });
-    const rows = within(pairs).getAllByRole('row');
-    expect(rows.map((r) => r.classList.contains('is-removed'))).toEqual([
-      false,
-      false,
-      true,
-    ]);
-    expect(rows[2]?.querySelector('del')?.textContent).toBe('gravidade');
-    expect(
-      within(rows[2] as HTMLElement).getByRole('button', {
-        name: /^gravidade · Amassado: removed, pending\. Current: gravidade: média\. Proposed: \(doesn't exist\)$/,
-      }),
-    ).toBeTruthy();
-    // The changed pair shows the proposed value, with the marker in place of the ⋯ menu.
+    const rows = within(pairs).getAllByRole('row').slice(1);
+    expect(rows.map((r) => r.classList.contains('is-removed'))).toEqual([false, true]);
+    expect(rows[1]?.querySelector('del')?.textContent).toBe('gravidade');
     expect(
       within(rows[1] as HTMLElement).getByRole('button', {
-        name: /^tipo · Amassado: changed/,
+        name: 'Previous value: gravidade · Amassado',
+      }),
+    ).toBeTruthy();
+    // The changed pair shows the proposed value, with the toggle in place of the ⋯ menu.
+    expect(
+      within(rows[0] as HTMLElement).getByRole('button', {
+        name: 'Previous value: tipo · Amassado',
       }),
     ).toBeTruthy();
     expect(within(pairs).queryByRole('button', { name: /Actions/ })).toBeNull();
-    // The annotation that goes away: struck-through header, "Will be removed" and "See in the Current view".
+    // The annotation that goes away: struck-through header with its decision buttons.
     const ghost = document.querySelector('[data-annotation="A2"]') as HTMLElement;
     expect(ghost.classList.contains('annotation-removed')).toBe(true);
-    expect(within(ghost).getByText('Will be removed')).toBeTruthy();
+    expect(ghost.querySelector('del')).not.toBeNull();
+    expect(
+      within(ghost).getByRole('button', { name: /^Accept Annotation / }),
+    ).toBeTruthy();
 
-    // In the Current view, the pair and the annotation exist: no ghost, with the "removed" marker.
+    // In the Current view, the pair and the annotation exist: no ghost, the card carries its removal decision.
     act(() => h.review.setView('before'));
     expect(document.querySelector('.is-removed')).toBeNull();
     expect(document.querySelector('.annotation-removed')).toBeNull();
-    expect(
-      screen.getByRole('button', { name: /^Annotation .* removed: removed, pending\./ }),
-    ).toBeTruthy();
+    expect(document.querySelector('[data-annotation="A2"]')).not.toBeNull();
+    expect(screen.getByRole('button', { name: /^Reject Annotation / })).toBeTruthy();
   });
 
   it('ghost: the annotation that empties a free layer keeps its card in the Proposed view (the layer leaves with it)', async () => {
@@ -292,40 +276,30 @@ describe('Details in the review: the normal panel with the markers', () => {
     expect(ghost?.classList.contains('annotation-removed')).toBe(true);
   });
 
-  it('conflict: the amber marker and the popover with Current, Before and After', async () => {
+  it('conflict: the panel shows the previous value and the buttons state the effect', async () => {
     const { proposal, ids } = richScenario();
     const edited = renameMarking(sampleProject(), 'M1', 'Rear door');
     await showLevel(
       { project: edited, proposals: [proposal] },
       { level: 'change', id: ids.name },
     );
-    const mark = screen.getByRole('button', {
-      name: /^Name: changed, pending, in conflict\./,
-    });
-    expect(mark.classList.contains('is-conflict')).toBe(true);
-    fireEvent.click(mark);
-    const pop = screen.getByRole('dialog');
-    expect([...pop.querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual([
-      'Current',
-      'Before',
-      'After',
-    ]);
-    expect(within(pop).getByText('Conflict')).toBeTruthy();
-    expect(
-      within(pop).getByText(/Accepting replaces Rear door with Porta dianteira/),
-    ).toBeTruthy();
-    // The field decision is in the popover, and the buttons state the effect.
+    const panel = rv3OpenField();
+    // The previous value is the one the project has now.
+    expect(panel.querySelector('.field-change-before del')?.textContent).toBe(
+      'Rear door',
+    );
+    // The field decision is in the panel, and the buttons state the effect.
     const describedBy = (el: HTMLElement) =>
       document.getElementById(el.getAttribute('aria-describedby') ?? '')?.textContent;
-    const overwrite = within(pop).getByRole('button', { name: 'Overwrite: Name' });
+    const overwrite = within(panel).getByRole('button', { name: 'Overwrite: Name' });
     expect(describedBy(overwrite)).toBe(
       'Accept: overwrites Rear door with Porta dianteira',
     );
-    const keep = within(pop).getByRole('button', { name: 'Keep current: Name' });
+    const keep = within(panel).getByRole('button', { name: 'Keep current: Name' });
     expect(describedBy(keep)).toBe('Reject: keeps Rear door');
   });
 
-  it('keyboard: Tab reaches the marker and opens it; Esc closes and returns focus to the marker', async () => {
+  it('keyboard: Tab reaches the field toggle, Enter opens it and Tab goes through the panel buttons', async () => {
     const base = sampleProject();
     const long = 'Doors '.repeat(60).trim();
     const user = userEvent.setup();
@@ -333,52 +307,28 @@ describe('Details in the review: the normal panel with the markers', () => {
       { project: base, proposals: [propose(base, renameMarking(base, 'M1', long))] },
       { level: 'item', id: 'M1' },
     );
-    const mark = screen.getByRole('button', { name: /^Name: changed, pending\./ });
-    for (let i = 0; i < 60 && document.activeElement !== mark; i++) await user.tab();
-    expect(document.activeElement).toBe(mark);
-    // Focus opens it at once; the long value comes through "Show all", inside the popover.
-    const pop = screen.getByRole('dialog', { name: 'Name · changed' });
-    await user.tab();
-    const showAll = within(pop).getByRole('button', { name: 'Show all' });
-    expect(document.activeElement).toBe(showAll);
-    await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(document.activeElement).toBe(mark);
-    // Enter pins it open; Tab goes through Show all, Accept, Reject and Note, and after the
-    // last one the popover closes and focus moves on to the next control.
+    const toggle = screen.getByRole('button', { name: 'Previous value: Name' });
+    for (let i = 0; i < 60 && document.activeElement !== toggle; i++) await user.tab();
+    expect(document.activeElement).toBe(toggle);
+    // Focus alone shows nothing; Enter opens the panel and a second Enter closes it.
+    expect(document.querySelector('.field-change-panel')).toBeNull();
     await user.keyboard('{Enter}');
-    expect(screen.getByRole('dialog')).toBeTruthy();
-    for (const name of ['Show all', /^Accept: /, /^Reject: /, 'Add note']) {
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(document.querySelector('.field-change-panel')).not.toBeNull();
+    await user.keyboard('{Enter}');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(document.querySelector('.field-change-panel')).toBeNull();
+    expect(document.activeElement).toBe(toggle);
+    await user.keyboard('{Enter}');
+    // Tab goes through the buttons of the panel: Accept, Reject and Note.
+    const panel = document.querySelector('.field-change-panel') as HTMLElement;
+    for (const name of [/^Accept: /, /^Reject: /, 'Add note']) {
       await user.tab();
-      expect(document.activeElement).toBe(
-        within(screen.getByRole('dialog')).getByRole('button', { name }),
-      );
+      expect(document.activeElement).toBe(within(panel).getByRole('button', { name }));
     }
     await user.tab();
-    expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).not.toBe(document.body);
-  });
-
-  it('hover: opens after the intent delay and closes on leaving; one open at a time', async () => {
-    const { proposal } = richScenario();
-    await showLevel({ proposals: [proposal] }, { level: 'item', id: 'M4' });
-    vi.useFakeTimers();
-    const mark = screen.getByRole('button', { name: /^Position: moved/ });
-    const host = mark.closest('.change-mark-host') as HTMLElement;
-    fireEvent.mouseEnter(host);
-    act(() => {
-      vi.advanceTimersByTime(299);
-    });
-    expect(screen.queryByRole('dialog')).toBeNull();
-    act(() => {
-      vi.advanceTimersByTime(1);
-    });
-    expect(screen.getByRole('dialog')).toBeTruthy();
-    fireEvent.mouseLeave(host);
-    act(() => {
-      vi.advanceTimersByTime(160);
-    });
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(panel.contains(document.activeElement)).toBe(false);
   });
 
   it('sections with changes open; collapsed, the section says how many changes it has', async () => {
@@ -419,7 +369,7 @@ describe('Details in the review: the normal panel with the markers', () => {
     expect(within(group).getByText('9 change(s)')).toBeTruthy();
   });
 
-  it('what has no field in the panel is still decidable in "Other changes", through the marker', async () => {
+  it('what has no field in the panel is still decidable in "Other changes", in the expanded row', async () => {
     const base = sampleProject();
     const proposal = propose(base, setMarkingLocked(base, 'M4', true));
     const h = await showLevel(
@@ -427,14 +377,8 @@ describe('Details in the review: the normal panel with the markers', () => {
       { level: 'item', id: 'M4' },
     );
     const others = screen.getByRole('region', { name: 'Other changes' });
-    fireEvent.click(
-      within(others).getByRole('button', { name: /^Lock: changed, pending\./ }),
-    );
-    fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', {
-        name: /^Accept: Lock$/,
-      }),
-    );
+    fireEvent.click(within(others).getByRole('button', { name: /^Expand Lock/ }));
+    fireEvent.click(within(others).getByRole('button', { name: /^Accept:? Lock$/ }));
     await waitFor(() =>
       expect(h.review.derived.levels.value.get('item:M4')?.state).toBe('accepted'),
     );
@@ -490,10 +434,9 @@ describe('Details in the review: the normal panel with the markers', () => {
     act(() => h.review.select({ level: 'image', id: 'I3' }));
     renderInEditor(h, <ReviewPanel onGoToAnnotation={() => {}} />);
     expect(h.review.derived.levels.value.get('image:I3')?.state).toBe('partial');
-    // The panel of the new image, with the file marked as part of the creation.
-    expect(
-      screen.getByRole('button', { name: /^Image file: new, part of creating/ }),
-    ).toBeTruthy();
+    // The panel of the new image: the creation is one "New" flag, with no mark on the file field.
+    expect(document.querySelector('.identity-flags')?.textContent).toContain('New');
+    expect(document.querySelector('.field-change')).toBeNull();
     expect(screen.queryByText(/Leave a note on what to change/)).toBeNull();
     // A rejection in the level: the note becomes suggested.
     await act(async () => {
@@ -506,7 +449,7 @@ describe('Details in the review: the normal panel with the markers', () => {
     ).toBeTruthy();
   });
 
-  it('outside the review the panel is the usual one: no markers, with the pairs menu', async () => {
+  it('outside the review the panel is the usual one: no changed fields, with the pairs menu', async () => {
     const { proposal } = richScenario();
     const h = await openReviewHarness({ proposals: [proposal] });
     const project = h.session.store.committed.value as Project;
@@ -524,8 +467,8 @@ describe('Details in the review: the normal panel with the markers', () => {
         onGoToAnnotation={() => {}}
       />,
     );
-    // The label cell also exists with the help icon: only the review marker does not.
-    expect(document.querySelector('.change-mark, .change-mark-host')).toBeNull();
+    // The label cell also exists with the help icon: only the review field change does not.
+    expect(document.querySelector('.field-change, .field-change-flag')).toBeNull();
     expect(field('Name').disabled).toBe(false);
     expect(screen.getAllByRole('button', { name: /^Actions for pair/ }).length).toBe(3);
   });
@@ -544,11 +487,11 @@ describe('Details in the review: the normal panel with the markers', () => {
     // The Project group: the layer creation, with marker and popover.
     const others = screen.getByRole('region', { name: 'Other changes' });
     expect(within(others).getAllByRole('listitem')).toHaveLength(1);
+    const layer = within(others).getByRole('listitem');
     expect(
-      within(others).getByRole('button', {
-        name: /^Layer Eventos created: new, pending/,
-      }),
+      within(layer).getByRole('button', { name: /^Expand Layer Eventos/ }),
     ).toBeTruthy();
+    expect(layer.querySelector('[data-badge="new"]')?.textContent).toBe('New');
     // The images: one row per image with changes and Open.
     const images = screen.getByRole('region', { name: 'Images' });
     fireEvent.click(within(images).getByRole('button', { name: /^Open / }));

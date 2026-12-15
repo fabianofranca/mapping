@@ -6,6 +6,7 @@ import {
   canEditMarkingGeometry,
   canReplaceImage,
 } from './locks';
+import { isMergeEditable } from './proposal';
 import type {
   Change,
   ChangeEntity,
@@ -425,6 +426,15 @@ export type DecideResult =
   | { readonly ok: false; readonly reason: 'not-open' | 'unknown-target' };
 
 /**
+ * The conflicts a bulk merge decision (All ours / All theirs, the header's Ours | Theirs) decides: the ones
+ * without an edited `value`. An edited conflict (formatVersion 21) is skipped and stays as the person left it;
+ * only picking a side on that one change alone drops its `value`.
+ */
+export function bulkDecidable(p: Proposal, ids: Iterable<string>): string[] {
+  return [...ids].filter((id) => p.decisions[id]?.value === undefined);
+}
+
+/**
  * Decides a level: accepts (`accepted`), rejects (`rejected`) or clears (`null`) all the
  * target's changes not yet applied and resolves the dependencies:
  * - accepting requires what the changes require (creation of the item, of the ancestors, of
@@ -455,7 +465,11 @@ export function decide(
   const set = (id: string, value: DecisionState | null) => {
     if (applied(id)) return;
     if (value === null) delete next[id];
-    else if (next[id]?.state !== value) {
+    else if (
+      next[id]?.state !== value ||
+      // Picking a side on one change drops its edited value (formatVersion 21); a bulk merge decision skips it (`bulkDecidable`).
+      (target.level === 'change' && next[id]?.value !== undefined)
+    ) {
       next[id] = by === undefined ? { state: value, at } : { state: value, at, by };
     }
   };
@@ -489,6 +503,39 @@ export function decide(
     changed: targets.filter(differs),
     cascaded: p.changes.map((c) => c.id).filter((id) => !inTarget.has(id) && differs(id)),
   };
+}
+
+export type DecideEditedResult =
+  | { readonly ok: true; readonly decisions: ProposalDecisions }
+  | {
+      readonly ok: false;
+      readonly reason: 'not-open' | 'unknown-change' | 'not-editable' | 'applied';
+    };
+
+/**
+ * Writes the merge review's edited value (stage #5229, D12): `accepted` with `value`, applied in place of the
+ * change's `to`. Only on an open merge proposal's editable field (D29: a name, `values.<key>` or `entries.<id>`
+ * update). The caller raises the file with `withMergeEditFormat`.
+ */
+export function decideEdited(
+  p: Proposal,
+  changeId: string,
+  value: JsonValue,
+  at: string,
+  by?: ProposalPerson,
+): DecideEditedResult {
+  if (p.status !== 'open') return { ok: false, reason: 'not-open' };
+  const change = p.changes.find((c) => c.id === changeId);
+  if (change === undefined) return { ok: false, reason: 'unknown-change' };
+  if (Object.hasOwn(p.applied, changeId)) return { ok: false, reason: 'applied' };
+  if (p.merge === undefined || !isMergeEditable(change)) {
+    return { ok: false, reason: 'not-editable' };
+  }
+  const decision: Decision =
+    by === undefined
+      ? { state: 'accepted', at, value }
+      : { state: 'accepted', at, by, value };
+  return { ok: true, decisions: { ...p.decisions, [changeId]: decision } };
 }
 
 // ---------------------------------------------------------------------------

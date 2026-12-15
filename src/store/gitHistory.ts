@@ -1,5 +1,11 @@
 import { batch, computed, effect, signal, type ReadonlySignal } from '@preact/signals';
-import { changeType, computeChanges, type ChangeType, type Project } from '../model';
+import {
+  computeChanges,
+  reviewEntries,
+  type ChangeType,
+  type EntryKind,
+  type Project,
+} from '../model';
 import {
   ensurePermission,
   isReopenable,
@@ -24,8 +30,10 @@ import type { GitRepoFolders, RepoFolderResult } from '../storage/gitRepoFolders
 import { reportError } from '../utils/report';
 import {
   commitSafely,
+  concludeMerge,
   planCommit,
   type CommitEnv,
+  type ConcludeMergeOutcome,
   type CommitOutcome,
   type CommitPlanResult,
   type CommitRequest,
@@ -56,6 +64,7 @@ import {
   type MergeEnv,
   type MergePlan,
   type MergeRowInfo,
+  type PrepareMergeOptions,
   type PrepareMergeOutcome,
 } from './gitMerge';
 import {
@@ -124,6 +133,8 @@ export interface MergeInProgressState {
 
 /** `PrepareMergeOutcome`, or `permission` when the write permission was not granted. */
 export type PrepareMergeResult = PrepareMergeOutcome | { readonly status: 'permission' };
+export type ConcludeMergeResult =
+  ConcludeMergeOutcome | { readonly status: 'permission' };
 export type DiscardMergeResult = DiscardMergeOutcome | { readonly status: 'permission' };
 
 const NO_BRANCHES: BranchList = { local: [], remotes: [] };
@@ -304,11 +315,25 @@ export interface GitHistory {
   planMerge(candidate: MergeCandidate): Promise<MergePlan>;
   /**
    * Prepare merge (decision 25; only from a click: it asks for the write permission first). Reloads the
-   * list when the merge was started, so `mergeInProgress` shows it. `noConflict` goes to the commit dialog.
+   * list when the merge was started, so `mergeInProgress` shows it. `noConflict` goes to the commit dialog,
+   * or, with `review`, to the in-memory review of what comes in (RV8).
    */
-  prepareMerge(candidate: MergeCandidate): Promise<PrepareMergeResult>;
+  prepareMerge(
+    candidate: MergeCandidate,
+    options?: PrepareMergeOptions,
+  ): Promise<PrepareMergeResult>;
+  /**
+   * The project at `HEAD` (ours, while a merge is in progress), for what a merge brings in (stage #5229, RV8). Reads
+   * only; `null` when there is no repository, no commit or its project cannot be read.
+   */
+  readHeadProject(): Promise<Project | null>;
   /** Discard merge (decision 31), only for the app's own merge; asks for the write permission first. */
   discardMerge(): Promise<DiscardMergeResult>;
+  /**
+   * Conclude merge…, once the merge proposal's decisions are applied (stage #5229, D32): writes the
+   * resolved line into `MERGE_MSG` and removes `proposals/<id>/`, so the commit never carries it.
+   */
+  concludeMerge(proposalId: string, writeLine?: boolean): Promise<ConcludeMergeResult>;
   /** Commits the merge (decision 29): the same as `commit`, whose `commitPlan().merge` and refusals describe it. */
   commitMerge(request: CommitRequest): Promise<CommitOutcome>;
   /** The repository once `connection` is `ready`. */
@@ -453,14 +478,22 @@ function parentSource(entry: HistoryEntry): HistorySource | 'empty' {
   };
 }
 
+const ENTRY_COUNT_KEY: Readonly<Record<EntryKind, ChangeType>> = {
+  new: 'created',
+  changed: 'changed',
+  removed: 'removed',
+};
+
 function countChanges(
   before: Project,
   after: Project,
 ): { counts: ChangeCounts; total: number } {
+  // One entry per item, not per change (stage #5229, D21): a marking and its annotations count once,
+  // and the kind is Novo / Alterado / Removido (the moved and replaced ones are Alterado).
   const counts: Record<ChangeType, number> = { ...NO_COUNTS };
-  const changes = computeChanges(before, after);
-  for (const c of changes) counts[changeType(c)]++;
-  return { counts, total: changes.length };
+  const entries = reviewEntries({ changes: computeChanges(before, after) });
+  for (const e of entries) counts[ENTRY_COUNT_KEY[e.kind]]++;
+  return { counts, total: entries.length };
 }
 
 /** A session's `flush()` result says `ok: false` when a pending change did not reach the disk; anything else is fine. */
@@ -686,6 +719,14 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     const base = await projectAt(head.id, head.tree);
     if (base.project !== null) return base.project;
     return head.tree === null ? emptyLike(open) : null;
+  };
+
+  /** The project at `HEAD`; `null` with no repository, no commit or an unreadable project. */
+  const readHeadProject = async (): Promise<Project | null> => {
+    if (repo === null) return null;
+    const source = await resolveHeadOf(repo, path);
+    if (source === null) return null;
+    return (await projectAt(source.id, source.tree)).project;
   };
 
   /** The commit's environment, or `null` before the connection is ready. */
@@ -1205,7 +1246,6 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
       outcome = await undoSafely(env, {
         name: notice.branch,
         tip: notice.tip,
-        section: notice.section,
       });
     } catch (error) {
       reportError('history.undoDelete', error);
@@ -1225,7 +1265,10 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
   };
 
   /** "Prepare merge": asks for the permission first, then runs decision 25 and reloads when the merge started. */
-  const prepare = async (candidate: MergeCandidate): Promise<PrepareMergeResult> => {
+  const prepare = async (
+    candidate: MergeCandidate,
+    options: PrepareMergeOptions = {},
+  ): Promise<PrepareMergeResult> => {
     let outcome: PrepareMergeOutcome;
     try {
       if (!(await ensureWrite())) {
@@ -1233,7 +1276,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
       }
       const env = mergeEnv();
       if (env === null || deps.merge === undefined) return { status: 'error' };
-      outcome = await prepareMerge(env, candidate, deps.merge);
+      outcome = await prepareMerge(env, candidate, deps.merge, {}, options);
     } catch (error) {
       reportError('history.mergePrepare', error);
       return { status: 'error' };
@@ -1245,7 +1288,18 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
   };
 
   /** "Discard merge": asks for the permission first; reloads after, also after an unfinished one (the merge is still shown). */
+  let discardRunning = false;
   const discard = async (): Promise<DiscardMergeResult> => {
+    // One writer at a time: a switch or another Discard that is suspending the session answers `busy`.
+    if (switchRunning || discardRunning) return { status: 'busy' };
+    discardRunning = true;
+    try {
+      return await discardOnce();
+    } finally {
+      discardRunning = false;
+    }
+  };
+  const discardOnce = async (): Promise<DiscardMergeResult> => {
     let outcome: DiscardMergeOutcome;
     try {
       if (!(await ensureWrite())) {
@@ -1253,15 +1307,47 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
       }
       const env = mergeEnv();
       if (env === null || deps.merge === undefined) return { status: 'error' };
-      outcome = await discardMerge(env, deps.merge);
+      // The switch's hooks: Discard suspends the session, writes `mapping.json` and reopens the project.
+      outcome = await discardMerge(env, {
+        ...deps.merge,
+        ...(deps.switch === undefined ? {} : { switch: deps.switch }),
+      });
     } catch (error) {
       reportError('history.mergeDiscard', error);
       return { status: 'error' };
     }
-    if (outcome.status === 'discarded' || outcome.status === 'incomplete') {
+    // After a reopen this History is disposed (the project has a new one): there is nothing to reload.
+    if (
+      (outcome.status === 'discarded' || outcome.status === 'incomplete') &&
+      !disposed
+    ) {
       await reloadAfterWrite();
     }
     return outcome;
+  };
+
+  /** "Conclude merge…": the resolved line in `MERGE_MSG`, then the proposal's folder goes; reloads after. */
+  const concludeMergeAction = async (
+    proposalId: string,
+    writeLine = true,
+  ): Promise<ConcludeMergeResult> => {
+    try {
+      if (!(await ensureWrite())) return { status: 'permission' };
+      const env = commitEnv();
+      if (env === null || deps.merge === undefined) return { status: 'error' };
+      const { proposals } = deps.merge;
+      const outcome = await concludeMerge(
+        env,
+        proposalId,
+        (id) => proposals.remove(id),
+        writeLine,
+      );
+      if (outcome.status === 'concluded') await reloadAfterWrite();
+      return outcome;
+    } catch (error) {
+      reportError('history.mergeConclude', error);
+      return { status: 'error' };
+    }
   };
 
   /** The switch's environment, or `null` before the connection is ready or without the app's hooks. */
@@ -1332,7 +1418,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     target: SwitchTargetRef,
     choice: SwitchChoice,
   ): Promise<SwitchOutcome> => {
-    if (switchRunning) return { status: 'busy' };
+    if (switchRunning || discardRunning) return { status: 'busy' };
     switchRunning = true;
     committedBySwitch = false;
     try {
@@ -1523,7 +1609,9 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     commit,
     commitMerge: commit,
     prepareMerge: prepare,
+    readHeadProject,
     discardMerge: discard,
+    concludeMerge: concludeMergeAction,
     mergeRowInfo,
     planMerge,
     rows,

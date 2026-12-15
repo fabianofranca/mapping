@@ -97,7 +97,23 @@ export const historyEnUS = {
   'history.changes.uncommitted': 'Uncommitted changes against {head}',
   'history.changes.other': 'Other changes',
   'history.changes.deleted': 'Deleted',
+  'history.changes.newInCommit': 'New in this commit',
+  'history.changes.new': 'New',
   'history.changes.empty': 'No changes in the project.',
+  // The Changes window of a merge review (stage #5229, RV6, D15, D37)
+  'history.changes.conflicts': 'Conflicts',
+  'history.changes.incoming': 'Coming in directly',
+  'history.changes.noConflicts':
+    'No conflicts in this merge. Choose All to see what comes in.',
+  'history.changes.filter.label': 'What to list',
+  'history.changes.filter.conflicts': 'Only conflicts',
+  'history.changes.filter.all': 'All',
+  'history.changes.filter.noHistory':
+    'Needs the History connected: what comes in is compared with the commit you are on (HEAD).',
+  'history.changes.side.none': 'No side',
+  'history.changes.side.ours': 'Ours',
+  'history.changes.side.theirs': 'Theirs',
+  'history.changes.side.mixed': 'Mixed',
   'history.changes.noParent':
     "This commit's parent cannot be read, so there is nothing to compare.",
   // The branch strip and New branch (stage #4763, GW2)
@@ -234,7 +250,8 @@ export const historyEnUS = {
   'history.merge.keptOne': '1 item stays as ours',
   'history.merge.next.conflicts': 'Next step: review the {count} conflicts',
   'history.merge.next.conflictsOne': 'Next step: review the conflict',
-  'history.merge.next.commit': 'No conflicts: the next step is the commit',
+  'history.merge.next.commit':
+    'No conflicts: review what comes in first, or merge right away',
   'history.merge.fastForward':
     'In the terminal this would be a fast-forward; the app creates a merge commit.',
   'history.merge.terminal.title': 'This merge has to be done in the terminal',
@@ -263,6 +280,8 @@ export const historyEnUS = {
   'history.merge.error': 'The merge could not be planned. Try again.',
   'history.merge.discard': 'You can discard the merge until you commit.',
   'history.merge.prepare': 'Prepare merge',
+  'history.merge.reviewFirst': 'Review first',
+  'history.merge.mergeDirect': 'Merge directly',
   'history.merge.preparing': 'Preparing the merge…',
   'history.merge.prepareFail.permission': 'Write permission was not granted.',
   'history.merge.prepareFail.error': 'Could not prepare the merge. Try again.',
@@ -275,6 +294,7 @@ export const historyEnUS = {
   'history.mergeNotice.text':
     'The files are already merged. Commit the merge to conclude it, or discard it to go back.',
   'history.mergeNotice.commit': 'Commit merge…',
+  'history.mergeNotice.review': 'Review merge',
   'history.mergeNotice.discard': 'Discard merge',
   'history.mergeNotice.confirmTitle': 'Discard the merge?',
   'history.mergeNotice.confirmText': 'Edits made since the merge started are lost.',
@@ -285,6 +305,8 @@ export const historyEnUS = {
     'The app cannot refresh the index file stats, so git merge --abort can say files are not up to date until git status has run.',
   'history.mergeNotice.fail.permission': 'Write permission was not granted.',
   'history.mergeNotice.fail.error': 'Could not discard the merge. Try again.',
+  'history.mergeNotice.fail.busy':
+    'Finish the edit in progress, then discard the merge again.',
   'history.mergeNotice.fail.notOwn':
     'This merge was not started by the app. Run git status, then abort it with git merge --abort in the terminal.',
   'history.mergeNotice.fail.incomplete':
@@ -299,6 +321,8 @@ export const historyEnUS = {
     '{count} conflicts resolved in Mapping ({theirs} theirs, {ours} ours)',
   'history.commit.mergeResolvedOne':
     '1 conflict resolved in Mapping ({theirs} theirs, {ours} ours)',
+  'history.commit.mergeResolvedEdited':
+    '{count} conflicts resolved in Mapping ({theirs} theirs, {ours} ours, {edited} edited)',
   'history.commit.mergeNotNow': 'Not now',
   'history.commit.mergeCreated': 'Merge committed {hash}',
   'history.commit.fail.unmergedPath':
@@ -391,8 +415,8 @@ export const historyEnUS = {
     'A file the switch writes is executable (100755) and core.filemode is true: the app cannot write it.',
   'history.switch.refusal.sparse':
     'A sparse checkout is in use, which the app cannot write.',
-  'history.switch.refusal.refspec':
-    "The remote's fetch refspec does not map this branch to its remote-tracking branch.",
+  'history.switch.refusal.configWrite':
+    'The app cannot write .git/config, which a branch from a remote needs for its tracking. Run this in the terminal:',
   'history.switch.refusal.fileFolder':
     'A path is a file on one side and a folder on the other.',
   'history.switch.refusal.moved':
@@ -452,6 +476,8 @@ export const historyEnUS = {
   'history.delete.refusal.title': 'Cannot delete {branch}',
   'history.delete.refusal.copy': 'Delete in the terminal instead:',
   'history.delete.refusal.current': 'This is the branch you are on.',
+  'history.delete.refusal.configWrite':
+    'This branch has settings in .git/config that the app cannot change. Run this in the terminal:',
   'history.delete.refusal.other': 'The app cannot delete here ({reason}).',
   'history.delete.fail.error': 'Could not delete. Nothing was changed.',
   'history.delete.fail.missing': 'The branch no longer exists.',
@@ -553,7 +579,22 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.changes.uncommitted': 'Alterações não commitadas contra {head}',
   'history.changes.other': 'Outras alterações',
   'history.changes.deleted': 'Apagada',
+  'history.changes.newInCommit': 'Novo neste commit',
+  'history.changes.new': 'Novo',
   'history.changes.empty': 'Nenhuma alteração no projeto.',
+  'history.changes.conflicts': 'Conflitos',
+  'history.changes.incoming': 'Entram direto',
+  'history.changes.noConflicts':
+    'Nenhum conflito neste merge. Escolha Tudo para ver o que entra.',
+  'history.changes.filter.label': 'O que listar',
+  'history.changes.filter.conflicts': 'Só conflitos',
+  'history.changes.filter.all': 'Tudo',
+  'history.changes.filter.noHistory':
+    'Precisa do Histórico conectado: o que entra é comparado com o commit em que você está (HEAD).',
+  'history.changes.side.none': 'Sem escolha',
+  'history.changes.side.ours': 'Nosso',
+  'history.changes.side.theirs': 'Deles',
+  'history.changes.side.mixed': 'Misto',
   'history.changes.noParent':
     'O pai deste commit não pode ser lido, então não há com o que comparar.',
   // A faixa da branch e Nova branch (etapa #4763, GW2)
@@ -690,7 +731,8 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.merge.keptOne': '1 item fica como está',
   'history.merge.next.conflicts': 'Próximo passo: revisar os {count} conflitos',
   'history.merge.next.conflictsOne': 'Próximo passo: revisar o conflito',
-  'history.merge.next.commit': 'Sem conflitos: o próximo passo é o commit',
+  'history.merge.next.commit':
+    'Sem conflitos: revise o que entra antes, ou mescle direto',
   'history.merge.fastForward':
     'No terminal isto seria um fast-forward; o app cria um commit de mesclagem.',
   'history.merge.terminal.title': 'Esta mesclagem precisa ser feita no terminal',
@@ -719,6 +761,8 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.merge.error': 'Não foi possível planejar a mesclagem. Tente de novo.',
   'history.merge.discard': 'Você pode descartar a mesclagem até fazer o commit.',
   'history.merge.prepare': 'Preparar mesclagem',
+  'history.merge.reviewFirst': 'Revisar antes',
+  'history.merge.mergeDirect': 'Mesclar direto',
   'history.merge.preparing': 'Preparando a mesclagem…',
   'history.merge.prepareFail.permission': 'A permissão de escrita não foi concedida.',
   'history.merge.prepareFail.error':
@@ -732,6 +776,7 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.mergeNotice.text':
     'Os arquivos já estão mesclados. Faça o commit da mesclagem para concluir, ou descarte para voltar.',
   'history.mergeNotice.commit': 'Commitar mesclagem…',
+  'history.mergeNotice.review': 'Revisar merge',
   'history.mergeNotice.discard': 'Descartar mesclagem',
   'history.mergeNotice.confirmTitle': 'Descartar a mesclagem?',
   'history.mergeNotice.confirmText':
@@ -744,6 +789,8 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.mergeNotice.fail.permission': 'A permissão de escrita não foi concedida.',
   'history.mergeNotice.fail.error':
     'Não foi possível descartar a mesclagem. Tente de novo.',
+  'history.mergeNotice.fail.busy':
+    'Termine a edição em andamento e descarte a mesclagem de novo.',
   'history.mergeNotice.fail.notOwn':
     'Esta mesclagem não foi iniciada pelo app. Rode git status e depois aborte com git merge --abort no terminal.',
   'history.mergeNotice.fail.incomplete':
@@ -758,6 +805,8 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
     '{count} conflitos resolvidos no Mapping ({theirs} deles, {ours} nossos)',
   'history.commit.mergeResolvedOne':
     '1 conflito resolvido no Mapping ({theirs} deles, {ours} nossos)',
+  'history.commit.mergeResolvedEdited':
+    '{count} conflitos resolvidos no Mapping ({theirs} deles, {ours} nossos, {edited} editados)',
   'history.commit.mergeNotNow': 'Agora não',
   'history.commit.mergeCreated': 'Mesclagem commitada {hash}',
   'history.commit.fail.unmergedPath':
@@ -850,8 +899,8 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.switch.refusal.executable':
     'Um arquivo que a troca escreve é executável (100755) e core.filemode é true: o app não o escreve.',
   'history.switch.refusal.sparse': 'Há um sparse checkout, que o app não escreve.',
-  'history.switch.refusal.refspec':
-    'O refspec de fetch do remoto não mapeia este branch para o branch de rastreamento.',
+  'history.switch.refusal.configWrite':
+    'O app não pode escrever o .git/config, de que um branch vindo de um remoto precisa para o rastreamento. Rode no terminal:',
   'history.switch.refusal.fileFolder':
     'Um caminho é arquivo de um lado e pasta do outro.',
   'history.switch.refusal.moved':
@@ -910,6 +959,8 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.delete.refusal.title': 'Não é possível apagar {branch}',
   'history.delete.refusal.copy': 'Apague pelo terminal:',
   'history.delete.refusal.current': 'Esta é a branch em que você está.',
+  'history.delete.refusal.configWrite':
+    'Este branch tem configurações no .git/config que o app não pode alterar. Rode no terminal:',
   'history.delete.refusal.other': 'O app não pode apagar aqui ({reason}).',
   'history.delete.fail.error': 'Não foi possível apagar. Nada foi alterado.',
   'history.delete.fail.missing': 'A branch não existe mais.',

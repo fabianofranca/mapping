@@ -998,7 +998,15 @@ export interface ProposalIssue {
 
 /** Changes that "Apply accepted" carries out: accepted and not yet applied. */
 export function acceptedPending(p: Proposal): Change[] {
-  return p.changes.filter(isAcceptedPending(p));
+  return p.changes.filter(isAcceptedPending(p)).map(withEditedValue(p));
+}
+
+/** The change as it applies: with the merge review's edited `value` (formatVersion 21) in place of its `to`. */
+export function withEditedValue(p: Proposal): (c: Change) => Change {
+  return (c) => {
+    const value = p.decisions[c.id]?.value;
+    return value === undefined ? c : { ...c, to: value };
+  };
 }
 
 /** The filter of the accepted changes not yet applied (also used by `acceptedPendingIds`). */
@@ -1431,9 +1439,11 @@ export function previewProject(
 ): PatchResult {
   return patchProject(
     project,
-    p.changes.filter(
-      (c) => p.decisions[c.id]?.state !== 'rejected' && !Object.hasOwn(p.applied, c.id),
-    ),
+    p.changes
+      .filter(
+        (c) => p.decisions[c.id]?.state !== 'rejected' && !Object.hasOwn(p.applied, c.id),
+      )
+      .map(withEditedValue(p)),
     patchOptionsWith(p, options),
   );
 }

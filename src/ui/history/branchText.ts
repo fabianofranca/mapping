@@ -22,7 +22,7 @@ const REASON_KEYS: Partial<Record<GitWriteReason, TranslationKey>> = {
   'sparse-checkout': 'history.switch.refusal.sparse',
   'sparse-index': 'history.switch.refusal.sparse',
   'skip-worktree': 'history.switch.refusal.sparse',
-  'tracking-refspec': 'history.switch.refusal.refspec',
+  'config-write': 'history.switch.refusal.configWrite',
   'file-folder': 'history.switch.refusal.fileFolder',
 };
 
@@ -132,6 +132,8 @@ export function deleteRefusalText(
           return { reason: t('history.switch.refusal.elsewhere'), command };
         case 'merge-in-progress':
           return { reason: t('history.switch.refusal.mergeInProgress'), command };
+        case 'config-write':
+          return { reason: t('history.delete.refusal.configWrite'), command };
         default:
           return {
             reason: t('history.delete.refusal.other', { reason: refusal.reason }),

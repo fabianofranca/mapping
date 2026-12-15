@@ -184,7 +184,12 @@ export function EditorWindows({ panel, onSelect, canvas }: EditorWindowsProps) {
   useEffect(() => {
     const el = panes.current;
     if (!el) return;
-    const measure = () => setPaneWidth(el.getBoundingClientRect().width);
+    // A hidden editor (the project's while a History view shows, or that view's after Back to the
+    // project) measures 0: it must not overwrite the width the visible one measured (#5229, CL1: 1.5).
+    const measure = () => {
+      const width = el.getBoundingClientRect().width;
+      if (width > 0) setPaneWidth(width);
+    };
     measure();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);

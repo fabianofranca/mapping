@@ -134,6 +134,10 @@ const ALLOWLIST = [
   'src/ui/useAddComponent.ts',
   // The switch dialogs (stage #5063, BR4) name the real project in "does not exist in the branch", whatever page or perspective is shown.
   'src/ui/history/SwitchDialogs.tsx',
+  // The merge review's "Coming in directly" (stage #5229, RV8, D30): HEAD is compared with the merged project, the committed one whatever page or perspective is shown.
+  'src/ui/history/ChangesWindow.tsx',
+  // The in-memory merge review (RV8, D31) is built over the committed (merged) project.
+  'src/ui/history/RestoredReview.tsx',
 ];
 
 describe('shown project: who reads store.committed/store.project in src/ui and src/app', () => {

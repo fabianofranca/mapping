@@ -14,7 +14,7 @@ import {
 } from '../../src/model';
 import type { DirectoryHandleLike } from '../../src/storage/folder';
 import { branchNotice } from '../../src/store/banners';
-import type { CommitOutcome } from '../../src/store/gitCommit';
+import { commitSafely, type CommitOutcome } from '../../src/store/gitCommit';
 import { runSwitch, type SwitchEnv } from '../../src/store/gitSwitch';
 import { sampleProject } from '../model/fixtures';
 import { chromeGitPolicy } from '../support/chromeGitPolicy';
@@ -284,6 +284,53 @@ describe('uncommitted changes (decision 3)', () => {
     expect(h.fixture.git('status', '--porcelain')).toBe('');
   });
 
+  it('Commit first with the real commit write: the switch that follows is not refused', async () => {
+    const f = repository();
+    writeFileSync(join(f.dir, 'proj/mapping.json'), serialize({ ...base, revision: 9 }));
+    const h = await harness(f);
+    const commit = (request: Parameters<SwitchEnv['commit']>[0]) =>
+      commitSafely(
+        { root: h.root, projectPath: ['proj'], inflate, flush: async () => undefined },
+        request,
+      );
+    const result = await runSwitch({ ...h.env, commit }, local('feature'), {
+      changes: 'commit',
+      commit: { message: 'Save', author: { name: 'A', email: 'a@x.io' } },
+    });
+    expect(result.status).toBe('switched');
+    await h.fixture.fromMemory(h.root);
+    expect(h.fixture.git('status', '--porcelain')).toBe('');
+    expect(h.fixture.git('log', '--format=%s', '-n', '1', 'main').trim()).toBe('Save');
+  });
+
+  it('Commit first: a write the session finishes while suspending is planned, not refused', async () => {
+    const f = repository();
+    writeFileSync(join(f.dir, 'proj/mapping.json'), serialize({ ...base, revision: 9 }));
+    const h = await harness(f);
+    const commit = (request: Parameters<SwitchEnv['commit']>[0]) =>
+      commitSafely(
+        { root: h.root, projectPath: ['proj'], inflate, flush: async () => undefined },
+        request,
+      );
+    // `suspend()` settles the writes the session still had queued; one of them lands after the commit.
+    const suspend: SwitchEnv['suspend'] = async () => {
+      h.calls.push('suspend');
+      const dir = await h.root.getDirectoryHandle('proj');
+      const handle = await dir.getFileHandle('mapping.json');
+      const stream = await handle.createWritable();
+      await stream.write(serialize({ ...base, revision: 10 }));
+      await stream.close();
+      return { ok: true };
+    };
+    const result = await runSwitch({ ...h.env, commit, suspend }, local('feature'), {
+      changes: 'commit',
+      commit: { message: 'Save', author: { name: 'A', email: 'a@x.io' } },
+    });
+    // The plan reflects the commit and what the settle wrote: a new question, never "folder changed".
+    expect(result.status).toBe('changes');
+    expect(h.calls).toContain('resume');
+  });
+
   it('Commit first: changes left outside what Commit commits answer `changes` again', async () => {
     const f = repository();
     writeFileSync(join(f.dir, 'a.txt'), 'a edited\n');
@@ -358,22 +405,30 @@ describe('a detached HEAD (decision 7)', () => {
 });
 
 describe('a remote-tracking target (decision 6)', () => {
-  it('creates the local branch tracking it and switches', async () => {
+  it('refuses it as config-write: nothing is written, HEAD and .git/config stay', async () => {
     const f = repository();
     const tip = f.git('rev-parse', 'feature').trim();
     f.git('update-ref', 'refs/remotes/origin/topic', tip);
     f.git('config', 'remote.origin.url', 'https://example.test/x.git');
     f.git('config', 'remote.origin.fetch', '+refs/heads/*:refs/remotes/origin/*');
+    const configBefore = readFileSync(join(f.dir, '.git', 'config'), 'utf8');
+    const headBefore = f.git('symbolic-ref', 'HEAD').trim();
+    const statusBefore = f.git('status', '--porcelain');
     const h = await harness(f);
     const result = await runSwitch(
       h.env,
       { kind: 'remote', remote: 'origin', name: 'topic' },
       {},
     );
-    expect(result).toMatchObject({ status: 'switched', branch: 'topic' });
+    expect(result).toEqual({
+      status: 'refused',
+      refusal: { kind: 'unsupported-write', reason: 'config-write' },
+    });
     await h.fixture.fromMemory(h.root);
-    expect(f.git('rev-parse', 'topic').trim()).toBe(tip);
-    expect(f.git('config', 'branch.topic.merge').trim()).toBe('refs/heads/topic');
+    expect(f.git('symbolic-ref', 'HEAD').trim()).toBe(headBefore);
+    expect(f.git('status', '--porcelain')).toBe(statusBefore);
+    expect(f.git('for-each-ref', 'refs/heads/topic').trim()).toBe('');
+    expect(readFileSync(join(f.dir, '.git', 'config'), 'utf8')).toBe(configBefore);
   });
 
   it('a name that clashes with a local branch is invalid', async () => {
