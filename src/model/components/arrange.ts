@@ -28,6 +28,7 @@ import {
   NONE_ALIGNS,
   NONE_JUSTIFIES,
   allowedValue,
+  isIntrinsicSize,
   justifySpacing,
   mirrorMain,
 } from './layoutValues';
@@ -49,7 +50,8 @@ import {
   hasChildren,
   walk,
 } from './scene';
-import { componentSlots } from './slots';
+import { componentSlots, slotHugAxes } from './slots';
+import { resolveSizing } from './sizingResolve';
 import { applyTokens, resolveTokens } from './tokens';
 import {
   alignInCell,
@@ -96,6 +98,11 @@ export interface ResolvedSlotLayout {
   readonly lineGap: number;
   readonly maxPerLine?: number | undefined;
   readonly maxLines?: number | undefined;
+  /**
+   * `layout.itemSize` (`row`/`column`, without `wrap`; decision 26 of #5128): the size each child gets on the main axis,
+   * a number of px or `"fill"` (the slot's content extent); absent when the key is absent or invalid.
+   */
+  readonly itemSize?: 'fill' | number | undefined;
   /**
    * The step the placed boxes are rounded to, in the slot's units (default 1). A marking drawn at a density above 1
    * works in component units: a layout that rounds to whole units would be off by up to `density` pixels, so the
@@ -178,6 +185,18 @@ function resolveWrap(
     maxPerLine: limitCount(layout.maxPerLine, values),
     maxLines: limitCount(layout.maxLines, values),
   };
+}
+
+/** The slot's `itemSize`: `"fill"` or a number of px ≥ 0; anything else (no key, a wrong value) is no `itemSize`. */
+function resolveItemSize(
+  layout: LayoutSpec,
+  values: FieldValues,
+): 'fill' | number | undefined {
+  if (layout.itemSize === undefined) return undefined;
+  const value = evaluate<unknown>(layout.itemSize as Expr<unknown>, values, undefined);
+  if (value === 'fill') return value;
+  const n = toNumber(value, NaN);
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
 }
 
 /** The tracks of the grid; an invalid key (or none) falls into one track of its orientation. */
@@ -285,8 +304,19 @@ export function resolveSlotLayout(
     align: choice(layout.align, aligns, 'start', values),
     justify: choice(layout.justify, LAYOUT_JUSTIFIES, 'start', values),
     reverse,
-    ...resolveWrap(layout, values),
+    ...resolveWrapAndItemSize(layout, values),
   };
+}
+
+/** The `wrap` fields of a `row`/`column`, plus its `itemSize` (a wrapped line has no page size). */
+function resolveWrapAndItemSize(
+  layout: NonNullable<SlotTemplate['layout']>,
+  values: FieldValues,
+) {
+  const wrapped = resolveWrap(layout, values);
+  return wrapped.wrap === 'none'
+    ? { ...wrapped, itemSize: resolveItemSize(layout, values) }
+    : wrapped;
 }
 
 /** Absolute box (on screen) of an instance's slot, instantiating the component in the instance's box (in the screen's `direction`, `ltr` by default); none if the slot is invisible. */
@@ -505,6 +535,31 @@ function mainOf(child: LayoutChild, row: boolean): number {
   return row ? child.box.width : child.box.height;
 }
 
+/**
+ * The children with the main size of the slot's `itemSize` (`"fill"` is the content extent `fill`; with none, or with
+ * a `"fill"` and no extent, they come back as they are); the weight and its floor and ceiling no longer apply.
+ * A main axis that hugs its children has no extent to give: pass `fill` null there.
+ */
+function imposedMain(
+  layout: ResolvedSlotLayout,
+  row: boolean,
+  children: readonly LayoutChild[],
+  fill: number | null,
+): readonly LayoutChild[] {
+  const { itemSize } = layout;
+  const size = itemSize === 'fill' ? fill : itemSize;
+  if (size === undefined || size === null) return children;
+  return children.map((c) => {
+    const rest: LayoutChild = {
+      ...c,
+      weight: undefined,
+      minMain: undefined,
+      maxMain: undefined,
+    };
+    return withMain(rest, row, Math.max(0, size));
+  });
+}
+
 function withMain(child: LayoutChild, row: boolean, size: number): LayoutChild {
   return {
     ...child,
@@ -583,8 +638,9 @@ export function layoutChildren(
   layout: ResolvedSlotLayout,
   children: readonly LayoutChild[],
   direction: Direction = 'ltr',
+  mainHug = false,
 ): Box[] {
-  const boxes = layoutPhysical(slot, layout, children);
+  const boxes = layoutPhysical(slot, layout, children, mainHug);
   return direction === 'rtl'
     ? mirrorInContent(slot, layout.padding, boxes, layout.grain)
     : boxes;
@@ -613,12 +669,16 @@ function layoutPhysical(
   slot: Box,
   layout: ResolvedSlotLayout,
   children: readonly LayoutChild[],
+  mainHug: boolean,
 ): Box[] {
   if (layout.type === 'grid') return layoutGrid(slot, layout, children);
   if (layout.type === 'none') return layoutOverlaid(slot, layout, children);
   const geometry = slotGeometry(slot, layout);
   const { row } = geometry;
   const wrapped = layout.wrap !== 'none';
+  // An `itemSize` slot imposes the main size on each child (a pager): nothing is left to share by `weight`. A
+  // `"fill"` on a main axis that hugs the children has no extent to give: each child keeps its own size.
+  children = imposedMain(layout, row, children, mainHug ? null : geometry.mainContent);
   const mains = children.map((c) => mainOf(c, row));
   const broken = wrapped
     ? breakLines(mains, geometry.mainContent, {
@@ -709,6 +769,8 @@ export function contentExtent(
       height: Math.max(0, ...children.map((c) => c.box.height)),
     };
   const row = layout.type === 'row';
+  // `"fill"` has no extent to give here: the children ask for their own size.
+  children = imposedMain(layout, row, children, null);
   const mains = children.map((c) => mainOf(c, row));
   const lines =
     layout.wrap === 'none'
@@ -981,6 +1043,21 @@ function instanceBaseline(
   }).firstBaseline;
 }
 
+/**
+ * Does the slot's main axis (`x` of a `row`, else `y`) hug its children: the component's `sizing` follows the content
+ * on that axis, or the slot's own size does? There a `"fill"` `itemSize` has no extent to give (`layoutChildren`).
+ */
+export function slotMainHugs(
+  component: ComponentFile,
+  slot: SlotTemplate,
+  values: FieldValues,
+  row: boolean,
+): boolean {
+  const { spec } = resolveSizing(component, values)[row ? 'width' : 'height'];
+  if (spec === 'hug' || isIntrinsicSize(spec)) return true;
+  return slotHugAxes(slot)[row ? 'x' : 'y'];
+}
+
 /** The targets of the children of an instance with a row/column slot, or `null` when there is nothing to arrange. */
 function childTargets(
   instance: Instance,
@@ -1007,6 +1084,7 @@ function childTargets(
     layout,
     children.map((child, i) => ({ box: child.box, baseline: baselines[i] })),
     direction,
+    slotMainHugs(component, slot, instance.values, layout.type === 'row'),
   );
 }
 

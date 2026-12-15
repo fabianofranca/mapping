@@ -1216,6 +1216,29 @@ A component's root `weight` (a number greater than 0, literal or expression with
 - A `grid` or `none` slot has no main axis: the root `weight` is ignored there (and the `layoutScreen` wrap path does not read it).
 - In a `formatVersion` from 1 to 3, the root `weight` is `only allowed with formatVersion 4`; a non-positive literal is `weight: expected a number greater than 0`.
 
+#### Page size: `itemSize`
+
+A pager (a carousel, a swipeable page list) gives every child the same size on the main axis, whatever the child is. `layout.itemSize` on a **slot** whose layout is `row` or `column` (`formatVersion` 4, no version raise) says that size:
+
+- **`"fill"`**: the slot's inner extent on the main axis, the box less the padding (each page is as wide as the slot in a `row`, as tall in a `column`).
+- **A number of px**, or **an expression** that gives `"fill"` or a number (`{ "$mul": [{ "$field": "$container.width" }, 0.8] }` is a page of 80% of the container's width).
+
+```json
+{
+  "type": "slot",
+  "id": "pages",
+  "clip": true,
+  "layout": { "type": "row", "gap": 8, "itemSize": "fill" }
+}
+```
+
+- **It beats the child's own size on the main axis**: its `sizing`, root `weight`, `fill`, `minSize` and `minWidth`/`maxWidth` (or the height ones) no longer apply there. The cross axis behaves as without `itemSize`, and a `hug` height is measured again at the page's width, as in "`fill` in a slot". The children follow one another with `gap`.
+- **The overflow is intended.** The pages add up to more than the slot, so the main axis raises no overflow warning (`component-overflow`, `<label>: content is larger than the container`): the drawing is cut by the slot's `clip`. A slot with a number `itemSize` that is `hug` on the main axis asks for the pages' sum.
+- **A `"fill"` in a slot that is `hug` on the main axis** has no extent to give: each child keeps its own size, and the engine warns `<id>: itemSize fill inside hug: using the child's size`.
+- **Refused:** with `wrap` (`itemSize is not allowed with wrap`), on `grid` or `none` (`itemSize needs a row or column layout`), on a frame (`itemSize is only valid on a slot`), a value that is not `"fill"` or a number greater than or equal to 0 (`expected "fill" or a number greater than or equal to 0`), all at `layout.itemSize`.
+- In a `formatVersion` from 1 to 3, `itemSize` is `only allowed with formatVersion 4`, at `layout.itemSize`.
+- It works in the app, in the MCP and in the screen layout (`layoutScreen`): all three give each child the same size.
+
 ### Anchors (`layout: none`)
 
 In a `none` frame the children are not stacked: each one starts from the top-left corner (or from where the frame's `align`/`justify` puts it, see "Aligned overlay"), unless it has `anchors`, a fixed distance from the edge, like a design tool's constraints.
@@ -1356,6 +1379,12 @@ Anchors with `start` and `end` are **logical**: the table applies in `ltr`; in a
 A card (`fill` × `hug`) with a supporting text (`hug` in height, `fill` in width) inside a column (`fill` × `hug`), followed by another card. With a longer supporting text, the card, the column that contains it and the next sibling **grow by the same amount** (the height of the extra lines; in the test, with Node's approximate measurement, 80 px), and the width does not change. Nobody needs to tell the card how much it is worth.
 
 The test that proves it is `tests/model/components/layout.test.ts` (group "Material 3 card inside a column", `the height of the card and the column grow with the body, and the sibling moves down by the same amount`). It also checks that the actions slot's button is at the card's bottom-right corner (`justify: end`), with 16 px of padding.
+
+### Test case: `fill × hug` multi-line text inside a `hug` column
+
+A column (`hug` × `hug`, `gap` 0, `padding` 0) with a long text (`fill` × `hug`, five lines at 393 px) followed by a short one, laid out at the left edge of a 393 px wide image. The `hug` column asks for the width of its children's single line, which is wider than the image, so the image's edge (or, for a column nested in another `hug` column, the room its parent gave it) limits it to 393 px. The long text then gets 393 px, is **measured again at that width** and is as tall as its lines (the same height as in a column fixed at 393 px); the short text sits right under it and the column is as tall as both. The width a `hug` column is cut to never goes below what its children cannot shrink under, so an unbreakable piece is not cut. The whole thing converges in one layout call (the passes loop), with no extra undo entry.
+
+The tests that prove it are `tests/model/hugFillReflow.test.ts` (the model, the nested variant, the shrink back after editing the text to one line, and the same tree through `layoutScreen`) and `tests/mcp/hugFillReflow.test.ts` (a `create_tree` batch gives the same rectangles as the column fixed at 393 px and no `component-overflow` item).
 
 ### Two ways to lay out
 
@@ -1549,23 +1578,24 @@ The drawing follows the container: choosing a class or resizing the container re
 
 Almost every attribute accepts, in place of a literal, an **expression** over the annotation's fields.
 
-| Expression                                                                           | Result                                                                                                                                                                                                                                                                                                                                                                                                             |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `{ "$field": "label", "default": "Button" }`                                         | The field's value. If the field is empty (`null`, missing or only whitespace), the `default` applies; without a `default`, the attribute's default applies.                                                                                                                                                                                                                                                        |
-| `{ "$if": <condition>, "then": …, "else": … }`                                       | `then` if the condition holds; otherwise `else` (optional; without it the attribute's default applies). `then` and `else` are expressions.                                                                                                                                                                                                                                                                         |
-| `{ "$switch": "variant", "cases": { "a": …, "b": … }, "default": … }`                | The case whose name is the field's value; `default` (optional) if there is no such case or the field is empty.                                                                                                                                                                                                                                                                                                     |
-| `{ "$concat": ["R$ ", { "$field": "preco" }] }`                                      | Text only: joins the parts (numbers become text).                                                                                                                                                                                                                                                                                                                                                                  |
-| `{ "$add": […] }`, `{ "$mul": […] }`, `{ "$sin": … }`…                               | `formatVersion` 4. Number math (see "Math and comparisons").                                                                                                                                                                                                                                                                                                                                                       |
-| `{ "$rows": "items" }`, `{ "$size": "width" }`                                       | `formatVersion` 4. The number of rows of a `table` field and the width or height of the instance (see "Math and comparisons").                                                                                                                                                                                                                                                                                     |
-| `{ "$length": <text> }`                                                              | `formatVersion` 4. The number of characters of a text (empty text, 0); a number, so it applies wherever `$rows` does (see "Text operations").                                                                                                                                                                                                                                                                      |
-| `{ "$charAt": [<text>, <index>] }`, `{ "$slice": […] }`, `$upper`, `$lower`, `$trim` | `formatVersion` 4. Text operations: one character, a substring, upper case, lower case and trimmed text; valid wherever `$concat` is (see "Text operations").                                                                                                                                                                                                                                                      |
-| `{ "$join": { "field": "points", "template": …, "separator": " " } }`                | `formatVersion` 4. Text only: the rows of a `table` field joined into one text, the `template` evaluated per row with the row's columns and `$index`; valid wherever `$concat` is, a `repeat`'s `template` included (it then reads the current row's sub-table; see "Joining the rows of a table: `$join`").                                                                                                       |
-| `{ "$lines": "msg" }`                                                                | `formatVersion` 4. The number of **measured** lines of the `text` node named `msg` (see "Math and comparisons" and "Height from content").                                                                                                                                                                                                                                                                         |
-| `{ "$token": "primary" }`                                                            | `formatVersion` 4. The value of the specialization's token in the drawing's mode (see "Design tokens (`$token`)"). Only where a color, number or font family is expected.                                                                                                                                                                                                                                          |
-| `{ "$provided": "content-color", "default": { "$token": "on-surface" } }`            | `formatVersion` 4. The value that an ancestor offers through its slot's `provide`, or that an enclosing frame or `component` node of the drawing offers through its `provide` (only in a color position); with no ancestor offering it, the `default` applies (an expression), and without a `default`, the attribute's default (see "Provided values (`provide`, `$provided` and `inherit`, `formatVersion` 4)"). |
-| `{ "$tokenNamed": { "$field": "cor" }, "default": { "$token": "on-surface" } }`      | `formatVersion` 4. The token a **field value** names (see "A token named by a field value (`$tokenNamed`)"); only where a color or a font family is expected. With no such token the text itself, when it is a color or a family, else the `default`.                                                                                                                                                              |
-| `{ "$placeholder": "label" }`                                                        | `formatVersion` 4. Text only: the field's `placeholder`, **on the editor canvas only**; `""` everywhere else (see "Placeholder and readable ink").                                                                                                                                                                                                                                                                 |
-| `{ "$inkOn": { "$field": "color" } }`                                                | `formatVersion` 4. Color only: a text color with contrast 4.5:1 or more over the color inside, keeping its hue (see "Placeholder and readable ink").                                                                                                                                                                                                                                                               |
+| Expression                                                                                | Result                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `{ "$field": "label", "default": "Button" }`                                              | The field's value. If the field is empty (`null`, missing or only whitespace), the `default` applies; without a `default`, the attribute's default applies.                                                                                                                                                                                                                                                        |
+| `{ "$if": <condition>, "then": …, "else": … }`                                            | `then` if the condition holds; otherwise `else` (optional; without it the attribute's default applies). `then` and `else` are expressions.                                                                                                                                                                                                                                                                         |
+| `{ "$switch": "variant", "cases": { "a": …, "b": … }, "default": … }`                     | The case whose name is the field's value; `default` (optional) if there is no such case or the field is empty.                                                                                                                                                                                                                                                                                                     |
+| `{ "$concat": ["R$ ", { "$field": "preco" }] }`                                           | Text only: joins the parts (numbers become text).                                                                                                                                                                                                                                                                                                                                                                  |
+| `{ "$add": […] }`, `{ "$mul": […] }`, `{ "$sin": … }`…                                    | `formatVersion` 4. Number math (see "Math and comparisons").                                                                                                                                                                                                                                                                                                                                                       |
+| `{ "$rows": "items" }`, `{ "$size": "width" }`                                            | `formatVersion` 4. The number of rows of a `table` field and the width or height of the instance (see "Math and comparisons").                                                                                                                                                                                                                                                                                     |
+| `{ "$length": <text> }`                                                                   | `formatVersion` 4. The number of characters of a text (empty text, 0); a number, so it applies wherever `$rows` does (see "Text operations").                                                                                                                                                                                                                                                                      |
+| `{ "$charAt": [<text>, <index>] }`, `{ "$slice": […] }`, `$upper`, `$lower`, `$trim`      | `formatVersion` 4. Text operations: one character, a substring, upper case, lower case and trimmed text; valid wherever `$concat` is (see "Text operations").                                                                                                                                                                                                                                                      |
+| `{ "$join": { "field": "points", "template": …, "separator": " " } }`                     | `formatVersion` 4. Text only: the rows of a `table` field joined into one text, the `template` evaluated per row with the row's columns and `$index`; valid wherever `$concat` is, a `repeat`'s `template` included (it then reads the current row's sub-table; see "Joining the rows of a table: `$join`").                                                                                                       |
+| `{ "$sum": { "field": "slices", "template": { "$field": "value" }, "range": "before" } }` | `formatVersion` 4. Number only: the sum of the `template` over the rows of a `table` field; `range` `before` or `through` is the running sum inside a `repeat` over the same table (see "Summing the rows of a table: `$sum`").                                                                                                                                                                                    |
+| `{ "$lines": "msg" }`                                                                     | `formatVersion` 4. The number of **measured** lines of the `text` node named `msg` (see "Math and comparisons" and "Height from content").                                                                                                                                                                                                                                                                         |
+| `{ "$token": "primary" }`                                                                 | `formatVersion` 4. The value of the specialization's token in the drawing's mode (see "Design tokens (`$token`)"). Only where a color, number or font family is expected.                                                                                                                                                                                                                                          |
+| `{ "$provided": "content-color", "default": { "$token": "on-surface" } }`                 | `formatVersion` 4. The value that an ancestor offers through its slot's `provide`, or that an enclosing frame or `component` node of the drawing offers through its `provide` (only in a color position); with no ancestor offering it, the `default` applies (an expression), and without a `default`, the attribute's default (see "Provided values (`provide`, `$provided` and `inherit`, `formatVersion` 4)"). |
+| `{ "$tokenNamed": { "$field": "cor" }, "default": { "$token": "on-surface" } }`           | `formatVersion` 4. The token a **field value** names (see "A token named by a field value (`$tokenNamed`)"); only where a color or a font family is expected. With no such token the text itself, when it is a color or a family, else the `default`.                                                                                                                                                              |
+| `{ "$placeholder": "label" }`                                                             | `formatVersion` 4. Text only: the field's `placeholder`, **on the editor canvas only**; `""` everywhere else (see "Placeholder and readable ink").                                                                                                                                                                                                                                                                 |
+| `{ "$inkOn": { "$field": "color" } }`                                                     | `formatVersion` 4. Color only: a text color with contrast 4.5:1 or more over the color inside, keeping its hue (see "Placeholder and readable ink").                                                                                                                                                                                                                                                               |
 
 ```json
 {
@@ -1867,6 +1897,65 @@ A line with a scale of its own: an `M` for the first row (`$index` below 1) and 
         ]
       }
     }
+  }
+}
+```
+
+### Summing the rows of a table: `$sum` (`formatVersion` 4)
+
+A `table` field can give **one number** from its rows: `{ "$sum": { "field": "<table>", "template": <number expression>, "range": "all" } }`. With it a component draws a donut, a stacked bar or a share from one `table`, with no auxiliary numeric fields for the total or the running sum.
+
+- **Shape.** `field` and `template` are required; `range` is optional and one of `all` (the default), `before` and `through`. `field` and `range` are literal, never an expression (a `range` of another value is an error at the `range` path); another key is `unknown key: <key>`. It joins `formatVersion` 4: before it, `only allowed with formatVersion 4`, at the path of the `$sum` key.
+- **The row scope.** The `template` is evaluated once per row, in the table's order, with the scope of `$join`: the row's columns (which shadow a type field of the same name), `{ "$field": "$index" }`, the enclosing rows' columns and then the type's fields. Inside a `repeat`, the `field` names a `table` column of the current row, else of an enclosing row, else a top-level `table` field, as `$join` does.
+- **The number.** A value that is not a finite number (empty, text that is not a number, an operation with no value) adds 0, and an empty table, a missing field or a field that is not a table gives 0. The sum is always a number, so a division by it (`$div`) is the only place a zero total makes a value disappear.
+- **The running sum.** `range: "before"` adds the rows **below** the current row's `$index` of the enclosing `repeat` over the same `field` (row 0 gives 0), and `"through"` adds them up to and **including** it; `"all"` ignores the `repeat`. `before` or `through` outside a `repeat` over the same `field` (a `repeat` by `count`, over another table, or none) is `range "before" needs a repeat over "<field>"`, at the path of the `$sum`. In a repeat nested in the one over the table, the outer row is still the one the `$sum` reads.
+- **Where it is valid.** Wherever a number expression is valid: an operand of `$div` and `$mul`, an angle, a size, a `path`'s numbers. A `$sum` inside another `$sum`'s or a `$join`'s `template` is `$sum cannot be nested`, at the path of the inner `$sum` key.
+- **Cited fields.** The `field` of the `$sum` is cited, so the drawing redraws when a row changes, like a `repeat`. The names read in the `template` are columns: they are not reported as undeclared, and a type field read there counts as used. In `validate_library`, a `field` that is not a `table` is `library.sumNotTable`, and a name the `template` reads that is neither a column nor a field is `library.repeatRowUnknownColumn`.
+
+A donut from one `table` of slices (`value` per row, no total field): each row is an `ellipse` arc that starts at `360 × before / all` and sweeps `360 × value / all`, so the four arcs of a 10, 20, 30, 40 table close the circle:
+
+```json
+{
+  "type": "repeat",
+  "field": "slices",
+  "template": {
+    "type": "frame",
+    "children": [
+      {
+        "type": "ellipse",
+        "width": 100,
+        "height": 100,
+        "stroke": { "color": "#7C3AED", "width": 8 },
+        "startAngle": {
+          "$mul": [
+            360,
+            {
+              "$div": [
+                {
+                  "$sum": {
+                    "field": "slices",
+                    "template": { "$field": "value" },
+                    "range": "before"
+                  }
+                },
+                { "$sum": { "field": "slices", "template": { "$field": "value" } } }
+              ]
+            }
+          ]
+        },
+        "sweepAngle": {
+          "$mul": [
+            360,
+            {
+              "$div": [
+                { "$field": "value" },
+                { "$sum": { "field": "slices", "template": { "$field": "value" } } }
+              ]
+            }
+          ]
+        }
+      }
+    ]
   }
 }
 ```
@@ -2665,6 +2754,7 @@ Whoever reads a warning ending in **`(approximate)`** (the library validator's d
 - **Clip path on a frame (`clipPath`, `formatVersion` 4):** `d` and `viewBox` are required (`template.children[0].clipPath.d: required field`, the same for `viewBox`); a `viewBox` that is not two positive numbers is `expected [width, height] with positive numbers`; a `fillRule` outside the set is `expected one of: nonzero, evenodd`; a `mirror` or `d` of the wrong kind has the `path` node's errors; any other key inside is `unknown key: <key>` and a `clipPath` that is not an object is `expected an object`. In a version lower than 4 it is `only allowed with formatVersion 4`, at the `clipPath` path, and on a node that is not a `frame` (a `repeat` included) it is `unknown key: clipPath`.
 - **Polyline (`polyline`, `formatVersion` 4):** `field` and `y` are required (`template.children[0].field: required field`); `field` must be text (`expected text`); `x`, `y` and the four bounds are numbers or number expressions (`expected a number`); `range` accepts only the literal `own` or `shared` (`expected one of: own, shared`, an expression included); `curve` accepts only `linear` or `smooth` as a literal (`expected one of: linear, smooth`); `mirror` is a boolean or a boolean expression; any other key is `unknown key: <key>` (`cornerRadius` and the `path` keys `d`, `viewBox` and `fillRule` included). `hug` in `width` or `height` is `the polyline node does not accept hug: the layout does not depend on the data`, and `min-content` or `max-content` is `the polyline node does not accept min-content or max-content: the layout does not depend on the data`; a `slot` inside the `template` of a `repeat` is `slot is not allowed inside a repeat`. In a version lower than 4 it is `only allowed with formatVersion 4`, at the `type` path. Level 2 (`validate_library`): `library.polylineNotTable` when `field` is not a `table` of the type, `library.repeatRowUnknownColumn` for an `x` or `y` that reads a name that is neither a column nor a field of the type; `$index` is valid there.
 - **Join (`$join`, `formatVersion` 4):** `field` and `template` are required (`template.children[0].d.$join.field: required field`); `field` and `separator` must be text (`expected text`); the value must be an object (`expected an object`); any other key is `unknown key: <key>`; the `template` is a text or number expression (`expected text or a number`). A `$join` inside another is `$join cannot be nested` and in a `polyline`'s `x` or `y` it is `$join is not allowed inside a polyline`, all at the `$join` key's path; in an image `src` it is `src only accepts literal text or { "$field": "<field>" }`. In a version lower than 4 it is `only allowed with formatVersion 4`, at the `$join` key's path. `$index` is valid in the `template`. Level 2 (`validate_library`): `library.joinNotTable` when `field` is not a `table` of the type, `library.repeatRowUnknownColumn` for a `template` name that is neither a column nor a field of the type.
+- **Sum (`$sum`, `formatVersion` 4):** `field` and `template` are required (`….$sum.field: required field`); `range` is `all`, `before` or `through` (`expected all, before or through`, at the `range` path); `$sum` outside a number position is `$sum is only valid where a number is expected`; `before` and `through` outside the `template` of a `repeat` over the same `field` are `range "before" needs a repeat over "<field>"`; a `$sum` inside another `$sum` or a `$join` is `$sum cannot be nested`; before `formatVersion` 4 it is `only allowed with formatVersion 4`. `validate_library` reports a `field` that is not a `table` as `library.sumNotTable`. An app or MCP from before this stage refuses the key with `unknown key: $sum`.
 - `parseComponentText(text)` reads the JSON text (invalid JSON becomes a problem with an empty path) and `validateComponent(json)` returns only the `string[]` list.
 - `docs/component.schema.json` mirrors the structure (for editors and generators); it does **not** replace the parser, and the code is the source of truth.
 - The **library validator** (`src/model/library.ts`, see [`SPEC-FORMAT.md`](SPEC-FORMAT.md), "Library validation") runs `parseComponent` on each component of the package and checks what depends on more than one file (the field cited by the drawing exists in the type, the declared `slot` exists in the template; in a `repeat`, the `field` is a `table` of the type and each key cited in the `template` is a column of it or a field of the type; the `preview` of a `table` is a list of rows with columns that exist).

@@ -86,6 +86,8 @@ export const templatePtBR: {
     'o repeat repete as linhas de "{key}", que é um campo {fieldType} do tipo "{typeId}", não uma table',
   'model.library.polylineNotTable':
     'o polyline desenha as linhas de "{key}", que é um campo {fieldType} do tipo "{typeId}", não uma table',
+  'model.library.sumNotTable':
+    'o $sum soma as linhas de "{key}", que é um campo {fieldType} do tipo "{typeId}", não uma table',
   'model.library.joinNotTable':
     'o $join junta as linhas de "{key}", que é um campo {fieldType} do tipo "{typeId}", não uma table',
   'model.library.repeatRowUnknownColumn':
@@ -333,7 +335,7 @@ export const templatePtBR: {
   'model.spec.notInOptionsOf': '"{value}" não está nas options de "{field}"',
   'model.spec.variantsNoCases': 'declare ao menos um caso',
   'model.spec.variantsEmptyCase':
-    'caso vazio: declare symbol, path, params, values ou notes',
+    'caso vazio: declare symbol, path, params, values, rows ou notes',
   'model.spec.exampleValueShape':
     'deve ser texto, número ou null (ou uma lista de linhas num campo table, ou um objeto num campo object)',
   'model.spec.exampleNameRepeated': 'nome "{name}" repetido',
@@ -925,6 +927,9 @@ export const templatePtBR: {
   'model.component.anchorFieldUnknown': 'campo não existe: {name}',
   'model.component.indexOnlyInRepeat': '$index só vale dentro de um repeat',
   'model.component.joinNested': '$join não pode ser aninhado',
+  'model.component.sumNested': '$sum não pode ser aninhado',
+  'model.component.sumRangeNeedsRepeat':
+    'range "{range}" precisa de um repeat sobre "{field}"',
   'model.component.joinInPolyline': '$join não é permitido dentro de um polyline',
   'model.component.repeatOnlyV2': 'o nó repeat só existe na formatVersion 2',
   'model.component.imageOnlyV3': 'o nó image só existe na formatVersion 3',
@@ -1080,6 +1085,8 @@ export const templatePtBR: {
   'model.engine.typeNoComponent': '{path}: tipo sem componente: {typeId}',
   'model.engine.childrenIgnored': '{path}: filhos ignorados (componente sem slot)',
   'model.engine.fillInHugUsing': '{path}: fill dentro de hug: usando hug',
+  'model.engine.itemSizeFillInHug':
+    '{path}: itemSize fill dentro de hug: usando o tamanho do filho',
   'model.engine.slotUnknown': '{path}: slot desconhecido "{slot}": usando o slot padrão',
   'model.engine.slotInvisible': '{path}: slot invisível: filhos ignorados',
   'model.engine.childrenOutsideMaxLines': '{count} filhos fora de maxLines: {name}',
@@ -1218,4 +1225,21 @@ export const templatePtBR: {
     'As ações primárias da biblioteca são desconhecidas: ela não declara {input} e nenhuma pode ser inferida dos seus tipos. Declare {input} na especialização; {tool} com {draft} a escreve.',
   'model.design.skip.unknown-input.roles':
     'Os papéis tipográficos da biblioteca são desconhecidos: ela não declara {input} e não tira tamanhos dos seus tokens, então os tamanhos dos textos não puderam ser comparados com a escala tipográfica. Declare {input} na especialização; {tool} com {draft} a escreve.',
+  'model.library.iconSourceValueMissing':
+    'o ícone "{name}" para o qual o valor de origem "{from}" do campo "{key}" aponta não está no conjunto de ícones; o desenho cai no reservado',
+  'model.library.iconCodeValueMissing':
+    'o ícone "{name}" nos valores de código do campo "{key}" na plataforma "{platform}" não está no conjunto de ícones',
+  'model.library.iconEnumOptionMissing':
+    'a opção antiga "{option}" do campo "{key}", agora um ícone, não está no conjunto de ícones; um valor guardado com ela cai no reservado',
+  'model.versions.fieldEnumToIcon':
+    'o campo "{key}" do tipo "{typeId}" passou de enum a ícone; os valores guardados continuam como estão',
+  'model.versions.columnEnumToIcon':
+    'a coluna "{key}" do campo "{table}" do tipo "{typeId}" passou de enum a ícone; os valores guardados continuam como estão',
+  'model.spec.rowsNotTable': '"{key}" não é um campo de tabela',
+  'model.spec.rowsNotColumn': '"{key}" não é uma coluna de "{table}"',
+  'model.spec.rowsOneOf': 'declare exatamente um entre symbol e map',
+  'model.spec.rowsValuesNotEnum': '"{key}" deve ser uma coluna enum ou ícone da tabela',
+  'model.spec.rowsMapSame':
+    'as colunas de chave e de valor de um map devem ser duas colunas diferentes',
+  'model.spec.rowsMapOnlySymbol': 'só é permitido com symbol, não com map',
 };

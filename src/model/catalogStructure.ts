@@ -16,6 +16,7 @@ import {
   contentExtent,
   layoutChildren,
   resolveSlotLayout,
+  slotMainHugs,
   slotsOfScene,
 } from './components/arrange';
 import {
@@ -112,20 +113,22 @@ export function addSampleBlocks(
     if (!content.has(key) || box === undefined) continue;
     blocks.set(
       key,
-      sampleNodes(slot, values, component.formatVersion, box, `${root.id}/sample-${key}`),
+      sampleNodes(component, slot, values, box, `${root.id}/sample-${key}`),
     );
   }
   return withBlocks(root, 0, 0, blocks);
 }
 
 function sampleNodes(
+  component: ComponentFile,
   slot: SlotTemplate,
   values: FieldValues,
-  formatVersion: number,
   box: Box,
   idPrefix: string,
 ): SceneNode[] {
-  const boxes = layoutChildren(box, layoutOf(slot, values, formatVersion), SAMPLES);
+  const layout = layoutOf(slot, values, component.formatVersion);
+  const mainHug = slotMainHugs(component, slot, values, layout.type === 'row');
+  const boxes = layoutChildren(box, layout, SAMPLES, 'ltr', mainHug);
   return boxes.map((b, i) => ({
     ...baseNode({
       id: `${idPrefix}/${i}`,

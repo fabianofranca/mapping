@@ -310,6 +310,7 @@ export const EXPR_OPS = [
   '$switch',
   '$concat',
   '$join',
+  '$sum',
   '$token',
   '$tokenNamed',
   '$placeholder',
@@ -659,6 +660,11 @@ function exprFeatures(value: unknown, out: Set<string>, inCondition = false): vo
   if ('$join' in value) {
     out.add('expr.$join');
     if (isRec(value.$join)) exprFeatures(value.$join.template, out);
+    return;
+  }
+  if ('$sum' in value) {
+    out.add('expr.$sum');
+    if (isRec(value.$sum)) exprFeatures(value.$sum.template, out);
     return;
   }
   for (const op of TEXT_OP_KEYS) {

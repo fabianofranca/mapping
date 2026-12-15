@@ -87,6 +87,8 @@ export const libraryMessages = {
     'the polyline draws the rows of "{key}", which is a {fieldType} field of the type "{typeId}", not a table',
   'library.joinNotTable':
     'the $join joins the rows of "{key}", which is a {fieldType} field of the type "{typeId}", not a table',
+  'library.sumNotTable':
+    'the $sum adds the rows of "{key}", which is a {fieldType} field of the type "{typeId}", not a table',
   'library.repeatRowUnknownColumn':
     'the row drawing uses "{name}", which is neither a column of the table "{key}" nor a field of the type "{typeId}"',
   'library.repeatRowUnknown':
@@ -192,6 +194,12 @@ export const libraryMessages = {
     'the option "{option}" of the field "{key}" is not in the icon set; the drawing falls back to the placeholder',
   'library.iconDefaultMissing':
     'the default "{name}" of the icon field "{key}" is not in the icon set; the drawing falls back to the placeholder',
+  'library.iconSourceValueMissing':
+    'the icon "{name}" that the source value "{from}" of the field "{key}" maps to is not in the icon set; the drawing falls back to the placeholder',
+  'library.iconCodeValueMissing':
+    'the icon "{name}" in the code values of the field "{key}" on the platform "{platform}" is not in the icon set',
+  'library.iconEnumOptionMissing':
+    'the old option "{option}" of the field "{key}", now an icon, is not in the icon set; a value stored with it falls back to the placeholder',
   'library.iconStyleMissing':
     'the icon "{name}" of the field "{key}" in the style "{style}" is not in the icon set; the drawing falls back to the placeholder',
   // Drawing proof, at the size the case's marking has once materialized: one code per case (default values,

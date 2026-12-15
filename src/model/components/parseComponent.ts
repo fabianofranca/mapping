@@ -163,6 +163,7 @@ const EXPR_OPS: readonly string[] = [
   '$switch',
   '$concat',
   '$join',
+  '$sum',
   '$token',
   '$rows',
   '$columns',
@@ -755,6 +756,32 @@ function checkJoinExpr(value: Rec, path: string, out: Ctx): void {
   if ('separator' in body) checkString(body.separator, join(at, 'separator'), out);
 }
 
+const SUM_RANGES: readonly string[] = ['all', 'before', 'through'];
+
+/**
+ * `$sum` (v4, decision 25 of #5128): `{ field, template, range? }`. `field` is literal text, `range` one of `all`,
+ * `before` and `through`, literal; the `template` is a number expression read per row. Where it may stand (not
+ * nested, a running range only in a `repeat` over the same `field`) is `sumScopeIssues`.
+ */
+function checkSumExpr(value: Rec, path: string, check: Check, out: Ctx): void {
+  checkKeys(value, ['$sum'], path, out);
+  if (check.tokenKind !== 'number' && !acceptsAnyValue(check))
+    return add(out, path, '$sum is only valid where a number is expected');
+  const at = join(path, '$sum');
+  const body = value.$sum;
+  if (!isRecord(body)) return add(out, at, 'expected an object');
+  checkKeys(body, ['field', 'template', 'range'], at, out);
+  if (!('field' in body)) add(out, join(at, 'field'), 'required field');
+  else checkFieldKey(body.field, join(at, 'field'), out);
+  if (!('template' in body)) add(out, join(at, 'template'), 'required field');
+  else checkExpr(body.template, join(at, 'template'), checkTextOrNumber, out);
+  if (
+    'range' in body &&
+    !(typeof body.range === 'string' && SUM_RANGES.includes(body.range))
+  )
+    add(out, join(at, 'range'), 'expected all, before or through');
+}
+
 function checkFieldKey(value: unknown, path: string, out: Ctx): void {
   if (typeof value !== 'string' || value === '')
     add(out, path, 'expected a field key (non-empty text)');
@@ -995,6 +1022,8 @@ function checkExpr(value: unknown, path: string, check: Check, out: Ctx): void {
       return checkTokenNamedExpr(value, path, check, out);
     case '$join':
       return checkJoinExpr(value, path, out);
+    case '$sum':
+      return checkSumExpr(value, path, check, out);
     case '$concat':
       checkKeys(value, ['$concat'], path, out);
       if (!Array.isArray(value.$concat)) return add(out, at, 'expected a list of parts');
@@ -1432,6 +1461,30 @@ function checkWrapKeys(value: Rec, path: string, out: Ctx): void {
   }
 }
 
+/** `itemSize`: `"fill"` or a number of px (≥ 0), literal or by expression. */
+const checkItemSizeValue = tokenCheck('number', (v, p, out) => {
+  if (v === 'fill') return;
+  if (!isFiniteNumber(v) || v < 0)
+    add(out, p, 'expected "fill" or a number greater than or equal to 0');
+});
+
+/** Whether the literal layout wraps its lines (`wrap` or `wrap-reverse`; an expression counts as possible). */
+const wrapsLines = (value: Rec): boolean => 'wrap' in value && value.wrap !== 'none';
+
+/**
+ * `layout.itemSize` (v4, decision 26 of #5128): only on a `row`/`column` slot, and not with `wrap`; elsewhere it is
+ * refused at its own path with the reason.
+ */
+function checkItemSize(value: Rec, path: string, out: Ctx, onSlot: boolean): void {
+  if (!('itemSize' in value)) return;
+  const at = join(path, 'itemSize');
+  if (value.type === 'none' || value.type === 'grid')
+    return add(out, at, 'itemSize needs a row or column layout');
+  if (!onSlot) return add(out, at, 'itemSize is only valid on a slot');
+  if (wrapsLines(value)) return add(out, at, 'itemSize is not allowed with wrap');
+  checkExpr(value.itemSize, at, checkItemSizeValue, out);
+}
+
 /** The keys of a `row`/`column` layout (or of `type` by expression), in v4 also by expression. */
 function checkLayoutFlow(value: Rec, path: string, out: Ctx): void {
   checkKeys(
@@ -1443,6 +1496,7 @@ function checkLayoutFlow(value: Rec, path: string, out: Ctx): void {
       'align',
       'justify',
       'reverse',
+      'itemSize',
       ...WRAP_KEYS,
       ...GRID_TRACK_KEYS,
     ],
@@ -1471,7 +1525,8 @@ function checkLayoutFlow(value: Rec, path: string, out: Ctx): void {
 
 /** A `none` layout: only `type`, `align` and `justify` (start, center, end or stretch; v4). */
 function checkNoneLayout(value: Rec, path: string, out: Ctx): void {
-  checkKeys(value, ['type', 'align', 'justify'], path, out, 'layout');
+  checkKeys(value, ['type', 'align', 'justify', 'itemSize'], path, out, 'layout');
+  checkItemSize(value, path, out, true);
   checkLayoutChoice(value, 'align', NONE_ALIGNS, path, out);
   checkLayoutChoice(value, 'justify', NONE_JUSTIFIES, path, out);
 }
@@ -1535,6 +1590,7 @@ function checkGridLayout(value: Rec, path: string, out: Ctx): void {
       'justify',
       'reverse',
       'lineGap',
+      'itemSize',
       ...GRID_TRACK_KEYS,
       ...GRID_REJECTED_WRAP_KEYS,
     ],
@@ -1542,6 +1598,7 @@ function checkGridLayout(value: Rec, path: string, out: Ctx): void {
     out,
     'layout',
   );
+  checkItemSize(value, path, out, true);
   for (const key of GRID_REJECTED_WRAP_KEYS)
     if (key in value) add(out, join(path, key), 'not valid in a grid layout');
   if (!trackKeysAreValid(value)) add(out, path, GRID_TRACKS_MESSAGE);
@@ -1555,7 +1612,7 @@ function checkGridLayout(value: Rec, path: string, out: Ctx): void {
   if ('reverse' in value) checkBoolExpr(value.reverse, join(path, 'reverse'), out);
 }
 
-function checkLayout(value: unknown, path: string, out: Ctx): void {
+function checkLayout(value: unknown, path: string, out: Ctx, onSlot = false): void {
   if (!isRecord(value)) return add(out, path, 'expected an object');
   if (value.type === 'none') return checkNoneLayout(value, path, out);
   if (value.type === 'grid') return checkGridLayout(value, path, out);
@@ -1568,6 +1625,7 @@ function checkLayout(value: unknown, path: string, out: Ctx): void {
       add(out, at, LAYOUT_TYPE_EXPECTED),
     );
   checkLayoutFlow(value, path, out);
+  checkItemSize(value, path, out, onSlot);
 }
 
 function checkViewBox(value: unknown, path: string, out: Ctx): void {
@@ -2020,7 +2078,7 @@ function checkNode(
       return;
     case 'slot':
       if ('label' in value) checkExpr(value.label, join(path, 'label'), checkString, out);
-      if ('layout' in value) checkLayout(value.layout, join(path, 'layout'), out);
+      if ('layout' in value) checkLayout(value.layout, join(path, 'layout'), out, true);
       if ('clip' in value) checkBoolExpr(value.clip, join(path, 'clip'), out);
       if ('provide' in value) checkProvide(value.provide, join(path, 'provide'), out);
       if ('id' in value) checkSlotId(value.id, join(path, 'id'), out);
@@ -2556,6 +2614,7 @@ const V4_NODE_KEYS: readonly (readonly string[])[] = [
   ['stroke', 'cornerRadius'],
   ['shadow', 'spread'],
   ['layout', 'reverse'],
+  ['layout', 'itemSize'],
   ...GRID_TRACK_KEYS.map((key): readonly string[] => ['layout', key]),
   ['span'],
   ['weight'],
@@ -2955,6 +3014,9 @@ function isV4OnlyOp(key: string): boolean {
   );
 }
 
+/** The expressions over the rows of a `table`: `$join` and `$sum`. */
+const ROW_EXPRESSION_OPS: ReadonlySet<string> = new Set(['$join', '$sum']);
+
 function isOlderV4OnlyOp(key: string): boolean {
   return (
     isNumericOp(key) ||
@@ -2963,7 +3025,7 @@ function isOlderV4OnlyOp(key: string): boolean {
     key === '$lines' ||
     key === '$provided' ||
     key === '$tokenNamed' ||
-    key === '$join' ||
+    ROW_EXPRESSION_OPS.has(key) ||
     isTextOp(key) ||
     key === '$direction' ||
     isComparisonOrTextCondition(key)
@@ -3218,6 +3280,86 @@ function joinScopeIssues(template: unknown): ComponentIssue[] {
   };
   walk(template, 'template', 'none');
   return out;
+}
+
+/** The `$sum` body's key a `$sum` cannot stand under: another `$sum`'s or a `$join`'s `template`. */
+function sumOwnRange(body: Record<string, unknown>): string | undefined {
+  return body.range === 'before' || body.range === 'through' ? body.range : undefined;
+}
+
+/**
+ * Where a `$sum` stands (decision 25 of #5128): not inside another `$sum`'s or a `$join`'s `template`
+ * (`$sum cannot be nested`), and a running `range` (`before`, `through`) only inside a `repeat` over the same `field`
+ * (else `range "before" needs a repeat over "<field>"`, at the `$sum` path). The path is that of the `$sum` key.
+ */
+function sumScopeIssues(template: unknown): ComponentIssue[] {
+  const out: ComponentIssue[] = [];
+  walkSums(template, 'template', false, [], out);
+  return out;
+}
+
+/** The tables the `repeat`s around a node read, innermost last: `tables` and the node's own `field` when it is a `repeat`. */
+function tablesAround(
+  node: Record<string, unknown>,
+  tables: readonly string[],
+): readonly string[] {
+  return node.type === 'repeat' && typeof node.field === 'string'
+    ? [...tables, node.field]
+    : tables;
+}
+
+function walkSums(
+  node: unknown,
+  at: string,
+  nested: boolean,
+  tables: readonly string[],
+  out: ComponentIssue[],
+): void {
+  if (Array.isArray(node))
+    return node.forEach((n, i) => walkSums(n, `${at}[${i}]`, nested, tables, out));
+  if (!isRecord(node)) return;
+  const own = tablesAround(node, tables);
+  for (const [key, value] of Object.entries(node)) {
+    // Only a `repeat`'s `template` is bound to its row: its other keys do not see its table.
+    walkSumEntry(
+      key,
+      value,
+      join(at, key),
+      nested,
+      key === 'template' ? own : tables,
+      out,
+    );
+  }
+}
+
+/** One entry of a node: a `$sum` or a `$join` body opens the `template` scope; anything else is walked as is. */
+function walkSumEntry(
+  key: string,
+  value: unknown,
+  here: string,
+  nested: boolean,
+  around: readonly string[],
+  out: ComponentIssue[],
+): void {
+  if ((key !== '$sum' && key !== '$join') || !isRecord(value))
+    return walkSums(value, here, nested, around, out);
+  if (key === '$sum') sumPlaceIssues(value, here, nested, around, out);
+  for (const [inner, expr] of Object.entries(value))
+    walkSums(expr, join(here, inner), nested || inner === 'template', around, out);
+}
+
+/** A `$sum` body's place: not nested, and a running `range` over a table an enclosing `repeat` reads. */
+function sumPlaceIssues(
+  body: Record<string, unknown>,
+  at: string,
+  nested: boolean,
+  tables: readonly string[],
+  out: ComponentIssue[],
+): void {
+  if (nested) addIssue(out, at, '$sum cannot be nested');
+  const range = sumOwnRange(body);
+  if (range !== undefined && !tables.includes(String(body.field)))
+    addIssue(out, at, `range "${range}" needs a repeat over "${String(body.field)}"`);
 }
 
 /**
@@ -3803,6 +3945,7 @@ function collectIssues(
     issues.push(...indexIssues(version, template));
     issues.push(...rowPseudoIssues(template));
     issues.push(...joinScopeIssues(template));
+    issues.push(...sumScopeIssues(template));
     issues.push(...anchorFieldIssues(version, template));
     issues.push(...containerFieldIssues(version, template, 'template'));
     issues.push(...styleFieldIssues(version, template, 'template'));

@@ -31,6 +31,7 @@ import {
 } from './tokens';
 import type { ContainerClassSet } from './container';
 import { isRecord } from '../isRecord';
+import { isIconValue } from '../specStyles';
 import { fieldDefaults } from '../fieldDefaults';
 
 import { isImagePath } from './imagePath';
@@ -230,6 +231,27 @@ function mentionsOf(raw: Record<string, unknown>, type: FieldType): { mentions?:
   return type === 'string' && raw.mentions === true ? { mentions: true } : {};
 }
 
+/** The problems of a source's `values`: an `enum` targets its options, an `icon` icon names; no other type has them. */
+function sourceValueProblems(
+  at: string,
+  field: { readonly type: FieldType; readonly options: readonly string[] | undefined },
+  values: Readonly<Record<string, string>>,
+): string[] {
+  if (field.type !== 'enum' && field.type !== 'icon') {
+    return [`${at}.values: only valid on an enum field`];
+  }
+  return Object.entries(values).flatMap(([from, to]) => {
+    if (field.type === 'icon') {
+      return isIconValue(to)
+        ? []
+        : [`${at}.values.${from}: target is not an icon name: ${to}`];
+    }
+    return field.options?.includes(to)
+      ? []
+      : [`${at}.values.${from}: target outside options: ${to}`];
+  });
+}
+
 function readField(
   raw: unknown,
   path: string,
@@ -251,15 +273,7 @@ function readField(
   sources.forEach((source, index) => {
     const at = `${path}.sources[${index}]`;
     if (source.values) {
-      if (type !== 'enum') {
-        problems.push(`${at}.values: only valid on an enum field`);
-      } else {
-        for (const [from, to] of Object.entries(source.values)) {
-          if (!options?.includes(to)) {
-            problems.push(`${at}.values.${from}: target outside options: ${to}`);
-          }
-        }
-      }
+      problems.push(...sourceValueProblems(at, { type, options }, source.values));
     }
     // In an executable origin the `path` is the path inside `props` (without `[*]`) and is required.
     if (systems.has(source.system)) {

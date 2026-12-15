@@ -53,7 +53,7 @@ export function chosenCase<C>(
  * The `code` of a platform for an annotation: the base with the `variants` case for the value of the
  * annotation in the chosen field (or the field's `default`) applied. The case's `symbol`, `path` and `notes`
  * replace the base's, and in `formatVersion` 16 so do `signature` and `ignore`; `params`,
- * `values`, `calls`, `formats` and `slots` are added to them, key by key (the case's `calls` replaces the base's
+ * `values`, `rows`, `calls`, `formats` and `slots` are added to them, key by key (the case's `calls` replaces the base's
  * for the same parameter: `ButtonDefaults.outlinedButtonColors`). Without `variants` returns the
  * `code` itself; never returns `variants`. With `sheets`, a case with its own readable `signature` does not inherit the
  * base `params` and `slots` its sheet lacks (`inheritedOutsideCase`, `slotsOutsideSignature`); without it, or with a case without its own sheet, the result is
@@ -92,6 +92,8 @@ function applyCase(
     ...merged(base, kase, 'formats'),
     ...merged(base, kase, 'slots'),
     ...(kase.values === undefined ? {} : { values: { ...base.values, ...kase.values } }),
+    // A case's `rows` entry replaces the base's for the same table key (`SPEC_ROWS_ICONS_FORMAT_VERSION`).
+    ...(kase.rows === undefined ? {} : { rows: { ...base.rows, ...kase.rows } }),
   };
 }
 

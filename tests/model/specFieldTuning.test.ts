@@ -3,6 +3,7 @@
 // `SPEC_FIELD_RESOURCES_FORMAT_VERSION`; below it each key is `only allowed with formatVersion N` at its exact path.
 import { describe, expect, it } from 'vitest';
 import {
+  SPEC_FORMAT_VERSION,
   SPEC_FIELD_RESOURCES_FORMAT_VERSION,
   SPEC_FORMAT_VERSIONS,
   parseSpec,
@@ -80,7 +81,7 @@ const ONLY = `only allowed with formatVersion ${V}`;
 describe('the format version constant', () => {
   it('is accepted, current and the highest of the list', () => {
     expect(SPEC_FORMAT_VERSIONS).toContain(V);
-    expect(SPEC_FORMAT_VERSIONS.at(-1)).toBe(V);
+    expect(SPEC_FORMAT_VERSIONS.at(-1)).toBe(SPEC_FORMAT_VERSION);
     expect(parseSpec(base()).ok).toBe(true);
   });
 });

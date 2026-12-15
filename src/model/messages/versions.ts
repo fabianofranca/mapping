@@ -43,6 +43,11 @@ export const versionMessages = {
     'the field "{key}" of the type "{typeId}" changed type ("{from}" to "{to}"); declare a "fill-field" step in migrations',
   'versions.columnTypeChanged':
     'the column "{key}" of the field "{table}" of the type "{typeId}" changed type ("{from}" to "{to}"); declare a "fill-field" step in migrations with field "{ref}"',
+  // An `enum` of icon names that became an `icon` (lossless, from `SPEC_ROWS_ICONS_FORMAT_VERSION`)
+  'versions.fieldEnumToIcon':
+    'the field "{key}" of the type "{typeId}" went from enum to icon; the stored values stay as they are',
+  'versions.columnEnumToIcon':
+    'the column "{key}" of the field "{table}" of the type "{typeId}" went from enum to icon; the stored values stay as they are',
   // Became required
   'versions.fieldBecameRequired':
     'the field "{key}" of the type "{typeId}" became required; declare a "fill-field" step in migrations',

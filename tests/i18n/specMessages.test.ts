@@ -258,6 +258,47 @@ const sz = (s: Raw, edit: (t: Raw) => void): void => {
 const own = { id: 'lib.x', topic: 'spacing', text: 'T.' };
 const change = { overrides: 'spacing.scale', reason: 'R.' };
 
+/** `code.<platform>.rows` (formatVersion 42): a type with a `table` field `tb` (columns `c` string, `e` enum) and one `rows` value. */
+function rowsCase(
+  code: string,
+  rows: unknown,
+  fields?: unknown[],
+): [string, (s: Raw) => void] {
+  return [
+    code,
+    (s) => {
+      s.formatVersion = 42;
+      type(s).fields = fields ?? [
+        {
+          key: 'tb',
+          type: 'table',
+          columns: [
+            { key: 'c', type: 'string' },
+            { key: 'e', type: 'enum', options: ['a', 'b'] },
+          ],
+        },
+        { key: 'plain', type: 'string' },
+      ];
+      type(s).code = { android: { symbol: 'S', rows } };
+    },
+  ];
+}
+
+function rowsCases(): [string, (s: Raw) => void][] {
+  return [
+    rowsCase('spec.rowsNotTable', { plain: { symbol: 'R' } }),
+    rowsCase('spec.rowsNotColumn', { tb: { symbol: 'R', params: { zz: 'x' } } }),
+    rowsCase('spec.rowsOneOf', { tb: {} }),
+    rowsCase('spec.rowsValuesNotEnum', {
+      tb: { symbol: 'R', values: { c: { a: 'b' } } },
+    }),
+    rowsCase('spec.rowsMapSame', { tb: { map: { key: 'c', value: 'c' } } }),
+    rowsCase('spec.rowsMapOnlySymbol', {
+      tb: { map: { key: 'c', value: 'e' }, params: { c: 'x' } },
+    }),
+  ];
+}
+
 const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
   ['spec.notEmpty', (s) => (layer(s).id = '')],
   // Stage #5100, A1: custom table columns (`customColumns`, `sections`, `fixed`).
@@ -727,6 +768,7 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
     'spec.codeFieldNotEnum',
     (s) => (type(s).code = { android: { symbol: 'S', values: { k: { a: 'b' } } } }),
   ],
+  ...rowsCases(),
   [
     'spec.notInOptionsOf',
     (s) => (

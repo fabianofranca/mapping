@@ -61,7 +61,9 @@ import { describe, expect, it } from 'vitest';
 // SM of #5100 (merge of main into the epic, at the closing): R123 (from main) took block 5 to about 353,500, so R126 (from the epic) went to block 2, the roomiest (359,698 with it); with R126 block 5 had measured 379,860, block 3 363,180 and block 4 363,305. The ceiling went up by 6,000 (354,000 -> 360,000).
 // RV8 of #5229 raised it by 1,000 (360,000 -> 361,000): the corrected step R107.11 (the no-conflict merge now offers Review first and Merge directly) took block 2, where R107 sits, from 359,9xx to about 360,7xx.
 // RV10 of #5229 raised it by 7,000 (361,000 -> 368,000): the new script R132 (21 steps, about 35,000 characters) went to block 7, the lightest, which measures 367,042 with it.
-const MAX_BLOCK_GUIDE_CHARS = 368_000;
+// R127 of #5128 (library format requests, 36 steps, about 43 thousand characters) went to block 5, the smallest (about 353,500): it measures 396,754 with it, so the ceiling went up by 29,000 (368,000 -> 397,000).
+// Closing of #5128, after bringing `main` in: block 5 measures 397,359 with the guide text of `main`, so the ceiling went up by 1,000 (397,000 -> 398,000).
+const MAX_BLOCK_GUIDE_CHARS = 398_000;
 
 /**
  * Stage #1533 (TE1, decisions 3 and 5): the limit above measures what the tester reads, the block's guide without the
@@ -252,6 +254,10 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R126.'))).toHaveLength(35);
     expect(blockOf('R126.1')).toEqual([2]);
     expect(blockOf('R126.35')).toEqual([2]);
+    // R127 (library format requests, #5128): 36 steps, in block 5.
+    expect(steps.filter((s) => s.startsWith('R127.'))).toHaveLength(36);
+    expect(blockOf('R127.1')).toEqual([5]);
+    expect(blockOf('R127.36')).toEqual([5]);
     // R132 (review by origin, #5229 RV10): 21 steps, in block 7.
     expect(steps.filter((s) => s.startsWith('R132.'))).toHaveLength(21);
     expect(blockOf('R132.1')).toEqual([7]);

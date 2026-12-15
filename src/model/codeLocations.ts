@@ -356,18 +356,32 @@ export interface CodeTypeMatch {
   readonly annotations: readonly CodeAnnotationLocation[];
 }
 
-/** `true` if the (already resolved) `code` matches the search; with both, both on the same entry. */
+/** `true` if one `symbol` and `path` pair matches the search; with both, both on the same pair. */
+function pairMatches(
+  own: { readonly symbol?: string; readonly path?: string },
+  path: string | null,
+  symbol: string | null,
+): boolean {
+  if (symbol !== null && (own.symbol ?? '').trim() !== symbol) return false;
+  if (path !== null) {
+    const norm = own.path === undefined ? null : normalizeCodePath(own.path);
+    if (norm === null || !codePathMatches(norm, path)) return false;
+  }
+  return true;
+}
+
+/** `true` if the (already resolved) `code` matches the search, by itself or by the constructor of one of its `rows`. */
 function codeMatches(
   code: SpecCode,
   path: string | null,
   symbol: string | null,
 ): boolean {
-  if (symbol !== null && code.symbol.trim() !== symbol) return false;
-  if (path !== null) {
-    const own = code.path === undefined ? null : normalizeCodePath(code.path);
-    if (own === null || !codePathMatches(own, path)) return false;
-  }
-  return true;
+  return (
+    pairMatches(code, path, symbol) ||
+    Object.values(code.rows ?? {}).some(
+      (row) => row.map === undefined && pairMatches(row, path, symbol),
+    )
+  );
 }
 
 /**

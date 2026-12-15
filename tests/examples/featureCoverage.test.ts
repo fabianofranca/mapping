@@ -87,6 +87,28 @@ const MISSING_TODAY: string[] = [
   'component:expr.$join',
   'component:expr.$length',
   'component:expr.$slice',
+  // `$sum` (stage #5128, C1): no distributed example yet; covered by tests/model/components/sumExpression.test.ts.
+  'component:expr.$sum',
+  // `code.<platform>.rows`, in the base and in a `variants` case (formatVersion 42, delivery #5128, B2; decisions 22 and 23): no
+  // distributed library adopts it in this delivery. Covered by tests/model/codeRows.test.ts and tests/mcp/codeHintsRows.test.ts.
+  'spec:layers[].annotationTypes[].code{}.rows',
+  'spec:layers[].annotationTypes[].code{}.rows{}.formats',
+  'spec:layers[].annotationTypes[].code{}.rows{}.map',
+  'spec:layers[].annotationTypes[].code{}.rows{}.map.key',
+  'spec:layers[].annotationTypes[].code{}.rows{}.map.value',
+  'spec:layers[].annotationTypes[].code{}.rows{}.params',
+  'spec:layers[].annotationTypes[].code{}.rows{}.path',
+  'spec:layers[].annotationTypes[].code{}.rows{}.symbol',
+  'spec:layers[].annotationTypes[].code{}.rows{}.values',
+  'spec:layers[].annotationTypes[].code{}.variants.cases{}.rows',
+  'spec:layers[].annotationTypes[].code{}.variants.cases{}.rows{}.formats',
+  'spec:layers[].annotationTypes[].code{}.variants.cases{}.rows{}.map',
+  'spec:layers[].annotationTypes[].code{}.variants.cases{}.rows{}.map.key',
+  'spec:layers[].annotationTypes[].code{}.variants.cases{}.rows{}.map.value',
+  'spec:layers[].annotationTypes[].code{}.variants.cases{}.rows{}.params',
+  'spec:layers[].annotationTypes[].code{}.variants.cases{}.rows{}.path',
+  'spec:layers[].annotationTypes[].code{}.variants.cases{}.rows{}.symbol',
+  'spec:layers[].annotationTypes[].code{}.variants.cases{}.rows{}.values',
   // `placeholder` and `swatches` on a table column (formatVersion 41, stage #5100, B1): the notes library adopts them on
   // its fields only. Covered by tests/model/specFieldTuning.test.ts and tests/model/specMapValuesColor.test.ts.
   'spec:layers[].annotationTypes[].fields[].columns[].placeholder',

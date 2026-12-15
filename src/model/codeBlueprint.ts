@@ -5,14 +5,14 @@ import {
   type ProjectPlatform,
 } from './codeLocations';
 import { annotationAccessibility, type AnnotationAccessibility } from './accessibility';
-import { blueprintParams, type BlueprintParam } from './codeArgs';
+import { blueprintParams, rowsArgument, type BlueprintParam } from './codeArgs';
 import type { ComponentDrawings } from './componentDrawings';
 import { resolveCode, type CaseSheets } from './codeVariants';
 import { fail } from './errors';
 import { projectIndex } from './projectIndex';
 import { isRecord } from './isRecord';
 import { instanceLabel, parseRefValue, refLabel, resolveRef, tableRows } from './refs';
-import type { SpecCode, SpecColumn, SpecField } from './spec';
+import type { SpecCode, SpecColumn, SpecField, SpecTableColumn } from './spec';
 import { conditionHolds } from './specFieldDisplay';
 import type { Signature } from './signatures/types';
 import { typeOfAnnotation, type ResolvedType } from './specLookup';
@@ -215,7 +215,21 @@ function mappingValue(
   }
 }
 
-/** Value of the parameter: the mapping's, with the `enum` translated by `values`. */
+/** A `table` field's argument: its rows as the calls (or the map) of `code.rows`, else the plain rows. */
+function tableParam(
+  field: SpecTableColumn,
+  mapped: JsonValue,
+  code: SpecCode,
+): JsonValue {
+  const rows =
+    code.rows !== undefined && Object.hasOwn(code.rows, field.key)
+      ? code.rows[field.key]
+      : undefined;
+  if (rows === undefined) return mapped;
+  return rowsArgument(field.columns, Array.isArray(mapped) ? mapped : [], rows);
+}
+
+/** Value of the parameter: the mapping's, with an `enum` or an `icon` translated by `values`, a `table` by `rows`. */
 function paramValue(
   p: Project,
   field: SpecField,
@@ -223,7 +237,10 @@ function paramValue(
   code: SpecCode,
 ): JsonValue {
   const mapped = mappingValue(p, field, value);
-  if (field.type !== 'enum' || typeof mapped !== 'string') return mapped;
+  if (field.type === 'table') return tableParam(field, mapped, code);
+  if ((field.type !== 'enum' && field.type !== 'icon') || typeof mapped !== 'string') {
+    return mapped;
+  }
   const translations = code.values?.[field.key];
   return translations && Object.hasOwn(translations, mapped)
     ? (translations[mapped] ?? mapped)

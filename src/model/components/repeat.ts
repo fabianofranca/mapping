@@ -273,6 +273,36 @@ function scopedJoin(
   );
 }
 
+/**
+ * A running `$sum` (`range` `before` or `through`) of a `repeat` over `field`, in the row copy: the body gets `at`, the
+ * scoped `$index` of the row (`indexKey`), which the engine reads. A nested `repeat` over the same `field` binds its own.
+ */
+function bindRunningSums(node: unknown, field: string, indexKey: string): unknown {
+  if (Array.isArray(node))
+    return node.map((item) => bindRunningSums(item, field, indexKey));
+  if (typeof node !== 'object' || node === null) return node;
+  const record = node as Record<string, unknown>;
+  if (record.type === 'repeat' && record.field === field) return node;
+  return Object.fromEntries(
+    Object.entries(record).map(([key, item]) => [
+      key,
+      key === '$sum'
+        ? boundSum(item, field, indexKey)
+        : bindRunningSums(item, field, indexKey),
+    ]),
+  );
+}
+
+/** The body of a `$sum`: bound to the row when it is a running sum over `field`; its `template` is searched too. */
+function boundSum(body: unknown, field: string, indexKey: string): unknown {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return body;
+  const spec = body as Record<string, unknown>;
+  const running = spec.range === 'before' || spec.range === 'through';
+  return running && spec.field === field && spec.at === undefined
+    ? { ...spec, at: indexKey }
+    : spec;
+}
+
 /** A `runs` list in the row's scope: a runs table keeps its `template` (it scopes when it expands) and follows the column in its `field`. */
 function scopedRuns(
   runs: readonly unknown[],
@@ -322,7 +352,7 @@ function scopedPolyline(
   );
 }
 
-/** The entries that hold rows of a table in the row's scope: the body of a `$join` and a `runs` list (none for any other key). */
+/** The entries that hold rows of a table in the row's scope: the body of a `$join` or a `$sum` and a `runs` list (none for any other key). */
 function scopedRowsEntry(
   key: string,
   item: unknown,
@@ -333,7 +363,12 @@ function scopedRowsEntry(
 ): unknown {
   if (key === 'runs' && Array.isArray(item))
     return scopedRuns(item, columns, scope, lines, tables);
-  if (key !== '$join' || typeof item !== 'object' || item === null || Array.isArray(item))
+  if (
+    (key !== '$join' && key !== '$sum') ||
+    typeof item !== 'object' ||
+    item === null ||
+    Array.isArray(item)
+  )
     return undefined;
   return scopedJoin(item as Record<string, unknown>, columns, scope, lines, tables);
 }
@@ -807,6 +842,17 @@ export function expandRepeats(
     );
   };
 
+  /** A `repeat` row's `template` in its scope, with the running `$sum`s over the `repeat`'s table bound to the row. */
+  const rowCopy = (node: RepeatTemplate, own: RowScope): TemplateNode => {
+    const copy = scopedRow(node.template, own);
+    if (node.field === undefined) return copy;
+    return bindRunningSums(
+      copy,
+      node.field,
+      `${own.scope}:${INDEX_FIELD}`,
+    ) as TemplateNode;
+  };
+
   const expandRepeat = (node: RepeatTemplate): FrameTemplate => {
     const n = counter++;
     const { rows, columns } = rowsFor(node);
@@ -823,7 +869,7 @@ export function expandRepeats(
       const own = rowScopeOf(node, `$r${n}_${i}`, columns, lines);
       for (const name of columns)
         extra[`${own.scope}:${name}`] = name === INDEX_FIELD ? i : (row[name] ?? null);
-      const copy = scopedRow(node.template, own);
+      const copy = rowCopy(node, own);
       // A nested `repeat` in the copy expands with this row on the chain: its rows come from this row's columns.
       chain.push(own);
       const expanded = expand(copy) as FrameTemplate;

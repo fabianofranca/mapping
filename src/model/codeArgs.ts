@@ -1,5 +1,5 @@
 import { applyFormat, interpretsParamTargets, paramTarget } from './codeParams';
-import type { SpecCode, SpecField } from './spec';
+import type { SpecCode, SpecColumn, SpecField, SpecRowCode } from './spec';
 import type { JsonValue } from './types';
 
 // The arguments of a code call (`codeBlueprint`): the `params` of the `code` applied to the
@@ -15,7 +15,7 @@ export interface BlueprintParam {
   /** Parameter name in the code; in a positional argument, the `#n` as written. */
   readonly name: string;
   /**
-   * Value ready for the code: `enum` translated by `code.<platform>.values` (without
+   * Value ready for the code: `enum` or `icon` translated by `code.<platform>.values` (without
    * a translation, as is) and passed through `formats` (`16.dp`); `ref` by the target's label (e.g.
    * `User.name`; broken: `null`); `table` with the rows (only the columns, without `_id`; empty: `[]`);
    * empty: `null`. In the factory (`call`), always `null`: the value is in `args`.
@@ -29,6 +29,16 @@ export interface BlueprintParam {
    */
   readonly call?: string;
   readonly args?: readonly BlueprintParam[];
+}
+
+/**
+ * Does the value fill a field of a `calls` factory? Not `null`, and not the empty list or map an empty `table` with
+ * `code.rows` gives: the factory's argument only exists when one of its fields is filled in.
+ */
+function fillsCall(value: JsonValue): boolean {
+  if (value === null) return false;
+  if (Array.isArray(value)) return value.length > 0;
+  return typeof value !== 'object' || Object.keys(value).length > 0;
 }
 
 /** Builds the arguments: the simple ones, the positional ones and the factories (one argument per `calls` used). */
@@ -55,7 +65,7 @@ class ArgBuilder {
     if (target?.kind === 'position') {
       this.out.push({ key, name: raw, position: target.position, value: shown });
     } else if (target?.kind === 'path' && this.callSymbol(target.call) !== undefined) {
-      if (shown !== null)
+      if (fillsCall(shown))
         this.addToCall(target.call, { key, name: target.name, value: shown });
     } else {
       this.out.push({ key, name: raw, value: shown });
@@ -101,4 +111,109 @@ export function blueprintParams(
     if (raw !== undefined) builder.add(field, raw, valueOf(field));
   }
   return builder.out;
+}
+
+/** An `enum` or `icon` cell translated by the row code's `values` (an untranslated one is passed as is). */
+function translatedCell(
+  column: SpecColumn,
+  cell: JsonValue,
+  row: SpecRowCode,
+): JsonValue {
+  if ((column.type !== 'enum' && column.type !== 'icon') || typeof cell !== 'string') {
+    return cell;
+  }
+  const translations =
+    row.values !== undefined && Object.hasOwn(row.values, column.key)
+      ? row.values[column.key]
+      : undefined;
+  return translations !== undefined && Object.hasOwn(translations, cell)
+    ? (translations[cell] ?? cell)
+    : cell;
+}
+
+/** The cell of a mapped row under a column key (an own entry only: a key such as `constructor` never reads the prototype). */
+function cellAt(
+  mapped: Readonly<Record<string, JsonValue>>,
+  key: string,
+): JsonValue | undefined {
+  return Object.hasOwn(mapped, key) ? mapped[key] : undefined;
+}
+
+/** A cell of a row: translated by the row code's `values`, then passed through its `formats` template. */
+function rowCell(
+  column: SpecColumn,
+  cell: JsonValue | undefined,
+  row: SpecRowCode,
+): JsonValue {
+  const value = translatedCell(column, cell ?? null, row);
+  const format =
+    row.formats !== undefined && Object.hasOwn(row.formats, column.key)
+      ? row.formats[column.key]
+      : undefined;
+  return format === undefined ||
+    value === null ||
+    typeof value === 'object' ||
+    value === ''
+    ? value
+    : applyFormat(format, value);
+}
+
+/** A cell with something to pass: not empty text and not `null` (an empty list or object stays, as `mappingValue` gives it). */
+function filled(value: JsonValue): boolean {
+  return value !== null && value !== '';
+}
+
+/** The row as the call of the constructor: `{ call, args }`, one argument per column of `params` that is filled in, in the table's column order. */
+function rowCall(
+  columns: readonly SpecColumn[],
+  mapped: Readonly<Record<string, JsonValue>>,
+  row: SpecRowCode,
+): JsonValue {
+  const params = row.params ?? {};
+  const args: JsonValue[] = [];
+  for (const column of columns) {
+    const name = Object.hasOwn(params, column.key) ? params[column.key] : undefined;
+    if (name === undefined) continue;
+    const value = rowCell(column, cellAt(mapped, column.key), row);
+    if (filled(value)) args.push({ key: column.key, name, value });
+  }
+  return { call: row.symbol ?? '', args };
+}
+
+/** The rows as a map `{ key cell: value cell }`: a row with an empty key is left out and, for a repeated key, the first one wins. */
+function rowsMap(
+  columns: readonly SpecColumn[],
+  rows: readonly Readonly<Record<string, JsonValue>>[],
+  map: { readonly key: string; readonly value: string },
+  row: SpecRowCode,
+): JsonValue {
+  const byKey = columns.find((c) => c.key === map.key);
+  const byValue = columns.find((c) => c.key === map.value);
+  const out = new Map<string, JsonValue>();
+  if (byKey === undefined || byValue === undefined) return {};
+  for (const mapped of rows) {
+    const key = rowCell(byKey, cellAt(mapped, map.key), row);
+    if (!filled(key) || typeof key === 'object') continue;
+    const text = String(key);
+    if (!out.has(text)) out.set(text, rowCell(byValue, cellAt(mapped, map.value), row));
+  }
+  return Object.fromEntries(out);
+}
+
+/**
+ * The argument of a `table` field with `code.<platform>.rows` (`SPEC_ROWS_ICONS_FORMAT_VERSION`): the list of rows as
+ * calls of the row constructor (`{ call, args: [{ key, name, value }] }`, in row order), or, with a `map`, the object
+ * `{ key cell: value cell }`. `mapped` is the field's rows as `codeBlueprint` reads them (an object by column key).
+ */
+export function rowsArgument(
+  columns: readonly SpecColumn[],
+  mapped: readonly JsonValue[],
+  row: SpecRowCode,
+): JsonValue {
+  const rows = mapped.filter(
+    (m): m is Record<string, JsonValue> =>
+      typeof m === 'object' && m !== null && !Array.isArray(m),
+  );
+  if (row.map !== undefined) return rowsMap(columns, rows, row.map, row);
+  return rows.map((m) => rowCall(columns, m, row));
 }
