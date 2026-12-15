@@ -194,13 +194,15 @@ describe('R9.26b: no free spot in the slot (CL1-F13)', () => {
     const reply = await plan('telas', operations);
     expect(reply.valid, JSON.stringify(reply)).toBe(true);
     // The second button sits over the first, so their touch areas meet: one overlap finding per annotation of the
-    // pair (stage #1998).
+    // pair (stage #1998). The layout's own warnings come first (CL1, P3).
     expect(withoutRectNote(reply.warnings)?.map((w) => w.code)).toEqual([
+      'layout-warning',
+      'layout-warning',
       'ignored-argument',
       'touch-target-overlap',
       'touch-target-overlap',
     ]);
-    expect(withoutRectNote(reply.warnings)?.[0]?.message).toMatch(
+    expect(withoutRectNote(reply.warnings)?.[2]?.message).toMatch(
       /did not fit in the slot/,
     );
     const [first, second] = [

@@ -684,7 +684,7 @@ function overflowsOf(
   hugOf: ReadonlyMap<string, HugAxes> = new Map(),
   intended: ReadonlySet<string> = new Set(),
   displaced: ReadonlySet<string> = new Set(),
-  pagerAxes: ReadonlyMap<string, 'x' | 'y'> = new Map(),
+  pagerAxes: ReadonlyMap<string, 'x' | 'y'>,
 ): Record<string, number> {
   const found: Record<string, number> = {};
   const shortfalls = instantiated.shortfalls ?? {};
@@ -692,13 +692,8 @@ function overflowsOf(
     found[w] = (shortfalls[w] ?? 0) * density;
   const checked = slots.filter((slot) => !slot.hidden && !intended.has(slot.id));
   for (const slot of checked) {
-    const excess = excessOfSlot(
-      slot,
-      rectOf,
-      hugOf.get(slot.id),
-      displaced,
-      pagerAxes.get(slot.id),
-    );
+    const free = pagerAxes.get(slot.id);
+    const excess = excessOfSlot(slot, rectOf, hugOf.get(slot.id), displaced, free);
     if (excess > 0) found[slotOverflowKey(slot.id)] = excess;
   }
   return found;

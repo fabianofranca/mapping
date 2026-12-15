@@ -930,6 +930,11 @@ class Batch {
     return !this.anchored;
   }
 
+  /** Keeps the engine's layout warnings of a flush, once per text. */
+  private collectLayoutWarnings(warnings: readonly { readonly text: string }[]): void {
+    for (const warning of warnings) this.layoutWarnings.add(warning.text);
+  }
+
   /**
    * A flush of the continuous layout (stage #3560, decision 6): lays out the trees that changed since the last
    * flush, with the batch's current catalog, through the same function as the per-operation layout (a delta of the
@@ -966,8 +971,7 @@ class Batch {
         const next = steps.next();
         if (next.done === true) {
           this.p = next.value.project;
-          for (const warning of next.value.warnings)
-            this.layoutWarnings.add(warning.text);
+          this.collectLayoutWarnings(next.value.warnings);
           break;
         }
       }
