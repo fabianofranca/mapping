@@ -342,6 +342,11 @@ export interface BatchResult {
   readonly packageFiles: ReadonlyMap<string, Uint8Array>;
   /** Warnings from the package validation (they block nothing). */
   readonly libraryWarnings: readonly LibraryWarning[];
+  /**
+   * What the continuous layout warned about while it laid the trees out (the engine's warnings, such as
+   * `itemSize fill inside hug`), one line per text and in the order they came (stage #5128, decision 26).
+   */
+  readonly layoutWarnings: readonly string[];
   /** The nodes of the trees the batch created, in all: the report's `hint` compares them with a proposal's limit. */
   readonly treeNodes: number;
   /** What each `update_tree` did to the instances it cites (decision 17 of #3609): the report's `treeUpdates`. */
@@ -690,6 +695,7 @@ class Batch {
   private readonly imageFiles = new Map<string, Uint8Array>();
   private readonly packageFiles = new Map<string, Uint8Array>();
   private readonly libraryWarnings: LibraryWarning[] = [];
+  private readonly layoutWarnings = new Set<string>();
   private readonly deprecations: {
     index: number;
     op: string;
@@ -885,6 +891,7 @@ class Batch {
       imageFiles: this.imageFiles,
       packageFiles: this.packageFiles,
       libraryWarnings: this.libraryWarnings,
+      layoutWarnings: [...this.layoutWarnings],
       deprecations: this.deprecations,
       treeNodes: this.treeNodes,
       treeUpdates: this.treeUpdates,
@@ -923,6 +930,11 @@ class Batch {
     return !this.anchored;
   }
 
+  /** Keeps the engine's layout warnings of a flush, once per text. */
+  private collectLayoutWarnings(warnings: readonly { readonly text: string }[]): void {
+    for (const warning of warnings) this.layoutWarnings.add(warning.text);
+  }
+
   /**
    * A flush of the continuous layout (stage #3560, decision 6): lays out the trees that changed since the last
    * flush, with the batch's current catalog, through the same function as the per-operation layout (a delta of the
@@ -959,6 +971,7 @@ class Batch {
         const next = steps.next();
         if (next.done === true) {
           this.p = next.value.project;
+          this.collectLayoutWarnings(next.value.warnings);
           break;
         }
       }

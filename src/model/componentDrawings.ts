@@ -607,6 +607,8 @@ function slotExcess(
   childRects: readonly Rect[],
   hug: HugAxes = NO_HUG,
   away: ReadonlySet<Rect> = NO_AWAY,
+  /** The main axis of an `itemSize` slot (a pager): its pages add up to more than the box on purpose. */
+  free?: 'x' | 'y',
 ): number {
   const measured =
     hug.x || hug.y
@@ -617,8 +619,12 @@ function slotExcess(
       : childRects;
   const worst = Math.max(
     0,
-    axisExcess(childRects, measured, box.x, box.width, hug.x, 'x', 'width'),
-    axisExcess(childRects, measured, box.y, box.height, hug.y, 'y', 'height'),
+    free === 'x'
+      ? 0
+      : axisExcess(childRects, measured, box.x, box.width, hug.x, 'x', 'width'),
+    free === 'y'
+      ? 0
+      : axisExcess(childRects, measured, box.y, box.height, hug.y, 'y', 'height'),
   );
   return worst > 0 ? worst + SLOT_TOLERANCE : 0;
 }
@@ -656,13 +662,14 @@ function excessOfSlot(
   rectOf: ReadonlyMap<string, Rect>,
   hug: HugAxes | undefined,
   displaced: ReadonlySet<string>,
+  free?: 'x' | 'y',
 ): number {
   const rects = slot.children.flatMap((id) => rectOf.get(id) ?? []);
   if (rects.length === 0) return 0;
   const away = new Set(
     slot.children.filter((id) => displaced.has(id)).flatMap((id) => rectOf.get(id) ?? []),
   );
-  return slotExcess(slot.box, rects, hug, away);
+  return slotExcess(slot.box, rects, hug, away, free);
 }
 
 /**
@@ -677,6 +684,7 @@ function overflowsOf(
   hugOf: ReadonlyMap<string, HugAxes> = new Map(),
   intended: ReadonlySet<string> = new Set(),
   displaced: ReadonlySet<string> = new Set(),
+  pagerAxes: ReadonlyMap<string, 'x' | 'y'>,
 ): Record<string, number> {
   const found: Record<string, number> = {};
   const shortfalls = instantiated.shortfalls ?? {};
@@ -684,7 +692,8 @@ function overflowsOf(
     found[w] = (shortfalls[w] ?? 0) * density;
   const checked = slots.filter((slot) => !slot.hidden && !intended.has(slot.id));
   for (const slot of checked) {
-    const excess = excessOfSlot(slot, rectOf, hugOf.get(slot.id), displaced);
+    const free = pagerAxes.get(slot.id);
+    const excess = excessOfSlot(slot, rectOf, hugOf.get(slot.id), displaced, free);
     if (excess > 0) found[slotOverflowKey(slot.id)] = excess;
   }
   return found;
@@ -769,6 +778,21 @@ function hugAxesOf(component: ComponentFile): ReadonlyMap<string, HugAxes> {
   return new Map(
     componentSlots(component).map((slot) => [slotKey(slot), slotHugAxes(slot)]),
   );
+}
+
+/**
+ * The main axis (`x` of a `row`, `y` of a `column`) of each slot with an `itemSize` (a pager), by slot key: the
+ * children add up to more than the box on that axis on purpose (decision 26 of #5128), so only the cross axis is checked.
+ */
+function pagerAxesOf(component: ComponentFile): ReadonlyMap<string, 'x' | 'y'> {
+  const axes = new Map<string, 'x' | 'y'>();
+  for (const slot of componentSlots(component)) {
+    const { layout } = slot;
+    if (layout?.itemSize === undefined) continue;
+    if (layout.type === 'row') axes.set(slotKey(slot), 'x');
+    else if (layout.type === 'column') axes.set(slotKey(slot), 'y');
+  }
+  return axes;
 }
 
 /** The keys of the slots that say their child markings may go past the box (`childOverflow: "intended"`). */
@@ -1216,6 +1240,7 @@ function draw(input: DrawInput): Drawn {
           hugAxesOf(mc.component),
           intendedSlotsOf(mc.component),
           plan?.displaced,
+          pagerAxesOf(mc.component),
         )
       : {};
   const drawing: ComponentDrawing = {
