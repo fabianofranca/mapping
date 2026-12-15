@@ -62,7 +62,8 @@ import { describe, expect, it } from 'vitest';
 // RV8 of #5229 raised it by 1,000 (360,000 -> 361,000): the corrected step R107.11 (the no-conflict merge now offers Review first and Merge directly) took block 2, where R107 sits, from 359,9xx to about 360,7xx.
 // RV10 of #5229 raised it by 7,000 (361,000 -> 368,000): the new script R132 (21 steps, about 35,000 characters) went to block 7, the lightest, which measures 367,042 with it.
 // R127 of #5128 (library format requests, 36 steps, about 43 thousand characters) went to block 5, the smallest (about 353,500): it measures 396,754 with it, so the ceiling went up by 29,000 (368,000 -> 397,000).
-const MAX_BLOCK_GUIDE_CHARS = 397_000;
+// Closing of #5128, after bringing `main` in: block 5 measures 397,359 with the guide text of `main`, so the ceiling went up by 1,000 (397,000 -> 398,000).
+const MAX_BLOCK_GUIDE_CHARS = 398_000;
 
 /**
  * Stage #1533 (TE1, decisions 3 and 5): the limit above measures what the tester reads, the block's guide without the

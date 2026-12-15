@@ -1,4 +1,4 @@
-# Library format requests — [Não lançado] (épico `epic/library-format-requests`, PR #5260, MCP 0.129.0, schema v32 unchanged, spec format 42 provisional)
+# Library format requests — 2026-12-15 (épico `epic/library-format-requests`, PR #5260, MCP 0.129.0, schema v32 unchanged, spec format 42)
 
 ## Alterado
 
