@@ -1069,13 +1069,10 @@ function arrangeOnce(
       }
       const targets = layoutChildren(
         box,
-        {
-          ...w.slot.layout,
-          ...(hugFill ? { itemSize: undefined } : {}),
-          grain: 1 / density,
-        },
+        { ...w.slot.layout, grain: 1 / density },
         w.children,
         info.direction,
+        mainHug,
       );
       w.slot.kids.forEach((kid, i) => {
         place(kid, targets[i] as Rect);

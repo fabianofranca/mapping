@@ -28,6 +28,7 @@ import {
   NONE_ALIGNS,
   NONE_JUSTIFIES,
   allowedValue,
+  isIntrinsicSize,
   justifySpacing,
   mirrorMain,
 } from './layoutValues';
@@ -49,7 +50,8 @@ import {
   hasChildren,
   walk,
 } from './scene';
-import { componentSlots } from './slots';
+import { componentSlots, slotHugAxes } from './slots';
+import { resolveSizing } from './sizingResolve';
 import { applyTokens, resolveTokens } from './tokens';
 import {
   alignInCell,
@@ -536,6 +538,7 @@ function mainOf(child: LayoutChild, row: boolean): number {
 /**
  * The children with the main size of the slot's `itemSize` (`"fill"` is the content extent `fill`; with none, or with
  * a `"fill"` and no extent, they come back as they are); the weight and its floor and ceiling no longer apply.
+ * A main axis that hugs its children has no extent to give: pass `fill` null there.
  */
 function imposedMain(
   layout: ResolvedSlotLayout,
@@ -635,8 +638,9 @@ export function layoutChildren(
   layout: ResolvedSlotLayout,
   children: readonly LayoutChild[],
   direction: Direction = 'ltr',
+  mainHug = false,
 ): Box[] {
-  const boxes = layoutPhysical(slot, layout, children);
+  const boxes = layoutPhysical(slot, layout, children, mainHug);
   return direction === 'rtl'
     ? mirrorInContent(slot, layout.padding, boxes, layout.grain)
     : boxes;
@@ -665,14 +669,16 @@ function layoutPhysical(
   slot: Box,
   layout: ResolvedSlotLayout,
   children: readonly LayoutChild[],
+  mainHug: boolean,
 ): Box[] {
   if (layout.type === 'grid') return layoutGrid(slot, layout, children);
   if (layout.type === 'none') return layoutOverlaid(slot, layout, children);
   const geometry = slotGeometry(slot, layout);
   const { row } = geometry;
   const wrapped = layout.wrap !== 'none';
-  // An `itemSize` slot imposes the main size on each child (a pager): nothing is left to share by `weight`.
-  children = imposedMain(layout, row, children, geometry.mainContent);
+  // An `itemSize` slot imposes the main size on each child (a pager): nothing is left to share by `weight`. A
+  // `"fill"` on a main axis that hugs the children has no extent to give: each child keeps its own size.
+  children = imposedMain(layout, row, children, mainHug ? null : geometry.mainContent);
   const mains = children.map((c) => mainOf(c, row));
   const broken = wrapped
     ? breakLines(mains, geometry.mainContent, {
@@ -1037,6 +1043,21 @@ function instanceBaseline(
   }).firstBaseline;
 }
 
+/**
+ * Does the slot's main axis (`x` of a `row`, else `y`) hug its children: the component's `sizing` follows the content
+ * on that axis, or the slot's own size does? There a `"fill"` `itemSize` has no extent to give (`layoutChildren`).
+ */
+export function slotMainHugs(
+  component: ComponentFile,
+  slot: SlotTemplate,
+  values: FieldValues,
+  row: boolean,
+): boolean {
+  const { spec } = resolveSizing(component, values)[row ? 'width' : 'height'];
+  if (spec === 'hug' || isIntrinsicSize(spec)) return true;
+  return slotHugAxes(slot)[row ? 'x' : 'y'];
+}
+
 /** The targets of the children of an instance with a row/column slot, or `null` when there is nothing to arrange. */
 function childTargets(
   instance: Instance,
@@ -1063,6 +1084,7 @@ function childTargets(
     layout,
     children.map((child, i) => ({ box: child.box, baseline: baselines[i] })),
     direction,
+    slotMainHugs(component, slot, instance.values, layout.type === 'row'),
   );
 }
 

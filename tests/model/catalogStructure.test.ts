@@ -7,7 +7,9 @@ import {
   findEntry,
   fittedSize,
 } from '../../src/model/catalog';
+import { addSampleBlocks, structureContent } from '../../src/model/catalogStructure';
 import { approximateMeasurer, instantiate } from '../../src/model/components/instantiate';
+import { parseComponent } from '../../src/model/components/parseComponent';
 import { type SceneNode, walk } from '../../src/model/components/scene';
 import { files } from '../support/material3Library';
 
@@ -129,5 +131,43 @@ describe('structure preview off (children drawn by the caller)', () => {
     const off = drawEntry(column, values, measure, size, undefined, { structure: false });
     expect(samples(on!.root).length).toBeGreaterThan(0);
     expect(samples(off!.root)).toHaveLength(0);
+  });
+});
+
+// A `"fill"` itemSize in a slot whose main axis hugs has no extent to give: the sample blocks keep their own size,
+// as the materialized layout does (`layoutChildren` decides it for every caller).
+describe('structure preview of a hugging pager slot', () => {
+  const component = parseComponent({
+    format: 'mapping-component',
+    formatVersion: 4,
+    id: 'hug-pager',
+    name: 'Hug pager',
+    size: { width: 120, height: 60 },
+    sizing: { width: 'hug', height: 'hug' },
+    template: {
+      type: 'frame',
+      layout: { type: 'none' },
+      children: [
+        {
+          type: 'slot',
+          id: 'items',
+          anchors: { left: 0, right: 0, top: 0, bottom: 0 },
+          layout: { type: 'row', gap: 8, padding: 0, itemSize: 'fill' },
+        },
+      ],
+    },
+  });
+
+  it('keeps each block at its own width', () => {
+    if (!component.ok) throw new Error(component.errors.join('\n'));
+    const parsed = component.component;
+    const box = { x: 0, y: 0, width: 120, height: 60 };
+    const content = structureContent(parsed, {}, box, measure);
+    expect(content).toBeDefined();
+    const size = content!.get('items')!;
+    const sized = { x: 0, y: 0, width: size.width, height: size.height };
+    const { root } = instantiate(parsed, {}, sized, { measure, slotContent: content });
+    const blocks = samples(addSampleBlocks(root, parsed, {}, content!));
+    expect(blocks.map((b) => b.width)).toEqual([48, 48, 48]);
   });
 });

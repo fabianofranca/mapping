@@ -387,6 +387,32 @@ describe('code.rows: the table argument', () => {
     expect(itemsArg(p).value).toEqual([]);
   });
 
+  it('a `calls` factory argument is left out when its only field is an empty table', () => {
+    const code = {
+      symbol: 'Tabs',
+      params: { items: 'config.items' },
+      calls: { config: 'Config' },
+      rows: { items: { symbol: 'Row', params: { title: 'title' } } },
+    };
+    const paramsOf = (p: Project) =>
+      codeBlueprint(p, 'MT', 'compose').root.annotations[0]!.params as unknown as Json[];
+    expect(paramsOf(projectWith(code, []))).toEqual([]);
+    const filledIn = paramsOf(projectWith(code, ROWS));
+    expect(filledIn.map((param) => param.call)).toEqual(['Config']);
+    expect((filledIn[0]!.args as Json[]).map((arg) => arg.name)).toEqual(['items']);
+  });
+
+  it('a `calls` factory argument is left out when its only field is an empty `map` table', () => {
+    const code = {
+      symbol: 'Tabs',
+      params: { items: 'config.items' },
+      calls: { config: 'Config' },
+      rows: { items: { map: { key: 'title', value: 'size' } } },
+    };
+    const p = projectWith(code, []);
+    expect(codeBlueprint(p, 'MT', 'compose').root.annotations[0]!.params).toEqual([]);
+  });
+
   it('a `map` gives { key cell: value cell }, a repeated key keeping the first row', () => {
     const p = projectWith(codeOf({ map: { key: 'title', value: 'size' } }), [
       { _id: 'r1', title: 'a', icon: null, tone: null, size: 1 },

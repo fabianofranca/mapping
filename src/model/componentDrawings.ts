@@ -783,12 +783,17 @@ function hugAxesOf(component: ComponentFile): ReadonlyMap<string, HugAxes> {
 /**
  * The main axis (`x` of a `row`, `y` of a `column`) of each slot with an `itemSize` (a pager), by slot key: the
  * children add up to more than the box on that axis on purpose (decision 26 of #5128), so only the cross axis is checked.
+ * Read from the layout resolved with the instance's values (a `type` or an `itemSize` can be an expression).
  */
-function pagerAxesOf(component: ComponentFile): ReadonlyMap<string, 'x' | 'y'> {
+function pagerAxesOf(
+  component: ComponentFile,
+  values: FieldValues,
+): ReadonlyMap<string, 'x' | 'y'> {
   const axes = new Map<string, 'x' | 'y'>();
   for (const slot of componentSlots(component)) {
-    const { layout } = slot;
-    if (layout?.itemSize === undefined) continue;
+    if (slot.layout?.itemSize === undefined) continue;
+    const layout = resolveSlotLayout(slot, values, component.formatVersion);
+    if (layout.itemSize === undefined) continue;
     if (layout.type === 'row') axes.set(slotKey(slot), 'x');
     else if (layout.type === 'column') axes.set(slotKey(slot), 'y');
   }
@@ -1240,7 +1245,7 @@ function draw(input: DrawInput): Drawn {
           hugAxesOf(mc.component),
           intendedSlotsOf(mc.component),
           plan?.displaced,
-          pagerAxesOf(mc.component),
+          pagerAxesOf(mc.component, withContainer(input.values, input.container)),
         )
       : {};
   const drawing: ComponentDrawing = {

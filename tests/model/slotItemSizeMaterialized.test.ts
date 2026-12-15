@@ -194,3 +194,29 @@ describe('the overflow checks of a pager slot', () => {
     expect(outOf(l).size).toBeGreaterThan(0);
   });
 });
+
+// The pager axis of the drawing check comes from the layout resolved with the instance's values, not from the raw
+// slot `layout`: a `type` or an `itemSize` given by an expression decides it as the layout does.
+describe('the drawing overflow check of a pager slot reads the resolved layout', () => {
+  const always = { $gte: [{ $field: 'padding' }, -1] };
+  const overflow = (l: SizeLibrary): boolean => {
+    const { project } = laid(l);
+    return createDrawingCache()(project, l.catalog, approximateMeasurer, 0).get('B')!
+      .overflow;
+  };
+  const hugLabel = (c: Json): Json => ({ ...c, sizing: { width: 'hug', height: 'hug' } });
+
+  it('a `type` expression that resolves to a row is a pager: no overflow', () => {
+    const l = lib(
+      carousel('fill', 300, { type: { $if: always, then: 'row', else: 'column' } }),
+    );
+    expect(overflow(l)).toBe(false);
+  });
+
+  it('an `itemSize` expression that resolves to an invalid value is no pager: the overflow shows', () => {
+    const plain = lib(carousel(undefined, 100, { itemSize: undefined }), hugLabel);
+    expect(overflow(plain)).toBe(true);
+    const invalid = lib(carousel({ $field: 'absent' }, 100), hugLabel);
+    expect(overflow(invalid)).toBe(true);
+  });
+});

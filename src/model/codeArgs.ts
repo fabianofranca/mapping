@@ -31,6 +31,16 @@ export interface BlueprintParam {
   readonly args?: readonly BlueprintParam[];
 }
 
+/**
+ * Does the value fill a field of a `calls` factory? Not `null`, and not the empty list or map an empty `table` with
+ * `code.rows` gives: the factory's argument only exists when one of its fields is filled in.
+ */
+function fillsCall(value: JsonValue): boolean {
+  if (value === null) return false;
+  if (Array.isArray(value)) return value.length > 0;
+  return typeof value !== 'object' || Object.keys(value).length > 0;
+}
+
 /** Builds the arguments: the simple ones, the positional ones and the factories (one argument per `calls` used). */
 class ArgBuilder {
   readonly out: BlueprintParam[] = [];
@@ -55,7 +65,7 @@ class ArgBuilder {
     if (target?.kind === 'position') {
       this.out.push({ key, name: raw, position: target.position, value: shown });
     } else if (target?.kind === 'path' && this.callSymbol(target.call) !== undefined) {
-      if (shown !== null)
+      if (fillsCall(shown))
         this.addToCall(target.call, { key, name: target.name, value: shown });
     } else {
       this.out.push({ key, name: raw, value: shown });
