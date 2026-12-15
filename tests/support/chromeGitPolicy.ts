@@ -25,37 +25,62 @@ const refused = (): DOMException =>
     'SecurityError',
   );
 
+/** `.git/config`'s handle: reading works, `createWritable` fails like Chrome 158 and is recorded. */
+function refuseWrites<T extends object>(handle: T, calls: string[]): T {
+  return new Proxy(handle, {
+    get(target, prop) {
+      if (prop === 'createWritable') {
+        return () => {
+          calls.push('createWritable:config');
+          return Promise.reject(refused());
+        };
+      }
+      const value = Reflect.get(target, prop, target) as unknown;
+      return typeof value === 'function'
+        ? (value as (...args: unknown[]) => unknown).bind(target)
+        : value;
+    },
+  });
+}
+
 /** A new file with an extension that the policy refuses (existing files and the allowed locks pass). */
 export const isRefusedGitName = (name: string): boolean =>
   name.includes('.') && !ALLOWED_GIT_LOCKS.includes(name);
 
 /**
  * Wraps a repository root so that `getFileHandle(name, { create: true })` directly inside `.git`
- * fails like Chrome 158 does; subfolders of `.git` (`refs/heads/x.lock`) and the working tree are
- * not restricted. `creates` records every create call made directly in `.git`.
+ * fails like Chrome 158 does, and so does `createWritable` on `.git/config` (E1: the app never writes
+ * the config); subfolders of `.git` (`refs/heads/x.lock`) and the working tree are not restricted.
+ * `creates` records every create call made directly in `.git`; `configCalls` records every call
+ * that reaches `config` or `config.lock` for a write: a `getFileHandle` with create, any
+ * `getFileHandle` of `config.lock`, and a `createWritable` on `config`.
  */
 export function chromeGitPolicy(
   dir: DirectoryHandleLike,
   creates: string[] = [],
   inGit = false,
+  configCalls: string[] = [],
 ): DirectoryHandleLike {
   return new Proxy(dir, {
     get(target, prop) {
       if (prop === 'getFileHandle') {
-        return (name: string, options?: { create?: boolean }) => {
+        return async (name: string, options?: { create?: boolean }) => {
+          if (inGit && name === 'config.lock') configCalls.push(`getFileHandle:${name}`);
           if (inGit && options?.create === true) {
             creates.push(name);
+            if (name === 'config') configCalls.push('getFileHandle:config:create');
             if (isRefusedGitName(name) || REFUSED_CREATE_NAMES.includes(name)) {
-              return Promise.reject(refused());
+              throw refused();
             }
           }
-          return target.getFileHandle(name, options);
+          const handle = await target.getFileHandle(name, options);
+          return inGit && name === 'config' ? refuseWrites(handle, configCalls) : handle;
         };
       }
       if (prop === 'getDirectoryHandle') {
         return async (name: string, options?: { create?: boolean }) => {
           const child = await target.getDirectoryHandle(name, options);
-          return chromeGitPolicy(child, creates, !inGit && name === '.git');
+          return chromeGitPolicy(child, creates, !inGit && name === '.git', configCalls);
         };
       }
       const value = Reflect.get(target, prop, target) as unknown;

@@ -305,6 +305,8 @@ export const historyEnUS = {
     'The app cannot refresh the index file stats, so git merge --abort can say files are not up to date until git status has run.',
   'history.mergeNotice.fail.permission': 'Write permission was not granted.',
   'history.mergeNotice.fail.error': 'Could not discard the merge. Try again.',
+  'history.mergeNotice.fail.busy':
+    'Finish the edit in progress, then discard the merge again.',
   'history.mergeNotice.fail.notOwn':
     'This merge was not started by the app. Run git status, then abort it with git merge --abort in the terminal.',
   'history.mergeNotice.fail.incomplete':
@@ -413,8 +415,8 @@ export const historyEnUS = {
     'A file the switch writes is executable (100755) and core.filemode is true: the app cannot write it.',
   'history.switch.refusal.sparse':
     'A sparse checkout is in use, which the app cannot write.',
-  'history.switch.refusal.refspec':
-    "The remote's fetch refspec does not map this branch to its remote-tracking branch.",
+  'history.switch.refusal.configWrite':
+    'The app cannot write .git/config, which a branch from a remote needs for its tracking. Run this in the terminal:',
   'history.switch.refusal.fileFolder':
     'A path is a file on one side and a folder on the other.',
   'history.switch.refusal.moved':
@@ -474,6 +476,8 @@ export const historyEnUS = {
   'history.delete.refusal.title': 'Cannot delete {branch}',
   'history.delete.refusal.copy': 'Delete in the terminal instead:',
   'history.delete.refusal.current': 'This is the branch you are on.',
+  'history.delete.refusal.configWrite':
+    'This branch has settings in .git/config that the app cannot change. Run this in the terminal:',
   'history.delete.refusal.other': 'The app cannot delete here ({reason}).',
   'history.delete.fail.error': 'Could not delete. Nothing was changed.',
   'history.delete.fail.missing': 'The branch no longer exists.',
@@ -785,6 +789,8 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.mergeNotice.fail.permission': 'A permissão de escrita não foi concedida.',
   'history.mergeNotice.fail.error':
     'Não foi possível descartar a mesclagem. Tente de novo.',
+  'history.mergeNotice.fail.busy':
+    'Termine a edição em andamento e descarte a mesclagem de novo.',
   'history.mergeNotice.fail.notOwn':
     'Esta mesclagem não foi iniciada pelo app. Rode git status e depois aborte com git merge --abort no terminal.',
   'history.mergeNotice.fail.incomplete':
@@ -893,8 +899,8 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.switch.refusal.executable':
     'Um arquivo que a troca escreve é executável (100755) e core.filemode é true: o app não o escreve.',
   'history.switch.refusal.sparse': 'Há um sparse checkout, que o app não escreve.',
-  'history.switch.refusal.refspec':
-    'O refspec de fetch do remoto não mapeia este branch para o branch de rastreamento.',
+  'history.switch.refusal.configWrite':
+    'O app não pode escrever o .git/config, de que um branch vindo de um remoto precisa para o rastreamento. Rode no terminal:',
   'history.switch.refusal.fileFolder':
     'Um caminho é arquivo de um lado e pasta do outro.',
   'history.switch.refusal.moved':
@@ -953,6 +959,8 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.delete.refusal.title': 'Não é possível apagar {branch}',
   'history.delete.refusal.copy': 'Apague pelo terminal:',
   'history.delete.refusal.current': 'Esta é a branch em que você está.',
+  'history.delete.refusal.configWrite':
+    'Este branch tem configurações no .git/config que o app não pode alterar. Rode no terminal:',
   'history.delete.refusal.other': 'O app não pode apagar aqui ({reason}).',
   'history.delete.fail.error': 'Não foi possível apagar. Nada foi alterado.',
   'history.delete.fail.missing': 'A branch não existe mais.',

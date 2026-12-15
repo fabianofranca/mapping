@@ -1246,7 +1246,6 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
       outcome = await undoSafely(env, {
         name: notice.branch,
         tip: notice.tip,
-        section: notice.section,
       });
     } catch (error) {
       reportError('history.undoDelete', error);
@@ -1289,7 +1288,18 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
   };
 
   /** "Discard merge": asks for the permission first; reloads after, also after an unfinished one (the merge is still shown). */
+  let discardRunning = false;
   const discard = async (): Promise<DiscardMergeResult> => {
+    // One writer at a time: a switch or another Discard that is suspending the session answers `busy`.
+    if (switchRunning || discardRunning) return { status: 'busy' };
+    discardRunning = true;
+    try {
+      return await discardOnce();
+    } finally {
+      discardRunning = false;
+    }
+  };
+  const discardOnce = async (): Promise<DiscardMergeResult> => {
     let outcome: DiscardMergeOutcome;
     try {
       if (!(await ensureWrite())) {
@@ -1297,12 +1307,20 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
       }
       const env = mergeEnv();
       if (env === null || deps.merge === undefined) return { status: 'error' };
-      outcome = await discardMerge(env, deps.merge);
+      // The switch's hooks: Discard suspends the session, writes `mapping.json` and reopens the project.
+      outcome = await discardMerge(env, {
+        ...deps.merge,
+        ...(deps.switch === undefined ? {} : { switch: deps.switch }),
+      });
     } catch (error) {
       reportError('history.mergeDiscard', error);
       return { status: 'error' };
     }
-    if (outcome.status === 'discarded' || outcome.status === 'incomplete') {
+    // After a reopen this History is disposed (the project has a new one): there is nothing to reload.
+    if (
+      (outcome.status === 'discarded' || outcome.status === 'incomplete') &&
+      !disposed
+    ) {
       await reloadAfterWrite();
     }
     return outcome;
@@ -1400,7 +1418,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     target: SwitchTargetRef,
     choice: SwitchChoice,
   ): Promise<SwitchOutcome> => {
-    if (switchRunning) return { status: 'busy' };
+    if (switchRunning || discardRunning) return { status: 'busy' };
     switchRunning = true;
     committedBySwitch = false;
     try {

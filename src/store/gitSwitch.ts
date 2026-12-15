@@ -28,6 +28,7 @@ import { reflogIdentity } from './gitIdentity';
 // none) and note what changed. The caller has already asked for the write permission (it needs the
 // click's user activation). The session is the single writer of `mapping.json` except here: the switch
 // writes it byte for byte from the target's blob, only while the session is suspended (decision 15).
+// Discard merge shares the suspend guard (`runSuspended`) and the reopen failure (`closeAfterReopenFailure`).
 
 /** Where `HEAD` goes: a local branch, or a remote-tracking one (the local branch is created tracking it). */
 export type SwitchTargetRef =
@@ -218,7 +219,11 @@ async function evaluate(
   const checksum = await readIndexChecksum(git);
   const planned = await planSwitch({
     root: env.root,
-    target: { branch: resolved.branch.name, commit: resolved.branch.hash },
+    target: {
+      branch: resolved.branch.name,
+      commit: resolved.branch.hash,
+      ...(target.kind === 'remote' ? { remote: target.remote } : {}),
+    },
     project: env.projectPath,
     ...(env.inflate === undefined ? {} : { inflate: env.inflate }),
   });
@@ -292,15 +297,38 @@ async function evaluateAfterCommit(
   env: SwitchEnv,
   target: SwitchTargetRef,
   choice: SwitchChoice,
-): Promise<{ readonly stop: SwitchOutcome } | { readonly go: Evaluated }> {
+): Promise<
+  | { readonly stop: SwitchOutcome }
+  | { readonly go: Evaluated; readonly committed: boolean }
+> {
   const first = await evaluate(env, target);
   if ('stop' in first) return first;
-  if (choice.changes !== 'commit' || choice.commit === undefined) return first;
-  if (first.go.plan.uncommitted.length === 0) return first;
+  if (choice.changes !== 'commit' || choice.commit === undefined)
+    return { go: first.go, committed: false };
+  if (first.go.plan.uncommitted.length === 0) return { go: first.go, committed: false };
   const outcome = await env.commit(choice.commit);
   if (outcome.status !== 'committed')
     return { stop: { status: 'commit-failed', outcome } };
-  return evaluate(env, target);
+  const again = await evaluate(env, target);
+  return 'stop' in again ? again : { go: again.go, committed: true };
+}
+
+/**
+ * The plan the write checks, read again under the suspended session after a Commit: `suspend()` settles
+ * the writes the session still had queued, so what lands after the commit is in the plan the write
+ * compares with, never a `ref-moved` / `index-changed` of our own doing. A real external move still refuses.
+ */
+async function replanSuspended(
+  env: SwitchEnv,
+  target: SwitchTargetRef,
+  choice: SwitchChoice,
+): Promise<
+  { readonly stop: SwitchOutcome } | { readonly go: Evaluated; readonly mode: SwitchMode }
+> {
+  const again = await evaluate(env, target);
+  if ('stop' in again) return again;
+  const gated = await gate(again.go, choice);
+  return 'stop' in gated ? gated : { go: again.go, mode: gated.mode };
 }
 
 /**
@@ -347,7 +375,6 @@ async function write(
     target: {
       branch: e.branch.name,
       commit: e.branch.hash,
-      remote: target.kind === 'remote' ? target.remote : null,
     },
     head: e.head,
     indexChecksum: e.checksum,
@@ -410,10 +437,19 @@ export async function runSwitch(
   const gated = await gate(first.go, choice);
   if ('stop' in gated) return gated.stop;
   const before = env.project();
-  const suspended = await env.suspend();
-  if (!suspended.ok) return { status: 'busy' };
-  const failed = await writeOrResume(env, first.go, target, gated.mode, choice);
-  return failed ?? finishSafely(env, first.go, before);
+  let used = first.go;
+  const guarded = await writeSuspended(env, async () => {
+    let mode = gated.mode;
+    if (first.committed) {
+      const settled = await replanSuspended(env, target, choice);
+      if ('stop' in settled) return settled.stop;
+      used = settled.go;
+      mode = settled.mode;
+    }
+    return writeCaught(env, used, target, mode, choice);
+  });
+  if (guarded.busy) return { status: 'busy' };
+  return guarded.value ?? finishSafely(env, used, before);
 }
 
 /** After a write the old session is not coming back: whatever the reopen throws, the project closes. */
@@ -425,16 +461,51 @@ async function finishSafely(
   try {
     return await finish(env, e, before);
   } catch (error) {
-    reportError('history.switchReopen', error);
-    await env
-      .close()
-      .catch((closing: unknown) => reportError('history.switchClose', closing));
+    await closeAfterReopenFailure(env, error);
     return { status: 'closed', reason: 'open-failed' };
   }
 }
 
-/** The write under a suspended session: a refusal or a failure gives the session back, a write never does. */
-async function writeOrResume(
+/** A reopen that threw: the old session is gone, so the project closes (the open's usual error is shown). */
+export async function closeAfterReopenFailure(
+  env: Pick<SwitchEnv, 'close'>,
+  error: unknown,
+): Promise<void> {
+  reportError('history.switchReopen', error);
+  await env
+    .close()
+    .catch((closing: unknown) => reportError('history.switchClose', closing));
+}
+
+/**
+ * A write that goes under a suspended session, for the switch and for Discard merge (decisions 15 and
+ * 19): `suspend()` first (`busy` with a gesture in progress, a save in error or the conflict dialog open,
+ * and then nothing is written), then `run`; a result that `wrote` is not coming back and leaves the
+ * session suspended (the caller reopens the project), any other result and a throw give the session back.
+ */
+export async function runSuspended<T>(
+  env: Pick<SwitchEnv, 'suspend' | 'resume'>,
+  run: () => Promise<T>,
+  wrote: (value: T) => boolean,
+): Promise<{ readonly busy: true } | { readonly busy: false; readonly value: T }> {
+  const suspended = await env.suspend();
+  if (!suspended.ok) return { busy: true };
+  try {
+    const value = await run();
+    if (!wrote(value)) env.resume();
+    return { busy: false, value };
+  } catch (error) {
+    env.resume();
+    throw error;
+  }
+}
+
+/** The switch's write under `runSuspended`: `null` is a write that happened, anything else gave the session back. */
+const writeSuspended = (env: SwitchEnv, run: () => Promise<SwitchOutcome | null>) =>
+  runSuspended(env, run, (refused) => refused === null);
+
+/** The write of the switch, with a failure answered as `error` and the progress line cleared. */
+async function writeCaught(
   env: SwitchEnv,
   e: Evaluated,
   target: SwitchTargetRef,
@@ -442,12 +513,9 @@ async function writeOrResume(
   choice: SwitchChoice,
 ): Promise<SwitchOutcome | null> {
   try {
-    const refused = await write(env, e, target, mode, choice);
-    if (refused !== null) env.resume();
-    return refused;
+    return await write(env, e, target, mode, choice);
   } catch (error) {
     reportError('history.switch', error);
-    env.resume();
     return ERROR;
   } finally {
     env.progress(null);

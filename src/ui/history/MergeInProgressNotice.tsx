@@ -28,6 +28,8 @@ export function discardFailureText(result: DiscardMergeResult): string | null {
       return t('history.mergeNotice.fail.notOwn');
     case 'refused':
       return repoRefusalText(result.refusal);
+    case 'busy':
+      return t('history.mergeNotice.fail.busy');
     case 'incomplete':
       return t('history.mergeNotice.fail.incomplete', {
         step: incompleteStepText(result.step),

@@ -760,19 +760,29 @@ describe('discardMergeWrite', () => {
     await expectCleanRepo(b);
   });
 
-  it('with no conflict, resets the mapping.json entry to HEAD’s and leaves its working file to the session', async () => {
+  it('with no conflict, writes mapping.json from HEAD’s blob byte for byte (decision 18)', async () => {
     const b = await build(CLEAN);
     expect((await prepare(b)).ok).toBe(true);
-    // The session adopted theirs' project, and then Discard: it writes HEAD's again.
+    // The session adopted theirs' project, and its revision counts the write: Discard puts HEAD's back.
     b.root.put(MAPPING, THEIRS_JSON);
     expect((await discard(b)).ok).toBe(true);
-    expect(await b.root.read(MAPPING)).toBe(THEIRS_JSON);
-    b.root.put(MAPPING, BASE_JSON);
-    await b.fixture.fromMemory(b.root);
+    expect(await b.root.read(MAPPING)).toBe(BASE_JSON);
+    await expectCleanRepo(b);
     expect(b.fixture.git('ls-files', '-s', MAPPING).trim().split(/\s+/)[2]).toBe('0');
-    expect(b.fixture.git('status', '--porcelain=v2')).toBe('');
+    expect(b.fixture.git('status', '--porcelain')).toBe('');
+    expect(b.fixture.git('diff', 'HEAD', '--', MAPPING)).toBe('');
     expect(existsSync(join(b.fixture.dir, 'new'))).toBe(false);
-    b.fixture.git('fsck', '--strict', '--no-dangling');
+  });
+
+  it('after a conflict, mapping.json is HEAD’s blob too, and status and diff are empty', async () => {
+    const b = await build(CONFLICT);
+    expect((await prepare(b)).ok).toBe(true);
+    b.root.put(MAPPING, '{"v":9,"edited":"by the session"}\n');
+    expect((await discard(b)).ok).toBe(true);
+    expect(await b.root.read(MAPPING)).toBe(OURS_JSON);
+    await expectCleanRepo(b);
+    expect(b.fixture.git('status', '--porcelain')).toBe('');
+    expect(b.fixture.git('diff', 'HEAD', '--', MAPPING)).toBe('');
   });
 
   it('leaves an unrelated file staged before Prepare, in the index and the working tree', async () => {

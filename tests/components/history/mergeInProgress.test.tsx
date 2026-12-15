@@ -318,6 +318,7 @@ describe('the notice', () => {
   it.each([
     [{ status: 'permission' }, 'Write permission was not granted'],
     [{ status: 'error' }, 'Could not discard the merge'],
+    [{ status: 'busy' }, 'Finish the edit in progress, then discard the merge again.'],
     [{ status: 'incomplete', step: 'project', error: 'x' }, 'saving the merged project'],
   ])('a failed Discard (%j) says why', async (outcome, expected) => {
     const history = fakeHistory();

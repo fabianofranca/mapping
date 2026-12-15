@@ -204,16 +204,11 @@ test('Discard merge brings the project back to HEAD', async ({ page }) => {
   await expect(page.locator('[data-merge-notice]')).toHaveCount(0);
   await onDisk(page, (dir) => {
     gitOn(dir, 'fsck', '--strict');
-    // The index is HEAD's; the working mapping.json differs only in `revision` (the session
-    // bumps it on every write), so it is the one path git lists, as modified in the tree only.
+    // Discard writes `mapping.json` from HEAD's blob byte for byte (the session is suspended and the
+    // project reopens): the status and the diff against HEAD are empty, `revision` included.
     const status = gitOn(dir, 'status', '--porcelain=v2');
-    const entries = status.split('\n').filter((l) => !l.startsWith('#') && l !== '');
-    expect(entries).toHaveLength(1);
-    expect(entries[0]).toMatch(/^1 \.M .* projeto\/mapping\.json$/);
-    const changed = gitOn(dir, 'diff', '-U0')
-      .split('\n')
-      .filter((l) => /^[+-]/.test(l) && !/^(\+\+\+|---)/.test(l));
-    expect(changed.every((l) => /"revision":/.test(l))).toBe(true);
+    expect(status.split('\n').filter((l) => !l.startsWith('#') && l !== '')).toEqual([]);
+    expect(gitOn(dir, 'diff', 'HEAD', '--', 'projeto/mapping.json')).toBe('');
     expect(unmerged(dir)).toBe('');
     expect(() => gitOn(dir, 'rev-parse', '-q', '--verify', 'MERGE_HEAD')).toThrow();
     expect(gitOn(dir, 'log', '--format=%s', '-1')).toBe('Gate\n');
