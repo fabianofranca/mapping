@@ -1129,6 +1129,7 @@ describe('resources and instructions', () => {
       'plan_tokens_import',
       'post_message',
       'propose_changes',
+      'read_doc',
       'render_catalog',
       'render_container',
       'render_marking',

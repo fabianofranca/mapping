@@ -73,6 +73,8 @@ Every check names the **exact path** of the problem, such as `template.layout.ju
 
 ## Where the details are
 
+The resources are whole documents; to read only the part a topic needs, call the `read_doc` tool (`doc` is the file name, such as `AGENT-GUIDE.md`): without `section` it answers the index of the `##` and `###` headings with each slug and its bytes, and with `section` (a slug or a title) that heading with its subsections, in at most 60,000 bytes. The sections below are the titles `read_doc` takes.
+
 | Topic                                        | Resource and section                                                   |
 | -------------------------------------------- | ---------------------------------------------------------------------- |
 | The flow of a task, and what each tool does  | `mapping-docs://AGENT-GUIDE.md` "Typical flow"                         |
@@ -90,3 +92,4 @@ Every check names the **exact path** of the problem, such as `template.layout.ju
 | Code per case                                | `mapping-docs://SPEC-FORMAT.md` "Code variants (`variants`)"           |
 | Conversations anchored to items              | `mapping-docs://COMMENT-FORMAT.md` "Anchors"                           |
 | The design rules                             | `mapping-docs://DESIGN-GUIDE.md`                                       |
+| Any section of a large document, by slug     | `read_doc({ doc, section })`; its index is `read_doc({ doc })`         |
