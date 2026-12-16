@@ -161,7 +161,7 @@ describe('the agent build loop on the flow24 fixture', () => {
     state.go0 = proposed.aliases['$go0'].ref;
   });
 
-  it('4. revise_proposal adds the next part with the package read from the proposal folder, and arranges the containers', async () => {
+  it('4 and 5. revise_proposal adds the next part with the package read from the proposal folder, and arranges the containers', async () => {
     const operations = [
       { ...FLOW[6], container: state.s1 }, // the second screen's tree: package types need the proposal's library
       FLOW[7], // the third screen
