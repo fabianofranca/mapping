@@ -123,10 +123,6 @@ const MISSING_TODAY: string[] = [
   // them on a top-level field only. Covered by tests/model/tags.test.ts.
   'spec:layers[].annotationTypes[].fields[].columns[].type=tagSet',
   'spec:layers[].annotationTypes[].fields[].columns[].set',
-  // `spec:design` and `spec:documents[].topics` (formatVersion 29, stage #3166 screen libraries): no distributed
-  // library or example adopts them in this stage. Covered by tests/fixtures/screen-libraries/ui/, tests/model/specDesign.test.ts and script R78.
-  'spec:design',
-  'spec:documents[].topics',
   // `catalogPage` at the root (formatVersion 33, stage #4351, CP2; decision 11): no distributed library or example adopts
   // it in this stage. Covered by tests/fixtures/catalog-page/ (CP3), tests/model/catalogPage.test.ts and script R102.
   'spec:catalogPage',
