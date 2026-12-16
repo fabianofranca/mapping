@@ -918,6 +918,12 @@
           "id": "scaffold",
           "name": "Scaffold",
           "description": "Structure of a Material 3 screen: top bar, bottom bar, floating button, snackbar and content. Each child marking goes to the Scaffold slot that takes its type and, among those, by the geometry.",
+          "usage": {
+            "when": "The root of a screen: it places the top app bar, bottom bar, floating action button, snackbar and content in their standard Material 3 positions.",
+            "whenNot": "Inside another screen or for a piece of content: use a column, box or surface. A dialog or sheet has its own type.",
+            "aliases": ["screen", "page", "app frame"],
+            "related": ["top-app-bar", "bottom-app-bar", "navigation-bar", "fab"]
+          },
           "component": "components/scaffold.json",
           "doc": "docs/scaffold.md",
           "fields": [
@@ -1231,6 +1237,12 @@
           "id": "surface",
           "name": "Surface",
           "description": "Surface with color, shape and tonal elevation that groups content. Use for panels, simple cards and areas with their own background.",
+          "usage": {
+            "when": "A container with its own color, shape, tonal elevation or border, for content that sits on a background of its own.",
+            "whenNot": "Only to group or align children with no visible container: use a box, row or column. Grouped content about one subject: card.",
+            "aliases": ["container", "panel", "background"],
+            "related": ["card", "box"]
+          },
           "component": "components/surface.json",
           "doc": "docs/surface.md",
           "fields": [
@@ -1624,6 +1636,12 @@
           "id": "box",
           "name": "Box",
           "description": "Stacks the children on top of one another and positions them by alignment. Use for overlays, icons over images and background areas.",
+          "usage": {
+            "when": "Stack children on top of one another, or place a single child inside a space (a badge over an icon, text over an image).",
+            "whenNot": "Children in a line: use a row or column. A visible container: surface or card.",
+            "aliases": ["stack", "frame layout", "overlay"],
+            "related": ["row", "column", "surface"]
+          },
           "component": "components/box.json",
           "doc": "docs/box.md",
           "fields": [
@@ -1855,6 +1873,12 @@
           "id": "row",
           "name": "Row",
           "description": "Places the children in a row, from left to right. Use for action bars, icon and text pairs and any row of components.",
+          "usage": {
+            "when": "Place a short, fixed set of children side by side, horizontally.",
+            "whenNot": "A long or scrolling list: lazy-row. Children that wrap onto more lines when they do not fit: flow-row.",
+            "aliases": ["horizontal layout", "hstack", "horizontal linear layout"],
+            "related": ["lazy-row", "flow-row", "column"]
+          },
           "component": "components/row.json",
           "doc": "docs/row.md",
           "fields": [
@@ -2093,6 +2117,12 @@
           "id": "column",
           "name": "Column",
           "description": "Places the children in a column, from top to bottom. Use for content blocks, forms and any vertical stack.",
+          "usage": {
+            "when": "Place a short, fixed set of children one below the other, vertically.",
+            "whenNot": "A long or scrolling list: lazy-column. Children that must wrap onto more lines: flow-row.",
+            "aliases": ["vertical layout", "vstack", "vertical linear layout"],
+            "related": ["lazy-column", "row", "box"]
+          },
           "component": "components/column.json",
           "doc": "docs/column.md",
           "fields": [
@@ -2334,6 +2364,12 @@
           "id": "lazy-column",
           "name": "LazyColumn",
           "description": "Scrollable vertical list that only composes what is visible. Use for long lists of List items, cards or rows.",
+          "usage": {
+            "when": "A long or unbounded vertical list: only the items on screen are composed.",
+            "whenNot": "A few items that always fit: use a column. Items laid out in a grid: lazy-vertical-grid.",
+            "aliases": ["list", "recycler view", "scrolling list", "vertical list"],
+            "related": ["column", "lazy-row", "lazy-vertical-grid", "list-item"]
+          },
           "component": "components/lazy-column.json",
           "doc": "docs/lazy-column.md",
           "fields": [
@@ -2510,6 +2546,16 @@
           "id": "lazy-row",
           "name": "LazyRow",
           "description": "Scrollable horizontal list that only composes what is visible. Use for simple carousels of cards, chips and thumbnails.",
+          "usage": {
+            "when": "A long or unbounded horizontal list that scrolls sideways: only the items on screen are composed.",
+            "whenNot": "A few items that always fit: use a row. Large items that snap into view: carousel.",
+            "aliases": [
+              "horizontal list",
+              "horizontal scroll",
+              "horizontal recycler view"
+            ],
+            "related": ["row", "lazy-column", "carousel"]
+          },
           "component": "components/lazy-row.json",
           "doc": "docs/lazy-row.md",
           "fields": [
@@ -2680,6 +2726,12 @@
           "id": "lazy-vertical-grid",
           "name": "LazyVerticalGrid",
           "description": "Scrollable vertical grid that only composes what is visible. Use for galleries and catalogs in columns.",
+          "usage": {
+            "when": "A long scrolling grid of items of the same kind, such as a gallery of pictures.",
+            "whenNot": "A single column of rows: lazy-column. A few items that wrap: flow-row.",
+            "aliases": ["grid", "gallery", "grid view"],
+            "related": ["lazy-column", "flow-row"]
+          },
           "component": "components/lazy-vertical-grid.json",
           "doc": "docs/lazy-vertical-grid.md",
           "fields": [
@@ -2867,6 +2919,12 @@
           "id": "flow-row",
           "name": "FlowRow",
           "description": "Row that wraps to the next line when the children do not fit. Use for groups of chips and tags.",
+          "usage": {
+            "when": "Items that wrap onto the next line when the row is full, such as a group of chips or tags.",
+            "whenNot": "One line that scrolls: lazy-row. A line that never wraps: row.",
+            "aliases": ["wrap", "flex wrap", "chip group"],
+            "related": ["row", "lazy-row", "chip"]
+          },
           "component": "components/flow-row.json",
           "doc": "docs/flow-row.md",
           "fields": [
@@ -3058,6 +3116,12 @@
           "id": "spacer",
           "name": "Spacer",
           "description": "Empty space between two components. Use it to push neighbors apart by a fixed amount or, with weight, to push them to the ends.",
+          "usage": {
+            "when": "Empty space of a fixed size between two items, when the arrangement of the row or column does not give it.",
+            "whenNot": "The same space between all children: use the arrangement of the row or column. A visible line between items: divider.",
+            "aliases": ["gap", "space", "margin"],
+            "related": ["divider", "row", "column"]
+          },
           "component": "components/spacer.json",
           "doc": "docs/spacer.md",
           "fields": [
@@ -3131,6 +3195,12 @@
           "id": "horizontal-pager",
           "name": "HorizontalPager",
           "description": "Pages that alternate with a horizontal swipe. Use for onboarding, one-image-at-a-time galleries and swipeable tabs.",
+          "usage": {
+            "when": "Full-width pages the person swipes between, such as onboarding steps or the content of tabs.",
+            "whenNot": "Several items visible at once: carousel or lazy-row. Destinations of the app: navigation-bar.",
+            "aliases": ["pager", "view pager", "swipe pages", "page view"],
+            "related": ["carousel", "tabs", "lazy-row"]
+          },
           "component": "components/horizontal-pager.json",
           "doc": "docs/horizontal-pager.md",
           "fields": [
@@ -3315,6 +3385,12 @@
           "id": "text",
           "name": "Text",
           "description": "Text in the theme's typography. Use for titles, paragraphs, labels and any loose text.",
+          "usage": {
+            "when": "Any text the person reads: titles, labels, body and supporting text, with a Material 3 type style.",
+            "whenNot": "Text the person types: text-field. The label of an action: put it inside a button.",
+            "aliases": ["label", "title", "body", "paragraph"],
+            "related": ["text-field", "icon"]
+          },
           "labelField": "text",
           "component": "components/text.json",
           "doc": "docs/text.md",
@@ -3642,6 +3718,12 @@
           "id": "icon",
           "name": "Icon",
           "description": "24 dp icon from the Material family. Use alone or inside buttons, fields and list items.",
+          "usage": {
+            "when": "A symbol that adds meaning next to a label or inside another component.",
+            "whenNot": "A symbol the person taps: icon-button. A photo or illustration: image.",
+            "aliases": ["glyph", "symbol", "vector"],
+            "related": ["icon-button", "image"]
+          },
           "labelField": "imageVector",
           "component": "components/icon.json",
           "doc": "docs/icon.md",
@@ -3973,6 +4055,12 @@
           "id": "image",
           "name": "Image",
           "description": "Image with scale and description. Use for photos, covers and illustrations, from a local resource or a URL.",
+          "usage": {
+            "when": "A photo, illustration or other picture that is part of the content.",
+            "whenNot": "A small symbol that supports a label: icon. A colored area or shape with no picture: surface.",
+            "aliases": ["picture", "photo", "illustration", "bitmap"],
+            "related": ["icon", "card"]
+          },
           "labelField": "url",
           "component": "components/image.json",
           "doc": "docs/image.md",
@@ -4146,6 +4234,12 @@
           "id": "top-app-bar",
           "name": "Top app bar",
           "description": "Top bar of the screen with title, navigation icon and actions. Small is the default; Center centers the title; Medium and Large have a large title that collapses on scroll.",
+          "usage": {
+            "when": "The top of a screen: its title, a navigation icon and a few actions. Pick center-aligned, medium or large by the length of the title and whether it collapses on scroll.",
+            "whenNot": "Switching between top-level destinations: navigation-bar or navigation-rail. Actions at the bottom of the screen: bottom-app-bar. A search field: search-bar.",
+            "aliases": ["app bar", "toolbar", "action bar", "header"],
+            "related": ["bottom-app-bar", "search-bar", "scaffold"]
+          },
           "labelField": "title",
           "component": "components/top-app-bar.json",
           "doc": "docs/top-app-bar.md",
@@ -5410,6 +5504,18 @@
           "id": "button",
           "name": "Button",
           "description": "Action button. Filled is high emphasis, tonal and elevated medium, outlined and text low.",
+          "usage": {
+            "when": "An action the person takes on the screen. Filled is the most prominent, tonal, elevated and outlined are medium, and text is for the least important actions.",
+            "whenNot": "The main action of the whole screen: fab. An action shown by an icon alone: icon-button. A setting that turns on or off: switch. Going to another top-level destination: navigation-bar.",
+            "aliases": ["action", "call to action", "CTA", "push button"],
+            "emphasis": {
+              "field": "style",
+              "high": ["filled"],
+              "medium": ["tonal", "elevated", "outlined"],
+              "low": ["text"]
+            },
+            "related": ["fab", "icon-button", "chip", "segmented-button"]
+          },
           "labelField": "label",
           "component": "components/button.json",
           "doc": "docs/button.md",
@@ -6298,6 +6404,13 @@
           "id": "fab",
           "name": "FAB",
           "description": "Floating action button for the screen's main action. Small, regular or large.",
+          "usage": {
+            "when": "The most important action of a screen, floating above the content, such as creating a new item.",
+            "whenNot": "A screen with no single main action, or with several of equal weight: use buttons. An action that needs a label: extended-fab.",
+            "aliases": ["floating action button", "FAB", "primary action"],
+            "emphasis": "high",
+            "related": ["extended-fab", "button", "icon-button"]
+          },
           "labelField": "contentDescription",
           "component": "components/fab.json",
           "doc": "docs/fab.md",
@@ -6820,6 +6933,13 @@
           "id": "extended-fab",
           "name": "Extended FAB",
           "description": "Floating action button with icon and text. Use when the action needs a label.",
+          "usage": {
+            "when": "The main action of a screen when a text label makes it clearer than an icon alone, or when there is room for it.",
+            "whenNot": "Little space or an action that the icon explains: fab. A less important action: button.",
+            "aliases": ["extended floating action button", "labeled FAB"],
+            "emphasis": "high",
+            "related": ["fab", "button"]
+          },
           "labelField": "text",
           "component": "components/extended-fab.json",
           "doc": "docs/extended-fab.md",
@@ -7326,6 +7446,12 @@
           "id": "text-field",
           "name": "Text field",
           "description": "Text field. Filled has a filled background; outlined has an outline.",
+          "usage": {
+            "when": "Text the person types, such as a name, a message or a search term. Filled or outlined.",
+            "whenNot": "A choice among a few options: radio-button, chip or dropdown-menu. A password: secure-text-field. Search with suggestions: search-bar.",
+            "aliases": ["input", "edit text", "text input", "entry"],
+            "related": ["secure-text-field", "search-bar", "dropdown-menu"]
+          },
           "labelField": "label",
           "component": "components/text-field.json",
           "doc": "docs/text-field.md",
@@ -8038,6 +8164,12 @@
           "id": "switch",
           "name": "Switch",
           "description": "Switch toggles on and off. Use for settings with immediate effect.",
+          "usage": {
+            "when": "Turn one setting on or off, with the effect applied at once.",
+            "whenNot": "Choosing several items, or a choice that needs a confirm step: checkbox. One of several exclusive options: radio-button.",
+            "aliases": ["toggle", "toggle switch", "on/off"],
+            "related": ["checkbox", "radio-button", "icon-toggle-button"]
+          },
           "labelField": "label",
           "component": "components/switch.json",
           "doc": "docs/switch.md",
@@ -9521,6 +9653,12 @@
           "id": "checkbox",
           "name": "Checkbox",
           "description": "Checkbox. Checked, unchecked or indeterminate (part of a group checked).",
+          "usage": {
+            "when": "Select one or more items from a list, or confirm a single option such as accepting terms.",
+            "whenNot": "A setting that applies at once: switch. Exactly one of several options: radio-button.",
+            "aliases": ["check box", "tick box", "multi-select"],
+            "related": ["switch", "radio-button", "chip"]
+          },
           "labelField": "label",
           "component": "components/checkbox.json",
           "doc": "docs/checkbox.md",
@@ -10165,6 +10303,12 @@
           "id": "chip",
           "name": "Chip",
           "description": "Compact chip. Assist suggests an action, filter filters content, input represents a typed value and suggestion proposes a reply. Each style has the elevated version.",
+          "usage": {
+            "when": "A compact element for a filter, an input token, a suggestion or an assist, next to the content it acts on.",
+            "whenNot": "The main action of a screen: button. Choosing one of two to five options of equal weight: segmented-button.",
+            "aliases": ["tag", "filter chip", "token", "pill"],
+            "related": ["segmented-button", "button", "flow-row"]
+          },
           "labelField": "label",
           "component": "components/chip.json",
           "doc": "docs/chip.md",
@@ -12677,6 +12821,12 @@
           "id": "card",
           "name": "Card",
           "description": "Card that groups related content. Filled and elevated stand out by background and shadow; outlined, by outline.",
+          "usage": {
+            "when": "Group content and actions about a single subject, such as a picture with a caption. Elevated, filled or outlined.",
+            "whenNot": "Only to group with no container: use a surface or column. A row of a uniform list: list-item.",
+            "aliases": ["tile", "panel", "content card"],
+            "related": ["list-item", "surface"]
+          },
           "labelField": "title",
           "component": "components/card.json",
           "doc": "docs/card.md",
@@ -13384,6 +13534,12 @@
           "id": "list-item",
           "name": "List item",
           "description": "List item of one to three lines, with content on the left and on the right. Use inside lists.",
+          "usage": {
+            "when": "One row of a list, with a headline, supporting text and leading or trailing elements.",
+            "whenNot": "A self-contained piece of content with its own actions: card. A single action: button.",
+            "aliases": ["row", "list row", "list tile", "cell"],
+            "related": ["lazy-column", "card"]
+          },
           "labelField": "headlineContent",
           "component": "components/list-item.json",
           "doc": "docs/list-item.md",
@@ -14674,6 +14830,12 @@
           "id": "navigation-bar",
           "name": "Navigation bar",
           "description": "Bottom navigation bar with three to five destinations. Each row of Items is a destination.",
+          "usage": {
+            "when": "Switching between three to five top-level destinations of the app on a compact window, such as a phone.",
+            "whenNot": "More destinations, or a wide window: navigation-rail or navigation-drawer. Actions of the current screen: bottom-app-bar. Content views inside a screen: tabs.",
+            "aliases": ["bottom navigation", "bottom nav", "tab bar"],
+            "related": ["navigation-rail", "navigation-drawer", "tabs", "bottom-app-bar"]
+          },
           "component": "components/navigation-bar.json",
           "doc": "docs/navigation-bar.md",
           "fields": [
@@ -15236,6 +15398,12 @@
           "id": "bottom-sheet",
           "name": "Bottom sheet",
           "description": "Sheet that rises from the bottom of the screen. Modal covers the screen with a scrim and is dismissable; standard sits next to the content.",
+          "usage": {
+            "when": "Secondary content or actions anchored to the bottom of the screen: standard, next to the content, or modal, which blocks the screen behind it.",
+            "whenNot": "A decision the person must answer: alert-dialog. A short message: snackbar. A short list of choices: dropdown-menu.",
+            "aliases": ["sheet", "modal sheet", "bottom drawer"],
+            "related": ["alert-dialog", "snackbar", "dropdown-menu"]
+          },
           "labelField": "title",
           "component": "components/bottom-sheet.json",
           "doc": "docs/bottom-sheet.md",
@@ -16056,6 +16224,12 @@
           "id": "icon-button",
           "name": "Icon button",
           "description": "Button with only an icon for an action (edit, add, more options). Standard, filled, tonal or outlined.",
+          "usage": {
+            "when": "A compact action whose icon is clear without a label, such as an action of a top app bar.",
+            "whenNot": "An action the icon does not explain: button. An icon that holds a state: icon-toggle-button. The main action of the screen: fab.",
+            "aliases": ["toolbar button", "action icon", "image button"],
+            "related": ["button", "icon-toggle-button", "fab"]
+          },
           "labelField": "icon",
           "component": "components/icon-button.json",
           "doc": "docs/icon-button.md",
