@@ -20,7 +20,7 @@ const SAMPLE = [
   '## Not a heading',
   '```',
   '### Child A',
-  'a body é',
+  'a body →',
   '### Child B',
   'b body',
   '## Second `code`',
@@ -56,7 +56,7 @@ describe('parseSections', () => {
           '## Not a heading',
           '```',
           '### Child A',
-          'a body é',
+          'a body →',
           '### Child B',
           'b body',
           '',
@@ -102,7 +102,7 @@ describe('readDoc', () => {
     };
     expect(noTicks.text).toBe(byTitle.text);
     const child = readDoc(docs, { doc: 'model', section: 'Child A' }) as { text: string };
-    expect(child.text).toBe('### Child A\na body é\n');
+    expect(child.text).toBe('### Child A\na body →\n');
   });
 
   it('a section above 60,000 bytes answers the index of its subsections and a hint', () => {
