@@ -211,6 +211,7 @@ A field can also name a token of the project: a type whose component reads `$tok
    - `ready`: whether the review is finished.
 7. **Fix it in the same proposal with `revise_proposal` while nothing has been applied; afterwards, `propose_changes` with `supersedes`.** `get_proposal_review` says whether it is possible (`revisable`) and points the way in the `hint`.
    - **`revise_proposal(ref, { drop?, operations?, operationsFile?, dryRun? })`**: `drop` removes changes by id (`c3`, as `get_proposal` shows; it follows dependencies); `operations` (the `propose_changes` vocabulary; or `operationsFile`, from the scratch folder, for a large fix) replaces or adds on top of the proposal's **whole proposed state**, so an item that it creates is edited by its final id (`mapping://…`); the `$name` aliases are valid. Use `dryRun: true` to see the result without writing. The response brings `revised`, `revision`, `counts` and the lists `changed`, `added`, `dropped` and `created`.
+   - **A proposal that brings a library is revised like any other.** When the proposal applies or updates a library package (`apply_specialization`, `update_specialization`), `revise_proposal` reads that package from the proposal folder, as `render_container` over the proposal does: you can add a `create_tree` of one of its component types, `update_tree` on a root the proposal created or `create_marking` `inside` an instance it created, before the person applies the first proposal of a new prototype. The revision measures text with the package's fonts and resolves its images, so the rectangles it stores are the ones the preview draws. A revision that carries a new or replaced package of its own still goes in a new proposal.
    - The replaced change loses its decision (goes back to undecided) and gets the "Revised" mark; the notes stay. A change that the user **has already accepted** (and that has not been applied yet) is frozen: replacing or removing it gives `change-frozen`, and then ask them to clear the decision or send a new proposal with `supersedes`. The replaced and new ones await the user (`awaitingUser` in `get_proposal_review`), without counting as rejected.
    - When **revising** a proposal that changes a value, send only the value change: the layout gives the new rectangles in the revision, and no `fit_marking` or `arrange_marking` is needed (see "The size of a materialized marking").
    - With something already applied (`proposal-applied`), or with a new or replaced library package (`revise-unsupported`), send `propose_changes` with `supersedes` pointing to the previous proposal, **with only the fixes**: read the current project (what was accepted has already been applied), redo what was rejected taking the notes into account, and nothing of what was accepted. The **already applied** previous one (the normal case, with the review complete) stays `applied`: it is history and does not change status; the response brings `superseded: { status: "applied", note }` and the app shows on it "Applied · superseded by <title of the new one>", with **Open the new one** (the link is the new one's `supersedes`). Only a previous one still **open** becomes `superseded` (keeping decisions and notes). Repeat until the user accepts everything.
@@ -809,8 +810,7 @@ To build a screen from a written request or a reference image, use the library t
 - **Seeing where two drawings differ:** `render_container` with `compare` draws two sides and returns the regions whose pixels differ (`compare.ref` takes another container of the same project); it is an exact pixel difference at the call's `zoom`, not a verdict on the structure.
 - **Tips:** build a component screen with `inside`, not with rectangles traced over the pixels; when the reference comes from another design system, the role and the structure of each part usually say more than the color or the exact look; the rationale is a good place to say what had no equivalent and what was left out.
 
-**When the library lacks something**, the server infers the value and `get_design_guidance` tells you its `source`; say what was assumed, from where, and what the library could declare (`get_design_guidance({ path, draft: true })` drafts that `design` section for the library's author). The order is: what the library declares, its tokens, the components themselves (their `gap`, `padding` and sizes, read in `get_component` with `include: ["component"]`), then the neutral default: spacing in multiples of 4 (8 between related items, 16 as the screen margin, 24 between sections), a 360 × 800 container for a phone request and 1280 × 800 otherwise with a `#FFFFFF` background, and the three text levels by the sizes the library's text type offers. For a job with no component, assemble it from what the library has; when that is not possible, use a plain marking with a free annotation that says what it stands for, and a conversation (`open_thread`) on it.
-
+**When the library lacks something**, the server infers the value and `get_design_guidance` tells you its `source`; say what was assumed, from where, and what the library could declare (`get_design_guidance({ path, draft: true })` drafts that `design` section for the library's author). The order is: what the library declares, its tokens, the components themselves (their `gap`, `padding` and sizes, read in `get_component` with `include: ["component"]`), then the neutral default: spacing in multiples of 4 (8 between related items, 16 as the screen margin, 24 between sections), a 360 × 800 container for a phone request and 1280 × 800 otherwise with a `#FFFFFF` background, and the three text levels by the sizes the library's text type offers. For a job with no component, assemble it from what the library has; when that is not possible, write a small library of the project's own pieces ("The project's own pieces", below); and when that is not worth it, use a plain marking with a free annotation that says what it stands for, and a conversation (`open_thread`) on it.
 **Findings inform, they never block.** A finding (a design rule, an `audit_container` finding, an audit warning) never stops a proposal: fix what can be fixed, put what is kept in the rationale with the reason, and `open_thread` on the item when the request conflicts with a rule and the developer must decide (two primary actions, for example). A `must` rule you go against asks for the same: a reason in the rationale, or a conversation, and then you carry on. For a design question that comes up while building (how much space between cards, which text size for a caption), call `get_design_guidance` with a `query` or a `topic` instead of guessing. Never refuse to build, and never drop a finding in silence.
 
 **Example: the Team screen in `ui/…`**, its main state and its empty state (an excerpt of a batch that also builds the loading and error states, each linked with `variantOf`):
@@ -893,6 +893,254 @@ To build a screen from a written request or a reference image, use the library t
     }
   }
 ]
+```
+
+### The project's own pieces
+
+**A small library for the project's own pieces.** A piece the applied library lacks (a banner with a trend line, a bar chart) can be a component of a small library of its own, written with the `spec-author` skill: one type and one component file per piece, in a folder inside the roots. Validate it with `validate_library` (level 3) and bring it **in the same batch** that uses it: `apply_specialization` with `file` = the folder first, then `create_tree` with the pieces next to the components of the library the project already applies; the proposal carries both. The trend line is a `polyline` over a `table` field and the bars are a `repeat` over a `table` field, so the numbers stay in the annotation and the drawing follows them. A piece follows the applied library's colors and drawing mode with `$tokenNamed` and a literal name (`{ "$tokenNamed": "primary", "default": "#1E88E5" }`): the name is read among the tokens of the piece's own library first, then the other applied libraries in `specializations[]` order, in the drawing mode of its container, so it draws the project's `primary` in light and in dark and falls back to `default` only where no library declares it. Its limits: it works only where a color or a font family is expected (a size, a radius or a gap cannot take a token from another library), it takes no `alpha` or `over`, and outside a project (the Catalog, the library preview, `validate_library`) the `default` is what draws. A library that re-themes another, a component shared by the whole project or a tree reused between screens are not possible yet (#5322); `docs/COMPONENT-FORMAT.md`, "A token named by a field value", has the rules. The example, two pieces (the files of the folder, by path):
+
+```json
+{
+  "mine.spec.json": {
+    "format": "mapping-spec",
+    "formatVersion": 15,
+    "id": "mine",
+    "name": "Mine",
+    "version": 1,
+    "layers": [
+      {
+        "id": "pieces",
+        "name": "Pieces",
+        "color": "#6750A4",
+        "annotationTypes": [
+          {
+            "id": "hero",
+            "name": "Hero",
+            "description": "A banner with a title and a trend line over a gradient.",
+            "component": "components/hero.json",
+            "fields": [
+              {
+                "key": "title",
+                "label": "Title",
+                "type": "string"
+              },
+              {
+                "key": "trend",
+                "label": "Trend",
+                "type": "table",
+                "columns": [
+                  {
+                    "key": "day",
+                    "label": "Day",
+                    "type": "number"
+                  },
+                  {
+                    "key": "value",
+                    "label": "Value",
+                    "type": "number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "bars",
+            "name": "Bars",
+            "description": "A bar chart: one bar per row, as tall as its value.",
+            "component": "components/bars.json",
+            "fields": [
+              {
+                "key": "bars",
+                "label": "Bars",
+                "type": "table",
+                "columns": [
+                  {
+                    "key": "label",
+                    "label": "Label",
+                    "type": "string"
+                  },
+                  {
+                    "key": "value",
+                    "label": "Value",
+                    "type": "number"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "components/hero.json": {
+    "format": "mapping-component",
+    "formatVersion": 4,
+    "id": "hero",
+    "name": "Hero",
+    "size": {
+      "width": 360,
+      "height": 160
+    },
+    "preview": {
+      "title": "Revenue",
+      "trend": [
+        {
+          "day": 0,
+          "value": 3
+        },
+        {
+          "day": 1,
+          "value": 5
+        },
+        {
+          "day": 2,
+          "value": 4
+        },
+        {
+          "day": 3,
+          "value": 8
+        }
+      ]
+    },
+    "template": {
+      "type": "frame",
+      "layout": {
+        "type": "none"
+      },
+      "cornerRadius": 16,
+      "fill": {
+        "type": "linear",
+        "angle": 90,
+        "stops": [
+          {
+            "offset": 0,
+            "color": {
+              "$tokenNamed": "primary",
+              "default": "#1E88E5"
+            }
+          },
+          {
+            "offset": 1,
+            "color": {
+              "$tokenNamed": "tertiary",
+              "default": "#0D47A1"
+            }
+          }
+        ]
+      },
+      "children": [
+        {
+          "type": "text",
+          "text": {
+            "$field": "title"
+          },
+          "anchors": {
+            "left": 16,
+            "top": 16
+          },
+          "width": "hug",
+          "color": {
+            "$tokenNamed": "on-primary",
+            "default": "#FFFFFF"
+          },
+          "font": {
+            "size": 20,
+            "weight": 600
+          }
+        },
+        {
+          "type": "polyline",
+          "field": "trend",
+          "x": {
+            "$field": "day"
+          },
+          "y": {
+            "$field": "value"
+          },
+          "yMin": 0,
+          "curve": "smooth",
+          "anchors": {
+            "left": 16,
+            "right": 16,
+            "bottom": 16
+          },
+          "height": 72,
+          "stroke": {
+            "color": {
+              "$tokenNamed": "on-primary",
+              "default": "#FFFFFF"
+            },
+            "width": 2,
+            "join": "round"
+          }
+        }
+      ]
+    }
+  },
+  "components/bars.json": {
+    "format": "mapping-component",
+    "formatVersion": 4,
+    "id": "bars",
+    "name": "Bars",
+    "size": {
+      "width": 360,
+      "height": 140
+    },
+    "preview": {
+      "bars": [
+        {
+          "label": "Mon",
+          "value": 40
+        },
+        {
+          "label": "Tue",
+          "value": 70
+        },
+        {
+          "label": "Wed",
+          "value": 55
+        },
+        {
+          "label": "Thu",
+          "value": 90
+        }
+      ]
+    },
+    "template": {
+      "type": "frame",
+      "layout": {
+        "type": "none"
+      },
+      "children": [
+        {
+          "type": "repeat",
+          "field": "bars",
+          "layout": {
+            "type": "row",
+            "gap": 12,
+            "align": "end"
+          },
+          "anchors": {
+            "left": 16,
+            "bottom": 16
+          },
+          "template": {
+            "type": "frame",
+            "width": 32,
+            "height": {
+              "$field": "value"
+            },
+            "cornerRadius": 4,
+            "fill": {
+              "$tokenNamed": "primary",
+              "default": "#1E88E5"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
 ```
 
 ### Sources of structure for a screen
@@ -1847,6 +2095,7 @@ Concurrent writing of a conversation uses the usual `revision-conflict` (call ag
 
 ## Best practices
 
+- When the library lacks a piece (a chart, a banner), prefer a small library of the project's own pieces, applied in the same batch, to a plain marking with a free annotation: its data stays in the annotation and the drawing follows the applied library's colors with `$tokenNamed` (see "Changing a project: proposals for review"). The design guide's last chapter, "Beyond correctness", is reading on identity, emphasis, data visualization and journeys: read it before you plan a screen, and never take it for a rule.
 - Prefer `list_markings` with filters over opening marking by marking; use `incomplete: true` to find what is left to fill in.
 - Build a screen with one `create_tree`, not a list of `create_marking`: it is checked as a whole, reports every problem with its `node`, and needs no rectangle. Read a screen back with `get_tree` to change it or to make a state of it.
 - Change a screen that exists with `get_tree` (`nodeRefs: true`) and one `update_tree` per root, not one operation per difference: edit the tree you read and send it back, and the instances that stay keep their ids.
