@@ -164,6 +164,7 @@ export function lastProposal(calls) {
       project: call.args.project ?? null,
       containers: containersOf(data),
       containerCount: containerCount(data),
+      unlistedContainers: Math.max(0, containerCount(data) - containersOf(data).length),
       issues: planIssues(planned),
       warnings: planWarnings(planned),
       revisions: revisions.length,

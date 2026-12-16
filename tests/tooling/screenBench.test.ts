@@ -194,6 +194,7 @@ describe('metrics.mjs over the recorded logs', () => {
     ]);
     // one container the batch never aliased: the count comes from `changes`
     expect(proposal.containerCount).toBe(2);
+    expect(proposal.unlistedContainers).toBe(1);
     const full = m.lastProposal([
       {
         ...call,
@@ -213,6 +214,7 @@ describe('metrics.mjs over the recorded logs', () => {
     ])!;
     expect(full.containers).toHaveLength(1);
     expect(full.containerCount).toBe(1);
+    expect(full.unlistedContainers).toBe(0);
   });
 
   it('process metrics: planned and drew before proposing, rounds, reads and errors', async () => {

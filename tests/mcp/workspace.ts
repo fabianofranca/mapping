@@ -283,7 +283,6 @@ export interface ConnectOptions {
 
 const FS_HOOKS = resolve('tests/mcp/fsHooks.mjs');
 
-/** Starts `dist-mcp/mapping-mcp.js` over stdio, as an MCP client does. */
 /** The batch tools whose default answer is compact (stage #4002, B2): the client tests read `created`, so they ask for `full`. */
 const BATCH_TOOLS = new Set(['plan_changes', 'propose_changes', 'revise_proposal']);
 
@@ -297,6 +296,7 @@ export function withFullDetail(
     : args;
 }
 
+/** Starts `dist-mcp/mapping-mcp.js` over stdio, as an MCP client does. */
 export async function connect(
   roots: readonly string[],
   options: ConnectOptions = {},

@@ -1,5 +1,4 @@
 import { cpSync, readFileSync, readdirSync } from 'node:fs';
-import { withFullDetail } from './workspace';
 import { join } from 'node:path';
 import { expect } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -9,7 +8,7 @@ import { decodeImage } from '../../mcp/image/codecs';
 import type { Raster } from '../../mcp/image/raster';
 import { makeR25Root, removeR25Root } from '../support/r25Libraries';
 import { acceptAllAndApply, hashOf, propose } from './proposalSupport';
-import type { Call, Connection } from './workspace';
+import { withFullDetail, type Call, type Connection } from './workspace';
 
 // Shared by the tests/mcp/r25Script*.test.ts files (split by R25 range, stage #4717): the types, the in-process
 // server on the R25 root and the helpers the files use. Each file starts and stops its own server.
