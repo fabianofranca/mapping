@@ -41,7 +41,7 @@
         "values": {
           "title": "Profile",
           "style": "small",
-          "navigationIcon": "ArrowBack"
+          "navigationIcon": "arrow_back"
         }
       }
     },
@@ -61,7 +61,7 @@
         "values": {
           "headlineContent": "Marina",
           "supportingContent": "marina@example.com",
-          "trailingIcon": "KeyboardArrowRight"
+          "trailingIcon": "keyboard_arrow_right"
         }
       }
     },
@@ -81,8 +81,8 @@
         "values": {
           "headlineContent": "Addresses",
           "supportingContent": "2 saved",
-          "leadingIcon": "Home",
-          "trailingIcon": "KeyboardArrowRight"
+          "leadingIcon": "home",
+          "trailingIcon": "keyboard_arrow_right"
         }
       }
     },
