@@ -158,7 +158,7 @@ function textFieldSuite(id: 'text-field' | 'secure-text-field', base: Values) {
         filled,
         { ...filled, ...err },
         outlined,
-        { ...outlined, ...err, trailingIcon: 'Lock' },
+        { ...outlined, ...err, trailingIcon: 'lock' },
         { ...outlined, ...(id === 'text-field' ? { value: '' } : { hasText: 'false' }) },
       ],
     });
@@ -196,7 +196,7 @@ function textFieldSuite(id: 'text-field' | 'secure-text-field', base: Values) {
           color: hex('on-surface', mode),
         });
         expect(paintedWith(id, v, mode, 'label', 'on-surface-variant')).toBe(true);
-        const e = { ...filled, ...err, trailingIcon: 'Lock', interaction: 'hovered' };
+        const e = { ...filled, ...err, trailingIcon: 'lock', interaction: 'hovered' };
         expect(strokeOf(id, e, mode, 'indicator').color).toBe(
           hex('on-error-container', mode),
         );
@@ -249,7 +249,7 @@ function textFieldSuite(id: 'text-field' | 'secure-text-field', base: Values) {
 
     it('the trailing icon in error goes to on-error-container only with the mouse; the leading one does not change', () => {
       for (const mode of MODES) {
-        const v = { ...filled, ...err, leadingIcon: 'Home', trailingIcon: 'Lock' };
+        const v = { ...filled, ...err, leadingIcon: 'home', trailingIcon: 'lock' };
         const at = (interaction: string, icon: string, token: string) =>
           paintedWith(id, { ...v, interaction }, mode, icon, token);
         expect(at('none', 'lock', 'error')).toBe(true);
@@ -312,7 +312,7 @@ describe('list-item (ListTokens.kt)', () => {
         ...lines,
         overlineContent: 'Today',
         trailingContent: '12:30',
-        leadingIcon: 'Person',
+        leadingIcon: 'person',
       },
     ],
   });
@@ -347,9 +347,9 @@ describe('dropdown-menu (MenuTokens.kt)', () => {
     ...(selected === undefined ? {} : { selected }),
   });
   const items = [
-    row('Edit', 'Edit', 'true'),
-    row('Share', 'Share'),
-    row('Delete', 'Delete'),
+    row('Edit', 'edit', 'true'),
+    row('Share', 'share'),
+    row('Delete', 'delete'),
   ];
   const one = items.slice(0, 1);
   interactionSuite({
@@ -426,7 +426,7 @@ describe('dropdown-menu (MenuTokens.kt)', () => {
 
   it('the selected and disabled item ignores the state', () => {
     for (const mode of MODES) {
-      const its = [{ ...row('Edit', 'Edit', 'true'), enabled: 'false' }];
+      const its = [{ ...row('Edit', 'edit', 'true'), enabled: 'false' }];
       const layers = visibleNamed(
         'dropdown-menu',
         { style: 'menu', expanded: 'true', items: its, interaction: 'focused' },
@@ -439,7 +439,7 @@ describe('dropdown-menu (MenuTokens.kt)', () => {
 
   it('the selected and disabled item does not get the secondary-container background', () => {
     for (const mode of MODES) {
-      const its = [{ ...row('Edit', 'Edit', 'true'), enabled: 'false' }];
+      const its = [{ ...row('Edit', 'edit', 'true'), enabled: 'false' }];
       const on = json(
         'dropdown-menu',
         { style: 'menu', expanded: 'true', items: its },

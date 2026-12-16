@@ -86,14 +86,14 @@ const fontOf = (node: SceneNode | undefined) => {
 };
 
 const ITEMS = [
-  { label: 'Home', icon: 'Home', selected: 'true' },
-  { label: 'Search', icon: 'Search', selected: 'false' },
-  { label: 'Profile', icon: 'Person', selected: 'false' },
+  { label: 'Home', icon: 'home', selected: 'true' },
+  { label: 'Search', icon: 'search', selected: 'false' },
+  { label: 'Profile', icon: 'person', selected: 'false' },
 ];
 const ITEMS_5 = [
   ...ITEMS,
-  { label: 'Saved', icon: 'Favorite', selected: 'false' },
-  { label: 'Settings', icon: 'Settings', selected: 'false' },
+  { label: 'Saved', icon: 'favorite', selected: 'false' },
+  { label: 'Settings', icon: 'settings', selected: 'false' },
 ];
 const BAR = { width: 412, height: 80 };
 
@@ -375,7 +375,7 @@ describe('M4 group B — navigation-rail', () => {
     const items = [
       {
         label: 'A very long label for the navigation rail destination',
-        icon: 'Home',
+        icon: 'home',
         selected: 'true',
       },
     ];
@@ -416,9 +416,9 @@ describe('M4 group B — navigation-drawer', () => {
       'navigation-drawer',
       {
         items: [
-          { label: 'Inbox', icon: 'Email', selected: 'true', badge: '24' },
-          { label: 'Favorites', icon: 'Favorite', selected: 'false', badge: '' },
-          { label: 'Settings', icon: 'Settings', selected: 'false', badge: '' },
+          { label: 'Inbox', icon: 'email', selected: 'true', badge: '24' },
+          { label: 'Favorites', icon: 'favorite', selected: 'false', badge: '' },
+          { label: 'Settings', icon: 'settings', selected: 'false', badge: '' },
         ],
         ...values,
       },

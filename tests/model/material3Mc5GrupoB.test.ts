@@ -67,20 +67,20 @@ function textsWithBaseline(id: string): Record<string, unknown>[] {
 // ---------------------------------------------------------------------------------------------
 // tabs
 // ---------------------------------------------------------------------------------------------
-const row = (label: string, selected = false, icon = 'Home'): Row => ({
+const row = (label: string, selected = false, icon = 'home'): Row => ({
   label,
   icon,
   selected: String(selected),
 });
 const THREE = [
   row('Home', true),
-  row('Search', false, 'Search'),
-  row('Profile', false, 'Person'),
+  row('Search', false, 'search'),
+  row('Profile', false, 'person'),
 ];
 const TWO_LINES = [
   row('Account settings', true),
-  row('Search', false, 'Search'),
-  row('Profile', false, 'Person'),
+  row('Search', false, 'search'),
+  row('Profile', false, 'person'),
 ];
 const STYLES = ['primary', 'secondary', 'primary-scrollable', 'secondary-scrollable'];
 
@@ -247,7 +247,7 @@ describe('MC5 group B — top-app-bar, large title by the baseline and the heigh
       for (const mode of MODES) {
         const { box, drawing } = drawFitted(
           'top-app-bar',
-          { title: 'Settings', style, navigationIcon: 'ArrowBack' },
+          { title: 'Settings', style, navigationIcon: 'arrow_back' },
           mode,
         );
         expect(box.height).toBe(BAR_HEIGHT[style]);
@@ -270,14 +270,14 @@ describe('MC5 group B — top-app-bar, large title by the baseline and the heigh
       for (const mode of MODES) {
         const fit = fittedSize(
           'top-app-bar',
-          { title: 'Home', style, navigationIcon: 'Menu' },
+          { title: 'Home', style, navigationIcon: 'menu' },
           mode,
         );
         expect(fit.height).toBe(height);
         expect(fit.messages).toEqual([]);
         const { drawing } = drawFitted(
           'top-app-bar',
-          { title: 'Home', style, navigationIcon: 'Menu' },
+          { title: 'Home', style, navigationIcon: 'menu' },
           mode,
           { width: 412 },
         );
@@ -316,7 +316,7 @@ const LONG_SUPPORT =
 const twoLineSupport = {
   headlineContent: 'Planning meeting',
   supportingContent: LONG_SUPPORT,
-  leadingIcon: 'DateRange',
+  leadingIcon: 'date_range',
   trailingContent: '12:30',
 };
 
@@ -390,7 +390,7 @@ describe('MC5 group B — list-item, a two-line supporting text makes the three-
         {
           headlineContent: 'Ana Souza',
           supportingContent: 'Shall we have lunch?',
-          leadingIcon: 'Person',
+          leadingIcon: 'person',
           trailingContent: '12:30',
         },
         mode,
@@ -417,7 +417,7 @@ describe('MC5 group B — list-item, a two-line supporting text makes the three-
       headlineContent: 'Meeting',
       overlineContent: 'Today',
       supportingContent: 'Room 3',
-      leadingIcon: 'DateRange',
+      leadingIcon: 'date_range',
     });
     expect(box.height).toBe(88);
     near(iconBoxes(drawing)[0]!.y, 12);

@@ -98,7 +98,7 @@ const absOf = (d: Drawing, node: SceneNode) => absoluteBoxes(d.root).get(node.id
 describe('M4 group A — top-app-bar', () => {
   it('64 bar (AppBarSmallTokens.ContainerHeight) with a surface container, in light and dark', () => {
     for (const mode of MODES) {
-      const d = both('top-app-bar', { title: 'Home', navigationIcon: 'Menu' })[mode];
+      const d = both('top-app-bar', { title: 'Home', navigationIcon: 'menu' })[mode];
       expect(box(d, 'bar').height).toBe(64);
       // the root has the height of the large one (152, ME2); the one-line bar sits at the top
       expect(d.root.height).toBe(152);
@@ -110,7 +110,7 @@ describe('M4 group A — top-app-bar', () => {
 
   it('24 navigation icon in a 48 area, 4 from the edge (TopAppBarHorizontalPadding), in on-surface', () => {
     for (const mode of MODES) {
-      const d = both('top-app-bar', { title: 'Home', navigationIcon: 'Menu' })[mode];
+      const d = both('top-app-bar', { title: 'Home', navigationIcon: 'menu' })[mode];
       const area = box(d, 'navigation');
       expect([area.x, area.y, area.width, area.height]).toEqual([4, 8, 48, 48]);
       const icon = iconIn(d, 'navigation')!;
@@ -124,8 +124,8 @@ describe('M4 group A — top-app-bar', () => {
     for (const mode of MODES) {
       const d = both('top-app-bar', {
         title: 'Home',
-        actionIcon1: 'Search',
-        actionIcon2: 'MoreVert',
+        actionIcon1: 'search',
+        actionIcon2: 'more_vert',
       })[mode];
       const second = box(d, 'action 2');
       const first = box(d, 'action 1');
@@ -138,7 +138,7 @@ describe('M4 group A — top-app-bar', () => {
 
   it('small title: title-large (22/28/400/0) in on-surface, at 56 with navigation and at 16 without, centered in height', () => {
     for (const mode of MODES) {
-      const withNav = both('top-app-bar', { title: 'Home', navigationIcon: 'Menu' })[
+      const withNav = both('top-app-bar', { title: 'Home', navigationIcon: 'menu' })[
         mode
       ];
       const title = textIn(withNav, 'title')!;
@@ -157,9 +157,9 @@ describe('M4 group A — top-app-bar', () => {
   it('a long title stays on one line and ends in … (maxLines 1 and Ellipsis overflow of the TopAppBar)', () => {
     const d = both('top-app-bar', {
       title: 'A very long title that does not fit in the width of the top bar',
-      navigationIcon: 'Menu',
-      actionIcon1: 'Search',
-      actionIcon2: 'MoreVert',
+      navigationIcon: 'menu',
+      actionIcon1: 'search',
+      actionIcon2: 'more_vert',
     }).light;
     const title = textIn(d, 'title')!;
     expect(title.style).toMatchObject({ wrap: 'none', ellipsis: true, maxLines: 1 });
@@ -190,7 +190,7 @@ describe('M4 group A — top-app-bar', () => {
       const d = both('top-app-bar', {
         title: 'Profile',
         style: 'center',
-        navigationIcon: 'ArrowBack',
+        navigationIcon: 'arrow_back',
       })[mode];
       const title = textIn(d, 'centered title')!;
       expect(fontOf(title)).toEqual(scale('title-large'));
@@ -202,8 +202,8 @@ describe('M4 group A — top-app-bar', () => {
       const two = both('top-app-bar', {
         title: 'Profile',
         style: 'center',
-        actionIcon1: 'Search',
-        actionIcon2: 'MoreVert',
+        actionIcon1: 'search',
+        actionIcon2: 'more_vert',
       })[mode];
       const wide = absOf(two, textIn(two, 'centered title')!);
       expect(wide.x).toBe(104);
@@ -235,7 +235,7 @@ describe('M4 group A — top-app-bar', () => {
       for (const mode of MODES) {
         const d = drawBox(
           'top-app-bar',
-          { title: 'Settings', style: c.style, navigationIcon: 'ArrowBack' },
+          { title: 'Settings', style: c.style, navigationIcon: 'arrow_back' },
           412,
           c.height,
           mode,
@@ -267,7 +267,7 @@ describe('M4 group A — top-app-bar', () => {
 describe('M4 group A — bottom-app-bar', () => {
   it('80 bar (BottomAppBarTokens.ContainerHeight) in surface-container, with no shadow or shape', () => {
     for (const mode of MODES) {
-      const d = both('bottom-app-bar', { actionIcon1: 'Check' })[mode];
+      const d = both('bottom-app-bar', { actionIcon1: 'check' })[mode];
       expect(d.root.height).toBe(80);
       expect(fillOf(d, 'bottom app bar')).toBe(tok('surface-container', mode));
       expect(d.root.effects).toEqual([]);
@@ -277,10 +277,10 @@ describe('M4 group A — bottom-app-bar', () => {
   it('48 actions from 4 from the left, centered in the 76 row (top padding 4), 24 icons in on-surface', () => {
     for (const mode of MODES) {
       const d = both('bottom-app-bar', {
-        actionIcon1: 'Home',
-        actionIcon2: 'Search',
-        actionIcon3: 'Person',
-        actionIcon4: 'Settings',
+        actionIcon1: 'home',
+        actionIcon2: 'search',
+        actionIcon3: 'person',
+        actionIcon4: 'settings',
       })[mode];
       [4, 52, 100, 148].forEach((x, i) => {
         const area = box(d, `action ${i + 1}`);
@@ -296,8 +296,8 @@ describe('M4 group A — bottom-app-bar', () => {
   it('56 FAB in the large shape (16) in secondary-container, 16 from the right and 12 from the top, no shadow; on-secondary-container icon', () => {
     for (const mode of MODES) {
       const d = both('bottom-app-bar', {
-        actionIcon1: 'Check',
-        floatingActionButton: 'Add',
+        actionIcon1: 'check',
+        floatingActionButton: 'add',
       })[mode];
       const fab = box(d, 'floating button');
       expect([fab.x, fab.y, fab.width, fab.height]).toEqual([412 - 16 - 56, 12, 56, 56]);
@@ -332,9 +332,9 @@ describe('M4 group A — dropdown-menu', () => {
       style: 'menu',
       expanded: 'true',
       items: [
-        { text: 'Edit', leadingIcon: 'Edit', trailingIcon: '', enabled: 'true' },
-        { text: 'Share', leadingIcon: 'Share', trailingIcon: '', enabled: 'true' },
-        { text: 'Delete', leadingIcon: 'Delete', trailingIcon: '', enabled: 'false' },
+        { text: 'Edit', leadingIcon: 'edit', trailingIcon: '', enabled: 'true' },
+        { text: 'Share', leadingIcon: 'share', trailingIcon: '', enabled: 'true' },
+        { text: 'Delete', leadingIcon: 'delete', trailingIcon: '', enabled: 'false' },
       ],
       ...extra,
     }) as unknown as Values;
@@ -385,8 +385,8 @@ describe('M4 group A — dropdown-menu', () => {
         items([
           {
             text: 'Delete',
-            leadingIcon: 'Delete',
-            trailingIcon: 'Check',
+            leadingIcon: 'delete',
+            trailingIcon: 'check',
             enabled: 'false',
           },
         ]),
@@ -413,7 +413,7 @@ describe('M4 group A — dropdown-menu', () => {
   it('trailing icon: 24 in on-surface-variant, 12 from the right edge', () => {
     const d = drawBox(
       'dropdown-menu',
-      items([{ text: 'Save', leadingIcon: '', trailingIcon: 'Check', enabled: 'true' }]),
+      items([{ text: 'Save', leadingIcon: '', trailingIcon: 'check', enabled: 'true' }]),
       200,
       160,
     );
