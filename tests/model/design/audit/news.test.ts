@@ -164,6 +164,7 @@ describe('containerNews', () => {
     const before = vi.fn(() => auditOf([old]));
     expect(containerNews(base(), A, auditOf([]), before)).toEqual({
       fresh: [],
+      library: [],
       existing: 0,
       skipped: 0,
     });
