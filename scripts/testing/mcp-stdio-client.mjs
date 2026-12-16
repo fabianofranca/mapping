@@ -34,6 +34,10 @@
 // `<name>-2<ext>`, and so on), instead of `<tool>-<n>.<ext>`. A `save` with `/`, `\` or `..` is
 // refused before any call (exit 1), so nothing is written outside IMGDIR.
 //
+// Batch answers (stage #4002, B2, decision 16): `plan_changes`, `propose_changes` and `revise_proposal` answer compact by
+// default (no `created`). So the scripts keep reading `created`, the client adds `detail: "full"` to those three tools
+// when a call carries no `detail`; a call that gives one (`"compact"` for the agent's own view) is sent as it is.
+//
 // Environment:
 //   WS                workspace folder where the server runs (default: the current folder)
 //   MAPPING_MCP_ARGS  server arguments, as JSON (e.g. ["tools/mapping-mcp.js","--root","x"])
@@ -49,6 +53,17 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+
+/** The batch tools whose default answer is compact: the client asks for the full one unless the call says otherwise. */
+const BATCH_TOOLS = new Set(['plan_changes', 'propose_changes', 'revise_proposal']);
+
+/** The arguments of a call, with `detail: "full"` added to a batch tool that gives no `detail`. */
+function argumentsOf(call) {
+  const args = call.args ?? {};
+  return BATCH_TOOLS.has(call.name) && args.detail === undefined
+    ? { ...args, detail: 'full' }
+    : args;
+}
 
 const DEFAULT_SERVER_ARGS = [
   'tools/mapping-mcp.js',
@@ -280,7 +295,7 @@ for (const call of calls) {
   else
     response = await request(
       'tools/call',
-      { name: call.name, arguments: call.args ?? {} },
+      { name: call.name, arguments: argumentsOf(call) },
       call.timeoutMs,
     );
   console.error(`time ${label} ${Date.now() - started} ms`);

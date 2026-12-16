@@ -110,6 +110,7 @@ import {
   projectIssues,
   projectLayerFor,
   removeAnnotation,
+  arrangeContainers,
   removeContainer,
   removeLayer,
   removeMarking,
@@ -1830,6 +1831,8 @@ class Batch {
         return this.replaceContainerOp(op, this.containerItem(op.container, p), p);
       case 'replace_image':
         return this.replaceContainerOp(op, this.containerItem(op.image, p), p);
+      case 'arrange_containers':
+        return this.arrangeContainersOp(op, p);
       case 'delete_container':
         return this.deleteContainerOp(this.containerItem(op.container, p), p);
       case 'delete_image':
@@ -2415,6 +2418,26 @@ class Batch {
       project,
       ...(notes.length > 0 ? { notes } : {}),
       description: `Snap the marking "${label}" to the anchor: ${rectText(before)} → ${rectText(after)}`,
+    };
+  }
+
+  /** `arrange_containers` (stage #4002, decision 35): the pure `arrangeContainers`, which moves nothing unless asked. */
+  private arrangeContainersOp(
+    op: Extract<Operation, { op: 'arrange_containers' }>,
+    p: Project,
+  ): Step {
+    const ids = op.containers.map((text) => this.containerItem(text, p));
+    const pageId = op.page === undefined ? undefined : this.page(op.page, p).id;
+    const project = arrangeContainers(p, {
+      containers: ids,
+      columns: op.columns,
+      ...(op.gap === undefined ? {} : { gap: op.gap }),
+      ...(op.origin === undefined ? {} : { origin: op.origin }),
+      ...(pageId === undefined ? {} : { pageId }),
+    });
+    return {
+      project,
+      description: `Arrange ${ids.length} container(s) in ${op.columns} column(s)${op.gap === undefined ? '' : `, gap ${op.gap}`}`,
     };
   }
 

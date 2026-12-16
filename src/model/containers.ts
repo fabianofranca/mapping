@@ -777,6 +777,131 @@ export function moveContainer(
   return setContainerPlacement(p, containerId, { ...placement, x, y }, options);
 }
 
+/** Default space between the cells of `arrangeContainers`, in canvas units. */
+export const ARRANGE_GAP = 200;
+
+export interface ArrangeContainersArgs {
+  /** The containers in the order they take the cells, row by row. */
+  readonly containers: readonly string[];
+  /** Cells per row (a whole number, 1 or more). */
+  readonly columns: number;
+  /** Space between cells, in canvas units (default `ARRANGE_GAP`). */
+  readonly gap?: number;
+  /** Top-left of the grid (default: the top-left of the first container). */
+  readonly origin?: { readonly x: number; readonly y: number };
+  /** The page the containers must be on (default: the page of the first one). */
+  readonly pageId?: string;
+}
+
+function arrangeArgumentError(message: string): never {
+  return fail('invalid-arguments', message);
+}
+
+/** The containers of an arrangement: each one exists, once, on the one page. */
+function arrangedContainers(p: Project, args: ArrangeContainersArgs): ProjectContainer[] {
+  if (args.containers.length === 0) arrangeArgumentError('`containers` is empty');
+  if (!Number.isInteger(args.columns) || args.columns < 1) {
+    arrangeArgumentError('`columns` is a whole number from 1');
+  }
+  if (args.gap !== undefined && !(Number.isFinite(args.gap) && args.gap >= 0)) {
+    arrangeArgumentError('`gap` is a number from 0');
+  }
+  if (args.pageId !== undefined) requirePage(p, args.pageId);
+  const seen = new Set<string>();
+  const list = args.containers.map((id) => {
+    if (seen.has(id)) arrangeArgumentError(`the container "${id}" is repeated`);
+    seen.add(id);
+    return findById(p.containers, id);
+  });
+  const pageId = args.pageId ?? list[0]!.pageId;
+  const stray = list.find((c) => c.pageId !== pageId);
+  if (stray) {
+    arrangeArgumentError(
+      `the container "${stray.id}" is on another page than "${pageId}"`,
+    );
+  }
+  return list;
+}
+
+/** Top-left of each cell: the widest of its column and the tallest of its row, `gap` apart. */
+function arrangedCells(
+  list: readonly ProjectContainer[],
+  columns: number,
+  gap: number,
+  origin: { readonly x: number; readonly y: number },
+): { x: number; y: number }[] {
+  const sizes = list.map((c) => imageCanvasRect(c, c.placement));
+  const widths: number[] = [];
+  const heights: number[] = [];
+  sizes.forEach((r, i) => {
+    const col = i % columns;
+    const row = Math.floor(i / columns);
+    widths[col] = Math.max(widths[col] ?? 0, r.width);
+    heights[row] = Math.max(heights[row] ?? 0, r.height);
+  });
+  const left = (col: number) =>
+    origin.x + widths.slice(0, col).reduce((sum, w) => sum + w + gap, 0);
+  const top = (row: number) =>
+    origin.y + heights.slice(0, row).reduce((sum, h) => sum + h + gap, 0);
+  return list.map((_, i) => ({ x: left(i % columns), y: top(Math.floor(i / columns)) }));
+}
+
+/**
+ * Lays the containers out in a grid (stage #4002, decision 35): row by row in the given order, `columns` per
+ * row, each cell as wide as the widest container of its column and as tall as the tallest of its row, `gap`
+ * canvas units apart, from `origin` (default: the first container's top-left). Each container goes to its
+ * cell's top-left, keeping its scale, so the arrows keep their ends and routes.
+ *
+ * It does what `moveContainer` does for each one (the lock, the overlap, the snap, one settle at the end), but
+ * on the final placements at once: moved one by one, a container would meet another that has not left its
+ * cell yet. A container of another page, a repeated one or an unknown one is `invalid-arguments`/`not-found`;
+ * a locked one fails with `locked`; one that would land over a container outside the list fails with
+ * `image-overlap`. Nothing moves unless the caller asks.
+ */
+export function arrangeContainers(
+  p: Project,
+  args: ArrangeContainersArgs,
+  options?: SettleOptions,
+): Project {
+  const list = arrangedContainers(p, args);
+  for (const c of list) requireUnlocked(canEditImagePlacement(p, c.id));
+  const gap = args.gap ?? ARRANGE_GAP;
+  const origin = args.origin ?? { x: list[0]!.placement.x, y: list[0]!.placement.y };
+  checkPlacement({ ...origin, scale: 1 });
+  const cells = arrangedCells(list, args.columns, gap, origin);
+  const placements = new Map(
+    list.map((c, i) => [
+      c.id,
+      snapPlacement({ ...c.placement, x: cells[i]!.x, y: cells[i]!.y }),
+    ]),
+  );
+  for (const other of p.containers) {
+    if (placements.has(other.id) || other.pageId !== list[0]!.pageId) continue;
+    const otherRect = imageCanvasRect(other, other.placement);
+    for (const c of list) {
+      if (rectsOverlap(imageCanvasRect(c, placements.get(c.id)!), otherRect)) {
+        failOverlap(other);
+      }
+    }
+  }
+  const changed = list.some((c) => {
+    const now = snapPlacement(c.placement);
+    const next = placements.get(c.id)!;
+    return now.x !== next.x || now.y !== next.y;
+  });
+  if (!changed) return p;
+  return settleFrom(
+    p,
+    {
+      ...p,
+      containers: p.containers.map((c) =>
+        placements.has(c.id) ? { ...c, placement: placements.get(c.id)! } : c,
+      ),
+    },
+    options,
+  );
+}
+
 /** Proportional resize: new scale with the given corner (`x`, `y`). */
 export function resizeContainer(
   p: Project,
