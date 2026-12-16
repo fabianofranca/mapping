@@ -829,6 +829,8 @@ The `params`, `off` and `check: false` of a rule change in the library's `design
 
 The validation is the same as the app's import, with the exact path of the error (`layers[0].annotationTypes[2].fields[1].default: …`). **Library (v4):** validate the **whole folder** (see "Validate the library" below), not only the file. Run it, fix the pointed-out part, run again, until **zero errors**. For each **warning** (a declared and unused platform, a platform with `path` and without `repo`, a type without `code` in a specialization with platforms, an old `format`), either fix it or explain in the delivery why it stays; the `ignored-field` warning (`codeRef` field) is always fixed, by removing the field.
 
+`validate_library` also answers `readiness`: lines (`usage`, `design`, `patterns`, `iconFields`, `relationArrows`) that count how usable the library is for an agent, each with a hint to its section of the format. They are never errors and never change `valid`; read them before delivering and fill what the library should have (`usage` on each component type, a `design` section, `patterns`, icons for every suggestion an icon reads), or say in the delivery why it stays.
+
 1. **With the MCP server** (the normal path): `validate_specialization({ text })` with the JSON, or `validate_specialization({ path })` if the file is inside the roots. It applies to no project.
 2. **Without MCP, with the Mapping repository within reach**: a disposable test in `tests/model/`, run with `npx vitest run tests/model/spec-draft.test.ts` and deleted afterward. It gives no warnings, only errors.
 

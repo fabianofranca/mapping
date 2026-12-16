@@ -11,6 +11,8 @@
 
 - **Design audit, the library's own findings apart (D3, #5332).** A finding an instance shares with its type's default drawing is reported once per type in a `library` group (`audit_container`'s `library.entries`, the batch's `design.library`, the review's Design group and the container's Design section, collapsed as "From the library"), with its severity, and no longer once per screen; the text sizes only the default drawing brings are not counted by `typography.max-sizes`; and `color.non-text-contrast` no longer judges the border or fill of a control with a text label (WCAG 1.4.11).
 
+- **MCP, readable instance names and the empty page (D4, #5333).** An unnamed instance with a filled `labelField` reads `Type "label" code` in the batch summary and the proposal (the app shows `Type · label`), the label cut to 40 characters with `…`, and a batch that creates roots on one page while another page ends with none adds the `empty-page` warning with a hint to rename it with `update_page` or remove it with `delete_page`.
+
 ## Adicionado
 
 - **MCP, `plan_changes` over an open proposal (E3, #5337).** `plan_changes` takes `proposal` and plans the batch over the proposal's whole proposed state, citing its items by their final references, so each part of a prototype larger than 1,000 nodes is planned before `revise_proposal` adds it to the same proposal (the limit is per call). A proposal that is not open is `not-open`, and the guide and `TREE-FORMAT.md` document building in parts.
@@ -19,6 +21,8 @@
 - **The project's own pieces and a reading chapter in the design guide** (F1, #5338): the agent guide and the `screen-builder` skill offer a third resource when the library lacks a piece, a small library of the project's own pieces applied in the same batch, with a worked example (a gradient banner with a trend line and a bar chart) that a test extracts from the guide and validates, and the `$tokenNamed` way for a piece to follow the applied library's colors and drawing mode, with its limits. `mapping-docs://DESIGN-GUIDE.md` ends with a reading chapter, "Beyond correctness" (visual identity, emphasis, data visualization and journeys across screens), with no rule ids: the guide still has twelve topics, 53 rules and eight `must`.
 
 - **MCP, the field sheet of a whole library (B3, #5326).** `list_components({ …, fields: true })` gives each type with a component its `fields` and `slots` (a plain field is the line `key:type`, `!` when required; an enum is `key:enum(a|b)` or `key:enum@<set>`, then `=<default>`) with the repeated option lists once in `optionSets`: the 50-type `material3-compose` library in under 40,000 bytes. `get_component({ doc: false })` leaves the document out and lists it in `omitted`; its default does not change.
+
+- **MCP, `validate_library` readiness (D4, #5333).** The answer carries `readiness`, one line per topic with a hint to its format section: components with `usage`, the `design` section, patterns by window class, `string` suggestions and `enum` options read by an icon node that are outside the icon set (count and the first 5) and relation types that declare `arrows`. It is never an error or a warning and `valid` does not change.
 
 ## Corrigido
 

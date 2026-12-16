@@ -59,6 +59,7 @@ interface OpError {
 }
 interface Plan {
   valid: boolean;
+  warnings?: { code: string; page?: string; name?: string; hint?: string }[];
   errors?: OpError[];
   summary?: string[];
   created?: { op: number; alias?: string; kind: string; id?: string; name?: string }[];
@@ -744,5 +745,37 @@ describe('anchors, wraps and `near` across pages', () => {
     );
     expect(result.errors, JSON.stringify(result.errors)).toBeUndefined();
     expect(result.warnings?.[0]).toMatchObject({ code: 'ignored-argument', op: 0 });
+  });
+});
+
+describe('empty-page warning', () => {
+  const emptyPages = (result: Plan) =>
+    (result.warnings ?? []).filter((w) => w.code === 'empty-page');
+
+  it('names the page a batch leaves empty while it fills another one', async () => {
+    const result = await plan([
+      { op: 'add_container', name: 'New', page: 'Flows', ...bg },
+    ]);
+    expect(result.errors, JSON.stringify(result.errors)).toBeUndefined();
+    expect(emptyPages(result)).toEqual([
+      expect.objectContaining({ page: PAGE_EMPTY, name: 'Empty' }),
+    ]);
+    expect(emptyPages(result)[0]!.hint).toContain('update_page');
+    expect(emptyPages(result)[0]!.hint).toContain('delete_page');
+  });
+
+  it('does not warn about a page the batch fills, nor when it creates no root', async () => {
+    const filled = await plan([
+      { op: 'add_container', name: 'New', page: 'Empty', ...bg },
+    ]);
+    expect(emptyPages(filled)).toEqual([]);
+    const none = await plan([{ op: 'update_page', page: 'Empty', name: 'Renamed' }]);
+    expect(emptyPages(none)).toEqual([]);
+  });
+
+  it('does not warn when the project has a single page', async () => {
+    const result = await plan([{ op: 'add_container', name: 'New', ...bg }], one.name);
+    expect(result.errors, JSON.stringify(result.errors)).toBeUndefined();
+    expect(emptyPages(result)).toEqual([]);
   });
 });
