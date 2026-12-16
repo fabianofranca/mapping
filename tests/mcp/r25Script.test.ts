@@ -145,8 +145,8 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     expect(by(32)).toBe(0);
     // The list is capped at 100: the rest are the `moreErrors`.
     expect(old.errors).toHaveLength(100);
-    // 362 errors before D1 and C1, plus the 3 of D1 and one `usage` error for each of C1's 27 types.
-    expect(old.errors.length + (old.data['moreErrors'] as number)).toBe(362 + 3 + 27 + 6);
+    // 362 errors before D1 and C1, plus the 3 of D1 and one `usage` error for each of the library's 50 types (C1 and C2).
+    expect(old.errors.length + (old.data['moreErrors'] as number)).toBe(362 + 3 + 50 + 6);
     expect(snapshot(dir)).toEqual(before);
   });
 });
@@ -284,8 +284,8 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
     // The cap of 100 hides the rest: every visible error is one of the listed versions.
     const known = [15, 17, 18, 21, 23, 26, 29, 30, 32].reduce((sum, v) => sum + by(v), 0);
     expect(known + by(16)).toBe(old.errors.length);
-    // 363 errors before D1 and C1, plus the 3 of D1 and one `usage` error for each of its 27 types.
-    expect(old.errors.length + (old.data['moreErrors'] as number)).toBe(363 + 3 + 27 + 8);
+    // 363 errors before D1 and C1, plus the 3 of D1 and one `usage` error for each of the library's 50 types (C1 and C2).
+    expect(old.errors.length + (old.data['moreErrors'] as number)).toBe(363 + 3 + 50 + 8);
     expect(snapshot(tela)).toEqual(beforeTela);
   });
 });
