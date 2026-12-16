@@ -186,7 +186,14 @@ describe('fit to materialization on a marking with an anchor', () => {
     const { store, actions } = setup(tipScene());
     actions.setMarkingAnchor('T', { to: 'B' });
     const anchored = current(store);
-    expect(actions.fitToMaterialization(['T'])).toEqual({ ok: true, value: [] });
+    // The tooltip's frame is larger than its box: the engine's warning reaches the result now (C1, decision 21 of
+    // #4002), and it is the only thing the fit reports.
+    const fitted = actions.fitToMaterialization(['T']);
+    expect(fitted.ok).toBe(true);
+    if (fitted.ok)
+      expect(fitted.value.map((w) => w.text)).toEqual([
+        'content larger than the box: frame',
+      ]);
     expect(current(store)).toBe(anchored);
     expect(marking(current(store), 'T').rect).toEqual(TOOLTIP);
     // Just the anchor's entry: the fit created none.

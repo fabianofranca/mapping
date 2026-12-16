@@ -33,7 +33,9 @@ import {
   resolveOperations,
   resolveOptionalOperations,
 } from './operationsFile';
+import { resolveProposal } from './proposalRefs';
 import {
+  batchOptions,
   drawableMarking,
   hasPreview,
   openPreview,
@@ -1171,24 +1173,48 @@ export function registerTools(
         DESIGN_KEY_TEXT,
       inputSchema: {
         project: projectArg,
+        proposal: z
+          .string()
+          .optional()
+          .describe(
+            "Plans over an OPEN proposal (reference `mapping://<project>/p/<code>`, as get_proposal takes it): the batch starts from the proposal's whole proposed state (every change, the rejected ones too), the same state revise_proposal starts from, and cites the proposal's items by their final reference (the `created` of propose_changes). Use it to plan each part of a proposal built in parts before sending it with revise_proposal. A proposal that is not open is `not-open`, one with an applied change is `proposal-applied`. Nothing is written.",
+          ),
         ...batchOperationsArgs,
         detail: detailArg,
       },
       annotations: READ_ONLY,
     },
-    ({ project, detail, ...args }, extra) =>
-      respond(async () =>
-        batchAnswer(
+    ({ project, proposal, detail, ...args }, extra) =>
+      respond(async () => {
+        const operations = await resolveOperations(roots, args);
+        const resolved =
+          proposal === undefined
+            ? undefined
+            : await resolveProposal(roots, proposal, project);
+        const location = resolved?.location ?? (await findProject(roots, project));
+        return batchAnswer(
           await planChanges(
             roots,
-            await findProject(roots, project),
-            await resolveOperations(roots, args),
+            location,
+            operations,
             Date.now,
             extra.signal,
+            resolved === undefined
+              ? undefined
+              : {
+                  ref: resolved.refs.ref(resolved.stored.id),
+                  options: await batchOptions(
+                    roots,
+                    Date.now,
+                    location,
+                    resolved,
+                    extra.signal,
+                  ),
+                },
           ),
           detail,
-        ),
-      ),
+        );
+      }),
   );
 
   const clientName = () => server.server.getClientVersion()?.name;
@@ -1749,8 +1775,16 @@ export function registerTools(
     'list_components',
     {
       description:
-        'The components of a library (formatVersion 4): per annotation type with a component, `type`, `name`, `layer`, `size` and `minSize` (px), whether it has a document (`hasDoc`) and how many examples. To choose a type by its purpose, call search_components. Provide `project` + `specId` (the applied copy), the package `path` or a `reference` (a reference library, see list_reference_libraries); exactly one. Read-only.',
-      inputSchema: packageArgs,
+        'The components of a library (formatVersion 4): per annotation type with a component, `type`, `name`, `layer`, `size` and `minSize` (px), whether it has a document (`hasDoc`) and how many examples. With `fields: true` each component also carries its `fields` (key, label, type, required, `options` or `optionSet` + `optionCount`, default) and its `slots` (`accepts`, `max`), and the long shared option lists come once at the top in `optionSets` (key `<type>.<field>`): the field sheet of the whole library in one call, to write a tree without a `get_component` per type. To choose a type by its purpose, call search_components. Provide `project` + `specId` (the applied copy), the package `path` or a `reference` (a reference library, see list_reference_libraries); exactly one. Read-only.',
+      inputSchema: {
+        ...packageArgs,
+        fields: z
+          .boolean()
+          .optional()
+          .describe(
+            'true: each component also carries its `fields` and `slots`, with `optionSets` once at the top (the field sheet of the library). Default false.',
+          ),
+      },
       annotations: READ_ONLY,
     },
     (args) => respond(() => listComponents(roots, args)),
@@ -1766,6 +1800,12 @@ export function registerTools(
         type: z
           .string()
           .describe('Id of the annotation type (or the name), see list_components.'),
+        doc: z
+          .boolean()
+          .optional()
+          .describe(
+            'false: leave the markdown document (`doc`) out; `omitted` lists it with its bytes. Use it when you already read the document. Default true.',
+          ),
         include: z
           .array(z.enum(['component', 'code', 'examples']))
           .refine((parts) => new Set(parts).size === parts.length, {
