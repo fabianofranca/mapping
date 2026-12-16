@@ -39,6 +39,7 @@ interface Design {
   existing: number;
   containers: string[];
   skipped: number;
+  library?: { container: string; entries?: { spec: string; type: string }[] }[];
   hint: string;
 }
 interface Plan {
@@ -217,18 +218,23 @@ describe.each(SCREEN_LIBRARIES)(
       // below the contrast and the size the guide asks for. Read and judged right in `designAuditFixtures.test.ts`.
       const design = planned.design!;
       expect(design.must).toBe(6);
-      expect(design.should).toBe(29);
+      expect(design.should).toBe(27);
       expect(design.checks).toEqual({
         'edge-crowded': 23,
         'spacing-proximity': 1,
         'contrast-low': 6,
-        'text-too-small': 5,
+        'text-too-small': 3,
       });
       expect(design.items).toHaveLength(5);
       expect(design.items.every((i) => i.severity === 'must')).toBe(true);
       // `more` counts items: the equal findings of a container are one item (decision 28 of #4002).
-      expect(design.more).toBe(15);
+      expect(design.more).toBe(13);
       expect(design.containers).toHaveLength(4);
+      // The stock findings of a type's default drawing go apart, once per type in each container.
+      for (const group of design.library ?? []) {
+        const keys = (group.entries ?? []).map((e) => `${e.spec}/${e.type}`);
+        expect(new Set(keys).size).toBe(keys.length);
+      }
     });
 
     it('a second batch over a project that already has the findings gives no key, and one that adds a finding gives only that one', async () => {
