@@ -398,3 +398,66 @@ describe('scratchOverlap', () => {
     expect(scratchOverlap([projects], [])).toBeNull();
   });
 });
+
+describe('Roots: a path written from a root folder name (D10)', () => {
+  let base: string;
+  let projects: string;
+  let specs: string;
+  let roots: Roots;
+
+  beforeEach(() => {
+    base = realpathSync(mkdtempSync(join(tmpdir(), 'mapping-root-name-')));
+    projects = join(base, 'projects');
+    specs = join(base, 'specializations');
+    mkdirSync(join(specs, 'pkg'), { recursive: true });
+    mkdirSync(projects);
+    roots = new Roots([projects, specs], base);
+  });
+  afterEach(() => rmSync(base, { recursive: true, force: true }));
+
+  const failure = async (promise: Promise<unknown>): Promise<Record<string, unknown>> =>
+    promise.then(
+      () => ({}),
+      (error: { code: string; details?: Record<string, unknown> }) =>
+        ({ code: error.code, ...error.details }) as Record<string, unknown>,
+    );
+
+  it('finds the folder without the first segment when it names a root', async () => {
+    expect((await roots.resolveExisting('specializations/pkg')).real).toBe(
+      join(specs, 'pkg'),
+    );
+  });
+
+  it('a path found as written wins over the stripped one', async () => {
+    mkdirSync(join(projects, 'specializations', 'pkg'), { recursive: true });
+    expect((await roots.resolveExisting('specializations/pkg')).real).toBe(
+      join(projects, 'specializations', 'pkg'),
+    );
+  });
+
+  it('two roots of the same base name that both hold it are ambiguous, with the candidates', async () => {
+    const other = join(base, 'elsewhere', 'specializations');
+    mkdirSync(join(other, 'pkg'), { recursive: true });
+    const twice = new Roots([specs, other], base);
+    const failed = await failure(twice.resolveExistingAll('specializations/pkg'));
+    expect(failed.code).toBe('ambiguous-path');
+    expect(failed.candidates).toEqual([join(specs, 'pkg'), join(other, 'pkg')]);
+  });
+
+  it('a path found nowhere names the roots and the rule', async () => {
+    const failed = await failure(roots.resolveExisting('specializations/missing'));
+    expect(failed.code).toBe('path-not-found');
+    expect(failed.roots).toEqual([projects, specs]);
+    expect(String(failed.hint)).toMatch(/root/);
+  });
+
+  it('an input file that is not found names the roots and the scratch folders', async () => {
+    const scratch = join(base, 'scratch');
+    const withScratch = new Roots([projects, specs], base, [scratch]);
+    const failed = await failure(withScratch.resolveInputFile('nothing.json'));
+    expect(failed.code).toBe('path-not-found');
+    expect(failed.roots).toEqual([projects, specs]);
+    expect(failed.scratch).toEqual([scratch]);
+    expect(typeof failed.hint).toBe('string');
+  });
+});

@@ -86,6 +86,24 @@ function schemaAt(
   return { schema: deref(schema, defs), defs };
 }
 
+function enumText(values: readonly unknown[]): string {
+  const shown = values.slice(0, MAX_ENUM).map((v) => JSON.stringify(v));
+  return shown.join(' | ') + (values.length > MAX_ENUM ? ' | …' : '');
+}
+
+function objectText(
+  properties: Record<string, JsonSchema>,
+  defs: Record<string, JsonSchema>,
+  depth: number,
+): string {
+  if (depth >= MAX_DEPTH) return 'object';
+  const keys = Object.keys(properties);
+  const shown = keys
+    .slice(0, MAX_KEYS)
+    .map((k) => `${k}: ${typeText(properties[k]!, defs, depth + 1)}`);
+  return `{ ${shown.join(', ')}${keys.length > MAX_KEYS ? ', …' : ''} }`;
+}
+
 function typeText(
   schema: JsonSchema,
   defs: Record<string, JsonSchema>,
@@ -93,22 +111,12 @@ function typeText(
 ): string {
   const s = deref(schema, defs);
   if (s.const !== undefined) return JSON.stringify(s.const);
-  if (s.enum !== undefined) {
-    const shown = s.enum.slice(0, MAX_ENUM).map((v) => JSON.stringify(v));
-    return shown.join(' | ') + (s.enum.length > MAX_ENUM ? ' | …' : '');
-  }
+  if (s.enum !== undefined) return enumText(s.enum);
   const alternatives = s.anyOf ?? s.oneOf;
   if (alternatives !== undefined) {
     return alternatives.map((a) => typeText(a, defs, depth)).join(' | ');
   }
-  if (s.properties !== undefined) {
-    const keys = Object.keys(s.properties);
-    if (depth >= MAX_DEPTH) return 'object';
-    const shown = keys
-      .slice(0, MAX_KEYS)
-      .map((k) => `${k}: ${typeText(s.properties![k]!, defs, depth + 1)}`);
-    return `{ ${shown.join(', ')}${keys.length > MAX_KEYS ? ', …' : ''} }`;
-  }
+  if (s.properties !== undefined) return objectText(s.properties, defs, depth);
   if (s.items !== undefined) return `${typeText(s.items, defs, depth + 1)}[]`;
   return Array.isArray(s.type) ? s.type.join(' | ') : (s.type ?? 'any');
 }

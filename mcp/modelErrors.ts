@@ -275,6 +275,14 @@ function pageContents(
   );
 }
 
+/** The `fields` an `unknown-field` error lists (the names the type accepts), when all are text. */
+function fieldsFact(data: ModelError['data']): { fields?: string[] } {
+  const fields = data?.fields;
+  return Array.isArray(fields) && fields.every((f) => typeof f === 'string')
+    ? { fields: fields as string[] }
+    : {};
+}
+
 /** The structured facts that some model errors carry besides the text (`arrows`, `contents`). */
 function structuredFacts(
   error: ModelError,
@@ -285,12 +293,7 @@ function structuredFacts(
   contents?: Record<string, number>;
   fields?: string[];
 } {
-  if (error.code === 'unknown-field') {
-    const fields = error.data?.fields;
-    return Array.isArray(fields) && fields.every((f) => typeof f === 'string')
-      ? { fields: fields as string[] }
-      : {};
-  }
+  if (error.code === 'unknown-field') return fieldsFact(error.data);
   if (error.code === 'page-arrow-crossing' || error.code === 'page-anchor-crossing') {
     const arrows = crossingArrows(error.data, refs);
     const anchors = crossingAnchors(error.data, refs);

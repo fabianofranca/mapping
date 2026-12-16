@@ -201,7 +201,7 @@ A tree is checked in two passes, and either way a tree with a problem leaves the
 1. **The first pass** checks every node without creating anything: the shape, the type, the simple values, the slots and the aliases (the rows of a table and the references between nodes are checked as the node is created, in the second pass). It uses the model's own checks, so it never refuses what `create_marking` accepts.
 2. **The second pass** creates the nodes. It goes on past a node the model refuses: that node's subtree is skipped and its siblings continue, so every refusal of one run comes at once.
 
-Every problem has the node path (`node`), the code the same problem has in `create_marking` and a message. No new error code exists. A problem about the operation's own arguments (`container`, `inside`, `at`, the limits) has no `node`.
+Every problem has the node path (`node`), the code the same problem has in `create_marking` and a message. An `unknown-field` also has `fields`, the names the type accepts. No new error code exists. A problem about the operation's own arguments (`container`, `inside`, `at`, the limits) has no `node`.
 
 | Problem                                                                                                                                                                            | Code                                               |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |

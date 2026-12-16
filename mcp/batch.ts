@@ -1021,12 +1021,12 @@ class Batch {
       for (;;) {
         await checkpoint(this.io.signal);
         const next = steps.next();
-        if (next.done !== true) this.placeLayoutWarnings(next.value);
         if (next.done === true) {
           this.p = next.value.project;
           this.collectLayoutWarnings(next.value.warnings);
           break;
         }
+        this.placeLayoutWarnings(next.value);
       }
     } catch (error) {
       if (isCancelled(error)) throw error;
