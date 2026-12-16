@@ -1,4 +1,5 @@
 import { cpSync, readFileSync, readdirSync } from 'node:fs';
+import { withFullDetail } from './workspace';
 import { join } from 'node:path';
 import { expect } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -28,7 +29,7 @@ export async function call(
   name: string,
   args: Record<string, unknown> = {},
 ): Promise<ToolReply> {
-  const result = await client.callTool({ name, arguments: args });
+  const result = await client.callTool({ name, arguments: withFullDetail(name, args) });
   const content = result.content as ToolReply['content'];
   const first = content[0]!;
   return {

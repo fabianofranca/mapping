@@ -24,6 +24,7 @@ import { createRaster, type PixelRect, type Raster } from '../../mcp/image/raste
 import { NOW } from '../model/fixtures';
 import { acceptAllAndApply } from './proposalSupport';
 import { projectWithLayer } from '../support/projectWithLayer';
+import { withFullDetail } from './workspace';
 
 // PC5 (#2978, decisions 8 to 10): the `compare` mode of `render_container`: the before side (today, a
 // batch or a proposal) against the call's own side, as a count of different pixels, boxes of the changed
@@ -103,7 +104,7 @@ interface Reply {
 }
 
 async function call(name: string, args: Record<string, unknown>): Promise<Reply> {
-  const result = await client.callTool({ name, arguments: args });
+  const result = await client.callTool({ name, arguments: withFullDetail(name, args) });
   const content = result.content as { type: string; text?: string; data?: string }[];
   return {
     isError: result.isError === true,

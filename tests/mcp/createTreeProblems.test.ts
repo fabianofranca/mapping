@@ -451,7 +451,7 @@ describe('create_tree pending items stay pending', () => {
   const call = async (w: Workspace, operations: unknown[]): Promise<TreePlan> => {
     const result = await w.client.callTool({
       name: 'plan_changes',
-      arguments: { project: 'slots', operations },
+      arguments: { project: 'slots', operations, detail: 'full' },
     });
     const text = (result.content as { text: string }[])[0]!.text;
     expect(result.isError, text).not.toBe(true);
