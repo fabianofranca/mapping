@@ -572,6 +572,30 @@ function markingOrigins(result: BatchResult): MarkingOrigins {
 }
 
 /**
+ * `empty-page` (decision 32 of #4002): a page with no roots after the batch, while the batch created roots on
+ * another page. The usual cause is the project's first page left empty by a build that went to a new one.
+ */
+export function emptyPageWarnings(
+  before: Project,
+  after: Project,
+): Record<string, unknown>[] {
+  const rootsAfter = projectIndex(after).rootsByPage;
+  if (rootsAfter.size < 2) return [];
+  const had = new Set([...projectIndex(before).rootsByPage.values()].flat());
+  const created = [...rootsAfter.values()].some((ids) => ids.some((id) => !had.has(id)));
+  if (!created) return [];
+  return after.pages
+    .filter((page) => (rootsAfter.get(page.id) ?? []).length === 0)
+    .map((page) => ({
+      code: 'empty-page',
+      page: page.id,
+      name: page.name,
+      message: `The page "${page.name}" has no containers or markings while the batch created some on another page`,
+      hint: 'Rename it with update_page and use it, or remove it with delete_page',
+    }));
+}
+
+/**
  * Common part of the `plan_changes`, `propose_changes` and `revise_proposal` responses: the batch result. The `design`
  * key (stage #3587, decision 20) is also answered for an invalid batch, over what the operations that succeeded built,
  * with `partial: true` (decision 29 of #4002).
@@ -618,6 +642,7 @@ export async function batchReport(
       message: c.message,
     })),
     ...touchWarnings(refs, result.before, audits),
+    ...emptyPageWarnings(result.before, result.project),
   ];
   const created = createdRefs(refs, result);
   const membership = membershipView(

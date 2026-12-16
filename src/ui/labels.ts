@@ -4,6 +4,7 @@ import {
   MAX_CONTAINER_SIZE,
   MIN_MARKING_SIZE,
   ancestorsOf,
+  markingInstanceLabel,
   markingTypeName,
   projectIndex,
   type Annotation,
@@ -26,7 +27,13 @@ export function markingLabel(
   project: Project,
   marking: Pick<Marking, 'id' | 'name'>,
 ): string {
-  return marking.name ?? markingTypeName(project, marking.id) ?? t('marking.unnamed');
+  if (marking.name !== null) return marking.name;
+  const typeName = markingTypeName(project, marking.id);
+  if (typeName === null) return t('marking.unnamed');
+  const label = markingInstanceLabel(project, marking.id);
+  return label === null
+    ? typeName
+    : t('marking.instanceLabel', { type: typeName, label });
 }
 
 /** Name of an arrow endpoint; a marking that no longer exists becomes a neutral text. */
