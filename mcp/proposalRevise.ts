@@ -8,6 +8,7 @@ import {
   type ReviseError,
 } from '../src/model';
 import { MAX_WRITE_TREE_NODES } from './treeOps';
+import { aliasesOf } from './batchAnswer';
 import {
   batchReport,
   createdRefs,
@@ -251,6 +252,7 @@ async function compute(
   const labels = ProposalLabels.ofRefs(prepared.refs, new Refs(loaded));
   const { summary } = revised;
   const { warnings, design } = report;
+  const created = createdRefs(prepared.refs, result);
   return {
     proposal: revised.proposal,
     images: result.imageFiles,
@@ -278,7 +280,8 @@ async function compute(
         changed: itemsOf(summary.changed, revised.proposal.changes, labels),
         added: itemsOf(summary.added, revised.proposal.changes, labels),
         dropped: itemsOf(summary.dropped, current.changes, labels),
-        created: createdRefs(prepared.refs, result),
+        created,
+        aliases: aliasesOf(created),
         ...(Array.isArray(warnings) && warnings.length > 0 ? { warnings } : {}),
         ...(design === undefined ? {} : { design }),
       },

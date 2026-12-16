@@ -24,6 +24,7 @@ import { createServer } from '../../mcp/server';
 import { NOW } from '../model/fixtures';
 import { projectWithLayer } from '../support/projectWithLayer';
 import { encodePng, pixelAt, quadrants } from './images';
+import { withFullDetail } from './workspace';
 
 // PF2 (#3941, stage #2966, decisions 8 and 10): `render_container` draws the package images of a
 // library that a batch or an open proposal brings (`drawing-extras`' `images/logo.png`), instead of the
@@ -132,7 +133,7 @@ interface Reply {
 }
 
 async function call(name: string, args: Record<string, unknown>): Promise<Reply> {
-  const result = await client.callTool({ name, arguments: args });
+  const result = await client.callTool({ name, arguments: withFullDetail(name, args) });
   const content = result.content as { type: string; text?: string; data?: string }[];
   return {
     isError: result.isError === true,

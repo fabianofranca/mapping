@@ -162,15 +162,37 @@ export function lastProposal(calls) {
         typeof call.args.operationsFile === 'string' ? call.args.operationsFile : null,
       ref: data.proposal?.ref ?? null,
       project: call.args.project ?? null,
-      containers: (Array.isArray(data.created) ? data.created : [])
-        .filter((c) => c?.kind === 'container' && typeof c.ref === 'string')
-        .map((c) => ({ alias: c.alias ?? null, ref: c.ref })),
+      containers: containersOf(data),
+      containerCount: containerCount(data),
+      unlistedContainers: Math.max(0, containerCount(data) - containersOf(data).length),
       issues: planIssues(planned),
       warnings: planWarnings(planned),
       revisions: revisions.length,
     };
   }
   return null;
+}
+
+/**
+ * The containers a proposal creates, each with its alias and final reference. The full answer lists them in `created`;
+ * the compact one (stage #4002, B2) has no `created`, and the containers the batch aliased come from `aliases`.
+ */
+function containersOf(data) {
+  if (Array.isArray(data.created)) {
+    return data.created
+      .filter((c) => c?.kind === 'container' && typeof c.ref === 'string')
+      .map((c) => ({ alias: c.alias ?? null, ref: c.ref }));
+  }
+  return Object.entries(data.aliases ?? {})
+    .filter(([, c]) => typeof c?.ref === 'string' && /\/i\/[0-9a-f]+$/.test(c.ref))
+    .map(([alias, c]) => ({ alias, ref: c.ref }));
+}
+
+/** How many containers the proposal creates: `created` when the answer has it, else the counts of `changes`. */
+function containerCount(data) {
+  if (Array.isArray(data.created)) return containersOf(data).length;
+  const created = data.changes?.containers?.created;
+  return typeof created === 'number' ? created : containersOf(data).length;
 }
 
 /**

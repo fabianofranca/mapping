@@ -163,6 +163,60 @@ describe('metrics.mjs over the recorded logs', () => {
     ]);
   });
 
+  it('counts the containers from `aliases` and `changes` when the answer has no `created` (compact, stage #4002 B2)', async () => {
+    const m = await metricsPromise;
+    const answer = {
+      valid: true,
+      proposed: true,
+      proposal: { ref: 'mapping://bench-fx/p/3f2a9c1e' },
+      aliases: {
+        $team: { ref: 'mapping://bench-fx/i/aaaaaaaa', op: 0 },
+        $invite: { ref: 'mapping://bench-fx/m/bbbbbbbb', op: 1, node: 'tree' },
+      },
+      changes: { containers: { created: 2, updated: 0, deleted: 0 } },
+    };
+    const call = {
+      index: 0,
+      position: 0,
+      id: 1,
+      startMs: 0,
+      endMs: 1,
+      text: '',
+      name: 'propose_changes',
+      answered: true,
+      isError: false,
+      args: { project: 'bench-fx', title: 'Team', operations: [] },
+      data: answer,
+    };
+    const proposal = m.lastProposal([call])!;
+    expect(proposal.containers).toEqual([
+      { alias: '$team', ref: 'mapping://bench-fx/i/aaaaaaaa' },
+    ]);
+    // one container the batch never aliased: the count comes from `changes`
+    expect(proposal.containerCount).toBe(2);
+    expect(proposal.unlistedContainers).toBe(1);
+    const full = m.lastProposal([
+      {
+        ...call,
+        data: {
+          ...answer,
+          created: [
+            {
+              op: 0,
+              kind: 'container',
+              ref: 'mapping://bench-fx/i/aaaaaaaa',
+              alias: '$team',
+            },
+            { op: 1, kind: 'marking', ref: 'mapping://bench-fx/m/bbbbbbbb' },
+          ],
+        },
+      },
+    ])!;
+    expect(full.containers).toHaveLength(1);
+    expect(full.containerCount).toBe(1);
+    expect(full.unlistedContainers).toBe(0);
+  });
+
   it('process metrics: planned and drew before proposing, rounds, reads and errors', async () => {
     const m = await metricsPromise;
     const calls = m.toolCalls(m.parseLog(fixture('session-proposed.jsonl')));

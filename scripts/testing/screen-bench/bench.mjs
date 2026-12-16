@@ -518,6 +518,11 @@ function operationsOf(ctx, proposal) {
 
 async function drawProposal(ctx, pair, proposal) {
   const drawings = [];
+  if (proposal.unlistedContainers > 0) {
+    console.warn(
+      `${proposal.unlistedContainers} container(s) of the proposal have no alias and are not drawn or audited`,
+    );
+  }
   if (!proposal.ref || proposal.containers.length === 0) return drawings;
   const dir = path.join(pair.dir, 'drawings');
   mkdirSync(dir, { recursive: true });
