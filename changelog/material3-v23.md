@@ -2,4 +2,4 @@
 
 ## Adicionado
 
-- _(each phase adds its item)_
+- `material3-compose` declares its `design` section (the 15 type roles, the screen margin by window class 16/24/24 and the primary actions: `fab`, `extended-fab` and the filled `button`) and `topics` on `foundations` and `conventions`; `get_design_guidance` and `audit_container` read them as `declared` (D1, #5351).
