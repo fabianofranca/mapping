@@ -15,13 +15,13 @@ Annotation type: `navigation-drawer` (Components layer).
 
 Columns of `items` (one row per item):
 
-| Key               | Label            | Type   | Required | Options                                                   | Default |
-| ----------------- | ---------------- | ------ | -------- | --------------------------------------------------------- | ------- |
-| `label`           | Label            | string | yes      |                                                           |         |
-| `icon`            | Icon             | string | no       | free text; icon suggestions (`Home`, `Search`, `Person`…) |         |
-| `iconDescription` | Icon description | string | no       | free text                                                 |         |
-| `selected`        | Selected         | enum   | no       | `true`, `false`                                           | `false` |
-| `badge`           | Badge            | string | no       |                                                           |         |
+| Key               | Label            | Type   | Required | Options                                                  | Default |
+| ----------------- | ---------------- | ------ | -------- | -------------------------------------------------------- | ------- |
+| `label`           | Label            | string | yes      |                                                          |         |
+| `icon`            | Icon             | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         |
+| `iconDescription` | Icon description | string | no       | free text                                                |         |
+| `selected`        | Selected         | enum   | no       | `true`, `false`                                          | `false` |
+| `badge`           | Badge            | string | no       |                                                          |         |
 
 ## Compose
 

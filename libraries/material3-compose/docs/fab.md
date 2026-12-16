@@ -6,13 +6,13 @@ Annotation type: `fab` (Components layer).
 
 ## Fields
 
-| Key                  | Label        | Type   | Required | Options                                                   | Default            | Description                                                                                                                                                                                                                   |
-| -------------------- | ------------ | ------ | -------- | --------------------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `icon`               | Icon         | string | yes      | free text; icon suggestions (`Home`, `Search`, `Person`…) | `Add`              | Icon of the button.                                                                                                                                                                                                           |
-| `contentDescription` | Description  | string | no       |                                                           |                    | Accessibility text of the button.                                                                                                                                                                                             |
-| `size`               | Size         | enum   | no       | `small`, `regular`, `large`                               | `regular`          | small (40 dp), regular (56 dp) or large (96 dp).                                                                                                                                                                              |
-| `containerColor`     | Button color | enum   | no       | `ColorScheme` roles                                       | `primaryContainer` | Theme color role used for the button background.                                                                                                                                                                              |
-| `interaction`        | Interaction  | enum   | no       | `none`, `hovered`, `focused`, `pressed`                   | `none`             | Resting appearance of the interaction state: hovered, focused or pressed; none = no state layer. It only changes the drawing, it does not go in the code. The FAB has no disabled state (no enabled): the state always draws. |
+| Key                  | Label        | Type   | Required | Options                                                  | Default            | Description                                                                                                                                                                                                                   |
+| -------------------- | ------------ | ------ | -------- | -------------------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `icon`               | Icon         | icon   | yes      | name of an icon of the set (`home`, `search`, `person`…) | `add`              | Icon of the button.                                                                                                                                                                                                           |
+| `contentDescription` | Description  | string | no       |                                                          |                    | Accessibility text of the button.                                                                                                                                                                                             |
+| `size`               | Size         | enum   | no       | `small`, `regular`, `large`                              | `regular`          | small (40 dp), regular (56 dp) or large (96 dp).                                                                                                                                                                              |
+| `containerColor`     | Button color | enum   | no       | `ColorScheme` roles                                      | `primaryContainer` | Theme color role used for the button background.                                                                                                                                                                              |
+| `interaction`        | Interaction  | enum   | no       | `none`, `hovered`, `focused`, `pressed`                  | `none`             | Resting appearance of the interaction state: hovered, focused or pressed; none = no state layer. It only changes the drawing, it does not go in the code. The FAB has no disabled state (no enabled): the state always draws. |
 
 ## Compose
 
@@ -43,12 +43,12 @@ Notes from `code` (what the tool hands to the agent):
 
 ## Examples
 
-- **Add**: icon=Add, contentDescription=Add, size=regular
-- **Small tertiary**: icon=Edit, contentDescription=Edit, size=small, containerColor=tertiaryContainer
-- **Large**: icon=Add, contentDescription=Add, size=large
-- **Hovered**: icon=Add, contentDescription=Add, size=regular, interaction=hovered
-- **Focused**: icon=Edit, contentDescription=Edit, size=small, containerColor=tertiaryContainer, interaction=focused
-- **Pressed**: icon=Add, contentDescription=Add, size=large, interaction=pressed
+- **Add**: icon=add, contentDescription=Add, size=regular
+- **Small tertiary**: icon=edit, contentDescription=Edit, size=small, containerColor=tertiaryContainer
+- **Large**: icon=add, contentDescription=Add, size=large
+- **Hovered**: icon=add, contentDescription=Add, size=regular, interaction=hovered
+- **Focused**: icon=edit, contentDescription=Edit, size=small, containerColor=tertiaryContainer, interaction=focused
+- **Pressed**: icon=add, contentDescription=Add, size=large, interaction=pressed
 
 ## Fidelity
 
@@ -66,7 +66,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 - The regular is 56 with `corner-large`; the small, `corner-medium`; the large, `corner-extra-large` (the box comes from the marking, the drawing only picks the radius by the `size` field).
 - The background color is the `containerColor` role (default `primary-container`), in both modes through the role's token. The icon uses the content color that `contentColorFor` returns for the role (`primary-container` -> `on-primary-container`, `primary` -> `on-primary`, `inverse-surface` -> `inverse-on-surface`, `surface-container-*` -> `on-surface`…); roles that Compose does not match fall back to `on-surface`, the theme's `LocalContentColor`.
-- The icon is the `icon` node of the library's set, with the Compose name (`Add`) swapped for the set's name (`add`) in a `$switch` that covers the field's suggestions; it is 24, and 36 in the large (`LargeIconSize` of the `Defaults`, which the `.kt` itself marks as different from the 32 token).
+- The icon is the `icon` node of the library's set, which reads the `icon` field (`add`, the set's name); it is 24, and 36 in the large (`LargeIconSize` of the `Defaults`, which the `.kt` itself marks as different from the 32 token).
 - The shadow is that of elevation level 3 (`ContainerElevation`, 6 dp): the two level 3 shadows (point: `y` 1, `blur` 3; ambient: `y` 4, `blur` 8, `spread` 3; tokens `elevation-3-point` and `elevation-3-ambient`). Material 3 elevation values for the web: `elevation/internal/_elevation.scss` of `material-components/material-web` (version 2.5.0, commit `37aa14b843dcaeb3a46f898679fa6fcd109b1905`), a source outside Compose, which on Android hands the elevation to the platform and does not carry the numbers: point shadow in black at 30% and ambient shadow in black at 15%, with `y`, `blur` and `spread` per level (tokens `elevation-<n>-point` and `elevation-<n>-ambient`).
 
 **Interaction state (`interaction` field)**

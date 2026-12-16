@@ -6,14 +6,14 @@ Annotation type: `icon-toggle-button` (Components layer).
 
 ## Fields
 
-| Key                  | Label       | Type   | Required | Options                                                   | Default    | Description                                                                                                                                                                                                    |
-| -------------------- | ----------- | ------ | -------- | --------------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `icon`               | Icon        | string | yes      | free text; icon suggestions (`Home`, `Search`, `Person`…) | `Favorite` | Icon of the button.                                                                                                                                                                                            |
-| `contentDescription` | Description | string | no       |                                                           |            | Accessibility text of the button (goes in the Icon's `contentDescription`). Empty = no name for screen readers.                                                                                                |
-| `style`              | Style       | enum   | no       | `standard`, `filled`, `tonal`, `outlined`                 | `standard` | standard (IconToggleButton), filled (FilledIconToggleButton), tonal (FilledTonalIconToggleButton) or outlined (OutlinedIconToggleButton).                                                                      |
-| `checked`            | Checked     | enum   | no       | `true`, `false`                                           | `false`    | true turns the button on (the style's selection color).                                                                                                                                                        |
-| `enabled`            | Enabled     | enum   | no       | `true`, `false`                                           | `true`     | false disables the button.                                                                                                                                                                                     |
-| `interaction`        | Interaction | enum   | no       | `none`, `hovered`, `focused`, `pressed`                   | `none`     | Resting appearance of the interaction state: hovered, focused or pressed; none = no state layer. It only changes the drawing, it does not go in the code. With enabled false nothing is drawn (disabled wins). |
+| Key                  | Label       | Type   | Required | Options                                                  | Default    | Description                                                                                                                                                                                                    |
+| -------------------- | ----------- | ------ | -------- | -------------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `icon`               | Icon        | icon   | yes      | name of an icon of the set (`home`, `search`, `person`…) | `favorite` | Icon of the button.                                                                                                                                                                                            |
+| `contentDescription` | Description | string | no       |                                                          |            | Accessibility text of the button (goes in the Icon's `contentDescription`). Empty = no name for screen readers.                                                                                                |
+| `style`              | Style       | enum   | no       | `standard`, `filled`, `tonal`, `outlined`                | `standard` | standard (IconToggleButton), filled (FilledIconToggleButton), tonal (FilledTonalIconToggleButton) or outlined (OutlinedIconToggleButton).                                                                      |
+| `checked`            | Checked     | enum   | no       | `true`, `false`                                          | `false`    | true turns the button on (the style's selection color).                                                                                                                                                        |
+| `enabled`            | Enabled     | enum   | no       | `true`, `false`                                          | `true`     | false disables the button.                                                                                                                                                                                     |
+| `interaction`        | Interaction | enum   | no       | `none`, `hovered`, `focused`, `pressed`                  | `none`     | Resting appearance of the interaction state: hovered, focused or pressed; none = no state layer. It only changes the drawing, it does not go in the code. With enabled false nothing is drawn (disabled wins). |
 
 ## Compose
 
@@ -46,12 +46,12 @@ Notes from `code` (what the tool hands to the agent):
 
 ## Examples
 
-- **Off**: icon=Favorite, contentDescription=Favorite, style=standard, checked=false
-- **Filled on**: icon=Favorite, contentDescription=Favorite, style=filled, checked=true
-- **Outlined on**: icon=Notifications, contentDescription=Notifications, style=outlined, checked=true
-- **Hovered**: icon=Favorite, contentDescription=Favorite, style=filled, checked=true, interaction=hovered
-- **Focused**: icon=Notifications, contentDescription=Notifications, style=outlined, checked=false, interaction=focused
-- **Pressed**: icon=Favorite, contentDescription=Favorite, style=tonal, checked=true, interaction=pressed
+- **Off**: icon=favorite, contentDescription=Favorite, style=standard, checked=false
+- **Filled on**: icon=favorite, contentDescription=Favorite, style=filled, checked=true
+- **Outlined on**: icon=notifications, contentDescription=Notifications, style=outlined, checked=true
+- **Hovered**: icon=favorite, contentDescription=Favorite, style=filled, checked=true, interaction=hovered
+- **Focused**: icon=notifications, contentDescription=Notifications, style=outlined, checked=false, interaction=focused
+- **Pressed**: icon=favorite, contentDescription=Favorite, style=tonal, checked=true, interaction=pressed
 
 ## Fidelity
 

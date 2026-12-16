@@ -32,8 +32,19 @@ import {
 
 const LIB = join(__dirname, '../../libraries/material3-compose');
 const spec23 = (() => {
-  const parsed = parseSpecText(readFileSync(join(LIB, 'material3-compose.spec.json'), 'utf8'));
-  if (!parsed.ok) throw new Error('unreadable library: ' + JSON.stringify(parsed).slice(0, 200) + JSON.stringify((parsed as any).issues.map((i: any) => i.path + ' ' + i.message).filter((v: string, i: number) => i < 40)));
+  const parsed = parseSpecText(
+    readFileSync(join(LIB, 'material3-compose.spec.json'), 'utf8'),
+  );
+  if (!parsed.ok)
+    throw new Error(
+      'unreadable library: ' +
+        JSON.stringify(parsed).slice(0, 200) +
+        JSON.stringify(
+          (parsed as any).issues
+            .map((i: any) => i.path + ' ' + i.message)
+            .filter((v: string, i: number) => i < 40),
+        ),
+    );
   return parsed.spec;
 })();
 
@@ -60,12 +71,20 @@ function oldIconType(t: SpecAnnotationType): SpecAnnotationType {
     'icon-button': 'icon',
     'icon-toggle-button': 'icon',
   };
-  const out = { ...t } as SpecAnnotationType & { code?: Record<string, Record<string, unknown>> };
+  const out = { ...t } as SpecAnnotationType & {
+    code?: Record<string, Record<string, unknown>>;
+  };
   if (labels[t.id] !== undefined) out.labelField = labels[t.id]!;
   const compose = out.code?.compose;
   if (t.id === 'icon' && compose !== undefined) {
-    const { imageVector: _p, ...params } = (compose.params ?? {}) as Record<string, unknown>;
-    const { imageVector: _v, ...values } = (compose.values ?? {}) as Record<string, unknown>;
+    const { imageVector: _p, ...params } = (compose.params ?? {}) as Record<
+      string,
+      unknown
+    >;
+    const { imageVector: _v, ...values } = (compose.values ?? {}) as Record<
+      string,
+      unknown
+    >;
     out.code = { ...out.code, compose: { ...compose, params, values } };
   }
   return out;
@@ -75,7 +94,9 @@ function oldIconType(t: SpecAnnotationType): SpecAnnotationType {
 function asVersion22(spec: Spec): Spec {
   const steps = migration?.steps ?? [];
   const compose = (type: string, field: string): Record<string, string> => {
-    const s = steps.find((x) => x.op === 'map-values' && x.type === type && x.field === field);
+    const s = steps.find(
+      (x) => x.op === 'map-values' && x.type === type && x.field === field,
+    );
     return s?.op === 'map-values' ? s.values : {};
   };
   const revert = (type: string, f: SpecField, path: string): SpecField => {
@@ -92,21 +113,19 @@ function asVersion22(spec: Spec): Spec {
   };
   const layers = spec.layers.map((l) => ({
     ...l,
-    annotationTypes: l.annotationTypes.map(
-      (t): SpecAnnotationType => ({
-        ...t,
-        fields: (t.fields ?? []).map((f) =>
-          f.type === 'table'
-            ? {
-                ...f,
-                columns: (f.columns ?? []).map((c) =>
-                  revert(t.id, c as SpecField, `${f.key}.${c.key}`),
-                ),
-              }
-            : revert(t.id, f, f.key),
-        ),
-      }),
-    ),
+    annotationTypes: l.annotationTypes.map((t): SpecAnnotationType => ({
+      ...t,
+      fields: (t.fields ?? []).map((f) =>
+        f.type === 'table'
+          ? {
+              ...f,
+              columns: (f.columns ?? []).map((c) =>
+                revert(t.id, c as SpecField, `${f.key}.${c.key}`),
+              ),
+            }
+          : revert(t.id, f, f.key),
+      ),
+    })),
   }));
   return {
     ...spec,
@@ -147,7 +166,11 @@ describe('a v22 project updated to v23', () => {
         type: 'text-field',
         values: { leadingIcon: 'Email', trailingIcon: 'ShoppingCart' },
       },
-      { id: 'T2', type: 'text-field', values: { leadingIcon: 'rocket', trailingIcon: 'Rocket' } },
+      {
+        id: 'T2',
+        type: 'text-field',
+        values: { leadingIcon: 'rocket', trailingIcon: 'Rocket' },
+      },
       { id: 'T3', type: 'text-field', values: { leadingIcon: null } },
       {
         id: 'N1',
@@ -166,7 +189,10 @@ describe('a v22 project updated to v23', () => {
   it('maps the Compose names, keeps the other valid names and reports no loss', () => {
     const out = runLibraryMigrations(base(), spec23, 22, { newId: idGen('N') });
     const v = (id: string) => annotationOf(out.project, id).values ?? {};
-    expect(v('T1')).toMatchObject({ leadingIcon: 'email', trailingIcon: 'shopping_cart' });
+    expect(v('T1')).toMatchObject({
+      leadingIcon: 'email',
+      trailingIcon: 'shopping_cart',
+    });
     // `rocket` is a name of the set: kept. `Rocket` is not a name and not a Compose one: kept as it is.
     expect(v('T2')).toMatchObject({ leadingIcon: 'rocket', trailingIcon: 'Rocket' });
     expect(v('T3').leadingIcon ?? null).toBeNull();

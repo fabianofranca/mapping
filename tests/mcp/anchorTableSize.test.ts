@@ -83,9 +83,9 @@ const batchOf = (menuExtra: Record<string, unknown>): Operation[] => [
         style: 'menu',
         expanded: 'true',
         items: [
-          { text: 'Edit', leadingIcon: 'Edit' },
-          { text: 'Share', leadingIcon: 'Share' },
-          { text: 'Delete', leadingIcon: 'Delete' },
+          { text: 'Edit', leadingIcon: 'edit' },
+          { text: 'Share', leadingIcon: 'share' },
+          { text: 'Delete', leadingIcon: 'delete' },
         ],
       },
     },

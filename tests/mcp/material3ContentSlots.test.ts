@@ -87,7 +87,7 @@ const TREES: Record<
   'navigation-drawer': {
     tree: node(
       'navigation-drawer',
-      { headline: 'Mail', items: [{ label: 'Inbox', icon: 'Home' }] },
+      { headline: 'Mail', items: [{ label: 'Inbox', icon: 'home' }] },
       undefined,
       [node('text', { text: 'Storage 80%' }, 'content')],
     ),
@@ -146,12 +146,12 @@ describe('list-item: a slot with no child still draws the field', () => {
     const plain = renderCase('list-item', { headlineContent: 'Inbox' }, 'light');
     const leading = renderCase(
       'list-item',
-      { headlineContent: 'Inbox', leadingIcon: 'Home' },
+      { headlineContent: 'Inbox', leadingIcon: 'home' },
       'light',
     );
     const trailing = renderCase(
       'list-item',
-      { headlineContent: 'Inbox', trailingIcon: 'Check' },
+      { headlineContent: 'Inbox', trailingIcon: 'check' },
       'light',
     );
     expect(leading.raster.data).not.toEqual(plain.raster.data);

@@ -16,10 +16,10 @@ Annotation type: `bottom-sheet` (Components layer).
 
 Columns of `items` (one row per item):
 
-| Key     | Label | Type   | Required | Options                                                   | Default |
-| ------- | ----- | ------ | -------- | --------------------------------------------------------- | ------- |
-| `label` | Label | string | yes      |                                                           |         |
-| `icon`  | Icon  | string | no       | free text; icon suggestions (`Home`, `Search`, `Person`…) |         |
+| Key     | Label | Type   | Required | Options                                                  | Default |
+| ------- | ----- | ------ | -------- | -------------------------------------------------------- | ------- |
+| `label` | Label | string | yes      |                                                          |         |
+| `icon`  | Icon  | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         |
 
 ## Compose
 
@@ -76,7 +76,7 @@ Notes from the `code` (what the tool hands to the agent):
 
 ## Fidelity
 
-Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb65928ff` (decisions 1 to 3 of the faithful Material 3 stage). 1 dp = 1 component unit; the container density converts to image pixels (`docs/COMPONENT-FORMAT.md`, "Units and density"). The values come from the specialization tokens (`tokens`, in the `light` and `dark` modes), which mirror the androidx token files; no color, font or opacity is literal in the component, no text node declares `family` (all inherit `font-sans`) and the icon of the items is the `icon` node of the library set, through the `$switch` from the Compose name to the set one, with no SVG path in the component.
+Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb65928ff` (decisions 1 to 3 of the faithful Material 3 stage). 1 dp = 1 component unit; the container density converts to image pixels (`docs/COMPONENT-FORMAT.md`, "Units and density"). The values come from the specialization tokens (`tokens`, in the `light` and `dark` modes), which mirror the androidx token files; no color, font or opacity is literal in the component, no text node declares `family` (all inherit `font-sans`) and the icon of the items is the `icon` node of the library set, which reads the field's name, with no SVG path in the component.
 
 **Files used**
 

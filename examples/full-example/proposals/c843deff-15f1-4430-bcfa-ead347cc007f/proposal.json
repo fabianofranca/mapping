@@ -266,8 +266,8 @@
         "values": {
           "title": "Profile",
           "style": "small",
-          "navigationIcon": "ArrowBack",
-          "actionIcon1": "MoreVert"
+          "navigationIcon": "arrow_back",
+          "actionIcon1": "more_vert"
         },
         "entries": []
       }
@@ -294,8 +294,8 @@
         "values": {
           "headlineContent": "Marina",
           "supportingContent": "marina@example.com",
-          "leadingIcon": "Person",
-          "trailingIcon": "KeyboardArrowRight"
+          "leadingIcon": "person",
+          "trailingIcon": "keyboard_arrow_right"
         },
         "entries": []
       }
@@ -322,8 +322,8 @@
         "values": {
           "headlineContent": "Addresses",
           "supportingContent": "2 saved",
-          "leadingIcon": "Home",
-          "trailingIcon": "KeyboardArrowRight"
+          "leadingIcon": "home",
+          "trailingIcon": "keyboard_arrow_right"
         },
         "entries": []
       }

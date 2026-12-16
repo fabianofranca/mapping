@@ -22,7 +22,7 @@
     },
     {
       "id": "material3-compose",
-      "version": 22,
+      "version": 23,
       "file": "specs/material3-compose/material3-compose.spec.json"
     },
     {
@@ -1258,9 +1258,9 @@
       "values": {
         "title": "Settings",
         "style": "small",
-        "navigationIcon": "ArrowBack",
+        "navigationIcon": "arrow_back",
         "navigationIconDescription": "Back",
-        "actionIcon1": "MoreVert",
+        "actionIcon1": "more_vert",
         "actionIcon1Description": "More options"
       },
       "entries": []
@@ -1508,19 +1508,19 @@
           {
             "_id": "7ed1f7b9-1bad-4991-9323-e28414d9caa8",
             "label": "Home",
-            "icon": "Home",
+            "icon": "home",
             "selected": "false"
           },
           {
             "_id": "d3ec78de-a84f-4dcb-9e99-4a3d32ee322e",
             "label": "Search",
-            "icon": "Search",
+            "icon": "search",
             "selected": "false"
           },
           {
             "_id": "9c741738-2965-4504-a39b-bb5131a2f099",
             "label": "Profile",
-            "icon": "Person",
+            "icon": "person",
             "selected": "true"
           }
         ],
@@ -1542,9 +1542,9 @@
       "values": {
         "title": "Order #1024",
         "style": "small",
-        "navigationIcon": "ArrowBack",
+        "navigationIcon": "arrow_back",
         "navigationIconDescription": "Back",
-        "actionIcon1": "MoreVert",
+        "actionIcon1": "more_vert",
         "actionIcon1Description": "More options"
       },
       "entries": []
@@ -1582,8 +1582,8 @@
       "values": {
         "headlineContent": "Blue T-shirt",
         "supportingContent": "Size M · 1 pc",
-        "leadingIcon": "ShoppingCart",
-        "trailingIcon": "KeyboardArrowRight"
+        "leadingIcon": "shopping_cart",
+        "trailingIcon": "keyboard_arrow_right"
       },
       "entries": []
     },
@@ -1601,8 +1601,8 @@
       "values": {
         "headlineContent": "Black cap",
         "supportingContent": "One size · 1 pc",
-        "leadingIcon": "ShoppingCart",
-        "trailingIcon": "KeyboardArrowRight"
+        "leadingIcon": "shopping_cart",
+        "trailingIcon": "keyboard_arrow_right"
       },
       "entries": []
     },
@@ -1636,7 +1636,7 @@
         "typeId": "fab"
       },
       "values": {
-        "icon": "Add",
+        "icon": "add",
         "contentDescription": "Help",
         "size": "regular",
         "containerColor": "primaryContainer"
