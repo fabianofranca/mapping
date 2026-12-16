@@ -1107,6 +1107,7 @@
   "tests/model/material3ExpressoesEx6Slider.test.ts": 4.1,
   "tests/model/material3Fx5.test.ts": 14.3,
   "tests/model/material3HugLabelLine.test.ts": 0,
+  "tests/model/material3IconSet.test.ts": 0.5,
   "tests/model/material3LayoutAdoption.test.ts": 0.2,
   "tests/model/material3LazyOverflow.test.ts": 7.4,
   "tests/model/material3Mc5GrupoA.test.ts": 0.7,
