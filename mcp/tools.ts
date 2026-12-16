@@ -1101,7 +1101,7 @@ export function registerTools(
           .array(z.string())
           .optional()
           .describe(
-            `In place of \`ref\`: ${MIN_RENDER_REFS} to ${MAX_RENDER_REFS} containers (references or \`$alias\`es) of the same project. The batch or proposal is prepared once and the answer carries one image per container, in this order, each drawn as a single \`ref\` draws it (within the pixel limit), and \`containers\`: \`ref\`, \`alias\`, \`width\`, \`height\` and \`warnings\` of each. \`compare\` and \`region\` work with a single \`ref\` only (\`invalid-arguments\`).`,
+            `${MIN_RENDER_REFS} to ${MAX_RENDER_REFS} containers instead of \`ref\`: one image each, the batch prepared once (no \`compare\`/\`region\`).`,
           ),
         project: optionalProjectArg,
         ...previewArgs,
