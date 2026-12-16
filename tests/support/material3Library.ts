@@ -165,6 +165,7 @@ type Raw = {
   type?: string;
   name?: string;
   description?: string;
+  placeholder?: string;
   values?: Record<string, unknown>;
   columns?: Raw[];
   suggestions?: unknown;
@@ -811,7 +812,12 @@ export function v1WithEstados(
         !a4Keys(id).includes(f.key as string) &&
         !isFreeColorSibling(f),
     )
-    .map((f) => withoutCustomOption(withoutImportNotices(withoutAddedColumns(id, f))));
+    // B2 (#5345): the hints of `alert-dialog` and `search-bar` are the fields' `placeholder`, which v1 does not have.
+    .map((f) => {
+      const copy: Raw = { ...f };
+      delete copy.placeholder;
+      return withoutCustomOption(withoutImportNotices(withoutAddedColumns(id, copy)));
+    });
   const actualExamples = (now.examples ?? [])
     .filter(
       (e) =>

@@ -70,7 +70,30 @@
         "width": "fill",
         "height": "hug",
         "visible": {
-          "$has": "title"
+          "$or": [
+            {
+              "$has": "title"
+            },
+            {
+              "$and": [
+                {
+                  "$not": {
+                    "$has": "title"
+                  }
+                },
+                {
+                  "$not": {
+                    "$has": "text"
+                  }
+                },
+                {
+                  "$not": {
+                    "$has": "confirmButton"
+                  }
+                }
+              ]
+            }
+          ]
         },
         "layout": {
           "type": "column",
@@ -81,7 +104,8 @@
             "type": "text",
             "name": "title",
             "text": {
-              "$field": "title"
+              "$field": "title",
+              "default": "Title"
             },
             "width": "fill",
             "font": {
@@ -95,7 +119,15 @@
               }
             },
             "color": {
-              "$token": "on-surface"
+              "$if": {
+                "$has": "title"
+              },
+              "then": {
+                "$token": "on-surface"
+              },
+              "else": {
+                "$token": "on-surface-variant"
+              }
             }
           }
         ]
@@ -106,7 +138,30 @@
         "width": "fill",
         "height": "hug",
         "visible": {
-          "$has": "text"
+          "$or": [
+            {
+              "$has": "text"
+            },
+            {
+              "$and": [
+                {
+                  "$not": {
+                    "$has": "title"
+                  }
+                },
+                {
+                  "$not": {
+                    "$has": "text"
+                  }
+                },
+                {
+                  "$not": {
+                    "$has": "confirmButton"
+                  }
+                }
+              ]
+            }
+          ]
         },
         "layout": {
           "type": "column",
@@ -117,7 +172,8 @@
             "type": "text",
             "name": "text",
             "text": {
-              "$field": "text"
+              "$field": "text",
+              "default": "Supporting text"
             },
             "width": "fill",
             "font": {
@@ -225,7 +281,30 @@
               "justify": "center"
             },
             "visible": {
-              "$has": "confirmButton"
+              "$or": [
+                {
+                  "$has": "confirmButton"
+                },
+                {
+                  "$and": [
+                    {
+                      "$not": {
+                        "$has": "title"
+                      }
+                    },
+                    {
+                      "$not": {
+                        "$has": "text"
+                      }
+                    },
+                    {
+                      "$not": {
+                        "$has": "confirmButton"
+                      }
+                    }
+                  ]
+                }
+              ]
             },
             "children": [
               {
@@ -254,14 +333,23 @@
                         "type": "text",
                         "name": "label",
                         "text": {
-                          "$field": "confirmButton"
+                          "$field": "confirmButton",
+                          "default": "Confirm"
                         },
                         "font": {
                           "$token": "label-large",
                           "verticalAlign": "cap-middle"
                         },
                         "color": {
-                          "$token": "primary"
+                          "$if": {
+                            "$has": "confirmButton"
+                          },
+                          "then": {
+                            "$token": "primary"
+                          },
+                          "else": {
+                            "$token": "on-surface-variant"
+                          }
                         },
                         "width": "fill"
                       }
