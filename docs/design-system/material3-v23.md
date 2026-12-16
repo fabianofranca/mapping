@@ -1,4 +1,4 @@
-# Material 3 delivery: icon fields, slots, usage, design — épico `epic/material3-v23`
+# Material 3 delivery: icon fields, slots, usage, design — [Não lançado] (épico `epic/material3-v23`)
 
 ## Pendências
 
