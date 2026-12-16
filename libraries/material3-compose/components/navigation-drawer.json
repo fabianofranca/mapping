@@ -462,6 +462,16 @@
             }
           ]
         }
+      },
+      {
+        "type": "slot",
+        "id": "content",
+        "name": "content",
+        "width": "fill",
+        "height": "hug",
+        "layout": {
+          "type": "column"
+        }
       }
     ]
   }

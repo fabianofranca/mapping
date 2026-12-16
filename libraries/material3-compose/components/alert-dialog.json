@@ -299,6 +299,17 @@
         ]
       },
       {
+        "type": "slot",
+        "id": "content",
+        "name": "content",
+        "width": "fill",
+        "height": "hug",
+        "layout": {
+          "type": "column",
+          "padding": [0, 0, 24, 0]
+        }
+      },
+      {
         "type": "frame",
         "name": "buttons",
         "width": "fill",

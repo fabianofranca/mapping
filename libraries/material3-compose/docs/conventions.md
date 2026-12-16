@@ -6,6 +6,8 @@ How the library's markings become Jetpack Compose code and how its fields are re
 
 `onClick`, `icon = { … }`, `title = { … }` and `content` are lambdas, not fields: `params` passes only simple values (booleans, colors, numbers, enums). The `notes` of each type say how to build every slot from the fields (`label = { Text(label) }`) and from the children placed in the marking's named slots.
 
+A type that holds children declares them as `slots` in the spec and maps each one to its Compose parameter in `code.compose.slots`: `card.content`, `list-item.leading` and `trailing` (`leadingContent`, `trailingContent`), `alert-dialog.content` (`text`, after the `text` field, with no default content) and `navigation-drawer.content` (`drawerContent`, the sheet's content, not the screen beside it). A slot with default content draws the field it replaces until a child arrives (`leadingIcon`, `trailingIcon`); a slot with none takes no room while empty, and its padding exists only with children. A type with a single slot never stores `slot` on its children.
+
 ## Scaffold by the child's type
 
 The children of a `scaffold` go to the parameter that fits their type: `top-app-bar` in `topBar`, `navigation-bar` in `bottomBar`, `fab` and `extended-fab` in `floatingActionButton` and everything else in `content = { innerPadding -> … }`.

@@ -82,6 +82,12 @@ The field chooses the resting look of a state; it does not go into the `code` or
 - **Content colors:** the label (`on-surface`) and the icons (`on-surface-variant`) repeat the usual roles in all states (`ListItem*LeadingIconColor`, `ListItem*TrailingIconColor`).
 - **Structure:** the root became `layout` `none` and the content (the row of avatar, icon, texts and trailing content) went into the `body` frame; the size stays `hug` in height.
 
+**Slots (named, B1 of #5319)**
+
+- `leading` and `trailing` (`max: 1` each) are the `leadingContent` and `trailingContent` of `ListItem` (`ListItem.kt`, cited above; the compose commit is `5113b82a4ed6416d6344efa50e41db8cb65928ff`). They sit before and after the texts, hug in width.
+- Without a child the slot draws its default content, as before: `leading` draws `leadingImage` (or, without it, `leadingIcon`), `trailing` draws `trailingContent` and `trailingIcon`. A child (a `switch`, a `checkbox`, an `icon`) replaces it, and `get_code_hints` writes it in `leadingContent` or `trailingContent`, leaving the replaced fields out of the arguments.
+- The 16 between the slot and the texts is the slot's padding (its fallback carries it too): it exists only when the slot has a child or a default content, so an item with neither keeps the texts at the start as before.
+
 **What still differs from Compose**
 
 - `ListItem` does not clip any text: the `Text` that the screen passes decides the lines. The drawing adopts the clip above (`maxLines` 1, 1 and 1 or 2), which is the Material convention, and not a rule of the composable.

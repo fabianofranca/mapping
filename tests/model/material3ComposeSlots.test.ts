@@ -503,3 +503,82 @@ describe('a child of a slot hidden by `visible` stays in it (#1978, option A)', 
     expect(slotOfMap(draw(after).get('SW')!).BG).toBe('backgroundContent');
   });
 });
+
+// B1 of #5319 (decision 16): `card`, `list-item`, `alert-dialog` and `navigation-drawer` gain content slots. The drawing
+// without children is the previous version's (`tests/mcp/material3SlotsReference.test.ts`); the creation and the
+// code hints are in `tests/mcp/material3ContentSlots.test.ts`.
+const CONTENT: Record<
+  string,
+  readonly { id: string; parameter: string; max?: number; fallback: boolean }[]
+> = {
+  card: [{ id: 'content', parameter: 'content', fallback: false }],
+  'list-item': [
+    { id: 'leading', parameter: 'leadingContent', max: 1, fallback: true },
+    { id: 'trailing', parameter: 'trailingContent', max: 1, fallback: true },
+  ],
+  'alert-dialog': [{ id: 'content', parameter: 'text', fallback: false }],
+  'navigation-drawer': [{ id: 'content', parameter: 'drawerContent', fallback: false }],
+};
+const FOUR = Object.keys(CONTENT);
+
+describe('the four content-slot types declare their slots (decision 16 of #5319)', () => {
+  it.each(FOUR)('%s: the slots, in the template order, with the max', (id) => {
+    const slots = specTypeSlots(spec, id, componentOf(id));
+    expect(slots.map((s) => s.id)).toEqual(CONTENT[id]!.map((s) => s.id));
+    for (const want of CONTENT[id]!) {
+      const slot = slots.find((s) => s.id === want.id)!;
+      expect(slot.max, `${id}.${want.id} max`).toBe(want.max);
+      expect(slot.accepts, `${id}.${want.id} accepts`).toBeUndefined();
+    }
+    expect(componentOf(id).formatVersion).toBe(4);
+    for (const slot of typeOf(id).slots ?? []) expect(slot.name, slot.id).toBeTruthy();
+  });
+
+  it.each(FOUR)(
+    '%s: each slot maps to a `role: slot` parameter of the signature',
+    (id) => {
+      const sheetFile = typeOf(id).code?.compose?.signature;
+      const sheet = JSON.parse(readFileSync(join(ROOT, sheetFile as string), 'utf8')) as {
+        params: { name: string; role: string }[];
+      };
+      const map = (typeOf(id).code?.compose?.slots ?? {}) as Record<string, string>;
+      for (const want of CONTENT[id]!) {
+        expect(map[want.id], `${id}.${want.id}`).toBe(want.parameter);
+        expect(sheet.params.find((p) => p.name === want.parameter)?.role).toBe('slot');
+      }
+    },
+  );
+
+  it.each(FOUR)(
+    '%s: the slot node has a fallback only where the field drew before',
+    (id) => {
+      const found: { id: string; fallback: boolean }[] = [];
+      for (const node of walk(componentOf(id).template as never)) {
+        const raw = node as unknown as { type?: string; id?: string; fallback?: unknown };
+        if (raw.type === 'slot')
+          found.push({ id: raw.id as string, fallback: raw.fallback !== undefined });
+      }
+      expect(found).toEqual(
+        CONTENT[id]!.map((s) => ({ id: s.id, fallback: s.fallback })),
+      );
+    },
+  );
+
+  it.each(FOUR)('%s: the document cites the slot with the pinned commit', (id) => {
+    const doc = readFileSync(join(ROOT, 'docs', `${id}.md`), 'utf8');
+    const fidelity = doc.slice(doc.search(/^#+ .*Fidelity/im));
+    expect(fidelity, id).toMatch(/Slots \(named, B1 of #5319\)/);
+    expect(fidelity, id).toMatch(/5113b82a4ed6416d6344efa50e41db8cb65928ff/);
+  });
+
+  it('docs/conventions.md "Slots" lists the four types', () => {
+    const doc = readFileSync(join(ROOT, 'docs', 'conventions.md'), 'utf8');
+    for (const word of [
+      'card.content',
+      'list-item.leading',
+      'alert-dialog.content',
+      'drawerContent',
+    ])
+      expect(doc, word).toContain(word);
+  });
+});

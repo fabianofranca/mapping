@@ -21,6 +21,11 @@ export const SLOT_TYPES = [
   'switch',
   'swipe-to-dismiss',
   'bottom-sheet',
+  // B1 of #5319 (decision 16): the four types that gain content slots.
+  'card',
+  'list-item',
+  'alert-dialog',
+  'navigation-drawer',
 ] as const;
 export type SlotType = (typeof SLOT_TYPES)[number];
 export type Mode = 'light' | 'dark';
@@ -149,6 +154,76 @@ export const CASES: Record<SlotType, Record<string, Record<string, unknown>>> = 
     'no-handle': { title: 'Share', dragHandle: 'false', items: ITEMS },
     'no-title': { style: 'modal', items: ITEMS.slice(0, 1) },
     empty: { style: 'modal' },
+  },
+  card: {
+    filled: {
+      title: 'Praia do Rosa',
+      subtitle: 'Santa Catarina',
+      supportingText: 'Sunny weekend.',
+    },
+    elevated: {
+      style: 'elevated',
+      title: 'Praia do Rosa',
+      supportingText: 'Sunny weekend.',
+    },
+    outlined: { style: 'outlined', title: 'Praia do Rosa', subtitle: 'Santa Catarina' },
+    'title-only': { title: 'Praia do Rosa' },
+    empty: {},
+  },
+  'list-item': {
+    'headline-only': { headlineContent: 'Inbox' },
+    'two-lines': { headlineContent: 'Inbox', supportingContent: 'Unread messages' },
+    'three-lines': {
+      overlineContent: 'Mail',
+      headlineContent: 'Inbox',
+      supportingContent: 'Unread messages',
+    },
+    'leading-icon': { headlineContent: 'Inbox', leadingIcon: 'Home' },
+    'leading-image': {
+      headlineContent: 'Inbox',
+      leadingImage: 'https://example.com/a.jpg',
+    },
+    'trailing-text': { headlineContent: 'Inbox', trailingContent: '100+' },
+    'trailing-icon': { headlineContent: 'Inbox', trailingIcon: 'Check' },
+    both: {
+      headlineContent: 'Inbox',
+      supportingContent: 'Unread messages',
+      leadingIcon: 'Person',
+      trailingContent: '12',
+      trailingIcon: 'Check',
+    },
+    focused: { headlineContent: 'Inbox', leadingIcon: 'Home', interaction: 'focused' },
+    empty: {},
+  },
+  'alert-dialog': {
+    basic: {
+      title: 'Discard draft?',
+      text: 'The draft will be deleted.',
+      confirmButton: 'Discard',
+      dismissButton: 'Cancel',
+    },
+    icon: {
+      title: 'Discard draft?',
+      text: 'The draft will be deleted.',
+      confirmButton: 'Discard',
+      dismissButton: 'Cancel',
+      icon: 'Delete',
+    },
+    'no-text': { title: 'Discard draft?', confirmButton: 'Discard' },
+    'no-title': { text: 'The draft will be deleted.', confirmButton: 'OK' },
+    empty: {},
+  },
+  'navigation-drawer': {
+    default: {},
+    headline: { headline: 'Mail' },
+    items: {
+      headline: 'Mail',
+      items: [
+        { label: 'Inbox', icon: 'Home', selected: 'true' },
+        { label: 'Sent', icon: 'Send' },
+      ],
+    },
+    focused: { headline: 'Mail', interaction: 'focused' },
   },
 };
 

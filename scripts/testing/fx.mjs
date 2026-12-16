@@ -3,6 +3,7 @@
 // "format 4, extensions" epic (R25.71 to R25.74): `stroke.offset`, a clipped `wrap: none`,
 // `$token` with `alpha` and radius by `$token`, and `space-evenly` with `reverse`.
 import fs from 'node:fs';
+import { dropSlots } from './dropSlots.mjs';
 
 const file = process.argv[2] + '/components/card.json';
 const rect = (left, top, width, height, extra) => ({
@@ -68,3 +69,4 @@ const card = {
   },
 };
 fs.writeFileSync(file, JSON.stringify(card, null, 2));
+dropSlots(process.argv[2], ['card']);
