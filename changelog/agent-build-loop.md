@@ -6,4 +6,4 @@
 
 ## Adicionado
 
-- _(each phase adds its item)_
+- **MCP, the flow as data and as an image (E1, #5335).** `get_flow({ project, page? })` answers, per page, the screens and the arrows between them (`nodes` and `edges`, each end with its marking and container), and `render_page({ project, page, zoom?, drawingMode?, labels? })` draws the page as one image: every container at its canvas place, every arrow of the page and the container names, with the largest side at 2,048 px by default. Both read the project, a batch or an open proposal. The pure graph is `flowGraph` in `src/model/flowGraph.ts`.
