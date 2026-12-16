@@ -110,7 +110,7 @@ describe('the Catalog of Material 3 (Compose) with patterns, usage and search to
     expect(screen.getByText(t('catalog.view.noMatch'))).toBeTruthy();
   });
 
-  it('the `button` page shows the inferred profile block, and a pattern page shows its drawing', async () => {
+  it('the `button` page shows the profile block with its declared usage, and a pattern page shows its drawing', async () => {
     view();
     const buttonItem = document.querySelector(
       'button[data-type-id$="button"], button[data-type-id*="-button"]',
@@ -119,7 +119,7 @@ describe('the Catalog of Material 3 (Compose) with patterns, usage and search to
     const block = await screen.findByRole('group', { name: t('catalog.usage.title') });
     expect(within(block).getByText(t('catalog.usage.profile'))).toBeTruthy();
     expect(
-      within(block).getAllByText(`(${t('catalog.usage.inferred')})`).length,
+      within(block).getAllByText(`(${t('catalog.usage.declared')})`).length,
     ).toBeGreaterThan(0);
 
     fireEvent.click(

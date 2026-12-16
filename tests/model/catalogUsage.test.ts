@@ -65,8 +65,10 @@ describe('catalogUsage', () => {
     ]);
   });
 
-  it('a Material 3 button (no usage) gives only the profile', () => {
-    const usage = usageOf(material3, 'button')!;
+  it('a Material 3 button without usage gives only the profile', () => {
+    const entry = findEntry(material3, 'button')!;
+    const bare = { ...entry, type: { ...entry.type, usage: undefined } };
+    const usage = catalogUsage(material3, bare)!;
     expect(usage.when).toBeUndefined();
     expect(usage.whenNot).toBeUndefined();
     expect(usage.aliases).toEqual([]);
