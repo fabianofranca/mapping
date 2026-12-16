@@ -107,7 +107,7 @@ const rows = (
     icon: icons[i]!,
     selected: i === selected ? 'true' : 'false',
   })) as Row[];
-const ICONS: [string, string, string] = ['Home', 'Search', 'Person'];
+const ICONS: [string, string, string] = ['home', 'search', 'person'];
 const LABELS: [string, string, string] = ['Home', 'Search', 'Profile'];
 const THREE = rows(LABELS, ICONS);
 const textOnly = rows(LABELS, ['', '', '']);
@@ -319,9 +319,9 @@ describe('M4 group C — tabs', () => {
 
   it('scrollable: initial inset of 52, tabs with the content width (label plus 2 times 16) and at least 90', () => {
     const items = [
-      { label: 'Home', icon: 'Home', selected: 'true' },
-      { label: 'Account settings', icon: 'Settings', selected: 'false' },
-      { label: 'Profile', icon: 'Person', selected: 'false' },
+      { label: 'Home', icon: 'home', selected: 'true' },
+      { label: 'Account settings', icon: 'settings', selected: 'false' },
+      { label: 'Profile', icon: 'person', selected: 'false' },
     ];
     const d = draw('tabs', { items, style: 'primary-scrollable', iconPosition: 'top' });
     const tabs = boxesOf(d, NODE.tab);
@@ -366,7 +366,7 @@ describe('M4 group C — list-item', () => {
   it('one line at 56: title centered, 24 leading icon 16 from the edge and title 16 from the icon', () => {
     const d = both(
       'list-item',
-      { headlineContent: 'Wi-Fi', leadingIcon: 'Settings' },
+      { headlineContent: 'Wi-Fi', leadingIcon: 'settings' },
       size(H1),
     );
     for (const mode of ['light', 'dark'] as const) {
@@ -445,8 +445,8 @@ describe('M4 group C — list-item', () => {
         overlineContent: 'Today',
         headlineContent: 'Planning meeting',
         supportingContent: 'Room 3, with the product team.',
-        leadingIcon: 'Settings',
-        trailingIcon: 'Info',
+        leadingIcon: 'settings',
+        trailingIcon: 'info',
       },
       size(H3),
     );
@@ -494,7 +494,7 @@ describe('M4 group C — list-item', () => {
       );
     const d = draw(
       'list-item',
-      { headlineContent: long, leadingIcon: 'Settings' },
+      { headlineContent: long, leadingIcon: 'settings' },
       'light',
       size(H1),
     );
@@ -562,7 +562,7 @@ describe('M4 group C — list-item', () => {
         { width: W, height: null },
         options,
       ).height;
-    expect(height({ headlineContent: 'Wi-Fi', leadingIcon: 'Settings' })).toBe(H1);
+    expect(height({ headlineContent: 'Wi-Fi', leadingIcon: 'settings' })).toBe(H1);
     expect(
       height({ headlineContent: 'Ana', supportingContent: "Let's have lunch?" }),
     ).toBe(H2);

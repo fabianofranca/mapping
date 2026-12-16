@@ -247,9 +247,9 @@ describe('with children the fallback goes away (the default content is replaced,
   const bar = (children: 'none' | 'actions' | 'both'): ComponentDrawing => {
     let p = put(base(), 'BAB', 'bottom-app-bar', r(0, 720, 360, 80), {
       values: {
-        actionIcon1: 'Check',
-        actionIcon2: 'Edit',
-        floatingActionButton: 'Add',
+        actionIcon1: 'check',
+        actionIcon2: 'edit',
+        floatingActionButton: 'add',
       },
     });
     if (children !== 'none') {

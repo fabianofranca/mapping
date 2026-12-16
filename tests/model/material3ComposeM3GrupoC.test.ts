@@ -363,7 +363,7 @@ function instantiateAt(
 
 describe('M3 group C — segmented-button', () => {
   const W = 328;
-  const option = (label: string, selected = 'false', icon = '') => ({
+  const option = (label: string, selected = 'false', icon: string | null = null) => ({
     label,
     icon,
     selected,
@@ -439,7 +439,7 @@ describe('M3 group C — segmented-button', () => {
 
   it('the icon column appears in the unselected segment; when selected the check replaces it', () => {
     const d = draw('segmented-button', {
-      options: [option('House', 'false', 'Home'), option('Find', 'true', 'Search')],
+      options: [option('House', 'false', 'home'), option('Find', 'true', 'search')],
     });
     const home = iconOf(d, 'home');
     expect(home.node).toBeDefined();

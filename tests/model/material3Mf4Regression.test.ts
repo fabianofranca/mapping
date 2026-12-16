@@ -181,51 +181,51 @@ const RECORDED_VALUES: Record<string, Record<string, Record<string, unknown>>> =
   tabs: {
     preview: {
       items: [
-        { label: 'Início', icon: 'Home', selected: 'true' },
-        { label: 'Buscar', icon: 'Search', selected: 'false' },
-        { label: 'Perfil', icon: 'Person', selected: 'false' },
+        { label: 'Início', icon: 'home', selected: 'true' },
+        { label: 'Buscar', icon: 'search', selected: 'false' },
+        { label: 'Perfil', icon: 'person', selected: 'false' },
       ],
     },
     'Primárias com ícone acima': {
       items: [
-        { label: 'Início', icon: 'Home', selected: 'true' },
-        { label: 'Buscar', icon: 'Search', selected: 'false' },
-        { label: 'Perfil', icon: 'Person', selected: 'false' },
+        { label: 'Início', icon: 'home', selected: 'true' },
+        { label: 'Buscar', icon: 'search', selected: 'false' },
+        { label: 'Perfil', icon: 'person', selected: 'false' },
       ],
     },
     'Secundárias com ícone à esquerda': {
       items: [
-        { label: 'Início', icon: 'Home', selected: 'true' },
-        { label: 'Buscar', icon: 'Search', selected: 'false' },
-        { label: 'Perfil', icon: 'Person', selected: 'false' },
+        { label: 'Início', icon: 'home', selected: 'true' },
+        { label: 'Buscar', icon: 'search', selected: 'false' },
+        { label: 'Perfil', icon: 'person', selected: 'false' },
       ],
     },
     'Primárias roláveis': {
       items: [
-        { label: 'Início', icon: 'Home', selected: 'true' },
-        { label: 'Buscar', icon: 'Search', selected: 'false' },
-        { label: 'Perfil', icon: 'Person', selected: 'false' },
+        { label: 'Início', icon: 'home', selected: 'true' },
+        { label: 'Buscar', icon: 'search', selected: 'false' },
+        { label: 'Perfil', icon: 'person', selected: 'false' },
       ],
     },
     'Mouse sobre': {
       items: [
-        { label: 'Início', icon: 'Home', selected: 'true' },
-        { label: 'Buscar', icon: 'Search', selected: 'false' },
-        { label: 'Perfil', icon: 'Person', selected: 'false' },
+        { label: 'Início', icon: 'home', selected: 'true' },
+        { label: 'Buscar', icon: 'search', selected: 'false' },
+        { label: 'Perfil', icon: 'person', selected: 'false' },
       ],
     },
     'Com foco': {
       items: [
-        { label: 'Início', icon: 'Home', selected: 'true' },
-        { label: 'Buscar', icon: 'Search', selected: 'false' },
-        { label: 'Perfil', icon: 'Person', selected: 'false' },
+        { label: 'Início', icon: 'home', selected: 'true' },
+        { label: 'Buscar', icon: 'search', selected: 'false' },
+        { label: 'Perfil', icon: 'person', selected: 'false' },
       ],
     },
     Pressionado: {
       items: [
-        { label: 'Início', icon: 'Home', selected: 'true' },
-        { label: 'Buscar', icon: 'Search', selected: 'false' },
-        { label: 'Perfil', icon: 'Person', selected: 'false' },
+        { label: 'Início', icon: 'home', selected: 'true' },
+        { label: 'Buscar', icon: 'search', selected: 'false' },
+        { label: 'Perfil', icon: 'person', selected: 'false' },
       ],
     },
   },

@@ -107,7 +107,7 @@ function checkExamples(id: string) {
 
 describe.each(['fab', 'extended-fab'])('%s: interaction field', (id) => {
   const base: Record<string, string> =
-    id === 'fab' ? { icon: 'Add' } : { text: 'Create', icon: 'Add' };
+    id === 'fab' ? { icon: 'add' } : { text: 'Create', icon: 'add' };
 
   it('is an optional enum with the token options, default none, outside the code and the variants', () => {
     checkField(id, /no enabled|no disabled state/i);
@@ -195,7 +195,7 @@ describe('extended-fab: collapsed and text only', () => {
     'the layer exists with expanded false and without an icon (%s)',
     (mode) => {
       const cases: Record<string, string>[] = [
-        { text: 'Edit', icon: 'Edit', expanded: 'false' },
+        { text: 'Edit', icon: 'edit', expanded: 'false' },
         { text: 'Create' },
       ];
       for (const values of cases) {
@@ -232,12 +232,12 @@ describe('icon-button: interaction field', () => {
     (style, mode) => {
       const none = json(
         'icon-button',
-        { icon: 'Edit', style, interaction: 'none' },
+        { icon: 'edit', style, interaction: 'none' },
         mode,
       );
       const t = tokensOf(mode);
       for (const interaction of STATES) {
-        const values = { icon: 'Edit', style, interaction };
+        const values = { icon: 'edit', style, interaction };
         expect(draw('icon-button', values, mode).warnings).toEqual([]);
         expect(json('icon-button', values, mode), `${style} ${interaction}`).not.toBe(
           none,
@@ -248,7 +248,7 @@ describe('icon-button: interaction field', () => {
         });
       }
       expect(
-        layer('icon-button', { icon: 'Edit', style, interaction: 'none' }, mode),
+        layer('icon-button', { icon: 'edit', style, interaction: 'none' }, mode),
       ).toBe(undefined);
     },
   );
@@ -257,12 +257,12 @@ describe('icon-button: interaction field', () => {
     '%s: with enabled false the interaction draws nothing',
     (style) => {
       for (const mode of MODES) {
-        const off = json('icon-button', { icon: 'Edit', style, enabled: 'false' }, mode);
+        const off = json('icon-button', { icon: 'edit', style, enabled: 'false' }, mode);
         for (const interaction of STATES) {
           expect(
             json(
               'icon-button',
-              { icon: 'Edit', style, enabled: 'false', interaction },
+              { icon: 'edit', style, enabled: 'false', interaction },
               mode,
             ),
             `${style} ${interaction}`,
@@ -277,7 +277,7 @@ describe('icon-button: interaction field', () => {
       for (const interaction of STATES) {
         expect(
           shadows(
-            draw('icon-button', { icon: 'Edit', style, interaction }, 'light').root,
+            draw('icon-button', { icon: 'edit', style, interaction }, 'light').root,
           ),
         ).toEqual([]);
       }
@@ -285,7 +285,7 @@ describe('icon-button: interaction field', () => {
     const outline = (interaction: string) =>
       JSON.stringify(
         byName(
-          draw('icon-button', { icon: 'Edit', style: 'outlined', interaction }, 'light')
+          draw('icon-button', { icon: 'edit', style: 'outlined', interaction }, 'light')
             .root,
           NAMES.outline,
         ),
@@ -321,11 +321,11 @@ describe('icon-toggle-button: interaction field', () => {
   it.each(cases)(
     '%s checked=%s (%s): hovered, focused and pressed differ from none, with the selection layer',
     (style, checked, mode) => {
-      const none = json('icon-toggle-button', { icon: 'Favorite', style, checked }, mode);
+      const none = json('icon-toggle-button', { icon: 'favorite', style, checked }, mode);
       const t = tokensOf(mode);
       const [on, off] = TOGGLE_LAYER[style];
       for (const interaction of STATES) {
-        const values = { icon: 'Favorite', style, checked, interaction };
+        const values = { icon: 'favorite', style, checked, interaction };
         expect(draw('icon-toggle-button', values, mode).warnings).toEqual([]);
         expect(
           json('icon-toggle-button', values, mode),
@@ -342,7 +342,7 @@ describe('icon-toggle-button: interaction field', () => {
   it.each(cases)(
     '%s checked=%s (%s): with enabled false the interaction draws nothing',
     (style, checked, mode) => {
-      const base = { icon: 'Favorite', style, checked, enabled: 'false' };
+      const base = { icon: 'favorite', style, checked, enabled: 'false' };
       const off = json('icon-toggle-button', base, mode);
       for (const interaction of STATES) {
         expect(json('icon-toggle-button', { ...base, interaction }, mode)).toBe(off);
@@ -356,7 +356,7 @@ describe('icon-toggle-button: interaction field', () => {
         byName(
           draw(
             'icon-toggle-button',
-            { icon: 'Favorite', style: 'outlined', checked, interaction },
+            { icon: 'favorite', style: 'outlined', checked, interaction },
             'light',
           ).root,
           NAMES.outline,

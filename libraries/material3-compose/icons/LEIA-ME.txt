@@ -11,10 +11,11 @@ folder), licensed under the Apache License 2.0. The license text is in LICENSE-m
 next to it.
 
 The name of each icon is the package's, in snake_case (home, keyboard_arrow_right), in order. The icon
-fields of the types store the Compose name (Home, KeyboardArrowRight, what goes in
-Icons.Default.<name>), and the component translates one into the other. An icon that is a circle or an
-ellipse in the package becomes a path of two arcs, and an icon with several elements takes one "paths"
-item per element ("fillRule": "evenodd" where the package says so).
+fields of the types are icon fields and store that same name: one spelling, no translation in the
+components. The Compose name (Home, KeyboardArrowRight) only appears in the code of the icon type
+(values.imageVector: Icons.Filled.Home). An icon that is a circle or an ellipse in the package becomes
+a path of two arcs, and an icon with several elements takes one "paths" item per element ("fillRule":
+"evenodd" where the package says so).
 
 "mirror": true marks the 144 icons that androidx puts in Icons.AutoMirrored.Filled (arrow_back,
 arrow_forward, keyboard_arrow_left, keyboard_arrow_right, list, send, help...): in the rtl reading

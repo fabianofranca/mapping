@@ -132,7 +132,7 @@ describe('MC5 group C — button, the height follows the label lines (Button.kt 
   it.each(STYLES.flatMap((style) => MODES.map((mode) => [style, mode] as const)))(
     'the %s button with a long label draws without warnings at the fitted size (%s)',
     (style, mode) => {
-      const values = { label: 'Save and continue', style, icon: 'Add' };
+      const values = { label: 'Save and continue', style, icon: 'add' };
       const fit = arrange('button', values, 136, 40, mode);
       expect(fit.height).toBe(56);
       const { drawing } = drawFitted('button', values, mode, fit);
@@ -158,7 +158,7 @@ describe('MC5 group C — button, the height follows the label lines (Button.kt 
 // extended-fab
 // ---------------------------------------------------------------------------------------------
 describe('MC5 group C — extended-fab, the height follows the label lines (FloatingActionButton.kt 159 to 161)', () => {
-  const base = { text: 'Create', icon: 'Add' };
+  const base = { text: 'Create', icon: 'add' };
 
   it('sizing.height is hug, the root keeps the minimum of 56 and the content and the label hug the height', () => {
     const comp = entryOf('extended-fab').component!;
@@ -192,7 +192,7 @@ describe('MC5 group C — extended-fab, the height follows the label lines (Floa
   );
 
   it.each(MODES)('collapsed (icon only) stays at the 56 minimum (%s)', (mode) => {
-    const values = { text: 'Create a new invoice note', icon: 'Add', expanded: 'false' };
+    const values = { text: 'Create a new invoice note', icon: 'add', expanded: 'false' };
     expect(arrange('extended-fab', values, 56, 56, mode)).toEqual({
       width: 56,
       height: 56,
@@ -242,12 +242,12 @@ describe('MC5 group C — chip, the height follows the label lines (Chip.kt 2059
   ];
   const ICONS: Values[] = [
     {},
-    { leadingIcon: 'DateRange' },
-    { trailingIcon: 'Close' },
-    { leadingIcon: 'DateRange', trailingIcon: 'Close' },
+    { leadingIcon: 'date_range' },
+    { trailingIcon: 'close' },
+    { leadingIcon: 'date_range', trailingIcon: 'close' },
     { selected: 'true' },
-    { selected: 'true', trailingIcon: 'Close' },
-    { avatar: 'https://example.com/ana.png', trailingIcon: 'Close' },
+    { selected: 'true', trailingIcon: 'close' },
+    { avatar: 'https://example.com/ana.png', trailingIcon: 'close' },
   ];
   const cases = STYLES.flatMap((style) =>
     ICONS.flatMap((icons) =>
@@ -351,7 +351,7 @@ describe.each(['text-field', 'secure-text-field'])(
 // search-bar
 // ---------------------------------------------------------------------------------------------
 describe('MC5 group C — search-bar, the width limits of the root (SearchBar.kt 1356 to 1360, 665 and 2711 to 2714)', () => {
-  const bar = { placeholder: 'Search', leadingIcon: 'Search', style: 'bar' };
+  const bar = { placeholder: 'Search', leadingIcon: 'search', style: 'bar' };
   const docked = { ...bar, style: 'docked' };
 
   it('the root keeps minWidth 360 and maxWidth 720 (the docked one pins both at 360)', () => {

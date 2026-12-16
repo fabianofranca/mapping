@@ -6,18 +6,18 @@ Annotation type: `bottom-app-bar` (Components layer).
 
 ## Fields
 
-| Key                               | Label                       | Type   | Required | Options                                                   | Default | Description                                                                                                                               |
-| --------------------------------- | --------------------------- | ------ | -------- | --------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `actionIcon1`                     | Action 1                    | string | no       | free text; icon suggestions (`Home`, `Search`, `Person`…) |         | First action icon, on the left. Empty = no action.                                                                                        |
-| `actionIcon1Description`          | Action 1 description        | string | no       | free text                                                 |         | Accessible name of action 1 (it is an action): what a screen reader reads ("Search", "Open the menu"). Empty = a pending item.            |
-| `actionIcon2`                     | Action 2                    | string | no       | free text; icon suggestions (`Home`, `Search`, `Person`…) |         | Second action icon. Empty = no action.                                                                                                    |
-| `actionIcon2Description`          | Action 2 description        | string | no       | free text                                                 |         | Accessible name of action 2 (it is an action): what a screen reader reads ("Search", "Open the menu"). Empty = a pending item.            |
-| `actionIcon3`                     | Action 3                    | string | no       | free text; icon suggestions (`Home`, `Search`, `Person`…) |         | Third action icon. Empty = no action.                                                                                                     |
-| `actionIcon3Description`          | Action 3 description        | string | no       | free text                                                 |         | Accessible name of action 3 (it is an action): what a screen reader reads ("Search", "Open the menu"). Empty = a pending item.            |
-| `actionIcon4`                     | Action 4                    | string | no       | free text; icon suggestions (`Home`, `Search`, `Person`…) |         | Fourth action icon. Empty = no action.                                                                                                    |
-| `actionIcon4Description`          | Action 4 description        | string | no       | free text                                                 |         | Accessible name of action 4 (it is an action): what a screen reader reads ("Search", "Open the menu"). Empty = a pending item.            |
-| `floatingActionButton`            | Floating button             | string | no       | free text; icon suggestions (`Home`, `Search`, `Person`…) |         | Icon of the FAB embedded on the right (floatingActionButton parameter). Empty = no FAB.                                                   |
-| `floatingActionButtonDescription` | Floating button description | string | no       | free text                                                 |         | Accessible name of the floating button (it is an action): what a screen reader reads ("Search", "Open the menu"). Empty = a pending item. |
+| Key                               | Label                       | Type   | Required | Options                                                  | Default | Description                                                                                                                               |
+| --------------------------------- | --------------------------- | ------ | -------- | -------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `actionIcon1`                     | Action 1                    | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         | First action icon, on the left. Empty = no action.                                                                                        |
+| `actionIcon1Description`          | Action 1 description        | string | no       | free text                                                |         | Accessible name of action 1 (it is an action): what a screen reader reads ("Search", "Open the menu"). Empty = a pending item.            |
+| `actionIcon2`                     | Action 2                    | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         | Second action icon. Empty = no action.                                                                                                    |
+| `actionIcon2Description`          | Action 2 description        | string | no       | free text                                                |         | Accessible name of action 2 (it is an action): what a screen reader reads ("Search", "Open the menu"). Empty = a pending item.            |
+| `actionIcon3`                     | Action 3                    | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         | Third action icon. Empty = no action.                                                                                                     |
+| `actionIcon3Description`          | Action 3 description        | string | no       | free text                                                |         | Accessible name of action 3 (it is an action): what a screen reader reads ("Search", "Open the menu"). Empty = a pending item.            |
+| `actionIcon4`                     | Action 4                    | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         | Fourth action icon. Empty = no action.                                                                                                    |
+| `actionIcon4Description`          | Action 4 description        | string | no       | free text                                                |         | Accessible name of action 4 (it is an action): what a screen reader reads ("Search", "Open the menu"). Empty = a pending item.            |
+| `floatingActionButton`            | Floating button             | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         | Icon of the FAB embedded on the right (floatingActionButton parameter). Empty = no FAB.                                                   |
+| `floatingActionButtonDescription` | Floating button description | string | no       | free text                                                |         | Accessible name of the floating button (it is an action): what a screen reader reads ("Search", "Open the menu"). Empty = a pending item. |
 
 ## Compose
 
@@ -58,13 +58,13 @@ Notes from the `code` (what the tool hands to the agent):
 
 ## Examples
 
-- **With floating button**: actionIcon1=Check, actionIcon1Description=Done, actionIcon2=Edit, actionIcon2Description=Edit, actionIcon3=Favorite, actionIcon3Description=Favorite, floatingActionButton=Add, floatingActionButtonDescription=Add
-- **Four actions**: actionIcon1=Home, actionIcon1Description=Home, actionIcon2=Search, actionIcon2Description=Search, actionIcon3=Person, actionIcon3Description=Profile, actionIcon4=Settings, actionIcon4Description=Settings
-- **One action and button**: actionIcon1=Search, actionIcon1Description=Search, floatingActionButton=Edit, floatingActionButtonDescription=Edit
+- **With floating button**: actionIcon1=check, actionIcon1Description=Done, actionIcon2=edit, actionIcon2Description=Edit, actionIcon3=favorite, actionIcon3Description=Favorite, floatingActionButton=add, floatingActionButtonDescription=Add
+- **Four actions**: actionIcon1=home, actionIcon1Description=Home, actionIcon2=search, actionIcon2Description=Search, actionIcon3=person, actionIcon3Description=Profile, actionIcon4=settings, actionIcon4Description=Settings
+- **One action and button**: actionIcon1=search, actionIcon1Description=Search, floatingActionButton=edit, floatingActionButtonDescription=Edit
 
 ## Fidelity
 
-Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb65928ff` (decisions 1 to 3 of the faithful Material 3 stage). 1 dp = 1 component unit; the container density converts to image pixels (`docs/COMPONENT-FORMAT.md`, "Units and density"). The values come from the specialization tokens (`tokens`, in the `light` and `dark` modes), which mirror the androidx token files; no color, font or radius is literal in the component and the icons are the `icon` node of the library set, chosen by the field's `$switch` (no SVG path in the component).
+Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb65928ff` (decisions 1 to 3 of the faithful Material 3 stage). 1 dp = 1 component unit; the container density converts to image pixels (`docs/COMPONENT-FORMAT.md`, "Units and density"). The values come from the specialization tokens (`tokens`, in the `light` and `dark` modes), which mirror the androidx token files; no color, font or radius is literal in the component and the icons are the `icon` node of the library set, which reads each icon field (no SVG path in the component).
 
 **Files used**
 

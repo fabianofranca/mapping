@@ -8,6 +8,7 @@ import {
   drawIn,
   files,
   text,
+  v1IconValues,
   v1WithEstados,
   COMPOSE_SIZES,
 } from '../support/material3Library';
@@ -78,7 +79,11 @@ describe('M4 — navigation and lists in format 4', () => {
       const types = fieldTypesOf(type);
       expect(actual).toEqual(withCurrentText(expected, actual, types));
       expect(withoutAddedPreview(id, now.preview)).toEqual(
-        previewWithCurrentText(before.preview, now.preview, types),
+        previewWithCurrentText(
+          v1IconValues((before as { fields: unknown[] }).fields, before.preview as Rec),
+          now.preview,
+          types,
+        ),
       );
       expect(now.minSize).toEqual(before.minSize);
       expect(now.size).toEqual(COMPOSE_SIZES[id] ?? before.size);

@@ -167,7 +167,57 @@ type Raw = {
   description?: string;
   values?: Record<string, unknown>;
   columns?: Raw[];
+  suggestions?: unknown;
+  default?: unknown;
 };
+
+/**
+ * A8/A3 (#5319): the v1 icon fields were `string` with the Compose names as suggestions; they are now `icon` fields
+ * with the snake_case names of the Material set (empty is `null`). The v1 fixture is frozen, so its expectations are
+ * brought to the new shape here: field type and suggestions, and the icon values (`ArrowBack` to `arrow_back`).
+ */
+const isV1IconField = (f: Raw): boolean =>
+  f.type === 'string' && Array.isArray(f.suggestions);
+export const iconSnake = (name: string): string =>
+  name.replace(/(?<!^)([A-Z])/g, '_$1').toLowerCase();
+function iconField(f: Raw): Raw {
+  if (f.type === 'table')
+    return { ...f, columns: (f.columns ?? []).map(iconField) } as Raw;
+  if (!isV1IconField(f)) return f;
+  const { suggestions: _suggestions, default: dflt, ...rest } = f;
+  void _suggestions;
+  return {
+    ...rest,
+    type: 'icon',
+    ...(typeof dflt === 'string' && dflt !== '' ? { default: iconSnake(dflt) } : {}),
+  };
+}
+const iconValue = (v: unknown): unknown =>
+  typeof v === 'string' ? (v === '' ? null : iconSnake(v)) : v;
+/** The values of a v1 preview or example with the icon fields (and table columns) of `v1Fields` in the new shape. */
+export function v1IconValues(
+  v1Fields: readonly unknown[],
+  values: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+  if (values === undefined) return undefined;
+  const byKey = new Map((v1Fields as readonly Raw[]).map((f) => [f.key, f]));
+  return Object.fromEntries(
+    Object.entries(values).map(([k, v]) => {
+      const f = byKey.get(k);
+      if (f !== undefined && isV1IconField(f)) return [k, iconValue(v)];
+      if (f?.type === 'table' && Array.isArray(v))
+        return [
+          k,
+          v.map((row) =>
+            row === null || typeof row !== 'object'
+              ? row
+              : v1IconValues(f.columns ?? [], row as Record<string, unknown>),
+          ),
+        ];
+      return [k, v];
+    }),
+  );
+}
 
 /**
  * The frozen v1 packages (`tests/fixtures/material3-*-v1.json`) keep the Portuguese text of the old library, while the
@@ -711,7 +761,7 @@ export function v1WithEstados(
   const now = nowType as { fields: Raw[]; examples?: Raw[] };
   const before = beforeType as { fields: Raw[]; examples?: Raw[] };
   const noDefault = V1_NO_DEFAULT[id];
-  const expectedFields = before.fields.map((f) => {
+  const expectedFields = before.fields.map(iconField).map((f) => {
     if (id === 'slider' && f.key !== undefined && f.key in SLIDER_NUMBERS) {
       const nowField = now.fields.find((n) => n.key === f.key);
       return {
@@ -754,10 +804,13 @@ export function v1WithEstados(
         !A4_EXAMPLES[id]?.includes(e.name as string),
     )
     .map((e) => withoutA4Values(id, withoutTableValues(now.fields, e)));
+  const v1Examples = (before.examples ?? []).map((e) =>
+    e.values === undefined ? e : { ...e, values: v1IconValues(before.fields, e.values) },
+  );
   const expectedExamples =
     id === 'slider'
-      ? (before.examples ?? []).map((e) => ({ ...e, values: toNumbers(e.values) }))
-      : (before.examples ?? [])
+      ? v1Examples.map((e) => ({ ...e, values: toNumbers(e.values) }))
+      : v1Examples
           .filter((e) => !L2_REMOVED_EXAMPLES[id]?.includes(e.name as string))
           .map((e) => withoutA4Values(id, e));
   return {

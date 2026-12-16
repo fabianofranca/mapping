@@ -325,8 +325,8 @@ describe('MC6 dropdown-menu — the width by the widest item, between 112 and 28
 
   it('the width is that of the widest item plus the 12 on each side and the icon on the left', () => {
     const items = [
-      item('Edit', { leadingIcon: 'Edit' }),
-      item('Share with the team', { leadingIcon: 'Share' }),
+      item('Edit', { leadingIcon: 'edit' }),
+      item('Share with the team', { leadingIcon: 'share' }),
     ];
     const fit = fittedSize('dropdown-menu', menu(items));
     expect(fit.width).toBe(ceilFit(textWidth('Share with the team') + 12 + 24 + 12 + 12));
@@ -335,7 +335,7 @@ describe('MC6 dropdown-menu — the width by the widest item, between 112 and 28
   });
 
   it('the width of the icon on the right also counts (24 and 12 of spacing)', () => {
-    const items = [item('Save', { trailingIcon: 'Check' })];
+    const items = [item('Save', { trailingIcon: 'check' })];
     const fit = fittedSize('dropdown-menu', menu(items));
     // 12 + text + 12 + 24 + 12 = 60 + the text, but never less than 112
     expect(fit.width).toBe(Math.max(112, ceilFit(textWidth('Save') + 12 + 12 + 24 + 12)));
@@ -348,7 +348,7 @@ describe('MC6 dropdown-menu — the width by the widest item, between 112 and 28
       menu([
         item(
           'An item with a text much longer than what fits in two hundred and eighty pixels',
-          { leadingIcon: 'Edit' },
+          { leadingIcon: 'edit' },
         ),
         item('Delete'),
       ]),
@@ -361,10 +361,10 @@ describe('MC6 dropdown-menu — the width by the widest item, between 112 and 28
     'at the fitted size all items have the menu width and the long text grows in height, without warnings (%s)',
     (mode) => {
       const values = menu([
-        item('Edit', { leadingIcon: 'Edit' }),
+        item('Edit', { leadingIcon: 'edit' }),
         item(
           'An item with a text much longer than what fits in two hundred and eighty pixels',
-          { trailingIcon: 'Check' },
+          { trailingIcon: 'check' },
         ),
       ]);
       const { drawing, box } = drawFitted('dropdown-menu', values, mode);

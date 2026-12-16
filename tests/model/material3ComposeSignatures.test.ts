@@ -49,7 +49,7 @@ const NAMES = {
 } as const;
 
 // Pinned by CP3 of #3300; R18.14 cites it.
-const PENDING_COUNT = 54;
+const PENDING_COUNT = 53;
 
 const COMMIT = '5113b82a4ed6416d6344efa50e41db8cb65928ff';
 
@@ -80,8 +80,8 @@ function readSignature(path: string) {
 }
 
 describe('Material 3 (Compose): the signature sheets (decision 14 of #1079)', () => {
-  it('is formatVersion 40 and at least version 18 (each epic that changes the library raises it; the number is not fixed here)', () => {
-    expect(spec.formatVersion).toBe(40);
+  it('is formatVersion 43 and at least version 18 (each epic that changes the library raises it; the number is not fixed here)', () => {
+    expect(spec.formatVersion).toBe(43);
     expect(spec.version).toBeGreaterThanOrEqual(18);
   });
 

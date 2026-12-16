@@ -354,11 +354,11 @@ describe('Material 3 (Compose) library', () => {
     expect(report.warnings).toEqual([]);
   }, 30_000);
 
-  it('is formatVersion 40, version 22, with tokens in light and dark modes and the compose platform in androidx pinned at the commit', () => {
+  it('is formatVersion 43, version 23, with tokens in light and dark modes and the compose platform in androidx pinned at the commit', () => {
     expect(spec).toMatchObject({
-      formatVersion: 40,
+      formatVersion: 43,
       id: 'material3-compose',
-      version: 22,
+      version: 23,
       icons: 'icons/material-icons.json',
     });
     expect(spec.tokens?.modes).toEqual(['light', 'dark']);
@@ -450,19 +450,15 @@ describe('Material 3 (Compose) library', () => {
     expect(tri.values?.state?.indeterminate).toBe('ToggleableState.Indeterminate');
   });
 
-  it('every icon field is a string with the same suggestions list', () => {
+  it('every icon field is of the icon type (snake_case names of the Material set), with no suggestions list', () => {
     const imageVectorField = typeOf('icon').fields.find((f) => f.key === 'imageVector');
-    expect(imageVectorField?.type).toBe('string');
-    const suggestions =
-      imageVectorField?.type === 'string' ? imageVectorField.suggestions : undefined;
-    expect(suggestions?.length).toBeGreaterThanOrEqual(100);
-    expect(suggestions?.length).toBeLessThanOrEqual(170);
-    for (const name of V1_ICONS) expect(suggestions, name).toContain(name);
+    expect(imageVectorField?.type).toBe('icon');
+    expect(imageVectorField).not.toHaveProperty('suggestions');
     let checked = 0;
     const check = (f: SpecField, where: string): void => {
       if (!ICON_KEYS.includes(f.key)) return;
-      expect(f.type, where).toBe('string');
-      expect(f.type === 'string' ? f.suggestions : undefined, where).toEqual(suggestions);
+      expect(f.type, where).toBe('icon');
+      expect(f, where).not.toHaveProperty('suggestions');
       checked += 1;
     };
     for (const type of types) {
@@ -950,26 +946,21 @@ describe('Material 3 (Compose) library v2 icon set', () => {
     expect(report.summary.level).toBe(3);
   }, 30_000);
 
-  it('covers every suggestion (by Compose name) through the $switch of the icon node, and what the components draw on their own', () => {
-    const field = typeOf('icon').fields.find((f) => f.key === 'imageVector');
-    const suggestions = field?.type === 'string' ? (field.suggestions ?? []) : [];
-    expect(suggestions.length).toBeGreaterThan(0);
+  it('the icon node reads the field directly, every V1 icon is in the set, and what the components draw on their own too', () => {
     const iconComponent = JSON.parse(text('components/icon.json')) as {
-      template: { children: { type: string; name: { cases: Record<string, string> } }[] };
+      template: { children: { type: string; name: { $field?: string } }[] };
     };
     const node = iconComponent.template.children[0]!;
     expect(node.type).toBe('icon');
-    for (const name of suggestions) {
-      expect(node.name.cases[name], name).toBe(snake(name));
-      expect(iconSet.icons[snake(name)], name).toBeDefined();
-    }
+    expect(node.name).toEqual({ $field: 'imageVector' });
+    for (const name of V1_ICONS) expect(iconSet.icons[snake(name)], name).toBeDefined();
     for (const name of SELF_DRAWN_ICONS) expect(iconSet.icons[name], name).toBeDefined();
   });
 
   it('an icon name outside the list becomes the placeholder, with the warning', () => {
     const catalog = sharedCatalog;
     const entry = findEntry(catalog, 'icon')!;
-    const drawing = drawIn(catalog, entry, { imageVector: 'DoesNotExist' }, 'light');
+    const drawing = drawIn(catalog, entry, { imageVector: 'does_not_exist' }, 'light');
     expect(drawing.warnings.join('|')).toMatch(/unknown icon/);
   });
 });
@@ -1058,11 +1049,12 @@ describe('Material 3 (Compose) library update with the numeric slider', () => {
           );
     expect(missingMigrations(previous, spec)).toEqual([]);
     expect(spec.migrations?.map((m) => [m.from, m.to])).toEqual([
-      [1, spec.version],
-      [2, spec.version],
-      [3, spec.version],
-      [4, spec.version],
-      [5, spec.version],
+      [1, 22],
+      [2, 22],
+      [3, 22],
+      [4, 22],
+      [5, 22],
+      [22, spec.version],
     ]);
     const report = validateLibrary({ files, specPath: SPEC_FILE, previous });
     expect(report.errors).toEqual([]);
@@ -1462,7 +1454,7 @@ describe('reading direction and anchor in the Material 3 (Compose) library (R5, 
     };
 
     it('the ArrowBack icon flips in rtl and not in ltr', () => {
-      const values = { imageVector: 'ArrowBack', contentDescription: 'Back' };
+      const values = { imageVector: 'arrow_back', contentDescription: 'Back' };
       expect(iconScale(drawWith('icon', values), 'arrow_back')).toBeGreaterThan(0);
       expect(
         iconScale(drawWith('icon', values, { direction: 'rtl' }), 'arrow_back'),
@@ -1470,7 +1462,7 @@ describe('reading direction and anchor in the Material 3 (Compose) library (R5, 
     });
 
     it('the rtl top-app-bar mirrors the back arrow and keeps it in ltr', () => {
-      const values = { title: 'Profile', style: 'center', navigationIcon: 'ArrowBack' };
+      const values = { title: 'Profile', style: 'center', navigationIcon: 'arrow_back' };
       expect(iconScale(drawWith('top-app-bar', values), 'arrow_back')).toBeGreaterThan(0);
       const rtl = drawWith('top-app-bar', values, { direction: 'rtl' });
       expect(iconScale(rtl, 'arrow_back')).toBeLessThan(0);
@@ -1480,8 +1472,8 @@ describe('reading direction and anchor in the Material 3 (Compose) library (R5, 
     it('the rtl list-item flips the trailing chevron and puts the leading icon on the right', () => {
       const values = {
         headlineContent: 'Meeting',
-        leadingIcon: 'DateRange',
-        trailingIcon: 'KeyboardArrowRight',
+        leadingIcon: 'date_range',
+        trailingIcon: 'keyboard_arrow_right',
       };
       const ltr = drawWith('list-item', values);
       const rtl = drawWith('list-item', values, { direction: 'rtl' });
@@ -1496,9 +1488,9 @@ describe('reading direction and anchor in the Material 3 (Compose) library (R5, 
 
     it('the "Back" example of the icon and the top-app-bar one exist and cover the back arrow', () => {
       const icon = typeOf('icon').examples?.find((e) => e.name === 'Back');
-      expect(icon?.values).toMatchObject({ imageVector: 'ArrowBack' });
+      expect(icon?.values).toMatchObject({ imageVector: 'arrow_back' });
       const bar = typeOf('top-app-bar').examples?.some(
-        (e) => (e.values as Record<string, unknown>)?.navigationIcon === 'ArrowBack',
+        (e) => (e.values as Record<string, unknown>)?.navigationIcon === 'arrow_back',
       );
       expect(bar).toBe(true);
     });
@@ -1779,7 +1771,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     const itemsOf = (labels: string[], extra: Record<string, unknown> = {}) =>
       labels.map((label, i) => ({
         label,
-        icon: 'Home',
+        icon: 'home',
         selected: i === 0 ? 'true' : 'false',
         ...extra,
       }));
@@ -2005,7 +1997,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
         const d = drawIn(
           sharedCatalog,
           entry,
-          vals({ headlineContent: 'Wi-Fi', leadingIcon: 'Settings' }),
+          vals({ headlineContent: 'Wi-Fi', leadingIcon: 'settings' }),
           mode,
         );
         expect([...walk(d.root)].filter((n) => /divider/i.test(n.name))).toEqual([]);
@@ -2027,7 +2019,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
         const sheet = drawIn(
           sharedCatalog,
           entryOf('bottom-sheet'),
-          vals({ title: 'Share', items: [{ label: 'Edit', icon: 'Edit' }] }),
+          vals({ title: 'Share', items: [{ label: 'Edit', icon: 'edit' }] }),
           mode,
         );
         const item = solid(first(sheet.root, 'item').fills);
@@ -2048,7 +2040,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     it.each(['icon-button', 'icon-toggle-button'])(
       '%s: shape, width and color do not change the drawing; the outline is 1 wide',
       (id) => {
-        const base = { icon: 'Edit', style: 'outlined', checked: 'false' };
+        const base = { icon: 'edit', style: 'outlined', checked: 'false' };
         for (const mode of MODES) {
           expect(
             signature(id, { ...base, shape: 'none', width: 4, color: 'error' }, mode),
@@ -2065,7 +2057,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
               const d = drawIn(
                 sharedCatalog,
                 entryOf(id),
-                vals({ icon: 'Edit', style: 'filled', checked }),
+                vals({ icon: 'edit', style: 'filled', checked }),
                 mode,
               );
               const c = d.root.children[0] as FrameNode;

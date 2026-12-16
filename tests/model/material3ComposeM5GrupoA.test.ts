@@ -170,7 +170,7 @@ const BAD_WARNING = /unknown icon|não cabe|text larger than the box|stretched i
 describe('M5 group A — alert-dialog', () => {
   const WIDTH = 312;
   const full: Values = {
-    icon: 'Delete',
+    icon: 'delete',
     title: 'Discard draft?',
     text: 'Your data is saved.',
     confirmButton: 'Discard',
@@ -285,10 +285,10 @@ describe('M5 group A — alert-dialog', () => {
   it('an icon outside the set falls back to the placeholder and warns; the examples draw clean', () => {
     const bad = dialog({ icon: 'Does-not-exist' });
     expect(bad.warnings.some((w) => /unknown icon/.test(w))).toBe(true);
-    const home = dialog({ icon: 'Home' });
+    const home = dialog({ icon: 'home' });
     expect(home.warnings.filter((w) => BAD_WARNING.test(w))).toEqual([]);
     expect(iconIn(home, NAMES.icon)!.path.d).not.toBe(
-      iconIn(dialog({ icon: 'Delete' }), NAMES.icon)!.path.d,
+      iconIn(dialog({ icon: 'delete' }), NAMES.icon)!.path.d,
     );
   });
 });
@@ -296,9 +296,9 @@ describe('M5 group A — alert-dialog', () => {
 describe('M5 group A — bottom-sheet', () => {
   const WIDTH = 412;
   const items = [
-    { label: 'Favorites', icon: 'Favorite' },
-    { label: 'Edit', icon: 'Edit' },
-    { label: 'Settings', icon: 'Settings' },
+    { label: 'Favorites', icon: 'favorite' },
+    { label: 'Edit', icon: 'edit' },
+    { label: 'Settings', icon: 'settings' },
   ];
   const sheet = (extra: Values = {}, mode: Mode = 'light') =>
     drawHug(
@@ -384,7 +384,7 @@ describe('M5 group A — bottom-sheet', () => {
 
   it('a long label stays on one line and ends in … (the item stays 56)', () => {
     const d = sheet({
-      items: [{ label: 'A very long action label '.repeat(6), icon: 'Share' }],
+      items: [{ label: 'A very long action label '.repeat(6), icon: 'share' }],
     });
     const label = textIn(d, 'item')!;
     expect(label.style).toMatchObject({ maxLines: 1, ellipsis: true });

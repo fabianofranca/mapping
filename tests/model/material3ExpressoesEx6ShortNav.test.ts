@@ -12,25 +12,34 @@ import type { SceneNode } from '../../src/model/components/scene';
 import { drawIn, text, typeOf } from '../support/material3Library';
 import {
   catalog,
-  draw,
+  draw as drawRaw,
   missingNodes,
   oldScenes,
   type Drawing,
   type OldNode,
+  type Mode,
   type Values,
 } from '../support/material3Ex6Fixture';
 
 // pt-BR kept: node names of libraries/material3-compose and of tests/fixtures/material3-ex6-v1.json are Portuguese data
+/** The recorded scenes of the frozen fixture hold Compose icon names (`Home`); the icon field now takes set names (`home`). */
+const snake = (name: string) => name.replace(/(?<!^)([A-Z])/g, '_$1').toLowerCase();
+const draw = (id: string, values: Values, mode?: Mode): Drawing => {
+  const rows = (values['items'] as { icon?: string }[] | undefined)?.map((r) =>
+    r.icon === undefined ? r : { ...r, icon: snake(r.icon) },
+  );
+  return drawRaw(id, rows === undefined ? values : { ...values, items: rows }, mode);
+};
 const entry = findEntry(catalog, 'short-navigation-bar')!;
 const ICONS = [
-  'Home',
-  'Search',
-  'Person',
-  'Menu',
-  'Settings',
-  'Favorite',
-  'Info',
-  'Delete',
+  'home',
+  'search',
+  'person',
+  'menu',
+  'settings',
+  'favorite',
+  'info',
+  'delete',
 ];
 
 /** Short labels (fit in any slice with the icon above): no item grows. */
@@ -287,8 +296,7 @@ describe('EX6 short-navigation-bar — regression against the scenes from before
 // ---------------------------------------------------------------------------------------------
 
 /**
- * Each `$switch` with more than 12 cases (except the icon name one, the 164-case one that translates the Compose
- * name to the set id: it is not a computation) and each `$eq` over a `number` field of the type.
+ * Each `$switch` with more than 12 cases (the icon name one no longer exists: the icon fields read the field directly) and each `$eq` over a `number` field of the type.
  */
 function offenders(id: 'short-navigation-bar') {
   const numberFields = new Set(
@@ -304,8 +312,7 @@ function offenders(id: 'short-navigation-bar') {
     const cases = obj['cases'];
     if ('$switch' in obj && typeof cases === 'object' && cases !== null) {
       const count = Object.keys(cases).length;
-      if (count > 12 && obj['$switch'] !== 'icon')
-        found.push(`${path}: $switch of ${count} cases`);
+      if (count > 12) found.push(`${path}: $switch of ${count} cases`);
     }
     const eq = obj['$eq'];
     if (Array.isArray(eq) && typeof eq[0] === 'string' && numberFields.has(eq[0]))
@@ -317,7 +324,7 @@ function offenders(id: 'short-navigation-bar') {
 }
 
 describe('EX6 short-navigation-bar — without enumerated tables', () => {
-  it('there is no $switch with more than 12 cases (except the icon name one) nor $eq over a number field', () => {
+  it('there is no $switch with more than 12 cases nor $eq over a number field', () => {
     expect(offenders('short-navigation-bar')).toEqual([]);
   });
 

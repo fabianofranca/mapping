@@ -17,13 +17,13 @@ Annotation type: `dropdown-menu` (Components layer).
 
 Columns of `items` (one row per item):
 
-| Key            | Label         | Type   | Required | Options                                                   | Default |
-| -------------- | ------------- | ------ | -------- | --------------------------------------------------------- | ------- |
-| `text`         | Text          | string | yes      |                                                           |         |
-| `leadingIcon`  | Leading icon  | string | no       | free text; icon suggestions (`Home`, `Search`, `Person`…) |         |
-| `trailingIcon` | Trailing icon | string | no       | free text; icon suggestions (`Home`, `Search`, `Person`…) |         |
-| `enabled`      | Enabled       | enum   | no       | `true`, `false`                                           | `true`  |
-| `selected`     | Selected      | enum   | no       | `true`, `false`                                           | `false` | true marks the item (secondary-container background). It is the item that receives the menu's interaction state. |
+| Key            | Label         | Type   | Required | Options                                                  | Default |
+| -------------- | ------------- | ------ | -------- | -------------------------------------------------------- | ------- |
+| `text`         | Text          | string | yes      |                                                          |         |
+| `leadingIcon`  | Leading icon  | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         |
+| `trailingIcon` | Trailing icon | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         |
+| `enabled`      | Enabled       | enum   | no       | `true`, `false`                                          | `true`  |
+| `selected`     | Selected      | enum   | no       | `true`, `false`                                          | `false` | true marks the item (secondary-container background). It is the item that receives the menu's interaction state. |
 
 ## Compose
 
@@ -99,7 +99,7 @@ Notes from `code` (what the tool hands to the agent):
 
 ## Fidelity
 
-Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb65928ff` (decisions 1 to 3 of the faithful Material 3 stage). 1 dp = 1 component unit; the container density converts it to image pixels (`docs/COMPONENT-FORMAT.md`, "Units and density"). The values come from the specialization tokens (`tokens`, in the `light` and `dark` modes), which mirror the androidx token files; no color, font or radius is literal in the component, no text node declares `family` (all inherit `font-sans`) and the icons are the `icon` node of the library's set (the item's through the field's `$switch`, the field's arrow through the `expanded` state), with no SVG path in the component.
+Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb65928ff` (decisions 1 to 3 of the faithful Material 3 stage). 1 dp = 1 component unit; the container density converts it to image pixels (`docs/COMPONENT-FORMAT.md`, "Units and density"). The values come from the specialization tokens (`tokens`, in the `light` and `dark` modes), which mirror the androidx token files; no color, font or radius is literal in the component, no text node declares `family` (all inherit `font-sans`) and the icons are the `icon` node of the library's set (the item's reads the field, the field's arrow through the `expanded` state), with no SVG path in the component.
 
 **Files used**
 
