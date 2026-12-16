@@ -1287,9 +1287,19 @@
                 "surfaceContainerLow",
                 "surfaceContainer",
                 "surfaceContainerHigh",
-                "surfaceContainerHighest"
+                "surfaceContainerHighest",
+                "custom"
               ],
-              "description": "Theme color role used as the surface color."
+              "description": "Theme color role used as the surface color. `custom` uses the free color of `colorCustom`."
+            },
+            {
+              "key": "colorCustom",
+              "label": "Color (custom)",
+              "type": "color",
+              "visibleWhen": {
+                "color": "custom"
+              },
+              "description": "Free color (`#RRGGBB`) used when `color` is `custom`; written as `Color(0xFFRRGGBB)`."
             },
             {
               "key": "shape",
@@ -1392,9 +1402,19 @@
                 "surfaceContainerLow",
                 "surfaceContainer",
                 "surfaceContainerHigh",
-                "surfaceContainerHighest"
+                "surfaceContainerHighest",
+                "custom"
               ],
-              "description": "Preferred color of the content the surface provides to its children. Empty = the Material 3 default."
+              "description": "Preferred color of the content the surface provides to its children. Empty = the Material 3 default. `custom` uses the free color of `contentColorCustom`."
+            },
+            {
+              "key": "contentColorCustom",
+              "label": "Content color (custom)",
+              "type": "color",
+              "visibleWhen": {
+                "contentColor": "custom"
+              },
+              "description": "Free color (`#RRGGBB`) used when `contentColor` is `custom`; written as `Color(0xFFRRGGBB)`."
             },
             {
               "key": "shadowElevation",
@@ -1449,9 +1469,19 @@
                 "surfaceContainerLow",
                 "surfaceContainer",
                 "surfaceContainerHigh",
-                "surfaceContainerHighest"
+                "surfaceContainerHighest",
+                "custom"
               ],
-              "description": "Color of the surface's border."
+              "description": "Color of the surface's border. `custom` uses the free color of `borderColorCustom`."
+            },
+            {
+              "key": "borderColorCustom",
+              "label": "Border color (custom)",
+              "type": "color",
+              "visibleWhen": {
+                "borderColor": "custom"
+              },
+              "description": "Free color (`#RRGGBB`) used when `borderColor` is `custom`; written as `Color(0xFFRRGGBB)`."
             }
           ],
           "code": {
@@ -1465,7 +1495,10 @@
                 "tonalElevation": "tonalElevation",
                 "shadowElevation": "shadowElevation",
                 "borderWidth": "border.width",
-                "borderColor": "border.color"
+                "borderColor": "border.color",
+                "colorCustom": "color",
+                "contentColorCustom": "contentColor",
+                "borderColorCustom": "border.color"
               },
               "values": {
                 "color": {
@@ -1504,7 +1537,8 @@
                   "surfaceContainerLow": "MaterialTheme.colorScheme.surfaceContainerLow",
                   "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
                   "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
-                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
+                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest",
+                  "custom": null
                 },
                 "shape": {
                   "none": "RectangleShape",
@@ -1550,7 +1584,8 @@
                   "surfaceContainerLow": "MaterialTheme.colorScheme.surfaceContainerLow",
                   "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
                   "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
-                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
+                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest",
+                  "custom": null
                 },
                 "borderColor": {
                   "primary": "MaterialTheme.colorScheme.primary",
@@ -1588,7 +1623,8 @@
                   "surfaceContainerLow": "MaterialTheme.colorScheme.surfaceContainerLow",
                   "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
                   "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
-                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
+                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest",
+                  "custom": null
                 }
               },
               "notes": "The children go in `content`, which accepts a single root node (use Row, Column or Box for several). `tonalElevation` is emitted as `tonalElevation = <tonalElevation>.dp` only when filled. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
@@ -1597,7 +1633,10 @@
               "formats": {
                 "tonalElevation": "{value}.dp",
                 "shadowElevation": "{value}.dp",
-                "borderWidth": "{value}.dp"
+                "borderWidth": "{value}.dp",
+                "colorCustom": "Color(0xFF{hex})",
+                "contentColorCustom": "Color(0xFF{hex})",
+                "borderColorCustom": "Color(0xFF{hex})"
               },
               "calls": {
                 "border": "BorderStroke"
@@ -1712,9 +1751,19 @@
                 "surfaceContainerLow",
                 "surfaceContainer",
                 "surfaceContainerHigh",
-                "surfaceContainerHighest"
+                "surfaceContainerHighest",
+                "custom"
               ],
-              "description": "Theme color role used as the background (Modifier.background). none = no background."
+              "description": "Theme color role used as the background (Modifier.background). none = no background. `custom` uses the free color of `backgroundCustom`."
+            },
+            {
+              "key": "backgroundCustom",
+              "label": "Background (custom)",
+              "type": "color",
+              "visibleWhen": {
+                "background": "custom"
+              },
+              "description": "Free color (`#RRGGBB`) used when `background` is `custom`; written as `Color(0xFFRRGGBB)`."
             },
             {
               "key": "padding",
@@ -1837,7 +1886,7 @@
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 }
               },
-              "notes": "The children go in `content`, stacked in order; each can have `Modifier.align(...)`. `background` becomes `Modifier.background(<color>)` (omit it with `none`) and `padding` becomes `Modifier.padding(<padding>.dp)`, in that order after the size. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "The children go in `content`, stacked in order; each can have `Modifier.align(...)`. `background` becomes `Modifier.background(<color>)` (omit it with `none`) and `padding` becomes `Modifier.padding(<padding>.dp)`, in that order after the size. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). With `background` `custom`, write the color as `Color(0xFF<RRGGBB>)` from `backgroundCustom` (for example `Modifier.background(Color(0xFF1E88E5))`).",
               "ignore": ["modifier"],
               "signature": "signatures/box.compose.json"
             }
@@ -1953,9 +2002,19 @@
                 "surfaceContainerLow",
                 "surfaceContainer",
                 "surfaceContainerHigh",
-                "surfaceContainerHighest"
+                "surfaceContainerHighest",
+                "custom"
               ],
-              "description": "Theme color role used as the background (Modifier.background). none = no background."
+              "description": "Theme color role used as the background (Modifier.background). none = no background. `custom` uses the free color of `backgroundCustom`."
+            },
+            {
+              "key": "backgroundCustom",
+              "label": "Background (custom)",
+              "type": "color",
+              "visibleWhen": {
+                "background": "custom"
+              },
+              "description": "Free color (`#RRGGBB`) used when `background` is `custom`; written as `Color(0xFFRRGGBB)`."
             },
             {
               "key": "padding",
@@ -2073,7 +2132,7 @@
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 }
               },
-              "notes": "The children go in `content`. With `spacing`, pass `Arrangement.spacedBy(<spacing>.dp)` in place of `horizontalArrangement` (to keep Center or End use `Arrangement.spacedBy(<spacing>.dp, Alignment.CenterHorizontally)` or `Alignment.End`). Build the `modifier` in the order size, `background`, `padding` and, with `scroll = true`, `Modifier.horizontalScroll(rememberScrollState())`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "The children go in `content`. With `spacing`, pass `Arrangement.spacedBy(<spacing>.dp)` in place of `horizontalArrangement` (to keep Center or End use `Arrangement.spacedBy(<spacing>.dp, Alignment.CenterHorizontally)` or `Alignment.End`). Build the `modifier` in the order size, `background`, `padding` and, with `scroll = true`, `Modifier.horizontalScroll(rememberScrollState())`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). With `background` `custom`, write the color as `Color(0xFF<RRGGBB>)` from `backgroundCustom` (for example `Modifier.background(Color(0xFF1E88E5))`).",
               "ignore": ["modifier"],
               "signature": "signatures/row.compose.json"
             }
@@ -2197,9 +2256,19 @@
                 "surfaceContainerLow",
                 "surfaceContainer",
                 "surfaceContainerHigh",
-                "surfaceContainerHighest"
+                "surfaceContainerHighest",
+                "custom"
               ],
-              "description": "Theme color role used as the background (Modifier.background). none = no background."
+              "description": "Theme color role used as the background (Modifier.background). none = no background. `custom` uses the free color of `backgroundCustom`."
+            },
+            {
+              "key": "backgroundCustom",
+              "label": "Background (custom)",
+              "type": "color",
+              "visibleWhen": {
+                "background": "custom"
+              },
+              "description": "Free color (`#RRGGBB`) used when `background` is `custom`; written as `Color(0xFFRRGGBB)`."
             },
             {
               "key": "padding",
@@ -2317,7 +2386,7 @@
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 }
               },
-              "notes": "The children go in `content`. With `spacing`, pass `Arrangement.spacedBy(<spacing>.dp)` in place of `verticalArrangement` (to keep Center or Bottom use `Arrangement.spacedBy(<spacing>.dp, Alignment.CenterVertically)` or `Alignment.Bottom`). Build the `modifier` in the order size, `background`, `padding` and, with `scroll = true`, `Modifier.verticalScroll(rememberScrollState())`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "The children go in `content`. With `spacing`, pass `Arrangement.spacedBy(<spacing>.dp)` in place of `verticalArrangement` (to keep Center or Bottom use `Arrangement.spacedBy(<spacing>.dp, Alignment.CenterVertically)` or `Alignment.Bottom`). Build the `modifier` in the order size, `background`, `padding` and, with `scroll = true`, `Modifier.verticalScroll(rememberScrollState())`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). With `background` `custom`, write the color as `Color(0xFF<RRGGBB>)` from `backgroundCustom` (for example `Modifier.background(Color(0xFF1E88E5))`).",
               "ignore": ["modifier"],
               "signature": "signatures/column.compose.json"
             }
@@ -3466,9 +3535,19 @@
                 "surfaceContainerLow",
                 "surfaceContainer",
                 "surfaceContainerHigh",
-                "surfaceContainerHighest"
+                "surfaceContainerHighest",
+                "custom"
               ],
-              "description": "Theme color role. Empty = content color (LocalContentColor)."
+              "description": "Theme color role. Empty = content color (LocalContentColor). `custom` uses the free color of `colorCustom`."
+            },
+            {
+              "key": "colorCustom",
+              "label": "Color (custom)",
+              "type": "color",
+              "visibleWhen": {
+                "color": "custom"
+              },
+              "description": "Free color (`#RRGGBB`) used when `color` is `custom`; written as `Color(0xFFRRGGBB)`."
             },
             {
               "key": "textAlign",
@@ -3571,7 +3650,8 @@
                 "letterSpacing": "letterSpacing",
                 "lineHeight": "lineHeight",
                 "softWrap": "softWrap",
-                "minLines": "minLines"
+                "minLines": "minLines",
+                "colorCustom": "color"
               },
               "values": {
                 "style": {
@@ -3627,7 +3707,8 @@
                   "surfaceContainerLow": "MaterialTheme.colorScheme.surfaceContainerLow",
                   "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
                   "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
-                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
+                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest",
+                  "custom": null
                 },
                 "textAlign": {
                   "Start": "TextAlign.Start",
@@ -3642,7 +3723,8 @@
               "formats": {
                 "fontSize": "{value}.sp",
                 "letterSpacing": "{value}.sp",
-                "lineHeight": "{value}.sp"
+                "lineHeight": "{value}.sp",
+                "colorCustom": "Color(0xFF{hex})"
               }
             }
           },
@@ -3789,9 +3871,19 @@
                 "surfaceContainerLow",
                 "surfaceContainer",
                 "surfaceContainerHigh",
-                "surfaceContainerHighest"
+                "surfaceContainerHighest",
+                "custom"
               ],
-              "description": "Theme color role used on the icon. Empty = content color (LocalContentColor)."
+              "description": "Theme color role used on the icon. Empty = content color (LocalContentColor). `custom` uses the free color of `tintCustom`."
+            },
+            {
+              "key": "tintCustom",
+              "label": "Color (custom)",
+              "type": "color",
+              "visibleWhen": {
+                "tint": "custom"
+              },
+              "description": "Free color (`#RRGGBB`) used when `tint` is `custom`; written as `Color(0xFFRRGGBB)`."
             }
           ],
           "code": {
@@ -3801,7 +3893,8 @@
               "params": {
                 "imageVector": "imageVector",
                 "contentDescription": "contentDescription",
-                "tint": "tint"
+                "tint": "tint",
+                "tintCustom": "tint"
               },
               "values": {
                 "imageVector": {
@@ -5964,12 +6057,16 @@
                   "surfaceContainerLow": "MaterialTheme.colorScheme.surfaceContainerLow",
                   "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
                   "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
-                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
+                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest",
+                  "custom": null
                 }
               },
               "notes": "The `imageVector` argument is written by `values.imageVector` from the set's name: `Icons.Filled.Home` (or `Icons.AutoMirrored.Filled.ArrowBack` for the names that mirror); for example `Icon(imageVector = Icons.Filled.Home, contentDescription = <contentDescription>)`; without a description use `contentDescription = null`. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`, and in `rtl` the drawing flips them horizontally (the set's `mirror`). `tint` is emitted only when filled; the size is the default 24 dp. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
               "ignore": ["modifier"],
-              "signature": "signatures/icon.compose.json"
+              "signature": "signatures/icon.compose.json",
+              "formats": {
+                "tintCustom": "Color(0xFF{hex})"
+              }
             }
           },
           "examples": [
@@ -13251,9 +13348,19 @@
                 "surfaceContainerLow",
                 "surfaceContainer",
                 "surfaceContainerHigh",
-                "surfaceContainerHighest"
+                "surfaceContainerHighest",
+                "custom"
               ],
-              "description": "Container color of the `Card` when enabled."
+              "description": "Container color of the `Card` when enabled. `custom` uses the free color of `containerColorCustom`."
+            },
+            {
+              "key": "containerColorCustom",
+              "label": "Container color (custom)",
+              "type": "color",
+              "visibleWhen": {
+                "containerColor": "custom"
+              },
+              "description": "Free color (`#RRGGBB`) used when `containerColor` is `custom`; written as `Color(0xFFRRGGBB)`."
             },
             {
               "key": "contentColor",
@@ -13295,9 +13402,19 @@
                 "surfaceContainerLow",
                 "surfaceContainer",
                 "surfaceContainerHigh",
-                "surfaceContainerHighest"
+                "surfaceContainerHighest",
+                "custom"
               ],
-              "description": "Content color of the `Card` when enabled."
+              "description": "Content color of the `Card` when enabled. `custom` uses the free color of `contentColorCustom`."
+            },
+            {
+              "key": "contentColorCustom",
+              "label": "Content color (custom)",
+              "type": "color",
+              "visibleWhen": {
+                "contentColor": "custom"
+              },
+              "description": "Free color (`#RRGGBB`) used when `contentColor` is `custom`; written as `Color(0xFFRRGGBB)`."
             },
             {
               "key": "disabledContainerColor",
@@ -13517,7 +13634,9 @@
                 "draggedElevation": "elevation.draggedElevation",
                 "disabledElevation": "elevation.disabledElevation",
                 "borderWidth": "border.width",
-                "color": "border.color"
+                "color": "border.color",
+                "containerColorCustom": "colors.containerColor",
+                "contentColorCustom": "colors.contentColor"
               },
               "values": {
                 "shape": {
@@ -13564,7 +13683,8 @@
                   "surfaceContainerLow": "MaterialTheme.colorScheme.surfaceContainerLow",
                   "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
                   "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
-                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
+                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest",
+                  "custom": null
                 },
                 "contentColor": {
                   "primary": "MaterialTheme.colorScheme.primary",
@@ -13602,7 +13722,8 @@
                   "surfaceContainerLow": "MaterialTheme.colorScheme.surfaceContainerLow",
                   "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
                   "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
-                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
+                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest",
+                  "custom": null
                 },
                 "disabledContainerColor": {
                   "primary": "MaterialTheme.colorScheme.primary",
@@ -13731,7 +13852,9 @@
                 "hoveredElevation": "{value}.dp",
                 "draggedElevation": "{value}.dp",
                 "disabledElevation": "{value}.dp",
-                "borderWidth": "{value}.dp"
+                "borderWidth": "{value}.dp",
+                "containerColorCustom": "Color(0xFF{hex})",
+                "contentColorCustom": "Color(0xFF{hex})"
               },
               "slots": {
                 "content": "content"
@@ -22404,9 +22527,19 @@
                 "surfaceContainerLow",
                 "surfaceContainer",
                 "surfaceContainerHigh",
-                "surfaceContainerHighest"
+                "surfaceContainerHighest",
+                "custom"
               ],
-              "description": "Color used as the badge background."
+              "description": "Color used as the badge background. `custom` uses the free color of `containerColorCustom`."
+            },
+            {
+              "key": "containerColorCustom",
+              "label": "Container color (custom)",
+              "type": "color",
+              "visibleWhen": {
+                "containerColor": "custom"
+              },
+              "description": "Free color (`#RRGGBB`) used when `containerColor` is `custom`; written as `Color(0xFFRRGGBB)`."
             },
             {
               "key": "contentColor",
@@ -22448,9 +22581,19 @@
                 "surfaceContainerLow",
                 "surfaceContainer",
                 "surfaceContainerHigh",
-                "surfaceContainerHighest"
+                "surfaceContainerHighest",
+                "custom"
               ],
-              "description": "Preferred color for the content inside the badge. Empty = the Material 3 default (the content color matching `containerColor`)."
+              "description": "Preferred color for the content inside the badge. Empty = the Material 3 default (the content color matching `containerColor`). `custom` uses the free color of `contentColorCustom`."
+            },
+            {
+              "key": "contentColorCustom",
+              "label": "Content color (custom)",
+              "type": "color",
+              "visibleWhen": {
+                "contentColor": "custom"
+              },
+              "description": "Free color (`#RRGGBB`) used when `contentColor` is `custom`; written as `Color(0xFFRRGGBB)`."
             }
           ],
           "code": {
@@ -22473,7 +22616,9 @@
               "signature": "signatures/badge.compose.json",
               "params": {
                 "containerColor": "containerColor",
-                "contentColor": "contentColor"
+                "contentColor": "contentColor",
+                "containerColorCustom": "containerColor",
+                "contentColorCustom": "contentColor"
               },
               "values": {
                 "containerColor": {
@@ -22512,7 +22657,8 @@
                   "surfaceContainerLow": "MaterialTheme.colorScheme.surfaceContainerLow",
                   "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
                   "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
-                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
+                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest",
+                  "custom": null
                 },
                 "contentColor": {
                   "primary": "MaterialTheme.colorScheme.primary",
@@ -22550,8 +22696,13 @@
                   "surfaceContainerLow": "MaterialTheme.colorScheme.surfaceContainerLow",
                   "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
                   "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
-                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
+                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest",
+                  "custom": null
                 }
+              },
+              "formats": {
+                "containerColorCustom": "Color(0xFF{hex})",
+                "contentColorCustom": "Color(0xFF{hex})"
               }
             }
           },
@@ -23757,9 +23908,19 @@
                 "surfaceContainerLow",
                 "surfaceContainer",
                 "surfaceContainerHigh",
-                "surfaceContainerHighest"
+                "surfaceContainerHighest",
+                "custom"
               ],
-              "description": "Theme color role used on the track (trackColor parameter). Empty = the Compose default: secondary container (the indeterminate circular has no track)."
+              "description": "Theme color role used on the track (trackColor parameter). Empty = the Compose default: secondary container (the indeterminate circular has no track). `custom` uses the free color of `trackColorCustom`."
+            },
+            {
+              "key": "trackColorCustom",
+              "label": "Track color (custom)",
+              "type": "color",
+              "visibleWhen": {
+                "trackColor": "custom"
+              },
+              "description": "Free color (`#RRGGBB`) used when `trackColor` is `custom`; written as `Color(0xFFRRGGBB)`."
             },
             {
               "key": "strokeCap",
@@ -23816,9 +23977,19 @@
                 "surfaceContainerLow",
                 "surfaceContainer",
                 "surfaceContainerHigh",
-                "surfaceContainerHighest"
+                "surfaceContainerHighest",
+                "custom"
               ],
-              "description": "Color of the progress indicator."
+              "description": "Color of the progress indicator. `custom` uses the free color of `colorCustom`."
+            },
+            {
+              "key": "colorCustom",
+              "label": "Color (custom)",
+              "type": "color",
+              "visibleWhen": {
+                "color": "custom"
+              },
+              "description": "Free color (`#RRGGBB`) used when `color` is `custom`; written as `Color(0xFFRRGGBB)`."
             },
             {
               "key": "strokeWidth",
@@ -23843,7 +24014,9 @@
                 "strokeCap": "strokeCap",
                 "color": "color",
                 "strokeWidth": "strokeWidth",
-                "gapSize": "gapSize"
+                "gapSize": "gapSize",
+                "colorCustom": "color",
+                "trackColorCustom": "trackColor"
               },
               "notes": "Stable, no opt-in. With `progress` filled, pass it as a lambda: `progress = { <progress>f }` (or connected to the screen's state, for example `progress = { uploadProgress }`); the overload with `progress: Float` is `@Deprecated`. With `progress` empty, call without the parameter (indeterminate). The size comes from the `Modifier` (`Modifier.size(<marking width>.dp)` on the circular, which is 40 dp by default; `Modifier.fillMaxWidth()` on the linear). With `trackColor` filled, pass `trackColor = <trackColor>`; `strokeCap = <strokeCap>` (`StrokeCap` from `androidx.compose.ui.graphics`) only when the field differs from Round, the Compose default.",
               "variants": {
@@ -23894,7 +24067,8 @@
                   "surfaceContainerLow": "MaterialTheme.colorScheme.surfaceContainerLow",
                   "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
                   "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
-                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
+                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest",
+                  "custom": null
                 },
                 "strokeCap": {
                   "Round": "StrokeCap.Round",
@@ -23937,14 +24111,17 @@
                   "surfaceContainerLow": "MaterialTheme.colorScheme.surfaceContainerLow",
                   "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
                   "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
-                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
+                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest",
+                  "custom": null
                 }
               },
               "ignore": ["modifier"],
               "signature": "signatures/progress-indicator.compose.json",
               "formats": {
                 "strokeWidth": "{value}.dp",
-                "gapSize": "{value}.dp"
+                "gapSize": "{value}.dp",
+                "colorCustom": "Color(0xFF{hex})",
+                "trackColorCustom": "Color(0xFF{hex})"
               }
             }
           },
@@ -24444,9 +24621,19 @@
                 "surfaceContainerLow",
                 "surfaceContainer",
                 "surfaceContainerHigh",
-                "surfaceContainerHighest"
+                "surfaceContainerHighest",
+                "custom"
               ],
-              "description": "Theme color role used on the line (color parameter). Empty = outline variant (DividerDefaults.color)."
+              "description": "Theme color role used on the line (color parameter). Empty = outline variant (DividerDefaults.color). `custom` uses the free color of `colorCustom`."
+            },
+            {
+              "key": "colorCustom",
+              "label": "Color (custom)",
+              "type": "color",
+              "visibleWhen": {
+                "color": "custom"
+              },
+              "description": "Free color (`#RRGGBB`) used when `color` is `custom`; written as `Color(0xFFRRGGBB)`."
             },
             {
               "key": "inset",
@@ -24473,7 +24660,8 @@
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Divider.kt",
               "params": {
                 "thickness": "thickness",
-                "color": "color"
+                "color": "color",
+                "colorCustom": "color"
               },
               "notes": "Stable, no opt-in. `thickness` is a `Dp`: write `thickness = <thickness>.dp` (without the field, the default of 1 dp stays). The `HorizontalDivider` already takes the whole width of the parent (`fillMaxWidth()` inside); for an inset at the ends use `Modifier.padding(horizontal = <inset>.dp)`. The default color is `DividerDefaults.color` (outline variant); with the `color` field filled, pass `color = <color>`. For different insets at the ends use `Modifier.padding(start = <insetStart>.dp, end = <insetEnd>.dp)`. In a `Column` or `LazyColumn` it goes between the items; inside a `ListItem` use the position between one item and the next.",
               "variants": {
@@ -24524,13 +24712,15 @@
                   "surfaceContainerLow": "MaterialTheme.colorScheme.surfaceContainerLow",
                   "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
                   "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
-                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
+                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest",
+                  "custom": null
                 }
               },
               "ignore": ["modifier"],
               "signature": "signatures/divider.compose.json",
               "formats": {
-                "thickness": "{value}.dp"
+                "thickness": "{value}.dp",
+                "colorCustom": "Color(0xFF{hex})"
               }
             }
           },
@@ -35394,18 +35584,35 @@
     }
   ],
   "design": {
-    "typography": { "roles": { "$tokens": "typography" } },
+    "typography": {
+      "roles": {
+        "$tokens": "typography"
+      }
+    },
     "spacing": {
       "screenMargin": {
         "by": "window",
-        "values": { "compact": 16, "medium": 24, "expanded": 24 }
+        "values": {
+          "compact": 16,
+          "medium": 24,
+          "expanded": 24
+        }
       }
     },
     "actions": {
       "primary": [
-        { "type": "fab" },
-        { "type": "extended-fab" },
-        { "type": "button", "where": { "style": "filled" } }
+        {
+          "type": "fab"
+        },
+        {
+          "type": "extended-fab"
+        },
+        {
+          "type": "button",
+          "where": {
+            "style": "filled"
+          }
+        }
       ]
     }
   }

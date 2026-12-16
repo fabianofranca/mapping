@@ -707,6 +707,23 @@ const a4Keys = (id: string): string[] =>
 const A4_EXAMPLES: Record<string, string[]> = {
   'top-app-bar': ['Labeled actions', 'Actions without a label'],
 };
+/** A4 of #5319: the `<key>Custom` color field that follows a color field with the option `custom` (v1 did not have it). */
+const isFreeColorSibling = (f: Raw): boolean => {
+  const when = (f as Raw & { visibleWhen?: Record<string, unknown> }).visibleWhen;
+  const key = f.key ?? '';
+  return (
+    f.type === 'color' &&
+    key.endsWith('Custom') &&
+    when?.[key.slice(0, -'Custom'.length)] === 'custom'
+  );
+};
+/** A4 of #5319: the field without the last option `custom` that a free color adds to a role enum. */
+function withoutCustomOption(f: Raw): Raw {
+  const options = (f as Raw & { options?: string[] }).options;
+  return options?.at(-1) === 'custom'
+    ? ({ ...f, options: options.slice(0, -1) } as Raw)
+    : f;
+}
 /** The notices that the import by signature (#1079, S5) put on the fields (`diverges`): v1 did not have them. */
 function withoutImportNotices(field: Raw): Raw {
   const { notices: _notices, ...rest } = field as Raw & { notices?: unknown };
@@ -791,9 +808,10 @@ export function v1WithEstados(
         !EX4_FIELDS[id]?.includes(f.key as string) &&
         !MF5_FIELDS[id]?.includes(f.key as string) &&
         !IMPORTED_FIELDS[id]?.includes(f.key as string) &&
-        !a4Keys(id).includes(f.key as string),
+        !a4Keys(id).includes(f.key as string) &&
+        !isFreeColorSibling(f),
     )
-    .map((f) => withoutImportNotices(withoutAddedColumns(id, f)));
+    .map((f) => withoutCustomOption(withoutImportNotices(withoutAddedColumns(id, f))));
   const actualExamples = (now.examples ?? [])
     .filter(
       (e) =>
