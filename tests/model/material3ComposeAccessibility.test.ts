@@ -58,6 +58,7 @@ const NO_ROLE = [
   ...['list-item', 'date-picker', 'time-picker', 'carousel', 'pull-to-refresh', 'text'],
   ...['divider', 'scaffold', 'surface', 'box', 'row', 'column', 'lazy-column'],
   ...['lazy-row', 'lazy-vertical-grid', 'flow-row', 'spacer', 'horizontal-pager'],
+  'transition', // B4: an arrow-only type, so it has no role
 ];
 
 /** Interactive types whose Compose does not use `minimumInteractiveComponentSize` declare `visual` (decision 11). */
@@ -349,7 +350,8 @@ function exampleProject(): { project: Project; ids: Map<string, string> } {
   p = addContainer(p, { id: 'I1', file: 'a.png', width: 4000, height: 4000 });
   const ids = new Map<string, string>();
   let n = 0;
-  for (const type of types) {
+  // the arrow-only Transition type is not a marking: it has no example to build into a marking
+  for (const type of types.filter((t) => t.appliesTo?.includes('arrow') !== true)) {
     const entry = findEntry(catalog, type.id);
     const size = entry?.component?.size ?? { width: 100, height: 100 };
     for (const example of type.examples ?? []) {
