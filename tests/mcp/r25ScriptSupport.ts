@@ -8,7 +8,7 @@ import { decodeImage } from '../../mcp/image/codecs';
 import type { Raster } from '../../mcp/image/raster';
 import { makeR25Root, removeR25Root } from '../support/r25Libraries';
 import { acceptAllAndApply, hashOf, propose } from './proposalSupport';
-import type { Call, Connection } from './workspace';
+import { withFullDetail, type Call, type Connection } from './workspace';
 
 // Shared by the tests/mcp/r25Script*.test.ts files (split by R25 range, stage #4717): the types, the in-process
 // server on the R25 root and the helpers the files use. Each file starts and stops its own server.
@@ -28,7 +28,7 @@ export async function call(
   name: string,
   args: Record<string, unknown> = {},
 ): Promise<ToolReply> {
-  const result = await client.callTool({ name, arguments: args });
+  const result = await client.callTool({ name, arguments: withFullDetail(name, args) });
   const content = result.content as ToolReply['content'];
   const first = content[0]!;
   return {
