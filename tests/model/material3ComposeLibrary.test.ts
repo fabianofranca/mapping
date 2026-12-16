@@ -943,7 +943,7 @@ describe('Material 3 (Compose) library — documents (stage #1905, LA3)', () => 
 describe('Material 3 (Compose) library v2 icon set', () => {
   it('is a valid mapping-icons (the library validates with 0 errors and 0 warnings at the three levels)', () => {
     expect(iconSet.format).toBe('mapping-icons');
-    expect(iconSet.formatVersion).toBe(2);
+    expect(iconSet.formatVersion).toBe(3);
     const report = validateLibrary({ files, specPath: SPEC_FILE });
     expect(report.errors).toEqual([]);
     expect(report.warnings).toEqual([]);
@@ -1220,8 +1220,8 @@ describe('reading direction and anchor in the Material 3 (Compose) library (R5, 
       .join('');
   const catalog = buildCatalog(files);
 
-  it('the icon set is formatVersion 2 and the specialization is at least at version 18', () => {
-    expect(iconSet.formatVersion).toBe(2);
+  it('the icon set is formatVersion 3 (mirror and fillRule) and the specialization is at least at version 18', () => {
+    expect(iconSet.formatVersion).toBe(3);
     expect(spec.version).toBeGreaterThanOrEqual(18);
   });
 
