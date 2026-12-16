@@ -246,6 +246,7 @@ export function textWidth(book: FontBook, text: string, font: LineFont): number 
  * the vertical metrics of a text asks this face, so they match the glyphs and the width.
  */
 export function layingFace(book: FontBook, text: string, font: LineFont): Face {
+  noteMissingGlyphs(book, text, font);
   return guardedLayoutWith(
     book.fontFor(font.family, font.weight, font.italic),
     () => book.embeddedFor(font.family, font.weight),
@@ -269,4 +270,72 @@ export function fontExtents(
 ): { ascent: number; descent: number } {
   const k = size / face.unitsPerEm;
   return { ascent: face.ascender * k, descent: -face.descender * k };
+}
+
+/** A character that neither the font nor the embedded fallback can draw (decision 23 of #4002). */
+export interface MissingGlyph {
+  readonly char: string;
+  readonly codepoint: number;
+  /** The family stack of the text, as written. */
+  readonly font: string;
+}
+
+/** What the drawing never shows as a glyph: control and format characters, spaces and combining marks. */
+const NO_GLYPH_NEEDED = /^[\p{Cc}\p{Cf}\p{Z}\p{M}]$/u;
+
+interface GlyphLog {
+  /** The characters already checked, by `family|weight|italic|char`: the check runs once per character. */
+  readonly checked: Set<string>;
+  readonly found: Map<string, MissingGlyph>;
+}
+
+const glyphLogs = new WeakMap<FontBook, GlyphLog>();
+
+function logOf(book: FontBook): GlyphLog {
+  let log = glyphLogs.get(book);
+  if (log === undefined) {
+    log = { checked: new Set(), found: new Map() };
+    glyphLogs.set(book, log);
+  }
+  return log;
+}
+
+/**
+ * Records the characters of `text` that neither the font that draws it nor the embedded font has a glyph for. Cheap on
+ * repeats (one set lookup per character); read and emptied by `takeMissingGlyphs`.
+ */
+export function noteMissingGlyphs(book: FontBook, text: string, font: LineFont): void {
+  const log = logOf(book);
+  let face: Face | undefined;
+  let embedded: Face | undefined;
+  for (const char of text) {
+    const key = `${font.family}|${font.weight}|${font.italic}|${char}`;
+    if (log.checked.has(key)) continue;
+    log.checked.add(key);
+    if (NO_GLYPH_NEEDED.test(char)) continue;
+    const codepoint = char.codePointAt(0)!;
+    face ??= book.fontFor(font.family, font.weight, font.italic);
+    if (face.hasGlyph(codepoint)) continue;
+    embedded ??= book.embeddedFor(font.family, font.weight);
+    if (embedded.hasGlyph(codepoint)) continue;
+    log.found.set(key, { char, codepoint, font: font.family });
+  }
+}
+
+/**
+ * The missing glyphs seen since the last call, once per character and font, in the order they were met. The log is
+ * emptied, so a later text with the same character is reported again.
+ */
+export function takeMissingGlyphs(book: FontBook): MissingGlyph[] {
+  const log = logOf(book);
+  const taken = [...log.found.values()];
+  log.found.clear();
+  log.checked.clear();
+  return taken;
+}
+
+/** The text of a missing glyph (the render's `warning` line; the batch's `message` is the same without the code). */
+export function missingGlyphText(g: MissingGlyph): string {
+  const hex = g.codepoint.toString(16).toUpperCase().padStart(4, '0');
+  return `no glyph for ${g.char} (U+${hex}) in ${g.font}: it draws as an empty box`;
 }

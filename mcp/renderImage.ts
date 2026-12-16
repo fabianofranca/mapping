@@ -7,6 +7,11 @@ import {
   type Marking,
   type ProjectContainer,
 } from '../src/model';
+import {
+  builtinFontBook,
+  missingGlyphText,
+  takeMissingGlyphs,
+} from './image/textMeasurer';
 import type { TokenSelection } from '../src/model/components/tokens';
 import { ToolError } from './errors';
 import { checkpoint } from './cancel';
@@ -232,7 +237,8 @@ async function drawRegion(
     },
   );
   await checkpoint(options.signal);
-  const warnings = [warning, ...drawn.notes].filter((w) => w !== undefined);
+  const glyphs = glyphNotes(refs);
+  const warnings = [warning, ...drawn.notes, ...glyphs].filter((w) => w !== undefined);
   return {
     raster,
     format,
@@ -376,6 +382,13 @@ export interface DrawnContainer {
   readonly region: PixelRect;
   /** The warning of a clipped `region`. */
   readonly warning: string | undefined;
+}
+
+/** The `missing-glyph` lines of the characters the drawing found no font for (decision 23 of #4002). */
+function glyphNotes(refs: Refs): string[] {
+  return takeMissingGlyphs(refs.loaded.fonts ?? builtinFontBook()).map(
+    (g) => `missing-glyph: ${missingGlyphText(g)}`,
+  );
 }
 
 /** The drawing of the components of the container (all of it, or a `region`), as a raster. */
