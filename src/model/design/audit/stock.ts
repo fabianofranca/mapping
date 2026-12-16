@@ -156,6 +156,18 @@ export function stockProject(
   };
 }
 
+/**
+ * What the caller draws: the stock project with only the stock markings. The screen's own markings are drawn once by
+ * the caller already, so drawing them again would make the audit cost twice the project's.
+ */
+export function stockDrawingProject(setup: StockSetup): Project {
+  return {
+    ...setup.project,
+    markings: setup.project.markings.filter((m) => m.id.startsWith(STOCK_PREFIX)),
+    annotations: setup.project.annotations.filter((a) => a.id.startsWith(STOCK_PREFIX)),
+  };
+}
+
 /** The text sizes (one decimal, ascending) each stock marking draws. */
 export function stockSizes(
   setup: StockSetup,

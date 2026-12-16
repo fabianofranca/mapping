@@ -1,7 +1,12 @@
 import type { ComponentDrawings } from '../../componentDrawings';
 import type { Project } from '../../types';
 import { designRule } from '../rules';
-import { stockProject, splitLibrary, stockSizesByInstance } from './stock';
+import {
+  stockProject,
+  stockDrawingProject,
+  splitLibrary,
+  stockSizesByInstance,
+} from './stock';
 import { ACCESSIBILITY_CHECKS, accessibilityFindings } from './accessibility';
 import {
   DESIGN_CHECKS,
@@ -246,7 +251,7 @@ function withLibrary(
     const own = runAll(project, containerId, context, library, subjects);
     return { found: own.findings, skipped: own.skipped, entries: [] };
   }
-  const drawings = context.drawStock(setup.project);
+  const drawings = context.drawStock(stockDrawingProject(setup));
   const sizes = stockSizesByInstance(setup, drawings);
   const screen = runAll(project, containerId, context, library, subjects, sizes);
   const reported = sizesThatMattered(
