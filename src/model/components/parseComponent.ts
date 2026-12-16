@@ -4238,7 +4238,7 @@ function collectWarnings(node: unknown, path: string): ComponentIssue[] {
     out.push(
       issueOf(
         join(path, 'fill'),
-        '`fill` does nothing on a text node; the text color is `color`',
+        'fill does nothing on a text node; the text color is color',
       ),
     );
   if (Array.isArray(node.runs))

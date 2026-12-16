@@ -23,7 +23,7 @@ describe('fill on a text node', () => {
     expect(warningsOf({ type: 'text', text: 'a', fill: '#FF0000' })).toEqual([
       {
         path: 'template.children[0].fill',
-        message: '`fill` does nothing on a text node; the text color is `color`',
+        message: 'fill does nothing on a text node; the text color is color',
         code: 'component.textFillIgnored',
       },
     ]);
