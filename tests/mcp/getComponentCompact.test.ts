@@ -41,7 +41,7 @@ const chars = (value: unknown): number => JSON.stringify(value).length;
 // Sizes of the reference library's responses on `main` (the numbers of "What was measured" of #4074).
 const MAIN_SIZE: Record<string, number> = {
   chip: 120_805,
-  'date-picker': 117_441,
+  'date-picker': 117_838,
   switch: 89_253,
   'top-app-bar': 72_176,
 };

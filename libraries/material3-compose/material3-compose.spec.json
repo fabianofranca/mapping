@@ -5434,7 +5434,7 @@
           "name": "Button",
           "description": "Action button. Filled is high emphasis, tonal and elevated medium, outlined and text low.",
           "usage": {
-            "when": "An action the person takes on the screen. Filled is the most prominent, tonal, elevated and outlined are medium, and text is for the least important actions.",
+            "when": "A labeled action the person takes, such as save or send. Filled is the most prominent, tonal, elevated and outlined are medium, and text is for the least important actions.",
             "whenNot": "The main action of the whole screen: fab. An action shown by an icon alone: icon-button. A setting that turns on or off: switch. Going to another top-level destination: navigation-bar.",
             "aliases": ["action", "call to action", "CTA", "push button"],
             "emphasis": {
@@ -16566,6 +16566,17 @@
           "id": "icon-toggle-button",
           "name": "Icon toggle button",
           "description": "Icon button that toggles on and off (favorite, pin, mute). Standard, filled, tonal or outlined, on or off.",
+          "usage": {
+            "when": "An icon that turns on and off and keeps its state, such as favorite, pin or mute. The checked state changes how it looks.",
+            "whenNot": "An icon that only runs an action: icon-button. A setting in a list with a label: switch. A choice among several options: segmented-button.",
+            "aliases": [
+              "toggle icon",
+              "favorite button",
+              "star button",
+              "bookmark button"
+            ],
+            "related": ["icon-button", "switch", "checkbox", "segmented-button"]
+          },
           "labelField": "icon",
           "component": "components/icon-toggle-button.json",
           "doc": "docs/icon-toggle-button.md",
@@ -17033,6 +17044,17 @@
           "id": "segmented-button",
           "name": "Segmented button",
           "description": "Row of two to five segments to choose one option (single selection) or several (multiple selection). Each row of Options is a segment.",
+          "usage": {
+            "when": "Pick one of a few options (two to five) of equal weight, or several of them, shown side by side as one row, such as a view mode or a filter set.",
+            "whenNot": "More than five options: dropdown-menu or radio-button. A single option that turns on or off: switch or chip. Views of the same screen with their own content: tabs.",
+            "aliases": [
+              "segmented control",
+              "button group",
+              "toggle group",
+              "choice row"
+            ],
+            "related": ["radio-button", "chip", "tabs", "dropdown-menu"]
+          },
           "component": "components/segmented-button.json",
           "doc": "docs/segmented-button.md",
           "fields": [
@@ -17471,6 +17493,12 @@
           "id": "radio-button",
           "name": "Radio button",
           "description": "Exclusive option of a group: checking one unchecks the others. Use one per option.",
+          "usage": {
+            "when": "Pick exactly one of a few options listed in a group, where the person needs to see every option at once, such as a payment method. Checking one unchecks the others.",
+            "whenNot": "Several choices at once: checkbox. A single setting that turns on or off: switch. Two to five options in one compact row: segmented-button. Many options: dropdown-menu.",
+            "aliases": ["option button", "radio", "single choice", "exclusive option"],
+            "related": ["checkbox", "switch", "segmented-button", "dropdown-menu"]
+          },
           "labelField": "label",
           "component": "components/radio-button.json",
           "doc": "docs/radio-button.md",
@@ -17915,6 +17943,12 @@
           "id": "slider",
           "name": "Slider",
           "description": "Chooses a value (single) or a range (range) by sliding the thumb along a track, with values from 0 to 1.",
+          "usage": {
+            "when": "Adjust a value, or a range of two values, along a track between a minimum and a maximum, such as volume or brightness. The person cares about the approximate value.",
+            "whenNot": "An exact number to type: text-field. A few distinct options: segmented-button or radio-button. A value that only shows progress and is not changed: progress-indicator.",
+            "aliases": ["range slider", "seek bar", "scrubber", "volume control"],
+            "related": ["progress-indicator", "text-field", "switch"]
+          },
           "component": "components/slider.json",
           "doc": "docs/slider.md",
           "fields": [
@@ -18949,6 +18983,12 @@
           "id": "search-bar",
           "name": "Search bar",
           "description": "Search bar. Bar is the bar that expands to the full screen; docked opens the results right below the field (wide screens).",
+          "usage": {
+            "when": "Search the content of the app: a bar where the person types a query, with the results below it. Bar expands to the full screen; docked opens the results under the field.",
+            "whenNot": "A field to type data into a form: text-field. Narrowing a list with a few fixed options: chip. A title and actions at the top of the screen: top-app-bar.",
+            "aliases": ["search field", "search box", "search input", "find bar"],
+            "related": ["text-field", "top-app-bar", "chip"]
+          },
           "labelField": "placeholder",
           "component": "components/search-bar.json",
           "doc": "docs/search-bar.md",
@@ -19728,6 +19768,12 @@
           "id": "date-picker",
           "name": "Date picker",
           "description": "Calendar date picker. Single chooses a day; range chooses a range. In a dialog, wrap it with DatePickerDialog.",
+          "usage": {
+            "when": "Choose a date, or a range of dates, from a calendar, such as a birthday or the days of a trip.",
+            "whenNot": "A time of day: time-picker. A date the person knows and can type: text-field. Choosing among a few fixed options: radio-button or segmented-button.",
+            "aliases": ["calendar", "calendar picker", "date chooser", "day picker"],
+            "related": ["time-picker", "text-field", "alert-dialog"]
+          },
           "labelField": "title",
           "component": "components/date-picker.json",
           "doc": "docs/date-picker.md",
@@ -21995,6 +22041,12 @@
           "id": "time-picker",
           "name": "Time picker",
           "description": "Time picker. Picker shows the hour and minute fields with the clock; input shows only the fields to type in. Requires an experimental opt-in.",
+          "usage": {
+            "when": "Choose a time of day, with the hour and minute, on a clock or typed in fields, such as an alarm or a reminder.",
+            "whenNot": "A date: date-picker. A length of time to adjust along a scale: slider. A time typed as free text: text-field.",
+            "aliases": ["clock picker", "hour picker", "time chooser", "alarm time"],
+            "related": ["date-picker", "text-field", "alert-dialog"]
+          },
           "labelField": "title",
           "component": "components/time-picker.json",
           "doc": "docs/time-picker.md",
@@ -23367,6 +23419,12 @@
           "id": "badge",
           "name": "Badge",
           "description": "Notification indicator. Small is just a dot; large shows a counter. Anchor it to the corner of an icon.",
+          "usage": {
+            "when": "A small indicator anchored to the corner of an icon or a navigation item: a dot for something new, or a number for a count of unread notifications.",
+            "whenNot": "A label that stands on its own or filters content: chip. A message after an action: snackbar. A status that needs words: text.",
+            "aliases": ["notification badge", "counter", "unread count", "dot indicator"],
+            "related": ["icon", "navigation-bar", "navigation-rail", "chip"]
+          },
           "labelField": "count",
           "component": "components/badge.json",
           "doc": "docs/badge.md",
@@ -23610,6 +23668,12 @@
           "id": "snackbar",
           "name": "Snackbar",
           "description": "Quick, temporary notice at the bottom of the screen, with a short message, an optional action and, if wanted, the close button.",
+          "usage": {
+            "when": "A short, temporary message at the bottom of the screen after an action, with at most one action such as undo. It goes away by itself and does not block the screen.",
+            "whenNot": "A decision the person must take before going on: alert-dialog. A message that must stay on the screen: text. A hint about an element: tooltip.",
+            "aliases": ["toast", "transient message", "snack", "feedback message"],
+            "related": ["alert-dialog", "tooltip", "button"]
+          },
           "labelField": "message",
           "component": "components/snackbar.json",
           "doc": "docs/snackbar.md",
@@ -24046,6 +24110,12 @@
           "id": "tooltip",
           "name": "Tooltip",
           "description": "Hint that appears beside an element (the anchor) on touch, press or pointer hover. Plain carries only a short text; rich carries a title, a text and an action.",
+          "usage": {
+            "when": "A short explanation of an element that appears when the person hovers, presses or focuses it, such as the name of an icon button. Plain carries one line; rich adds a title and actions.",
+            "whenNot": "Information the person needs to see without asking: put it in the layout as text. A message after an action: snackbar. A decision: alert-dialog.",
+            "aliases": ["hint", "hover text", "helper popup", "screen tip"],
+            "related": ["snackbar", "icon-button", "alert-dialog"]
+          },
           "labelField": "text",
           "component": "components/tooltip.json",
           "doc": "docs/tooltip.md",
@@ -24697,6 +24767,18 @@
           "id": "progress-indicator",
           "name": "Progress indicator",
           "description": "Progress indicator. Circular spins in place; linear is a bar. With a value between 0 and 1 it is determinate; without a value it is indeterminate.",
+          "usage": {
+            "when": "Show that something is loading or running, or how much of it is done: circular spins in place and linear is a bar. With a value it is determinate; without one it is indeterminate.",
+            "whenNot": "A value the person adjusts: slider. A pull to reload gesture: pull-to-refresh. A message when it finishes: snackbar.",
+            "aliases": [
+              "loading",
+              "spinner",
+              "progress bar",
+              "loader",
+              "activity indicator"
+            ],
+            "related": ["pull-to-refresh", "slider", "snackbar"]
+          },
           "component": "components/progress-indicator.json",
           "doc": "docs/progress-indicator.md",
           "fields": [
@@ -24991,6 +25073,12 @@
           "id": "secure-text-field",
           "name": "Secure text field",
           "description": "Password field: the typed text is masked. Filled has a filled background; outlined has an outline.",
+          "usage": {
+            "when": "A field to type a password or a secret: the typed text is masked. Filled has a filled background; outlined has an outline.",
+            "whenNot": "Any other text the person types and needs to read back: text-field. A search query: search-bar.",
+            "aliases": ["password field", "password input", "pin field", "masked field"],
+            "related": ["text-field", "search-bar"]
+          },
           "labelField": "label",
           "component": "components/secure-text-field.json",
           "doc": "docs/secure-text-field.md",
@@ -25700,6 +25788,12 @@
           "id": "divider",
           "name": "Divider",
           "description": "Thin line that separates content. Horizontal separates items of a list or sections of a column; vertical separates side-by-side items in a row.",
+          "usage": {
+            "when": "A thin line that separates items of a list or sections of a column (horizontal), or items of a row (vertical).",
+            "whenNot": "Space between items with no line: spacer. A group of related content with its own surface: card. A section title: text.",
+            "aliases": ["separator", "line", "rule", "hairline", "horizontal rule"],
+            "related": ["spacer", "card", "list-item"]
+          },
           "component": "components/divider.json",
           "doc": "docs/divider.md",
           "fields": [
@@ -25890,6 +25984,19 @@
           "id": "alert-dialog",
           "name": "Alert dialog",
           "description": "Dialog that interrupts the flow to ask for a decision or give information: optional icon, title, text and up to two text buttons. Standard builds the content; basic leaves the content to the caller.",
+          "usage": {
+            "when": "Interrupt the flow to ask for a decision or to give important information, with up to two actions, such as confirming a destructive action like deleting an item.",
+            "whenNot": "A message that needs no answer: snackbar. A choice among many options: dropdown-menu or bottom-sheet. Content that is part of the screen: card.",
+            "aliases": [
+              "dialog",
+              "confirmation dialog",
+              "modal",
+              "alert",
+              "popup",
+              "confirm dialog"
+            ],
+            "related": ["snackbar", "bottom-sheet", "button", "date-picker"]
+          },
           "labelField": "title",
           "component": "components/alert-dialog.json",
           "doc": "docs/alert-dialog.md",
@@ -26573,6 +26680,19 @@
           "id": "dropdown-menu",
           "name": "Dropdown menu",
           "description": "Dropdown menu with a list of actions or options. Menu opens over an anchor element (an icon button, for example); exposed is attached to a text field and chooses a value among the options.",
+          "usage": {
+            "when": "A list of actions or options that opens over an anchor, such as the overflow of an icon button, or a field that picks one value from a list (exposed).",
+            "whenNot": "Two to five options of equal weight that should stay visible: segmented-button or radio-button. Switching between destinations: navigation-bar. A long decision flow: bottom-sheet.",
+            "aliases": [
+              "menu",
+              "overflow menu",
+              "popup menu",
+              "select",
+              "combo box",
+              "spinner"
+            ],
+            "related": ["radio-button", "segmented-button", "bottom-sheet", "icon-button"]
+          },
           "component": "components/dropdown-menu.json",
           "doc": "docs/dropdown-menu.md",
           "fields": [
@@ -27432,6 +27552,22 @@
           "id": "navigation-rail",
           "name": "Navigation rail",
           "description": "Side navigation bar for wide screens. The narrow rail (rail), the wide (wide) and the wide modal (modal-wide) have one destination per row of Items.",
+          "usage": {
+            "when": "Switch between three to seven top-level destinations on a medium or wide window, such as a tablet or a desktop, in a bar on the side of the screen.",
+            "whenNot": "A phone-sized window: navigation-bar. Many destinations or a drawer of sections: navigation-drawer. Views inside one screen: tabs.",
+            "aliases": [
+              "side navigation",
+              "side bar",
+              "navigation menu on the side",
+              "vertical navigation"
+            ],
+            "related": [
+              "navigation-bar",
+              "navigation-drawer",
+              "short-navigation-bar",
+              "tabs"
+            ]
+          },
           "component": "components/navigation-rail.json",
           "doc": "docs/navigation-rail.md",
           "fields": [
@@ -28742,6 +28878,16 @@
           "id": "short-navigation-bar",
           "name": "Short navigation bar",
           "description": "Short bottom navigation bar with three to six destinations. Each row of Items is a destination; the icon sits above or beside the label.",
+          "usage": {
+            "when": "Switch between three to six top-level destinations on a compact window, in a shorter bar than the navigation bar, with the icon beside or above the label.",
+            "whenNot": "The regular bottom navigation: navigation-bar. A wide window: navigation-rail. Views inside one screen: tabs.",
+            "aliases": [
+              "compact bottom navigation",
+              "short bottom bar",
+              "bottom navigation"
+            ],
+            "related": ["navigation-bar", "navigation-rail", "tabs"]
+          },
           "component": "components/short-navigation-bar.json",
           "doc": "docs/short-navigation-bar.md",
           "fields": [
@@ -29335,6 +29481,23 @@
           "id": "navigation-drawer",
           "name": "Navigation drawer",
           "description": "Side navigation sheet. Modal covers the screen with a scrim; dismissible pushes the content and is dismissable; permanent is always in view. Each row of Items is a destination.",
+          "usage": {
+            "when": "A side sheet with the destinations of the app, for many top-level destinations or for a window wide enough to keep it open. Modal covers the screen, dismissible pushes the content and permanent stays.",
+            "whenNot": "Three to five destinations on a phone: navigation-bar. A narrow bar of icons on a tablet: navigation-rail. Actions of one screen: dropdown-menu.",
+            "aliases": [
+              "side menu",
+              "hamburger menu",
+              "nav drawer",
+              "side sheet",
+              "menu of destinations"
+            ],
+            "related": [
+              "navigation-rail",
+              "navigation-bar",
+              "top-app-bar",
+              "bottom-sheet"
+            ]
+          },
           "labelField": "headline",
           "component": "components/navigation-drawer.json",
           "doc": "docs/navigation-drawer.md",
@@ -29877,6 +30040,17 @@
           "id": "tabs",
           "name": "Tabs",
           "description": "Row of tabs to switch between views at the same level. Primary sits under the top bar; Secondary separates content inside an area; the scrollable ones accept more tabs than fit. Each row of Tabs is a tab.",
+          "usage": {
+            "when": "Switch between views of the same level inside a screen, such as the sections of a profile. Primary tabs sit under the top bar; secondary tabs split the content of a view.",
+            "whenNot": "Top-level destinations of the app: navigation-bar or navigation-rail. Two to five options that change a setting: segmented-button. Pages the person swipes through: horizontal-pager.",
+            "aliases": ["tab bar", "tab row", "tab layout", "sections"],
+            "related": [
+              "navigation-bar",
+              "segmented-button",
+              "horizontal-pager",
+              "navigation-rail"
+            ]
+          },
           "component": "components/tabs.json",
           "doc": "docs/tabs.md",
           "fields": [
@@ -30552,6 +30726,12 @@
           "id": "bottom-app-bar",
           "name": "Bottom app bar",
           "description": "Bottom bar of the screen with up to four icon actions and, optionally, a floating action button (FAB) built in on the right. In the Scaffold it goes in bottomBar.",
+          "usage": {
+            "when": "A bar at the bottom of the screen with up to four icon actions of the current screen and, optionally, a floating action button.",
+            "whenNot": "Switching between top-level destinations: navigation-bar. The title and actions at the top: top-app-bar. A single main action: fab.",
+            "aliases": ["bottom bar", "bottom toolbar", "action bar at the bottom"],
+            "related": ["top-app-bar", "navigation-bar", "fab", "icon-button"]
+          },
           "component": "components/bottom-app-bar.json",
           "doc": "docs/bottom-app-bar.md",
           "fields": [
@@ -31767,6 +31947,18 @@
           "id": "carousel",
           "name": "Carousel",
           "description": "Horizontal carousel of items with image and label. Multi-browse shows one large item with smaller neighbors, uncontained keeps items of fixed width and centered-hero centers one large item.",
+          "usage": {
+            "when": "A row of items with an image and a label that the person scrolls sideways, such as a gallery or a set of recommendations. Multi-browse shows one large item with smaller neighbors.",
+            "whenNot": "A plain scrollable row with any content: lazy-row. Full pages the person swipes between: horizontal-pager. A vertical list: lazy-column.",
+            "aliases": [
+              "image carousel",
+              "slider of images",
+              "gallery",
+              "image strip",
+              "scrolling row of cards"
+            ],
+            "related": ["lazy-row", "horizontal-pager", "card", "image"]
+          },
           "component": "components/carousel.json",
           "doc": "docs/carousel.md",
           "fields": [
@@ -32065,6 +32257,17 @@
           "id": "pull-to-refresh",
           "name": "PullToRefreshBox",
           "description": "Area that refreshes the content when pulled down, with the circular indicator at the top. The child markings are the content, which must scroll.",
+          "usage": {
+            "when": "Reload the content of a list or a screen when the person pulls it down, with the circular indicator at the top.",
+            "whenNot": "A load with no gesture or a wait the person only watches: progress-indicator. Loading more at the end of a list: lazy-column.",
+            "aliases": [
+              "swipe to refresh",
+              "pull down to reload",
+              "refresh gesture",
+              "reload"
+            ],
+            "related": ["progress-indicator", "lazy-column", "list-item"]
+          },
           "component": "components/pull-to-refresh.json",
           "doc": "docs/pull-to-refresh.md",
           "fields": [
@@ -32187,6 +32390,17 @@
           "id": "swipe-to-dismiss",
           "name": "SwipeToDismissBox",
           "description": "Item that is dismissed by swiping to one side or the other, revealing a background with an icon (delete, archive). Use in list items.",
+          "usage": {
+            "when": "An item the person dismisses by swiping to one side or both, revealing a background with an icon such as delete or archive. Typical in a list.",
+            "whenNot": "An action that needs a visible control: icon-button or a menu. A destructive action that needs confirmation: alert-dialog. Reloading the list: pull-to-refresh.",
+            "aliases": [
+              "swipe to delete",
+              "swipe to archive",
+              "swipeable item",
+              "dismissible item"
+            ],
+            "related": ["list-item", "snackbar", "alert-dialog", "pull-to-refresh"]
+          },
           "labelField": "title",
           "component": "components/swipe-to-dismiss.json",
           "doc": "docs/swipe-to-dismiss.md",

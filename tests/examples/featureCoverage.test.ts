@@ -132,9 +132,6 @@ const MISSING_TODAY: string[] = [
   // `notes` on a type (formatVersion 38, stage #4355, FN1; decision 23): no distributed library or example adopts it in
   // this stage. Covered by tests/fixtures/catalog-page/, tests/model/specNotes.test.ts and tests/mcp/getComponentNotes.test.ts.
   'spec:layers[].annotationTypes[].notes',
-  // `usage` on a type (formatVersion 30, stage #3588, FC1; decision 24): no distributed library or example adopts it in
-  // this stage (#3634 makes them adopt it and removes this entry). Covered by tests/fixtures/screen-libraries/ui/,
-  // tests/model/specUsage.test.ts and script R81.
   // `drawingMode` on a `component` node (component formatVersion 4, stage #3438, PM1; decision 14): no example package
   // adopts it in this stage (each one needs its `examples/README.md` section, held by #1905). Covered by
   // tests/model/components/drawingMode*.test.ts, tests/model/libraryDrawingModePin.test.ts, from PM2 by
