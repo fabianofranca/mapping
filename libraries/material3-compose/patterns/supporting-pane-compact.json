@@ -1,0 +1,60 @@
+{
+  "tree": {
+    "type": "scaffold",
+    "children": [
+      {
+        "type": "top-app-bar",
+        "slot": "topBar",
+        "values": {
+          "title": "Trip to Lisbon"
+        }
+      },
+      {
+        "type": "column",
+        "slot": "content",
+        "values": {
+          "width": "fill",
+          "height": "fill",
+          "spacing": 16,
+          "padding": 16
+        },
+        "children": [
+          {
+            "type": "text",
+            "values": {
+              "text": "Day 1: Alfama",
+              "style": "headlineMedium",
+              "width": "fill"
+            }
+          },
+          {
+            "type": "text",
+            "values": {
+              "text": "Walk up to the viewpoint before noon, then take tram 28 to the cathedral and stop for lunch in the old quarter.",
+              "style": "bodyLarge",
+              "width": "fill"
+            }
+          },
+          {
+            "type": "bottom-sheet",
+            "values": {
+              "title": "Notes",
+              "style": "standard",
+              "sheetPeekHeight": 96,
+              "items": [
+                {
+                  "label": "Weather: sunny, 24 \u00b0C",
+                  "icon": "favorite"
+                },
+                {
+                  "label": "Tickets: tram pass for two days",
+                  "icon": "edit"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

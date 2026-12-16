@@ -672,7 +672,7 @@ Check what you declared with the tool an agent will use: call `search_components
 
 ### 12f. Screen patterns (`patterns`, `formatVersion` 32)
 
-The example to copy is `material3-compose`: its three patterns (`list-detail`, `supporting-pane`, `feed`), read from the canonical-layout diagrams of the origin with the library's own types (`list_reference_libraries({ id: "material3-compose" })`, then `get_pattern`).
+The example to copy is `material3-compose`: its six patterns (`list-detail`, `supporting-pane`, `feed`, and the compact `list-compact`, `detail-compact`, `supporting-pane-compact`), read from the canonical-layout diagrams of the origin with the library's own types (`list_reference_libraries({ id: "material3-compose" })`, then `get_pattern`).
 
 Declare `patterns` when the origin itself documents or shows whole screens (a sign-in screen, a settings list, a checkout) that a person would ask for by name, so a tool can list them. The format is in `docs/SPEC-FORMAT.md`, "Screen patterns (`patterns`, `formatVersion` 32)". `patterns` is optional: a library without it is valid and never gets an error or a warning, so leave it out when the origin documents no screen.
 

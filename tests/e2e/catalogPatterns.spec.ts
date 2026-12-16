@@ -10,14 +10,21 @@ import {
 } from './helpers';
 
 // Stage #3658, A5: the screen patterns in the Catalog, against the built app and the distributed Material 3
-// (Compose) package (`examples/material3-compose.zip`: List-detail, Supporting pane and Feed, no state).
+// (Compose) package (`examples/material3-compose.zip`: the six patterns, no state).
 
 test.use({ viewport: { width: 1280, height: 860 } });
 
 const M3_ZIP = 'examples/material3-compose.zip';
-const PATTERNS = ['List-detail', 'Supporting pane', 'Feed'];
+const PATTERNS = [
+  'List-detail',
+  'Supporting pane',
+  'Feed',
+  'List (compact)',
+  'Detail (compact)',
+  'Supporting pane (compact)',
+];
 
-test('home Catalog: the "Screen patterns" group lists the three patterns and a page shows its drawing', async ({
+test('home Catalog: the "Screen patterns" group lists the six patterns and a page shows its drawing', async ({
   page,
 }) => {
   await page.goto('/');
