@@ -7,6 +7,7 @@ import {
   projectIndex,
   READING_DIRECTIONS,
 } from '../src/model';
+import { batchAnswer, detailArg } from './batchAnswer';
 import { planChanges } from './changes';
 import { LocalFileChecker } from './codeFiles';
 import { codeHintsView, type CodeContext } from './codeViews';
@@ -1158,17 +1159,21 @@ export function registerTools(
       inputSchema: {
         project: projectArg,
         ...batchOperationsArgs,
+        detail: detailArg,
       },
       annotations: READ_ONLY,
     },
-    ({ project, ...args }, extra) =>
+    ({ project, detail, ...args }, extra) =>
       respond(async () =>
-        planChanges(
-          roots,
-          await findProject(roots, project),
-          await resolveOperations(roots, args),
-          Date.now,
-          extra.signal,
+        batchAnswer(
+          await planChanges(
+            roots,
+            await findProject(roots, project),
+            await resolveOperations(roots, args),
+            Date.now,
+            extra.signal,
+          ),
+          detail,
         ),
       ),
   );
@@ -1230,21 +1235,25 @@ export function registerTools(
             'Conversation to link the proposal to (reference `mapping://project/c/code` from list_threads or open_thread). The tool checks the conversation BEFORE writing (nonexistent or resolved: it refuses and writes nothing) and, once the proposal is written, adds to the conversation a message of its own with the proposal, which the app shows as a card with the Review button. The proposal format does not change.',
           ),
         ...batchOperationsArgs,
+        detail: detailArg,
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
-    ({ operations: inline, operationsFile, ...args }, extra) =>
+    ({ operations: inline, operationsFile, detail, ...args }, extra) =>
       respond(async () =>
-        proposals.propose(
-          {
-            ...args,
-            operations: await resolveOperations(
-              roots,
-              { operations: inline, operationsFile },
-              MAX_WRITE_OPERATIONS,
-            ),
-          },
-          extra.signal,
+        batchAnswer(
+          await proposals.propose(
+            {
+              ...args,
+              operations: await resolveOperations(
+                roots,
+                { operations: inline, operationsFile },
+                MAX_WRITE_OPERATIONS,
+              ),
+            },
+            extra.signal,
+          ),
+          detail,
         ),
       ),
   );
@@ -1277,23 +1286,27 @@ export function registerTools(
           .boolean()
           .optional()
           .describe('Only computes and returns the result, without writing.'),
+        detail: detailArg,
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
-    ({ ref, project, operations, operationsFile, ...args }, extra) =>
+    ({ ref, project, operations, operationsFile, detail, ...args }, extra) =>
       respond(async () =>
-        proposals.revise(
-          ref,
-          project,
-          {
-            ...args,
-            operations: await resolveOptionalOperations(
-              roots,
-              { operations, operationsFile },
-              MAX_WRITE_OPERATIONS,
-            ),
-          },
-          extra.signal,
+        batchAnswer(
+          await proposals.revise(
+            ref,
+            project,
+            {
+              ...args,
+              operations: await resolveOptionalOperations(
+                roots,
+                { operations, operationsFile },
+                MAX_WRITE_OPERATIONS,
+              ),
+            },
+            extra.signal,
+          ),
+          detail,
         ),
       ),
   );

@@ -40,6 +40,7 @@ export interface Proposal extends PlanOnly {
   ref: string | null;
   project: string | null;
   containers: Array<{ alias: string | null; ref: string }>;
+  containerCount: number;
   revisions: number;
 }
 

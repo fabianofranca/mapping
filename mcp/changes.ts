@@ -24,6 +24,7 @@ import {
   type BatchResult,
   type OperationError,
 } from './batch';
+import { aliasesOf } from './batchAnswer';
 import { batchDesign } from './designAudit';
 import { batchAudits, touchWarnings, withDrawingIssues } from './drawingProof';
 import { ToolError } from './errors';
@@ -616,6 +617,7 @@ export async function batchReport(
     ...(warnings.length > 0 ? { warnings } : {}),
     ...(design === undefined ? {} : { design }),
     created,
+    aliases: aliasesOf(created),
     ...(result.formatImports.length > 0
       ? { imports: formatImportViews(refs, result, created) }
       : {}),
