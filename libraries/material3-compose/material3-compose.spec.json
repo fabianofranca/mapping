@@ -31,22 +31,6 @@
       "topics": ["layout", "components", "alignment"]
     }
   ],
-  "design": {
-    "typography": { "roles": { "$tokens": "typography" } },
-    "spacing": {
-      "screenMargin": {
-        "by": "window",
-        "values": { "compact": 16, "medium": 24, "expanded": 24 }
-      }
-    },
-    "actions": {
-      "primary": [
-        { "type": "fab" },
-        { "type": "extended-fab" },
-        { "type": "button", "where": { "style": "filled" } }
-      ]
-    }
-  },
   "fieldModels": {
     "compose": {
       "boolean": {
@@ -32562,5 +32546,21 @@
         "window": ["compact", "medium", "expanded"]
       }
     }
-  ]
+  ],
+  "design": {
+    "typography": { "roles": { "$tokens": "typography" } },
+    "spacing": {
+      "screenMargin": {
+        "by": "window",
+        "values": { "compact": 16, "medium": 24, "expanded": 24 }
+      }
+    },
+    "actions": {
+      "primary": [
+        { "type": "fab" },
+        { "type": "extended-fab" },
+        { "type": "button", "where": { "style": "filled" } }
+      ]
+    }
+  }
 }
