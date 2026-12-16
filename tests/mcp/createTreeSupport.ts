@@ -17,7 +17,7 @@ import { NOW } from '../model/fixtures';
 import { projectWithLayer } from '../support/projectWithLayer';
 import { readSpecJson, type ScreenLibrary } from '../support/screenLibraries';
 import { acceptAllAndApply, ok, propose, readProject } from './proposalSupport';
-import type { Call, Connection } from './workspace';
+import { withFullDetail, type Call, type Connection } from './workspace';
 
 // Shared helpers of the `create_tree` tests (stage #3600, phase IT2): a project folder with the shared screen
 // libraries applied, served by an in-memory MCP server, the typed shapes of the reports and the generators of
@@ -126,6 +126,8 @@ export interface Served {
 export async function serveRoots(
   roots: readonly string[],
   scratch: readonly string[] = [],
+  /** `false` keeps the compact default of the batch tools (the tests of the compact answer). */
+  fullDetail = true,
 ): Promise<Connection> {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await createServer({ roots: [...roots], scratch: [...scratch] }).connect(serverSide);
@@ -138,9 +140,13 @@ export async function serveRoots(
       args: Record<string, unknown> = {},
     ): Promise<Call<T>> {
       // A tree of thousands of nodes takes longer than the SDK's 60 s default request timeout.
-      const result = await client.callTool({ name, arguments: args }, undefined, {
-        timeout: 600_000,
-      });
+      const result = await client.callTool(
+        { name, arguments: fullDetail ? withFullDetail(name, args) : args },
+        undefined,
+        {
+          timeout: 600_000,
+        },
+      );
       const content = result.content as { type: string; text: string }[];
       return {
         isError: result.isError === true,
@@ -158,7 +164,10 @@ export async function rawCall(
   name: string,
   args: Record<string, unknown>,
 ): Promise<{ isError: boolean; text: string }> {
-  const result = await mcp.client.callTool({ name, arguments: args });
+  const result = await mcp.client.callTool({
+    name,
+    arguments: withFullDetail(name, args),
+  });
   const content = result.content as { text?: string }[];
   return { isError: result.isError === true, text: content[0]?.text ?? '' };
 }
