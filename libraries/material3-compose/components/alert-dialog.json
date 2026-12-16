@@ -271,54 +271,43 @@
       },
       {
         "type": "frame",
-        "name": "text area",
+        "name": "text",
         "width": "fill",
         "height": "hug",
+        "visible": {
+          "$has": "text"
+        },
         "layout": {
-          "type": "column"
+          "type": "column",
+          "padding": [0, 0, 24, 0]
         },
         "children": [
           {
-            "type": "slot",
-            "id": "content",
-            "name": "content",
-            "width": "fill",
-            "height": "hug",
-            "layout": {
-              "type": "column",
-              "padding": [0, 0, 24, 0]
+            "type": "text",
+            "name": "text",
+            "text": {
+              "$field": "text"
             },
-            "fallback": {
-              "type": "frame",
-              "name": "text",
-              "width": "fill",
-              "height": "hug",
-              "visible": {
-                "$has": "text"
-              },
-              "layout": {
-                "type": "column",
-                "padding": [0, 0, 24, 0]
-              },
-              "children": [
-                {
-                  "type": "text",
-                  "name": "text",
-                  "text": {
-                    "$field": "text"
-                  },
-                  "width": "fill",
-                  "font": {
-                    "$token": "body-medium"
-                  },
-                  "color": {
-                    "$token": "on-surface-variant"
-                  }
-                }
-              ]
+            "width": "fill",
+            "font": {
+              "$token": "body-medium"
+            },
+            "color": {
+              "$token": "on-surface-variant"
             }
           }
         ]
+      },
+      {
+        "type": "slot",
+        "id": "content",
+        "name": "content",
+        "width": "fill",
+        "height": "hug",
+        "layout": {
+          "type": "column",
+          "padding": [0, 0, 24, 0]
+        }
       },
       {
         "type": "frame",

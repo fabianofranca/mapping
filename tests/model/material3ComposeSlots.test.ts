@@ -516,7 +516,7 @@ const CONTENT: Record<
     { id: 'leading', parameter: 'leadingContent', max: 1, fallback: true },
     { id: 'trailing', parameter: 'trailingContent', max: 1, fallback: true },
   ],
-  'alert-dialog': [{ id: 'content', parameter: 'text', fallback: true }],
+  'alert-dialog': [{ id: 'content', parameter: 'text', fallback: false }],
   'navigation-drawer': [{ id: 'content', parameter: 'drawerContent', fallback: false }],
 };
 const FOUR = Object.keys(CONTENT);

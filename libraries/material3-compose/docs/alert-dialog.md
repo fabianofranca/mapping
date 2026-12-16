@@ -103,7 +103,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 **Slots (named, B1 of #5319)**
 
 - `content` is the `text` parameter of `AlertDialog` (`AlertDialog.kt`, cited above; the compose commit is `5113b82a4ed6416d6344efa50e41db8cb65928ff`), the area between the title and the buttons, as wide as the dialog and as high as its children (hug).
-- Without a child it draws the `text` field, as before (its 24 of space below belongs to that default content). With children, `text` goes out of the arguments, `get_code_hints` writes the children inside the `text` lambda, and the child (a column with two buttons, a text field) brings its own spacing to the buttons.
+- The slot sits right after the `text` field, which keeps drawing as before (its 24 of space below stays with it) and grows the dialog with long text. The slot has no default content: it takes no room while empty. With children, `get_code_hints` writes them inside the `text` lambda, and the child (a column with two buttons, a text field) brings its own spacing to the buttons. The engine measures the default content of a hug slot without the width, so the `text` field cannot be the slot's fallback (the dialog would stop growing with wrapped text); #5357 holds that decision.
 
 **What still differs from Compose**
 
