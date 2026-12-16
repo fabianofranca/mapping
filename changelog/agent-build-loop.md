@@ -6,6 +6,8 @@
 
 - **MCP, errors that say what is right and warnings with their place (D1, #5330).** `unknown-field` lists the `fields` the type accepts; an invalid batch ends with `(accepts: …)`; a layout warning carries the `op` and `node` that caused it; a library `path` written from a root's folder name (`specializations/<package>`) resolves as the batch's input files do, and a `path-not-found` names the `roots` and a `hint`.
 
+- **MCP, the `design` key of a batch says where a finding comes from (D2, #5331).** An item about a marking the batch created carries its `op` (and its `node`, in a `create_tree`) beside the reference, equal findings (same check, rule and message) of a container are one item with every marking in `markings` and a `count` (`more` now counts items, `must`, `should` and `checks` still count every finding), and a batch with invalid operations still answers `design`, over the containers the operations that succeeded changed, with `partial: true` and a hint.
+
 ## Adicionado
 
 - **The project's own pieces and a reading chapter in the design guide** (F1, #5338): the agent guide and the `screen-builder` skill offer a third resource when the library lacks a piece, a small library of the project's own pieces applied in the same batch, with a worked example (a gradient banner with a trend line and a bar chart) that a test extracts from the guide and validates, and the `$tokenNamed` way for a piece to follow the applied library's colors and drawing mode, with its limits. `mapping-docs://DESIGN-GUIDE.md` ends with a reading chapter, "Beyond correctness" (visual identity, emphasis, data visualization and journeys across screens), with no rule ids: the guide still has twelve topics, 53 rules and eight `must`.
