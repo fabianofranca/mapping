@@ -213,7 +213,7 @@ describe('revise_proposal over a proposal that brings a library package', () => 
         dryRun: true,
       }),
     );
-    const added = JSON.stringify(revised.json.added);
+    expect(revised.json.dryRun).toBe(true);
     const preview = await openPreview(roots, () => 0, {
       ref: p.container,
       proposal: p.proposal,
@@ -234,7 +234,22 @@ describe('revise_proposal over a proposal that brings a library package', () => 
     const stored = ok(
       await call('get_proposal', { project: p.project, ref: p.proposal }),
     );
-    expect(JSON.stringify(stored.json)).toContain(`"width":${width}`);
-    expect(added.length).toBeGreaterThan(0);
+    const changes = stored.json.changes as {
+      entity: string;
+      to: { rect?: { y: number; width: number } };
+    }[];
+    const tagChange = changes.find((c) => c.entity === 'marking' && c.to.rect?.y === 160);
+    expect(tagChange?.to.rect?.width).toBe(width);
+    // The package font is the measure `measure_component` gives for that folder, not the built-in font's.
+    const measured = ok(
+      await call('measure_component', {
+        project: p.project,
+        path: join(base, 'package'),
+        type: 'tag',
+        values: { label: TEXT },
+      }),
+    );
+    expect(measured.json.approximate).toBe(false);
+    expect(width).toBe(measured.json.pixels.width);
   });
 });
