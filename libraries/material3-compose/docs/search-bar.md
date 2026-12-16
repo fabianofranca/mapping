@@ -8,8 +8,8 @@ Annotation type: `search-bar` (layer Components).
 
 | Key                       | Label                     | Type   | Required | Options                                                  | Default | Description                                                                                                                                                                                                                        |
 | ------------------------- | ------------------------- | ------ | -------- | -------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `query`                   | Query                     | string | no       |                                                          |         | Text typed in the search. Empty = shows the hint (placeholder).                                                                                                                                                                    |
-| `placeholder`             | Hint                      | string | no       |                                                          |         | Hint text when the query is empty.                                                                                                                                                                                                 |
+| `query`                   | Query                     | string | no       |                                                          |         | Text typed in the search. Empty = shows the hint (placeholder), or "Search" when that is empty too.                                                                                                                                |
+| `placeholder`             | Hint                      | string | no       |                                                          |         | Hint text when the query is empty. Empty = "Search" is drawn, in `on-surface-variant`; the hint is never stored.                                                                                                                   |
 | `leadingIcon`             | Leading icon              | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         | Icon before the text (usually Search). Empty = no icon.                                                                                                                                                                            |
 | `leadingIconDescription`  | Leading icon description  | string | no       | free text                                                |         | Accessible description of the leading icon, read by a screen reader. Empty = the icon is decorative and is not announced.                                                                                                          |
 | `trailingIcon`            | Trailing icon             | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         | Icon after the text (for example Close to clear). Empty = no icon.                                                                                                                                                                 |
@@ -75,6 +75,10 @@ fun SearchField(query: String, onQueryChange: (String) -> Unit, expanded: Boolea
 - **Hovered**: placeholder=Search, leadingIcon=search, interaction=hovered
 - **Focused**: query=coffee, leadingIcon=search, interaction=focused
 - **Pressed**: placeholder=Search, leadingIcon=search, trailingIcon=mic, trailingIconDescription=Voice search, interaction=pressed
+
+## Empty search bar
+
+With no `query` and no `placeholder` the bar draws the hint "Search" in `on-surface-variant`. It is the `placeholder` field's own placeholder, so it is never stored, and the `placeholder` (the type's label) is still reported as a pending item.
 
 ## Fidelity
 

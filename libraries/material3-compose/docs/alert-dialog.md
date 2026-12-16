@@ -9,9 +9,9 @@ Annotation type: `alert-dialog` (Components layer).
 | Key                  | Label            | Type   | Required | Options                                                  | Default    | Description                                                                                                                                          |
 | -------------------- | ---------------- | ------ | -------- | -------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `style`              | Style            | enum   | no       | `standard`, `basic`                                      | `standard` | standard (AlertDialog, with title, text and buttons) or basic (BasicAlertDialog, only the window: the content is built by hand and requires opt-in). |
-| `title`              | Title            | string | no       |                                                          |            | Dialog title. Empty = no title.                                                                                                                      |
-| `text`               | Text             | string | no       |                                                          |            | Supporting text with the details. Empty = no text.                                                                                                   |
-| `confirmButton`      | Confirm button   | string | yes      |                                                          |            | Label of the button that confirms the action (required in AlertDialog).                                                                              |
+| `title`              | Title            | string | no       |                                                          |            | Dialog title. Empty = no title (hint "Title" while the whole dialog is empty).                                                                       |
+| `text`               | Text             | string | no       |                                                          |            | Supporting text with the details. Empty = no text (hint "Supporting text" while the whole dialog is empty).                                          |
+| `confirmButton`      | Confirm button   | string | yes      |                                                          |            | Label of the button that confirms the action (required in AlertDialog; hint "Confirm" while the whole dialog is empty).                              |
 | `dismissButton`      | Dismiss button   | string | no       |                                                          |            | Label of the button that dismisses the dialog. Empty = only the confirm button.                                                                      |
 | `icon`               | Icon             | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |            | Icon above the title. Empty = no icon.                                                                                                               |
 | `contentDescription` | Icon description | string | no       |                                                          |            | Accessibility text of the icon (goes into the Icon's `contentDescription`). Empty = decorative icon.                                                 |
@@ -78,6 +78,10 @@ Notes from the `code` (what the tool hands to the agent):
 - **Information only**: style=standard, title=Sync complete, text=Your data is up to date on all devices., confirmButton=OK
 - **Basic with title and text**: style=basic, title=Sign out?, text=You will need to sign in again to see your messages., confirmButton=Sign out, dismissButton=Cancel
 - **Buttons on two lines**: style=standard, title=Discard draft?, text=The draft will be deleted., confirmButton=Discard the draft now, dismissButton=Cancel
+
+## Empty dialog
+
+A dialog with no `title`, `text` or `confirmButton` draws its hints in `on-surface-variant`: "Title", "Supporting text" and "Confirm". They are the fields' `placeholder`, so the app shows them too; they are never stored, and `confirmButton` is still reported as a pending item. As soon as any of the three has a value, the hints go away and an empty optional part is left out, as before.
 
 ## Fidelity
 

@@ -52,6 +52,7 @@ const MSG_26 = 'only allowed with formatVersion 26';
 const MSG_29 = 'only allowed with formatVersion 29';
 const MSG_30 = 'only allowed with formatVersion 30';
 const MSG_31 = 'only allowed with formatVersion 31';
+const MSG_41 = 'only allowed with formatVersion 41';
 const MSG_43 = 'only allowed with formatVersion 43';
 const MSG_32 = 'only allowed with formatVersion 32';
 
@@ -83,6 +84,11 @@ function onlyVersionErrors(
       // D1 (#5351): the library declares `design` and `topics` on its documents (`formatVersion` 29).
       (e.message === MSG_29 &&
         (e.path === 'design' || /^documents\[\d+\]\.topics$/.test(e.path))) ||
+      // B2 (#5345): the hints of `alert-dialog` and `search-bar` are the fields' `placeholder` (`formatVersion` 41).
+      (e.message === MSG_41 &&
+        /^layers\[\d+\]\.annotationTypes\[\d+\]\.fields\[\d+\]\.placeholder$/.test(
+          e.path,
+        )) ||
       // A3 (#5342): the 35 former icon fields are `icon` fields (31), `map-values` steps (43) and `imageVector` (an `icon`, not an enum).
       (e.message === MSG_31 &&
         /\.fields\[\d+\](\.columns\[\d+\])?\.type$/.test(e.path)) ||

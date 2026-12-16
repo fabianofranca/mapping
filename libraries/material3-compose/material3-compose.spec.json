@@ -18252,7 +18252,8 @@
               "key": "placeholder",
               "label": "Hint",
               "type": "string",
-              "description": "Hint text when the query is empty."
+              "description": "Hint text when the query is empty.",
+              "placeholder": "Search"
             },
             {
               "key": "leadingIcon",
@@ -24606,20 +24607,23 @@
               "key": "title",
               "label": "Title",
               "type": "string",
-              "description": "Title of the dialog. Empty = no title."
+              "description": "Title of the dialog. Empty = no title.",
+              "placeholder": "Title"
             },
             {
               "key": "text",
               "label": "Text",
               "type": "string",
-              "description": "Supporting text with the details. Empty = no text."
+              "description": "Supporting text with the details. Empty = no text.",
+              "placeholder": "Supporting text"
             },
             {
               "key": "confirmButton",
               "label": "Confirm button",
               "type": "string",
               "required": true,
-              "description": "Label of the button that confirms the action (required in the AlertDialog)."
+              "description": "Label of the button that confirms the action (required in the AlertDialog).",
+              "placeholder": "Confirm"
             },
             {
               "key": "dismissButton",

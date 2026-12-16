@@ -51,7 +51,7 @@
   "weight": { "$field": "weight" },
   "preview": {
     "query": "",
-    "placeholder": "Pesquisar",
+    "placeholder": "Search",
     "leadingIcon": "search",
     "trailingIcon": null,
     "expanded": "false",
@@ -293,7 +293,8 @@
                 "type": "text",
                 "name": "hint",
                 "text": {
-                  "$field": "placeholder"
+                  "$field": "placeholder",
+                  "default": "Search"
                 },
                 "font": {
                   "$token": "body-large",
@@ -304,16 +305,9 @@
                 },
                 "width": "fill",
                 "visible": {
-                  "$and": [
-                    {
-                      "$not": {
-                        "$has": "query"
-                      }
-                    },
-                    {
-                      "$has": "placeholder"
-                    }
-                  ]
+                  "$not": {
+                    "$has": "query"
+                  }
                 }
               },
               {

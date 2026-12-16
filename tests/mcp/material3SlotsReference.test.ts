@@ -9,6 +9,9 @@
 // letter-spaced text began to be shaped as a whole (its `body-large` tracking is 0.5): the kerned pairs `Te` of "Team meeting"
 // and `To` of "Today, 2 pm" are narrower (102.27 → 100.49 and 88.93 → 85.97 px at 16 px), as Chromium lays them out
 // (`tests/e2e/shapingParity.spec.ts`). The glyphs are the same.
+// Third exception (B2 of #5319, decision 17, the owner's choice P5): the two hashes of `alert-dialog/empty` moved because
+// a dialog with no title, text or confirm button now draws its hints ("Title", "Supporting text", "Confirm", in
+// `on-surface-variant`); every dialog with a value draws as before.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
