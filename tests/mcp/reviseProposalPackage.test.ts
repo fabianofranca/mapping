@@ -11,6 +11,7 @@ import { openPreview } from '../../mcp/renderPreview';
 import { createServer } from '../../mcp/server';
 import { NOW } from '../model/fixtures';
 import { projectWithLayer } from '../support/projectWithLayer';
+import { withFullDetail } from './workspace';
 
 // A1 (stage #4002, decisions 10 to 12): `revise_proposal` over a proposal that brings a library package reads that
 // package's components and fonts from the proposal folder, as the preview over the proposal does. Before, it read the
@@ -30,7 +31,7 @@ interface Reply {
 }
 
 async function call(name: string, args: Record<string, unknown>): Promise<Reply> {
-  const result = await client.callTool({ name, arguments: args });
+  const result = await client.callTool({ name, arguments: withFullDetail(name, args) });
   const content = result.content as { type: string; text?: string }[];
   return {
     isError: result.isError === true,
