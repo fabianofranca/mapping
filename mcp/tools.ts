@@ -19,9 +19,22 @@ import { ToolError } from './errors';
 import { DEFAULT_MAX_SIZE, MAX_MAX_SIZE, MIN_MAX_SIZE } from './image/compose';
 import type { ImageServer } from './imageServer';
 import { arrowImage } from './arrowImage';
-import { imageFile, markingImage, type ImageResult } from './imageTools';
+import {
+  imageFile,
+  markingImage,
+  type ImageResult,
+  type ImagesResult,
+} from './imageTools';
 import { renderCompare } from './renderCompare';
-import { MAX_ZOOM, MIN_ZOOM, renderContainer, renderMarking } from './renderImage';
+import {
+  MAX_RENDER_REFS,
+  MAX_ZOOM,
+  MIN_RENDER_REFS,
+  MIN_ZOOM,
+  renderContainer,
+  renderContainers,
+  renderMarking,
+} from './renderImage';
 import { findByCodeResult } from './findByCode';
 import { Refs, resolveItem } from './items';
 import { listMarkings } from './markingList';
@@ -42,6 +55,7 @@ import {
   hasPreview,
   openPreview,
   previewContainer,
+  previewContainers,
   previewMarking,
 } from './renderPreview';
 import { treeResponse } from './treeViews';
@@ -112,17 +126,20 @@ async function respondTo(produce: () => Promise<Json>): Promise<ToolResult> {
 }
 
 /** Like `respondTo`, but the tool also returns an image (the text comes first: it describes the image). */
-async function respondImageTo(produce: () => Promise<ImageResult>): Promise<ToolResult> {
+async function respondImageTo(
+  produce: () => Promise<ImageResult | ImagesResult>,
+): Promise<ToolResult> {
   try {
-    const { json, image } = await produce();
+    const result = await produce();
+    const pictures = 'images' in result ? result.images : [result.image];
     return {
       content: [
-        { type: 'text', text: JSON.stringify(json) },
-        {
-          type: 'image',
+        { type: 'text', text: JSON.stringify(result.json) },
+        ...pictures.map((image) => ({
+          type: 'image' as const,
           data: Buffer.from(image.bytes).toString('base64'),
           mimeType: image.mimeType,
-        },
+        })),
       ],
     };
   } catch (error) {
@@ -252,6 +269,25 @@ function codeContext(roots: Roots, refs: Refs): CodeContext {
   };
 }
 
+/** The checks of `render_container` with `refs`: the count, and nothing that works on a single `ref`. */
+function checkManyRefs(
+  ref: string | undefined,
+  refs: readonly string[],
+  compare: unknown,
+  region: unknown,
+): void {
+  const refuse = (message: string) => new ToolError('invalid-arguments', message);
+  if (ref !== undefined) throw refuse('give `ref` or `refs`, not both');
+  if (refs.length < MIN_RENDER_REFS || refs.length > MAX_RENDER_REFS) {
+    throw refuse(
+      `\`refs\` takes ${MIN_RENDER_REFS} to ${MAX_RENDER_REFS} containers (got ${refs.length}); a single container goes in \`ref\``,
+    );
+  }
+  if (compare !== undefined || region !== undefined) {
+    throw refuse('`compare` and `region` work with a single `ref` only');
+  }
+}
+
 export function registerTools(
   server: McpServer,
   roots: Roots,
@@ -264,7 +300,7 @@ export function registerTools(
       roots.beginCall();
       return produce();
     });
-  const respondWithImage = (produce: () => Promise<ImageResult>) =>
+  const respondWithImage = (produce: () => Promise<ImageResult | ImagesResult>) =>
     respondImageTo(() => {
       roots.beginCall();
       return produce();
@@ -1060,7 +1096,13 @@ export function registerTools(
         PREVIEW_NOTE +
         RENDER_NOTE,
       inputSchema: {
-        ref: refArg,
+        ref: refArg.optional(),
+        refs: z
+          .array(z.string())
+          .optional()
+          .describe(
+            `In place of \`ref\`: ${MIN_RENDER_REFS} to ${MAX_RENDER_REFS} containers (references or \`$alias\`es) of the same project. The batch or proposal is prepared once and the answer carries one image per container, in this order, each drawn as a single \`ref\` draws it (within the pixel limit), and \`containers\`: \`ref\`, \`alias\`, \`width\`, \`height\` and \`warnings\` of each. \`compare\` and \`region\` work with a single \`ref\` only (\`invalid-arguments\`).`,
+          ),
         project: optionalProjectArg,
         ...previewArgs,
         zoom: zoomArg,
@@ -1098,10 +1140,46 @@ export function registerTools(
       },
       annotations: READ_ONLY,
     },
-    ({ ref, project, proposal, operations, operationsFile, compare, ...rest }, extra) =>
+    (
+      { ref, refs, project, proposal, operations, operationsFile, compare, ...rest },
+      extra,
+    ) =>
       respondWithImage(async () => {
-        const preview = { ref, project, proposal, operations, operationsFile };
         const options = { ...rest, signal: extra.signal };
+        if (refs !== undefined) {
+          checkManyRefs(ref, refs, compare, rest.region);
+          const many = { refs, project, proposal, operations, operationsFile };
+          if (hasPreview(many)) {
+            return previewContainers(roots, Date.now, many, options, images);
+          }
+          const found = [];
+          for (const one of refs) found.push(await containerOf(one, project));
+          const [first] = found;
+          if (
+            found.some(
+              ({ item }) => item.loaded.location.dir !== first!.item.loaded.location.dir,
+            )
+          ) {
+            throw new ToolError(
+              'project-mismatch',
+              '`refs` must all be containers of the same project',
+            );
+          }
+          return renderContainers(
+            roots,
+            first!.item.refs,
+            found.map(({ container }) => ({ container })),
+            options,
+            images,
+          );
+        }
+        if (ref === undefined) {
+          throw new ToolError(
+            'invalid-arguments',
+            'give `ref` (one container) or `refs` (2 to 12)',
+          );
+        }
+        const preview = { ref, project, proposal, operations, operationsFile };
         if (compare !== undefined) {
           const today = async (itemRef: string, name: string | undefined) => {
             const { item, container } = await containerOf(itemRef, name);

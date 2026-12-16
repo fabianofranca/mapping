@@ -22,7 +22,7 @@ import { prepareBatch, type PrepareOptions } from './changes';
 import { ToolError } from './errors';
 import { assertFileSize } from './image/codecs';
 import { builtinFontBook, measurerFor, missingGlyphText } from './image/textMeasurer';
-import type { ImageResult, ImageSource } from './imageTools';
+import type { ImageResult, ImageSource, ImagesResult } from './imageTools';
 import {
   ACCEPTED_FORMATS,
   INVALID_REF_HINT,
@@ -55,7 +55,13 @@ import { revisionReserve, toToolError } from './proposalRevise';
 import { componentPath } from './proposalPackage';
 import { newProposalReserveAt } from './proposalStore';
 import { parseProposalRef, resolveProposal, type ResolvedProposal } from './proposalRefs';
-import { renderContainer, renderMarking, type RenderOptions } from './renderImage';
+import {
+  renderContainer,
+  renderContainers,
+  renderMarking,
+  type RenderedEntry,
+  type RenderOptions,
+} from './renderImage';
 import type { ImageServer } from './imageServer';
 
 // The preview of `render_container` and `render_marking` (stage #2090, decisions 5 to 10): they draw
@@ -728,6 +734,47 @@ export async function previewContainer(
     preview.source,
   );
   return withPreview(preview, target, 'i', result);
+}
+
+/**
+ * `render_container` with `refs` and `proposal`, `operations` or `operationsFile`: the batch is prepared once
+ * and every cited container is drawn from the same preview.
+ */
+export async function previewContainers(
+  roots: Roots,
+  now: () => number,
+  args: Omit<PreviewArgs, 'ref'> & { readonly refs: readonly string[] },
+  options: RenderOptions,
+  images: ImageServer | null,
+): Promise<ImagesResult> {
+  const preview = await openPreview(roots, now, args, options.signal);
+  const known = projectIndex(preview.before);
+  const entries: RenderedEntry[] = args.refs.map((ref) => {
+    const target = targetOf(preview, ref, 'i');
+    const container = projectIndex(preview.refs.project).containers.get(target.id);
+    if (!container) throw new ToolError('not-found', `container not found: ${ref}`);
+    return {
+      container,
+      alias: target.alias,
+      provisional: known.containers.has(target.id) ? undefined : true,
+    };
+  });
+  const result = await renderContainers(
+    roots,
+    preview.refs,
+    entries,
+    options,
+    images,
+    preview.source,
+  );
+  return {
+    ...result,
+    json: {
+      ...result.json,
+      ...(preview.warning === undefined ? {} : { warning: preview.warning }),
+      ...previewedBlock(preview),
+    },
+  };
 }
 
 /** `render_marking` with `proposal`, `operations` or `operationsFile`. */
