@@ -183,7 +183,13 @@ import {
   type SpecInput,
 } from './library';
 import { MAX_BASE64_LENGTH, MIME, detectFormat } from './image/formats';
-import { builtinFontBook, measurerFor, type FontBook } from './image/textMeasurer';
+import {
+  builtinFontBook,
+  measurerFor,
+  takeMissingGlyphs,
+  type FontBook,
+  type MissingGlyph,
+} from './image/textMeasurer';
 import {
   buildPreviewFonts,
   carriedPackageDirs,
@@ -356,6 +362,8 @@ export interface BatchResult {
   readonly layoutWarnings: readonly string[];
   /** The operation (and `create_tree` node) of the tree each layout warning comes from, by the warning's text. */
   readonly layoutPlaces: ReadonlyMap<string, LayoutPlace>;
+  /** The characters no font draws (decision 23 of #4002), each with the place of the tree whose text has it. */
+  readonly missingGlyphs: readonly (MissingGlyph & Partial<LayoutPlace>)[];
   /** The nodes of the trees the batch created, in all: the report's `hint` compares them with a proposal's limit. */
   readonly treeNodes: number;
   /** What each `update_tree` did to the instances it cites (decision 17 of #3609): the report's `treeUpdates`. */
@@ -708,6 +716,9 @@ class Batch {
   /** The markings each operation created or changed, in the operations' order (what names a tree's place). */
   private readonly touchedMarkings: TouchedMarking[] = [];
   private readonly layoutPlaces = new Map<string, LayoutPlace>();
+  private readonly missingGlyphs = new Map<string, MissingGlyph & Partial<LayoutPlace>>();
+  /** The font book `measurer` was built from (the glyph log is read from it). */
+  private book: FontBook;
   private readonly deprecations: {
     index: number;
     op: string;
@@ -756,7 +767,8 @@ class Batch {
     this.laidOut = loaded.project;
     this.catalog = loaded.catalog ?? EMPTY_CATALOG;
     this.laidOutCatalog = this.catalog;
-    this.measurer = measurerFor(loaded.fonts ?? builtinFontBook());
+    this.book = loaded.fonts ?? builtinFontBook();
+    this.measurer = measurerFor(this.book);
     this.people = loaded.people;
     this.laidOutMeasurer = this.measurer;
   }
@@ -906,6 +918,7 @@ class Batch {
       libraryWarnings: this.libraryWarnings,
       layoutWarnings: [...this.layoutWarnings],
       layoutPlaces: this.layoutPlaces,
+      missingGlyphs: [...this.missingGlyphs.values()],
       deprecations: this.deprecations,
       treeNodes: this.treeNodes,
       treeUpdates: this.treeUpdates,
@@ -976,10 +989,26 @@ class Batch {
       readonly params: Readonly<Record<string, string | number>>;
     }[];
   }): void {
+    this.placeMissingGlyphs(step.root);
     for (const warning of step.warnings) {
       if (this.layoutPlaces.has(warning.text)) continue;
       const place = placeOfWarning(this.p, step.root, warning, this.touchedMarkings);
       if (place !== undefined) this.layoutPlaces.set(warning.text, place);
+    }
+  }
+
+  /** The characters no font drew in the tree this step laid out, with the place of its operation (the first stays). */
+  private placeMissingGlyphs(root: string | undefined): void {
+    const found = takeMissingGlyphs(this.book);
+    if (found.length === 0) return;
+    const place =
+      root === undefined
+        ? undefined
+        : placeOfWarning(this.p, root, { params: {} }, this.touchedMarkings);
+    for (const glyph of found) {
+      const key = `${glyph.font}|${glyph.codepoint}`;
+      if (!this.missingGlyphs.has(key))
+        this.missingGlyphs.set(key, { ...glyph, ...place });
     }
   }
 
@@ -1024,6 +1053,7 @@ class Batch {
         const next = steps.next();
         if (next.done === true) {
           this.p = next.value.project;
+          this.placeMissingGlyphs(undefined);
           this.collectLayoutWarnings(next.value.warnings);
           break;
         }
@@ -1199,7 +1229,8 @@ class Batch {
     if (next.key === this.fontsKey) return;
     this.fontsKey = next.key;
     this.fonts = next.book;
-    this.measurer = measurerFor(next.book);
+    this.book = next.book;
+    this.measurer = measurerFor(this.book);
   }
 
   /**

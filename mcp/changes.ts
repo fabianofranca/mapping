@@ -1,4 +1,5 @@
 import { checkpoint } from './cancel';
+import { missingGlyphText } from './image/textMeasurer';
 import { createHash } from 'node:crypto';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { basename, isAbsolute, join } from 'node:path';
@@ -592,6 +593,15 @@ export async function batchReport(
       code: 'layout-warning',
       ...result.layoutPlaces.get(message),
       message,
+    })),
+    ...result.missingGlyphs.map((g) => ({
+      code: 'missing-glyph',
+      ...(g.op === undefined ? {} : { op: g.op }),
+      ...(g.node === undefined ? {} : { node: g.node }),
+      char: g.char,
+      codepoint: g.codepoint,
+      font: g.font,
+      message: missingGlyphText(g),
     })),
     ...result.deprecations.map((d) => ({
       code: d.code ?? 'deprecated-op',

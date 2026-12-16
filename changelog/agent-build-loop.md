@@ -19,3 +19,5 @@
 ## Corrigido
 
 - **MCP, `revise_proposal` over a proposal that brings a library (A1, #5329).** It reads the package's components, fonts and images from the proposal folder, as `render_container` over the proposal does, so a `create_tree` of a package type, an `update_tree` on a proposed root and a `create_marking` `inside` a proposed instance are valid, and its text is measured with the package fonts. It no longer fails with `has no component`, `is not a component instance` or `invalid-parent`.
+
+- **MCP, three silent drawing failures now warn (C1, #5334).** An unknown icon in a control (a text field, a button) warns as it does in a list item; a character no font can draw is reported as `missing-glyph` with the operation and node, in the batch and in the render; and a `fill` on a `text` node, which the drawing ignores, warns at `<node>.fill` (`validate_library` and the app). Nothing is drawn differently.

@@ -965,12 +965,13 @@ function arrangeOnce(
       ...drawOptions(drawnNow()),
     });
     if (work.some((w) => needsAvailable(w.slot.layout))) {
-      const { root } = instantiate(
+      const { root, messages } = instantiate(
         component,
         values,
         rects.get(id) as Rect,
         slotOptions(),
       );
+      messages.forEach(warn);
       for (const w of work) {
         const probe = needsAvailable(w.slot.layout)
           ? slotBoxOfScene(root, w.slot.id)
@@ -1036,9 +1037,14 @@ function arrangeOnce(
     sized.messages.forEach(warn);
     const rect = sized.rect;
     rects.set(id, rect);
-    if (info.slots.length === 0) return;
+    if (info.slots.length === 0) {
+      // No slot to place: the drawing is still the one that knows an unknown icon (decision 21 of #4002).
+      instantiate(component, values, rect, slotOptions()).messages.forEach(warn);
+      return;
+    }
 
-    const { root } = instantiate(component, values, rect, slotOptions());
+    const { root, messages } = instantiate(component, values, rect, slotOptions());
+    messages.forEach(warn);
     for (const w of work) {
       const box = slotBoxOfScene(root, w.slot.id);
       if (box === undefined) continue;

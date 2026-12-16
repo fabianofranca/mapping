@@ -21,7 +21,7 @@ import { checkpoint } from './cancel';
 import { prepareBatch, type PrepareOptions } from './changes';
 import { ToolError } from './errors';
 import { assertFileSize } from './image/codecs';
-import { builtinFontBook, measurerFor } from './image/textMeasurer';
+import { builtinFontBook, measurerFor, missingGlyphText } from './image/textMeasurer';
 import type { ImageResult, ImageSource } from './imageTools';
 import {
   ACCEPTED_FORMATS,
@@ -431,7 +431,11 @@ async function previewBatch(
     operations: batch.length,
     proposal: resolved?.refs.ref(resolved.stored.id),
     warning:
-      [drawn.warning, ...result.layoutWarnings]
+      [
+        drawn.warning,
+        ...result.layoutWarnings,
+        ...result.missingGlyphs.map((g) => `missing-glyph: ${missingGlyphText(g)}`),
+      ]
         .filter((w): w is string => w !== undefined)
         .join('; ') || undefined,
     revision: prepared.loaded.project.revision,
