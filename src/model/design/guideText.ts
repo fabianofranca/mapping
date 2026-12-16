@@ -1,4 +1,5 @@
 import { DESIGN_GUIDE, type RuleGuide } from './guide';
+import { READING_CHAPTER } from './guide/reading';
 import { designRule, rulesOfTopic, type DesignRule } from './rules';
 import { DESIGN_TOPICS } from './topics';
 
@@ -66,8 +67,29 @@ function renderTopic(id: (typeof DESIGN_TOPICS)[number]['id'], name: string): st
   return [`## ${name}`, '', topic.summary, '', rules.join('\n\n')].join('\n');
 }
 
-/** The whole guide as markdown: the introduction, the twelve topics and their rules. */
+/** The reading chapter (decision 38): bold-led paragraphs, no heading of a rule, no id. */
+function renderReadingChapter(): string {
+  const sections = READING_CHAPTER.sections.map((s) => `**${s.title}.** ${s.text}`);
+  return [
+    `## ${READING_CHAPTER.title}`,
+    '',
+    READING_CHAPTER.intro,
+    '',
+    sections.join('\n\n'),
+  ].join('\n');
+}
+
+/** The whole guide as markdown: the introduction, the twelve topics and their rules, and the reading chapter. */
 export function renderDesignGuide(): string {
   const topics = DESIGN_TOPICS.map((t) => renderTopic(t.id, t.name));
-  return ['# Design guide', '', INTRO, '', topics.join('\n\n'), ''].join('\n');
+  return [
+    '# Design guide',
+    '',
+    INTRO,
+    '',
+    topics.join('\n\n'),
+    '',
+    renderReadingChapter(),
+    '',
+  ].join('\n');
 }
