@@ -377,5 +377,7 @@ describe('{hex} in a formats template', () => {
       [PATH, `only allowed with formatVersion ${V}`],
     ]);
     expect(issues(raw(V - 1, 'color', 'Color({value})'))).toEqual([]);
+    // `{hex}` next to `{value}` below the version is plain text, valid as it always was.
+    expect(issues(raw(V - 1, 'color', '{value} {hex}'))).toEqual([]);
   });
 });

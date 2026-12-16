@@ -24,6 +24,7 @@ import {
   libSpec,
   valuesOf,
 } from './libraryMigrationFixtures';
+import { validateLibrary, type LibraryFile } from '../../src/model/library';
 import { idGen } from './specFixtures';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -321,5 +322,44 @@ describe('map-values into an icon field: the run', () => {
     const rows = valuesOf(out.project, 'B1').rows as { kind: string }[];
     expect(rows.map((r) => r.kind)).toEqual(['check', 'close', 'Rocket']);
     expect(out.losses).toEqual([]);
+  });
+});
+
+describe('map-values into an icon: validate_library with the previous version', () => {
+  it('gives no optionNotInVersion warning for a string (or icon) that became an icon', () => {
+    const json = (version: number, field: Json, migrations?: Json[]): LibraryFile => ({
+      path: 'icons.spec.json',
+      text: JSON.stringify({
+        format: 'mapping-spec',
+        formatVersion: V,
+        id: 'icons',
+        name: 'Icons',
+        version,
+        layers: [
+          {
+            id: 'c',
+            name: 'C',
+            color: '#112233',
+            annotationTypes: [{ id: 't', name: 'T', fields: [field] }],
+          },
+        ],
+        ...(migrations ? { migrations } : {}),
+      }),
+    });
+    const oldSpec = parseSpec(
+      JSON.parse(json(1, { key: 'glyph', type: 'string' }).text ?? ''),
+    );
+    if (!oldSpec.ok) throw new Error(oldSpec.errors.join('\n'));
+    const next = json(2, { key: 'glyph', type: 'icon' }, [
+      {
+        from: 1,
+        to: 2,
+        steps: [{ op: 'map-values', type: 't', field: 'glyph', values: { plus: 'add' } }],
+      },
+    ]);
+    const report = validateLibrary({ files: [next], previous: oldSpec.spec });
+    expect(report.issues.filter((i) => i.code === 'library.optionNotInVersion')).toEqual(
+      [],
+    );
   });
 });

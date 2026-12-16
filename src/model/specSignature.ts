@@ -218,6 +218,8 @@ function checkCodeFormat(
 ): void {
   const hasValue = format.includes(FORMAT_PLACEHOLDER);
   if (format.includes(HEX_PLACEHOLDER)) {
+    // Below `hexFrom` a template that also has `{value}` stays valid and reads `{hex}` as plain text, as before.
+    if (hex.formatVersion < hex.from && hasValue) return;
     if (hex.formatVersion < hex.from) {
       return add(path, specMsg('spec.onlyFormat', { version: String(hex.from) }));
     }
