@@ -131,19 +131,19 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     expect(old.errors.every((e) => e.file === 'material3-compose.spec.json')).toBe(true);
     const by = (version: number) =>
       count(old.errors, `only allowed with formatVersion ${version}`);
-    expect(by(15)).toBe(2);
+    // The list is capped at 100, so the `usage` errors (C1 of #5319, `formatVersion` 30)
+    // push the last `icons` (15) and `patterns` (32) errors out of the visible part.
+    expect(by(15)).toBe(1);
     expect(by(17)).toBe(6);
     expect(by(18)).toBe(28);
     expect(by(21)).toBe(2);
     expect(by(23)).toBe(4);
     expect(by(26)).toBe(43);
-    expect(by(32)).toBe(1);
-    // The list is capped at 100: the format 16 errors beyond the cap are the `moreErrors`.
+    expect(by(30)).toBe(16);
+    expect(by(32)).toBe(0);
     expect(old.errors).toHaveLength(100);
-    expect(old.data['moreErrors']).toBe(262);
-    const known = [15, 17, 18, 21, 23, 26, 32].reduce((sum, v) => sum + by(v), 0);
-    expect(known + by(16)).toBe(100);
-    expect(100 + (old.data['moreErrors'] as number) - known).toBe(276);
+    // 362 errors before C1, plus one `usage` error for each of its 27 types.
+    expect(old.errors.length + (old.data['moreErrors'] as number)).toBe(362 + 27);
     expect(snapshot(dir)).toEqual(before);
   });
 });
@@ -265,19 +265,22 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
     const at15 = old.errors.filter(
       (e) => e.message === 'only allowed with formatVersion 15',
     );
+    // The cap of 100 pushes `icons` out of the visible part (the `usage` errors of C1 come first).
     expect(at15.map((e) => e.path).sort()).toEqual(
-      ['icons', 'layers[2].annotationTypes[25].structural', 'tokens'].sort(),
+      ['layers[2].annotationTypes[25].structural', 'tokens'].sort(),
     );
     expect(by(17)).toBe(6);
     expect(by(18)).toBe(28);
     expect(by(21)).toBe(2);
     expect(by(23)).toBe(4);
     expect(by(26)).toBe(43);
-    expect(by(32)).toBe(1);
+    expect(by(30)).toBe(15);
+    expect(by(32)).toBe(0);
     // The cap of 100 hides the rest: every visible error is one of the listed versions.
-    const known = [15, 17, 18, 21, 23, 26, 32].reduce((sum, v) => sum + by(v), 0);
+    const known = [15, 17, 18, 21, 23, 26, 30, 32].reduce((sum, v) => sum + by(v), 0);
     expect(known + by(16)).toBe(old.errors.length);
-    expect(old.errors.length + (old.data['moreErrors'] as number) - known).toBe(276);
+    // 363 errors before C1, plus one `usage` error for each of its 27 types.
+    expect(old.errors.length + (old.data['moreErrors'] as number)).toBe(363 + 27);
     expect(snapshot(tela)).toEqual(beforeTela);
   });
 });
