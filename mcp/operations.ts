@@ -899,6 +899,28 @@ export const operationSchema = z.discriminatedUnion('op', [
       ...replaceContainerFields,
     })
     .describe(legacyOp('replace_container')),
+  z.object({
+    op: z.literal('arrange_containers'),
+    containers: z
+      .array(containerItem)
+      .min(1)
+      .describe(
+        'The containers of ONE page, each once, in the order they take the cells (row by row). Nothing else moves.',
+      ),
+    columns: z.number().int().min(1).describe('Cells per row.'),
+    gap: z
+      .number()
+      .min(0)
+      .optional()
+      .describe('Space between cells, canvas units (default 200).'),
+    origin: z
+      .object({ x: z.number(), y: z.number() })
+      .optional()
+      .describe("Top-left of the grid (default: the first container's top-left)."),
+    page: page
+      .optional()
+      .describe("The page the containers are on (default: the first one's)."),
+  }),
   z.object({ op: z.literal('delete_container'), container: containerItem }),
   z
     .object({ op: z.literal('delete_image'), image: containerItem })

@@ -52,6 +52,8 @@ const SUMMARIES: Record<OperationName, string> = {
   update_image: 'Old, accepted with a `deprecated-op` warning: use `update_container`.',
   replace_container: 'Replaces the contents of a container, keeping its markings.',
   replace_image: 'Old, accepted with a `deprecated-op` warning: use `replace_container`.',
+  arrange_containers:
+    'Lays containers out in a grid (order, columns, gap); the arrows keep their ends.',
   delete_container: 'Deletes a container and what is inside it.',
   delete_image: 'Old, accepted with a `deprecated-op` warning: use `delete_container`.',
   create_marking: 'Creates a rectangular marking in a container, with its annotations.',
