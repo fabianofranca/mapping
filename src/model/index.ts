@@ -87,6 +87,7 @@ export * from './arrowPalette';
 export * from './arrowPath';
 export * from './arrowScene';
 export * from './arrowSpace';
+export * from './flowGraph';
 export * from './formatPlugin';
 export * from './formatInput';
 export * from './formatResult';
