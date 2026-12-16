@@ -1,3 +1,5 @@
+import { DOC_RESOURCES } from './docs';
+import { readDoc } from './docSections';
 import { isCancelled } from './cancel';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
@@ -1819,6 +1821,37 @@ export function registerTools(
       annotations: READ_ONLY,
     },
     (args) => respond(() => getComponent(roots, args)),
+  );
+
+  server.registerTool(
+    'read_doc',
+    {
+      description:
+        "Reads the documentation the server serves (the `mapping-docs://` resources) by section, instead of the whole resource. With only `doc` (a file name such as `AGENT-GUIDE.md`, or its resource name) it answers the index: every `##` and `###` heading with its `slug`, `title`, `level` and `bytes`. With `section` (a slug or a title from the index) it answers that heading with its subsections as `text`. A section above 60,000 bytes answers `tooLarge: true`, its own text in `intro`, the index of its `subsections` and a `hint`: call again with one of their slugs; when the section's own text is above 60,000 bytes too, `parts` says how many pieces it has and `part` (1 to `parts`) reads one. An unknown document or section is `not-found` with the known ones. Read-only.",
+      inputSchema: {
+        doc: z
+          .string()
+          .describe(
+            'The document: its file name (`MODEL.md`, `AGENT-GUIDE.md`) or resource name.',
+          ),
+        section: z
+          .string()
+          .optional()
+          .describe(
+            'The slug or the title of a heading from the index. Without it, the index.',
+          ),
+        part: z
+          .number()
+          .int()
+          .min(1)
+          .optional()
+          .describe(
+            'With a `tooLarge` section whose answer says `parts`: the piece to read, 1 to `parts`.',
+          ),
+      },
+      annotations: READ_ONLY,
+    },
+    (args) => respond(async () => readDoc(DOC_RESOURCES, args) as Json),
   );
 
   server.registerTool(
