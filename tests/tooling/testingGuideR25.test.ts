@@ -50,6 +50,7 @@ const MSG_21 = 'only allowed with formatVersion 21';
 const MSG_23 = 'only allowed with formatVersion 23';
 const MSG_26 = 'only allowed with formatVersion 26';
 const MSG_29 = 'only allowed with formatVersion 29';
+const MSG_30 = 'only allowed with formatVersion 30';
 const MSG_32 = 'only allowed with formatVersion 32';
 
 /**
@@ -72,6 +73,9 @@ function onlyVersionErrors(
       (e.message === MSG_23 && /^containers\[\d+\]\.background$/.test(e.path)) ||
       // LA4 (#3177): the `fixedWidth` and `fixedHeight` fields show only while the option is `fixed`.
       (e.message === MSG_26 && e.path.endsWith('.visibleWhen')) ||
+      // C1 (#5349): the library declares `usage` on its types (`formatVersion` 30).
+      (e.message === MSG_30 &&
+        /^layers\[\d+\]\.annotationTypes\[\d+\]\.usage$/.test(e.path)) ||
       // C1 (#3658): the library declares `patterns` (`formatVersion` 32).
       (e.message === MSG_32 && e.path === 'patterns') ||
       // D1 (#5351): the library declares `design` and `topics` on its documents (`formatVersion` 29).
