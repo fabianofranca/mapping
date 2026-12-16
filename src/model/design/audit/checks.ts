@@ -60,6 +60,8 @@ export interface CheckInput {
   readonly subjects: readonly Marking[];
   /** The rules of the check by id, each with its effective parameters and `changed`. */
   readonly rules: Readonly<Record<string, ActiveRule>>;
+  /** The text sizes of the default drawing of each instance's type, by marking (the stock run; see `stock.ts`). */
+  readonly stockSizes?: ReadonlyMap<string, readonly number[]>;
 }
 
 /** What a check gives: its findings and the skips it found while running (a part of it that could not run). */

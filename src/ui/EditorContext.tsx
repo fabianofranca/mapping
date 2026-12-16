@@ -239,6 +239,7 @@ export function createEditorContextValue(
       shown: review.derived.shownProject,
       catalog: review.components.catalog,
       drawingsOf: derived.drawingsOf,
+      stockDrawingsOf: derived.stockDrawingsOf,
     }),
     review,
     quick: createQuickReview({ session, ui, reviewOpen: review.proposalId }),

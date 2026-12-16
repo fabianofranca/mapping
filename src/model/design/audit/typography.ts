@@ -1,6 +1,7 @@
 import { TOLERANCE, round1, type ActiveRule } from './scope';
 import type { CheckInput, CheckRun } from './checks';
 import { resolvedDesignOf } from './inputs';
+import { isStockSize } from './stock';
 import { drawnTexts, type DrawnText } from './texts';
 import { findingTexts, skipTexts, type DesignFinding, type DesignSkip } from './types';
 
@@ -63,9 +64,17 @@ export function textTooSmall(input: CheckInput): readonly DesignFinding[] {
 }
 
 /** The distinct sizes of the texts, one decimal, ascending. */
-function distinctSizes(texts: readonly Sized[]): number[] {
+function distinctSizes(
+  texts: readonly Sized[],
+  stock?: ReadonlyMap<string, readonly number[]>,
+): number[] {
   const sizes = new Set<number>();
-  for (const { text } of texts) for (const size of text.sizes) sizes.add(round1(size));
+  for (const { markingId, text } of texts) {
+    for (const size of text.sizes) {
+      // A size the type's default drawing brings is the library's (decision 30 of #4002), not the screen's.
+      if (!isStockSize(size, stock?.get(markingId))) sizes.add(round1(size));
+    }
+  }
   return [...sizes].sort((a, b) => a - b);
 }
 
@@ -73,9 +82,10 @@ function distinctSizes(texts: readonly Sized[]): number[] {
 function tooManySizes(
   active: ActiveRule,
   texts: readonly Sized[],
+  stock?: ReadonlyMap<string, readonly number[]>,
 ): readonly DesignFinding[] {
   const max = active.params.max ?? 4;
-  const sizes = distinctSizes(texts);
+  const sizes = distinctSizes(texts, stock);
   if (sizes.length <= max) return [];
   return [
     {
@@ -164,7 +174,7 @@ export function typeScale(input: CheckInput): CheckRun {
   const findings: DesignFinding[] = [];
   const skipped: DesignSkip[] = [];
   const max = input.rules[MAX_RULE];
-  if (max !== undefined) findings.push(...tooManySizes(max, texts));
+  if (max !== undefined) findings.push(...tooManySizes(max, texts, input.stockSizes));
   const roles = input.rules[ROLES_RULE];
   if (roles === undefined) return { findings, skipped };
   const { typography } = resolvedDesignOf(input);

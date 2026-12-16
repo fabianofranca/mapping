@@ -197,6 +197,8 @@ export interface EditorDerived {
    * is re-instantiated. It reads the same signals: it can be called inside a `computed`.
    */
   drawingsOf(p: Project | null): ComponentDrawings;
+  /** Drawings of a stock project (`stockProject`, the design audit's default drawings): its own cache, so the audit never evicts the canvas's. */
+  stockDrawingsOf(p: Project | null): ComponentDrawings;
   /**
    * Drawings of `p` as the person sees them (stage #4347, decisions 15 and 17): `p` with the person's
    * drawing mode (`ui.viewDrawingMode`) over the project's. With no choice of their own it is
@@ -710,6 +712,7 @@ export function createEditorDerived(
   // The person's view of the drawing mode (decisions 15 and 17): its own cache, so switching the view
   // never re-instantiates what the project-mode cache holds. No choice of their own is the identity.
   const viewDrawings = drawingsWith(createDrawingCache());
+  const stockDrawingsOf = drawingsWith(createDrawingCache());
   const viewDrawingsOf = (p: Project | null): ComponentDrawings => {
     const seen = withViewDrawingMode(p, ui.viewDrawingMode.value);
     return seen === p ? drawingsOf(p) : viewDrawings(seen);
@@ -1173,6 +1176,7 @@ export function createEditorDerived(
     inactiveFields,
     floatingMarkings,
     drawingsOf,
+    stockDrawingsOf,
     viewDrawingsOf,
     paintDrawingsOf,
     drawnMarkings,

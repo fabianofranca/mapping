@@ -8,6 +8,8 @@
 
 - **MCP, the `design` key of a batch says where a finding comes from (D2, #5331).** An item about a marking the batch created carries its `op` (and its `node`, in a `create_tree`) beside the reference, equal findings (same check, rule and message) of a container are one item with every marking in `markings` and a `count` (`more` now counts items, `must`, `should` and `checks` still count every finding), and a batch with invalid operations still answers `design`, over the containers the operations that succeeded changed, with `partial: true` and a hint.
 
+- **Design audit, the library's own findings apart (D3, #5332).** A finding an instance shares with its type's default drawing is reported once per type in a `library` group (`audit_container`'s `library.entries`, the batch's `design.library`, the review's Design group and the container's Design section, collapsed as "From the library"), with its severity, and no longer once per screen; the text sizes only the default drawing brings are not counted by `typography.max-sizes`; and `color.non-text-contrast` no longer judges the border or fill of a control with a text label (WCAG 1.4.11).
+
 ## Adicionado
 
 - **MCP, the flow as data and as an image (E1, #5335).** `get_flow({ project, page? })` answers, per page, the screens and the arrows between them (`nodes` and `edges`, each end with its marking and container), and `render_page({ project, page, zoom?, drawingMode?, labels? })` draws the page as one image: every container at its canvas place, every arrow of the page and the container names, with the largest side at 2,048 px by default. Both read the project, a batch or an open proposal. The pure graph is `flowGraph` in `src/model/flowGraph.ts`.

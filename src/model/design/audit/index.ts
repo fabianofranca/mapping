@@ -1,6 +1,7 @@
 import type { ComponentDrawings } from '../../componentDrawings';
 import type { Project } from '../../types';
 import { designRule } from '../rules';
+import { stockProject, splitLibrary, stockSizesByInstance } from './stock';
 import { ACCESSIBILITY_CHECKS, accessibilityFindings } from './accessibility';
 import {
   DESIGN_CHECKS,
@@ -25,6 +26,7 @@ import {
   type DesignAuditContext,
   type DesignFinding,
   type DesignSkip,
+  type LibraryEntry,
   skipTexts,
 } from './types';
 
@@ -37,6 +39,7 @@ export * from './types';
 export * from './checks';
 export * from './scope';
 export * from './accessibility';
+export * from './stock';
 
 /** The checks of the run: the codes of `context.checks` that exist, in the order of the list; all without `checks`. */
 function pickChecks(codes: readonly string[] | undefined): readonly DesignCheck[] {
@@ -161,28 +164,26 @@ function withoutRepeats(findings: readonly DesignFinding[]): DesignFinding[] {
   });
 }
 
-/**
- * The design audit of one container (decision 1): the library it reads (`library.spec`, `null` with none), one
- * `skipped` entry per check that did not run (no instance, or the library turned its rule off or asked not to check it)
- * and the findings of the others, `must` before `should`, then in the order of the checks and of the drawing, each
- * key once. A container with no audited marking has no finding.
- */
-export function auditContainer(
+/** The checks that run and the findings and skips of one project state (the screen's, or the stock project's). */
+function runAll(
   project: Project,
   containerId: string,
   context: DesignAuditContext,
-): DesignAudit {
-  const library = libraryOf(project, containerId);
-  const audit = { spec: library?.id ?? null };
-  const checks = pickChecks(context.checks);
-  const subjects = auditedMarkings(project, containerId, context.drawings);
-  if (subjects.length === 0) {
-    return { findings: [], skipped: checks.map(noInstances), library: audit };
-  }
+  library: DesignLibrary | null,
+  subjects: ReturnType<typeof auditedMarkings>,
+  stockSizes?: CheckInput['stockSizes'],
+): { findings: DesignFinding[]; skipped: DesignSkip[] } {
   const skipped: DesignSkip[] = [];
   const plans: { check: DesignCheck; rules: Readonly<Record<string, ActiveRule>> }[] = [];
-  const base = { project, containerId, context, library, subjects };
-  for (const check of checks) {
+  const base = {
+    project,
+    containerId,
+    context,
+    library,
+    subjects,
+    ...(stockSizes === undefined ? {} : { stockSizes }),
+  };
+  for (const check of pickChecks(context.checks)) {
     const plan = planOf(check, library);
     const skip =
       'skip' in plan
@@ -196,11 +197,105 @@ export function auditContainer(
     ...ran.findings,
     ...accessibilityOf(project, containerId, context.drawings, plans),
   ];
-  const findings = withoutRepeats(orderFindings(found, context.drawings));
+  return { findings: found, skipped: [...skipped, ...ran.skipped] };
+}
+
+const MAX_SIZES_RULE = 'typography.max-sizes';
+
+/**
+ * The stock text sizes worth reporting: they are the library's only when leaving them out of the count is what keeps
+ * `typography.max-sizes` from firing (a type that draws a size and a screen that stays under the limit says nothing).
+ */
+function sizesThatMattered(
+  project: Project,
+  containerId: string,
+  context: DesignAuditContext,
+  library: DesignLibrary | null,
+  subjects: ReturnType<typeof auditedMarkings>,
+  sizes: NonNullable<CheckInput['stockSizes']>,
+): NonNullable<CheckInput['stockSizes']> {
+  if (
+    sizes.size === 0 ||
+    ruleState(library, designRule(MAX_SIZES_RULE)!).state !== 'active'
+  ) {
+    return new Map();
+  }
+  const counted = (c: DesignAuditContext, s?: CheckInput['stockSizes']) =>
+    runAll(
+      project,
+      containerId,
+      { ...c, checks: ['type-scale'] },
+      library,
+      subjects,
+      s,
+    ).findings.some((f) => f.rule === MAX_SIZES_RULE);
+  return counted(context) && !counted(context, sizes) ? sizes : new Map();
+}
+
+/** The library's own findings of a screen set apart from it (decisions 5 and 30 of #4002); none without a drawer. */
+function withLibrary(
+  project: Project,
+  containerId: string,
+  context: DesignAuditContext,
+  library: DesignLibrary | null,
+  subjects: ReturnType<typeof auditedMarkings>,
+): { found: DesignFinding[]; skipped: DesignSkip[]; entries: LibraryEntry[] } {
+  const setup =
+    context.drawStock === undefined ? null : stockProject(project, containerId, subjects);
+  if (setup === null || context.drawStock === undefined) {
+    const own = runAll(project, containerId, context, library, subjects);
+    return { found: own.findings, skipped: own.skipped, entries: [] };
+  }
+  const drawings = context.drawStock(setup.project);
+  const sizes = stockSizesByInstance(setup, drawings);
+  const screen = runAll(project, containerId, context, library, subjects, sizes);
+  const reported = sizesThatMattered(
+    project,
+    containerId,
+    context,
+    library,
+    subjects,
+    sizes,
+  );
+  const stockSubjects = auditedMarkings(setup.project, setup.containerId, drawings);
+  const stock = runAll(
+    setup.project,
+    setup.containerId,
+    { ...context, drawings },
+    library,
+    stockSubjects,
+  );
+  const split = splitLibrary(setup, screen.findings, stock.findings, reported);
+  return { found: split.findings, skipped: screen.skipped, entries: split.entries };
+}
+
+/**
+ * The design audit of one container (decision 1): the library it reads (`library.spec`, `null` with none), one
+ * `skipped` entry per check that did not run (no instance, or the library turned its rule off or asked not to check it)
+ * and the findings of the others, `must` before `should`, then in the order of the checks and of the drawing, each
+ * key once. With `context.drawStock`, what an instance shares with its type's default drawing is not a finding but an
+ * entry of `library.entries`, once per type. A container with no audited marking has no finding.
+ */
+export function auditContainer(
+  project: Project,
+  containerId: string,
+  context: DesignAuditContext,
+): DesignAudit {
+  const library = libraryOf(project, containerId);
+  const spec = library?.id ?? null;
+  const subjects = auditedMarkings(project, containerId, context.drawings);
+  if (subjects.length === 0) {
+    return {
+      findings: [],
+      skipped: pickChecks(context.checks).map(noInstances),
+      library: { spec },
+    };
+  }
+  const ran = withLibrary(project, containerId, context, library, subjects);
   return {
-    findings,
-    skipped: inCheckOrder([...skipped, ...ran.skipped]),
-    library: audit,
+    findings: withoutRepeats(orderFindings(ran.found, context.drawings)),
+    skipped: inCheckOrder(ran.skipped),
+    library: { spec, ...(ran.entries.length === 0 ? {} : { entries: ran.entries }) },
   };
 }
 
