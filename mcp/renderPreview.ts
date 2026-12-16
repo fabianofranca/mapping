@@ -360,7 +360,7 @@ async function previewProposal(
  * What the batch is prepared with. Over a proposal: its reserve, its whole proposed state and its
  * package components. Without one: the reserve of a new proposal, as `propose_changes` would have.
  */
-async function batchOptions(
+export async function batchOptions(
   roots: Roots,
   now: () => number,
   location: ProjectLocation,
