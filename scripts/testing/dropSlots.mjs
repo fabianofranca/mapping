@@ -5,6 +5,7 @@ import fs from 'node:fs';
 /** Removes `slots` and `code.compose.slots` from the types `ids` of the spec `dir`/material3-compose.spec.json. */
 export function dropSlots(dir, ids) {
   const specFile = dir + '/material3-compose.spec.json';
+  if (!fs.existsSync(specFile)) return;
   const spec = JSON.parse(fs.readFileSync(specFile, 'utf8'));
   for (const layer of spec.layers)
     for (const type of layer.annotationTypes)

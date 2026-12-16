@@ -735,6 +735,16 @@ function ancora(dir: string): void {
       ],
     },
   });
+  // The tooltip has no slot to hold the type's `slots` (B1 of #5319).
+  const specFile = join(dir, 'material3-compose.spec.json');
+  const spec = JSON.parse(readFileSync(specFile, 'utf8')) as Doc;
+  for (const layer of spec['layers'])
+    for (const type of layer.annotationTypes)
+      if (type.id === 'card') {
+        delete type.slots;
+        if (type.code?.compose) delete type.code.compose.slots;
+      }
+  writeJson(specFile, spec);
 }
 
 /** R25.43's `node -e` over `divider.json`, at the component version `version`. */

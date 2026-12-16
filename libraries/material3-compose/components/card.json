@@ -437,7 +437,7 @@
                   {
                     "type": "slot",
                     "id": "content",
-                    "name": "content",
+                    "name": "content slot",
                     "width": "fill",
                     "height": "hug",
                     "layout": {

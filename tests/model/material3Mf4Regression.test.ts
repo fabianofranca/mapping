@@ -64,6 +64,12 @@ const EXCEPTIONS = {
     },
     drop: ['trecho final'],
   },
+  // Content slots (B1 of #5319): the card's texts sit in a `texts` frame next to the empty `content slot`; the list item
+  // draws each slot with its default content (the `frame` and the `leading`/`trailing` `(default)` it wraps).
+  'list-item': {
+    rename: {},
+    drop: ['leading', 'leading (default)', 'trailing', 'trailing (default)', 'frame'],
+  },
   // Number under the handle: `valor selecionado` goes away and the copy of the numbers enters inside the `alça`.
   'time-picker': { rename: {}, drop: ['valor selecionado'] },
   // MC5 (#1033): the label under the icon moved from the Roboto 14/20 estimate (text 12 above the bottom) to the Compose
@@ -109,7 +115,7 @@ const EXCEPTIONS = {
   // Card: the `recorte` frame (top corners of the media by the Card radius, even with the shadow widening the straight
   // clip of the root) wraps the `corpo`, in the same box as it; the rest of the scene stays equal (checked by
   // `material3CardMediaCorners.test.ts`).
-  card: { rename: {}, drop: ['recorte'] },
+  card: { rename: {}, drop: ['recorte', 'texts', 'content slot'] },
 } as Record<string, { rename: Record<string, string>; drop: string[] }>;
 
 /**

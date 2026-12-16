@@ -12,6 +12,26 @@ interface Before {
 }
 const before = fixture as unknown as Before;
 
+/**
+ * The wrapper nodes the content slots of B1 (#5319) add to the drawing without changing any other box: the card's
+ * `texts` frame and its empty `content slot`, the list item's `leading`/`trailing` slots with their default frames, and the empty `content` slot of the dialog and the drawer.
+ */
+const SLOT_WRAPPERS: Record<string, readonly string[]> = {
+  card: ['texts', 'content slot'],
+  'alert-dialog': ['content'],
+  'navigation-drawer': ['content'],
+  'list-item': [
+    'leading',
+    'leading (default)',
+    'trailing',
+    'trailing (default)',
+    'frame',
+  ],
+};
+
+const withoutSlotWrappers = (id: string, nodes: readonly string[]): string[] =>
+  nodes.filter((line) => !(SLOT_WRAPPERS[id] ?? []).includes(line.split('|')[1] ?? ''));
+
 const SCALE_FIELDS: Record<string, string> = {
   size: 'size',
   'line-height': 'lineHeight',
@@ -40,7 +60,9 @@ describe('Material 3 named values — parity with the loose tokens', () => {
     const now = allScenes();
     expect(Object.keys(now)).toEqual(Object.keys(before.scenes));
     for (const [key, recorded] of Object.entries(before.scenes)) {
-      expect(now[key]!.nodes, key).toEqual(recorded.nodes);
+      expect(withoutSlotWrappers(now[key]!.id, now[key]!.nodes), key).toEqual(
+        recorded.nodes,
+      );
     }
   });
 
