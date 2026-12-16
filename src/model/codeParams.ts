@@ -4,6 +4,8 @@
 // older than 16 the value is opaque text (parameter name, JSON field name...): whoever interprets
 // it checks the version first (`interpretsParamTargets`). Pure function, no browser.
 
+import { isColorValue } from './specStyles';
+
 /** The specialization version from which the value of `params` is interpreted. */
 export const PARAM_TARGETS_FORMAT_VERSION = 16;
 
@@ -34,6 +36,30 @@ export function interpretsParamTargets(formatVersion: number): boolean {
 /** The template (`{value}.dp`) with the value filled in; the value goes in as text. */
 export const FORMAT_PLACEHOLDER = '{value}';
 
-export function applyFormat(template: string, value: string | number | boolean): string {
-  return template.split(FORMAT_PLACEHOLDER).join(String(value));
+/**
+ * The placeholder of a `color` field's `formats` template (`SPEC_VALUE_MAPPING_FORMAT_VERSION`): the six hex digits of
+ * the value, upper case, without the `#` (`Color(0xFF{hex})` gives `Color(0xFF6750A4)`).
+ */
+export const HEX_PLACEHOLDER = '{hex}';
+
+/**
+ * The template with the value filled in. With `hex` (a `color` field of a version that reads `{hex}`), `{hex}` takes
+ * the value's six hex digits in upper case; a value that is not a `#RRGGBB` color cannot be written that way and is
+ * passed as is.
+ */
+export function applyFormat(
+  template: string,
+  value: string | number | boolean,
+  hex = false,
+): string {
+  const text = String(value);
+  if (!hex || !template.includes(HEX_PLACEHOLDER)) {
+    return template.split(FORMAT_PLACEHOLDER).join(text);
+  }
+  if (!isColorValue(value)) return text;
+  return template
+    .split(HEX_PLACEHOLDER)
+    .join(text.slice(1).toUpperCase())
+    .split(FORMAT_PLACEHOLDER)
+    .join(text);
 }

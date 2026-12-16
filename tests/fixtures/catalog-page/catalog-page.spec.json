@@ -1,6 +1,6 @@
 {
   "format": "mapping-spec",
-  "formatVersion": 42,
+  "formatVersion": 43,
   "id": "catalog-page",
   "name": "Test catalog page",
   "version": 1,

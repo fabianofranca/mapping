@@ -134,19 +134,19 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     // The list is capped at 100, so the `usage` errors (C1 of #5319, `formatVersion` 30)
     // push the last `icons` (15) and `patterns` (32) errors out of the visible part.
     expect(by(15)).toBe(1);
-    expect(by(17)).toBe(6);
+    expect(by(17)).toBe(12);
     expect(by(18)).toBe(28);
     expect(by(21)).toBe(2);
     expect(by(23)).toBe(4);
     expect(by(26)).toBe(43);
     // D1 (#5351): `design` and the `topics` of the two documents.
     expect(by(29)).toBe(3);
-    expect(by(30)).toBe(13);
+    expect(by(30)).toBe(7);
     expect(by(32)).toBe(0);
     // The list is capped at 100: the rest are the `moreErrors`.
     expect(old.errors).toHaveLength(100);
     // 362 errors before D1 and C1, plus the 3 of D1 and one `usage` error for each of the library's 50 types (C1 and C2).
-    expect(old.errors.length + (old.data['moreErrors'] as number)).toBe(362 + 3 + 50);
+    expect(old.errors.length + (old.data['moreErrors'] as number)).toBe(362 + 3 + 50 + 6);
     expect(snapshot(dir)).toEqual(before);
   });
 });
@@ -272,20 +272,20 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
     expect(at15.map((e) => e.path).sort()).toEqual(
       ['layers[2].annotationTypes[25].structural', 'tokens'].sort(),
     );
-    expect(by(17)).toBe(6);
+    expect(by(17)).toBe(14);
     expect(by(18)).toBe(28);
     expect(by(21)).toBe(2);
     expect(by(23)).toBe(4);
     expect(by(26)).toBe(43);
     // D1 (#5351): `design` and the `topics` of the two documents.
     expect(by(29)).toBe(3);
-    expect(by(30)).toBe(12);
+    expect(by(30)).toBe(4);
     expect(by(32)).toBe(0);
     // The cap of 100 hides the rest: every visible error is one of the listed versions.
     const known = [15, 17, 18, 21, 23, 26, 29, 30, 32].reduce((sum, v) => sum + by(v), 0);
     expect(known + by(16)).toBe(old.errors.length);
     // 363 errors before D1 and C1, plus the 3 of D1 and one `usage` error for each of the library's 50 types (C1 and C2).
-    expect(old.errors.length + (old.data['moreErrors'] as number)).toBe(363 + 3 + 50);
+    expect(old.errors.length + (old.data['moreErrors'] as number)).toBe(363 + 3 + 50 + 8);
     expect(snapshot(tela)).toEqual(beforeTela);
   });
 });

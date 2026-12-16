@@ -110,7 +110,7 @@ describe('formatVersion 10: notices', () => {
     expect(jsonValidator.safeParse(spec).success).toBe(false);
   });
 
-  it('the JSON Schema describes notice and refuses formatVersion 43', () => {
+  it('the JSON Schema describes notice and refuses formatVersion 44', () => {
     const defs = (jsonSchema as Json).$defs;
     expect(Object.keys(defs.notice.properties).sort()).toEqual([
       'kind',
@@ -125,7 +125,7 @@ describe('formatVersion 10: notices', () => {
       'removed',
     ]);
     expect(Object.keys(defs.annotationType.properties)).toContain('notices');
-    expect(jsonValidator.safeParse({ ...alert(), formatVersion: 43 }).success).toBe(
+    expect(jsonValidator.safeParse({ ...alert(), formatVersion: 44 }).success).toBe(
       false,
     );
   });

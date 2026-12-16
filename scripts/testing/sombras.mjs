@@ -12,6 +12,7 @@
 //     the top side of the frame (y 30 to 32), and the outline disappears in that stretch plus 4 on each side
 //     (from x 166 onwards; the end depends on the text width).
 import fs from 'node:fs';
+import { dropSlots } from './dropSlots.mjs';
 
 const file = process.argv[2] + '/components/card.json';
 const card = {
@@ -65,3 +66,4 @@ const card = {
   },
 };
 fs.writeFileSync(file, JSON.stringify(card, null, 2));
+dropSlots(process.argv[2], ['card']);

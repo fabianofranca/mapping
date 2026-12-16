@@ -1,6 +1,6 @@
 {
   "format": "mapping-spec",
-  "formatVersion": 42,
+  "formatVersion": 43,
   "id": "people-mentions",
   "name": "Test people and mentions",
   "version": 1,

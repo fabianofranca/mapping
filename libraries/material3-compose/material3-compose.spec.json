@@ -98,28 +98,36 @@
       "name": "Phone",
       "width": 360,
       "height": 800,
-      "background": { "$token": "background" }
+      "background": {
+        "$token": "background"
+      }
     },
     {
       "id": "phone-large",
       "name": "Large phone",
       "width": 412,
       "height": 915,
-      "background": { "$token": "background" }
+      "background": {
+        "$token": "background"
+      }
     },
     {
       "id": "tablet",
       "name": "Tablet",
       "width": 800,
       "height": 1280,
-      "background": { "$token": "background" }
+      "background": {
+        "$token": "background"
+      }
     },
     {
       "id": "desktop",
       "name": "Desktop",
       "width": 1440,
       "height": 900,
-      "background": { "$token": "background" }
+      "background": {
+        "$token": "background"
+      }
     }
   ],
   "containerClasses": [
@@ -128,9 +136,20 @@
       "name": "Window",
       "by": "width",
       "classes": [
-        { "id": "compact", "name": "Compact", "below": 600 },
-        { "id": "medium", "name": "Medium", "below": 840 },
-        { "id": "expanded", "name": "Expanded" }
+        {
+          "id": "compact",
+          "name": "Compact",
+          "below": 600
+        },
+        {
+          "id": "medium",
+          "name": "Medium",
+          "below": 840
+        },
+        {
+          "id": "expanded",
+          "name": "Expanded"
+        }
       ]
     }
   ],
@@ -973,7 +992,9 @@
               "key": "fixedWidth",
               "label": "Fixed width (dp)",
               "type": "number",
-              "visibleWhen": { "width": "fixed" },
+              "visibleWhen": {
+                "width": "fixed"
+              },
               "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -988,7 +1009,9 @@
               "key": "fixedHeight",
               "label": "Fixed height (dp)",
               "type": "number",
-              "visibleWhen": { "height": "fixed" },
+              "visibleWhen": {
+                "height": "fixed"
+              },
               "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -1301,7 +1324,9 @@
               "key": "fixedWidth",
               "label": "Fixed width (dp)",
               "type": "number",
-              "visibleWhen": { "width": "fixed" },
+              "visibleWhen": {
+                "width": "fixed"
+              },
               "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -1316,7 +1341,9 @@
               "key": "fixedHeight",
               "label": "Fixed height (dp)",
               "type": "number",
-              "visibleWhen": { "height": "fixed" },
+              "visibleWhen": {
+                "height": "fixed"
+              },
               "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -1707,7 +1734,9 @@
               "key": "fixedWidth",
               "label": "Fixed width (dp)",
               "type": "number",
-              "visibleWhen": { "width": "fixed" },
+              "visibleWhen": {
+                "width": "fixed"
+              },
               "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -1722,7 +1751,9 @@
               "key": "fixedHeight",
               "label": "Fixed height (dp)",
               "type": "number",
-              "visibleWhen": { "height": "fixed" },
+              "visibleWhen": {
+                "height": "fixed"
+              },
               "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -1952,7 +1983,9 @@
               "key": "fixedWidth",
               "label": "Fixed width (dp)",
               "type": "number",
-              "visibleWhen": { "width": "fixed" },
+              "visibleWhen": {
+                "width": "fixed"
+              },
               "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -1967,7 +2000,9 @@
               "key": "fixedHeight",
               "label": "Fixed height (dp)",
               "type": "number",
-              "visibleWhen": { "height": "fixed" },
+              "visibleWhen": {
+                "height": "fixed"
+              },
               "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -2192,7 +2227,9 @@
               "key": "fixedWidth",
               "label": "Fixed width (dp)",
               "type": "number",
-              "visibleWhen": { "width": "fixed" },
+              "visibleWhen": {
+                "width": "fixed"
+              },
               "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -2207,7 +2244,9 @@
               "key": "fixedHeight",
               "label": "Fixed height (dp)",
               "type": "number",
-              "visibleWhen": { "height": "fixed" },
+              "visibleWhen": {
+                "height": "fixed"
+              },
               "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -2388,7 +2427,9 @@
               "key": "fixedWidth",
               "label": "Fixed width (dp)",
               "type": "number",
-              "visibleWhen": { "width": "fixed" },
+              "visibleWhen": {
+                "width": "fixed"
+              },
               "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -2403,7 +2444,9 @@
               "key": "fixedHeight",
               "label": "Fixed height (dp)",
               "type": "number",
-              "visibleWhen": { "height": "fixed" },
+              "visibleWhen": {
+                "height": "fixed"
+              },
               "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -2570,7 +2613,9 @@
               "key": "fixedWidth",
               "label": "Fixed width (dp)",
               "type": "number",
-              "visibleWhen": { "width": "fixed" },
+              "visibleWhen": {
+                "width": "fixed"
+              },
               "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -2585,7 +2630,9 @@
               "key": "fixedHeight",
               "label": "Fixed height (dp)",
               "type": "number",
-              "visibleWhen": { "height": "fixed" },
+              "visibleWhen": {
+                "height": "fixed"
+              },
               "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -2731,7 +2778,9 @@
               "key": "fixedWidth",
               "label": "Fixed width (dp)",
               "type": "number",
-              "visibleWhen": { "width": "fixed" },
+              "visibleWhen": {
+                "width": "fixed"
+              },
               "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -2746,7 +2795,9 @@
               "key": "fixedHeight",
               "label": "Fixed height (dp)",
               "type": "number",
-              "visibleWhen": { "height": "fixed" },
+              "visibleWhen": {
+                "height": "fixed"
+              },
               "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -2957,7 +3008,9 @@
               "key": "fixedWidth",
               "label": "Fixed width (dp)",
               "type": "number",
-              "visibleWhen": { "width": "fixed" },
+              "visibleWhen": {
+                "width": "fixed"
+              },
               "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -2972,7 +3025,9 @@
               "key": "fixedHeight",
               "label": "Fixed height (dp)",
               "type": "number",
-              "visibleWhen": { "height": "fixed" },
+              "visibleWhen": {
+                "height": "fixed"
+              },
               "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -3082,7 +3137,9 @@
               "key": "fixedWidth",
               "label": "Fixed width (dp)",
               "type": "number",
-              "visibleWhen": { "width": "fixed" },
+              "visibleWhen": {
+                "width": "fixed"
+              },
               "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -3097,7 +3154,9 @@
               "key": "fixedHeight",
               "label": "Fixed height (dp)",
               "type": "number",
-              "visibleWhen": { "height": "fixed" },
+              "visibleWhen": {
+                "height": "fixed"
+              },
               "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -3193,7 +3252,9 @@
               "key": "fixedWidth",
               "label": "Fixed width (dp)",
               "type": "number",
-              "visibleWhen": { "width": "fixed" },
+              "visibleWhen": {
+                "width": "fixed"
+              },
               "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -3208,7 +3269,9 @@
               "key": "fixedHeight",
               "label": "Fixed height (dp)",
               "type": "number",
-              "visibleWhen": { "height": "fixed" },
+              "visibleWhen": {
+                "height": "fixed"
+              },
               "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -3432,7 +3495,9 @@
               "key": "fixedWidth",
               "label": "Fixed width (dp)",
               "type": "number",
-              "visibleWhen": { "width": "fixed" },
+              "visibleWhen": {
+                "width": "fixed"
+              },
               "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -3447,7 +3512,9 @@
               "key": "fixedHeight",
               "label": "Fixed height (dp)",
               "type": "number",
-              "visibleWhen": { "height": "fixed" },
+              "visibleWhen": {
+                "height": "fixed"
+              },
               "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -4039,7 +4106,9 @@
               "key": "fixedWidth",
               "label": "Fixed width (dp)",
               "type": "number",
-              "visibleWhen": { "width": "fixed" },
+              "visibleWhen": {
+                "width": "fixed"
+              },
               "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -4054,7 +4123,9 @@
               "key": "fixedHeight",
               "label": "Fixed height (dp)",
               "type": "number",
-              "visibleWhen": { "height": "fixed" },
+              "visibleWhen": {
+                "height": "fixed"
+              },
               "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -5664,7 +5735,9 @@
               "key": "fixedWidth",
               "label": "Fixed width (dp)",
               "type": "number",
-              "visibleWhen": { "width": "fixed" },
+              "visibleWhen": {
+                "width": "fixed"
+              },
               "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -5679,7 +5752,9 @@
               "key": "fixedHeight",
               "label": "Fixed height (dp)",
               "type": "number",
-              "visibleWhen": { "height": "fixed" },
+              "visibleWhen": {
+                "height": "fixed"
+              },
               "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -7834,7 +7909,9 @@
               "key": "fixedWidth",
               "label": "Fixed width (dp)",
               "type": "number",
-              "visibleWhen": { "width": "fixed" },
+              "visibleWhen": {
+                "width": "fixed"
+              },
               "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -7849,7 +7926,9 @@
               "key": "fixedHeight",
               "label": "Fixed height (dp)",
               "type": "number",
-              "visibleWhen": { "height": "fixed" },
+              "visibleWhen": {
+                "height": "fixed"
+              },
               "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -12696,9 +12775,15 @@
             "variants": {
               "field": "style",
               "cases": {
-                "filter": { "role": "checkbox" },
-                "filter-elevated": { "role": "checkbox" },
-                "input": { "role": "checkbox" }
+                "filter": {
+                  "role": "checkbox"
+                },
+                "filter-elevated": {
+                  "role": "checkbox"
+                },
+                "input": {
+                  "role": "checkbox"
+                }
               }
             },
             "parts": [
@@ -12799,7 +12884,9 @@
               "key": "fixedWidth",
               "label": "Fixed width (dp)",
               "type": "number",
-              "visibleWhen": { "width": "fixed" },
+              "visibleWhen": {
+                "width": "fixed"
+              },
               "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -12814,7 +12901,9 @@
               "key": "fixedHeight",
               "label": "Fixed height (dp)",
               "type": "number",
-              "visibleWhen": { "height": "fixed" },
+              "visibleWhen": {
+                "height": "fixed"
+              },
               "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -13351,6 +13440,9 @@
                 "draggedElevation": "{value}.dp",
                 "disabledElevation": "{value}.dp",
                 "borderWidth": "{value}.dp"
+              },
+              "slots": {
+                "content": "content"
               }
             }
           },
@@ -13428,6 +13520,13 @@
               "kind": "diverges",
               "message": "compose: `Card` content is a free `ColumnScope` lambda; the drawing shows only title, subtitle, supporting text and a 140 media with fixed 16 padding and 4 gap, so write other content and spacing in code",
               "ref": "docs/card.md"
+            }
+          ],
+          "slots": [
+            {
+              "id": "content",
+              "name": "Content",
+              "description": "The content of the card, below the title, subtitle and supporting text (the ColumnScope of `content`)."
             }
           ]
         },
@@ -14615,6 +14714,10 @@
                   "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 }
+              },
+              "slots": {
+                "leading": "leadingContent",
+                "trailing": "trailingContent"
               }
             }
           },
@@ -14706,6 +14809,20 @@
               "kind": "diverges",
               "message": "compose: leadingContent and trailingContent accept any composable; the type draws only icon, avatar and text through the fields",
               "ref": "docs/list-item.md"
+            }
+          ],
+          "slots": [
+            {
+              "id": "leading",
+              "name": "Leading",
+              "description": "The element before the text: an icon, a switch or a checkbox. Without a child it draws `leadingImage` or `leadingIcon`.",
+              "max": 1
+            },
+            {
+              "id": "trailing",
+              "name": "Trailing",
+              "description": "The element after the text: a switch, a checkbox or an icon. Without a child it draws `trailingContent` and `trailingIcon`.",
+              "max": 1
             }
           ]
         },
@@ -18029,7 +18146,9 @@
               "key": "fixedWidth",
               "label": "Fixed width (dp)",
               "type": "number",
-              "visibleWhen": { "width": "fixed" },
+              "visibleWhen": {
+                "width": "fixed"
+              },
               "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -19389,7 +19508,9 @@
               "key": "fixedWidth",
               "label": "Fixed width (dp)",
               "type": "number",
-              "visibleWhen": { "width": "fixed" },
+              "visibleWhen": {
+                "width": "fixed"
+              },
               "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -19404,7 +19525,9 @@
               "key": "fixedHeight",
               "label": "Fixed height (dp)",
               "type": "number",
-              "visibleWhen": { "height": "fixed" },
+              "visibleWhen": {
+                "height": "fixed"
+              },
               "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -25510,7 +25633,9 @@
               "key": "fixedWidth",
               "label": "Fixed width (dp)",
               "type": "number",
-              "visibleWhen": { "width": "fixed" },
+              "visibleWhen": {
+                "width": "fixed"
+              },
               "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -25525,7 +25650,9 @@
               "key": "fixedHeight",
               "label": "Fixed height (dp)",
               "type": "number",
-              "visibleWhen": { "height": "fixed" },
+              "visibleWhen": {
+                "height": "fixed"
+              },
               "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -26600,6 +26727,9 @@
                   "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 }
+              },
+              "slots": {
+                "content": "text"
               }
             }
           },
@@ -26674,7 +26804,14 @@
                 }
               }
             ]
-          }
+          },
+          "slots": [
+            {
+              "id": "content",
+              "name": "Content",
+              "description": "The body of the dialog, below the title. Without a child it draws the `text` field."
+            }
+          ]
         },
         {
           "id": "dropdown-menu",
@@ -29852,6 +29989,9 @@
                   "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 }
+              },
+              "slots": {
+                "content": "drawerContent"
               }
             }
           },
@@ -30033,6 +30173,13 @@
               "kind": "diverges",
               "message": "compose: the sheet takes the marking's width, while Compose's is 360 by default (the items fill up to it; `sizeIn` keeps 240 to 360 unless `Modifier.width` is passed): mark 360 or pass `Modifier.width` in the code; the scrim is not drawn (mark it separately).",
               "ref": "docs/navigation-drawer.md"
+            }
+          ],
+          "slots": [
+            {
+              "id": "content",
+              "name": "Content",
+              "description": "What follows the items inside the sheet (the drawer's own content, not the screen beside it)."
             }
           ]
         },
@@ -32041,7 +32188,9 @@
               "key": "fixedWidth",
               "label": "Fixed width (dp)",
               "type": "number",
-              "visibleWhen": { "width": "fixed" },
+              "visibleWhen": {
+                "width": "fixed"
+              },
               "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -32056,7 +32205,9 @@
               "key": "fixedHeight",
               "label": "Fixed height (dp)",
               "type": "number",
-              "visibleWhen": { "height": "fixed" },
+              "visibleWhen": {
+                "height": "fixed"
+              },
               "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -32309,7 +32460,9 @@
               "key": "fixedWidth",
               "label": "Fixed width (dp)",
               "type": "number",
-              "visibleWhen": { "width": "fixed" },
+              "visibleWhen": {
+                "width": "fixed"
+              },
               "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -32324,7 +32477,9 @@
               "key": "fixedHeight",
               "label": "Fixed height (dp)",
               "type": "number",
-              "visibleWhen": { "height": "fixed" },
+              "visibleWhen": {
+                "height": "fixed"
+              },
               "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -32632,7 +32787,9 @@
               "key": "fixedWidth",
               "label": "Fixed width (dp)",
               "type": "number",
-              "visibleWhen": { "width": "fixed" },
+              "visibleWhen": {
+                "width": "fixed"
+              },
               "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -32647,7 +32804,9 @@
               "key": "fixedHeight",
               "label": "Fixed height (dp)",
               "type": "number",
-              "visibleWhen": { "height": "fixed" },
+              "visibleWhen": {
+                "height": "fixed"
+              },
               "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {

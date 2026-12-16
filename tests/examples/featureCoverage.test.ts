@@ -280,12 +280,6 @@ const MISSING_TODAY: string[] = [
   // `repeat.layout` do, in L5); `span` has an example since the Uneven grid of `drawing-extras` (stage #1903, DX6);
   // covered by tests/model/components/gridInstantiate.test.ts, gridParse.test.ts,
   // gridSlot.test.ts and by script R25.
-  // `code.slots` (formatVersion 17, stage #1080, SL3): the Material 3 library (SL7) declares the `slots`
-  // on the type and `slot.id`/`slot.fallback` on the components, but binds the slots to the call
-  // parameters through the `role: slot` parameter, not through `code{}.slots`; covered by
-  // tests/model/specV17.test.ts, tests/model/specSlots.test.ts, tests/model/librarySlots.test.ts,
-  // the fixture tests/fixtures/slots/ and script R28.
-  'spec:layers[].annotationTypes[].code{}.slots',
   'spec:layers[].annotationTypes[].code{}.variants.cases{}.slots',
   // `accessibility` (formatVersion 18, stage #1081): the Material 3 library adopts it in A4 and covers all but
   // these three: the root declares `expanded` (no example of the root `visual`), the types declare `visual` where

@@ -1,5 +1,10 @@
 import type { z } from 'zod';
-import { interpretsParamTargets, paramTarget, FORMAT_PLACEHOLDER } from './codeParams';
+import {
+  interpretsParamTargets,
+  paramTarget,
+  FORMAT_PLACEHOLDER,
+  HEX_PLACEHOLDER,
+} from './codeParams';
 import { addSpecIssue, specMsg } from './specIssueCode';
 
 // Validation of `formatVersion` 16 (stage #1079): `fieldModels` at the root and, in the `code` of each
@@ -22,7 +27,7 @@ interface RawCode {
 
 interface RawType {
   id: string;
-  fields: readonly { key: string }[];
+  fields: readonly { key: string; type?: string }[];
   code?: Record<string, RawCode> | undefined;
   sources?: readonly { signature?: string | undefined }[] | undefined;
 }
@@ -199,12 +204,48 @@ function checkFieldModels(spec: RawSpec, add: Add): void {
   }
 }
 
+/**
+ * A `formats` template of a field. It needs `{value}` or, on a `color` field, `{hex}` (`hexFrom`: the first version
+ * that reads it); `{hex}` on another type is `spec.formatHexNotColor`, and below `hexFrom` it is `only allowed with
+ * formatVersion N`.
+ */
+function checkCodeFormat(
+  format: string,
+  type: string | undefined,
+  path: Path,
+  hex: { readonly from: number; readonly formatVersion: number },
+  add: Add,
+): void {
+  const hasValue = format.includes(FORMAT_PLACEHOLDER);
+  if (format.includes(HEX_PLACEHOLDER)) {
+    // Below `hexFrom` a template that also has `{value}` stays valid and reads `{hex}` as plain text, as before.
+    if (hex.formatVersion < hex.from && hasValue) return;
+    if (hex.formatVersion < hex.from) {
+      return add(path, specMsg('spec.onlyFormat', { version: String(hex.from) }));
+    }
+    if (type !== 'color') {
+      return add(
+        path,
+        specMsg('spec.formatHexNotColor', { placeholder: HEX_PLACEHOLDER }),
+      );
+    }
+    return;
+  }
+  if (hasValue) return;
+  const placeholder =
+    type === 'color' && hex.formatVersion >= hex.from
+      ? `${FORMAT_PLACEHOLDER} or ${HEX_PLACEHOLDER}`
+      : FORMAT_PLACEHOLDER;
+  add(path, specMsg('spec.formatNeedsPlaceholder', { placeholder }));
+}
+
 /** `ignore`, `formats` and the `params` paths of a `code` entry (or of a case). */
 function checkCodeEntry(
   code: RawCode,
   path: Path,
   base: RawCode | null,
-  fieldKeys: ReadonlySet<string>,
+  fieldTypes: ReadonlyMap<string, string | undefined>,
+  hex: { readonly from: number; readonly formatVersion: number },
   add: Add,
 ): void {
   const seen = new Set<string>();
@@ -214,9 +255,10 @@ function checkCodeEntry(
     seen.add(name);
   });
   for (const [key, format] of Object.entries(code.formats ?? {})) {
-    if (!fieldKeys.has(key))
+    if (!fieldTypes.has(key))
       add([...path, 'formats', key], specMsg('spec.notTypeField', { key }));
-    else checkFormat(format, [...path, 'formats', key], add);
+    else
+      checkCodeFormat(format, fieldTypes.get(key), [...path, 'formats', key], hex, add);
   }
   const calls = { ...base?.calls, ...code.calls };
   for (const [key, value] of Object.entries(code.params ?? {})) {
@@ -231,15 +273,20 @@ function checkCodeEntry(
 }
 
 /** `formatVersion` 16: the version of the new keys and their cross-checks. */
-export function checkSignatureKeys(spec: RawSpec, ctx: z.RefinementCtx): void {
+export function checkSignatureKeys(
+  spec: RawSpec,
+  ctx: z.RefinementCtx,
+  hexFrom: number,
+): void {
   const add: Add = (path, message) => addSpecIssue(ctx, path, message);
   if (!interpretsParamTargets(spec.formatVersion)) return gateOlder(spec, add);
   checkFieldModels(spec, add);
   spec.layers.forEach((layer, li) => {
     layer.annotationTypes.forEach((type, ti) => {
-      const keys = new Set(type.fields.map((f) => f.key));
+      const types = new Map(type.fields.map((f) => [f.key, f.type] as const));
+      const hex = { from: hexFrom, formatVersion: spec.formatVersion };
       eachCode(type, ['layers', li, 'annotationTypes', ti], (code, path, base) =>
-        checkCodeEntry(code, path, base, keys, add),
+        checkCodeEntry(code, path, base, types, hex, add),
       );
     });
   });
