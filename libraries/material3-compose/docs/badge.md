@@ -11,6 +11,8 @@ Annotation type: `badge` (Components layer).
 | `count` | Counter | string | no       |                  |         | Counter text (for example 3 or 99+). Only applies in the large style.        |
 | `style` | Style   | enum   | no       | `small`, `large` | `small` | small is a dot with no content; large is the counter with the text of count. |
 
+The color fields `containerColor` and `contentColor` are code-only (the drawing keeps the Material 3 default roles). Each also takes `custom`, with the `<key>Custom`-style sibling field (`containerColorCustom`, `contentColorCustom`): a free `#RRGGBB` written as `Color(0xFFRRGGBB)` in the code, and it replaces the role argument (never both).
+
 ## Compose
 
 - Symbol: `androidx.compose.material3.Badge`

@@ -162,7 +162,8 @@
         },
         "surfaceContainerHighest": {
           "$token": "surface-container-highest"
-        }
+        },
+        "custom": { "$field": "backgroundCustom" }
       },
       "default": "none"
     },
