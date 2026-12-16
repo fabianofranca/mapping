@@ -874,8 +874,18 @@ describe('Material 3 (Compose) library — documents (stage #1905, LA3)', () => 
 
   it('documents is exactly foundations and conventions, right after the platforms in the root order', () => {
     expect(spec.documents).toEqual([
-      { id: 'foundations', name: 'Foundations', doc: 'docs/foundations.md' },
-      { id: 'conventions', name: 'Conventions', doc: 'docs/conventions.md' },
+      {
+        id: 'foundations',
+        name: 'Foundations',
+        doc: 'docs/foundations.md',
+        topics: ['color', 'typography', 'states'],
+      },
+      {
+        id: 'conventions',
+        name: 'Conventions',
+        doc: 'docs/conventions.md',
+        topics: ['layout', 'components', 'alignment'],
+      },
     ]);
     const keys = Object.keys(JSON.parse(readFileSync(join(ROOT, SPEC_FILE), 'utf8')));
     // the order of the root: `documents` comes right after `docRepos`, and the library has no `docRepos`
