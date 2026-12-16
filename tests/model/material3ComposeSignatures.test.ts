@@ -54,18 +54,21 @@ const PENDING_COUNT = 53;
 const COMMIT = '5113b82a4ed6416d6344efa50e41db8cb65928ff';
 
 /** Every signature sheet path the specialization cites: the type's and that of each `variants` case. */
-const cited = types.flatMap((type) => {
-  const code = type.code?.compose;
-  const base = [
-    { id: type.id, variant: undefined as string | undefined, path: code?.signature },
-  ];
-  const cases = Object.entries(code?.variants?.cases ?? {}).map(([variant, kase]) => ({
-    id: type.id,
-    variant: variant as string | undefined,
-    path: kase.signature,
-  }));
-  return [...base, ...cases];
-});
+// the arrow-only Transition type has no `code`, so it cites no sheet
+const cited = types
+  .filter((t) => t.code?.compose !== undefined)
+  .flatMap((type) => {
+    const code = type.code?.compose;
+    const base = [
+      { id: type.id, variant: undefined as string | undefined, path: code?.signature },
+    ];
+    const cases = Object.entries(code?.variants?.cases ?? {}).map(([variant, kase]) => ({
+      id: type.id,
+      variant: variant as string | undefined,
+      path: kase.signature,
+    }));
+    return [...base, ...cases];
+  });
 
 const fieldOf = (type: SpecAnnotationType, key: string): SpecField | undefined =>
   type.fields.find((f) => f.key === key);

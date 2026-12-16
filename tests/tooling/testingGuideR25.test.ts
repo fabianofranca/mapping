@@ -89,6 +89,9 @@ function onlyVersionErrors(
         /^layers\[\d+\]\.annotationTypes\[\d+\]\.fields\[\d+\]\.placeholder$/.test(
           e.path,
         )) ||
+      // B4 (#5347): the Transition type declares its `arrows` look (`formatVersion` 36 and 40: markers, `color`, `variants`).
+      (/^only allowed with formatVersion (36|40)$/.test(e.message) &&
+        /^layers\[\d+\]\.annotationTypes\[\d+\]\.arrows(\.|$)/.test(e.path)) ||
       // A3 (#5342): the 35 former icon fields are `icon` fields (31), `map-values` steps (43) and `imageVector` (an `icon`, not an enum).
       (e.message === MSG_31 &&
         /\.fields\[\d+\](\.columns\[\d+\])?\.type$/.test(e.path)) ||

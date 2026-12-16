@@ -49,6 +49,22 @@ describe('specWarnings', () => {
     );
   });
 
+  it('type-without-code: an arrow-only type has nothing to instantiate, so it has no warning', () => {
+    const edit =
+      (arrow: boolean): NonNullable<Parameters<typeof load>[1]> =>
+      (raw) => {
+        raw.formatVersion = Math.max(raw.formatVersion, 40);
+        const type = raw.layers[2].annotationTypes[0];
+        delete type.component;
+        delete type.floating;
+        if (arrow) type.appliesTo = ['arrow'];
+      };
+    const codes = (arrow: boolean) =>
+      specWarnings(load('examples/specs/sdui.json', edit(arrow))).map((w) => w.code);
+    expect(codes(false)).toContain('type-without-code');
+    expect(codes(true)).not.toContain('type-without-code');
+  });
+
   describe('path-without-repo', () => {
     const repo = { url: 'https://github.com/acme/android' };
     /** sdui with the android (and ios) `path`s and version 5, with `repo` only where requested. */

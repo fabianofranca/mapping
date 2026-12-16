@@ -23,8 +23,10 @@ describe('R3.10 to R3.17 of the guide follow the Material 3 (Compose) package ve
   const v = spec.version;
 
   it('R3.10 shows the package version in the window and in the row', () => {
-    expect(row('R3.10')).toContain(`"v${v} · 50 type(s)`);
-    expect(row('R3.10')).toContain(`"v${v} · 3 layer(s): Layout, Content, Components"`);
+    expect(row('R3.10')).toContain(`"v${v} · 51 type(s)`);
+    expect(row('R3.10')).toContain(
+      `"v${v} · 4 layer(s): Layout, Content, Components, Flow"`,
+    );
   });
 
   it('the setup generates mat-v(N+1) to mat-v(N+4) from the current version', () => {

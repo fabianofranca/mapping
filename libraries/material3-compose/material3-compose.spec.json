@@ -29424,6 +29424,122 @@
           ]
         }
       ]
+    },
+    {
+      "id": "flow",
+      "name": "Flow",
+      "color": "#006A6A",
+      "annotationTypes": [
+        {
+          "id": "transition",
+          "name": "Transition",
+          "description": "How one screen moves to another, drawn on an arrow: pick the kind of Material 3 transition and the arrow takes its look. The arrow's name is its label; its direction is the navigation's (a back navigation points to the parent screen).",
+          "usage": {
+            "when": "An arrow between two screens that says how the app moves from one to the other: a forward or backward step, a container transform, a lateral swap, a top-level switch or an element that enters and exits.",
+            "whenNot": "A relation that is not a navigation (a dependency, an event, an ownership): use a Relation arrow. A movement inside a screen or an animation of one element: describe it in the element's annotation.",
+            "aliases": [
+              "navigation",
+              "screen transition",
+              "motion",
+              "shared element",
+              "fade through"
+            ],
+            "related": ["scaffold", "navigation-bar", "navigation-rail"]
+          },
+          "appliesTo": ["arrow"],
+          "doc": "docs/transition.md",
+          "fields": [
+            {
+              "key": "kind",
+              "label": "Kind",
+              "type": "enum",
+              "default": "forward-backward",
+              "options": [
+                "forward-backward",
+                "container-transform",
+                "lateral",
+                "top-level",
+                "enter-exit"
+              ],
+              "description": "The Material 3 transition pattern. forward-backward is a shared axis along the navigation; container-transform grows one container into the next; lateral swaps peers; top-level switches destinations with a fade through; enter-exit shows or hides an element with a fade."
+            }
+          ],
+          "arrows": {
+            "variants": {
+              "field": "kind",
+              "cases": {
+                "forward-backward": {
+                  "line": "solid",
+                  "end": "arrow",
+                  "color": {
+                    "$token": "primary"
+                  }
+                },
+                "container-transform": {
+                  "line": "solid",
+                  "end": "hollow-diamond",
+                  "color": {
+                    "$token": "primary"
+                  }
+                },
+                "lateral": {
+                  "line": "dashed",
+                  "end": "open-arrow",
+                  "color": {
+                    "$token": "tertiary"
+                  }
+                },
+                "top-level": {
+                  "line": "solid",
+                  "end": "dot",
+                  "color": {
+                    "$token": "secondary"
+                  }
+                },
+                "enter-exit": {
+                  "line": "dashed",
+                  "end": "arrow",
+                  "color": {
+                    "$token": "outline"
+                  }
+                }
+              }
+            }
+          },
+          "examples": [
+            {
+              "name": "Forward",
+              "values": {
+                "kind": "forward-backward"
+              }
+            },
+            {
+              "name": "Container transform",
+              "values": {
+                "kind": "container-transform"
+              }
+            },
+            {
+              "name": "Lateral",
+              "values": {
+                "kind": "lateral"
+              }
+            },
+            {
+              "name": "Top level",
+              "values": {
+                "kind": "top-level"
+              }
+            },
+            {
+              "name": "Enter and exit",
+              "values": {
+                "kind": "enter-exit"
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "migrations": [

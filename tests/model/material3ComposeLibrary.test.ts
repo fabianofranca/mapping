@@ -1,6 +1,6 @@
 // Material 3 (Compose) library (`libraries/material3-compose/`, ready to use and applied by the person):
 // the specialization (`formatVersion` 40, with the named slots of SL7 of #1080 and the accessibility of A4 of #1081: light and dark tokens and an icon set) with the layout and content structures and the
-// Jetpack Compose Material 3 components, 50 types in three layers, each with `code.compose` (symbol and file in
+// Jetpack Compose Material 3 components, 51 types in four layers, each with `code.compose` (symbol and file in
 // androidx, at the pinned commit), a component that draws, a document and examples. The variants that swap the
 // symbol (`variants`) and the icons by `suggestions` follow the library's pattern.
 import { readFileSync } from 'node:fs';
@@ -76,8 +76,12 @@ const LAYERS: Record<string, string[]> = {
     ...['short-navigation-bar', 'navigation-drawer', 'tabs', 'bottom-app-bar'],
     ...['carousel', 'pull-to-refresh', 'swipe-to-dismiss'],
   ],
+  flow: ['transition'],
 };
-const ALL_TYPES = Object.values(LAYERS).flat();
+/** The types with a component (the `flow` layer's Transition is arrow-only: no component, no signature). */
+const ALL_TYPES = Object.entries(LAYERS)
+  .filter(([layer]) => layer !== 'flow')
+  .flatMap(([, ids]) => ids);
 
 /** The 30 suggestions of library v1: all of them remain in the v2 subset (decision 11). */
 const V1_ICONS = [
@@ -304,6 +308,7 @@ describe('Material 3 (Compose) library', () => {
         'icons/material-icons.json',
         ...ALL_TYPES.map((id) => `components/${id}.json`),
         ...ALL_TYPES.map((id) => `docs/${id}.md`),
+        'docs/transition.md',
         ...LIBRARY_DOCUMENTS.map((id) => `docs/${id}.md`),
         ...signatureFiles(),
         ...PATTERN_IDS.flatMap((id) => [`patterns/${id}.json`, `patterns/${id}.md`]),
@@ -333,7 +338,7 @@ describe('Material 3 (Compose) library', () => {
         f.path.startsWith('docs/') &&
         !LIBRARY_DOCUMENTS.some((id) => f.path === `docs/${id}.md`),
     );
-    expect(docs).toHaveLength(50);
+    expect(docs).toHaveLength(51);
     for (const doc of docs) {
       const body = text(doc.path);
       // the translation of the docs words it in three ways ("the container density converts [it] to", "the container's density")
@@ -344,12 +349,12 @@ describe('Material 3 (Compose) library', () => {
     }
   });
 
-  it('has 50 types in the layout, content and components layers, in order', () => {
+  it('has 51 types in the layout, content, components and flow layers, in order', () => {
     expect(spec.layers.map((l) => l.id)).toEqual(Object.keys(LAYERS));
     for (const layer of spec.layers) {
       expect(layer.annotationTypes.map((t) => t.id)).toEqual(LAYERS[layer.id]);
     }
-    expect(types).toHaveLength(50);
+    expect(types).toHaveLength(51);
   });
 
   it('validates with no error or warning at the three levels', () => {
@@ -358,9 +363,9 @@ describe('Material 3 (Compose) library', () => {
     expect(report.ok).toBe(true);
     expect(report.summary).toMatchObject({
       level: 3,
-      types: 50,
+      types: 51,
       components: 50,
-      docs: 52,
+      docs: 53,
     });
     // The package validates with no warnings: the fonts come in it and a `variants` case no longer inherits a base
     // parameter that its own sheet lacks.
@@ -387,7 +392,7 @@ describe('Material 3 (Compose) library', () => {
   });
 
   it('every type has code.compose with an androidx symbol and a file in compose/', () => {
-    for (const type of types) {
+    for (const type of types.filter((t) => t.id !== 'transition')) {
       const code = type.code?.compose;
       expect(code, type.id).toBeDefined();
       expect(code?.symbol.startsWith('androidx.compose.'), type.id).toBe(true);
