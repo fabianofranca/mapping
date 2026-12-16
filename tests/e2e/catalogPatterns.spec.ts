@@ -34,7 +34,7 @@ test('home Catalog: the "Screen patterns" group lists the six patterns and a pag
   const group = list.getByRole('region', { name: 'Screen patterns' });
   await expect(group).toBeVisible();
   for (const name of PATTERNS) {
-    await expect(group.getByRole('button', { name })).toBeVisible();
+    await expect(group.getByRole('button', { name, exact: true })).toBeVisible();
   }
 
   await group.getByRole('button', { name: 'Feed' }).click();
@@ -78,7 +78,7 @@ test('editor Catalog: "New screen" from Feed with the Phone size creates the con
   const group = win.getByRole('region', { name: 'Screen patterns' });
   await expect(group).toBeVisible();
   for (const name of PATTERNS) {
-    await expect(group.getByRole('button', { name })).toBeVisible();
+    await expect(group.getByRole('button', { name, exact: true })).toBeVisible();
   }
   await group.getByRole('button', { name: 'Feed' }).click();
   await expect(win.getByRole('article', { name: 'Feed' })).toBeVisible();

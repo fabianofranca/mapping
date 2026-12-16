@@ -496,6 +496,10 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
     (s) => (type(s).fields = [{ key: 'e', type: 'enum', options: ['a'], default: 'z' }]),
   ],
   [
+    'spec.valueMustBeIcon',
+    (s) => (type(s).fields = [{ key: 'i', type: 'icon', default: 'A B' }]),
+  ],
+  [
     'spec.valueNotForTable',
     (s) =>
       (type(s).fields = [
