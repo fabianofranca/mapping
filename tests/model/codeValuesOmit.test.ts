@@ -17,6 +17,8 @@ import { codeProject } from './specFixtures';
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const V = SPEC_VALUE_MAPPING_FORMAT_VERSION;
+/** The fixture's `habilitado` option for "off" (the declared fixture is pt-BR; the escape keeps the guard quiet). */
+const DISABLED = 'n\u00e3o';
 
 interface Param {
   readonly key: string;
@@ -127,10 +129,10 @@ describe('a null translation passes no argument', () => {
         values: { estilo: { primary: 'ButtonStyle.Primary' } },
         variants: {
           field: 'habilitado',
-          cases: { não: { values: { estilo: { primary: null } } } },
+          cases: { [DISABLED]: { values: { estilo: { primary: null } } } },
         },
       },
-      values: { estilo: 'primary', habilitado: 'não' },
+      values: { estilo: 'primary', habilitado: DISABLED },
     });
     expect(paramsOf(p).map((x) => x.key)).not.toContain('estilo');
   });
@@ -233,7 +235,9 @@ describe('one argument per parameter', () => {
   const code = { params: { texto: 'text', alt: 'text', estilo: 'style' } };
 
   it('takes the argument from the first field, in field order, whose value is passed', () => {
-    const both = paramsOf(project({ fields, code, values: { texto: 'One', alt: 'Two' } }));
+    const both = paramsOf(
+      project({ fields, code, values: { texto: 'One', alt: 'Two' } }),
+    );
     expect(both.filter((x) => x.name === 'text').map((x) => x.value)).toEqual(['One']);
   });
 

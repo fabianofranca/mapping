@@ -222,7 +222,10 @@ function checkCodeFormat(
       return add(path, specMsg('spec.onlyFormat', { version: String(hex.from) }));
     }
     if (type !== 'color') {
-      return add(path, specMsg('spec.formatHexNotColor', { placeholder: HEX_PLACEHOLDER }));
+      return add(
+        path,
+        specMsg('spec.formatHexNotColor', { placeholder: HEX_PLACEHOLDER }),
+      );
     }
     return;
   }
@@ -252,7 +255,8 @@ function checkCodeEntry(
   for (const [key, format] of Object.entries(code.formats ?? {})) {
     if (!fieldTypes.has(key))
       add([...path, 'formats', key], specMsg('spec.notTypeField', { key }));
-    else checkCodeFormat(format, fieldTypes.get(key), [...path, 'formats', key], hex, add);
+    else
+      checkCodeFormat(format, fieldTypes.get(key), [...path, 'formats', key], hex, add);
   }
   const calls = { ...base?.calls, ...code.calls };
   for (const [key, value] of Object.entries(code.params ?? {})) {

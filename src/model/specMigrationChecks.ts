@@ -698,11 +698,15 @@ function checkMapValuesIcon(
   env: StepEnv,
 ): void {
   if (env.formatVersion < env.h.valueMappingVersion) {
-    env.add('field', specMsg('spec.onlyFormat', { version: String(env.h.valueMappingVersion) }));
+    env.add(
+      'field',
+      specMsg('spec.onlyFormat', { version: String(env.h.valueMappingVersion) }),
+    );
     return;
   }
   for (const [from, to] of Object.entries(step.values)) {
-    if (!isIconValue(to)) env.add(['values', from], specMsg('spec.mapValuesNotIcon', { value: to }));
+    if (!isIconValue(to))
+      env.add(['values', from], specMsg('spec.mapValuesNotIcon', { value: to }));
   }
 }
 
@@ -718,28 +722,30 @@ function checkMapValues(
 ): void {
   if (field.type === 'icon') return checkMapValuesIcon(step, env);
   if (field.type === 'color' && env.formatVersion >= env.h.resourcesVersion) {
-    for (const [from, to] of Object.entries(step.values)) {
-      if (!isColorValue(to))
-        env.add(['values', from], specMsg('spec.notAColor', { value: to }));
-    }
-    return;
+    return checkMapValuesColor(step, env);
   }
   if (field.type !== 'enum') {
-    env.add(
-      'field',
-      specMsg(
-        step.field.includes('.')
-          ? 'spec.migrationColumnNotEnum'
-          : 'spec.codeFieldNotEnum',
-        { key: step.field },
-      ),
-    );
+    const key = step.field.includes('.')
+      ? 'spec.migrationColumnNotEnum'
+      : 'spec.codeFieldNotEnum';
+    env.add('field', specMsg(key, { key: step.field }));
     return;
   }
   for (const [from, to] of Object.entries(step.values)) {
     if (!(field.options ?? []).includes(to)) {
       env.add(['values', from], specMsg('spec.notInOptions', { value: to }));
     }
+  }
+}
+
+/** `map-values` into a `color` field: every target is a `#RRGGBB`. */
+function checkMapValuesColor(
+  step: Extract<SpecMigrationStep, { op: 'map-values' }>,
+  env: StepEnv,
+): void {
+  for (const [from, to] of Object.entries(step.values)) {
+    if (!isColorValue(to))
+      env.add(['values', from], specMsg('spec.notAColor', { value: to }));
   }
 }
 

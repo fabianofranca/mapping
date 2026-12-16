@@ -1082,7 +1082,7 @@ const enUS: readonly HelpSection[] = [
     blocks: [
       {
         kind: 'p',
-        text: 'At the root: format (always "mapping-spec"), formatVersion (1 to 42), id, name and version (integer ≥ 1) are required; description, platforms (with repo in version 5), containers (from version 6), containerClasses and documents (from version 21; topics on a document from version 29), design (from version 29), usage on a type (from version 30), styles on a type and appearance on a field (from version 31), patterns (from version 32), catalogPage (from version 33), nested tables (from version 34), inlineFormats (from version 40), object fields (from version 35), the marking scope of a file format (from version 37), notes on a type and notesTitle in catalogPage (from version 38), docRepos (from version 11) and, from version 4 on, fonts, origins and migrations are optional. Each layer has id (unique), name, color (#RRGGBB) and annotationTypes and, from version 11, optional groups.',
+        text: 'At the root: format (always "mapping-spec"), formatVersion (1 to 43), id, name and version (integer ≥ 1) are required; description, platforms (with repo in version 5), containers (from version 6), containerClasses and documents (from version 21; topics on a document from version 29), design (from version 29), usage on a type (from version 30), styles on a type and appearance on a field (from version 31), patterns (from version 32), catalogPage (from version 33), nested tables (from version 34), inlineFormats (from version 40), object fields (from version 35), the marking scope of a file format (from version 37), notes on a type and notesTitle in catalogPage (from version 38), docRepos (from version 11) and, from version 4 on, fonts, origins and migrations are optional. Each layer has id (unique), name, color (#RRGGBB) and annotationTypes and, from version 11, optional groups.',
       },
       { kind: 'p', text: 'Annotation type (annotationTypes):' },
       {
@@ -2153,7 +2153,7 @@ const enUS: readonly HelpSection[] = [
       {
         kind: 'list',
         items: [
-          'format, formatVersion (1 to 42), id, name and version required; version an integer ≥ 1;',
+          'format, formatVersion (1 to 43), id, name and version required; version an integer ≥ 1;',
           'person and mentions need formatVersion 39 (below it, only allowed with formatVersion 39, at the key); person is top-level only and takes no default, suggestions, completion, linkedRef, mentions or tags; multiple only on person; mentions only on a top-level string field; a mentions field whose completion rule matches @ gets the warning mentions-completion;',
           'unique layer ids; type ids unique across the whole specialization; key unique in the type and in the columns; no key starting with _;',
           'allowedChildren only references existing types, in another layer (from formatVersion 13, also in the owner’s own layer);',
@@ -2298,7 +2298,7 @@ const ptBR: readonly HelpSection[] = [
     blocks: [
       {
         kind: 'p',
-        text: 'Na raiz: format (sempre "mapping-spec"), formatVersion (1 a 42), id, name e version (inteiro ≥ 1) são obrigatórios; description, platforms (com repo na versão 5), containers (a partir da versão 6), containerClasses e documents (a partir da versão 21; topics em um documento a partir da versão 29), design (a partir da versão 29), usage em um tipo (a partir da versão 30), styles em um tipo e appearance em um campo (a partir da versão 31), patterns (a partir da versão 32), catalogPage (a partir da versão 33), tabelas aninhadas (a partir da versão 34), inlineFormats (a partir da versão 40), campos object (a partir da versão 35), o escopo marking de um formato de arquivo (a partir da versão 37), notes em um tipo e notesTitle em catalogPage (a partir da versão 38), docRepos (a partir da versão 11) e, a partir da versão 4, fonts, origins e migrations são opcionais. Cada camada tem id (único), name, color (#RRGGBB) e annotationTypes, e, a partir da versão 11, groups opcional.',
+        text: 'Na raiz: format (sempre "mapping-spec"), formatVersion (1 a 43), id, name e version (inteiro ≥ 1) são obrigatórios; description, platforms (com repo na versão 5), containers (a partir da versão 6), containerClasses e documents (a partir da versão 21; topics em um documento a partir da versão 29), design (a partir da versão 29), usage em um tipo (a partir da versão 30), styles em um tipo e appearance em um campo (a partir da versão 31), patterns (a partir da versão 32), catalogPage (a partir da versão 33), tabelas aninhadas (a partir da versão 34), inlineFormats (a partir da versão 40), campos object (a partir da versão 35), o escopo marking de um formato de arquivo (a partir da versão 37), notes em um tipo e notesTitle em catalogPage (a partir da versão 38), docRepos (a partir da versão 11) e, a partir da versão 4, fonts, origins e migrations são opcionais. Cada camada tem id (único), name, color (#RRGGBB) e annotationTypes, e, a partir da versão 11, groups opcional.',
       },
       { kind: 'p', text: 'Tipo de anotação (annotationTypes):' },
       {
@@ -3366,7 +3366,7 @@ const ptBR: readonly HelpSection[] = [
       {
         kind: 'list',
         items: [
-          'format, formatVersion (1 a 42), id, name e version obrigatórios; version inteiro ≥ 1;',
+          'format, formatVersion (1 a 43), id, name e version obrigatórios; version inteiro ≥ 1;',
           'person e mentions exigem formatVersion 39 (abaixo dela, only allowed with formatVersion 39, na chave); person é só de primeiro nível e não aceita default, suggestions, completion, linkedRef, mentions nem tags; multiple só em person; mentions só em campo string de primeiro nível; um campo mentions cuja regra de completion casa @ recebe o aviso mentions-completion;',
           'ids de camada únicos; ids de tipo únicos na especialização inteira; key única no tipo e nas colunas; nenhuma key começando com _;',
           'allowedChildren só referencia tipos existentes, em outra camada (a partir da formatVersion 13, também na camada do próprio dono);',

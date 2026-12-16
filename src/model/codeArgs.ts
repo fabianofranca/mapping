@@ -155,6 +155,23 @@ function oneArgumentPerParameter(
   return candidates.filter((candidate) => kept.has(candidate));
 }
 
+/** The fields that have a `params` entry, with the value each would pass (a `NOT_PASSED` is an empty one before the current version). */
+function collectCandidates(
+  fields: readonly SpecField[],
+  params: Readonly<Record<string, string>>,
+  current: boolean,
+  valueOf: (field: SpecField) => ParamValue,
+): Candidate[] {
+  const out: Candidate[] = [];
+  for (const field of fields) {
+    const raw = Object.hasOwn(params, field.key) ? params[field.key] : undefined;
+    if (raw === undefined) continue;
+    const value = valueOf(field);
+    out.push({ field, raw, value: value === NOT_PASSED && !current ? null : value });
+  }
+  return out;
+}
+
 /**
  * The arguments, in the type's field order; empty without `code.<platform>.params`. From
  * `SPEC_VALUE_MAPPING_FORMAT_VERSION` a field translated to `null` (`NOT_PASSED`) gives no argument, two fields that name
@@ -171,14 +188,8 @@ export function blueprintParams(
   if (code === null || params === undefined) return [];
   const interprets = interpretsParamTargets(formatVersion);
   const current = formatVersion >= SPEC_VALUE_MAPPING_FORMAT_VERSION;
-  let candidates: Candidate[] = [];
-  for (const field of fields) {
-    const raw = Object.hasOwn(params, field.key) ? params[field.key] : undefined;
-    if (raw === undefined) continue;
-    const value = valueOf(field);
-    candidates.push({ field, raw, value: value === NOT_PASSED && !current ? null : value });
-  }
-  if (current) candidates = oneArgumentPerParameter(candidates, interprets);
+  const all = collectCandidates(fields, params, current, valueOf);
+  const candidates = current ? oneArgumentPerParameter(all, interprets) : all;
   const builder = new ArgBuilder(code, interprets, current);
   for (const { field, raw, value } of candidates) {
     if (value !== NOT_PASSED) builder.add(field, raw, value);

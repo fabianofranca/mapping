@@ -1382,6 +1382,24 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
     ),
   ],
   [
+    'spec.mapValuesNotIcon',
+    (s) => (
+      (s.formatVersion = 43),
+      (type(s).fields = [{ key: 'i', type: 'icon' }]),
+      steps({ op: 'map-values', type: 't', field: 'i', values: { a: 'Not An Icon' } })(s)
+    ),
+  ],
+  [
+    'spec.formatHexNotColor',
+    (s) => (
+      (s.formatVersion = 43),
+      (type(s).fields = [{ key: 'k', type: 'string' }]),
+      (type(s).code = {
+        android: { symbol: 'X', params: { k: 'k' }, formats: { k: '{hex}' } },
+      })
+    ),
+  ],
+  [
     'spec.migrationColumnNotEnum',
     (s) => (
       tableOf(s),

@@ -35,7 +35,11 @@ const iconButton = (keys: readonly string[] = ['style', 'label']) =>
   buttonType({
     fields: buttonType().fields.map((f) =>
       keys.includes(f.key)
-        ? { key: f.key, type: 'icon' as const, ...(f.key === 'label' ? { tags: ['x'] } : {}) }
+        ? {
+            key: f.key,
+            type: 'icon' as const,
+            ...(f.key === 'label' ? { tags: ['x'] } : {}),
+          }
         : f,
     ),
   });
@@ -54,7 +58,11 @@ const previousEnum = () =>
       buttonType({
         fields: buttonType().fields.map((f) =>
           f.key === 'style'
-            ? { key: 'style', type: 'enum' as const, options: ['primary', 'text', 'Rocket'] }
+            ? {
+                key: 'style',
+                type: 'enum' as const,
+                options: ['primary', 'text', 'Rocket'],
+              }
             : f,
         ),
       }),
@@ -124,7 +132,9 @@ function problems(spec: Json): { path: string; message: string }[] {
 
 describe('map-values into an icon field: validation', () => {
   it('accepts an icon field with icon-name targets (including a pack icon)', () => {
-    const result = parseSpec(raw(map('glyph', { Rocket: 'rocket_launch', Gear: 'brand:cog' })));
+    const result = parseSpec(
+      raw(map('glyph', { Rocket: 'rocket_launch', Gear: 'brand:cog' })),
+    );
     expect(result.ok, result.ok ? '' : result.errors.join('\n')).toBe(true);
   });
 
