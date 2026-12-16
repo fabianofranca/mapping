@@ -1749,8 +1749,16 @@ export function registerTools(
     'list_components',
     {
       description:
-        'The components of a library (formatVersion 4): per annotation type with a component, `type`, `name`, `layer`, `size` and `minSize` (px), whether it has a document (`hasDoc`) and how many examples. To choose a type by its purpose, call search_components. Provide `project` + `specId` (the applied copy), the package `path` or a `reference` (a reference library, see list_reference_libraries); exactly one. Read-only.',
-      inputSchema: packageArgs,
+        'The components of a library (formatVersion 4): per annotation type with a component, `type`, `name`, `layer`, `size` and `minSize` (px), whether it has a document (`hasDoc`) and how many examples. With `fields: true` each component also carries its `fields` (key, label, type, required, `options` or `optionSet` + `optionCount`, default) and its `slots` (`accepts`, `max`), and the long shared option lists come once at the top in `optionSets` (key `<type>.<field>`): the field sheet of the whole library in one call, to write a tree without a `get_component` per type. To choose a type by its purpose, call search_components. Provide `project` + `specId` (the applied copy), the package `path` or a `reference` (a reference library, see list_reference_libraries); exactly one. Read-only.',
+      inputSchema: {
+        ...packageArgs,
+        fields: z
+          .boolean()
+          .optional()
+          .describe(
+            'true: each component also carries its `fields` and `slots`, with `optionSets` once at the top (the field sheet of the library). Default false.',
+          ),
+      },
       annotations: READ_ONLY,
     },
     (args) => respond(() => listComponents(roots, args)),
@@ -1766,6 +1774,12 @@ export function registerTools(
         type: z
           .string()
           .describe('Id of the annotation type (or the name), see list_components.'),
+        doc: z
+          .boolean()
+          .optional()
+          .describe(
+            'false: leave the markdown document (`doc`) out; `omitted` lists it with its bytes. Use it when you already read the document. Default true.',
+          ),
         include: z
           .array(z.enum(['component', 'code', 'examples']))
           .refine((parts) => new Set(parts).size === parts.length, {
