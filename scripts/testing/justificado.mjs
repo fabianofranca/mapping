@@ -15,6 +15,7 @@
 // It also removes the `interaction` field from `card` (the minimal component does not draw it), like
 // `tokens.mjs` of R25.22; no effect if the copy no longer has it.
 import fs from 'node:fs';
+import { dropSlots } from './dropSlots.mjs';
 
 const dir = process.argv[2];
 if (!dir) throw new Error('usage: node justificado.mjs <library folder>');
@@ -81,3 +82,4 @@ const card = {
   },
 };
 fs.writeFileSync(file, JSON.stringify(card, null, 2));
+dropSlots(dir, ['card']);

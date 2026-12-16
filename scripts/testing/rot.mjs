@@ -3,6 +3,7 @@
 // "expressions that calculate" epic (R25.75 to R25.78): the width of a bar by `$size` and
 // `$mul` (half the width of the instance) and a rectangle with `rotation` 45.
 import fs from 'node:fs';
+import { dropSlots } from './dropSlots.mjs';
 
 const file = process.argv[2] + '/components/card.json';
 const card = {
@@ -37,3 +38,4 @@ const card = {
   },
 };
 fs.writeFileSync(file, JSON.stringify(card, null, 2));
+dropSlots(process.argv[2], ['card']);

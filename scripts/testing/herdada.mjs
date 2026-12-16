@@ -13,6 +13,7 @@
 // It also removes the `interaction` field from `card` (the minimal component does not draw it), like
 // `tokens.mjs` of R25.22; no effect if the copy no longer has it.
 import fs from 'node:fs';
+import { dropSlots } from './dropSlots.mjs';
 
 const dir = process.argv[2];
 const specFile = dir + '/material3-compose.spec.json';
@@ -90,3 +91,4 @@ const text = component(
 
 for (const c of [card, text])
   fs.writeFileSync(dir + '/components/' + c.id + '.json', JSON.stringify(c, null, 2));
+dropSlots(dir, ['card']);

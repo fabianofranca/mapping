@@ -15,6 +15,7 @@
 //   - a purple bar at (0, 100), height 10 and half the width of the instance (`$size` in the
 //     `half` variable): 150 out of 300.
 import fs from 'node:fs';
+import { dropSlots } from './dropSlots.mjs';
 
 const file = process.argv[2] + '/components/card.json';
 const kind = process.argv[3];
@@ -128,3 +129,4 @@ if (kind !== undefined) {
   apply();
 }
 fs.writeFileSync(file, JSON.stringify(card, null, 2));
+dropSlots(process.argv[2], ['card']);

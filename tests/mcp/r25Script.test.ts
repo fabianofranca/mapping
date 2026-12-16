@@ -132,7 +132,7 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     const by = (version: number) =>
       count(old.errors, `only allowed with formatVersion ${version}`);
     expect(by(15)).toBe(2);
-    expect(by(17)).toBe(6);
+    expect(by(17)).toBe(12);
     expect(by(18)).toBe(28);
     expect(by(21)).toBe(2);
     expect(by(23)).toBe(4);
@@ -140,7 +140,7 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     expect(by(32)).toBe(1);
     // The list is capped at 100: the format 16 errors beyond the cap are the `moreErrors`.
     expect(old.errors).toHaveLength(100);
-    expect(old.data['moreErrors']).toBe(262);
+    expect(old.data['moreErrors']).toBe(268);
     const known = [15, 17, 18, 21, 23, 26, 32].reduce((sum, v) => sum + by(v), 0);
     expect(known + by(16)).toBe(100);
     expect(100 + (old.data['moreErrors'] as number) - known).toBe(276);
@@ -268,7 +268,7 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
     expect(at15.map((e) => e.path).sort()).toEqual(
       ['icons', 'layers[2].annotationTypes[25].structural', 'tokens'].sort(),
     );
-    expect(by(17)).toBe(6);
+    expect(by(17)).toBe(14);
     expect(by(18)).toBe(28);
     expect(by(21)).toBe(2);
     expect(by(23)).toBe(4);
