@@ -5995,13 +5995,6 @@
               }
             }
           ],
-          "notices": [
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `imageVector` (ImageVector) is not a field yet",
-              "ref": "signatures/icon.compose.json"
-            }
-          ],
           "accessibility": {
             "role": "image",
             "label": {
