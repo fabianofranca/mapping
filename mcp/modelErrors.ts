@@ -275,6 +275,14 @@ function pageContents(
   );
 }
 
+/** The `fields` an `unknown-field` error lists (the names the type accepts), when all are text. */
+function fieldsFact(data: ModelError['data']): { fields?: string[] } {
+  const fields = data?.fields;
+  return Array.isArray(fields) && fields.every((f) => typeof f === 'string')
+    ? { fields: fields as string[] }
+    : {};
+}
+
 /** The structured facts that some model errors carry besides the text (`arrows`, `contents`). */
 function structuredFacts(
   error: ModelError,
@@ -283,7 +291,9 @@ function structuredFacts(
   arrows?: CrossingArrowView[];
   anchors?: CrossingAnchorView[];
   contents?: Record<string, number>;
+  fields?: string[];
 } {
+  if (error.code === 'unknown-field') return fieldsFact(error.data);
   if (error.code === 'page-arrow-crossing' || error.code === 'page-anchor-crossing') {
     const arrows = crossingArrows(error.data, refs);
     const anchors = crossingAnchors(error.data, refs);
@@ -300,7 +310,7 @@ function structuredFacts(
  * Detail and hint of a model error. The `data` becomes text here (the model only keeps facts); the id
  * of the other container becomes a reference when there are `refs`. Without `data`, the detail is the message text.
  * `page-arrow-crossing` and `page-anchor-crossing` add `arrows` and `anchors` (references) and
- * `page-not-empty` adds `contents` (counts).
+ * `page-not-empty` adds `contents` (counts); `unknown-field` adds `fields` (the keys that would be right).
  */
 export function describeModelError(
   error: ModelError,
@@ -311,6 +321,7 @@ export function describeModelError(
   arrows?: CrossingArrowView[];
   anchors?: CrossingAnchorView[];
   contents?: Record<string, number>;
+  fields?: string[];
 } {
   const hint = MODEL_ERROR_HINTS[error.code];
   let detail = specificDetail(error, refs);

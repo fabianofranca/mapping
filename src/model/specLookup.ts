@@ -1,3 +1,4 @@
+import { ModelError } from './errors';
 import { projectIndex, typeKey } from './projectIndex';
 import { isChildTypeAllowed } from './specChildren';
 import type {
@@ -89,6 +90,14 @@ export function projectLayerFor(
 
 export function fieldOf(type: SpecAnnotationType, key: string): SpecField | null {
   return type.fields.find((f) => f.key === key) ?? null;
+}
+
+/**
+ * Raises `unknown-field` at `at`, with the keys that would be right (`fields`: the type's field keys, or an object's
+ * subfields or a table's columns): the agent fixes the key without reading the type again.
+ */
+export function unknownFieldAmong(at: string, among: readonly { key: string }[]): never {
+  throw new ModelError('unknown-field', at, { fields: among.map((f) => f.key) });
 }
 
 /** `true` if the two tag lists have any tag in common. */
