@@ -11,8 +11,9 @@ import { batchReport, createdRefs, prepareBatch, readMapping, sha256 } from './c
 import { ToolError, type McpErrorCode } from './errors';
 import { proposalIconPackFiles } from './iconPackOps';
 import { Refs } from './items';
+import { componentPath } from './proposalPackage';
 import type { Operation } from './operations';
-import type { ProjectLocation } from './projects';
+import { loadCatalog, type ProjectLocation } from './projects';
 import { ProposalRefs, type ResolvedProposal } from './proposalRefs';
 import {
   listStored,
@@ -175,6 +176,9 @@ async function compute(
     signal,
     treeNodeLimit: MAX_WRITE_TREE_NODES,
     ...(await revisionReserve(roots, location, current.id)),
+    // A proposal that brings a library package is revised over that package, as the preview over it is (decision 10).
+    catalogFor: (base) => loadCatalog(roots, location.dir, base, componentPath(current)),
+    packagePath: componentPath(current),
     startFrom: (project, catalog, people) => {
       const prep = prepareRevision(project, current, drop, { catalog, people });
       if (!prep.ok) throw toToolError(prep.error);
