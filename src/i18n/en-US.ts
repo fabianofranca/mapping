@@ -127,6 +127,7 @@ export const enUS = {
   'panel.treeTitle': 'Marking tree',
   'panel.treeEmpty': 'No images yet.',
   'marking.unnamed': 'Unnamed marking',
+  'marking.instanceLabel': '{type} · {label}',
   'marking.pathSeparator': ' › ',
   'marking.inImage': 'In {file}',
   'authorship.createdBy': 'Created by',

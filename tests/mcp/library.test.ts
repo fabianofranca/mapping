@@ -1063,3 +1063,66 @@ describe('validate_library with file formats (formatVersion 20)', () => {
     expect(result.spec).not.toHaveProperty('fileFormats');
   });
 });
+
+describe('validate_library readiness (decision 33 of #4002)', () => {
+  interface ReadinessLine {
+    topic: string;
+    count?: number;
+    of?: number;
+    first?: { type: string; field: string; value: string }[];
+    summary: string;
+    hint: string;
+  }
+  interface WithReadiness extends Validated {
+    readiness?: ReadinessLine[];
+  }
+
+  /** The icons fixture with the `icon` field turned into a string whose suggestions are not all in the set. */
+  function iconLibrary(): string {
+    const dir = join(root, 'readiness', 'icons');
+    cpSync('tests/fixtures/icons', dir, { recursive: true });
+    const file = join(dir, 'icons.spec.json');
+    const spec = JSON.parse(readFileSync(file, 'utf8')) as {
+      layers: { annotationTypes: { fields: Record<string, unknown>[] }[] }[];
+    };
+    spec.layers[0]!.annotationTypes[0]!.fields[0] = {
+      key: 'icon',
+      type: 'string',
+      suggestions: ['check', 'cloud', 'sun'],
+    };
+    writeFileSync(file, JSON.stringify(spec));
+    return 'readiness/icons';
+  }
+
+  it('lists a line per topic with a hint, and leaves `valid` alone', async () => {
+    const path = iconLibrary();
+    const result = ok(await mcp.call<WithReadiness>('validate_library', { path }));
+    const plain = ok(
+      await mcp.call<WithReadiness>('validate_library', { path: 'lib/material3' }),
+    );
+    expect(result.valid).toBe(true);
+    expect(result.errors).toEqual([]);
+    const lines = new Map((result.readiness ?? []).map((line) => [line.topic, line]));
+    expect([...lines.keys()]).toEqual([
+      'usage',
+      'design',
+      'patterns',
+      'iconFields',
+      'relationArrows',
+    ]);
+    expect(lines.get('usage')).toMatchObject({ count: 0, of: 1 });
+    expect(lines.get('design')?.count).toBe(0);
+    expect(lines.get('patterns')?.count).toBe(0);
+    expect(lines.get('iconFields')).toMatchObject({
+      count: 2,
+      first: [
+        { type: 'badge', field: 'icon', value: 'cloud' },
+        { type: 'badge', field: 'icon', value: 'sun' },
+      ],
+    });
+    for (const line of lines.values()) expect(line.hint.length).toBeGreaterThan(0);
+    // Readiness is information: another library is as valid as before and also carries it.
+    expect(plain.valid).toBe(true);
+    expect(plain.readiness?.length).toBe(5);
+  });
+});

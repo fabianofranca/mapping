@@ -77,6 +77,7 @@ import {
   applySpecialization,
   checkSpecApply,
   shortCodeAfterAppend,
+  annotationInstanceLabel,
   effectiveDensity,
   componentMinSize,
   EMPTY_CATALOG,
@@ -1584,11 +1585,31 @@ class Batch {
     project: Project,
     marking: Marking,
     typeName: string | null,
+    annotationId: string | null,
   ): string {
     if (marking.parentId !== null) return this.markingLabel(project, marking.id);
     const code = shortCodeAfterAppend(before, project, marking.id);
-    const name = marking.name ?? `${typeName ?? 'Marking'} ${code}`;
+    const name =
+      marking.name ?? this.unnamedName(before, project, typeName, annotationId, code);
     return [this.refs(project).imageLabelNoIndex(marking.containerId), name].join(' › ');
+  }
+
+  /** `<Type> "<label>" <code>` for an unnamed instance with a filled `labelField`, else `<Type> <code>`. */
+  private unnamedName(
+    before: Project,
+    project: Project,
+    typeName: string | null,
+    annotationId: string | null,
+    code: string,
+  ): string {
+    if (typeName === null) return `Marking ${code}`;
+    // The annotation was appended last; anything else falls back to the type name alone.
+    const last = project.annotations[project.annotations.length - 1];
+    const label =
+      last !== undefined && last.id === annotationId
+        ? annotationInstanceLabel(project, last, before)
+        : null;
+    return label === null ? `${typeName} ${code}` : `${typeName} "${label}" ${code}`;
   }
 
   /**
@@ -3083,7 +3104,13 @@ class Batch {
     const { marking: created, typeRef, notes } = made;
     const styled = this.withStyle(made.project, made.annotationId, op.annotation);
     const { project } = styled;
-    const label = this.createdMarkingLabel(p, project, created, made.componentName);
+    const label = this.createdMarkingLabel(
+      p,
+      project,
+      created,
+      made.componentName,
+      made.annotationId,
+    );
     const tail = `${op.rect === undefined ? ', initial size of the component' : ''}${
       op.source ? `, ${sourceLabel(toSource(op.source))}` : ''
     })${typeRef ? ` with the annotation ${typeRef.specId}/${typeRef.typeId}` : ''}${styled.tail}`;

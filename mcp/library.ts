@@ -5,6 +5,7 @@ import { basename, dirname, join } from 'node:path';
 import { NOTES_LIBRARY } from '../libraries/notes';
 import {
   getSpecialization,
+  libraryReadiness,
   parseSpecText,
   reportWithFormatChecks,
   specFileOf as specFileInPackage,
@@ -659,6 +660,13 @@ async function checkedLibrary(
   );
 }
 
+/** The readiness lines (decision 33 of #4002), reading the package's files by their path in the folder. */
+function readinessOf(pkg: ReadPackage, spec: Spec): Json {
+  const texts = new Map(pkg.files.map((file) => [file.path, file.text]));
+  const specPath = pkg.specPath ?? specFileInPackage(pkg.files, spec) ?? '';
+  return libraryReadiness(spec, specPath, (path) => texts.get(path)) as unknown as Json;
+}
+
 /** `validate_library`: the three levels over the folder, in the format of the other validation tools. */
 export async function validateLibraryTool(
   roots: Roots,
@@ -715,6 +723,7 @@ export async function validateLibraryTool(
       ? {}
       : { spec: { ...summarize(report.spec), ...libraryCounts(report.spec) } }),
     summary: report.summary,
+    ...(report.spec === undefined ? {} : { readiness: readinessOf(pkg, report.spec) }),
     errors: errors.slice(0, MAX_ISSUES),
     ...(errors.length > MAX_ISSUES ? { moreErrors: errors.length - MAX_ISSUES } : {}),
     warnings: warnings.slice(0, MAX_ISSUES),

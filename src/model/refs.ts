@@ -215,6 +215,45 @@ export function instanceLabel(p: Project, a: Annotation): string | null {
   return nonEmptyString(value) ? value : null;
 }
 
+/** Longest `labelField` text an instance name carries; a longer one is cut with `…`. */
+export const INSTANCE_LABEL_MAX = 40;
+
+/**
+ * The filled `labelField` of a component-typed annotation, trimmed and cut to `INSTANCE_LABEL_MAX`
+ * characters with `…`; `null` for another annotation or an empty field. `typeFrom` is the project whose
+ * specializations resolve the type (they do not change within a batch step).
+ */
+export function annotationInstanceLabel(
+  p: Project,
+  a: Annotation,
+  typeFrom: Project = p,
+): string | null {
+  const resolved = typeOfAnnotation(typeFrom, a);
+  if (a.values === null || resolved === null || resolved.type.component === undefined) {
+    return null;
+  }
+  const key = resolved.type.labelField;
+  const value = key ? meaningValues(p, a)?.[key] : null;
+  const text = typeof value === 'string' ? value.trim() : '';
+  if (text === '') return null;
+  return text.length > INSTANCE_LABEL_MAX
+    ? `${text.slice(0, INSTANCE_LABEL_MAX - 1)}…`
+    : text;
+}
+
+/**
+ * What an unnamed marking that draws a component shows after its type name: the label of the first own
+ * annotation whose type declares a component (the one `markingTypeName` names); `null` when it has none.
+ */
+export function markingInstanceLabel(p: Project, markingId: string): string | null {
+  for (const annotation of projectIndex(p).annotationsByMarking.get(markingId) ?? []) {
+    if (annotation.type === null || annotation.values === null) continue;
+    if (typeOfAnnotation(p, annotation)?.type.component === undefined) continue;
+    return annotationInstanceLabel(p, annotation);
+  }
+  return null;
+}
+
 /**
  * Label of the annotation in the references' text: `name`; otherwise the `labelField`;
  * otherwise the type name; on a free annotation with no name, `texts.untitled`.
