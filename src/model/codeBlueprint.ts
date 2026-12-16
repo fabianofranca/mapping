@@ -5,7 +5,13 @@ import {
   type ProjectPlatform,
 } from './codeLocations';
 import { annotationAccessibility, type AnnotationAccessibility } from './accessibility';
-import { blueprintParams, rowsArgument, type BlueprintParam } from './codeArgs';
+import {
+  NOT_PASSED,
+  blueprintParams,
+  rowsArgument,
+  type BlueprintParam,
+  type ParamValue,
+} from './codeArgs';
 import type { ComponentDrawings } from './componentDrawings';
 import { resolveCode, type CaseSheets } from './codeVariants';
 import { fail } from './errors';
@@ -235,16 +241,15 @@ function paramValue(
   field: SpecField,
   value: JsonValue | undefined,
   code: SpecCode,
-): JsonValue {
+): ParamValue {
   const mapped = mappingValue(p, field, value);
   if (field.type === 'table') return tableParam(field, mapped, code);
   if ((field.type !== 'enum' && field.type !== 'icon') || typeof mapped !== 'string') {
     return mapped;
   }
   const translations = code.values?.[field.key];
-  return translations && Object.hasOwn(translations, mapped)
-    ? (translations[mapped] ?? mapped)
-    : mapped;
+  if (!translations || !Object.hasOwn(translations, mapped)) return mapped;
+  return translations[mapped] ?? NOT_PASSED;
 }
 
 /** The platform's `code` already resolved by the annotation's values (`variants`); `null` without `code`. */

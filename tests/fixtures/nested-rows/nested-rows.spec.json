@@ -1,6 +1,6 @@
 {
   "format": "mapping-spec",
-  "formatVersion": 42,
+  "formatVersion": 43,
   "id": "nested-rows",
   "name": "Nested rows",
   "version": 1,

@@ -2,7 +2,7 @@ import type { z } from 'zod';
 import { addSpecIssue, specMsg, type SpecMsg } from './specIssueCode';
 import type { RawField, SpecMigrationStep } from './spec';
 import { NESTING_MAX_DEPTH } from './nestingDepth';
-import { isColorValue } from './specStyles';
+import { isColorValue, isIconValue } from './specStyles';
 
 // Checks of the `migrations` that a single file allows: versions, unique `from` and, in each step,
 // the new side exists and the old side no longer exists. A step's field key is `key` (top-level
@@ -44,6 +44,8 @@ export interface MigrationHelpers {
   readonly isRemoved: (field: RawField) => boolean;
   /** `SPEC_FIELD_RESOURCES_FORMAT_VERSION`: from it a `map-values` step may carry a field that is a `color`. */
   readonly resourcesVersion: number;
+  /** `SPEC_VALUE_MAPPING_FORMAT_VERSION`: from it a `map-values` step may carry a field that is an `icon`. */
+  readonly valueMappingVersion: number;
 }
 
 interface MigrationLike {
@@ -690,38 +692,60 @@ function checkFieldStep(step: FieldStep, env: StepEnv): void {
   }
 }
 
+/** `map-values` into an `icon` field: every target is an icon name (`SPEC_VALUE_MAPPING_FORMAT_VERSION`). */
+function checkMapValuesIcon(
+  step: Extract<SpecMigrationStep, { op: 'map-values' }>,
+  env: StepEnv,
+): void {
+  if (env.formatVersion < env.h.valueMappingVersion) {
+    env.add(
+      'field',
+      specMsg('spec.onlyFormat', { version: String(env.h.valueMappingVersion) }),
+    );
+    return;
+  }
+  for (const [from, to] of Object.entries(step.values)) {
+    if (!isIconValue(to))
+      env.add(['values', from], specMsg('spec.mapValuesNotIcon', { value: to }));
+  }
+}
+
 /**
  * `map-values`: the field is an enum and every target is one of its options; from `SPEC_FIELD_RESOURCES_FORMAT_VERSION`
- * it may also be a `color` (a field that became one) and every target is a `#RRGGBB`.
+ * it may also be a `color` (a field that became one) and every target is a `#RRGGBB`; from
+ * `SPEC_VALUE_MAPPING_FORMAT_VERSION` an `icon` (every target an icon name).
  */
 function checkMapValues(
   step: Extract<SpecMigrationStep, { op: 'map-values' }>,
   field: RawField,
   env: StepEnv,
 ): void {
+  if (field.type === 'icon') return checkMapValuesIcon(step, env);
   if (field.type === 'color' && env.formatVersion >= env.h.resourcesVersion) {
-    for (const [from, to] of Object.entries(step.values)) {
-      if (!isColorValue(to))
-        env.add(['values', from], specMsg('spec.notAColor', { value: to }));
-    }
-    return;
+    return checkMapValuesColor(step, env);
   }
   if (field.type !== 'enum') {
-    env.add(
-      'field',
-      specMsg(
-        step.field.includes('.')
-          ? 'spec.migrationColumnNotEnum'
-          : 'spec.codeFieldNotEnum',
-        { key: step.field },
-      ),
-    );
+    const key = step.field.includes('.')
+      ? 'spec.migrationColumnNotEnum'
+      : 'spec.codeFieldNotEnum';
+    env.add('field', specMsg(key, { key: step.field }));
     return;
   }
   for (const [from, to] of Object.entries(step.values)) {
     if (!(field.options ?? []).includes(to)) {
       env.add(['values', from], specMsg('spec.notInOptions', { value: to }));
     }
+  }
+}
+
+/** `map-values` into a `color` field: every target is a `#RRGGBB`. */
+function checkMapValuesColor(
+  step: Extract<SpecMigrationStep, { op: 'map-values' }>,
+  env: StepEnv,
+): void {
+  for (const [from, to] of Object.entries(step.values)) {
+    if (!isColorValue(to))
+      env.add(['values', from], specMsg('spec.notAColor', { value: to }));
   }
 }
 

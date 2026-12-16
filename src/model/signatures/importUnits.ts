@@ -86,7 +86,7 @@ export interface FieldPlan {
   /** The value template (`{value}.dp`), for the `code`'s `formats`. */
   readonly format?: string;
   /** The field's `code.values`: option → text in the code. */
-  readonly values?: Readonly<Record<string, string>>;
+  readonly values?: Readonly<Record<string, string | null>>;
   /** The field's `sources[].values`, when the target is a system: text in the source → option. */
   readonly sourceValues?: Readonly<Record<string, string>>;
 }

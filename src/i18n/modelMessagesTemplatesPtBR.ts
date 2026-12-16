@@ -1242,4 +1242,6 @@ export const templatePtBR: {
   'model.spec.rowsMapSame':
     'as colunas de chave e de valor de um map devem ser duas colunas diferentes',
   'model.spec.rowsMapOnlySymbol': 'só é permitido com symbol, não com map',
+  'model.spec.mapValuesNotIcon': '"{value}" não é um nome de ícone',
+  'model.spec.formatHexNotColor': '{placeholder} só vale em um campo de cor',
 };

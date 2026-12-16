@@ -1,6 +1,6 @@
 {
   "format": "mapping-spec",
-  "formatVersion": 42,
+  "formatVersion": 43,
   "id": "field-display",
   "name": "Test field display",
   "version": 1,
