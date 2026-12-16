@@ -7,18 +7,16 @@ import { operationSchema } from '../../mcp/operations';
 import { createServer } from '../../mcp/server';
 
 /**
- * Measured in stage #4002, phase B1 (decisions 13 and 14): with the lean `operations` item (the op name, any other
- * key allowed; `get_operations` gives the shape on demand) the input schemas of `tools/list` sum 76,818 bytes
- * (the sum of `JSON.stringify(inputSchema).length` of every tool, the `schemaBytes` of `npm run perf:mcp`) and the
- * whole response (`JSON.stringify({ tools }).length`, the `tools/list` row of `npm run perf:mcp`) is 181,804
- * (682,940 on `main` before: eight tools carried the whole `Operation`). The ceilings are the measures + 25,000
- * bytes, the room this delivery's new tools and arguments need; INT sets them to the measure + 1.5%.
+ * Measured in stage #4002, phase INT (decision 14), with the whole delivery in (60 tools): the input schemas of
+ * `tools/list` sum 88,603 bytes (the sum of `JSON.stringify(inputSchema).length` of every tool, the `schemaBytes` of
+ * `npm run perf:mcp`) and the whole response (`JSON.stringify({ tools }).length`, the `tools/list` row of
+ * `npm run perf:mcp`) is 199,982 (682,940 on `main` before the delivery; 181,804 after B1 alone). The ceilings are
+ * the measures + 1.5%.
  */
-const MEASURED_TOTAL = 76_818;
-const MEASURED_LIST = 181_804;
-const ROOM = 25_000;
-const TOTAL_CEILING = MEASURED_TOTAL + ROOM;
-const LIST_CEILING = MEASURED_LIST + ROOM;
+const MEASURED_TOTAL = 88_603;
+const MEASURED_LIST = 199_982;
+const TOTAL_CEILING = Math.ceil(MEASURED_TOTAL * 1.015);
+const LIST_CEILING = Math.ceil(MEASURED_LIST * 1.015);
 /** No single tool's input schema goes past this. */
 const TOOL_CEILING = 20_000;
 
