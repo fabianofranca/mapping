@@ -110,7 +110,7 @@ export interface CatalogCode {
   readonly symbol: string;
   readonly path?: string;
   readonly params?: Readonly<Record<string, string>>;
-  readonly values?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  readonly values?: Readonly<Record<string, Readonly<Record<string, string | null>>>>;
   readonly notes?: string;
   /** Present with `variants` in the specialization: the rest is the base. */
   readonly variants?: CatalogCodeVariants;

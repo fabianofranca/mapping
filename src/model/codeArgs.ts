@@ -1,5 +1,11 @@
 import { applyFormat, interpretsParamTargets, paramTarget } from './codeParams';
-import type { SpecCode, SpecColumn, SpecField, SpecRowCode } from './spec';
+import {
+  SPEC_VALUE_MAPPING_FORMAT_VERSION,
+  type SpecCode,
+  type SpecColumn,
+  type SpecField,
+  type SpecRowCode,
+} from './spec';
 import type { JsonValue } from './types';
 
 // The arguments of a code call (`codeBlueprint`): the `params` of the `code` applied to the
@@ -41,6 +47,15 @@ function fillsCall(value: JsonValue): boolean {
   return typeof value !== 'object' || Object.keys(value).length > 0;
 }
 
+/**
+ * What `blueprintParams` reads for a field that its translation says to leave out (`null` in `code.<platform>.values`,
+ * `SPEC_VALUE_MAPPING_FORMAT_VERSION`): no argument, not even an empty one.
+ */
+export const NOT_PASSED = Symbol('not-passed');
+
+/** The value of a parameter, or `NOT_PASSED`. */
+export type ParamValue = JsonValue | typeof NOT_PASSED;
+
 /** Builds the arguments: the simple ones, the positional ones and the factories (one argument per `calls` used). */
 class ArgBuilder {
   readonly out: BlueprintParam[] = [];
@@ -49,18 +64,20 @@ class ArgBuilder {
   constructor(
     private readonly code: SpecCode,
     private readonly interprets: boolean,
+    /** `{hex}` is read (`SPEC_VALUE_MAPPING_FORMAT_VERSION`). */
+    private readonly hex: boolean,
   ) {}
 
   /** The field's value passed through the `formats` mold (an empty value and an object stay as they are). */
-  private formatted(key: string, value: JsonValue): JsonValue {
-    const format = this.interprets ? this.code.formats?.[key] : undefined;
+  private formatted(field: SpecField, value: JsonValue): JsonValue {
+    const format = this.interprets ? this.code.formats?.[field.key] : undefined;
     if (format === undefined || value === null || typeof value === 'object') return value;
-    return applyFormat(format, value);
+    return applyFormat(format, value, this.hex && field.type === 'color');
   }
 
   add(field: SpecField, raw: string, value: JsonValue): void {
     const key = field.key;
-    const shown = this.formatted(key, value);
+    const shown = this.formatted(field, value);
     const target = this.interprets ? paramTarget(raw) : null;
     if (target?.kind === 'position') {
       this.out.push({ key, name: raw, position: target.position, value: shown });
@@ -96,19 +113,75 @@ class ArgBuilder {
   }
 }
 
-/** The arguments, in the type's field order; empty without `code.params`. */
+/** One field that names a parameter, with its value. */
+interface Candidate {
+  readonly field: SpecField;
+  readonly raw: string;
+  readonly value: ParamValue;
+}
+
+/** What names a parameter in `params`: its name, `call.name` or `#n`; the value as written before `formatVersion` 16. */
+function parameterOf(raw: string, interprets: boolean): string {
+  if (!interprets) return raw;
+  const target = paramTarget(raw);
+  if (target.kind === 'position') return `#${target.position}`;
+  return target.kind === 'path' ? `${target.call}.${target.name}` : target.name;
+}
+
+/** Does the value fill the argument: not left out, not `null`, not empty text, not an empty list or map. */
+function isPassed(value: ParamValue): boolean {
+  return value !== NOT_PASSED && value !== '' && fillsCall(value);
+}
+
+/**
+ * One argument per parameter (`SPEC_VALUE_MAPPING_FORMAT_VERSION`): of the fields that name the same parameter, the first
+ * one in field order whose value is passed (else the first one that has an empty argument to give); the others, and any
+ * one left out by a `null` translation, give none.
+ */
+function oneArgumentPerParameter(
+  candidates: readonly Candidate[],
+  interprets: boolean,
+): Candidate[] {
+  const winners = new Map<string, Candidate>();
+  for (const candidate of candidates) {
+    if (candidate.value === NOT_PASSED) continue;
+    const name = parameterOf(candidate.raw, interprets);
+    const held = winners.get(name);
+    if (held === undefined || (!isPassed(held.value) && isPassed(candidate.value))) {
+      winners.set(name, candidate);
+    }
+  }
+  const kept = new Set(winners.values());
+  return candidates.filter((candidate) => kept.has(candidate));
+}
+
+/**
+ * The arguments, in the type's field order; empty without `code.<platform>.params`. From
+ * `SPEC_VALUE_MAPPING_FORMAT_VERSION` a field translated to `null` (`NOT_PASSED`) gives no argument, two fields that name
+ * one parameter give one argument and `{hex}` is read in `formats`; before it a value read as `NOT_PASSED` is an empty
+ * one and the output is what it was.
+ */
 export function blueprintParams(
   fields: readonly SpecField[],
   code: SpecCode | null,
   formatVersion: number,
-  valueOf: (field: SpecField) => JsonValue,
+  valueOf: (field: SpecField) => ParamValue,
 ): BlueprintParam[] {
   const params = code?.params;
   if (code === null || params === undefined) return [];
-  const builder = new ArgBuilder(code, interpretsParamTargets(formatVersion));
+  const interprets = interpretsParamTargets(formatVersion);
+  const current = formatVersion >= SPEC_VALUE_MAPPING_FORMAT_VERSION;
+  let candidates: Candidate[] = [];
   for (const field of fields) {
     const raw = Object.hasOwn(params, field.key) ? params[field.key] : undefined;
-    if (raw !== undefined) builder.add(field, raw, valueOf(field));
+    if (raw === undefined) continue;
+    const value = valueOf(field);
+    candidates.push({ field, raw, value: value === NOT_PASSED && !current ? null : value });
+  }
+  if (current) candidates = oneArgumentPerParameter(candidates, interprets);
+  const builder = new ArgBuilder(code, interprets, current);
+  for (const { field, raw, value } of candidates) {
+    if (value !== NOT_PASSED) builder.add(field, raw, value);
   }
   return builder.out;
 }

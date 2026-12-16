@@ -216,6 +216,10 @@ const PLAIN_SOURCES_VERSION = 22;
 // `color` field or column, `$any` and `$style` in a `visibleWhen` (on a field and on a field group) and a `map-values`
 // step into a field that became `color`; all of them outside the version contract except the `map-values` rule, which
 // widens what covers a `field-type` break (see `specFieldTuning.ts`, `specFieldDisplay.ts` and `specVersions.ts`).
+// version 43 is 42 plus the generic format resources of the delivery #5319, A1 (the number is provisional until the
+// closing; every gate reads `SPEC_VALUE_MAPPING_FORMAT_VERSION`): a `map-values` step into a field that became `icon`,
+// a `null` translation in `code.<platform>.values`, one argument per `params` parameter and `{hex}` in a `formats`
+// template of a `color` field (see `specMigrationChecks.ts`, `specVersions.ts`, `codeArgs.ts` and `specSignature.ts`).
 // The zod here is the source of truth; `docs/spec.schema.json` mirrors it for those who do not
 // use TypeScript. No browser APIs: reusable by the MCP server.
 //
@@ -228,11 +232,11 @@ export const SPEC_FORMAT = 'mapping-spec';
 /** Value used before the product rename: import still accepts it. */
 export const LEGACY_SPEC_FORMAT = 'mapeador-spec';
 /** Current format version (the one that the documentation and new examples use). */
-export const SPEC_FORMAT_VERSION = 42;
+export const SPEC_FORMAT_VERSION = 43;
 /** Versions accepted on import. */
 export const SPEC_FORMAT_VERSIONS = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-  25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42,
+  25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43,
 ] as const;
 /**
  * First `formatVersion` of the field resources of stage #5100 (provisional until the closing renumbers it): `placeholder`,
@@ -246,6 +250,13 @@ export const SPEC_FIELD_RESOURCES_FORMAT_VERSION = 41;
  * constant, never a bare number.
  */
 export const SPEC_ROWS_ICONS_FORMAT_VERSION = 42;
+/**
+ * First `formatVersion` of the generic format resources of the delivery #5319, A1 (provisional until the closing
+ * renumbers it): a `map-values` step into an `icon` field, a `null` translation in `code.<platform>.values`, one
+ * argument per parameter and `{hex}` in a `formats` template of a `color` field. Every gate reads this constant,
+ * never a bare number.
+ */
+export const SPEC_VALUE_MAPPING_FORMAT_VERSION = 43;
 export type SpecFormatVersion = (typeof SPEC_FORMAT_VERSIONS)[number];
 
 export type SimpleFieldType =
@@ -294,7 +305,7 @@ export interface SpecCodeCase {
   symbol?: string;
   path?: string;
   params?: Record<string, string>;
-  values?: Record<string, Record<string, string>>;
+  values?: Record<string, Record<string, string | null>>;
   /** Row code per `table` field (`SPEC_ROWS_ICONS_FORMAT_VERSION`): added to the base's, key by key. */
   rows?: Record<string, SpecRowCode>;
   notes?: string;
@@ -352,8 +363,11 @@ export interface SpecCode {
    * factory) or positional (`#0`: the first unnamed argument); see `codeParams.ts`.
    */
   params?: Record<string, string>;
-  /** Key of an `enum` field → (value in the mapping → value in the code). */
-  values?: Record<string, Record<string, string>>;
+  /**
+   * Key of an `enum` or `icon` field → (value in the mapping → value in the code). A value translated to `null`
+   * (`SPEC_VALUE_MAPPING_FORMAT_VERSION`) is not passed: no argument.
+   */
+  values?: Record<string, Record<string, string | null>>;
   /** Key of a `table` field → what creates its rows (`SPEC_ROWS_ICONS_FORMAT_VERSION`; see `SpecRowCode`). */
   rows?: Record<string, SpecRowCode>;
   notes?: string;
@@ -1835,6 +1849,9 @@ const rowCodeShape = z
 
 const rowsShape = z.record(z.string(), rowCodeShape);
 
+/** `code.<platform>.values`: field key → value → code text, or `null` (`SPEC_VALUE_MAPPING_FORMAT_VERSION`, `checkNoNullTranslations`). */
+const codeValuesShape = z.record(z.string(), z.record(z.string(), nonEmpty.nullable()));
+
 const codeCaseShape = z
   .object({
     symbol: z
@@ -1843,7 +1860,7 @@ const codeCaseShape = z
       .optional(),
     path: codePathShape.optional(),
     params: z.record(z.string(), nonEmpty).optional(),
-    values: z.record(z.string(), z.record(z.string(), nonEmpty)).optional(),
+    values: codeValuesShape.optional(),
     rows: rowsShape.optional(),
     notes: z.string().optional(),
     ...signatureKeys,
@@ -1872,7 +1889,7 @@ const codeEntryShape = z
       .min(1, 'cannot be empty'),
     path: codePathShape.optional(),
     params: z.record(z.string(), nonEmpty).optional(),
-    values: z.record(z.string(), z.record(z.string(), nonEmpty)).optional(),
+    values: codeValuesShape.optional(),
     rows: rowsShape.optional(),
     notes: z.string().optional(),
     ...signatureKeys,
@@ -1885,7 +1902,7 @@ type RawFieldMap = ReadonlyMap<string, RawField>;
 /** The keys of an `enum` column's (or field's) `values` cite its options; of an `icon`'s, icon names. */
 function checkTranslationKeys(
   field: { key: string; type: string; options?: string[] },
-  translation: Record<string, string>,
+  translation: Record<string, string | null>,
   base: (string | number)[],
   add: (path: (string | number)[], message: string | SpecMsg) => void,
 ): void {
@@ -1904,7 +1921,7 @@ function checkTranslationKeys(
 /** One field's `values` of a `code` section: an `enum` cites its options, an `icon` (`SPEC_ROWS_ICONS_FORMAT_VERSION`) icon names. */
 function checkCodeTranslation(
   field: RawField,
-  translation: Record<string, string>,
+  translation: Record<string, string | null>,
   base: (string | number)[],
   add: (path: (string | number)[], message: string | SpecMsg) => void,
 ): void {
@@ -2911,6 +2928,45 @@ function checkNoRows(
               onlyFormat(SPEC_ROWS_ICONS_FORMAT_VERSION),
             );
           }
+        }
+      }
+    });
+  });
+}
+
+/**
+ * Before `SPEC_VALUE_MAPPING_FORMAT_VERSION`, a `null` translation in `code.<platform>.values` (the base or a `variants`
+ * case) is `only allowed with formatVersion N`, at the translation.
+ */
+function checkNoNullTranslations(
+  layers: readonly {
+    annotationTypes: readonly { code?: Record<string, z.infer<typeof codeEntryShape>> }[];
+  }[],
+  ctx: z.RefinementCtx,
+): void {
+  const check = (
+    entry: Pick<z.infer<typeof codeCaseShape>, 'values'>,
+    at: (string | number)[],
+  ) => {
+    for (const [key, translation] of Object.entries(entry.values ?? {})) {
+      for (const [value, text] of Object.entries(translation)) {
+        if (text === null) {
+          addSpecIssue(
+            ctx,
+            [...at, 'values', key, value],
+            onlyFormat(SPEC_VALUE_MAPPING_FORMAT_VERSION),
+          );
+        }
+      }
+    }
+  };
+  layers.forEach((layer, li) => {
+    layer.annotationTypes.forEach((type, ti) => {
+      for (const [platform, entry] of Object.entries(type.code ?? {})) {
+        const at = ['layers', li, 'annotationTypes', ti, 'code', platform];
+        check(entry, at);
+        for (const [value, kase] of Object.entries(entry.variants?.cases ?? {})) {
+          check(kase, [...at, 'variants', 'cases', value]);
         }
       }
     });
@@ -4435,6 +4491,10 @@ export const specSchema = z
       checkNoIconValues(spec.layers, ctx);
       checkNoRows(spec.layers, ctx);
     }
+    // v43: a `null` translation in `code.<platform>.values`. Before it, an error at the exact path.
+    if (spec.formatVersion < SPEC_VALUE_MAPPING_FORMAT_VERSION) {
+      checkNoNullTranslations(spec.layers, ctx);
+    }
     // v11: clauses, `groups`, roles and external document. Before it, an error at the exact path.
     if (spec.formatVersion < 11) checkNoV11Keys(spec, ctx);
     // v6: `containers`. Before it, an error at the exact path.
@@ -4482,6 +4542,7 @@ export const specSchema = z
         valueProblem,
         isRemoved: (field) => field.type === REMOVED_FIELD_TYPE,
         resourcesVersion: SPEC_FIELD_RESOURCES_FORMAT_VERSION,
+        valueMappingVersion: SPEC_VALUE_MAPPING_FORMAT_VERSION,
       });
     }
     const layerIds = new Set<string>();
@@ -4561,7 +4622,7 @@ export const specSchema = z
     checkStyles(spec, ctx, checkStyleValue);
     checkArrows(spec, ctx, colorIssueOf);
     checkIcons(spec, ctx);
-    checkSignatureKeys(spec, ctx);
+    checkSignatureKeys(spec, ctx, SPEC_VALUE_MAPPING_FORMAT_VERSION);
   });
 
 /**

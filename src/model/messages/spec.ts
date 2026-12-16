@@ -195,6 +195,8 @@ export const specMessages = {
   'spec.migrationFieldTopLevel':
     '"{key}" is not a top-level field: custom-columns and section-rows only apply to a top-level table',
   'spec.notAColor': '"{value}" is not a #RRGGBB color',
+  'spec.mapValuesNotIcon': '"{value}" is not an icon name',
+  'spec.formatHexNotColor': '{placeholder} only works on a color field',
   'spec.visibleWhenUnknownField': 'the field "{key}" does not exist in the type',
   'spec.visibleWhenSelf': "a field's visibleWhen cannot cite the field itself",
   'spec.visibleWhenOwnGroup':

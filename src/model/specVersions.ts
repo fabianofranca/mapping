@@ -628,11 +628,15 @@ export function migrationChain(next: Spec, from: number): SpecMigration[] | unde
 }
 
 /**
- * The `field-type` break is an `enum` that became a `color` (the only type change a `map-values` step covers, from
- * `SPEC_FIELD_RESOURCES_FORMAT_VERSION`: the step itself is refused below it, and its targets are checked to be colors).
+ * The `field-type` break is an `enum` that became a `color`, or a `string` or an `enum` that became an `icon` (the
+ * type changes a `map-values` step covers: from `SPEC_FIELD_RESOURCES_FORMAT_VERSION` and
+ * `SPEC_VALUE_MAPPING_FORMAT_VERSION`; the step itself is refused below them, and its targets are checked to be
+ * colors or icon names).
  */
-function enumBecameColor(change: SpecChange): boolean {
-  return change.messageParams?.from === 'enum' && change.messageParams.to === 'color';
+function mapValuesCoversType(change: SpecChange): boolean {
+  const { from, to } = change.messageParams ?? {};
+  if (to === 'color') return from === 'enum';
+  return to === 'icon' && (from === 'enum' || from === 'string');
 }
 
 /** `true` if `step` covers the break `change` (the table in `migrationFor`). */
@@ -666,7 +670,7 @@ function covers(step: SpecMigrationStep, change: SpecChange): boolean {
         (step.op === 'map-values' &&
           step.type === typeId &&
           step.field === fieldKey &&
-          enumBecameColor(change))
+          mapValuesCoversType(change))
       );
     default:
       return coversRole(step, change);

@@ -171,7 +171,7 @@ function sourceValueIssues(
 }
 
 interface CodeValuesLike {
-  readonly values?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  readonly values?: Readonly<Record<string, Readonly<Record<string, string | null>>>>;
 }
 
 /** The keys of the `values` of an `icon` field in a `code` section (a platform's base or a case) outside the set. */
