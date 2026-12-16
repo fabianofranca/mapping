@@ -107,6 +107,11 @@ The field chooses the resting look of a state; it does not go into the `code` or
 - **Content colors:** the `Active*Hover/Focus/Pressed*` repeat `on-secondary-container`: icon, label and badge do not change.
 - **State item:** it applies to the selected item (decision 6 of the stage); with no item selected nothing changes. Compose draws the state on the item that the mouse, the focus or the touch reaches; choosing "the first" would require the item index in the `repeat` (#897), and an item index field is left out. The state examples carry the `preview`'s `items`: in the Catalog the example draws the destinations, with the state layer on the selected item.
 
+**Slots (named, B1 of #5319)**
+
+- `content` is the `drawerContent` parameter that fills the sheet (`NavigationDrawer.kt`, cited above; the compose commit is `5113b82a4ed6416d6344efa50e41db8cb65928ff`): the children follow the items inside the sheet (`ModalDrawerSheet`, `DismissibleDrawerSheet` or `PermanentDrawerSheet`), as wide as the sheet and as high as they are (hug). It is not the screen's content, which is the `content` of the Compose drawer itself.
+- Without children the slot takes no room and the drawing is the one of before. `get_code_hints` writes the children inside the `drawerContent`, after the `NavigationDrawerItem` calls.
+
 **What still differs from Compose**
 
 - `NavigationDrawerItem` does not apply a text style: the typography comes from the `Text` that the screen passes. The drawing uses the tokens file's (`LabelTextFont`, `LargeBadgeLabelFont`, `HeadlineFont`); the official header example uses `titleLarge`. The 56 header and the 12 space at the top are a convention of the drawing (from the example), not of the composable.

@@ -100,6 +100,11 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 - The `basic` style draws the same dialog: `BasicAlertDialog` only opens the window and the Compose example builds the content with the same shape, the same 24 of padding and the same spaces.
 - Single-line label centered by the capital letter (`cap-middle`): the `label` node of both buttons uses `font.verticalAlign: "cap-middle"` and its box is that of the lines (`hug`), centered in the button height like the `TextButton`'s `Row` (`verticalAlignment = CenterVertically`, `Button.kt` line 150). Compose's `Text` centers by the font's line box (ascent and descent); the drawing centers the capital height in the box, and with Roboto the two coincide to within 1 px.
 
+**Slots (named, B1 of #5319)**
+
+- `content` is the `text` parameter of `AlertDialog` (`AlertDialog.kt`, cited above; the compose commit is `5113b82a4ed6416d6344efa50e41db8cb65928ff`), the area between the title and the buttons, as wide as the dialog and as high as its children (hug).
+- Without a child it draws the `text` field, as before (its 24 of space below belongs to that default content). With children, `text` goes out of the arguments, `get_code_hints` writes the children inside the `text` lambda, and the child (a column with two buttons, a text field) brings its own spacing to the buttons.
+
 **What still differs from Compose**
 
 - The wrapping of the button lines starts from the natural size of each button (the label on a single line), the `wrap` rule: a label that alone exceeds the row width stays alone on its line and wraps inside its own button, and text that changes height when wrapping does not change the lines. There is no `alignContent`: the lines stay together, separated by the 12.

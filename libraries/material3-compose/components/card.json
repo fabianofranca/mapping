@@ -32,7 +32,9 @@
       "default": "hug"
     }
   },
-  "weight": { "$field": "weight" },
+  "weight": {
+    "$field": "weight"
+  },
   "preview": {
     "title": "Praia do Rosa",
     "subtitle": "Santa Catarina",
@@ -367,57 +369,80 @@
                 "height": "hug",
                 "layout": {
                   "type": "column",
-                  "gap": 4,
+                  "gap": 0,
                   "padding": 16
                 },
                 "children": [
                   {
-                    "type": "text",
-                    "name": "title",
-                    "text": {
-                      "$field": "title",
-                      "default": "Title"
+                    "type": "frame",
+                    "name": "texts",
+                    "width": "fill",
+                    "height": "hug",
+                    "layout": {
+                      "type": "column",
+                      "gap": 4
                     },
-                    "font": {
-                      "$token": "title-medium"
-                    },
-                    "color": {
-                      "$token": "on-surface"
-                    },
-                    "width": "fill"
+                    "children": [
+                      {
+                        "type": "text",
+                        "name": "title",
+                        "text": {
+                          "$field": "title",
+                          "default": "Title"
+                        },
+                        "font": {
+                          "$token": "title-medium"
+                        },
+                        "color": {
+                          "$token": "on-surface"
+                        },
+                        "width": "fill"
+                      },
+                      {
+                        "type": "text",
+                        "name": "subtitle",
+                        "text": {
+                          "$field": "subtitle"
+                        },
+                        "font": {
+                          "$token": "body-medium"
+                        },
+                        "color": {
+                          "$token": "on-surface-variant"
+                        },
+                        "width": "fill",
+                        "visible": {
+                          "$has": "subtitle"
+                        }
+                      },
+                      {
+                        "type": "text",
+                        "name": "supporting",
+                        "text": {
+                          "$field": "supportingText"
+                        },
+                        "font": {
+                          "$token": "body-medium"
+                        },
+                        "color": {
+                          "$token": "on-surface-variant"
+                        },
+                        "width": "fill",
+                        "visible": {
+                          "$has": "supportingText"
+                        }
+                      }
+                    ]
                   },
                   {
-                    "type": "text",
-                    "name": "subtitle",
-                    "text": {
-                      "$field": "subtitle"
-                    },
-                    "font": {
-                      "$token": "body-medium"
-                    },
-                    "color": {
-                      "$token": "on-surface-variant"
-                    },
+                    "type": "slot",
+                    "id": "content",
+                    "name": "content",
                     "width": "fill",
-                    "visible": {
-                      "$has": "subtitle"
-                    }
-                  },
-                  {
-                    "type": "text",
-                    "name": "supporting",
-                    "text": {
-                      "$field": "supportingText"
-                    },
-                    "font": {
-                      "$token": "body-medium"
-                    },
-                    "color": {
-                      "$token": "on-surface-variant"
-                    },
-                    "width": "fill",
-                    "visible": {
-                      "$has": "supportingText"
+                    "height": "hug",
+                    "layout": {
+                      "type": "column",
+                      "padding": [4, 0, 0, 0]
                     }
                   }
                 ]

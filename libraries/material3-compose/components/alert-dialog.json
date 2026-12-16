@@ -271,29 +271,51 @@
       },
       {
         "type": "frame",
-        "name": "text",
+        "name": "text area",
         "width": "fill",
         "height": "hug",
-        "visible": {
-          "$has": "text"
-        },
         "layout": {
-          "type": "column",
-          "padding": [0, 0, 24, 0]
+          "type": "column"
         },
         "children": [
           {
-            "type": "text",
-            "name": "text",
-            "text": {
-              "$field": "text"
-            },
+            "type": "slot",
+            "id": "content",
+            "name": "content",
             "width": "fill",
-            "font": {
-              "$token": "body-medium"
+            "height": "hug",
+            "layout": {
+              "type": "column",
+              "padding": [0, 0, 24, 0]
             },
-            "color": {
-              "$token": "on-surface-variant"
+            "fallback": {
+              "type": "frame",
+              "name": "text",
+              "width": "fill",
+              "height": "hug",
+              "visible": {
+                "$has": "text"
+              },
+              "layout": {
+                "type": "column",
+                "padding": [0, 0, 24, 0]
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "text",
+                  "text": {
+                    "$field": "text"
+                  },
+                  "width": "fill",
+                  "font": {
+                    "$token": "body-medium"
+                  },
+                  "color": {
+                    "$token": "on-surface-variant"
+                  }
+                }
+              ]
             }
           }
         ]
