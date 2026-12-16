@@ -430,7 +430,7 @@ test('R91.5 — a region over a file with no component is the crop of the file',
 
 test('R91.6 — a component on the canvas exports in canvas units', async () => {
   await page.keyboard.press('Escape');
-  await selectTreeRow('Note');
+  await selectTreeRow('Note · Sign up');
   await fitSelection();
   await page.keyboard.press('Control+-');
   await page.keyboard.press('Control+-');
