@@ -2,4 +2,4 @@
 
 ## Adicionado
 
-- _(each phase adds its item)_
+- `usage` on 27 types of `material3-compose` (11 layout, 3 content and `top-app-bar` to `icon-button`): `when`, `whenNot`, `aliases` and `related`, plus `emphasis` on `button` (by `style`), `fab` and `extended-fab`, so `search_components` tells when to pick each one (phase C1, #3634).
