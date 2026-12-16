@@ -176,8 +176,8 @@ describe('Diagnostics: Components', () => {
 
     await userEvent.click(
       view.getByRole('button', {
-        // Unnamed instance: the label is the name of the type it draws.
-        name: t('diagnostics.selectMarking', { name: 'Button' }),
+        // Unnamed instance: the type it draws, then its filled label field (`Button · <label>`).
+        name: /Button · /,
       }),
     );
     expect(harness.ui.selection.value).toEqual({ kind: 'marking', id });

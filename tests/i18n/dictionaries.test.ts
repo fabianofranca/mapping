@@ -104,6 +104,8 @@ describe('dictionaries', () => {
       'page.count.itemsOne',
       'page.move.refusedArrow',
       'language.en-US',
+      // An instance's name, "{type} · {label}": only parameters and a separator.
+      'marking.instanceLabel',
       // "Tag" is the same word in both languages.
       'inconsistent.entity.tag',
       'review.entity.tag',
