@@ -37,10 +37,13 @@ const secondary = (mode: Mode): string => {
   return typeof v === 'object' ? v[mode].toLowerCase() : '';
 };
 
-const components = types.map((t) => ({
-  id: t.id,
-  json: JSON.parse(text(`components/${t.id}.json`)) as Json,
-}));
+// the arrow-only Transition type has no component file
+const components = types
+  .filter((t) => t.component !== undefined)
+  .map((t) => ({
+    id: t.id,
+    json: JSON.parse(text(`components/${t.id}.json`)) as Json,
+  }));
 
 /** Walks the whole component tree and calls `visit` on each object, with its path. */
 function walk(

@@ -80,7 +80,7 @@ describe('R25.121 and R25.122: the library with variables and its errors (VL1)',
     expect(reply.data['valid']).toBe(true);
     expect(reply.data['errors']).toEqual([]);
     expect(reply.data['warnings']).toEqual([]);
-    expect(reply.data['summary']).toMatchObject({ level: 3, types: 50, components: 50 });
+    expect(reply.data['summary']).toMatchObject({ level: 3, types: 51, components: 50 });
     const spec = readJson(join(dir, 'material3-compose.spec.json'));
     expect(spec['tokens'].modes).toEqual(['light', 'dark']);
     // get_component brings the file as it is

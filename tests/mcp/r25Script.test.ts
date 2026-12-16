@@ -37,7 +37,7 @@ describe('R25.1 to R25.2: the material3-compose test library (fiel.mjs)', () => 
     expect(data['valid']).toBe(true);
     expect(errors).toEqual([]);
     expect(data['warnings']).toEqual([]);
-    expect(data['summary']).toMatchObject({ types: 50, components: 50 });
+    expect(data['summary']).toMatchObject({ types: 51, components: 50 });
     const components = readdirSync(join(dir, 'components')).filter((f) =>
       f.endsWith('.json'),
     );
@@ -94,7 +94,7 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     expect(data['valid']).toBe(true);
     expect(errors).toEqual([]);
     expect(data['warnings']).toEqual([]);
-    expect(data['summary']).toMatchObject({ types: 50, components: 50 });
+    expect(data['summary']).toMatchObject({ types: 51, components: 50 });
     const spec = readJson(join(dir, 'material3-compose.spec.json'));
     expect(spec['formatVersion']).toBe(43);
     expect(spec['tokens'].modes).toEqual(['light', 'dark']);
@@ -149,7 +149,8 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     // 362 errors before D1 and C1, plus the 3 of D1, one `usage` error for each of the library's 50 types (C1 and C2)
     // the 71 of A3's `icon` fields and the 44 of A4's free colors (the `color` fields, the `null` values and the `{hex}` formats).
     expect(old.errors.length + (old.data['moreErrors'] as number)).toBe(
-      362 + 3 + 50 + 6 + 71 + 44 + 4,
+      // B4 (#5347): one more `usage` error (the Transition type) and one for its `arrows` look.
+      362 + 3 + 50 + 6 + 71 + 44 + 4 + 1 + 1,
     );
     expect(snapshot(dir)).toEqual(before);
   });
@@ -305,7 +306,8 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
     // 363 errors before D1 and C1, plus the 3 of D1, one `usage` error for each of the library's 50 types (C1 and C2)
     // the 71 of A3's `icon` fields and the 44 of A4's free colors.
     expect(old.errors.length + (old.data['moreErrors'] as number)).toBe(
-      363 + 3 + 50 + 8 + 71 + 44 + 4,
+      // B4 (#5347): one more `usage` error (the Transition type) and one for its `arrows` look.
+      363 + 3 + 50 + 8 + 71 + 44 + 4 + 1 + 1,
     );
     expect(snapshot(tela)).toEqual(beforeTela);
   });

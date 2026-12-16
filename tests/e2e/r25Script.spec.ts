@@ -988,7 +988,7 @@ test.describe('fiel-tk: tokens and drawing mode', () => {
       async (line) => {
         await expect(line).toHaveText(/0 error\(s\) and 0 warning\(s\)/);
         const pkg = page.getByRole('dialog', { name: /^Package/ });
-        await expect(pkg).toContainText(/50 type\(s\)/);
+        await expect(pkg).toContainText(/51 type\(s\)/);
       },
     );
     await addFromPalette(page, 'Screens', 'Card', 30, 30, M3);
