@@ -1,4 +1,4 @@
-# Agent build loop through the MCP — épico `epic/agent-build-loop`
+# Agent build loop through the MCP — [Não lançado] (épico `epic/agent-build-loop`)
 
 ## Pendências
 
