@@ -9,6 +9,8 @@
 
 - **MCP, the `design` key of a batch says where a finding comes from (D2, #5331).** An item about a marking the batch created carries its `op` (and its `node`, in a `create_tree`) beside the reference, equal findings (same check, rule and message) of a container are one item with every marking in `markings` and a `count` (`more` now counts items, `must`, `should` and `checks` still count every finding), and a batch with invalid operations still answers `design`, over the containers the operations that succeeded changed, with `partial: true` and a hint.
 
+- **Design audit, the library's own findings apart (D3, #5332).** A finding an instance shares with its type's default drawing is reported once per type in a `library` group (`audit_container`'s `library.entries`, the batch's `design.library`, the review's Design group and the container's Design section, collapsed as "From the library"), with its severity, and no longer once per screen; the text sizes only the default drawing brings are not counted by `typography.max-sizes`; and `color.non-text-contrast` no longer judges the border or fill of a control with a text label (WCAG 1.4.11).
+
 ## Adicionado
 
 - **MCP, `plan_changes` over an open proposal (E3, #5337).** `plan_changes` takes `proposal` and plans the batch over the proposal's whole proposed state, citing its items by their final references, so each part of a prototype larger than 1,000 nodes is planned before `revise_proposal` adds it to the same proposal (the limit is per call). A proposal that is not open is `not-open`, and the guide and `TREE-FORMAT.md` document building in parts.

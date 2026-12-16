@@ -2,6 +2,7 @@ import { t } from '../i18n';
 import { inPlanOrder, type ProjectContainer } from '../model';
 import { selectItems } from '../store/ui';
 import { DesignFindingRow } from './DesignFindingRow';
+import { DesignLibraryEntries } from './DesignLibraryEntries';
 import { Section } from './DetailsSection';
 import { findingMessage } from './designFindingText';
 import { useEditor } from './EditorContext';
@@ -22,7 +23,7 @@ function DesignBody({ containerId }: { containerId: string }) {
   const lone = audit.skipped.find((s) => s.reason === 'no-instances');
   return (
     <div class="review-design">
-      {findings.length === 0 && (
+      {findings.length === 0 && (audit.library.entries ?? []).length === 0 && (
         <p class="muted review-design-hint">{t('container.design.none')}</p>
       )}
       <ul class="review-design-list">
@@ -47,6 +48,7 @@ function DesignBody({ containerId }: { containerId: string }) {
           />
         ))}
       </ul>
+      <DesignLibraryEntries entries={audit.library.entries} />
       <ul class="review-design-list">
         {(lone ? [lone] : audit.skipped).map((skip, i) => (
           <li key={i} class="muted review-design-hint">

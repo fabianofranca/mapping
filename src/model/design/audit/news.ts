@@ -5,7 +5,12 @@ import { projectIndex } from '../../projectIndex';
 import type { Project } from '../../types';
 import { ACCESSIBILITY_CHECKS } from './accessibility';
 import { DESIGN_CHECKS } from './checks';
-import { findingKey, type DesignAudit, type DesignFinding } from './types';
+import {
+  findingKey,
+  type DesignAudit,
+  type DesignFinding,
+  type LibraryEntry,
+} from './types';
 
 // The new findings of a change (stage #3587, DA6, decision 20; moved to the model in stage #3637, phase A2): which
 // containers a change touched and which findings each has now that it did not have before. Pure, no browser API. The
@@ -122,13 +127,46 @@ export function inPlanOrder<T extends { readonly finding: DesignFinding }>(
 
 export interface ContainerNews {
   readonly fresh: readonly DesignFinding[];
+  /** The library's own findings (once per type) the container did not have before. */
+  readonly library: readonly LibraryEntry[];
   readonly existing: number;
   readonly skipped: number;
 }
 
+/** The key of one library entry's finding (type, check, rule): what tells it apart from the others. */
+const entryKeys = (e: LibraryEntry): string[] => [
+  `${e.spec}/${e.type}|sizes`,
+  ...e.findings.map((f) => `${e.spec}/${e.type}|${f.check}|${f.rule}`),
+];
+
+/** The entries of `after` with something the entries of `before` did not have. */
+function newEntries(
+  after: readonly LibraryEntry[],
+  before: readonly LibraryEntry[],
+): LibraryEntry[] {
+  const had = new Set(before.flatMap(entryKeys));
+  return after.flatMap((e) => {
+    const findings = e.findings.filter(
+      (f) => !had.has(`${e.spec}/${e.type}|${f.check}|${f.rule}`),
+    );
+    const sizes = e.sizes.length > 0 && !had.has(`${e.spec}/${e.type}|sizes`);
+    if (findings.length === 0 && !sizes) return [];
+    const { sizesText, ...rest } = e;
+    return [
+      {
+        ...rest,
+        findings,
+        sizes: sizes ? e.sizes : [],
+        ...(sizes && sizesText !== undefined ? { sizesText } : {}),
+      },
+    ];
+  });
+}
+
 /**
- * The new findings of one container: those of the audit `after` the batch whose key the audit before did not have.
- * `before` runs only for a container that has a finding after the batch and existed before it.
+ * The new findings of one container: those of the audit `after` the batch whose key the audit before did not have, and
+ * the library entries it did not have. `before` runs only for a container that has a finding or an entry after the
+ * batch and existed before it.
  */
 export function containerNews(
   beforeProject: Project,
@@ -137,10 +175,15 @@ export function containerNews(
   before: () => DesignAudit,
 ): ContainerNews {
   const skipped = after.skipped.filter((s) => s.reason !== 'no-instances').length;
-  if (after.findings.length === 0) return { fresh: [], existing: 0, skipped };
-  const had = projectIndex(beforeProject).containers.has(containerId)
-    ? new Set(before().findings.map(findingKey))
-    : new Set<string>();
+  const entries = after.library.entries ?? [];
+  if (after.findings.length === 0 && entries.length === 0) {
+    return { fresh: [], library: [], existing: 0, skipped };
+  }
+  const prior = projectIndex(beforeProject).containers.has(containerId)
+    ? before()
+    : undefined;
+  const had = new Set((prior?.findings ?? []).map(findingKey));
   const fresh = after.findings.filter((f) => !had.has(findingKey(f)));
-  return { fresh, existing: after.findings.length - fresh.length, skipped };
+  const library = newEntries(entries, prior?.library.entries ?? []);
+  return { fresh, library, existing: after.findings.length - fresh.length, skipped };
 }

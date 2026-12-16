@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MODEL_MESSAGE_TEMPLATES, fillTemplate } from '../../../../src/model/messages';
 import type { ModelMessage } from '../../../../src/model/modelMessage';
-import type { Project, Rect, Spec } from '../../../../src/model';
+import type { ComponentDrawings, Project, Rect, Spec } from '../../../../src/model';
 import {
   hasChildren,
   type SceneNode,
@@ -16,6 +16,7 @@ import { SCREEN_LIBRARIES, type ScreenLibrary } from '../../../support/screenLib
 import { buildScreen, libraryOnly, type Built, type InstanceSpec } from './support';
 import {
   auditOf,
+  drawingOf,
   gradient,
   path,
   rect,
@@ -63,6 +64,13 @@ function expectAudit(audit: DesignAudit): void {
     expectMessage(f.hint, f.hintText);
   }
   for (const s of audit.skipped) expectMessage(s.message, s.messageText);
+  for (const e of audit.library.entries ?? []) {
+    for (const f of e.findings) {
+      expectMessage(f.message, f.messageText);
+      expectMessage(f.hint, f.hintText);
+    }
+    if (e.sizesText !== undefined) expectMessage(e.sizesText.text, e.sizesText);
+  }
 }
 
 // Scenarios -----------------------------------------------------------------------------------------------------
@@ -704,6 +712,35 @@ const SCENARIOS: readonly Scenario[] = [
     },
   },
   {
+    name: 'library sizes, the default drawing of a type brings the only large size',
+    run: () => {
+      const children = [10, 12, 14, 16, 20, 24].map((n, i) =>
+        text(`t${i}`, `Text ${n}`, { style: { fontSize: n } }),
+      );
+      const built = sceneScreen(UI, [{ key: 'a', children }]);
+      return auditContainer(built.project, built.containerId, {
+        drawings: built.drawings,
+        catalog: built.catalog,
+        checks: ['type-scale'],
+        drawStock: (p: Project): ComponentDrawings =>
+          new Map(
+            p.markings
+              .filter((m) => m.id.startsWith('stock:'))
+              .map((m) => [
+                m.id,
+                drawingOf(
+                  m.id,
+                  [text('s0', 'Text 20', { style: { fontSize: 20 } })],
+                  m.rect,
+                  new Map(),
+                  {},
+                ),
+              ]),
+          ),
+      });
+    },
+  },
+  {
     name: 'skip unknown-input, type roles',
     run: () =>
       auditOf(sceneScreen(BLOCKS, [sizes('a', [10, 11, 12, 13, 14])]), ['type-scale']),
@@ -739,6 +776,10 @@ function withoutActions(project: Project): Project {
 const codesOf = (a: DesignAudit): string[] => [
   ...a.findings.flatMap((f) => [f.messageText.code, f.hintText.code]),
   ...a.skipped.map((s) => s.messageText.code),
+  ...(a.library.entries ?? []).flatMap((e) => [
+    ...e.findings.flatMap((f) => [f.messageText.code, f.hintText.code]),
+    ...(e.sizesText === undefined ? [] : [e.sizesText.code]),
+  ]),
 ];
 
 describe('the audit messages at model level', () => {

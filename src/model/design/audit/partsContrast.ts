@@ -250,7 +250,11 @@ function judgeMarking(
   },
   min: number,
 ): Judged {
-  const boundary = boundaryOf(drawing);
+  const labeled = drawnTexts(drawing).length > 0;
+  // WCAG 1.4.11 asks no boundary of a control whose text label identifies it (decision 5 of #4002).
+  // A field draws its box on a child under its label: that box is still its only boundary, so it is judged.
+  const found = boundaryOf(drawing);
+  const boundary = labeled && found?.node === drawing.root ? undefined : found;
   const edge: Judged =
     boundary === undefined
       ? { unknown: false }
@@ -259,10 +263,9 @@ function judgeMarking(
           readers.outer(markingId, centerOf(boundary.node, boundary.at)),
           min,
         );
-  const icons: Judged =
-    drawnTexts(drawing).length === 0
-      ? judgeIcons(drawing, markingId, readers.inner, min)
-      : { unknown: false };
+  const icons: Judged = !labeled
+    ? judgeIcons(drawing, markingId, readers.inner, min)
+    : { unknown: false };
   const failure =
     edge.failure === undefined
       ? icons.failure

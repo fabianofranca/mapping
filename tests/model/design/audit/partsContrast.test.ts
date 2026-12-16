@@ -229,4 +229,23 @@ describe('contrast-parts-low', () => {
       libraryReason: 'By hand.',
     });
   });
+
+  describe('a control with a text label (WCAG 1.4.11)', () => {
+    it('is not judged on its border or its fill', () => {
+      expect(
+        run({ rootPaint: { fills: [solid('#f0f0f0')] }, children: [text('l', 'Save')] })
+          .audit.findings,
+      ).toEqual([]);
+      expect(
+        run({ rootPaint: border(LIGHT), children: [text('l', 'Save')] }).audit.findings,
+      ).toEqual([]);
+    });
+
+    it('still judges an icon-only control', () => {
+      expect(
+        run({ rootPaint: border(LIGHT), children: [path('i', { fills: [solid(DARK)] })] })
+          .audit.findings,
+      ).toHaveLength(1);
+    });
+  });
 });

@@ -17,6 +17,7 @@ import {
   setContainerDrawingMode,
   unitsOf,
   type DesignAudit,
+  type LibraryEntry,
   type DesignValueKey,
   type DrawingModeMap,
   type ComponentDrawings,
@@ -37,6 +38,7 @@ import {
   countsView,
   designView,
   findingView,
+  libraryEntriesView,
   skipView,
   type DesignContext,
   type MarkingNames,
@@ -218,6 +220,11 @@ async function otherDrawings(
   return out;
 }
 
+/** Draws a stock project (`stockProject`) as the loaded project it belongs to would: its catalog, fonts and modes. */
+function stockDrawerOf(loaded: LoadedProject): (stock: Project) => ComponentDrawings {
+  return (stock) => projectDrawings({ ...loaded, project: stock });
+}
+
 function remember(key: string | undefined, entry: MemoEntry): void {
   if (key === undefined) return;
   memo.delete(key);
@@ -249,6 +256,7 @@ async function runAudit(
   const audit = auditContainer(main.project, containerId, {
     drawings: projectDrawings(main),
     catalog: loaded.catalog,
+    drawStock: stockDrawerOf(main),
     ...(modes.length === 0 ? {} : { modes }),
     ...(args.checks === undefined ? {} : { checks: args.checks }),
   });
@@ -316,7 +324,10 @@ function answer(
     },
     density,
     classes: effectiveContainerClasses(refs.project, containerId),
-    library: libraryView(refs, library.spec),
+    library: {
+      ...libraryView(refs, library.spec),
+      ...libraryEntriesView(refs, run.effective, library.entries),
+    },
     drawingModes: run.modes,
     counts: countsView(findings),
     findings: shown.map((f) => findingView(refs, names, run.effective, f)),
@@ -388,6 +399,7 @@ function planAudit(
     drawings,
     catalog: loaded.catalog,
     checks: PLAN_DESIGN_CHECKS,
+    drawStock: stockDrawerOf({ ...loaded, project }),
   });
   byContainer.set(containerId, audit);
   return audit;
@@ -423,6 +435,7 @@ export async function batchDesign(
 ): Promise<Json | undefined> {
   const fresh: NewFinding[] = [];
   const containers: string[] = [];
+  const library: { containerId: string; entries: readonly LibraryEntry[] }[] = [];
   let existing = 0;
   let skipped = 0;
   for (const containerId of changedContainers(before, refs.project, audits.changed)) {
@@ -430,11 +443,21 @@ export async function batchDesign(
     const news = newsOf(refs, before, audits, containerId);
     existing += news.existing;
     skipped += news.skipped;
+    if (news.library.length > 0) library.push({ containerId, entries: news.library });
     if (news.fresh.length === 0) continue;
     containers.push(refs.ref('i', containerId));
     const effective = effectiveModeMap(refs.project, containerId);
     for (const finding of news.fresh) fresh.push({ containerId, effective, finding });
   }
-  if (fresh.length === 0) return undefined;
-  return designView(refs, inPlanOrder(fresh), { existing, containers, skipped }, context);
+  if (fresh.length === 0 && library.length === 0) return undefined;
+  for (const { containerId } of library) {
+    const ref = refs.ref('i', containerId);
+    if (!containers.includes(ref)) containers.push(ref);
+  }
+  return designView(
+    refs,
+    inPlanOrder(fresh),
+    { existing, containers, skipped, library },
+    context,
+  );
 }
