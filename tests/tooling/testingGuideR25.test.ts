@@ -88,6 +88,9 @@ function onlyVersionErrors(
         /\.fields\[\d+\](\.columns\[\d+\])?\.type$/.test(e.path)) ||
       (e.message === MSG_43 && /^migrations\[\d+\]\.steps\[\d+\]\.field$/.test(e.path)) ||
       e.message === '"imageVector" must be an enum field of the type' ||
+      // A4 (#5343): the 15 free color fields translate `custom` to `null` and format `{hex}` (43).
+      (e.message === MSG_43 &&
+        /\.code\.compose\.(values\.\w+\.custom|formats\.\w+)$/.test(e.path)) ||
       (e.message === MSG_16 &&
         (e.path === 'fieldModels' || e.path.includes('.code.compose.'))),
   );
@@ -143,7 +146,9 @@ describe('R25.22 and R25.23: the guide tokens.mjs merges the package tokens', ()
 
 describe('R25.43 and R25.44: the screen folders of the guide', () => {
   const colorField = typeOf('divider').fields.find((f) => f.key === 'color');
-  const dividerColors = colorField?.type === 'enum' ? colorField.options : [];
+  // The roles only: the free color's `custom` case (A4 of #5319) reads a field and has no `$token` to flag.
+  const dividerColors =
+    colorField?.type === 'enum' ? colorField.options.filter((o) => o !== 'custom') : [];
   const divider = (dir: string) => join(dir, 'components/divider.json');
   const specOf = (dir: string) => join(dir, 'material3-compose.spec.json');
   const issues = (dir: string) =>

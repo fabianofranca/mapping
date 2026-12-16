@@ -654,7 +654,8 @@
             },
             "surfaceContainerHighest": {
               "$token": "surface-container-highest"
-            }
+            },
+            "custom": { "$field": "borderColorCustom" }
           },
           "default": {
             "$token": "outline"
@@ -779,7 +780,8 @@
           },
           "surfaceContainerHighest": {
             "$token": "surface-container-highest"
-          }
+          },
+          "custom": { "$field": "colorCustom" }
         },
         "default": {
           "$token": "surface"

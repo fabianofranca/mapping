@@ -20,6 +20,8 @@ Annotation type: `card` (Components layer).
 | `fixedHeight`    | Fixed height (dp) | number | no       |                                                    |          | Height in dp when Height is fixed. Dragging the marking's edge writes it.                                                                                                                                                  |
 | `weight`         | Weight            | number | no       |                                                    |          | Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight.                                                                                               |
 
+The color fields `containerColor` and `contentColor` are code-only (the drawing keeps the Material 3 default roles). Each also takes `custom`, with the `<key>Custom`-style sibling field (`containerColorCustom`, `contentColorCustom`): a free `#RRGGBB` written as `Color(0xFFRRGGBB)` in the code, and it replaces the role argument (never both).
+
 ## Compose
 
 - Symbol: `androidx.compose.material3.Card`

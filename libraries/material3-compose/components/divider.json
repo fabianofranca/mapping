@@ -89,7 +89,8 @@
                 "surfaceContainerLow": { "$token": "surface-container-low" },
                 "surfaceContainer": { "$token": "surface-container" },
                 "surfaceContainerHigh": { "$token": "surface-container-high" },
-                "surfaceContainerHighest": { "$token": "surface-container-highest" }
+                "surfaceContainerHighest": { "$token": "surface-container-highest" },
+                "custom": { "$field": "colorCustom" }
               },
               "default": { "$token": "outline-variant" }
             },

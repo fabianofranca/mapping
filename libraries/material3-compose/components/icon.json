@@ -142,7 +142,8 @@
             },
             "surfaceContainerHighest": {
               "$token": "surface-container-highest"
-            }
+            },
+            "custom": { "$field": "tintCustom" }
           },
           "default": {
             "$provided": "content-color",
