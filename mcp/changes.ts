@@ -26,6 +26,7 @@ import {
   type OperationError,
 } from './batch';
 import { batchDesign } from './designAudit';
+import type { MarkingOrigins } from './designAuditViews';
 import { batchAudits, touchWarnings, withDrawingIssues } from './drawingProof';
 import { ToolError } from './errors';
 import { Refs } from './items';
@@ -556,10 +557,23 @@ function withTreeOrigins(
   };
 }
 
+/** The operation and node that created each marking of the batch (decision 28 of #4002), by id. */
+function markingOrigins(result: BatchResult): MarkingOrigins {
+  const origins = new Map<string, { op: number; node?: string }>();
+  for (const item of result.created) {
+    if (item.kind !== 'm') continue;
+    origins.set(item.id, {
+      op: item.index,
+      ...(item.node === undefined ? {} : { node: item.node }),
+    });
+  }
+  return origins;
+}
+
 /**
  * Common part of the `plan_changes`, `propose_changes` and `revise_proposal` responses: the batch result. The `design`
- * key (stage #3587, decision 20) is only for a valid batch: the findings of a batch that stopped at an error would
- * describe a project the operations did not finish building.
+ * key (stage #3587, decision 20) is also answered for an invalid batch, over what the operations that succeeded built,
+ * with `partial: true` (decision 29 of #4002).
  */
 export async function batchReport(
   prepared: PreparedBatch,
@@ -567,9 +581,10 @@ export async function batchReport(
 ): Promise<Record<string, unknown>> {
   const { result, location, loaded, refs } = prepared;
   const audits = batchAudits(refs, result.before);
-  const design = prepared.valid
-    ? await batchDesign(refs, result.before, audits, signal)
-    : undefined;
+  const design = await batchDesign(refs, result.before, audits, signal, {
+    origins: markingOrigins(result),
+    ...(prepared.valid ? {} : { partial: true }),
+  });
   // Warnings (they block nothing): the library's.
   const warnings: unknown[] = [
     ...libraryWarningViews(result),

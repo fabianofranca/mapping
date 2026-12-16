@@ -646,6 +646,13 @@ export function previewFields(
   return {
     ...(target.alias === undefined ? {} : { alias: target.alias }),
     ...(exists ? {} : { provisional: true }),
+    ...previewedBlock(preview),
+  };
+}
+
+/** The `preview` of an answer over a batch or a proposal: what it drew and the revision it started from. */
+export function previewedBlock(preview: Previewed): { preview: Record<string, unknown> } {
+  return {
     preview: {
       ...(preview.proposal === undefined ? {} : { proposal: preview.proposal }),
       ...(preview.operations === undefined ? {} : { operations: preview.operations }),
