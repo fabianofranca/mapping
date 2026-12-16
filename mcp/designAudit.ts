@@ -38,6 +38,7 @@ import {
   designView,
   findingView,
   skipView,
+  type DesignContext,
   type MarkingNames,
   type NewFinding,
 } from './designAuditViews';
@@ -418,6 +419,7 @@ export async function batchDesign(
   before: Project,
   audits: BatchAudits,
   signal?: AbortSignal,
+  context: DesignContext = {},
 ): Promise<Json | undefined> {
   const fresh: NewFinding[] = [];
   const containers: string[] = [];
@@ -434,5 +436,5 @@ export async function batchDesign(
     for (const finding of news.fresh) fresh.push({ containerId, effective, finding });
   }
   if (fresh.length === 0) return undefined;
-  return designView(refs, inPlanOrder(fresh), { existing, containers, skipped });
+  return designView(refs, inPlanOrder(fresh), { existing, containers, skipped }, context);
 }

@@ -7,6 +7,8 @@
 
 - **MCP, errors that say what is right and warnings with their place (D1, #5330).** `unknown-field` lists the `fields` the type accepts; an invalid batch ends with `(accepts: …)`; a layout warning carries the `op` and `node` that caused it; a library `path` written from a root's folder name (`specializations/<package>`) resolves as the batch's input files do, and a `path-not-found` names the `roots` and a `hint`.
 
+- **MCP, the `design` key of a batch says where a finding comes from (D2, #5331).** An item about a marking the batch created carries its `op` (and its `node`, in a `create_tree`) beside the reference, equal findings (same check, rule and message) of a container are one item with every marking in `markings` and a `count` (`more` now counts items, `must`, `should` and `checks` still count every finding), and a batch with invalid operations still answers `design`, over the containers the operations that succeeded changed, with `partial: true` and a hint.
+
 ## Adicionado
 
 - **MCP, the flow as data and as an image (E1, #5335).** `get_flow({ project, page? })` answers, per page, the screens and the arrows between them (`nodes` and `edges`, each end with its marking and container), and `render_page({ project, page, zoom?, drawingMode?, labels? })` draws the page as one image: every container at its canvas place, every arrow of the page and the container names, with the largest side at 2,048 px by default. Both read the project, a batch or an open proposal. The pure graph is `flowGraph` in `src/model/flowGraph.ts`.

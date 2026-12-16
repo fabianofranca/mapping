@@ -226,7 +226,8 @@ describe.each(SCREEN_LIBRARIES)(
       });
       expect(design.items).toHaveLength(5);
       expect(design.items.every((i) => i.severity === 'must')).toBe(true);
-      expect(design.more).toBe(30);
+      // `more` counts items: the equal findings of a container are one item (decision 28 of #4002).
+      expect(design.more).toBe(15);
       expect(design.containers).toHaveLength(4);
     });
 
