@@ -21,12 +21,14 @@
     {
       "id": "foundations",
       "name": "Foundations",
-      "doc": "docs/foundations.md"
+      "doc": "docs/foundations.md",
+      "topics": ["color", "typography", "states"]
     },
     {
       "id": "conventions",
       "name": "Conventions",
-      "doc": "docs/conventions.md"
+      "doc": "docs/conventions.md",
+      "topics": ["layout", "components", "alignment"]
     }
   ],
   "fieldModels": {
@@ -32703,5 +32705,21 @@
         "window": ["compact", "medium", "expanded"]
       }
     }
-  ]
+  ],
+  "design": {
+    "typography": { "roles": { "$tokens": "typography" } },
+    "spacing": {
+      "screenMargin": {
+        "by": "window",
+        "values": { "compact": 16, "medium": 24, "expanded": 24 }
+      }
+    },
+    "actions": {
+      "primary": [
+        { "type": "fab" },
+        { "type": "extended-fab" },
+        { "type": "button", "where": { "style": "filled" } }
+      ]
+    }
+  }
 }

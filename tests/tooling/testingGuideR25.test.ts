@@ -49,6 +49,7 @@ const MSG_18 = 'only allowed with formatVersion 18';
 const MSG_21 = 'only allowed with formatVersion 21';
 const MSG_23 = 'only allowed with formatVersion 23';
 const MSG_26 = 'only allowed with formatVersion 26';
+const MSG_29 = 'only allowed with formatVersion 29';
 const MSG_32 = 'only allowed with formatVersion 32';
 
 /**
@@ -73,6 +74,9 @@ function onlyVersionErrors(
       (e.message === MSG_26 && e.path.endsWith('.visibleWhen')) ||
       // C1 (#3658): the library declares `patterns` (`formatVersion` 32).
       (e.message === MSG_32 && e.path === 'patterns') ||
+      // D1 (#5351): the library declares `design` and `topics` on its documents (`formatVersion` 29).
+      (e.message === MSG_29 &&
+        (e.path === 'design' || /^documents\[\d+\]\.topics$/.test(e.path))) ||
       (e.message === MSG_16 &&
         (e.path === 'fieldModels' || e.path.includes('.code.compose.'))),
   );
