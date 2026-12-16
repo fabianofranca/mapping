@@ -49,7 +49,7 @@ const NAMES = {
 } as const;
 
 // Pinned by CP3 of #3300; R18.14 cites it.
-const PENDING_COUNT = 53;
+const PENDING_COUNT = 48;
 
 const COMMIT = '5113b82a4ed6416d6344efa50e41db8cb65928ff';
 
