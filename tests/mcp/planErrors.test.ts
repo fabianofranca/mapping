@@ -202,3 +202,21 @@ describe('detail with ": " inside', () => {
     expect(MODEL_ERROR_HINTS['image-overlap']).toBeDefined();
   });
 });
+
+describe('unknown-field', () => {
+  it('create_marking with a field the type lacks lists the type fields', async () => {
+    const result = await run([
+      ENTRAR,
+      {
+        op: 'create_marking',
+        container: '$a',
+        rect: { x: 10, y: 10, width: 120, height: 40 },
+        annotation: { type: 'material3/m3-button', values: { nope: 'x' } },
+      },
+    ]);
+    expect(result.errors[0]).toMatchObject({ code: 'unknown-field' });
+    const fields = result.errors[0]?.fields as string[];
+    expect(fields).toEqual(expect.arrayContaining(['label']));
+    expect(fields).not.toContain('nope');
+  });
+});

@@ -191,7 +191,13 @@ import {
   type FontReader,
 } from './previewFonts';
 import { prepareImage } from './imagePrepare';
-import { isBlindOperation, isPlainCreation } from './batchLayoutFlush';
+import {
+  isBlindOperation,
+  isPlainCreation,
+  placeOfWarning,
+  type LayoutPlace,
+  type TouchedMarking,
+} from './batchLayoutFlush';
 import { Refs } from './items';
 import { containersNamed, findMarking } from './markingList';
 import { describeModelError, modelErrorMessage } from './modelErrors';
@@ -347,6 +353,8 @@ export interface BatchResult {
    * `itemSize fill inside hug`), one line per text and in the order they came (stage #5128, decision 26).
    */
   readonly layoutWarnings: readonly string[];
+  /** The operation (and `create_tree` node) of the tree each layout warning comes from, by the warning's text. */
+  readonly layoutPlaces: ReadonlyMap<string, LayoutPlace>;
   /** The nodes of the trees the batch created, in all: the report's `hint` compares them with a proposal's limit. */
   readonly treeNodes: number;
   /** What each `update_tree` did to the instances it cites (decision 17 of #3609): the report's `treeUpdates`. */
@@ -696,6 +704,9 @@ class Batch {
   private readonly packageFiles = new Map<string, Uint8Array>();
   private readonly libraryWarnings: LibraryWarning[] = [];
   private readonly layoutWarnings = new Set<string>();
+  /** The markings each operation created or changed, in the operations' order (what names a tree's place). */
+  private readonly touchedMarkings: TouchedMarking[] = [];
+  private readonly layoutPlaces = new Map<string, LayoutPlace>();
   private readonly deprecations: {
     index: number;
     op: string;
@@ -849,6 +860,7 @@ class Batch {
         }
         for (const [file, data] of step.imageFiles ?? []) this.imageFiles.set(file, data);
         this.takePackage(index, step);
+        this.noteTouched(index, op, step);
         this.refreshCatalog(op, step);
         await this.refreshFonts(op, projectBefore, step);
         // The continuous layout (stage #3136, decision 10) at the batch's flushes (stage #3560): the trees this
@@ -892,6 +904,7 @@ class Batch {
       packageFiles: this.packageFiles,
       libraryWarnings: this.libraryWarnings,
       layoutWarnings: [...this.layoutWarnings],
+      layoutPlaces: this.layoutPlaces,
       deprecations: this.deprecations,
       treeNodes: this.treeNodes,
       treeUpdates: this.treeUpdates,
@@ -928,6 +941,45 @@ class Batch {
     // version of the project does not build for it.
     this.anchored ??= this.p.markings.some((m) => m.anchor != null);
     return !this.anchored;
+  }
+
+  /**
+   * Remembers the markings an operation created (and the one an update names), so a layout warning can say which
+   * operation (and node) made its tree (stage #4002, decision 27). Cheap: the tree of a marking is only looked up when
+   * a warning needs it.
+   */
+  private noteTouched(index: number, op: Operation, step: Step): void {
+    for (const item of step.created ?? []) {
+      if (item.kind === 'm') {
+        this.touchedMarkings.push({
+          id: item.id,
+          op: index,
+          ...(item.node === undefined ? {} : { node: item.node }),
+        });
+      }
+    }
+    if ('marking' in op && typeof op.marking === 'string') {
+      try {
+        this.touchedMarkings.push({ id: this.item(op.marking, 'm'), op: index });
+      } catch {
+        // A reference that does not resolve is the operation's own error.
+      }
+    }
+  }
+
+  /** Writes the place of the operation behind each warning a layout step gave (the first place of a text stays). */
+  private placeLayoutWarnings(step: {
+    readonly root: string;
+    readonly warnings: readonly {
+      readonly text: string;
+      readonly params: Readonly<Record<string, string | number>>;
+    }[];
+  }): void {
+    for (const warning of step.warnings) {
+      if (this.layoutPlaces.has(warning.text)) continue;
+      const place = placeOfWarning(this.p, step.root, warning, this.touchedMarkings);
+      if (place !== undefined) this.layoutPlaces.set(warning.text, place);
+    }
   }
 
   /** Keeps the engine's layout warnings of a flush, once per text. */
@@ -969,6 +1021,7 @@ class Batch {
       for (;;) {
         await checkpoint(this.io.signal);
         const next = steps.next();
+        if (next.done !== true) this.placeLayoutWarnings(next.value);
         if (next.done === true) {
           this.p = next.value.project;
           this.collectLayoutWarnings(next.value.warnings);

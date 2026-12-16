@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { ToolError } from './errors';
 import { operationSchema, type Operation } from './operations';
 import type { Roots } from './paths';
+import { issueTexts } from './schemaHints';
 
 // `operationsFile` (Faithful components stage, CF10, decision 28): the batch of `plan_changes`,
 // `propose_changes` and `revise_proposal` can come from a `.json` inside the roots or the scratch
@@ -73,9 +74,7 @@ function validateOperations(
 ): Operation[] {
   const parsed = operationsListSchema.safeParse(data);
   if (parsed.success) return parsed.data;
-  const issues = parsed.error.issues
-    .slice(0, 5)
-    .map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`);
+  const issues = issueTexts(parsed.error.issues, data);
   throw new ToolError(
     'invalid-arguments',
     `${label}: invalid batch; ${issues.join('; ')}`,

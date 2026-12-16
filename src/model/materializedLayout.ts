@@ -35,6 +35,9 @@ export interface LayoutResult {
  */
 export interface LayoutStep {
   readonly project: Project;
+  /** The root of the tree this step laid out, and the warnings that tree's layout gave (stage #4002, decision 27). */
+  readonly root: string;
+  readonly warnings: readonly ModelMessage[];
 }
 
 /** A layout one tree at a time: a step per tree, and the whole result as the return value. */
@@ -70,7 +73,7 @@ export function* layoutTreeSteps(
     const laid = arrangeMarking(project, catalog, root, measure, arrangeOptions, people);
     project = laid.project;
     for (const warning of laid.warnings) warnings.set(warning.text, warning);
-    yield { project };
+    yield { project, root, warnings: laid.warnings };
   }
   if (project !== p) project = settleFrom(p, project, options);
   return { project, warnings: [...warnings.values()] };
