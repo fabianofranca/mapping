@@ -151,7 +151,15 @@ function newEntries(
     );
     const sizes = e.sizes.length > 0 && !had.has(`${e.spec}/${e.type}|sizes`);
     if (findings.length === 0 && !sizes) return [];
-    return [{ ...e, findings, sizes: sizes ? e.sizes : [] }];
+    const { sizesText, ...rest } = e;
+    return [
+      {
+        ...rest,
+        findings,
+        sizes: sizes ? e.sizes : [],
+        ...(sizes && sizesText !== undefined ? { sizesText } : {}),
+      },
+    ];
   });
 }
 
