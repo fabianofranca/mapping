@@ -46,7 +46,7 @@ beforeAll(async () => {
     packageSpecName: 'material3-compose.spec.json',
   });
   writeFileSync(join(dir, 'mapping.json'), serialize(p));
-  mcp = await serveRoots([root]);
+  mcp = await serveRoots([root], [], false);
 });
 
 afterAll(async () => {

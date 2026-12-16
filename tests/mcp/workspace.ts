@@ -284,6 +284,19 @@ export interface ConnectOptions {
 const FS_HOOKS = resolve('tests/mcp/fsHooks.mjs');
 
 /** Starts `dist-mcp/mapping-mcp.js` over stdio, as an MCP client does. */
+/** The batch tools whose default answer is compact (stage #4002, B2): the client tests read `created`, so they ask for `full`. */
+const BATCH_TOOLS = new Set(['plan_changes', 'propose_changes', 'revise_proposal']);
+
+/** The arguments of a call with `detail: "full"` added to a batch tool that gives none (a test of the compact answer passes `detail`). */
+export function withFullDetail(
+  name: string,
+  args: Record<string, unknown>,
+): Record<string, unknown> {
+  return BATCH_TOOLS.has(name) && args.detail === undefined
+    ? { ...args, detail: 'full' }
+    : args;
+}
+
 export async function connect(
   roots: readonly string[],
   options: ConnectOptions = {},
@@ -315,7 +328,10 @@ export async function connect(
   return {
     client,
     async call(name, args = {}) {
-      const result = await client.callTool({ name, arguments: args });
+      const result = await client.callTool({
+        name,
+        arguments: withFullDetail(name, args),
+      });
       const content = result.content as { type: string; text: string }[];
       return { isError: result.isError === true, data: JSON.parse(content[0]!.text) };
     },
