@@ -408,7 +408,10 @@ function withCells(
   for (const [column, cell] of Object.entries(input)) {
     if (column === '_id' || column === '_as') continue;
     const type = columns.get(column);
-    if (type === undefined) throw new ModelError('unknown-field', `${at}.${column}`);
+    if (type === undefined)
+      throw new ModelError('unknown-field', `${at}.${column}`, {
+        fields: [...columns.keys()],
+      });
     const value = checkedCell(at, column, type, cell);
     if (value === null) delete row[column];
     else row[column] = value;

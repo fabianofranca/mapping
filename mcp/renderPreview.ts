@@ -7,7 +7,6 @@ import {
   parseRef,
   prepareRevision,
   projectIndex,
-  proposalDir,
   proposalImagePath,
   type ComponentCatalog,
   type PeopleLookup,
@@ -53,6 +52,7 @@ import {
   type FontReader,
 } from './previewFonts';
 import { revisionReserve, toToolError } from './proposalRevise';
+import { componentPath } from './proposalPackage';
 import { newProposalReserveAt } from './proposalStore';
 import { parseProposalRef, resolveProposal, type ResolvedProposal } from './proposalRefs';
 import { renderContainer, renderMarking, type RenderOptions } from './renderImage';
@@ -147,28 +147,6 @@ async function locationOf(
     );
   }
   return findProject(roots, name);
-}
-
-/** The package folders (`specs/<folder>`) that the proposal brings or replaces. */
-function packageDirsOf(proposal: Proposal): Set<string> {
-  const dirs = new Set<string>();
-  for (const c of proposal.changes) {
-    if (c.entity !== 'specialization' || c.kind === 'remove') continue;
-    const file = (c.to as { file?: unknown } | null)?.file;
-    const dir = typeof file === 'string' ? packageDirOf(file) : null;
-    if (dir !== null) dirs.add(dir);
-  }
-  return dirs;
-}
-
-/** Where a component file is read: in the proposal folder when the proposal brings its package. */
-function componentPath(proposal: Proposal) {
-  const dirs = packageDirsOf(proposal);
-  if (dirs.size === 0) return undefined;
-  return (path: string): string => {
-    const dir = packageDirOf(path);
-    return dir !== null && dirs.has(dir) ? `${proposalDir(proposal.id)}/${path}` : path;
-  };
 }
 
 /** Image bytes of the preview: the batch's new images, then `proposals/<id>/images/`; else the project folder. */
@@ -664,6 +642,13 @@ export function previewFields(
   return {
     ...(target.alias === undefined ? {} : { alias: target.alias }),
     ...(exists ? {} : { provisional: true }),
+    ...previewedBlock(preview),
+  };
+}
+
+/** The `preview` of an answer over a batch or a proposal: what it drew and the revision it started from. */
+export function previewedBlock(preview: Previewed): { preview: Record<string, unknown> } {
+  return {
     preview: {
       ...(preview.proposal === undefined ? {} : { proposal: preview.proposal }),
       ...(preview.operations === undefined ? {} : { operations: preview.operations }),

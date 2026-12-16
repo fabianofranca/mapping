@@ -276,6 +276,7 @@ function objectProblems(
       ? [
           problemAt(node, 'unknown-field', `the object has no subfield "${at}"`, {
             key: at,
+            fields: field.fields.map((f) => f.key),
           }),
         ]
       : cellProblems(node, at, sub, inner);
@@ -310,6 +311,7 @@ function valueProblemsOf(
     return [
       problemAt(node, 'unknown-field', `the type "${type.id}" has no field "${key}"`, {
         key,
+        fields: type.fields.map((f) => f.key),
       }),
     ];
   }

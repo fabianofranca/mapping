@@ -102,18 +102,40 @@ function inputCandidates(
   areas: readonly Area[],
 ): { literal: string[]; stripped: string[] } {
   const dirs = areas.flatMap((area) => area.dirs);
-  const literal = dirs.map((dir) => join(dir, input));
+  return {
+    literal: dirs.map((dir) => join(dir, input)),
+    stripped: strippedCandidates(input, dirs),
+  };
+}
+
+/**
+ * The leading-segment rule: in each folder whose base name is the input's first segment, the input
+ * without that segment (`specializations/pkg` with a root `…/specializations` is `…/specializations/pkg`).
+ * Empty for a bare folder name (it is not stripped to nothing).
+ */
+function strippedCandidates(input: string, dirs: readonly string[]): string[] {
   const [first, ...rest] = input
     .split(/[\\/]+/)
     .filter((part) => part !== '' && part !== '.');
-  if (first === undefined || rest.length === 0) return { literal, stripped: [] };
+  if (first === undefined || rest.length === 0) return [];
   const stripped = join(...rest);
-  return {
-    literal,
-    stripped: dirs
-      .filter((dir) => basename(dir) === first)
-      .map((dir) => join(dir, stripped)),
-  };
+  return dirs.filter((dir) => basename(dir) === first).map((dir) => join(dir, stripped));
+}
+
+/** `path-not-found` with where the server looked and the rule, so the agent fixes the path without another call. */
+function pathNotFound(
+  input: string,
+  roots: readonly string[],
+  scratch?: readonly string[],
+): ToolError {
+  return new ToolError('path-not-found', `path not found: ${input}`, {
+    path: input,
+    roots,
+    ...(scratch !== undefined ? { scratch } : {}),
+    hint:
+      'a relative path is tried under each root, and without its first segment when that names a root folder ' +
+      '(`specializations/pkg` for a root named `specializations`); send a path relative to a root or an absolute one inside it (see `roots`)',
+  });
 }
 
 /** What `probeInputs` found: the files a root or scratch folder holds, and whether one led out of both. */
@@ -152,7 +174,7 @@ async function probeInputs(
 }
 
 /** Two folders of the same base name hold the file the input names without its first segment. */
-function ambiguousPath(input: string, files: readonly InputFile[]): ToolError {
+function ambiguousPath(input: string, files: readonly { real: string }[]): ToolError {
   return new ToolError(
     'ambiguous-path',
     `more than one folder holds ${input}: give the absolute path of the one you mean`,
@@ -314,9 +336,34 @@ export class Roots {
    */
   async resolveExistingAll(input: string): Promise<InsideRoot[]> {
     assertPlainPath(input);
-    const candidates = await this.candidates(input);
+    const direct = await this.probeExisting(await this.candidates(input));
+    if (direct.found.length > 0) return direct.found;
+    // Not as written: a leading segment that names a root folder is dropped, as for the batch's input files.
+    const retried = isAbsolute(input)
+      ? { found: [], left: false }
+      : await this.probeExisting(strippedCandidates(input, this.roots));
+    const distinct = retried.found.filter(
+      (one, index) =>
+        retried.found.findIndex((other) => other.real === one.real) === index,
+    );
+    if (distinct.length > 1) throw ambiguousPath(input, distinct);
+    if (distinct.length === 1) return distinct;
+    if (direct.left || retried.left) {
+      throw new ToolError(
+        'outside-roots',
+        `the path points outside the configured roots: ${input}`,
+        { path: input },
+      );
+    }
+    throw pathNotFound(input, this.roots);
+  }
+
+  /** The candidates that exist and are inside a root (in order), and whether one exists but leaves them. */
+  private async probeExisting(
+    candidates: readonly string[],
+  ): Promise<{ found: InsideRoot[]; left: boolean }> {
     const found: InsideRoot[] = [];
-    let leftRoots = false;
+    let left = false;
     for (const candidate of candidates) {
       let real: string;
       try {
@@ -327,19 +374,9 @@ export class Roots {
       }
       const inside = await this.locate(real);
       if (inside) found.push(inside);
-      else leftRoots = true;
+      else left = true;
     }
-    if (found.length > 0) return found;
-    if (leftRoots) {
-      throw new ToolError(
-        'outside-roots',
-        `the path points outside the configured roots: ${input}`,
-        { path: input },
-      );
-    }
-    throw new ToolError('path-not-found', `path not found: ${input}`, {
-      path: input,
-    });
+    return { found, left };
   }
 
   /**
@@ -364,9 +401,7 @@ export class Roots {
     if (holding.length === 0) throw outsideRootsAndScratch(input);
     const real = await realpath(input).catch((error: unknown) => {
       if (isNotFound(error)) {
-        throw new ToolError('path-not-found', `path not found: ${input}`, {
-          path: input,
-        });
+        throw pathNotFound(input, this.roots, this.scratch);
       }
       throw error;
     });
@@ -386,7 +421,7 @@ export class Roots {
     if (retried.found.length > 1) throw ambiguousPath(input, retried.found);
     if (retried.found[0] !== undefined) return retried.found[0];
     if (direct.left || retried.left) throw outsideRootsAndScratch(input);
-    throw new ToolError('path-not-found', `path not found: ${input}`, { path: input });
+    throw pathNotFound(input, this.roots, this.scratch);
   }
 
   /**

@@ -573,7 +573,11 @@ export async function batchReport(
   // Warnings (they block nothing): the library's.
   const warnings: unknown[] = [
     ...libraryWarningViews(result),
-    ...result.layoutWarnings.map((message) => ({ code: 'layout-warning', message })),
+    ...result.layoutWarnings.map((message) => ({
+      code: 'layout-warning',
+      ...result.layoutPlaces.get(message),
+      message,
+    })),
     ...result.deprecations.map((d) => ({
       code: d.code ?? 'deprecated-op',
       op: d.index,

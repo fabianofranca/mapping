@@ -3,17 +3,26 @@ import {
   prepareRevision,
   reviseProposal,
   type Change,
+  type ComponentCatalog,
   type Proposal,
   type ReviseError,
 } from '../src/model';
 import { MAX_WRITE_TREE_NODES } from './treeOps';
 import { aliasesOf } from './batchAnswer';
-import { batchReport, createdRefs, prepareBatch, readMapping, sha256 } from './changes';
+import {
+  batchReport,
+  createdRefs,
+  prepareBatch,
+  readMapping,
+  sha256,
+  type PrepareOptions,
+} from './changes';
 import { ToolError, type McpErrorCode } from './errors';
 import { proposalIconPackFiles } from './iconPackOps';
 import { Refs } from './items';
+import { componentPath } from './proposalPackage';
 import type { Operation } from './operations';
-import type { ProjectLocation } from './projects';
+import { loadCatalog, type LoadedProject, type ProjectLocation } from './projects';
 import { ProposalRefs, type ResolvedProposal } from './proposalRefs';
 import {
   listStored,
@@ -159,6 +168,32 @@ interface Computed {
   readonly view: Json;
 }
 
+/**
+ * A proposal that brings a library package is revised over that package, as the preview over it is (decision 10 of
+ * #4002): its components and fonts are read from the proposal folder. `withCatalog` gives the loaded project the catalog the
+ * batch started from, for the revision's settle and the labels (the project's own when the proposal brings no package).
+ */
+function packageOver(roots: Roots, location: ProjectLocation, current: Proposal) {
+  const packagePath = componentPath(current);
+  let catalog: ComponentCatalog | undefined;
+  const options: Pick<PrepareOptions, 'catalogFor' | 'packagePath'> =
+    packagePath === undefined
+      ? {}
+      : {
+          catalogFor: async (base) =>
+            (catalog = await loadCatalog(roots, location.dir, base, packagePath)),
+          packagePath,
+        };
+  return {
+    options,
+    /** The loaded project with the catalog the batch started from. */
+    withCatalog: (loaded: LoadedProject): LoadedProject => ({
+      ...loaded,
+      catalog: catalog ?? loaded.catalog,
+    }),
+  };
+}
+
 async function compute(
   roots: Roots,
   location: ProjectLocation,
@@ -171,11 +206,13 @@ async function compute(
   refuseMergeProposal(current, location);
   const drop = args.drop ?? [];
   const operations = args.operations ?? [];
+  const over = packageOver(roots, location, current);
   const prepared = await prepareBatch(roots, location, operations, {
     now,
     signal,
     treeNodeLimit: MAX_WRITE_TREE_NODES,
     ...(await revisionReserve(roots, location, current.id)),
+    ...over.options,
     startFrom: (project, catalog, people) => {
       const prep = prepareRevision(project, current, drop, { catalog, people });
       if (!prep.ok) throw toToolError(prep.error);
@@ -201,7 +238,8 @@ async function compute(
       'a new or replaced library package does not fit in a revision: send it in a new proposal (propose_changes)',
     );
   }
-  const { loaded, result } = prepared;
+  const { result } = prepared;
+  const loaded = over.withCatalog(prepared.loaded);
   const revised = reviseProposal(loaded.project, current, {
     drop,
     ...(operations.length > 0 ? { after: result.project } : {}),

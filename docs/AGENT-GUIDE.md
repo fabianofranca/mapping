@@ -116,6 +116,7 @@ A project (schema v25) is a set of **pages**, each one a canvas of its own: cont
 - **Move with `move_to_page { roots, page }`.** Each root (container, canvas marking or floating note, by reference, id or alias) goes to the page with everything that belongs to it and keeps its relative positions; the group enters at the right of the destination's content. If an arrow joins something that moves and something that stays, nothing is changed and the operation fails with `page-arrow-crossing` and `arrows: [{ arrow, from, to }]` (references): add the other end's root to `roots` or delete the arrow, then call again. **An anchor is refused the same way:** if a marking is anchored to another (`anchor.to`) and only one of them would change page, nothing is changed and the operation fails with `page-anchor-crossing` and `anchors: [{ marking, to }]` (references; with an arrow crossing as well the code is `page-arrow-crossing` and both lists are filled): add the other marking's root to `roots`, or remove the anchor with `update_marking` and `anchor: null`, then call again. An anchor is never released in silence by a page move. A marking inside a container moves with its root and its anchors to siblings go along: it is not a root (`not-root`). A locked root still fails with `locked`.
 - **Manage the list with `add_page`, `update_page` and `delete_page`.** `add_page { name }` appends a page (an empty or repeated name, case-insensitive, fails with `page-name-empty` or `page-name-taken`); `update_page { page, name?, position? }` renames and/or reorders it (`position` is the 0-based place among the pages; with neither field it is a successful no-op, like `update_marking` with no field); `delete_page { page, move_to? , discard? }` deletes it: with content you must say what happens, `move_to` (the page that receives every root, as `move_to_page`, which can also fail with `page-arrow-crossing` or `page-anchor-crossing`; **locked roots go along** and stay locked, `delete_page` never fails with `locked`) or `discard: true` (the containers, markings, arrows and annotations of the page go away with it), otherwise it fails with `page-not-empty` and `contents` (what is on the page); an empty page goes without either; the last page cannot go (`page-last`). **A conversation on an empty spot of the deleted page becomes an orphan even with `move_to`** (its file lives outside `mapping.json`, so the delete cannot rewrite it): read `list_threads` after the delete and, if the question still holds, open it again on the new page.
 - **Proposals.** The same operations go in `plan_changes` and `propose_changes`. A proposal that creates, renames, reorders or removes pages, or moves a root to another page, is written as `formatVersion` 10 (the user accepts or rejects the page change whole); the others keep their earlier version. Accepting only part of a group that changes page can leave an arrow between pages: the app calls it the invalid set and offers the two exits.
+- **Read the flow with `get_flow`.** `get_flow { project, page? }` tells which screen leads to which: per page, `nodes` (its containers with `ref`, `name` and canvas `rect`, and the canvas markings an arrow starts or ends at) and `edges` (its arrows, each with `from` and `to`: the end marking and its `container`, `null` on the canvas). Compare an edge's two `container` refs to tell a change of screen from a link inside one. It reads a batch (`operations`, `operationsFile`) or an open `proposal` too, and what they create carries its `alias` and `provisional: true`: check the flow you are about to propose before proposing it. `render_page` draws the same page (see "Viewing the images").
 - **A conversation point on the canvas** belongs to a page: `open_thread` with `{ point: { container: null, x, y, page } }` needs `page` when the project has several pages (`page-required`); the point is read back with its `page`.
 
 ## Viewing the images
@@ -134,6 +135,7 @@ The two image tools return the **image** (`image` content) and, before it, a JSO
   - In a **background-only container** the crop is the **drawing of the components** (`drawing: "rendered"`), the same as `render_container`: real text, shadow (outer and inner, `inner: true`), dashes, icons and the images of the library package; gradients (linear, radial and angular, painted per pixel); only the remote image (a placeholder) is simplified.
   - A background-only container whose `background` is a token (`{ "$token": "surface" }`) is painted with the **resolved color** in its effective drawing mode (the `get_container` `resolvedBackground`); `render_*` with `drawingMode` resolves it with the pinned axes, so the same screen shows the light and the dark board.
 - **An arrow's image.** `get_marking_image` of an **arrow** whose two ends are in one container returns the crop of the box over the arrow and both ends (`padding` adds context; `mode: "context"` shows the whole container with the box outlined in magenta), drawn like `render_container`: the file underneath, the components, the arrows. `outlineChildren` does nothing on an arrow (a warning says so). An arrow between containers or on the canvas has no image (`arrow`): `render_container` of a container draws the arrows whose two ends are in it.
+- **`render_page(project, page, { zoom, drawingMode, labels, format, proposal?, operations?, operationsFile? })`** — the whole page as one image: every container at its place on the page's canvas, drawn as `render_container` draws it, with every arrow of the page (inside a screen, between screens or to a canvas marking) and the container names over the screens (`labels`, default true). By default the largest side is 2,048 px; `zoom` is pixels per canvas unit, and a page that passes the pixel limit fails with `image-too-large`. Read the answer's `region` (the canvas window the image shows: a canvas point `(x, y)` is at `((x - region.x) * scale, (y - region.y) * scale)`) and `containers` (`ref`, `name`, canvas `rect` and place in the image). Use it to see the flow you built, and `get_flow` to read it. A batch or a proposal is drawn as it would be, with nothing written.
 - A **canvas marking** (`canvas-marking`, no container) has no image to crop: use `get_container_file` of the containers under it (`members` of `get_marking`).
 - **`get_container_file(ref, { maxSize, format })`** — the whole image of a container that has a file, reduced if it exceeds `maxSize`. If it fits and no other format is requested, it is the original file. On a background-only container it fails with `container-without-file`.
 - **`render_marking(ref, { zoom, drawingMode, direction, background, arrows, padding, format, proposal?, operations?, operationsFile? })`** and **`render_container(ref, { zoom, region?, drawingMode, direction, background, arrows, format, proposal?, operations?, operationsFile?, compare? })`** — **see the component's drawing** without opening the app: a PNG of the marking's drawing (with its children) or of the whole container, with **real text** (an embedded free font, or the library's `fonts`), stroke with `align`/`cap`/`join`/`sides`, dashes, shadow and icons (partial `sides` follow the corner arcs, and `stroke.cornerRadius` sets the outline's radius). It is the server's drawing, not a capture of the app: check the fit, the line breaks and the colors, and use the app for the finishing.
@@ -213,6 +215,7 @@ A field can also name a token of the project: a type whose component reads `$tok
    - `ready`: whether the review is finished.
 7. **Fix it in the same proposal with `revise_proposal` while nothing has been applied; afterwards, `propose_changes` with `supersedes`.** `get_proposal_review` says whether it is possible (`revisable`) and points the way in the `hint`.
    - **`revise_proposal(ref, { drop?, operations?, operationsFile?, dryRun? })`**: `drop` removes changes by id (`c3`, as `get_proposal` shows; it follows dependencies); `operations` (the `propose_changes` vocabulary; or `operationsFile`, from the scratch folder, for a large fix) replaces or adds on top of the proposal's **whole proposed state**, so an item that it creates is edited by its final id (`mapping://…`); the `$name` aliases are valid. Use `dryRun: true` to see the result without writing. The response brings `revised`, `revision`, `counts` and the lists `changed`, `added`, `dropped` and `aliases`; `detail: "full"` adds `created`.
+   - **A proposal that brings a library is revised like any other.** When the proposal applies or updates a library package (`apply_specialization`, `update_specialization`), `revise_proposal` reads that package from the proposal folder, as `render_container` over the proposal does: you can add a `create_tree` of one of its component types, `update_tree` on a root the proposal created or `create_marking` `inside` an instance it created, before the person applies the first proposal of a new prototype. The revision measures text with the package's fonts and resolves its images, so the rectangles it stores are the ones the preview draws. A revision that carries a new or replaced package of its own still goes in a new proposal.
    - The replaced change loses its decision (goes back to undecided) and gets the "Revised" mark; the notes stay. A change that the user **has already accepted** (and that has not been applied yet) is frozen: replacing or removing it gives `change-frozen`, and then ask them to clear the decision or send a new proposal with `supersedes`. The replaced and new ones await the user (`awaitingUser` in `get_proposal_review`), without counting as rejected.
    - When **revising** a proposal that changes a value, send only the value change: the layout gives the new rectangles in the revision, and no `fit_marking` or `arrange_marking` is needed (see "The size of a materialized marking").
    - With something already applied (`proposal-applied`), or with a new or replaced library package (`revise-unsupported`), send `propose_changes` with `supersedes` pointing to the previous proposal, **with only the fixes**: read the current project (what was accepted has already been applied), redo what was rejected taking the notes into account, and nothing of what was accepted. The **already applied** previous one (the normal case, with the review complete) stays `applied`: it is history and does not change status; the response brings `superseded: { status: "applied", note }` and the app shows on it "Applied · superseded by <title of the new one>", with **Open the new one** (the link is the new one's `supersedes`). Only a previous one still **open** becomes `superseded` (keeping decisions and notes). Repeat until the user accepts everything.
@@ -811,8 +814,7 @@ To build a screen from a written request or a reference image, use the library t
 - **Seeing where two drawings differ:** `render_container` with `compare` draws two sides and returns the regions whose pixels differ (`compare.ref` takes another container of the same project); it is an exact pixel difference at the call's `zoom`, not a verdict on the structure.
 - **Tips:** build a component screen with `inside`, not with rectangles traced over the pixels; when the reference comes from another design system, the role and the structure of each part usually say more than the color or the exact look; the rationale is a good place to say what had no equivalent and what was left out.
 
-**When the library lacks something**, the server infers the value and `get_design_guidance` tells you its `source`; say what was assumed, from where, and what the library could declare (`get_design_guidance({ path, draft: true })` drafts that `design` section for the library's author). The order is: what the library declares, its tokens, the components themselves (their `gap`, `padding` and sizes, read in `get_component` with `include: ["component"]`), then the neutral default: spacing in multiples of 4 (8 between related items, 16 as the screen margin, 24 between sections), a 360 × 800 container for a phone request and 1280 × 800 otherwise with a `#FFFFFF` background, and the three text levels by the sizes the library's text type offers. For a job with no component, assemble it from what the library has; when that is not possible, use a plain marking with a free annotation that says what it stands for, and a conversation (`open_thread`) on it.
-
+**When the library lacks something**, the server infers the value and `get_design_guidance` tells you its `source`; say what was assumed, from where, and what the library could declare (`get_design_guidance({ path, draft: true })` drafts that `design` section for the library's author). The order is: what the library declares, its tokens, the components themselves (their `gap`, `padding` and sizes, read in `get_component` with `include: ["component"]`), then the neutral default: spacing in multiples of 4 (8 between related items, 16 as the screen margin, 24 between sections), a 360 × 800 container for a phone request and 1280 × 800 otherwise with a `#FFFFFF` background, and the three text levels by the sizes the library's text type offers. For a job with no component, assemble it from what the library has; when that is not possible, write a small library of the project's own pieces ("The project's own pieces", below); and when that is not worth it, use a plain marking with a free annotation that says what it stands for, and a conversation (`open_thread`) on it.
 **Findings inform, they never block.** A finding (a design rule, an `audit_container` finding, an audit warning) never stops a proposal: fix what can be fixed, put what is kept in the rationale with the reason, and `open_thread` on the item when the request conflicts with a rule and the developer must decide (two primary actions, for example). A `must` rule you go against asks for the same: a reason in the rationale, or a conversation, and then you carry on. For a design question that comes up while building (how much space between cards, which text size for a caption), call `get_design_guidance` with a `query` or a `topic` instead of guessing. Never refuse to build, and never drop a finding in silence.
 
 **Example: the Team screen in `ui/…`**, its main state and its empty state (an excerpt of a batch that also builds the loading and error states, each linked with `variantOf`):
@@ -895,6 +897,254 @@ To build a screen from a written request or a reference image, use the library t
     }
   }
 ]
+```
+
+### The project's own pieces
+
+**A small library for the project's own pieces.** A piece the applied library lacks (a banner with a trend line, a bar chart) can be a component of a small library of its own, written with the `spec-author` skill: one type and one component file per piece, in a folder inside the roots. Validate it with `validate_library` (level 3) and bring it **in the same batch** that uses it: `apply_specialization` with `file` = the folder first, then `create_tree` with the pieces next to the components of the library the project already applies; the proposal carries both. The trend line is a `polyline` over a `table` field and the bars are a `repeat` over a `table` field, so the numbers stay in the annotation and the drawing follows them. A piece follows the applied library's colors and drawing mode with `$tokenNamed` and a literal name (`{ "$tokenNamed": "primary", "default": "#1E88E5" }`): the name is read among the tokens of the piece's own library first, then the other applied libraries in `specializations[]` order, in the drawing mode of its container, so it draws the project's `primary` in light and in dark and falls back to `default` only where no library declares it. Its limits: it works only where a color or a font family is expected (a size, a radius or a gap cannot take a token from another library), it takes no `alpha` or `over`, and outside a project (the Catalog, the library preview, `validate_library`) the `default` is what draws. A library that re-themes another, a component shared by the whole project or a tree reused between screens are not possible yet (#5322); `docs/COMPONENT-FORMAT.md`, "A token named by a field value", has the rules. The example, two pieces (the files of the folder, by path):
+
+```json
+{
+  "mine.spec.json": {
+    "format": "mapping-spec",
+    "formatVersion": 15,
+    "id": "mine",
+    "name": "Mine",
+    "version": 1,
+    "layers": [
+      {
+        "id": "pieces",
+        "name": "Pieces",
+        "color": "#6750A4",
+        "annotationTypes": [
+          {
+            "id": "hero",
+            "name": "Hero",
+            "description": "A banner with a title and a trend line over a gradient.",
+            "component": "components/hero.json",
+            "fields": [
+              {
+                "key": "title",
+                "label": "Title",
+                "type": "string"
+              },
+              {
+                "key": "trend",
+                "label": "Trend",
+                "type": "table",
+                "columns": [
+                  {
+                    "key": "day",
+                    "label": "Day",
+                    "type": "number"
+                  },
+                  {
+                    "key": "value",
+                    "label": "Value",
+                    "type": "number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "bars",
+            "name": "Bars",
+            "description": "A bar chart: one bar per row, as tall as its value.",
+            "component": "components/bars.json",
+            "fields": [
+              {
+                "key": "bars",
+                "label": "Bars",
+                "type": "table",
+                "columns": [
+                  {
+                    "key": "label",
+                    "label": "Label",
+                    "type": "string"
+                  },
+                  {
+                    "key": "value",
+                    "label": "Value",
+                    "type": "number"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "components/hero.json": {
+    "format": "mapping-component",
+    "formatVersion": 4,
+    "id": "hero",
+    "name": "Hero",
+    "size": {
+      "width": 360,
+      "height": 160
+    },
+    "preview": {
+      "title": "Revenue",
+      "trend": [
+        {
+          "day": 0,
+          "value": 3
+        },
+        {
+          "day": 1,
+          "value": 5
+        },
+        {
+          "day": 2,
+          "value": 4
+        },
+        {
+          "day": 3,
+          "value": 8
+        }
+      ]
+    },
+    "template": {
+      "type": "frame",
+      "layout": {
+        "type": "none"
+      },
+      "cornerRadius": 16,
+      "fill": {
+        "type": "linear",
+        "angle": 90,
+        "stops": [
+          {
+            "offset": 0,
+            "color": {
+              "$tokenNamed": "primary",
+              "default": "#1E88E5"
+            }
+          },
+          {
+            "offset": 1,
+            "color": {
+              "$tokenNamed": "tertiary",
+              "default": "#0D47A1"
+            }
+          }
+        ]
+      },
+      "children": [
+        {
+          "type": "text",
+          "text": {
+            "$field": "title"
+          },
+          "anchors": {
+            "left": 16,
+            "top": 16
+          },
+          "width": "hug",
+          "color": {
+            "$tokenNamed": "on-primary",
+            "default": "#FFFFFF"
+          },
+          "font": {
+            "size": 20,
+            "weight": 600
+          }
+        },
+        {
+          "type": "polyline",
+          "field": "trend",
+          "x": {
+            "$field": "day"
+          },
+          "y": {
+            "$field": "value"
+          },
+          "yMin": 0,
+          "curve": "smooth",
+          "anchors": {
+            "left": 16,
+            "right": 16,
+            "bottom": 16
+          },
+          "height": 72,
+          "stroke": {
+            "color": {
+              "$tokenNamed": "on-primary",
+              "default": "#FFFFFF"
+            },
+            "width": 2,
+            "join": "round"
+          }
+        }
+      ]
+    }
+  },
+  "components/bars.json": {
+    "format": "mapping-component",
+    "formatVersion": 4,
+    "id": "bars",
+    "name": "Bars",
+    "size": {
+      "width": 360,
+      "height": 140
+    },
+    "preview": {
+      "bars": [
+        {
+          "label": "Mon",
+          "value": 40
+        },
+        {
+          "label": "Tue",
+          "value": 70
+        },
+        {
+          "label": "Wed",
+          "value": 55
+        },
+        {
+          "label": "Thu",
+          "value": 90
+        }
+      ]
+    },
+    "template": {
+      "type": "frame",
+      "layout": {
+        "type": "none"
+      },
+      "children": [
+        {
+          "type": "repeat",
+          "field": "bars",
+          "layout": {
+            "type": "row",
+            "gap": 12,
+            "align": "end"
+          },
+          "anchors": {
+            "left": 16,
+            "bottom": 16
+          },
+          "template": {
+            "type": "frame",
+            "width": 32,
+            "height": {
+              "$field": "value"
+            },
+            "cornerRadius": 4,
+            "fill": {
+              "$tokenNamed": "primary",
+              "default": "#1E88E5"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
 ```
 
 ### Sources of structure for a screen
@@ -1669,7 +1919,7 @@ The `codeRef` field (where the instance was implemented) left the format: the re
 
 ## Errors
 
-Failures come back as `isError` with a JSON `{"error": {"code", "message", …}}`. An invalid operation is checked by the server, inline or from an `operationsFile`: the tool schema lists only the op names, so a wrong shape comes back as `invalid-arguments` with `invalid batch;` and the first problems (`<index>.<key>: <what is wrong>`); read the operation's shape with `get_operations`. In a batch (`plan_changes`, `propose_changes`), each operation's error comes in `errors`, with the same `code`, without stopping the others. The list below is **complete** for the server's own codes (the registry is in `mcp/errors.ts`, and a test checks that every code in it is here). The rest are **model rules** (`locked`, `rect-out-of-image`, `owner-required`, `duplicate-key`…): the `message` explains what to fix. Some also bring `detail` (the concrete fact) and `hint` (the next step): `rect-too-small` (a marking with no component) says the received size and the minimum that applied (`received 5×3 px; minimum 8×8 px`) and says to increase `width`/`height`; `not-fittable` (`fit_marking` on a marking with no component) says that only a materialized marking has a materialization; `image-overlap` says the reference of the **other** container it overlaps (`overlaps the container mapping://…`) and says to change `x`/`y`/`scale` or the container's size, or to move the other one first. The `detail` comes whole, even with `: ` inside.
+Failures come back as `isError` with a JSON `{"error": {"code", "message", …}}`. An invalid operation is checked by the server, inline or from an `operationsFile`: the tool schema lists only the op names, so a wrong shape comes back as `invalid-arguments` with `invalid batch;` and the first problems (`<index>.<key>: <what is wrong>`); read the operation's shape with `get_operations`; the message ends with `(accepts: …)`, the shape the key or value should have, so the shape is usually right there. `unknown-field` brings `fields`, the names the type does accept. A warning that a materialized layout produces (a column that does not fit) brings the `op` and `node` that caused it. A path that is not found brings `roots` (and `scratch` for an input file) and a `hint`; a path written from a root's folder name (`specializations/<package>` with `--root specializations`) is found as the batch's input files do. In a batch (`plan_changes`, `propose_changes`), each operation's error comes in `errors`, with the same `code`, without stopping the others. The list below is **complete** for the server's own codes (the registry is in `mcp/errors.ts`, and a test checks that every code in it is here). The rest are **model rules** (`locked`, `rect-out-of-image`, `owner-required`, `duplicate-key`…): the `message` explains what to fix. Some also bring `detail` (the concrete fact) and `hint` (the next step): `rect-too-small` (a marking with no component) says the received size and the minimum that applied (`received 5×3 px; minimum 8×8 px`) and says to increase `width`/`height`; `not-fittable` (`fit_marking` on a marking with no component) says that only a materialized marking has a materialization; `image-overlap` says the reference of the **other** container it overlaps (`overlaps the container mapping://…`) and says to change `x`/`y`/`scale` or the container's size, or to move the other one first. The `detail` comes whole, even with `: ` inside.
 
 In a tree (`create_tree` and `update_tree`), each error has the `node` of the problem: the path, such as `tree.children[1].children[0]`. An error with no `node` is about the operation's own arguments (`container`, `inside`, `at`, `tree`, `file` or the limits; for `update_tree` also `marking`). Within a tree, `alias-unavailable` means the tree failed and its aliases are not defined; `invalid-parent` means `children` on a node whose component has no slot; `unknown-alias` means a node cites an alias declared further on in the tree.
 
@@ -1696,7 +1946,7 @@ In a tree (`create_tree` and `update_tree`), each error has the `node` of the pr
 | `unknown-icon-pack`                                | `update_icon_pack` or `delete_icon_pack` cites a pack the project does not have (by id or name): see `iconPacks` in `get_project`. A pack created in the same batch is cited by its id.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `duplicate-icon-pack`                              | `create_icon_pack` with an id or a name (case-insensitive) another pack already has, or `update_icon_pack` renaming to a taken name.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `invalid-icon-pack`                                | `create_icon_pack` or `update_icon_pack` that would leave a pack invalid: an id that is not `[a-z0-9][a-z0-9-]*`, no icon (no `.svg` file converted, an empty `file`), a `file` that is not a valid `mapping-icons` file (the message names the problem), or `remove` taking out every icon (delete the pack instead).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `path-not-found`                                   | The given path (source file, specialization) does not exist in any root.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `path-not-found`                                   | The given path (source file, specialization) does not exist in any root; `roots` lists where the server looked and `hint` the rule (also tried without a first segment that names a root folder).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `ambiguous-path`                                   | A relative `operationsFile` or image path that two folders of the same base name hold (two scratch folders called `scratch`): `candidates` lists both real paths; send the absolute one.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `invalid-path`                                     | Empty or invalid path; in `find_by_code`, a code path that is not relative to the repository root.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `not-a-file`                                       | The path is a folder (or something other than a file).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -1849,6 +2099,7 @@ Concurrent writing of a conversation uses the usual `revision-conflict` (call ag
 
 ## Best practices
 
+- When the library lacks a piece (a chart, a banner), prefer a small library of the project's own pieces, applied in the same batch, to a plain marking with a free annotation: its data stays in the annotation and the drawing follows the applied library's colors with `$tokenNamed` (see "Changing a project: proposals for review"). The design guide's last chapter, "Beyond correctness", is reading on identity, emphasis, data visualization and journeys: read it before you plan a screen, and never take it for a rule.
 - Prefer `list_markings` with filters over opening marking by marking; use `incomplete: true` to find what is left to fill in.
 - Build a screen with one `create_tree`, not a list of `create_marking`: it is checked as a whole, reports every problem with its `node`, and needs no rectangle. Read a screen back with `get_tree` to change it or to make a state of it.
 - Change a screen that exists with `get_tree` (`nodeRefs: true`) and one `update_tree` per root, not one operation per difference: edit the tree you read and send it back, and the instances that stay keep their ids.

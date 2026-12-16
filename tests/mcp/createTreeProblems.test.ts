@@ -74,6 +74,19 @@ describe.each(SCREEN_LIBRARIES)(
       nothingCreated(reply);
     });
 
+    it('an unknown field lists the type fields, so the agent fixes it without another read', async () => {
+      const reply = await plan(
+        ws.mcp,
+        withTree({
+          type: kit.root,
+          children: [{ type: kit.labeled.type, values: { nope: 'x' } }],
+        }),
+      );
+      expect(codesByNode(reply)).toEqual([['tree.children[0]', 'unknown-field']]);
+      expect(reply.errors![0]!.fields).toEqual(expect.arrayContaining([kit.labeled.key]));
+      expect(reply.errors![0]!.fields).not.toContain('nope');
+    });
+
     it('the message of a rect says that a tree carries no geometry', async () => {
       const reply = await plan(
         ws.mcp,

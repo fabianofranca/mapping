@@ -205,6 +205,8 @@ The server infers what the library does not declare and `get_design_guidance` gi
 3. The components themselves: their `gap`, `padding` and sizes, read in `get_component` with `include: ["component"]`.
 4. The neutral default.
 
+When the job has no component and assembling does not give it (a banner with a trend line, a bar chart), a third resource sits between assembling and a plain marking with a free annotation: a small library of the project's own pieces, written with the `spec-author` skill (one type and one component file per piece), checked with `validate_library` and applied **in the same batch** (`apply_specialization` with `file` = its folder first, then `create_tree` with its pieces next to the applied library's components). A piece follows the applied library's colors and drawing mode with `{ "$tokenNamed": "primary", "default": "#1E88E5" }` (a literal token name): it is read in the piece's own library first, then in the other applied libraries in `specializations[]` order, and only in a color or font-family position. It takes no number tokens, no `alpha` and no `over`, and outside a project (the Catalog, `validate_library`) the `default` draws. The agent guide ("Changing a project: proposals for review", "The project's own pieces") has a worked example of two pieces. The design guide's last chapter, "Beyond correctness", is reading on identity, emphasis, data visualization and journeys: read it while you plan, and never take it for a rule.
+
 Neutral defaults, version 1:
 
 - Spacing in multiples of 4: 8 between related items, 16 as the screen margin, 24 between sections.

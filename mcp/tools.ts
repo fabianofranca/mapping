@@ -49,6 +49,7 @@ import { registerComponentSearchTools } from './componentSearch';
 import { registerPatternTools } from './patternTools';
 import { registerRoleTranslateTools } from './roleTranslate';
 import { registerDesignAuditTools } from './designAuditTools';
+import { registerFlowTools } from './flowTools';
 import { DESIGN_KEY_TEXT } from './designAuditViews';
 import { registerDesignTools } from './designTools';
 import { registerThreadTools } from './threadTools';
@@ -1111,6 +1112,18 @@ export function registerTools(
         return renderContainer(roots, item.refs, container, options, images);
       }),
   );
+
+  registerFlowTools(server, {
+    roots,
+    images,
+    respond,
+    respondWithImage,
+    projectArg,
+    previewArgs,
+    drawingModeArg,
+    zoomArg,
+    previewNote: PREVIEW_NOTE,
+  });
 
   registerDesignAuditTools(server, {
     roots,
