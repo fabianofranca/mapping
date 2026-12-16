@@ -67,7 +67,7 @@ export interface PreviewArgs {
   readonly ref: string;
   readonly project?: string | undefined;
   readonly proposal?: string | undefined;
-  readonly operations?: readonly Operation[] | undefined;
+  readonly operations?: readonly unknown[] | undefined;
   readonly operationsFile?: string | undefined;
 }
 

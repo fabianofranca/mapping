@@ -206,13 +206,12 @@ describe('variantOf in add_container and update_container', () => {
 
   it('a variantOf that is not a string or null is invalid', async () => {
     const { name } = newProject();
-    await expect(
-      mcp.call('plan_changes', {
-        project: name,
-        operations: [box('$a', 390, { variantOf: 5 })],
-      }),
-    ).rejects.toThrow();
-    void errorOf;
+    // The tool schema lists only the op names (stage #4002, B1): the server's check refuses the shape.
+    const result = await mcp.call('plan_changes', {
+      project: name,
+      operations: [box('$a', 390, { variantOf: 5 })],
+    });
+    expect(errorOf(result).code).toBe('invalid-arguments');
   });
 });
 
