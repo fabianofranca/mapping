@@ -665,6 +665,25 @@ function planHint(changes: number, operations: number, treeNodes: number): strin
   return treeNodes > MAX_WRITE_TREE_NODES ? `${sent}; ${treeHint(treeNodes)}` : sent;
 }
 
+/** A `plan_changes` over an open proposal: the reference to echo and the batch options of the preview over it. */
+export interface OverProposal {
+  readonly ref: string;
+  readonly options: PrepareOptions;
+}
+
+/** The `hint` of a valid plan over a proposal: the batch goes into it with `revise_proposal` (1,000 operations per call). */
+function planOverHint(changes: number, operations: number, treeNodes: number): string {
+  if (changes === 0) {
+    return 'the operations change nothing in the proposal: there is nothing to add';
+  }
+  const sent =
+    'nothing was written; to add it to the proposal, send the same batch with revise_proposal';
+  if (operations > 1000) {
+    return `${sent}, which takes at most 1,000 operations per call (this batch has ${operations.toLocaleString('en-US')}): split it into parts, plan each part over the proposal before it and send them one after the other`;
+  }
+  return treeNodes > MAX_WRITE_TREE_NODES ? `${sent}; ${treeHint(treeNodes)}` : sent;
+}
+
 /** `plan_changes`: validates and summarizes the batch without writing anything (not even a proposal). */
 export async function planChanges(
   roots: Roots,
@@ -672,13 +691,20 @@ export async function planChanges(
   operations: readonly Operation[],
   now: () => number,
   signal?: AbortSignal,
+  over?: OverProposal,
 ): Promise<Record<string, unknown>> {
   // As a `propose_changes` without `supersedes` would: the names and the space of the open proposals are taken.
-  const prepared = await prepareBatch(roots, location, operations, {
-    now,
-    signal,
-    ...(await newProposalReserveAt(roots, location)),
-  });
+  // Over a proposal (decision 36 of #4002): the options are the preview's, over the proposal's whole proposed state.
+  const prepared = await prepareBatch(
+    roots,
+    location,
+    operations,
+    over?.options ?? {
+      now,
+      signal,
+      ...(await newProposalReserveAt(roots, location)),
+    },
+  );
   await checkpoint(signal);
   const report = await batchReport(prepared, signal);
   if (!prepared.valid) {
@@ -692,6 +718,10 @@ export async function planChanges(
   return {
     ...report,
     reviewChanges: proposed.length,
-    hint: planHint(proposed.length, operations.length, prepared.result.treeNodes),
+    ...(over === undefined ? {} : { proposal: over.ref }),
+    hint:
+      over === undefined
+        ? planHint(proposed.length, operations.length, prepared.result.treeNodes)
+        : planOverHint(proposed.length, operations.length, prepared.result.treeNodes),
   };
 }
