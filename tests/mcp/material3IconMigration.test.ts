@@ -36,15 +36,7 @@ const spec23 = (() => {
     readFileSync(join(LIB, 'material3-compose.spec.json'), 'utf8'),
   );
   if (!parsed.ok)
-    throw new Error(
-      'unreadable library: ' +
-        JSON.stringify(parsed).slice(0, 200) +
-        JSON.stringify(
-          (parsed as any).issues
-            .map((i: any) => i.path + ' ' + i.message)
-            .filter((v: string, i: number) => i < 40),
-        ),
-    );
+    throw new Error('unreadable library: ' + JSON.stringify(parsed).slice(0, 600));
   return parsed.spec;
 })();
 
@@ -71,21 +63,18 @@ function oldIconType(t: SpecAnnotationType): SpecAnnotationType {
     'icon-button': 'icon',
     'icon-toggle-button': 'icon',
   };
-  const out = { ...t } as SpecAnnotationType & {
-    code?: Record<string, Record<string, unknown>>;
-  };
+  const out: SpecAnnotationType = { ...t };
   if (labels[t.id] !== undefined) out.labelField = labels[t.id]!;
-  const compose = out.code?.compose;
+  const compose = t.code?.['compose'] as unknown as Record<string, unknown> | undefined;
   if (t.id === 'icon' && compose !== undefined) {
-    const { imageVector: _p, ...params } = (compose.params ?? {}) as Record<
-      string,
-      unknown
-    >;
-    const { imageVector: _v, ...values } = (compose.values ?? {}) as Record<
-      string,
-      unknown
-    >;
-    out.code = { ...out.code, compose: { ...compose, params, values } };
+    const params = { ...(compose['params'] as Record<string, unknown> | undefined) };
+    const values = { ...(compose['values'] as Record<string, unknown> | undefined) };
+    delete params['imageVector'];
+    delete values['imageVector'];
+    out.code = {
+      ...t.code,
+      compose: { ...compose, params, values },
+    } as unknown as SpecAnnotationType['code'];
   }
   return out;
 }
