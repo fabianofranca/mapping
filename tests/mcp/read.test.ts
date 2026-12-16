@@ -1100,6 +1100,7 @@ describe('resources and instructions', () => {
       'get_library_document',
       'get_marking',
       'get_marking_image',
+      'get_operations',
       'get_pattern',
       'get_perspective',
       'get_project',

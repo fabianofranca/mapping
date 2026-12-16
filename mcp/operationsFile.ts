@@ -28,7 +28,8 @@ export const operationsListSchema = z
   .max(MAX_FILE_OPERATIONS);
 
 export interface OperationsArgs {
-  readonly operations?: readonly Operation[];
+  /** The inline batch as the tool schema lets it through (the op name and loose keys): `resolveOperations` validates it. */
+  readonly operations?: readonly unknown[];
   readonly operationsFile?: string;
 }
 
@@ -61,6 +62,15 @@ function parseOperations(text: string, file: string, maxOperations: number): Ope
       path: file,
     });
   }
+  return validateOperations(data, `operationsFile ${basename(file)}`, { path: file });
+}
+
+/** The batch checked by `operationSchema`: the same function, and the same message, for an inline batch and a file. */
+function validateOperations(
+  data: unknown,
+  label: string,
+  details?: Record<string, unknown>,
+): Operation[] {
   const parsed = operationsListSchema.safeParse(data);
   if (parsed.success) return parsed.data;
   const issues = parsed.error.issues
@@ -68,8 +78,8 @@ function parseOperations(text: string, file: string, maxOperations: number): Ope
     .map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`);
   throw new ToolError(
     'invalid-arguments',
-    `operationsFile ${basename(file)}: invalid batch; ${issues.join('; ')}`,
-    { path: file },
+    `${label}: invalid batch; ${issues.join('; ')}`,
+    details,
   );
 }
 
@@ -93,7 +103,7 @@ export async function resolveOperations(
         'provide `operations` (the inline batch) or `operationsFile` (a .json inside the roots or the scratch folder)',
       );
     }
-    return operations;
+    return validateOperations(operations, 'operations');
   }
   const { real } = await roots.resolveInputFile(operationsFile);
   const info = await stat(real);

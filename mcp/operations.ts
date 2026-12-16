@@ -1299,3 +1299,27 @@ z.globalRegistry.add(operationSchema, { id: 'Operation' });
 
 export type Operation = z.infer<typeof operationSchema>;
 export type OperationName = Operation['op'];
+
+/**
+ * The op names, derived from `operationSchema` (stage #4002, B1, decision 13): a new operation enters the
+ * list, the tools' lean `operations` item and `get_operations` by itself.
+ */
+export const OPERATION_NAMES = operationSchema.options.map(
+  (option) => option.shape.op.value,
+) as [OperationName, ...OperationName[]];
+
+/**
+ * The `operations` item the tools list: the op name from the enum, any other key allowed. The server validates
+ * the whole operation with `operationSchema` (`resolveOperations`, the same path as an `operationsFile`), and
+ * `get_operations` gives each operation's shape on demand.
+ */
+export const leanOperationSchema = shared(
+  z
+    .looseObject({
+      op: z.enum(OPERATION_NAMES).describe('The operation name.'),
+    })
+    .describe(
+      'One operation: `op` is its name and the other keys are its arguments. Read the shape of the ones you use with `get_operations({ ops: [...] })` (without `ops` it lists every operation with one line); the server validates each one and answers `invalid-arguments` with what is wrong.',
+    ),
+  'OperationRef',
+);

@@ -25,7 +25,8 @@ import { listMarkings } from './markingList';
 import { modelToolError } from './modelErrors';
 import { previewedPerspective } from './perspectivePreview';
 import { findPerspective, perspectiveDetail } from './perspectives';
-import { operationSchema } from './operations';
+import { MAX_REFERENCE_OPS, operationReference } from './operationReference';
+import { leanOperationSchema } from './operations';
 import {
   MAX_WRITE_OPERATIONS,
   resolveOperations,
@@ -187,10 +188,12 @@ const proposalRefArg = z
   );
 
 const operationsArg = z
-  .array(operationSchema)
+  .array(leanOperationSchema)
   .min(1)
   .max(1000)
-  .describe('Operations, applied in order. See the AGENT-GUIDE.md resource.');
+  .describe(
+    'Operations, applied in order. Read the shape of the ones you use with `get_operations`; see the AGENT-GUIDE.md resource.',
+  );
 
 /**
  * Inline `operations` or `operationsFile` (decision 28): `plan_changes` and `propose_changes` accept
@@ -200,7 +203,7 @@ const batchOperationsArgs = {
   operations: operationsArg
     .optional()
     .describe(
-      'Operations, applied in order (inline). See the AGENT-GUIDE.md resource. Use `operations` OR `operationsFile`, never both.',
+      'Operations, applied in order (inline). Read the shape of the ones you use with `get_operations`; see the AGENT-GUIDE.md resource. Use `operations` OR `operationsFile`, never both.',
     ),
   operationsFile: z
     .string()
@@ -260,6 +263,26 @@ export function registerTools(
       roots.beginCall();
       return produce();
     });
+
+  server.registerTool(
+    'get_operations',
+    {
+      description:
+        'The reference of the batch operations (`operations` of plan_changes, propose_changes, revise_proposal, render_container and the other tools that take a batch), read on demand: the tools list only the op names. With no `ops` it lists every operation with one line; with `ops` (up to ' +
+        `${MAX_REFERENCE_OPS} names) it returns the JSON Schema of each one: the keys, their types and what each does. An unknown name is \`invalid-arguments\` with the known ones. Read the schemas of the operations you are about to use before writing the batch. It writes nothing.`,
+      inputSchema: {
+        ops: z
+          .array(z.string())
+          .max(MAX_REFERENCE_OPS)
+          .optional()
+          .describe(
+            `Operation names (\`create_marking\`, \`update_tree\`, ...), at most ${MAX_REFERENCE_OPS}. Omit to list every operation with its one-line description.`,
+          ),
+      },
+      annotations: READ_ONLY,
+    },
+    ({ ops }) => respond(async () => operationReference(ops)),
+  );
 
   server.registerTool(
     'list_projects',
@@ -1243,7 +1266,7 @@ export function registerTools(
           .optional()
           .describe('Ids of the changes to remove (`c3`), as get_proposal shows.'),
         operations: z
-          .array(operationSchema)
+          .array(leanOperationSchema)
           .max(1000)
           .optional()
           .describe(
