@@ -136,7 +136,7 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     // and most older errors out of the visible part.
     expect(by(15)).toBe(0);
     expect(by(17)).toBe(12);
-    expect(by(18)).toBe(17);
+    expect(by(18)).toBe(13);
     expect(by(21)).toBe(0);
     expect(by(23)).toBe(0);
     expect(by(26)).toBe(0);
@@ -147,9 +147,9 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     // The list is capped at 100: the rest are the `moreErrors`.
     expect(old.errors).toHaveLength(100);
     // 362 errors before D1 and C1, plus the 3 of D1, one `usage` error for each of the library's 50 types (C1 and C2)
-    // and the 71 of A3's `icon` fields.
+    // and the 71 of A3's `icon` fields and the 4 `placeholder` errors of B2 (#5345, `formatVersion` 41).
     expect(old.errors.length + (old.data['moreErrors'] as number)).toBe(
-      362 + 3 + 50 + 6 + 71,
+      362 + 3 + 50 + 6 + 71 + 4,
     );
     expect(snapshot(dir)).toEqual(before);
   });
@@ -278,7 +278,7 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
       ['layers[2].annotationTypes[25].structural'].sort(),
     );
     expect(by(17)).toBe(14);
-    expect(by(18)).toBe(14);
+    expect(by(18)).toBe(10);
     expect(by(21)).toBe(0);
     expect(by(23)).toBe(0);
     expect(by(26)).toBe(0);
@@ -290,7 +290,7 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
     expect(by(31)).toBe(35);
     expect(by(43)).toBe(35);
     // The cap of 100 hides the rest: every visible error is one of the listed versions.
-    const known = [15, 17, 18, 21, 23, 26, 29, 30, 31, 32, 43].reduce(
+    const known = [15, 17, 18, 21, 23, 26, 29, 30, 31, 32, 41, 43].reduce(
       (sum, v) => sum + by(v),
       0,
     );
@@ -304,7 +304,7 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
     // 363 errors before D1 and C1, plus the 3 of D1, one `usage` error for each of the library's 50 types (C1 and C2)
     // and the 71 of A3's `icon` fields.
     expect(old.errors.length + (old.data['moreErrors'] as number)).toBe(
-      363 + 3 + 50 + 8 + 71,
+      363 + 3 + 50 + 8 + 71 + 4, // + the 4 `placeholder` errors of B2 (#5345, formatVersion 41)
     );
     expect(snapshot(tela)).toEqual(beforeTela);
   });
