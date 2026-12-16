@@ -35585,6 +35585,45 @@
       "appliesIn": {
         "window": ["compact", "medium", "expanded"]
       }
+    },
+    {
+      "id": "list-compact",
+      "name": "List (compact)",
+      "description": "The list of a list-detail layout as a screen of its own in a compact window.",
+      "when": "A phone screen that shows a list of items and opens the chosen one on another screen.",
+      "whenNot": "In a medium or expanded window the list and the detail fit side by side: use list-detail. For a stream of cards, use the feed.",
+      "aliases": ["inbox list", "phone list", "list screen"],
+      "file": "patterns/list-compact.json",
+      "doc": "patterns/list-compact.md",
+      "appliesIn": {
+        "window": ["compact"]
+      }
+    },
+    {
+      "id": "detail-compact",
+      "name": "Detail (compact)",
+      "description": "The detail of a list-detail layout as a screen of its own in a compact window, with a back arrow.",
+      "when": "A phone screen that shows the chosen item of a list and goes back to the list.",
+      "whenNot": "In a medium or expanded window the detail sits beside its list: use list-detail.",
+      "aliases": ["phone detail", "detail screen", "item screen"],
+      "file": "patterns/detail-compact.json",
+      "doc": "patterns/detail-compact.md",
+      "appliesIn": {
+        "window": ["compact"]
+      }
+    },
+    {
+      "id": "supporting-pane-compact",
+      "name": "Supporting pane (compact)",
+      "description": "The main content with the supporting material in a bottom sheet, in a compact window.",
+      "when": "A phone screen with one main task and related material (notes, tools, suggestions) kept in a bottom sheet.",
+      "whenNot": "In an expanded window the supporting pane sits beside the content: use supporting-pane. When the two panes are a list and its detail, use list-compact and detail-compact.",
+      "aliases": ["bottom sheet pane", "phone side panel", "companion sheet"],
+      "file": "patterns/supporting-pane-compact.json",
+      "doc": "patterns/supporting-pane-compact.md",
+      "appliesIn": {
+        "window": ["compact"]
+      }
     }
   ],
   "design": {

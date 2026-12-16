@@ -66,7 +66,7 @@ const patternIds = (): string[] =>
 const search = () => screen.getByRole('searchbox', { name: t('catalog.view.search') });
 
 describe('the Catalog of Material 3 (Compose) with patterns, usage and search together', () => {
-  it('lists "Screen patterns" with the three patterns, among the layers and the documents', () => {
+  it('lists "Screen patterns" with the six patterns, among the layers and the documents', () => {
     view();
     const headings = [...document.querySelectorAll('.catalog-layer-name')].map(
       (h) => h.textContent,
@@ -77,9 +77,12 @@ describe('the Catalog of Material 3 (Compose) with patterns, usage and search to
     if (documents >= 0) expect(group).toBeGreaterThan(documents);
     expect(headings.indexOf(catalog.layers[0]!.name)).toBeGreaterThan(group);
     expect(patternIds().sort()).toEqual([
+      'pattern:detail-compact',
       'pattern:feed',
+      'pattern:list-compact',
       'pattern:list-detail',
       'pattern:supporting-pane',
+      'pattern:supporting-pane-compact',
     ]);
   });
 

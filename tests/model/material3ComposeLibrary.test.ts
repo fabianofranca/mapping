@@ -274,7 +274,20 @@ function signatureFiles(): string[] {
 const LIBRARY_DOCUMENTS = ['foundations', 'conventions'];
 
 /** The screen patterns of the root `patterns` (delivery #3658, C1), each a pattern file and a document. */
-const PATTERN_IDS = ['list-detail', 'supporting-pane', 'feed'];
+const PATTERN_IDS = [
+  'list-detail',
+  'supporting-pane',
+  'feed',
+  'list-compact',
+  'detail-compact',
+  'supporting-pane-compact',
+];
+
+/** The Window classes each pattern applies in: the expanded ones, the compact ones (B3 of #5319) and the feed. */
+function windowOf(id: string): string[] {
+  if (id === 'feed') return ['compact', 'medium', 'expanded'];
+  return id.endsWith('-compact') ? ['compact'] : ['expanded'];
+}
 
 describe('Material 3 (Compose) library', () => {
   it('has the specialization, the fonts, a component and a document per type', () => {
@@ -298,7 +311,7 @@ describe('Material 3 (Compose) library', () => {
     );
   });
 
-  it('declares the three screen patterns, each with when, whenNot, doc and appliesIn', () => {
+  it('declares the six screen patterns, each with when, whenNot, doc and appliesIn', () => {
     const patterns = (spec as unknown as { patterns?: Record<string, unknown>[] })
       .patterns;
     expect(patterns?.map((p) => p['id'])).toEqual(PATTERN_IDS);
@@ -309,7 +322,7 @@ describe('Material 3 (Compose) library', () => {
       expect(pattern['file'], id).toBe(`patterns/${id}.json`);
       expect(pattern['doc'], id).toBe(`patterns/${id}.md`);
       expect(pattern['appliesIn'], id).toEqual({
-        window: id === 'feed' ? ['compact', 'medium', 'expanded'] : ['expanded'],
+        window: windowOf(id),
       });
     }
   });

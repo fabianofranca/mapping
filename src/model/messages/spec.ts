@@ -47,6 +47,7 @@ export const specMessages = {
   'spec.valueMustBeNumber': 'the value must be a number',
   'spec.valueMustBeDate': 'must be a valid date YYYY-MM-DD',
   'spec.valueMustBeOption': 'must be one of the options',
+  'spec.valueMustBeIcon': 'must be an icon name or <pack>:<name>',
   'spec.valueNotForTable': 'does not exist for table',
   'spec.valueNotForRef': 'does not exist for ref',
   // Suggestions

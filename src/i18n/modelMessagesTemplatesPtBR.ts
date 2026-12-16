@@ -255,6 +255,7 @@ export const templatePtBR: {
   'model.spec.valueMustBeNumber': 'deve ser número',
   'model.spec.valueMustBeDate': 'deve ser uma data AAAA-MM-DD válida',
   'model.spec.valueMustBeOption': 'deve ser uma das options',
+  'model.spec.valueMustBeIcon': 'deve ser um nome de ícone ou <pacote>:<nome>',
   'model.spec.valueNotForTable': 'não existe para table',
   'model.spec.valueNotForRef': 'não existe para ref',
   'model.spec.suggestionsEmpty':
