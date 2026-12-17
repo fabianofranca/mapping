@@ -43,6 +43,7 @@ import {
   type SnapTarget,
 } from '../containment';
 import {
+  arrowBendAt,
   arrowHandleAt,
   arrowShape,
   nearestSide,
@@ -1254,17 +1255,21 @@ export class PointerInput {
     const shape = arrow && arrowShape(project, arrow);
     if (!arrow || !shape || store.readOnly.peek() || !canEditArrow(project, arrowId))
       return;
-    // The finger's reach, as `intentAt` uses for the same press.
+    // The finger's reach, as `intentAt` uses for the same press. A bend wins over the tip handle.
+    const touch = this.lastPointerType === 'touch';
+    const at = viewport.toCanvas(p);
+    const radius = touch ? TOUCH_HANDLE_RADIUS : undefined;
     const handle =
-      this.lastPointerType === 'touch'
+      arrowBendAt(shape, at, viewport.scale, radius) ??
+      (touch
         ? arrowHandleAt(
             shape,
-            viewport.toCanvas(p),
+            at,
             viewport.scale,
             TOUCH_HANDLE_RADIUS,
             TOUCH_ARROW_TOLERANCE,
           )
-        : arrowHandleAt(shape, viewport.toCanvas(p), viewport.scale);
+        : arrowHandleAt(shape, at, viewport.scale));
     if (handle?.kind !== 'point' && handle?.kind !== 'segment') return;
     const rest =
       handle.kind === 'segment'

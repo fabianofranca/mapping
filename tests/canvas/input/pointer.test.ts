@@ -2257,6 +2257,19 @@ describe('PointerInput: arrows (ME4)', () => {
       s.cleanup();
     });
 
+    it('double-click on a bend 3 px from the tip removes the bend, not the tip (route back to automatic)', () => {
+      // The tip of r1 is at (600, 700): the bend sits inside the tip handle's reach.
+      const project = setArrowRoute(straightProject(), 'r1', [{ x: 603, y: 700 }]);
+      const s = setup(false, project);
+      select(s, { kind: 'arrow', id: 'r1' });
+      s.doubleClick(603, 700);
+      expect(r1(s)?.points).toEqual([]);
+      expect(s.ui.selection.value).toEqual({ kind: 'arrow', id: 'r1' });
+      expect(undoAll(s)).toBe(1);
+      expect(r1(s)?.points).toHaveLength(1);
+      s.cleanup();
+    });
+
     it('double-click outside a waypoint removes nothing', () => {
       const project = setArrowRoute(straightProject(), 'r1', [{ x: 700, y: 300 }]);
       const s = setup(false, project);
