@@ -1,9 +1,13 @@
 import { resolvePath } from './components/library';
-import { iconNodes, parseIconsText, type IconSet } from './components/icons';
-import { nameFields } from './libraryIcons';
+import {
+  iconNodes,
+  parseIconsText,
+  type IconNodeRef,
+  type IconSet,
+} from './components/icons';
+import { drawsOutsideSet } from './libraryIcons';
 import { isRecord } from './isRecord';
 import type { Spec, SpecAnnotationType, SpecField } from './spec';
-import { isLibraryIconName } from './specStyles';
 
 // How usable a library is for an agent (decision 33 of #4002): counts and a hint per line, never an error or a warning.
 // Pure; `validate_library` hands over the spec and a reader of the package's files.
@@ -44,33 +48,27 @@ function offered(field: SpecField): readonly string[] {
   return [];
 }
 
-/** The keys of the fields that an `icon` node of the component reads for its `name`. */
-function iconReadKeys(text: string | undefined): ReadonlySet<string> {
-  if (text === undefined) return new Set();
+/** The `icon` nodes of the component file's template (none when it cannot be read). */
+function iconNodesOf(text: string | undefined): IconNodeRef[] {
+  if (text === undefined) return [];
   try {
     const json: unknown = JSON.parse(text);
-    return new Set(
-      iconNodes(isRecord(json) ? json.template : undefined).flatMap((node) =>
-        nameFields(node.name),
-      ),
-    );
+    return iconNodes(isRecord(json) ? json.template : undefined);
   } catch {
-    return new Set();
+    return [];
   }
 }
 
 function typeGaps(
   type: SpecAnnotationType,
-  keys: ReadonlySet<string>,
+  nodes: readonly IconNodeRef[],
   set: IconSet,
 ): IconGap[] {
-  return type.fields
-    .filter((field) => keys.has(field.key))
-    .flatMap((field) =>
-      offered(field)
-        .filter((value) => isLibraryIconName(value) && !Object.hasOwn(set.icons, value))
-        .map((value) => ({ type: type.id, field: field.key, value })),
-    );
+  return type.fields.flatMap((field) =>
+    offered(field)
+      .filter((value) => drawsOutsideSet(nodes, field.key, value, set))
+      .map((value) => ({ type: type.id, field: field.key, value })),
+  );
 }
 
 /** The `string` suggestions and `enum` options that an `icon` node's `name` reads and the set does not have. */
@@ -81,7 +79,7 @@ function iconGaps(spec: Spec, specPath: string, read: Read): IconGap[] {
     .flatMap((layer) => layer.annotationTypes)
     .filter((type) => type.component !== undefined)
     .flatMap((type) =>
-      typeGaps(type, iconReadKeys(read(resolvePath(specPath, type.component!))), set),
+      typeGaps(type, iconNodesOf(read(resolvePath(specPath, type.component!))), set),
     );
 }
 

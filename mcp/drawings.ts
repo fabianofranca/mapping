@@ -32,7 +32,7 @@ const entries = new Map<string, Entry>();
 /** A project without a valid key (P3): one entry per loaded object, so a list does not instantiate per row. */
 const unkeyed = new WeakMap<LoadedProject, Entry>();
 
-function instantiate(loaded: LoadedProject): ComponentDrawings {
+function instantiate(loaded: LoadedProject, containerId?: string): ComponentDrawings {
   const fonts = loaded.fonts ?? builtinFontBook();
   return createDrawingCache()(
     loaded.project,
@@ -40,7 +40,7 @@ function instantiate(loaded: LoadedProject): ComponentDrawings {
     measurerFor(fonts),
     0,
     undefined,
-    undefined,
+    containerId,
     loaded.people,
   );
 }
@@ -64,6 +64,18 @@ function entryOf(loaded: LoadedProject): Entry {
   entries.set(dir, entry);
   if (entries.size > MAX_ENTRIES) entries.delete(entries.keys().next().value!);
   return entry;
+}
+
+/**
+ * One container's drawings, as `render_container` draws a container (`createDrawingCache`'s `containerId`), not memoized:
+ * the design audit draws a changed container in each other drawing mode, and the whole project would be drawn once per
+ * container and mode (decision 8 of #5393). A container's drawing depends only on its own markings and pin.
+ */
+export function containerDrawings(
+  loaded: LoadedProject,
+  containerId: string,
+): ComponentDrawings {
+  return instantiate(loaded, containerId);
 }
 
 /** The drawings of the project's component markings (memoized by content). */

@@ -60,6 +60,7 @@ import type {
 // docs/SPEC-FORMAT.md and docs/ARCHITECTURE.md, "Specializations in the project and typed annotations".
 
 import { checkSimpleValue, isEmptyValue } from './fieldValues';
+import { iconValueHint, iconValueMessage } from './iconValueHint';
 import { tagSetText } from './tags';
 import {
   isEmptyStored,
@@ -294,6 +295,10 @@ function checkedSimple(
 ): JsonValue {
   if (isEmptyValue(value, field)) return null;
   const problem = checkSimpleValue(field, value);
+  if (problem === 'invalid-value' && field.type === 'icon') {
+    const hint = iconValueHint(value, undefined);
+    fail('invalid-value', iconValueMessage(at, value, hint), { key: at, value, ...hint });
+  }
   if (problem) fail(problem, at);
   return value;
 }

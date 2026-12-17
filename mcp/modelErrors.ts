@@ -283,6 +283,15 @@ function fieldsFact(data: ModelError['data']): { fields?: string[] } {
     : {};
 }
 
+/** The `expected` form and the `suggestion` an `invalid-value` of an `icon` field carries (decision 17), when they are text. */
+function iconFacts(data: ModelError['data']): { expected?: string; suggestion?: string } {
+  const { expected, suggestion } = data ?? {};
+  return {
+    ...(typeof expected === 'string' ? { expected } : {}),
+    ...(typeof suggestion === 'string' ? { suggestion } : {}),
+  };
+}
+
 /** The structured facts that some model errors carry besides the text (`arrows`, `contents`). */
 function structuredFacts(
   error: ModelError,
@@ -292,8 +301,11 @@ function structuredFacts(
   anchors?: CrossingAnchorView[];
   contents?: Record<string, number>;
   fields?: string[];
+  expected?: string;
+  suggestion?: string;
 } {
   if (error.code === 'unknown-field') return fieldsFact(error.data);
+  if (error.code === 'invalid-value') return iconFacts(error.data);
   if (error.code === 'page-arrow-crossing' || error.code === 'page-anchor-crossing') {
     const arrows = crossingArrows(error.data, refs);
     const anchors = crossingAnchors(error.data, refs);
@@ -322,6 +334,8 @@ export function describeModelError(
   anchors?: CrossingAnchorView[];
   contents?: Record<string, number>;
   fields?: string[];
+  expected?: string;
+  suggestion?: string;
 } {
   const hint = MODEL_ERROR_HINTS[error.code];
   let detail = specificDetail(error, refs);

@@ -4,6 +4,7 @@ import type {
   CreateMarkingArgs,
   MarkingContext,
 } from './batchMarkings';
+import type { IconSet } from './components/icons';
 import type { ComponentType } from './componentMarkings';
 import { ModelError } from './errors';
 import {
@@ -12,6 +13,7 @@ import {
   type TreeNode,
   type TreeProblem,
 } from './intentTree';
+import { iconValueHint, iconValueMessage, withArticle } from './iconValueHint';
 import { isRecord } from './isRecord';
 import { projectIndex } from './projectIndex';
 import { fieldOf, findSpecType } from './specLookup';
@@ -229,21 +231,40 @@ function simpleProblem(
   path: string,
   field: SpecSimpleColumn,
   value: JsonValue,
+  icons?: IconSet,
 ): TreeProblem | null {
   if (isEmptyValue(value, field)) return null;
   const bad = checkSimpleValue(field, value);
   if (bad === null) return null;
+  if (bad === 'unknown-option') {
+    return problemAt(
+      node,
+      bad,
+      `field ${path}: "${String(value)}" is not one of its options`,
+      { key: path, ...(field.type === 'enum' ? { options: field.options } : {}) },
+    );
+  }
+  if (field.type === 'icon') return iconProblem(node, path, value, icons);
   return problemAt(
     node,
     bad,
-    bad === 'unknown-option'
-      ? `field ${path}: "${String(value)}" is not one of its options`
-      : `field ${path}: the value is not a ${field.type}`,
-    {
-      key: path,
-      ...(field.type === 'enum' ? { options: field.options } : {}),
-    },
+    `field ${path}: the value is not ${withArticle(field.type)}`,
+    { key: path },
   );
+}
+
+/** The `invalid-value` of an `icon` field: what the value is not, the accepted form and the name it would be (decision 17). */
+function iconProblem(
+  node: string,
+  path: string,
+  value: JsonValue,
+  icons: IconSet | undefined,
+): TreeProblem {
+  const hint = iconValueHint(value, icons);
+  return problemAt(node, 'invalid-value', iconValueMessage(path, value, hint), {
+    key: path,
+    ...hint,
+  });
 }
 
 /**
@@ -255,6 +276,7 @@ function objectProblems(
   path: string,
   field: Extract<SpecColumn, { type: 'object' }>,
   value: JsonValue,
+  icons?: IconSet,
 ): TreeProblem[] {
   if (value === null) return [];
   if (!isRecord(value)) {
@@ -279,7 +301,7 @@ function objectProblems(
             fields: field.fields.map((f) => f.key),
           }),
         ]
-      : cellProblems(node, at, sub, inner);
+      : cellProblems(node, at, sub, inner, icons);
   });
 }
 
@@ -289,13 +311,14 @@ function cellProblems(
   path: string,
   field: SpecColumn,
   value: JsonValue,
+  icons?: IconSet,
 ): TreeProblem[] {
   if (field.type === 'ref') return [];
-  if (field.type === 'object') return objectProblems(node, path, field, value);
+  if (field.type === 'object') return objectProblems(node, path, field, value, icons);
   const found =
     field.type === 'table'
       ? tableProblem(node, path, value)
-      : simpleProblem(node, path, field, value);
+      : simpleProblem(node, path, field, value, icons);
   return found === null ? [] : [found];
 }
 
@@ -305,6 +328,7 @@ function valueProblemsOf(
   node: string,
   key: string,
   value: JsonValue,
+  icons?: IconSet,
 ): TreeProblem[] {
   const field = fieldOf(type, key);
   if (field === null) {
@@ -315,16 +339,17 @@ function valueProblemsOf(
       }),
     ];
   }
-  return cellProblems(node, key, field, value);
+  return cellProblems(node, key, field, value, icons);
 }
 
 function valueProblems(p: Project, node: TreeNode, resolved: Resolved): TreeProblem[] {
   if (node.values === undefined) return [];
   const type = findSpecType(p, resolved.typeRef)?.type;
   if (type === undefined) return [];
+  const icons = resolved.component.component.resolvedIcons;
   const found: TreeProblem[] = [];
   for (const [key, value] of Object.entries(node.values)) {
-    found.push(...valueProblemsOf(type, node.path, key, value));
+    found.push(...valueProblemsOf(type, node.path, key, value, icons));
   }
   return found;
 }

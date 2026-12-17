@@ -17,7 +17,7 @@ Do not use it to map an existing app's code or to write a library: those are oth
 
 ## The flow
 
-Eight steps, in this order. A step that does not apply is one line in the rationale, not a silent skip. Read the guide section "Building a screen" (`mapping-docs://AGENT-GUIDE.md`) for the short form.
+Eight steps, in this order. A step that does not apply is one line in the rationale, not a silent skip. Read the guide section "Building a screen" (`mapping-docs://AGENT-GUIDE.md`, with `read_doc({ doc: "AGENT-GUIDE.md", section: "Building a screen" })`, never the whole guide) for the short form.
 
 ### 1. Understand the input
 
