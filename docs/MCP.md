@@ -6,7 +6,7 @@ Only **folder** projects are within the MCP's reach; projects stored in the brow
 
 ## Installation
 
-1. Download `mapping-mcp.js` from the [latest `mcp-v*` Release](../../../releases) (there is also a `mapping-mcp.js.sha256` to check it: `sha256sum -c mapping-mcp.js.sha256`). To test something not yet published, download from a pre-release: `mcp-snapshot-pr<N>` (the build of a phase PR, before it enters the epic) or `mcp-v0.131.0-rc.<n>` (the epic's release candidate, generated on the merge of the last phase). They announce the version with a suffix in `--version` (`0.8.0-snapshot.pr172+abc1234`, `0.8.0-rc.1`).
+1. Download `mapping-mcp.js` from the [latest `mcp-v*` Release](../../../releases) (there is also a `mapping-mcp.js.sha256` to check it: `sha256sum -c mapping-mcp.js.sha256`). To test something not yet published, download from a pre-release: `mcp-snapshot-pr<N>` (the build of a phase PR, before it enters the epic) or `mcp-v0.132.0-rc.<n>` (the epic's release candidate, generated on the merge of the last phase). They announce the version with a suffix in `--version` (`0.8.0-snapshot.pr172+abc1234`, `0.8.0-rc.1`).
 2. Copy the file to `tools/` in the app's repository. It is self-contained (dependencies, image WebAssembly and documentation embedded): no `npm install` needed.
 3. Register the server in a `.mcp.json` at the repository root:
 
@@ -696,6 +696,15 @@ A marking can be **decorative**: a child like any marking that is never a parent
 - **`wrap_items`** takes a decorative marking like any other member.
 - **Proposals.** A proposal that creates or changes a decorative marking is written at proposal `formatVersion` 13 (only then; a proposal that never touches the flag keeps its version).
 - **Compatibility.** A server earlier than 0.62.0 does not know schema v25: it opens a project that holds the flag as read-only (`read-only`).
+
+### Change in 0.132.0 — the agent build loop fixes (delivery #5393)
+
+- **The design audit draws each changed container alone in the other drawing modes (A1).** `plan_changes`, `propose_changes`, `revise_proposal` and `audit_container` draw the other drawing modes of the audit for the changed container only, not for the whole project once per container: a 120-screen plan drops from about 63 s to about 8 s (same machine), with the same `design` answer. A refused proposal (more than 1,000 nodes) still answers with `design.partial`.
+- **`color.non-text-contrast` follows the control's role (B1).** A labeled button, link, tab, menu item or option whose container is a child node (a tonal fill or an outlined border under 3:1) is identified by its text and gets no `contrast-parts-low`; a text field's, checkbox's or switch's box is still judged.
+- **Compact `revise_proposal` and the instructions (C1).** `revise_proposal` answers compact by default without its three per-change lists (`added`, `changed`, `dropped`): `counts` stays and `omitted` lists each list with its bytes; `detail: "full"` is unchanged. The server `instructions` send the agent to the guide's "Typical flow" through `read_doc` and cite only `mapping-docs://MODEL.md` as a resource.
+- **Icon fields (C2).** The readiness topic `iconFields` and the warning `library.iconOptionMissing` count a value that an `icon` node's `$switch` maps into the icon set as inside it (a `$field` read of the field still compares the value itself). `invalid-value` on an `icon` field (`create_tree`, `create_annotation`, `update_annotation`) says the value "is not an icon name", gives `expected` and, when the set has the normalized name, `suggestion` (`Email` → `email`).
+- **Size.** No tool and no argument is added: `tools/list` is still 199,982 bytes and the input schemas 88,603.
+- **Compatibility.** No project schema or format change (schema 32, specialization `formatVersion` unchanged).
 
 ### Change in 0.130.0 — the agent build loop (delivery #4002)
 
