@@ -63,7 +63,7 @@ import { describe, expect, it } from 'vitest';
 // RV10 of #5229 raised it by 7,000 (361,000 -> 368,000): the new script R132 (21 steps, about 35,000 characters) went to block 7, the lightest, which measures 367,042 with it.
 // R127 of #5128 (library format requests, 36 steps, about 43 thousand characters) went to block 5, the smallest (about 353,500): it measures 396,754 with it, so the ceiling went up by 29,000 (368,000 -> 397,000).
 // Closing of #5128, after bringing `main` in: block 5 measures 397,359 with the guide text of `main`, so the ceiling went up by 1,000 (397,000 -> 398,000).
-// INT of #5319 (the new script R133, Material 3 v23, 30 steps, about 51,500 characters) went to block 3, the one with the fewest steps and, with block 4, the lightest (338,047 before), next to R120, which it extends: it measures 384,257 with it, so the ceiling stays 398,000.
+// INT of #5319 (the new script R134, Material 3 v23, 30 steps, about 51,500 characters) went to block 3, the one with the fewest steps and, with block 4, the lightest (338,047 before), next to R120, which it extends: it measures 384,257 with it, so the ceiling stays 398,000.
 const MAX_BLOCK_GUIDE_CHARS = 398_000;
 
 /**
@@ -104,7 +104,7 @@ const { automatedMark } = (await import('../../scripts/testing/round-guide.mjs')
 /** The steps with the `**Automated:**` mark (stage #4525, decision 6): the Steps column does not count them. */
 const automatedSteps = new Set<string>();
 
-/** The steps of the main test scripts (R0 to R133), in the order of the guide, outside the on-demand test scripts. */
+/** The steps of the main test scripts (R0 to R134), in the order of the guide, outside the on-demand test scripts. */
 function guideSteps(): string[] {
   const lines = GUIDE.split('\n');
   const start = lines.findIndex((l) => /^## 8\. Test scripts/.test(l));
@@ -197,7 +197,7 @@ const blockOf = (step: string): number[] =>
   blocks.filter((b) => b.steps.includes(step)).map((b) => b.n);
 
 describe('split of the full round into blocks (stages #424, #841, #2024 and #2625)', () => {
-  it('the guide has the steps from R0 to R133 and the table has 8 blocks numbered 1 to 8', () => {
+  it('the guide has the steps from R0 to R134 and the table has 8 blocks numbered 1 to 8', () => {
     expect(steps.length).toBeGreaterThan(200);
     expect(steps.some((s) => s.startsWith('R17.'))).toBe(true);
     expect(steps.some((s) => s.startsWith('R26.'))).toBe(true);
@@ -263,13 +263,13 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R132.'))).toHaveLength(21);
     expect(blockOf('R132.1')).toEqual([7]);
     expect(blockOf('R132.21')).toEqual([7]);
-    // R133 (Material 3 v23, #5319 INT): 30 steps in four parts, in block 3, next to R120.
-    expect(steps.filter((s) => s.startsWith('R133.'))).toHaveLength(30);
-    expect(blockOf('R133.1')).toEqual([3]);
-    expect(blockOf('R133.30')).toEqual([3]);
+    // R134 (Material 3 v23, #5319 INT): 30 steps in four parts, in block 3, next to R120.
+    expect(steps.filter((s) => s.startsWith('R134.'))).toHaveLength(30);
+    expect(blockOf('R134.1')).toEqual([3]);
+    expect(blockOf('R134.30')).toEqual([3]);
   });
 
-  it('every step from R0 to R133 is in exactly one block, and R0 in all of them', () => {
+  it('every step from R0 to R134 is in exactly one block, and R0 in all of them', () => {
     for (const s of steps) {
       const where = blockOf(s);
       if (scriptOf(s) === 'R0') expect(where, s).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
