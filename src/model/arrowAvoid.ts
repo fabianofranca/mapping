@@ -488,6 +488,15 @@ function taut(points: readonly ArrowPoint[], grown: readonly Rect[]): ArrowPoint
   return out;
 }
 
+/** The search window: the ends' bounding box grown by its larger side plus the clearance. */
+export function searchWindowOf(fromRect: Rect, toRect: Rect): Rect {
+  const ends = unionOf(fromRect, toRect);
+  return grow(ends, Math.max(ends.width, ends.height) + AVOID_CLEARANCE);
+}
+
+/** Do the two rectangles touch or overlap? */
+export const rectsTouch = overlaps;
+
 /**
  * The route around the obstacles, or `null` when there is none (an end enclosed by screens): the search runs inside the
  * window of the ends' bounding box grown by its larger side plus the clearance, and widens to every obstacle only when
@@ -495,8 +504,7 @@ function taut(points: readonly ArrowPoint[], grown: readonly Rect[]): ArrowPoint
  */
 export function routeAround(input: AroundInput): AroundRoute | null {
   const all = input.obstacles;
-  const ends = unionOf(input.fromRect, input.toRect);
-  const searchWindow = grow(ends, Math.max(ends.width, ends.height) + AVOID_CLEARANCE);
+  const searchWindow = searchWindowOf(input.fromRect, input.toRect);
   const near = all.filter((r) => overlaps(searchWindow, r));
   const everyGrown = all.map((r) => grow(r, AVOID_CLEARANCE));
   let read: readonly Rect[] = near;

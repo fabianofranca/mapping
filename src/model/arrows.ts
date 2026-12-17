@@ -1,7 +1,9 @@
 import {
   AVOID_CLEARANCE,
   polylineCrosses,
+  rectsTouch,
   routeAround,
+  searchWindowOf,
   type ArrowDetour,
 } from './arrowAvoid';
 import { curvePath } from './arrowPath';
@@ -366,17 +368,81 @@ const obstaclesByPage = memoByProject(
 );
 
 /**
- * What the route of an automatic arrow depends on besides its ends: the page's container rectangles (the same array
- * while no container of the page moves, appears or goes), `undefined` for an arrow the person routed or with both ends
- * in one container. The canvas shape cache compares it by identity.
+ * What the drawn route of an automatic arrow depends on besides its ends and style (the canvas shape cache's key): the
+ * obstacles in its search window, by value, and, when the search widened to the whole page, that page's list.
  */
-export function arrowObstaclesKey(
+export interface ObstacleKey {
+  readonly near: readonly Rect[];
+  readonly wide: readonly unknown[] | null;
+}
+
+interface Nearby {
+  readonly page: readonly Obstacle[];
+  readonly near: readonly Rect[];
+}
+
+/** The page's obstacles of the arrow that touch its search window; `undefined` when the route cannot detour. */
+function nearbyOf(p: Project, arrow: Arrow): Nearby | undefined {
+  if (arrow.points.length > 0) return undefined;
+  const index = projectIndex(p);
+  const from = index.markings.get(arrow.from);
+  const to = index.markings.get(arrow.to);
+  const page = index.pageOf.get(arrow.id);
+  if (!from || !to || page === undefined) return undefined;
+  if (from.containerId !== null && from.containerId === to.containerId) return undefined;
+  const onPage = obstaclesByPage(p).get(page);
+  if (!onPage) return undefined;
+  const window = searchWindowOf(markingCanvasRectOf(p, from), markingCanvasRectOf(p, to));
+  const near = onPage
+    .filter(
+      (o) =>
+        o.id !== from.containerId &&
+        o.id !== to.containerId &&
+        rectsTouch(window, o.rect),
+    )
+    .map((o) => o.rect);
+  return { page: onPage, near };
+}
+
+const sameRects = (a: readonly Rect[], b: readonly Rect[]): boolean =>
+  a.length === b.length &&
+  a.every(
+    (r, i) =>
+      r.x === (b[i] as Rect).x &&
+      r.y === (b[i] as Rect).y &&
+      r.width === (b[i] as Rect).width &&
+      r.height === (b[i] as Rect).height,
+  );
+
+/**
+ * The key to store with the arrow's drawn `route`: the obstacles in its window and, when the route read more than the
+ * window (the search widened to the page), the page's list. `undefined` for an arrow that cannot detour.
+ */
+export function arrowObstacleKey(
   p: Project,
   arrow: Arrow,
-): readonly unknown[] | undefined {
-  if (arrow.points.length > 0) return undefined;
-  const page = projectIndex(p).pageOf.get(arrow.id);
-  return page === undefined ? undefined : obstaclesByPage(p).get(page);
+  route: ArrowRoute,
+): ObstacleKey | undefined {
+  const nearby = nearbyOf(p, arrow);
+  if (!nearby) return undefined;
+  const widened = (route.detour?.obstacles.length ?? 0) > nearby.near.length;
+  return { near: nearby.near, wide: widened ? nearby.page : null };
+}
+
+/**
+ * Does the stored key still describe the arrow's surroundings? Moving a screen that stays out of the arrow's window
+ * changes nothing; one that enters or leaves it, or moves inside it, does.
+ */
+export function obstacleKeyHolds(
+  key: ObstacleKey | undefined,
+  p: Project,
+  arrow: Arrow,
+): boolean {
+  const nearby = nearbyOf(p, arrow);
+  if (!key || !nearby) return key === undefined && nearby === undefined;
+  return (
+    sameRects(key.near, nearby.near) && (key.wide === null || key.wide === nearby.page)
+  );
 }
 
 /**

@@ -14,7 +14,9 @@ import {
   arrowRoute,
   fromCanvasPoint,
   routeRounding,
-  arrowObstaclesKey,
+  arrowObstacleKey,
+  obstacleKeyHolds,
+  type ObstacleKey,
   projectIndex,
   type Arrow,
   type ArrowEnd,
@@ -134,8 +136,8 @@ interface ShapeEntry {
   readonly fromContainer: ProjectContainer | undefined;
   readonly toContainer: ProjectContainer | undefined;
   readonly look: ArrowLook;
-  /** The page's container rectangles the automatic route read (`arrowObstaclesKey`). */
-  readonly obstacles: readonly unknown[] | undefined;
+  /** The page's container rectangles the automatic route read (`arrowObstacleKey`). */
+  readonly obstacles: ObstacleKey | undefined;
   readonly shape: ArrowShape | null;
 }
 
@@ -157,7 +159,6 @@ export function arrowShape(project: Project, arrow: Arrow): ArrowShape | null {
     to.containerId === null ? undefined : index.containers.get(to.containerId);
   // The look is interned (one object per look): the shape is kept while it is the same.
   const look = arrowLook(project, arrow);
-  const obstacles = arrowObstaclesKey(project, arrow);
   const cached = shapeCache.get(arrow);
   if (
     cached &&
@@ -166,12 +167,13 @@ export function arrowShape(project: Project, arrow: Arrow): ArrowShape | null {
     cached.fromContainer === fromContainer &&
     cached.toContainer === toContainer &&
     cached.look === look &&
-    cached.obstacles === obstacles
+    obstacleKeyHolds(cached.obstacles, project, arrow)
   ) {
     return cached.shape;
   }
   const route = arrowRoute(project, arrow);
   const shape = route ? shapeOf(arrow, route, look) : null;
+  const obstacles = route ? arrowObstacleKey(project, arrow, route) : undefined;
   shapeCache.set(arrow, { from, to, fromContainer, toContainer, look, obstacles, shape });
   return shape;
 }
