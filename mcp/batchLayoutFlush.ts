@@ -41,8 +41,9 @@ export function placeOfWarning(
     }
     return undefined;
   };
-  // A warning that quotes a value (a text, a missing character) belongs to the marking that carries it (CL1, P2).
-  const quoted = warning.params.value;
+  // A warning that quotes a value (a text, a missing character) or a name (an unknown icon) belongs to the marking that
+  // carries it (CL1, P2; CL2, T2).
+  const quoted = warning.params.value ?? warning.params.name;
   const carries = (entry: TouchedMarking): boolean => {
     if (quoted === undefined || String(quoted) === '') return false;
     const text = String(quoted);

@@ -597,6 +597,31 @@ export function emptyPageWarnings(
 }
 
 /**
+ * The layout and missing-glyph warnings of a batch, each with its `code` and the `op` and `node` of what caused it
+ * (decisions 23 and 27 of #4002): the shape `plan_changes` answers and the preview of `render_container` shares (CL2, T1).
+ */
+export function locatedLayoutWarnings(
+  result: Pick<BatchResult, 'layoutWarnings' | 'layoutPlaces' | 'missingGlyphs'>,
+): Record<string, unknown>[] {
+  return [
+    ...result.layoutWarnings.map((message) => ({
+      code: 'layout-warning',
+      ...result.layoutPlaces.get(message),
+      message,
+    })),
+    ...result.missingGlyphs.map((g) => ({
+      code: 'missing-glyph',
+      ...(g.op === undefined ? {} : { op: g.op }),
+      ...(g.node === undefined ? {} : { node: g.node }),
+      char: g.char,
+      codepoint: g.codepoint,
+      font: g.font,
+      message: missingGlyphText(g),
+    })),
+  ];
+}
+
+/**
  * Common part of the `plan_changes`, `propose_changes` and `revise_proposal` responses: the batch result. The `design`
  * key (stage #3587, decision 20) is also answered for an invalid batch, over what the operations that succeeded built,
  * with `partial: true` (decision 29 of #4002).
@@ -614,20 +639,7 @@ export async function batchReport(
   // Warnings (they block nothing): the library's.
   const warnings: unknown[] = [
     ...libraryWarningViews(result),
-    ...result.layoutWarnings.map((message) => ({
-      code: 'layout-warning',
-      ...result.layoutPlaces.get(message),
-      message,
-    })),
-    ...result.missingGlyphs.map((g) => ({
-      code: 'missing-glyph',
-      ...(g.op === undefined ? {} : { op: g.op }),
-      ...(g.node === undefined ? {} : { node: g.node }),
-      char: g.char,
-      codepoint: g.codepoint,
-      font: g.font,
-      message: missingGlyphText(g),
-    })),
+    ...locatedLayoutWarnings(result),
     ...result.deprecations.map((d) => ({
       code: d.code ?? 'deprecated-op',
       op: d.index,
