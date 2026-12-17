@@ -18,7 +18,7 @@ import {
 } from '../src/model';
 import type { BatchResult } from './batch';
 import { checkpoint } from './cancel';
-import { prepareBatch, type PrepareOptions } from './changes';
+import { locatedLayoutWarnings, prepareBatch, type PrepareOptions } from './changes';
 import { ToolError } from './errors';
 import { assertFileSize } from './image/codecs';
 import { builtinFontBook, measurerFor, missingGlyphText } from './image/textMeasurer';
@@ -103,6 +103,8 @@ export interface Previewed {
   readonly operations: number | undefined;
   readonly proposal: string | undefined;
   readonly warning: string | undefined;
+  /** The batch's layout and missing-glyph warnings with their `code`, `op` and `node` (CL2, T1). */
+  readonly warnings?: readonly Record<string, unknown>[];
   /** Revision of the `mapping.json` that was read. */
   readonly revision: number;
 }
@@ -444,6 +446,7 @@ async function previewBatch(
       ]
         .filter((w): w is string => w !== undefined)
         .join('; ') || undefined,
+    warnings: locatedLayoutWarnings(result),
     revision: prepared.loaded.project.revision,
   };
 }
@@ -667,6 +670,14 @@ export function previewedBlock(preview: Previewed): { preview: Record<string, un
   };
 }
 
+/** The located `warnings` of a previewed batch, when it has any. */
+function warningsField(preview: Previewed): {
+  warnings?: readonly Record<string, unknown>[];
+} {
+  const { warnings } = preview;
+  return warnings === undefined || warnings.length === 0 ? {} : { warnings };
+}
+
 /** The `preview` of the response, with the item's `alias` and `provisional` when the batch creates it. */
 function withPreview(
   preview: Previewed,
@@ -690,6 +701,7 @@ function withPreview(
       ...(alias === undefined ? {} : { alias }),
       ...(provisional === undefined ? {} : { provisional }),
       ...(warning === '' ? {} : { warning }),
+      ...warningsField(preview),
       preview: previewed,
     },
   };
@@ -777,6 +789,7 @@ export async function previewContainers(
     json: {
       ...result.json,
       ...(preview.warning === undefined ? {} : { warning: preview.warning }),
+      ...warningsField(preview),
       ...previewedBlock(preview),
     },
   };
