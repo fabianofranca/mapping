@@ -31,7 +31,7 @@ import {
   effectiveModeMap,
   type DrawingModeInput,
 } from './drawingModeInput';
-import { projectDrawings } from './drawings';
+import { containerDrawings, projectDrawings } from './drawings';
 import { ToolError } from './errors';
 import type { Refs } from './items';
 import {
@@ -214,7 +214,7 @@ async function otherDrawings(
     await checkpoint(signal);
     out.push({
       mode: other,
-      drawings: projectDrawings(loadedIn(loaded, containerId, other)),
+      drawings: containerDrawings(loadedIn(loaded, containerId, other), containerId),
     });
   }
   return out;
