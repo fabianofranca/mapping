@@ -206,8 +206,6 @@ export * from './vocabulary';
 export * from './typeProfile';
 export * from './design';
 export * from './componentSearch';
-// The role tree: the input of `translate_roles`, its shape and its translation into the library's types.
-export * from './roleTree';
 // Releases the recent-version rings when the app closes or opens a project.
 export * from './recentCaches';
 // The shared folder (stage #4378): the declaration `shared.json`, the marker and the path rule.
