@@ -1,10 +1,11 @@
 // AGENTS.md (and its CLAUDE.md symlink) enters the context of every session and every subagent: it stays lean, and the
 // delivery process lives in docs/PROCESS.md (stage #1306; moved to AGENTS.md in stage #3442, H1).
+// The limit went from 15,000 to 16,000 characters with the purpose and principles text (#5412).
 import { lstatSync, readFileSync, readlinkSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const read = (path: string): string => readFileSync(path, 'utf8');
-const LIMIT = 15000;
+const LIMIT = 16000;
 
 describe('lean AGENTS.md', () => {
   it(`has at most ${LIMIT} characters`, () => {
