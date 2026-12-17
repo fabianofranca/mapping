@@ -209,6 +209,8 @@ import {
 import { Refs } from './items';
 import { containersNamed, findMarking } from './markingList';
 import { describeModelError, modelErrorMessage } from './modelErrors';
+import type { IconSet } from '../src/model/components/icons';
+import { iconValueHint, iconValueMessage } from '../src/model/iconValueHint';
 import { measuredTree, planMeasured } from './importMeasured';
 import {
   MAX_BATCH_TREE_NODES,
@@ -3230,6 +3232,53 @@ class Batch {
     }
   }
 
+  /**
+   * Adds the icon suggestion (decision 17) to the `invalid-value` of an `icon` field: the model refuses the value
+   * without the icon set, which only the catalog has, so the batch looks it up through the annotation's type.
+   */
+  private withIconSuggestion<T>(
+    typeRef: () => AnnotationTypeRef | null,
+    run: () => T,
+  ): T {
+    try {
+      return run();
+    } catch (error) {
+      throw this.iconSuggested(error, typeRef);
+    }
+  }
+
+  /** The error, or one with the icon `suggestion` when it is the `invalid-value` of an `icon` field the set can answer. */
+  private iconSuggested(
+    error: unknown,
+    typeRef: () => AnnotationTypeRef | null,
+  ): unknown {
+    const data =
+      error instanceof ModelError && error.code === 'invalid-value'
+        ? error.data
+        : undefined;
+    const { key, value } = data ?? {};
+    if (typeof key !== 'string' || typeof value !== 'string') return error;
+    const hint = iconValueHint(value, this.iconSetOf(typeRef));
+    if (hint.suggestion === undefined) return error;
+    return new ModelError('invalid-value', iconValueMessage(key, value, hint), {
+      ...data,
+      ...hint,
+    });
+  }
+
+  /** The icon set that the component of the annotation's type draws from, when the type is known and has one. */
+  private iconSetOf(typeRef: () => AnnotationTypeRef | null): IconSet | undefined {
+    try {
+      const ref = typeRef();
+      return ref === null
+        ? undefined
+        : this.componentTypeMap(this.p, this.catalog).get(`${ref.specId}/${ref.typeId}`)
+            ?.component.resolvedIcons;
+    } catch {
+      return undefined;
+    }
+  }
+
   /** The `style` argument of an annotation operation, applied once the annotation has its values (`mcp/styleOps.ts`). */
   private withStyle(
     p: Project,
@@ -3249,7 +3298,12 @@ class Batch {
       annotationId: id,
       ownerId,
       rowAliases,
-    } = this.rules(() => createBatchAnnotation(this.annotationRefs(), this.p, op));
+    } = this.rules(() =>
+      this.withIconSuggestion(
+        () => (op.type === undefined ? null : this.type(op.type)),
+        () => createBatchAnnotation(this.annotationRefs(), this.p, op),
+      ),
+    );
     const styled = this.withStyle(built, id, op);
     const { project } = styled;
     const ownerAnnotation = ownerId
@@ -3274,7 +3328,12 @@ class Batch {
   private updateAnnotation(op: Extract<Operation, { op: 'update_annotation' }>): Step {
     const label = this.annotationLabel(this.p, this.item(op.annotation, 'a'));
     const made = this.rules(() =>
-      updateBatchAnnotation(this.annotationRefs(), this.p, op),
+      this.withIconSuggestion(
+        () =>
+          projectIndex(this.p).annotations.get(this.item(op.annotation, 'a'))?.type ??
+          null,
+        () => updateBatchAnnotation(this.annotationRefs(), this.p, op),
+      ),
     );
     const { changes, rowAliases, roleCleared } = made;
     // The values of the step are in the project already: the style applies after them (see `style` in update_annotation).

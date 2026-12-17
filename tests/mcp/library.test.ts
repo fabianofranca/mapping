@@ -1094,6 +1094,56 @@ describe('validate_library readiness (decision 33 of #4002)', () => {
     return 'readiness/icons';
   }
 
+  /** The icons fixture with a `string` field whose suggestions an `icon` node maps through `name` (a `$switch` or a `$field`). */
+  function mappedIconLibrary(name: unknown): string {
+    const dir = join(root, 'readiness', 'icons-mapped');
+    cpSync('tests/fixtures/icons', dir, { recursive: true });
+    const file = join(dir, 'icons.spec.json');
+    const spec = JSON.parse(readFileSync(file, 'utf8')) as {
+      layers: { annotationTypes: { fields: Record<string, unknown>[] }[] }[];
+    };
+    spec.layers[0]!.annotationTypes[0]!.fields[0] = {
+      key: 'icon',
+      type: 'string',
+      suggestions: ['Home', 'Rocket'],
+    };
+    writeFileSync(file, JSON.stringify(spec));
+    const setFile = join(dir, 'icons', 'set.json');
+    const set = JSON.parse(readFileSync(setFile, 'utf8')) as {
+      icons: Record<string, unknown>;
+    };
+    set.icons.home = set.icons.dot;
+    writeFileSync(setFile, JSON.stringify(set));
+    const componentFile = join(dir, 'components', 'badge.json');
+    const component = JSON.parse(readFileSync(componentFile, 'utf8')) as {
+      template: { children: { name: unknown }[] };
+    };
+    component.template.children[0]!.name = name;
+    writeFileSync(componentFile, JSON.stringify(component));
+    return 'readiness/icons-mapped';
+  }
+
+  it('counts a suggestion that a `$switch` case maps into the set as inside it', async () => {
+    const path = mappedIconLibrary({
+      $switch: 'icon',
+      cases: { Home: 'home' },
+      default: { $field: 'icon' },
+    });
+    const result = ok(await mcp.call<WithReadiness>('validate_library', { path }));
+    const line = (result.readiness ?? []).find((l) => l.topic === 'iconFields');
+    expect(line).toMatchObject({
+      count: 1,
+      first: [{ type: 'badge', field: 'icon', value: 'Rocket' }],
+    });
+  });
+
+  it('still counts a suggestion that a direct `$field` reads outside the set', async () => {
+    const path = mappedIconLibrary({ $field: 'icon' });
+    const result = ok(await mcp.call<WithReadiness>('validate_library', { path }));
+    const line = (result.readiness ?? []).find((l) => l.topic === 'iconFields');
+    expect(line?.count).toBe(2);
+  });
+
   it('lists a line per topic with a hint, and leaves `valid` alone', async () => {
     const path = iconLibrary();
     const result = ok(await mcp.call<WithReadiness>('validate_library', { path }));

@@ -42,7 +42,7 @@ export const gradient = (from: string, to: string): Paint => ({
 
 export const image: Paint = { type: 'image', url: 'https://example.test/a.png' };
 
-interface NodeOptions {
+export interface NodeOptions {
   readonly at?: readonly [number, number];
   readonly size?: readonly [number, number];
   readonly fills?: readonly Paint[];
@@ -194,6 +194,7 @@ export function drawingOf(
 // A real project with hand-built scenes ------------------------------------------------------------------------
 
 import type { ComponentDrawings, Project } from '../../../../src/model';
+import type { JsonValue } from '../../../../src/model/types';
 import { auditContainer } from '../../../../src/model/design/audit';
 import type { DesignAudit } from '../../../../src/model/design/audit/types';
 import type { ScreenLibrary } from '../../../support/screenLibraries';
@@ -207,6 +208,10 @@ export interface SceneSpec {
   readonly rect?: Rect;
   /** The fill and stroke of the drawing's root shape. */
   readonly rootPaint?: Pick<NodeOptions, 'fills' | 'stroke'>;
+  /** The type of the instance, `<library>/<type>` (default: the library's button/action). */
+  readonly type?: string;
+  /** Field values of the instance's annotation. */
+  readonly values?: Readonly<Record<string, JsonValue>>;
 }
 
 const LEAF = { ui: 'ui/button', blocks: 'blocks/action' } as const;
@@ -229,8 +234,9 @@ export function sceneScreen(
     lib,
     specs.map((s, i) => ({
       key: s.key,
-      type,
+      type: s.type ?? type,
       rect: s.rect ?? R(0, i * 120, 200, 100),
+      ...(s.values === undefined ? {} : { values: s.values }),
     })),
   );
   const background = opts.background === undefined ? '#ffffff' : opts.background;

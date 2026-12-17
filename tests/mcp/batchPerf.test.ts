@@ -1166,6 +1166,97 @@ describe('MCP batch at scale', () => {
     );
   });
 
+  describe('the plan against one render_container', () => {
+    /** Stage #5393 (A1), decision 10: the 48-screen plan over one `render_container` of the same batch (about 1.3 after the fix, 1.4 on `mcp-v0.129.0`, 5.8 before it). */
+    const PLAN_OVER_RENDER_MAX = 2;
+    const FLOW_24 = JSON.parse(
+      readFileSync(join(__dirname, 'fixtures/flow24.json'), 'utf8'),
+    ) as Record<string, unknown>[];
+    const flowRoots: string[] = [];
+    const flowClients: Client[] = [];
+    afterAll(async () => {
+      for (const c of flowClients) await c.close();
+      for (const root of flowRoots) rmSync(root, { recursive: true, force: true });
+    });
+
+    /** The fixture twice, the second copy with its own aliases: 48 screens, 456 instances. */
+    const twice = (): Record<string, unknown>[] => [
+      ...FLOW_24,
+      ...(
+        JSON.parse(
+          JSON.stringify(FLOW_24).replace(/"(\$[A-Za-z0-9_]+)"/g, '"$1b"'),
+        ) as Record<string, unknown>[]
+      ).map((op) =>
+        op.op === 'add_page' ? { ...op, name: `${String(op.name)} copy` } : op,
+      ),
+    ];
+
+    budgetIt(
+      'plan_changes of 48 screens costs at most twice a render_container of the same batch',
+      OPTIONS,
+      async () => {
+        const root = mkdtempSync(join(tmpdir(), 'mapping-plan-ratio-'));
+        flowRoots.push(root);
+        const dir = join(root, 'flow');
+        mkdirSync(join(dir, 'images'), { recursive: true });
+        const library = join(__dirname, '../../libraries/material3-compose');
+        cpSync(library, join(dir, 'specs', 'material3-compose'), { recursive: true });
+        const spec = parseSpecText(
+          readFileSync(join(library, 'material3-compose.spec.json'), 'utf8'),
+        );
+        if (!spec.ok) throw new Error('unreadable library');
+        const base = applySpecialization(
+          projectWithLayer({
+            name: 'Flow',
+            now: NOW,
+            firstLayer: {
+              id: 'cccccccc-0000-4000-8000-000000000001',
+              name: 'L',
+              color: '#D32F2F',
+            },
+          }),
+          spec.spec,
+          { packageSpecName: 'material3-compose.spec.json' },
+        );
+        writeFileSync(join(dir, 'mapping.json'), serialize(base));
+        const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+        await createServer({ roots: [root] }).connect(serverSide);
+        const client = new Client({ name: 'test', version: '0' });
+        await client.connect(clientSide);
+        flowClients.push(client);
+        const operations = twice();
+        const timed = async (name: string, args: Record<string, unknown>) => {
+          const start = performance.now();
+          const result = await client.callTool({ name, arguments: args }, undefined, {
+            timeout: 600_000,
+          });
+          const ms = performance.now() - start;
+          expect(result.isError, JSON.stringify(result.content).slice(0, 400)).not.toBe(
+            true,
+          );
+          return ms;
+        };
+        const plan = () =>
+          timed('plan_changes', { project: 'flow', operations, detail: 'compact' });
+        const render = () =>
+          timed('render_container', { project: 'flow', ref: '$s0b', operations });
+        await plan();
+        await render();
+        const plans: number[] = [];
+        const renders: number[] = [];
+        for (let i = 0; i < 3; i++) {
+          plans.push(await plan());
+          renders.push(await render());
+        }
+        const ratio = median(plans) / median(renders);
+        console.info(
+          `budget · plan_changes of 48 screens ${median(plans).toFixed(0)} ms over render_container ${median(renders).toFixed(0)} ms: ${ratio.toFixed(2)}× (cap ${PLAN_OVER_RENDER_MAX}×)`,
+        );
+        expect(ratio, 'ratio plan / render').toBeLessThan(PLAN_OVER_RENDER_MAX + 1e-9);
+      },
+    );
+  });
+
   describe('update_specialization', () => {
     const roots: string[] = [];
     afterAll(() => {
