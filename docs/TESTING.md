@@ -957,6 +957,7 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 <!-- roteiros: R133 -->
 
 - R133 uses a work folder `W133` with a workspace of its own (`W133/ws`: `comp` from `REPO/examples/proposal-components.zip`, the library `material3-compose`, a copy of `REPO/examples/libraries/analytics`, the guide's own-pieces library, and the projects `flow` and `big` made by the MCP; `flow24.json` in `ws/scratch`), the shell with `jq`, `unzip` and Node and the MCP over stdio (no section 6, no app). The steps follow in sequence (R133.25 to R133.34 grow one proposal) and depend on no other script.
+
 <!-- roteiros: R134 -->
 
 - R134 uses a work folder `W134` with a workspace of its own (`W134/ws/projects`: `m3-v23`, a copy of the library; `m3-v22`, the library before version 23, from `git archive`; the projects `pl`, `p22` and `pb`), the shell with `git`, `jq` and ImageMagick, the MCP over stdio (no section 6), Playwright over CDP and the app. Parts A to D run alone after R134.1: A needs `p22` (R134.2, R134.3), B needs `pb` (R134.10, R134.11), C and D read `pl` and `m3-v23`. It depends on no other script.
