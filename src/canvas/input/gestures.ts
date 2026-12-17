@@ -18,7 +18,12 @@ import {
   type Rect,
 } from '../../model';
 import { existingItems, type SelectionItem } from '../../store/ui';
-import { arrowShape, elbowLanePoints, type ArrowShape } from '../arrowGeometry';
+import {
+  arrowShape,
+  elbowLanePoints,
+  routePointsBase,
+  type ArrowShape,
+} from '../arrowGeometry';
 import { absorbCandidates, type AbsorbCandidate } from '../containment';
 import type { Draft } from '../frame';
 import type { Corner, Handle } from '../imageGeometry';
@@ -299,7 +304,8 @@ export function startGesture(
         draft: null,
       };
     }
-    if (!beginGesture()) return null;
+    const shape = arrowShape(project, arrow);
+    if (!shape || !beginGesture()) return null;
     return {
       gesture: {
         kind: 'arrow-route',
@@ -308,7 +314,7 @@ export function startGesture(
         mode: handle.kind,
         index: handle.index,
         axis: null,
-        base: arrow.points,
+        base: routePointsBase(shape, placement),
         placement,
       },
       draft: null,

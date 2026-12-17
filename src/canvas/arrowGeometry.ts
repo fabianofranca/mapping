@@ -405,6 +405,20 @@ export function elbowLanePoints(shape: ArrowShape, placement: Placement): ArrowP
   });
 }
 
+/**
+ * The through points a `point` or `mid` gesture starts from, in the points' space (`placement`): the stored ones or,
+ * on a route around the screens the person has not touched, the drawn bends, so the stored route is what they saw
+ * plus their change.
+ */
+export function routePointsBase(shape: ArrowShape, placement: Placement): ArrowPoint[] {
+  const { arrow, route } = shape;
+  if (arrow.points.length > 0 || !route.detour) return [...arrow.points];
+  return route.points.slice(1, -1).map((bend) => {
+    const at = fromCanvasPoint(placement, bend);
+    return { x: Math.round(at.x), y: Math.round(at.y) };
+  });
+}
+
 /** The handle under `c`: the first in priority order, and among those of the same kind the closest. */
 export function arrowHandleAt(
   shape: ArrowShape,

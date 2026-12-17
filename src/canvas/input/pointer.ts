@@ -3,6 +3,7 @@
 // gesture preview goes to the `InteractionState`, which the overlays draw.
 import {
   IDENTITY_PLACEMENT,
+  arrowPointsSpace,
   MIN_MARKING_SIZE,
   canEditArrow,
   fromCanvasPoint,
@@ -45,6 +46,7 @@ import {
   arrowHandleAt,
   arrowShape,
   nearestSide,
+  routePointsBase,
   visibleArrowShapes,
   type ArrowShape,
 } from '../arrowGeometry';
@@ -1252,7 +1254,11 @@ export class PointerInput {
     if (handle?.kind !== 'point' && handle?.kind !== 'segment') return;
     const result = actions.setArrowRoute(
       arrowId,
-      handle.kind === 'segment' ? [] : arrow.points.filter((_, i) => i !== handle.index),
+      handle.kind === 'segment'
+        ? []
+        : routePointsBase(shape, arrowPointsSpace(project, arrow).placement).filter(
+            (_, i) => i !== handle.index,
+          ),
     );
     if (result.ok) ui.selection.value = { kind: 'arrow', id: arrowId };
   }
