@@ -1185,7 +1185,9 @@ describe('resources and instructions', () => {
         'get_reference_file',
       ]),
     );
-    expect(mcp.client.getInstructions()).toContain('mapping-docs://AGENT-GUIDE.md');
+    expect(mcp.client.getInstructions()).toContain(
+      'read_doc({ doc: "AGENT-GUIDE.md", section: "Typical flow" })',
+    );
     // Stage #3088, FD4 (decision 25): the core model page comes first, right after list_projects.
     expect(mcp.client.getInstructions()).toContain(
       'Start with list_projects. Read the resource mapping-docs://MODEL.md first: the whole model on one page, with where each detail is.',
