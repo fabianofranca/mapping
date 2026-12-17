@@ -11,7 +11,7 @@ export const detailArg = z
   .enum(['compact', 'full'])
   .optional()
   .describe(
-    'Size of the answer. `compact` (default): everything you act on (`errors`, `issues`, `warnings`, `design`, `summary`, `changes`, `aliases`) and `notices` as `{ new: <count> }`; `omitted` lists each part left out with its bytes (`created`, the notice list). `full`: the whole report, with `created` (each created item with its final reference and place) and the notices, plus `aliases`.',
+    'Size of the answer. `compact` (default): everything you act on (`errors`, `issues`, `warnings`, `design`, `summary`, `changes`, `aliases`, `counts`) and `notices` as `{ new: <count> }`; `omitted` lists each part left out with its bytes (`created`, the notices, and the `added`, `changed` and `dropped` of `revise_proposal`). `full`: the whole report, with those parts, plus `aliases`.',
   );
 
 type Json = Record<string, unknown>;
@@ -43,10 +43,14 @@ export function aliasesOf(created: unknown): Json {
   return aliases;
 }
 
+/** The per-change lists of `revise_proposal` (stage #5393, C1): the compact answer keeps `counts` and leaves them out. */
+const REVISION_LISTS = ['added', 'changed', 'dropped'] as const;
+
 /** The parts the compact answer leaves out, each with its bytes in the full one. */
 function omittedParts(
   created: unknown,
   notices: unknown,
+  lists: Json,
 ): { part: string; bytes: number }[] {
   const omitted: { part: string; bytes: number }[] = [];
   if (Array.isArray(created) && created.length > 0) {
@@ -54,6 +58,9 @@ function omittedParts(
   }
   if (noticeCount(notices) > 0)
     omitted.push({ part: 'notices', bytes: bytesOf(notices) });
+  for (const part of REVISION_LISTS) {
+    if (lists[part] !== undefined) omitted.push({ part, bytes: bytesOf(lists[part]) });
+  }
   return omitted;
 }
 
@@ -66,8 +73,8 @@ function noticeCount(notices: unknown): number {
 /** The view of the report the agent asked for. `full` is the report itself. */
 export function batchAnswer(report: Json, detail: BatchDetail | undefined): Json {
   if (detail === 'full') return report;
-  const { created, notices, membership, ...kept } = report;
-  const omitted = omittedParts(created, notices);
+  const { created, notices, membership, added, changed, dropped, ...kept } = report;
+  const omitted = omittedParts(created, notices, { added, changed, dropped });
   return {
     ...kept,
     ...(notices === undefined ? {} : { notices: { new: noticeCount(notices) } }),

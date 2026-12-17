@@ -209,6 +209,53 @@ describe('a refused or small batch', () => {
     expect(compact.data.created).toBeUndefined();
     expect(Array.isArray(full.data.created)).toBe(true);
     expect(compact.data.counts).toEqual(full.data.counts);
-    expect(compact.data.changed).toEqual(full.data.changed);
+    expect(compact.data.changed).toBeUndefined();
+    expect(full.data.changed).toBeDefined();
+  });
+
+  // Stage #5393, C1 (decision 14): the compact `revise_proposal` also leaves out its three per-change lists.
+  it('revise_proposal over the 24-screen proposal keeps `counts` and lists the three lists in `omitted`', async () => {
+    const proposed = await mcp.call<Doc>('propose_changes', {
+      project: 'flow',
+      title: 'Flow to revise',
+      operations: FLOW,
+      detail: 'full',
+    });
+    expect(proposed.isError).toBe(false);
+    const reference = proposed.data.proposal.ref as string;
+    // The same flow again, under distinct aliases and page names.
+    const again = JSON.parse(
+      JSON.stringify(FLOW)
+        .replace(/\$([A-Za-z])/g, '$$r$1')
+        .replace(/Flow (\d)/g, 'Flow r$1'),
+    ) as Record<string, unknown>[];
+    const call = (detail?: 'compact' | 'full') =>
+      mcp.call<Doc>('revise_proposal', {
+        ref: reference,
+        operations: again,
+        dryRun: true,
+        ...(detail === undefined ? {} : { detail }),
+      });
+    const compact = await call();
+    const full = await call('full');
+    expect(full.isError).toBe(false);
+    console.info(
+      `flow24 revise_proposal bytes: full=${bytes(full.data)} compact=${bytes(compact.data)}`,
+    );
+    expect(compact.data.counts).toEqual(full.data.counts);
+    for (const list of ['added', 'changed', 'dropped']) {
+      expect(compact.data[list], list).toBeUndefined();
+    }
+    for (const list of ['added', 'changed', 'dropped']) {
+      expect(Array.isArray(full.data[list]), list).toBe(true);
+    }
+    const omitted = compact.data.omitted as { part: string; bytes: number }[];
+    for (const list of ['added', 'changed', 'dropped']) {
+      const entry = omitted.find((o) => o.part === list);
+      expect(entry, list).toBeDefined();
+      expect(Math.abs(entry!.bytes - bytes(full.data[list]))).toBeLessThan(200);
+    }
+    expect(bytes(compact.data)).toBeLessThanOrEqual(COMPACT_MAX_BYTES);
+    expect(bytes(compact.data)).toBeLessThanOrEqual(bytes(full.data) * COMPACT_MAX_SHARE);
   });
 });
