@@ -16,6 +16,7 @@ import {
   type TreeOutcome,
 } from '../../src/model/batchTree';
 import type { IntentNode } from '../../src/model/intentTree';
+import { withArticle } from '../../src/model/iconValueHint';
 import { loadScreenLibrary, SCREEN_LIBRARIES } from '../support/screenLibraries';
 import { libraryWith } from '../support/materializedSizeLibrary';
 import { treeSamples } from '../support/treeSamples';
@@ -896,5 +897,14 @@ describe('createBatchTree refuses `ref` (decision 7 of #3609)', () => {
       node: 'tree',
       code: 'invalid-arguments',
     });
+  });
+});
+
+describe('the article of the field type in a tree problem', () => {
+  it('reads "an" before a vowel sound ("an enum", "an icon") and "a" before the rest', () => {
+    expect(withArticle('icon')).toBe('an icon');
+    expect(withArticle('enum')).toBe('an enum');
+    expect(withArticle('number')).toBe('a number');
+    expect(withArticle('tagSet')).toBe('a tagSet');
   });
 });

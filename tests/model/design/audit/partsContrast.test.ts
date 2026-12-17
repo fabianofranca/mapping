@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SceneNode } from '../../../../src/model';
+import type { NodeOptions } from './scenes';
 import type { Project } from '../../../../src/model/types';
 import { SCREEN_LIBRARIES } from '../../../support/screenLibraries';
 import {
@@ -170,7 +171,7 @@ describe('contrast-parts-low', () => {
       rect('box', { size: [200, 100], stroke: { paints: [solid(LIGHT)] } }),
       text('t', 'Name'),
     ];
-    const f = run({ children }).audit.findings;
+    const f = run({ children, type: 'ui/text-field' }).audit.findings;
     expect(f).toHaveLength(1);
     expect(f[0]!.measured).toMatchObject({ part: 'border' });
   });
@@ -246,6 +247,113 @@ describe('contrast-parts-low', () => {
         run({ rootPaint: border(LIGHT), children: [path('i', { fills: [solid(DARK)] })] })
           .audit.findings,
       ).toHaveLength(1);
+    });
+  });
+  describe('by the role of the control (decision 11 of #5393)', () => {
+    // A button whose root paints nothing, with its container on a child rectangle and the label as a sibling.
+    const childBox = (paint: Pick<NodeOptions, 'fills' | 'stroke'>): SceneNode[] => [
+      rect('box', { size: [200, 100], ...paint }),
+      text('l', 'Send'),
+    ];
+
+    it('does not judge a labeled button whose container is a child: tonal fill', () => {
+      const children = childBox({ fills: [solid('#f2ebf5')] });
+      expect(run({ children, type: 'ui/button' }).audit.findings).toEqual([]);
+    });
+
+    it('does not judge a labeled button whose container is a child: outlined border', () => {
+      const children = childBox({ stroke: { paints: [solid('#c8c8c8')], width: 1 } });
+      expect(run({ children, type: 'ui/button' }).audit.findings).toEqual([]);
+    });
+
+    it('does not judge a labeled link or option (chip) with a pale boundary', () => {
+      for (const type of ['ui/link', 'ui/chip']) {
+        const children = childBox({ stroke: { paints: [solid(LIGHT)], width: 1 } });
+        expect(run({ children, type }).audit.findings).toEqual([]);
+        expect(
+          run({ rootPaint: border(LIGHT), children: [text('l', 'Go')], type }).audit
+            .findings,
+        ).toEqual([]);
+      }
+    });
+
+    it('still judges the box of a text field, a search field, a checkbox and a switch', () => {
+      for (const type of [
+        'ui/text-field',
+        'ui/search-field',
+        'ui/checkbox',
+        'ui/switch',
+      ]) {
+        const children = childBox({ stroke: { paints: [solid(LIGHT)], width: 1 } });
+        const f = run({ children, type }).audit.findings;
+        expect(f, type).toHaveLength(1);
+        expect(f[0]!.measured, type).toMatchObject({ part: 'border' });
+        const root = run({ rootPaint: border(LIGHT), children: [text('l', 'x')], type })
+          .audit.findings;
+        expect(root, type).toHaveLength(1);
+      }
+    });
+
+    it('still judges the icon and the boundary of an icon-only button', () => {
+      const f = run({
+        type: 'ui/button',
+        rootPaint: border(LIGHT),
+        children: [path('i', { fills: [solid(LIGHT)] })],
+      }).audit.findings;
+      expect(f).toHaveLength(1);
+      const child = run({
+        type: 'ui/button',
+        children: [rect('box', { size: [200, 100], stroke: { paints: [solid(LIGHT)] } })],
+      }).audit.findings;
+      expect(child).toHaveLength(1);
+      expect(child[0]!.measured).toMatchObject({ part: 'border' });
+    });
+
+    it('follows the role a variant resolves', () => {
+      const variants =
+        (role: string) =>
+        (p: Project): Project =>
+          ({
+            ...p,
+            specializations: p.specializations.map((s) =>
+              s.spec === null
+                ? s
+                : {
+                    ...s,
+                    spec: {
+                      ...s.spec,
+                      layers: s.spec.layers.map((l) => ({
+                        ...l,
+                        annotationTypes: l.annotationTypes.map((t) =>
+                          t.id === 'button'
+                            ? {
+                                ...t,
+                                accessibility: {
+                                  ...t.accessibility,
+                                  variants: {
+                                    field: 'variant',
+                                    cases: { secondary: { role } },
+                                  },
+                                },
+                              }
+                            : t,
+                        ),
+                      })),
+                    },
+                  },
+            ),
+          }) as Project;
+      const children = childBox({ stroke: { paints: [solid(LIGHT)], width: 1 } });
+      const asField = run(
+        { children, type: 'ui/button', values: { variant: 'secondary' } },
+        { project: variants('textbox') },
+      ).audit.findings;
+      expect(asField).toHaveLength(1);
+      const asButton = run(
+        { children, type: 'ui/button', values: { variant: 'primary' } },
+        { project: variants('textbox') },
+      ).audit.findings;
+      expect(asButton).toEqual([]);
     });
   });
 });
