@@ -271,6 +271,11 @@ export interface BatchIo {
    * (`PrepareOptions.packagePath`) and then the project copy. Absent = only the files the batch carries.
    */
   readPackageBytes?(path: string): Promise<Uint8Array | null>;
+  /**
+   * The ids of the stand-in containers that only hold the space of an open proposal's creations (`withReserved`): they
+   * are not the project's, so a reference to one is `not-found` (stage #4002, CL1, P5).
+   */
+  readonly heldContainers?: ReadonlySet<string>;
   /** Reads the `svg` and `file` inputs of the icon pack operations (the roots and scratch folders). Absent = they fail. */
   readonly iconPacks?: IconPackInput;
   /** Files that already exist in `images/` on disk (`images/…`), so they are not overwritten. */
@@ -769,6 +774,8 @@ class Batch {
     this.catalog = loaded.catalog ?? EMPTY_CATALOG;
     this.laidOutCatalog = this.catalog;
     this.book = loaded.fonts ?? builtinFontBook();
+    // What an earlier call left in the shared log belongs to that call, not to this batch (stage #4002, CL1, P1).
+    takeMissingGlyphs(this.book);
     this.measurer = measurerFor(this.book);
     this.people = loaded.people;
     this.laidOutMeasurer = this.measurer;
@@ -902,6 +909,7 @@ class Batch {
       }
     }
     await this.layOutPending();
+    this.placeMissingGlyphs(undefined);
     this.settleSlotChildren();
     this.dropEmptiedLayers();
     const invariantIssues = validateProject(this.p).map(
@@ -1002,14 +1010,20 @@ class Batch {
   private placeMissingGlyphs(root: string | undefined): void {
     const found = takeMissingGlyphs(this.book);
     if (found.length === 0) return;
-    const place =
-      root === undefined
-        ? undefined
-        : placeOfWarning(this.p, root, { params: {} }, this.touchedMarkings);
     for (const glyph of found) {
       const key = `${glyph.font}|${glyph.codepoint}`;
-      if (!this.missingGlyphs.has(key))
-        this.missingGlyphs.set(key, { ...glyph, ...place });
+      if (this.missingGlyphs.has(key)) continue;
+      // The marking that carries the character, else the last one of the tree (CL1, P2).
+      const place =
+        root === undefined
+          ? undefined
+          : placeOfWarning(
+              this.p,
+              root,
+              { params: { value: glyph.char } },
+              this.touchedMarkings,
+            );
+      this.missingGlyphs.set(key, { ...glyph, ...place });
     }
   }
 
@@ -1231,6 +1245,8 @@ class Batch {
     this.fontsKey = next.key;
     this.fonts = next.book;
     this.book = next.book;
+    // The book may be one an earlier call used (a cache by content): its log is not this batch's (CL1, P1).
+    takeMissingGlyphs(this.book);
     this.measurer = measurerFor(this.book);
   }
 
@@ -1309,6 +1325,16 @@ class Batch {
    * a name shared by more than one container → `ambiguous-image`.
    */
   private containerItem(text: string, p: Project = this.p): string {
+    const id = this.resolvedContainer(text, p);
+    if (this.io.heldContainers?.has(id) === true) {
+      throw new ToolError('not-found', `container not found: ${text}`, {
+        hint: 'it exists only in an open proposal: plan over it with `proposal`',
+      });
+    }
+    return id;
+  }
+
+  private resolvedContainer(text: string, p: Project): string {
     try {
       return this.item(text, 'i', p);
     } catch (error) {

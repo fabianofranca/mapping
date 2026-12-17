@@ -190,11 +190,12 @@ function groupFindings(fresh: readonly NewFinding[]): FindingGroup[] {
 /** One group as an item: the first finding's shape with every marking of the group, and `count` over one. */
 function groupView(refs: Refs, origins: MarkingOrigins, g: FindingGroup): Json {
   const view = findingView(refs, undefined, g.first.effective, g.first.finding, origins);
-  if (g.count === 1) return view;
+  // A single finding that marks several items counts them too (CL1, P7).
+  if (g.count === 1 && g.markings.length <= 1) return view;
   return {
     ...view,
     markings: g.markings.map((id) => markingView(refs, undefined, id, origins)),
-    count: g.count,
+    count: Math.max(g.count, g.markings.length),
   };
 }
 

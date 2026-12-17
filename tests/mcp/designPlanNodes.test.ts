@@ -97,6 +97,25 @@ describe('the design key of a batch: op, node, groups and an invalid batch', () 
     expect(item.markings[0]!.op).toBe(2);
   });
 
+  it('a single finding that marks several items carries count too (CL1, P7)', async () => {
+    const button = (i: number) => ({
+      op: 'create_marking',
+      as: `$b${i}`,
+      container: '$text',
+      annotation: { type: 'ui/button', values: { label: `Go ${i}` } },
+      rect: { x: 16 + i * 8, y: 16, width: 120, height: 48 },
+    });
+    const planned = await plan([...SETUP, button(0), button(1)]);
+    expect(planned.valid).toBe(true);
+    const overlap = planned.design!.items.find((i) => i.check === 'overlap')!;
+    expect(
+      overlap,
+      JSON.stringify(planned.design!.items.map((i) => i.check)),
+    ).toBeDefined();
+    expect(overlap.markings.length).toBeGreaterThan(1);
+    expect(overlap.count).toBe(overlap.markings.length);
+  });
+
   it('16 equal findings in one container are one item with 16 markings and count 16', async () => {
     const planned = await plan([...SETUP, ...texts(16)]);
     expect(planned.valid).toBe(true);

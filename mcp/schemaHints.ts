@@ -118,7 +118,9 @@ function typeText(
   }
   if (s.properties !== undefined) return objectText(s.properties, defs, depth);
   if (s.items !== undefined) return `${typeText(s.items, defs, depth + 1)}[]`;
-  return Array.isArray(s.type) ? s.type.join(' | ') : (s.type ?? 'any');
+  const named = Array.isArray(s.type) ? s.type : [s.type ?? 'any'];
+  // JSON Schema says `integer`; the message of a wrong type says "expected number", so name it for what it is (CL1, P7).
+  return named.map((t) => (t === 'integer' ? 'whole number' : t)).join(' | ');
 }
 
 /** The accepted shape of the property at `path` of `data`, or `undefined` when the schema does not say. */

@@ -387,6 +387,7 @@ function planAudit(
   containerId: string,
   drawings: ComponentDrawings,
   loaded: LoadedProject,
+  modes: readonly ModeDrawings[] = [],
 ): DesignAudit {
   let byContainer = planMemo.get(drawings);
   if (byContainer === undefined) {
@@ -400,23 +401,45 @@ function planAudit(
     catalog: loaded.catalog,
     checks: PLAN_DESIGN_CHECKS,
     drawStock: stockDrawerOf({ ...loaded, project }),
+    ...(modes.length === 0 ? {} : { modes }),
   });
   byContainer.set(containerId, audit);
   return audit;
 }
 
+const NO_ARGS: AuditContainerArgs = { ref: '' };
+
 /** The new findings of one container: those of the audit after the batch whose key the audit before did not have. */
-function newsOf(
+async function newsOf(
   refs: Refs,
   before: Project,
   audits: BatchAudits,
   containerId: string,
-): ContainerNews {
-  return containerNews(
-    before,
+  signal: AbortSignal | undefined,
+): Promise<ContainerNews> {
+  // The contrast checks read the other drawing modes too, as `audit_container` does (CL1, P4): the two agree.
+  const modesIn = async (project: Project): Promise<ModeDrawings[]> => {
+    // A container the batch created is not in the project before it: nothing to read there.
+    if (!projectIndex(project).containers.has(containerId)) return [];
+    const loaded = { ...refs.loaded, project };
+    return await otherDrawings(
+      loaded,
+      containerId,
+      modeOf(project, containerId, NO_ARGS),
+      NO_ARGS,
+      signal,
+    );
+  };
+  const after = planAudit(
+    refs.project,
     containerId,
-    planAudit(refs.project, containerId, audits.drawingsAfter, refs.loaded),
-    () => planAudit(before, containerId, audits.drawingsBefore, refs.loaded),
+    audits.drawingsAfter,
+    refs.loaded,
+    await modesIn(refs.project),
+  );
+  const beforeModes = after.findings.length === 0 ? [] : await modesIn(before);
+  return containerNews(before, containerId, after, () =>
+    planAudit(before, containerId, audits.drawingsBefore, refs.loaded, beforeModes),
   );
 }
 
@@ -440,7 +463,7 @@ export async function batchDesign(
   let skipped = 0;
   for (const containerId of changedContainers(before, refs.project, audits.changed)) {
     await checkpoint(signal);
-    const news = newsOf(refs, before, audits, containerId);
+    const news = await newsOf(refs, before, audits, containerId, signal);
     existing += news.existing;
     skipped += news.skipped;
     if (news.library.length > 0) library.push({ containerId, entries: news.library });

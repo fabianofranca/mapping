@@ -41,9 +41,19 @@ export function placeOfWarning(
     }
     return undefined;
   };
+  // A warning that quotes a value (a text, a missing character) belongs to the marking that carries it (CL1, P2).
+  const quoted = warning.params.value;
+  const carries = (entry: TouchedMarking): boolean => {
+    if (quoted === undefined || String(quoted) === '') return false;
+    const text = String(quoted);
+    return (projectIndex(p).annotationsByMarking.get(entry.id) ?? []).some((a) =>
+      JSON.stringify(a.values).includes(text),
+    );
+  };
   const found =
     last((e) => named(e) && treeRootOf(p, e.id) === root) ??
     last(named) ??
+    last((e) => carries(e) && treeRootOf(p, e.id) === root) ??
     last((e) => treeRootOf(p, e.id) === root);
   if (found === undefined) return undefined;
   return { op: found.op, ...(found.node === undefined ? {} : { node: found.node }) };

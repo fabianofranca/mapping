@@ -299,7 +299,8 @@ export async function prepareBatch(
     options.startFrom?.(loaded.project, loaded.catalog, loaded.people) ?? loaded.project;
   const { start, held } = withReserved(base, options.reservedContainers ?? []);
   const startLoaded = await loadedAt(loaded, start, base, options, io);
-  const ran = await runBatch(startLoaded, operations, io);
+  const heldContainers = new Set(held.map((c) => c.id));
+  const ran = await runBatch(startLoaded, operations, { ...io, heldContainers });
   await checkpoint(options.signal);
   const result = held.length === 0 ? ran : withoutContainers(ran, held);
   let changes: readonly Change[] | undefined;

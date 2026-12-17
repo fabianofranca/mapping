@@ -674,9 +674,14 @@ function withPreview(
   kind: ItemKind,
   result: ImageResult,
 ): ImageResult {
-  const warning = [result.json.warning, preview.warning]
-    .filter((w): w is string => typeof w === 'string')
-    .join('; ');
+  // The batch and the drawing both find a missing glyph: each text once (CL1, P3).
+  const warning = [
+    ...new Set(
+      [result.json.warning, preview.warning]
+        .filter((w): w is string => typeof w === 'string')
+        .flatMap((w) => w.split('; ')),
+    ),
+  ].join('; ');
   const { alias, provisional, preview: previewed } = previewFields(preview, target, kind);
   return {
     ...result,
