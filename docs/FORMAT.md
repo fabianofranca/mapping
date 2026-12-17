@@ -853,6 +853,8 @@ It lives in its own collection, `arrows`, between `markings` and `annotations`.
 The fields `fromSide`, `toSide`, `points`, `style`, `name` and `locked` may be missing in a hand-written file: they come in with
 `null`, `[]`, `curve`, `null` and `false`, and the next write brings them.
 
+An arrow with `points` empty whose default stroke crosses a screen is drawn around it (stage #5409); that route is never stored. Dragging one of its bends (a `point` handle in `straight` and `curve`, a `segment` handle in `elbow`) stores the drawn bends plus the change in `points` (and the sides the route was drawn with, when the arrow leaves them automatic), in one undo entry, so the arrow keeps the route the person saw after a reload; from then on it is a route of the person's and draws as such (a `curve` through its points, with no rounded corners). Removing every point, or the double click on an `elbow`'s segment, empties `points` and the route around comes back.
+
 **The space of the `points` is not written: it derives from the two endpoints.**
 
 - The two markings in the **same container** (equal and non-null `containerId`): the `points` are in **container pixels**.
