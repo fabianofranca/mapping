@@ -13,14 +13,20 @@ import { projectWithLayer } from '../support/projectWithLayer';
 import { ok } from './proposalSupport';
 import { connect, type Connection } from './workspace';
 
-const MARKER = "**A small library for the project's own pieces.**";
+const MARKER =
+  '**A worked example: a small library written when the person asks for a piece the libraries lack.**';
 const LAYER = 'cccccccc-0000-4000-8000-000000000001';
 
 /** The files of the example library: the first fenced `json` block after the guide's marker. */
 function guideLibrary(): Record<string, unknown> {
   const guide = readFileSync('docs/AGENT-GUIDE.md', 'utf8');
   const at = guide.indexOf(MARKER);
-  expect(at, 'the guide has the section of the project’s own pieces').toBeGreaterThan(-1);
+  expect(at, 'the guide has the example under "Writing a library"').toBeGreaterThan(-1);
+  const writing = guide.indexOf('### Writing a library');
+  const next = guide.indexOf('\n### ', writing + 1);
+  expect(at, 'the example sits inside "Writing a library"').toBeGreaterThan(writing);
+  expect(at, 'the example sits inside "Writing a library"').toBeLessThan(next);
+  expect(guide).not.toContain('### The project’s own pieces'.replace('’', "'"));
   const match = /```json\n([\s\S]*?)\n```/.exec(guide.slice(at));
   expect(match, 'the section has a fenced json block').not.toBeNull();
   return JSON.parse(match![1]!) as Record<string, unknown>;

@@ -17,7 +17,7 @@ Do not use it to map an existing app's code or to write a library: those are oth
 
 ## The flow
 
-Eight steps, in this order. A step that does not apply is one line in the rationale, not a silent skip. Read the guide section "Building a screen" (`mapping-docs://AGENT-GUIDE.md`) for the short form.
+Seven steps, in this order. A step that does not apply is one line in the rationale, not a silent skip. Read the guide section "Building a screen" (`mapping-docs://AGENT-GUIDE.md`) for the short form.
 
 ### 1. Understand the input
 
@@ -38,7 +38,7 @@ Classify it: a written request, a reference in the same library, a reference in 
 
 ### 3. Plan in words before building
 
-Write down, before choosing any component: the sections in reading order, the one primary action, the text hierarchy (at most three levels) and the states the screen needs. Check the plan against the rules of `get_design_guidance` (the design checklist below is the short form).
+Write down, before choosing any component: the sections in reading order, the one primary action, the text hierarchy (at most three levels). Check the plan against the rules of `get_design_guidance` (the design checklist below is the short form).
 
 The library and the project may already hold a structure the plan can start from; these are resources, and you decide with the developer which source to use, or none:
 
@@ -132,6 +132,8 @@ Example, the Team screen in `ui/…` (the container and the whole tree):
 
 **A prototype in parts.** A call takes at most 1,000 operations and 1,000 tree nodes, so a bigger prototype goes in several `revise_proposal` calls: plan the next part with `plan_changes({ project, proposal, operations })`, which starts from the proposal's proposed state and cites the earlier parts' items by their final references.
 
+**States, when the person asks.** When the person asks for the states of a screen (empty, loading, error), build each: it is a container named `<Screen> — <state>`, created with `variantOf` set to the main one (the states are linked variants of the same screen) and filled with its own `create_tree`. To start from the main screen, read it with `get_tree` (`ref` = the container; `operations` and `ref` = its `$alias` when it is only in the batch): it returns the tree as the `create_tree` entry that creates it again, so you copy it, change the nodes that differ (the list becomes an empty message, a banner appears) and create it in the new container. Read `omitted` before you copy a tree: what it lists is not in the copy. When the screen needs no state, say why in the rationale. Without the request, build the screen asked for and no more.
+
 ### 6. Check and fix, at most three rounds
 
 Each round:
@@ -145,11 +147,7 @@ Loop on `plan_changes` and `audit_container` until no `must` finding is left une
 
 Example, the Team screen: after the batch of step 5, `audit_container({ project: "<project>", ref: "$team", operationsFile: "scratch/team.json" })`. If it answers with an `edge-crowded` finding (a field 8 units from the left edge where the screen margin is 16), move that part into the column that has the margin and call again; if it answers with a `contrast-low` finding that fails only in the dark theme, change the color token of that text, not the light one. A `should` finding you decide to keep (an intended offset, say) goes into the rationale with its rule id.
 
-### 7. States
-
-When the screen shows data, build its empty, loading and error states: each is a container named `<Screen> — <state>`, created with `variantOf` set to the main one (the states are linked variants of the same screen) and filled with its own `create_tree`. To start from the main screen, read it with `get_tree` (`ref` = the container; `operations` and `ref` = its `$alias` when it is only in the batch): it returns the tree as the `create_tree` entry that creates it again, so you copy it, change the nodes that differ (the list becomes an empty message, a banner appears) and create it in the new container. Read `omitted` before you copy a tree: what it lists is not in the copy. When the screen needs no state, say why in the rationale.
-
-### 8. Propose with a rationale
+### 7. Propose with a rationale
 
 `propose_changes` with a `title` and, in `description`:
 
@@ -181,7 +179,6 @@ Marked **(checked)** or **(partly checked)** are the items `audit_container` che
 - Non-text contrast: the border, fill or icon of an interactive control at least 3:1 against what is around it. **(checked: `contrast-parts-low`, in each mode of the library)**
 - Touch targets large enough. **(checked: `touch-target-small`, `touch-target-overlap`)**
 - A label on every field and on every icon-only button. **(checked: `accessible-label-missing`)**
-- Every state of the data covered.
 - Verbs on buttons, and sentence case.
 
 ## From a reference image
@@ -213,7 +210,7 @@ The server infers what the library does not declare and `get_design_guidance` gi
 3. The components themselves: their `gap`, `padding` and sizes, read in `get_component` with `include: ["component"]`.
 4. The neutral default.
 
-When the job has no component and assembling does not give it (a banner with a trend line, a bar chart), a third resource sits between assembling and a plain marking with a free annotation: a small library of the project's own pieces, written with the `spec-author` skill (one type and one component file per piece), checked with `validate_library` and applied **in the same batch** (`apply_specialization` with `file` = its folder first, then `create_tree` with its pieces next to the applied library's components). A piece follows the applied library's colors and drawing mode with `{ "$tokenNamed": "primary", "default": "#1E88E5" }` (a literal token name): it is read in the piece's own library first, then in the other applied libraries in `specializations[]` order, and only in a color or font-family position. It takes no number tokens, no `alpha` and no `over`, and outside a project (the Catalog, `validate_library`) the `default` draws. The agent guide ("Changing a project: proposals for review", "The project's own pieces") has a worked example of two pieces. The design guide's last chapter, "Beyond correctness", is reading on identity, emphasis, data visualization and journeys: read it while you plan, and never take it for a rule.
+Build the screen with what the applied libraries offer, what their components accept included (a free color, an image, an icon). When the job has no component and assembling does not give it (a banner with a trend line, a bar chart), tell the person the screen is limited to what the libraries offer (in the rationale and in the proposal's `description`), and mark the gap with a plain marking with a free annotation that says what it stands for, and a conversation (`open_thread`) on it. Creating the missing piece is library work (the `spec-author` skill), done when the person asks. The design guide's last chapter, "Beyond correctness", is reading on identity, emphasis, data visualization and journeys: read it while you plan, and never take it for a rule.
 
 Neutral defaults, version 1:
 

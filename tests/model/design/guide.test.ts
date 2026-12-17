@@ -344,6 +344,14 @@ describe('the reading chapter "Beyond correctness" (stage #4002, F1, decision 38
     expect(md.indexOf('\n## ', md.indexOf(chapter) + 1)).toBe(-1);
   });
 
+  it('"Data visualization" has no sentence that offers a piece of the project\'s own (decision 23)', () => {
+    const paragraph = READING_CHAPTER.sections.find(
+      (s) => s.title === 'Data visualization',
+    )!.text;
+    expect(paragraph).not.toMatch(/piece of your own|agent guide|free annotation/i);
+    expect(paragraph).toMatch(/not a blank space\.$/);
+  });
+
   it('is reading, never a rule: no id, no severity, no heading of a rule', () => {
     expect(chapter).not.toMatch(/^### /m);
     expect(chapter).not.toMatch(/`[a-z]+\.[a-z-]+`/);
