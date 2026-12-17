@@ -43,12 +43,10 @@ const shadowsOf = (node: SceneNode) =>
     blur: s.blur,
     spread: s.spread ?? 0,
   }));
-const snake = (name: string): string =>
-  name.replace(/(?<!^)([A-Z])/g, '_$1').toLowerCase();
 
 describe('M2 group D — fab, extended-fab and chip', () => {
   it('fab: 56 with corner-large (small 12, large 28), elevation 3, colors and icon by tokens', () => {
-    const regular = both('fab', { icon: 'Add', size: 'regular' });
+    const regular = both('fab', { icon: 'add', size: 'regular' });
     expect(regular.light.root.width).toBe(56);
     expect(regular.light.root.height).toBe(56);
     expect(regular.light.root.type === 'frame' && regular.light.root.cornerRadius).toBe(
@@ -67,27 +65,27 @@ describe('M2 group D — fab, extended-fab and chip', () => {
       { color: AMBIENT, y: 4, blur: 8, spread: 3 },
     ]);
     const small = both('fab', {
-      icon: 'Edit',
+      icon: 'edit',
       size: 'small',
       containerColor: 'tertiaryContainer',
     });
     expect(small.light.root.type === 'frame' && small.light.root.cornerRadius).toBe(12);
     expect(solid(small.dark.root.fills)).toBe('#633B48');
     expect(iconOf(small.dark, 'edit').color).toBe('#FFD8E4');
-    const large = both('fab', { icon: 'Add', size: 'large' });
+    const large = both('fab', { icon: 'add', size: 'large' });
     expect(large.light.root.type === 'frame' && large.light.root.cornerRadius).toBe(28);
     // FloatingActionButtonDefaults.LargeIconSize = 36 dp
     expect(iconOf(large.light, 'add').node?.width).toBe(36);
     // contentColorFor: surfaceVariant -> onSurfaceVariant, primary -> onPrimary
-    const variant = both('fab', { icon: 'Add', containerColor: 'surfaceVariant' });
+    const variant = both('fab', { icon: 'add', containerColor: 'surfaceVariant' });
     expect(iconOf(variant.dark, 'add').color).toBe('#CAC4D0');
     expect(
-      iconOf(both('fab', { icon: 'Add', containerColor: 'primary' }).dark, 'add').color,
+      iconOf(both('fab', { icon: 'add', containerColor: 'primary' }).dark, 'add').color,
     ).toBe('#381E72');
   });
 
   it('extended-fab: height 56 with corner-large, label-large label, icon by the icon node and level 3 shadow', () => {
-    const open = both('extended-fab', { text: 'Create', icon: 'Add' });
+    const open = both('extended-fab', { text: 'Create', icon: 'add' });
     expect(open.light.root.height).toBe(56);
     expect(open.light.root.type === 'frame' && open.light.root.cornerRadius).toBe(16);
     expect(solid(open.light.root.fills)).toBe('#EADDFF');
@@ -115,7 +113,7 @@ describe('M2 group D — fab, extended-fab and chip', () => {
     // collapsed: only the icon
     const closed = both('extended-fab', {
       text: 'Edit',
-      icon: 'Edit',
+      icon: 'edit',
       expanded: 'false',
     });
     expect(findText(closed.light.root)).toBeUndefined();
@@ -126,7 +124,7 @@ describe('M2 group D — fab, extended-fab and chip', () => {
     const assist = both('chip', {
       label: 'Adicionar',
       style: 'assist',
-      leadingIcon: 'DateRange',
+      leadingIcon: 'date_range',
     });
     expect(assist.light.root.height).toBe(32);
     expect(assist.light.root.type === 'frame' && assist.light.root.cornerRadius).toBe(8);
@@ -170,7 +168,7 @@ describe('M2 group D — fab, extended-fab and chip', () => {
     expect(solid(label(filter.dark).fills)).toBe('#E8DEF8');
     expect(iconOf(filter.light, 'done').color).toBe('#1D192B');
     // unselected filter: onSurfaceVariant label, primary leading icon
-    const plain = both('chip', { label: 'Open', style: 'filter', leadingIcon: 'Star' });
+    const plain = both('chip', { label: 'Open', style: 'filter', leadingIcon: 'star' });
     expect(solid(label(plain.dark).fills)).toBe('#CAC4D0');
     expect(iconOf(plain.light, 'star').color).toBe('#6750A4');
 
@@ -178,7 +176,7 @@ describe('M2 group D — fab, extended-fab and chip', () => {
     const input = both('chip', {
       label: 'ana@example.com',
       style: 'input',
-      trailingIcon: 'Close',
+      trailingIcon: 'close',
     });
     expect(iconOf(input.light, 'close').color).toBe('#49454F');
     expect(iconOf(input.dark, 'close').color).toBe('#CAC4D0');
@@ -213,8 +211,8 @@ describe('M2 group D — fab, extended-fab and chip', () => {
           for (const enabled of ['true', 'false']) {
             for (const icons of [
               {},
-              { leadingIcon: 'Star' },
-              { trailingIcon: 'Close' },
+              { leadingIcon: 'star' },
+              { trailingIcon: 'close' },
             ]) {
               const values = { label: 'Chip', style, selected, enabled, ...icons };
               const d = drawIn(catalog, entryOf('chip'), values, mode);
@@ -224,12 +222,12 @@ describe('M2 group D — fab, extended-fab and chip', () => {
         }
       }
       for (const size of ['small', 'regular', 'large']) {
-        const d = drawIn(catalog, entryOf('fab'), { icon: 'Add', size }, mode);
+        const d = drawIn(catalog, entryOf('fab'), { icon: 'add', size }, mode);
         expect(d.warnings, size).toEqual([]);
       }
       for (const expanded of ['true', 'false']) {
         const values = { text: 'Create', expanded };
-        for (const icon of ['Add', undefined]) {
+        for (const icon of ['add', undefined]) {
           const d = drawIn(catalog, entryOf('extended-fab'), { ...values, icon }, mode);
           expect(d.warnings, `${expanded} ${String(icon)}`).toEqual([]);
         }
@@ -238,11 +236,11 @@ describe('M2 group D — fab, extended-fab and chip', () => {
   });
 
   it.each(['fab', 'extended-fab', 'chip'])(
-    '%s: the $switch of the icon node covers every suggestion of the field, with no SVG path',
+    '%s: the icon node reads its icon field directly, with no $switch and no SVG path',
     (id) => {
       const raw = JSON.parse(text(`components/${id}.json`)) as { template: unknown };
       const nodes: {
-        name: { $switch?: string; cases?: Record<string, string> } | string;
+        name: { $field?: string; $switch?: string } | string;
       }[] = [];
       const visit = (node: unknown): void => {
         if (typeof node !== 'object' || node === null) return;
@@ -256,24 +254,25 @@ describe('M2 group D — fab, extended-fab and chip', () => {
         layers: {
           annotationTypes: {
             id: string;
-            fields: { key: string; suggestions?: string[] }[];
+            fields: { key: string; type: string; suggestions?: string[] }[];
           }[];
         }[];
       };
       const type = spec.layers
         .flatMap((l) => l.annotationTypes)
         .find((t) => t.id === id)!;
-      const suggested = type.fields.filter((f) => f.suggestions !== undefined);
-      expect(suggested.length).toBeGreaterThan(0);
-      for (const field of suggested) {
+      const iconFields = type.fields.filter((f) => f.type === 'icon');
+      expect(iconFields.length).toBeGreaterThan(0);
+      for (const field of iconFields) {
+        expect(field.suggestions, field.key).toBeUndefined();
         const node = nodes.find(
-          (n) => typeof n.name !== 'string' && n.name.$switch === field.key,
+          (n) => typeof n.name !== 'string' && n.name.$field === field.key,
         );
         expect(node, field.key).toBeDefined();
-        const cases = typeof node!.name === 'string' ? {} : (node!.name.cases ?? {});
-        for (const name of field.suggestions ?? [])
-          expect(cases[name], name).toBe(snake(name));
       }
+      expect(
+        nodes.every((n) => typeof n.name === 'string' || n.name.$switch === undefined),
+      ).toBe(true);
     },
   );
 });

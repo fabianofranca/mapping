@@ -1,0 +1,52 @@
+{
+  "tree": {
+    "type": "scaffold",
+    "children": [
+      {
+        "type": "top-app-bar",
+        "slot": "topBar",
+        "values": {
+          "title": "Inbox"
+        }
+      },
+      {
+        "type": "lazy-column",
+        "slot": "content",
+        "values": {
+          "width": "fill",
+          "height": "fill"
+        },
+        "children": [
+          {
+            "type": "list-item",
+            "values": {
+              "headlineContent": "Amara Okafor",
+              "supportingContent": "Lunch on Thursday?"
+            }
+          },
+          {
+            "type": "list-item",
+            "values": {
+              "headlineContent": "Jonas Berg",
+              "supportingContent": "Design review notes"
+            }
+          },
+          {
+            "type": "list-item",
+            "values": {
+              "headlineContent": "Lucia Torres",
+              "supportingContent": "Invoice 2041 is ready"
+            }
+          },
+          {
+            "type": "list-item",
+            "values": {
+              "headlineContent": "Kenji Mori",
+              "supportingContent": "Photos from the trip"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

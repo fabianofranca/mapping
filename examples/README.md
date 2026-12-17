@@ -55,14 +55,15 @@ Button and menu names are the app's English texts. On the home screen: **Open fo
 
 ### `libraries/material3-compose/`
 
-**What it is.** Material Design 3 for Jetpack Compose: 50 types in three layers (layout, content and components), pinned to `androidx.compose.material3` 1.4.0, with the Roboto font in the package.
+**What it is.** Material Design 3 for Jetpack Compose: 51 types in four layers (layout, content, components and flow), pinned to `androidx.compose.material3` 1.4.0, with the Roboto font in the package.
 
 **How to open.** It is not embedded. **Specializations** › **Apply folder…**, or **Apply zip…** with `examples/material3-compose.zip`. Without a project: **Open library**. Through the MCP: `validate_library` and `apply_specialization`.
 
 **What you can see.**
 
+- **Version 23** (`formatVersion` 43): the whole Material Icons Filled set (2,122 icons, one snake_case spelling in the 35 icon fields, with a `22 -> 23` migration that keeps a project's icons); content slots on `card`, `list-item`, `alert-dialog` and `navigation-drawer`; a free color (`custom` and a `<key>Custom` field) on the 15 primitive color fields; the **Transition** arrow type on the `flow` layer (five kinds, drawn in light and dark); `usage` on every type, so `search_components` answers a purpose question; and the `design` section with `topics`, read by `get_design_guidance` and `audit_container`. The detail is in [`libraries/README.md`](../libraries/README.md).
 - The Button, with the variants table in the Catalog (`variants` in `code`): the `style` field switches the composable (`Button`, `OutlinedButton`, `TextButton`, `FilledTonalButton`, `ElevatedButton`). Twenty-six types have variants.
-- Three screen patterns (`patterns`, `formatVersion` 32; library `version` 22): List-detail, Supporting pane and Feed, in `patterns/`. `list_patterns` lists them by the `path` of the folder and `get_pattern` returns the tree to create.
+- Six screen patterns (`patterns`, `formatVersion` 32; library `version` 23): List-detail, Supporting pane and Feed, plus the three compact-window ones (List compact, Detail compact and Supporting pane compact), in `patterns/`. `list_patterns` lists them by the `path` of the folder and `get_pattern` returns the tree to create.
 - The complete `code` of each type on the Compose platform: `symbol`, `path` in the androidx repository (with `repo` pinned to a commit and `urlTemplate`), `params`, `values` (the translation of the options into the code expression) and `notes`.
 - The size by option: on the 22 types with **Width**/**Height** (`wrap`, `fill`, `fixed`), `wrap` hugs the content, `fill` fills and `fixed` reads **Fixed width (dp)**/**Fixed height (dp)** (`fixedWidth`/`fixedHeight`), which dragging the marking's edge writes.
 - The four ready-made container sizes (`containers`): Phone, Large phone, Tablet and Desktop, in the **New container** dialog, each filled with the `background` token (`#FEF7FF` in the light theme). With the package applied, a container's Details shows its **Window** class (`containerClasses`): Compact, Medium or Expanded by width.
@@ -76,7 +77,7 @@ Button and menu names are the app's English texts. On the home screen: **Open fo
 - Text suggestions on the icon fields (`suggestions`: `Home`, `Search`, `Add`…).
 - Sizing with percentages (Slider, Short navigation bar), anchors (`anchors`, including `centerX`), gradient (Carousel), dashed stroke and `outside`, `$and`, `$or` and `$not` in conditions.
 - Two library documents (`documents`): **Foundations** (the color roles, the type scale, the shape, the elevation and the state layers, with the values of the tokens) and **Conventions** (slots, Scaffold, size, alignment, icons, remote image and opt-in), listed under **Documents** in the Catalog and read by `get_library_document`.
-- All 50 types have a component, a document and one to three examples.
+- All 51 types have a document and one to three examples, and 50 have a component (the Transition type is arrow-only).
 
 **Scripts.** R17.
 
@@ -475,7 +476,7 @@ When one exists, the example is from `libraries/`. The features of the file form
 | `styles` on a type (example styles)                                                     | Tag: **Success** and **Warning** (`type-styles`)                                                                          |
 | `$style.name` in a component                                                            | Tag, the text after the label (`type-styles`)                                                                             |
 | Tags (`tags`) and `rowLabel`                                                            | Properties with `data-field` and `kotlin-property` (`kotlin`); `class.attributes` (`data-model.json`)                     |
-| `suggestions`                                                                           | **Type** column of Properties (`kotlin`); icon fields (`material3-compose`)                                               |
+| `suggestions`                                                                           | **Type** column of Properties (`kotlin`)                                                                                  |
 | `linkedRef`                                                                             | **Type** columns of Properties and Supertypes (`kotlin`); `examples/suggestions-kotlin.zip` shows the use                 |
 | Relations: `allowedChildren` and `requiresOwner`                                        | `button` and `action` (`sdui.json`)                                                                                       |
 | References between types                                                                | **Declared in** and **Supertypes** (`kotlin`); `input.data` points to the Data model (`sdui.json` with `data-model.json`) |
@@ -493,7 +494,7 @@ When one exists, the example is from `libraries/`. The features of the file form
 | Floating type (`floating`)                                                              | Note (`notes`); Event (`analytics`)                                                                                       |
 | `appliesTo`                                                                             | Transition, arrow only (`analytics`); Endpoint, marking only (`sdui-backend`)                                             |
 | `arrows` on a type that applies to arrows (`line`, `start`, `end`, `color`, `variants`) | Relation (`kotlin`); `examples/relations-kotlin.zip`                                                                      |
-| `patterns` (screen patterns: a pattern file and a document each, `appliesIn`)           | `list-detail`, `supporting-pane` and `feed` (`material3-compose`)                                                         |
+| `patterns` (screen patterns: a pattern file and a document each, `appliesIn`)           | `list-detail`, `supporting-pane`, `feed` and three compact ones (`material3-compose`)                                     |
 | `component`, `doc` and `examples` (library package)                                     | All the folders in `libraries/` and `analytics`                                                                           |
 | `sources` (plain data for a plugin) and a file format with components                   | `sdui-backend`                                                                                                            |
 | `dom` file format (measured layout)                                                     | `measured`                                                                                                                |

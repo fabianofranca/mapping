@@ -37,10 +37,13 @@ const secondary = (mode: Mode): string => {
   return typeof v === 'object' ? v[mode].toLowerCase() : '';
 };
 
-const components = types.map((t) => ({
-  id: t.id,
-  json: JSON.parse(text(`components/${t.id}.json`)) as Json,
-}));
+// the arrow-only Transition type has no component file
+const components = types
+  .filter((t) => t.component !== undefined)
+  .map((t) => ({
+    id: t.id,
+    json: JSON.parse(text(`components/${t.id}.json`)) as Json,
+  }));
 
 /** Walks the whole component tree and calls `visit` on each object, with its path. */
 function walk(
@@ -145,12 +148,12 @@ const RING: { id: string; values: Record<string, unknown>; node?: string }[] = [
       items: [
         {
           text: 'Edit',
-          leadingIcon: 'Edit',
+          leadingIcon: 'edit',
           trailingIcon: '',
           enabled: 'true',
           selected: 'true',
         },
-        { text: 'Delete', leadingIcon: 'Delete', trailingIcon: '', enabled: 'true' },
+        { text: 'Delete', leadingIcon: 'delete', trailingIcon: '', enabled: 'true' },
       ],
     },
   },
@@ -297,14 +300,18 @@ describe('library update (version 4 → 5)', () => {
     // only EX6 (#897) has a migration: the slider went from enum to number (`fill-field`), and the fields
     // these tests compare do not change
     expect(
-      (spec.migrations ?? []).flatMap((m) =>
-        m.steps.map((s) => `${s.op}:${'type' in s ? s.type : ''}`),
-      ),
+      (spec.migrations ?? [])
+        .filter((m) => m.to !== 23)
+        .flatMap((m) => m.steps.map((s) => `${s.op}:${'type' in s ? s.type : ''}`)),
     ).toEqual(
       Array(5)
         .fill(['fill-field:slider', 'fill-field:slider', 'fill-field:slider'])
         .flat(),
     );
+    // the icon-field migration (22 to 23) is the only other entry
+    expect(
+      (spec.migrations ?? []).filter((m) => m.from === 22 && m.to === 23),
+    ).toHaveLength(1);
     const report = validateLibrary({ files, specPath: SPEC_FILE, previous });
     expect(report.errors).toEqual([]);
   }, 30_000);

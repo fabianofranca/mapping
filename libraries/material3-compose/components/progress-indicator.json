@@ -65,7 +65,8 @@
                   "surfaceContainerLow": { "$token": "surface-container-low" },
                   "surfaceContainer": { "$token": "surface-container" },
                   "surfaceContainerHigh": { "$token": "surface-container-high" },
-                  "surfaceContainerHighest": { "$token": "surface-container-highest" }
+                  "surfaceContainerHighest": { "$token": "surface-container-highest" },
+                  "custom": { "$field": "trackColorCustom" }
                 },
                 "default": { "$token": "secondary-container" }
               },
@@ -195,7 +196,8 @@
                   "surfaceContainerLow": { "$token": "surface-container-low" },
                   "surfaceContainer": { "$token": "surface-container" },
                   "surfaceContainerHigh": { "$token": "surface-container-high" },
-                  "surfaceContainerHighest": { "$token": "surface-container-highest" }
+                  "surfaceContainerHighest": { "$token": "surface-container-highest" },
+                  "custom": { "$field": "trackColorCustom" }
                 },
                 "default": { "$token": "secondary-container" }
               },
@@ -363,7 +365,8 @@
                     "surfaceContainerLow": { "$token": "surface-container-low" },
                     "surfaceContainer": { "$token": "surface-container" },
                     "surfaceContainerHigh": { "$token": "surface-container-high" },
-                    "surfaceContainerHighest": { "$token": "surface-container-highest" }
+                    "surfaceContainerHighest": { "$token": "surface-container-highest" },
+                    "custom": { "$field": "trackColorCustom" }
                   },
                   "default": { "$token": "secondary-container" }
                 },
@@ -517,7 +520,8 @@
                     "surfaceContainerLow": { "$token": "surface-container-low" },
                     "surfaceContainer": { "$token": "surface-container" },
                     "surfaceContainerHigh": { "$token": "surface-container-high" },
-                    "surfaceContainerHighest": { "$token": "surface-container-highest" }
+                    "surfaceContainerHighest": { "$token": "surface-container-highest" },
+                    "custom": { "$field": "trackColorCustom" }
                   },
                   "default": { "$token": "secondary-container" }
                 },
@@ -576,7 +580,8 @@
                     "surfaceContainerLow": { "$token": "surface-container-low" },
                     "surfaceContainer": { "$token": "surface-container" },
                     "surfaceContainerHigh": { "$token": "surface-container-high" },
-                    "surfaceContainerHighest": { "$token": "surface-container-highest" }
+                    "surfaceContainerHighest": { "$token": "surface-container-highest" },
+                    "custom": { "$field": "trackColorCustom" }
                   },
                   "default": { "$token": "secondary-container" }
                 },

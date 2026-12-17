@@ -424,7 +424,7 @@ describe('R25.131 and R25.133: the chip hug library and the MCP numbers', () => 
       expect(reply.isError, id).toBe(false);
       expect(reply.data['valid'], id).toBe(true);
       expect(reply.data['errors'], id).toEqual([]);
-      expect(reply.data['summary'], id).toMatchObject({ types: 50, components: 50 });
+      expect(reply.data['summary'], id).toMatchObject({ types: 51, components: 50 });
       const warnings = reply.data['warnings'] as Issue[];
       expect(warnings, id).toHaveLength(1);
       expect(warnings[0], id).toMatchObject(HUG_WARNING);

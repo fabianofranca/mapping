@@ -6,13 +6,13 @@ Annotation type: `extended-fab` (Components layer).
 
 ## Fields
 
-| Key              | Label        | Type   | Required | Options                                                   | Default            | Description                                                                                                                                                                                                                            |
-| ---------------- | ------------ | ------ | -------- | --------------------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `text`           | Text         | string | yes      |                                                           |                    | Label of the button.                                                                                                                                                                                                                   |
-| `icon`           | Icon         | string | no       | free text; icon suggestions (`Home`, `Search`, `Person`…) |                    | Icon before the text. Empty = text only.                                                                                                                                                                                               |
-| `expanded`       | Expanded     | enum   | no       | `true`, `false`                                           | `true`             | false collapses the button to just the icon.                                                                                                                                                                                           |
-| `containerColor` | Button color | enum   | no       | `ColorScheme` roles                                       | `primaryContainer` | Theme color role used for the button background.                                                                                                                                                                                       |
-| `interaction`    | Interaction  | enum   | no       | `none`, `hovered`, `focused`, `pressed`                   | `none`             | Resting appearance of the interaction state: hovered, focused or pressed; none = no state layer. It only changes the drawing, it does not go in the code. The extended FAB has no disabled state (no enabled): the state always draws. |
+| Key              | Label        | Type   | Required | Options                                                  | Default            | Description                                                                                                                                                                                                                            |
+| ---------------- | ------------ | ------ | -------- | -------------------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `text`           | Text         | string | yes      |                                                          |                    | Label of the button.                                                                                                                                                                                                                   |
+| `icon`           | Icon         | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |                    | Icon before the text. Empty = text only.                                                                                                                                                                                               |
+| `expanded`       | Expanded     | enum   | no       | `true`, `false`                                          | `true`             | false collapses the button to just the icon.                                                                                                                                                                                           |
+| `containerColor` | Button color | enum   | no       | `ColorScheme` roles                                      | `primaryContainer` | Theme color role used for the button background.                                                                                                                                                                                       |
+| `interaction`    | Interaction  | enum   | no       | `none`, `hovered`, `focused`, `pressed`                  | `none`             | Resting appearance of the interaction state: hovered, focused or pressed; none = no state layer. It only changes the drawing, it does not go in the code. The extended FAB has no disabled state (no enabled): the state always draws. |
 
 ## Compose
 
@@ -37,12 +37,12 @@ Notes from `code` (what the tool hands to the agent):
 
 ## Examples
 
-- **Create**: text=Create, icon=Add
-- **Collapsed**: text=Edit, icon=Edit, expanded=false, containerColor=secondaryContainer
-- **Hovered**: text=Create, icon=Add, interaction=hovered
-- **Focused**: text=Edit, icon=Edit, containerColor=secondaryContainer, interaction=focused
-- **Pressed**: text=Edit, icon=Edit, expanded=false, containerColor=tertiaryContainer, interaction=pressed
-- **Long label**: text=New tax invoice, icon=Add
+- **Create**: text=Create, icon=add
+- **Collapsed**: text=Edit, icon=edit, expanded=false, containerColor=secondaryContainer
+- **Hovered**: text=Create, icon=add, interaction=hovered
+- **Focused**: text=Edit, icon=edit, containerColor=secondaryContainer, interaction=focused
+- **Pressed**: text=Edit, icon=edit, expanded=false, containerColor=tertiaryContainer, interaction=pressed
+- **Long label**: text=New tax invoice, icon=add
 
 ## Fidelity
 
@@ -60,7 +60,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 - **Height by the text lines:** `sizing.height` is `hug` and the root carries the minimum of 56 (`minHeight`; the `FloatingActionButton`'s `Box` has a `defaultMinSize` of `FabBaselineTokens.ContainerWidth` by `ContainerHeight`, 56 by 56, `FloatingActionButton.kt` lines 122, 123 and 161). The `content` frame and the `text` node hug the height and there is no vertical padding (the `Row` only has padding on the sides, lines 333 and 334 and 402 to 417), so one and two lines (20 and 40) stay within the minimum 56 and three lines measure 60. The text wraps in what is left of the marking width: the `maxWidth` of the `text` node is the instance width (`$size.width`) minus the paddings (36 with an icon, 40 without) and, with an icon, the 24 icon and the 12 gap (72 in total).
 - Expanded with icon: padding 16 before the icon and 20 after the text, 12 between the 24 icon and the text, minimum width 80; text only: padding of 20 on both sides. Collapsed (`expanded` false, with an icon): no padding and minimum width 56, just the icon.
 - The text reads the `label-large` composite (`size`, `lineHeight`, `weight` and `letterSpacing`), without `family`; the text and the icon use the content color from `contentColorFor` (`primary-container` -> `on-primary-container`…).
-- The icon is the `icon` node, with the `$switch` from the Compose name to the set's name, covering the field's suggestions.
+- The icon is the `icon` node, which reads the `icon` field (the set's name).
 - Drawing structure: the root has the background, shape and shadow and holds the state nodes and the `content` frame (the row with the icon and the text, centered), so that the state layer covers the whole button without entering the row; the position of the icon and the text is the same as before.
 - A one-line label centered by the capital letter (`cap-middle`): the `text` node uses `font.verticalAlign: "cap-middle"` and hugs the line height (20), with the `content` frame centered in the button height, without changing the horizontal position. Compose's `Text` centers by the font's line box (ascent and descent); the drawing centers the capital height in the box, and with Roboto the two coincide within 1 px.
 

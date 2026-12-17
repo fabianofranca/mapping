@@ -66,7 +66,7 @@ const patternIds = (): string[] =>
 const search = () => screen.getByRole('searchbox', { name: t('catalog.view.search') });
 
 describe('the Catalog of Material 3 (Compose) with patterns, usage and search together', () => {
-  it('lists "Screen patterns" with the three patterns, among the layers and the documents', () => {
+  it('lists "Screen patterns" with the six patterns, among the layers and the documents', () => {
     view();
     const headings = [...document.querySelectorAll('.catalog-layer-name')].map(
       (h) => h.textContent,
@@ -77,9 +77,12 @@ describe('the Catalog of Material 3 (Compose) with patterns, usage and search to
     if (documents >= 0) expect(group).toBeGreaterThan(documents);
     expect(headings.indexOf(catalog.layers[0]!.name)).toBeGreaterThan(group);
     expect(patternIds().sort()).toEqual([
+      'pattern:detail-compact',
       'pattern:feed',
+      'pattern:list-compact',
       'pattern:list-detail',
       'pattern:supporting-pane',
+      'pattern:supporting-pane-compact',
     ]);
   });
 
@@ -110,7 +113,7 @@ describe('the Catalog of Material 3 (Compose) with patterns, usage and search to
     expect(screen.getByText(t('catalog.view.noMatch'))).toBeTruthy();
   });
 
-  it('the `button` page shows the inferred profile block, and a pattern page shows its drawing', async () => {
+  it('the `button` page shows the profile block with its declared usage, and a pattern page shows its drawing', async () => {
     view();
     const buttonItem = document.querySelector(
       'button[data-type-id$="button"], button[data-type-id*="-button"]',
@@ -119,7 +122,7 @@ describe('the Catalog of Material 3 (Compose) with patterns, usage and search to
     const block = await screen.findByRole('group', { name: t('catalog.usage.title') });
     expect(within(block).getByText(t('catalog.usage.profile'))).toBeTruthy();
     expect(
-      within(block).getAllByText(`(${t('catalog.usage.inferred')})`).length,
+      within(block).getAllByText(`(${t('catalog.usage.declared')})`).length,
     ).toBeGreaterThan(0);
 
     fireEvent.click(

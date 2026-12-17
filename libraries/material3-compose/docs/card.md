@@ -20,6 +20,8 @@ Annotation type: `card` (Components layer).
 | `fixedHeight`    | Fixed height (dp) | number | no       |                                                    |          | Height in dp when Height is fixed. Dragging the marking's edge writes it.                                                                                                                                                  |
 | `weight`         | Weight            | number | no       |                                                    |          | Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight.                                                                                               |
 
+The color fields `containerColor` and `contentColor` are code-only (the drawing keeps the Material 3 default roles). Each also takes `custom`, with the `<key>Custom`-style sibling field (`containerColorCustom`, `contentColorCustom`): a free `#RRGGBB` written as `Color(0xFFRRGGBB)` in the code, and it replaces the role argument (never both).
+
 ## Compose
 
 - Symbol: `androidx.compose.material3.Card`
@@ -93,6 +95,11 @@ The field chooses the still appearance of a state; it does not enter the `code` 
 - **State layer:** the `state` node is a `rect` with the card's shape (`corner-medium`), over the `body` (media and text), like the Compose indicator, with the card's content color, `on-surface` (the background's `contentColorFor`; the `*CardTokens.kt` name no other) and `opacity` from the tokens `state-hover` (0.08), `state-focus` (0.10), `state-pressed` (0.10) and `state-dragged` (0.16), which mirror `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/StateTokens.kt` (lines 22 to 25). For this the body (the column of media and text) became the `body` node, a child of the root, which now stacks layers (`layout: none`); the card size does not change.
 - **Elevation per state** (`FilledCardTokens.kt`, `ElevatedCardTokens.kt` and `OutlinedCardTokens.kt`, `*ContainerElevation` lines): filled and outlined go from 0 to level 1 on hover (`HoverContainerElevation`, line 33 on filled and 34 on outlined), stay at 0 on focus and pressed (lines 31 and 36 on filled, 32 and 40 on outlined) and go to level 3 when dragged (`DraggedContainerElevation`, line 30 on both); the elevated goes from 1 (line 25) to level 2 on hover (line 33), stays at 1 on focus and pressed (lines 31 and 36) and goes to level 4 when dragged (line 30). Levels in `ElevationTokens.kt` (`Level1` 1 dp, `Level2` 3 dp, `Level3` 6 dp and `Level4` 8 dp). The shadow's `y` and `blur` accept `$token`, but not an expression (the level does not switch with the state in the same node): level 1 is the root's shadow (y 1, blur 2) and the others are separate nodes, `level 2 shadow` (y 2, blur 6), `level 3 shadow` (y 3, blur 12) and `level 4 shadow` (y 4, blur 16, the values of `elevation-2-point`, `elevation-3-point` and `elevation-4-point` (and their `-ambient` pairs)), each with the card's background (and the outline, on outlined), visible only in the state that asks for the level.
 - **Outline color** (outlined, `OutlinedCardTokens.kt`): `OutlineColor` (`outline-variant`, line 38) at rest, on hover (`HoverOutlineColor`, line 35), pressed (line 41) and dragged (`DraggedOutlineColor`, line 31); on focus, `on-surface` (`FocusOutlineColor`, line 33). Filled and elevated have no outline.
+
+**Slots (named, B1 of #5319)**
+
+- `content` is the `ColumnScope.() -> Unit` of `Card` (`Card.kt`, cited above; the compose commit is `5113b82a4ed6416d6344efa50e41db8cb65928ff`). It sits inside the card's padded content, below the `title`, `subtitle` and `supportingText`, as wide as the card and as high as its children (hug); it accepts any type.
+- The card has no default content for it: without children the slot takes no room and the drawing is the one of before. The padding above the slot (4) exists only with children; the texts keep their own 4 between them. `get_code_hints` writes the children inside the `content`.
 
 **What still differs from Compose**
 

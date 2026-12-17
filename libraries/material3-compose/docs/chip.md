@@ -13,10 +13,10 @@ Annotation type: `chip` (Components layer).
 | `selected`                | Selected                  | enum   | no       | `true`, `false`                                                                                        | `false`  | true marks the chip. Only applies to the filter and input styles.                                                                                                                                               |
 | `enabled`                 | Enabled                   | enum   | no       | `true`, `false`                                                                                        | `true`   | false disables the chip.                                                                                                                                                                                        |
 | `interaction`             | Interaction               | enum   | no       | `none`, `hovered`, `focused`, `pressed`, `dragged`                                                     | `none`   | Still appearance of the interaction state: hovered, focused, pressed or dragged; none = no state layer. Only changes the drawing, does not enter the code. With enabled false it draws nothing (disabled wins). |
-| `leadingIcon`             | Leading icon              | string | no       | free text; icon suggestions (`Home`, `Search`, `Person`…)                                              |          | Icon before the text. Empty = no icon.                                                                                                                                                                          |
+| `leadingIcon`             | Leading icon              | icon   | no       | name of an icon of the set (`home`, `search`, `person`…)                                               |          | Icon before the text. Empty = no icon.                                                                                                                                                                          |
 | `leadingIconDescription`  | Leading icon description  | string | no       | free text                                                                                              |          | Accessible description of the leading icon, read by a screen reader. Empty = the icon is decorative and is not announced.                                                                                       |
 | `avatar`                  | Avatar                    | string | no       |                                                                                                        |          | https:// address of the avatar image, in the input style: 24 circular image at the start of the chip, in place of the leading icon (InputChip avatar). Empty = no avatar.                                       |
-| `trailingIcon`            | Trailing icon             | string | no       | free text; icon suggestions (`Home`, `Search`, `Person`…)                                              |          | Icon after the text. Empty = no icon. Does not exist on suggestion.                                                                                                                                             |
+| `trailingIcon`            | Trailing icon             | icon   | no       | name of an icon of the set (`home`, `search`, `person`…)                                               |          | Icon after the text. Empty = no icon. Does not exist on suggestion.                                                                                                                                             |
 | `trailingIconDescription` | Trailing icon description | string | no       | free text                                                                                              |          | Accessible description of the trailing icon, read by a screen reader. Empty = the icon is decorative and is not announced.                                                                                      |
 
 ## Compose
@@ -72,15 +72,15 @@ Notes from the `code` (what the tool hands to the agent):
 
 ## Examples
 
-- **Assist**: label=Add to calendar, style=assist, leadingIcon=DateRange
+- **Assist**: label=Add to calendar, style=assist, leadingIcon=date_range
 - **Selected filter**: label=Open now, style=filter, selected=true
-- **Typed value**: label=ana@example.com, style=input, trailingIcon=Close
+- **Typed value**: label=ana@example.com, style=input, trailingIcon=close
 - **Hovered**: label=Open now, style=filter-elevated, interaction=hovered
-- **Focused**: label=Add to calendar, style=assist, leadingIcon=DateRange, interaction=focused
+- **Focused**: label=Add to calendar, style=assist, leadingIcon=date_range, interaction=focused
 - **Pressed**: label=Open now, style=filter, selected=true, interaction=pressed
-- **Dragged**: label=ana@example.com, style=input, trailingIcon=Close, interaction=dragged
-- **With avatar**: label=Ana Souza, style=input, avatar=https://example.com/ana.png, trailingIcon=Close
-- **Long label**: label=Create team meeting, style=assist, leadingIcon=DateRange
+- **Dragged**: label=ana@example.com, style=input, trailingIcon=close, interaction=dragged
+- **With avatar**: label=Ana Souza, style=input, avatar=https://example.com/ana.png, trailingIcon=close
+- **Long label**: label=Create team meeting, style=assist, leadingIcon=date_range
 
 ## Fidelity
 
@@ -101,7 +101,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 - `Chip.kt` measurements: 8 of padding on the edges, 18 icon and 8 on each side of the label (the text starts 16 from the edge without an icon and 34 with a leading icon); the input uses 4 (without a leading icon) or 8 (with a leading icon) on the edges, and 4 or 8 (with a trailing icon) at the end.
 - A selected filter without `leadingIcon` draws the check (`done`), which is Compose's custom for the checked filter; with `leadingIcon` filled in, it draws the chosen icon, like Compose (which draws only what it receives).
 - Disabled: label and icons in `on-surface` with the `state-disabled-content` opacity (0.38); the container of the elevated and the selected ones in `on-surface` with `state-disabled-container` (0.12); the outline of the unselected flat ones in `on-surface` with 0.12; no shadow.
-- The icons are `icon` nodes of the library set, with the `$switch` from the Compose name to the set name, covering the `leadingIcon` and `trailingIcon` suggestions.
+- The icons are `icon` nodes of the library set, which read the `leadingIcon` and `trailingIcon` fields (the set's names).
 - Single-line label centered by the capital letter (`cap-middle`): the `label` node uses `font.verticalAlign: "cap-middle"` and hugs the line height (`height: "hug"`), with the `content` frame centered in the chip height, without changing the horizontal position. Compose's `Text` centers by the font's line box (ascent and descent); the drawing centers the capital height in the box, and with Roboto the two coincide to within 1 px.
 
 **Interaction state (`interaction` field)**

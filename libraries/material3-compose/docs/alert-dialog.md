@@ -6,15 +6,15 @@ Annotation type: `alert-dialog` (Components layer).
 
 ## Fields
 
-| Key                  | Label            | Type   | Required | Options                                                   | Default    | Description                                                                                                                                          |
-| -------------------- | ---------------- | ------ | -------- | --------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `style`              | Style            | enum   | no       | `standard`, `basic`                                       | `standard` | standard (AlertDialog, with title, text and buttons) or basic (BasicAlertDialog, only the window: the content is built by hand and requires opt-in). |
-| `title`              | Title            | string | no       |                                                           |            | Dialog title. Empty = no title.                                                                                                                      |
-| `text`               | Text             | string | no       |                                                           |            | Supporting text with the details. Empty = no text.                                                                                                   |
-| `confirmButton`      | Confirm button   | string | yes      |                                                           |            | Label of the button that confirms the action (required in AlertDialog).                                                                              |
-| `dismissButton`      | Dismiss button   | string | no       |                                                           |            | Label of the button that dismisses the dialog. Empty = only the confirm button.                                                                      |
-| `icon`               | Icon             | string | no       | free text; icon suggestions (`Home`, `Search`, `Person`…) |            | Icon above the title. Empty = no icon.                                                                                                               |
-| `contentDescription` | Icon description | string | no       |                                                           |            | Accessibility text of the icon (goes into the Icon's `contentDescription`). Empty = decorative icon.                                                 |
+| Key                  | Label            | Type   | Required | Options                                                  | Default    | Description                                                                                                                                          |
+| -------------------- | ---------------- | ------ | -------- | -------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `style`              | Style            | enum   | no       | `standard`, `basic`                                      | `standard` | standard (AlertDialog, with title, text and buttons) or basic (BasicAlertDialog, only the window: the content is built by hand and requires opt-in). |
+| `title`              | Title            | string | no       |                                                          |            | Dialog title. Empty = no title (hint "Title" while the whole dialog is empty).                                                                       |
+| `text`               | Text             | string | no       |                                                          |            | Supporting text with the details. Empty = no text (hint "Supporting text" while the whole dialog is empty).                                          |
+| `confirmButton`      | Confirm button   | string | yes      |                                                          |            | Label of the button that confirms the action (required in AlertDialog; hint "Confirm" while the whole dialog is empty).                              |
+| `dismissButton`      | Dismiss button   | string | no       |                                                          |            | Label of the button that dismisses the dialog. Empty = only the confirm button.                                                                      |
+| `icon`               | Icon             | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |            | Icon above the title. Empty = no icon.                                                                                                               |
+| `contentDescription` | Icon description | string | no       |                                                          |            | Accessibility text of the icon (goes into the Icon's `contentDescription`). Empty = decorative icon.                                                 |
 
 ## Compose
 
@@ -74,14 +74,18 @@ Notes from the `code` (what the tool hands to the agent):
 
 ## Examples
 
-- **Confirmation with icon**: style=standard, icon=Delete, title=Discard draft?, text=The draft will be deleted and cannot be recovered., confirmButton=Discard, dismissButton=Cancel
+- **Confirmation with icon**: style=standard, icon=delete, title=Discard draft?, text=The draft will be deleted and cannot be recovered., confirmButton=Discard, dismissButton=Cancel
 - **Information only**: style=standard, title=Sync complete, text=Your data is up to date on all devices., confirmButton=OK
 - **Basic with title and text**: style=basic, title=Sign out?, text=You will need to sign in again to see your messages., confirmButton=Sign out, dismissButton=Cancel
 - **Buttons on two lines**: style=standard, title=Discard draft?, text=The draft will be deleted., confirmButton=Discard the draft now, dismissButton=Cancel
 
+## Empty dialog
+
+A dialog with no `title`, `text` or `confirmButton` draws its hints in `on-surface-variant`: "Title", "Supporting text" and "Confirm". They are the fields' `placeholder`, so the app shows them too; they are never stored, and `confirmButton` is still reported as a pending item. As soon as any of the three has a value, the hints go away and an empty optional part is left out, as before.
+
 ## Fidelity
 
-Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb65928ff` (decisions 1 to 3 of the faithful Material 3 stage). 1 dp = 1 component unit; the container density converts to image pixels (`docs/COMPONENT-FORMAT.md`, "Units and density"). The values come from the specialization tokens (`tokens`, in the `light` and `dark` modes), which mirror the androidx token files; no color, font, radius or opacity is literal in the component, no text node declares `family` (all inherit `font-sans`) and the icon is the `icon` node of the library set, through the `$switch` from the Compose name to the set one, with no SVG path in the component.
+Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb65928ff` (decisions 1 to 3 of the faithful Material 3 stage). 1 dp = 1 component unit; the container density converts to image pixels (`docs/COMPONENT-FORMAT.md`, "Units and density"). The values come from the specialization tokens (`tokens`, in the `light` and `dark` modes), which mirror the androidx token files; no color, font, radius or opacity is literal in the component, no text node declares `family` (all inherit `font-sans`) and the icon is the `icon` node of the library set, which reads the `icon` field (the set's name), with no SVG path in the component.
 
 **Files used**
 
@@ -99,6 +103,11 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 - Width from 280 to 560 (`DialogMinWidth` and `DialogMaxWidth`, the root's `minWidth` and `maxWidth`) and a height that hugs the content (`sizing` with `height: "hug"`). The width `sizing` stays 312, the Material starting value.
 - The `basic` style draws the same dialog: `BasicAlertDialog` only opens the window and the Compose example builds the content with the same shape, the same 24 of padding and the same spaces.
 - Single-line label centered by the capital letter (`cap-middle`): the `label` node of both buttons uses `font.verticalAlign: "cap-middle"` and its box is that of the lines (`hug`), centered in the button height like the `TextButton`'s `Row` (`verticalAlignment = CenterVertically`, `Button.kt` line 150). Compose's `Text` centers by the font's line box (ascent and descent); the drawing centers the capital height in the box, and with Roboto the two coincide to within 1 px.
+
+**Slots (named, B1 of #5319)**
+
+- `content` is the `text` parameter of `AlertDialog` (`AlertDialog.kt`, cited above; the compose commit is `5113b82a4ed6416d6344efa50e41db8cb65928ff`), the area between the title and the buttons, as wide as the dialog and as high as its children (hug).
+- The slot sits right after the `text` field, which keeps drawing as before (its 24 of space below stays with it) and grows the dialog with long text. The slot has no default content: it takes no room while empty. With children, `get_code_hints` writes them inside the `text` lambda, and the child (a column with two buttons, a text field) brings its own spacing to the buttons. The engine measures the default content of a hug slot without the width, so the `text` field cannot be the slot's fallback (the dialog would stop growing with wrapped text); #5357 holds that decision.
 
 **What still differs from Compose**
 

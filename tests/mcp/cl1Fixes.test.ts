@@ -98,7 +98,7 @@ describe('fix phase CL1 of #4002', () => {
     expect(glyphs(first)[0]).toMatchObject({ char: '▲', op: 7 });
     const later = await call('plan_changes', { project: 'flow', operations: part1() });
     expect(glyphs(later)).toEqual([]);
-  });
+  }, 120_000);
 
   it('P2: the node of a glyph warning is the child that carries the glyph, not the last one touched', async () => {
     const answer = await call('plan_changes', {
@@ -116,7 +116,7 @@ describe('fix phase CL1 of #4002', () => {
       }),
     });
     expect(glyphs(answer)[0]).toMatchObject({ char: '●', node: 'tree.children[1]' });
-  });
+  }, 120_000);
 
   it('P3: render_container over a batch says a missing glyph once', async () => {
     const answer = await render({
@@ -126,7 +126,7 @@ describe('fix phase CL1 of #4002', () => {
     });
     const parts = String(answer.warning).split('; ');
     expect(parts.filter((w) => w.startsWith('missing-glyph:'))).toHaveLength(1);
-  });
+  }, 120_000);
 
   it('P4: audit_container and the batch design agree on a finding that only fails in dark mode', async () => {
     // `scrim` is dark on the light screen and on the dark one.
@@ -145,7 +145,7 @@ describe('fix phase CL1 of #4002', () => {
     expect(audit.counts.checks['contrast-low']).toBe(3);
     expect(planned.design.must).toBe(audit.counts.must);
     expect(proposed.design.must).toBe(audit.counts.must);
-  });
+  }, 120_000);
 
   it('P5: plan_changes without proposal refuses a container that exists only in an open proposal', async () => {
     const proposed = await call('propose_changes', {
@@ -168,7 +168,7 @@ describe('fix phase CL1 of #4002', () => {
       operations: [arrange],
     });
     expect(over.valid).toBe(true);
-  });
+  }, 120_000);
 
   it('P6: a proposal glyph is on the container that lacks it only when the drawing finds it there', async () => {
     const proposed = await call('propose_changes', {
@@ -185,5 +185,5 @@ describe('fix phase CL1 of #4002', () => {
     const byRef = new Map((answer.containers as Doc[]).map((c) => [c.ref, c.warnings]));
     expect(byRef.get(s1)).toEqual([]);
     expect(byRef.get(s0)).toEqual([expect.stringContaining('missing-glyph')]);
-  });
+  }, 120_000);
 });

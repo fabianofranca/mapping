@@ -53,8 +53,8 @@ const row = (label: string, icon: string, selected: boolean) => ({
   selected: String(selected),
   badge: '', // the badge column of `navigation-drawer`; the other types ignore it
 });
-const items = [row('Home', 'Home', true), row('Search', 'Search', false)];
-const unselected = [row('Home', 'Home', false), row('Search', 'Search', false)];
+const items = [row('Home', 'home', true), row('Search', 'search', false)];
+const unselected = [row('Home', 'home', false), row('Search', 'search', false)];
 
 interface Suite {
   id: string;

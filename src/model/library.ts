@@ -1291,7 +1291,9 @@ function migrationReferences(
         });
         return;
       }
-      const options = field.type === 'enum' ? field.options : [];
+      // Only an old `enum` has options to name; a `string` (or an `icon`) that became an icon takes any key.
+      if (field.type !== 'enum') return;
+      const options = field.options;
       for (const value of Object.keys(step.values)) {
         if (!options.includes(value)) {
           out.warning(specPath, `${at}.values.${value}`, 'library.optionNotInVersion', {

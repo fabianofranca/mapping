@@ -262,14 +262,18 @@ describe('update from the previous library version to the new one', () => {
     // only EX6 (#897) has a migration: the slider went from enum to number (`fill-field`), and the fields
     // these tests compare do not change
     expect(
-      (spec.migrations ?? []).flatMap((m) =>
-        m.steps.map((s) => `${s.op}:${'type' in s ? s.type : ''}`),
-      ),
+      (spec.migrations ?? [])
+        .filter((m) => m.to !== 23)
+        .flatMap((m) => m.steps.map((s) => `${s.op}:${'type' in s ? s.type : ''}`)),
     ).toEqual(
       Array(5)
         .fill(['fill-field:slider', 'fill-field:slider', 'fill-field:slider'])
         .flat(),
     );
+    // the icon-field migration (22 to 23) is the only other entry, one `map-values` step per icon field
+    expect(
+      (spec.migrations ?? []).filter((m) => m.from === 22 && m.to === 23),
+    ).toHaveLength(1);
     const report = validateLibrary({ files, specPath: SPEC_FILE, previous });
     expect(report.errors).toEqual([]);
   }, 30_000);

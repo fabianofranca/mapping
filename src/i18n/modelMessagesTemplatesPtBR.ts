@@ -255,6 +255,7 @@ export const templatePtBR: {
   'model.spec.valueMustBeNumber': 'deve ser número',
   'model.spec.valueMustBeDate': 'deve ser uma data AAAA-MM-DD válida',
   'model.spec.valueMustBeOption': 'deve ser uma das options',
+  'model.spec.valueMustBeIcon': 'deve ser um nome de ícone ou <pacote>:<nome>',
   'model.spec.valueNotForTable': 'não existe para table',
   'model.spec.valueNotForRef': 'não existe para ref',
   'model.spec.suggestionsEmpty':
@@ -1246,4 +1247,6 @@ export const templatePtBR: {
   'model.spec.rowsMapSame':
     'as colunas de chave e de valor de um map devem ser duas colunas diferentes',
   'model.spec.rowsMapOnlySymbol': 'só é permitido com symbol, não com map',
+  'model.spec.mapValuesNotIcon': '"{value}" não é um nome de ícone',
+  'model.spec.formatHexNotColor': '{placeholder} só vale em um campo de cor',
 };

@@ -78,5 +78,6 @@ describe('lazy lists: childOverflow', () => {
     expect(report.errors).toEqual([]);
     expect(report.warnings).toEqual([]);
     expect(JSON.stringify(report)).not.toContain('overflow intended');
-  });
+    // Validates the whole library (2,122 icons, 50 components): over 5 s under load or with coverage on in CI.
+  }, 30_000);
 });

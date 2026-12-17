@@ -6,16 +6,16 @@ Annotation type: `top-app-bar` (layer Components).
 
 ## Fields
 
-| Key                         | Label                       | Type   | Required | Options                                                   | Default | Description                                                                                                                               |
-| --------------------------- | --------------------------- | ------ | -------- | --------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `title`                     | Title                       | string | yes      |                                                           |         | Screen title.                                                                                                                             |
-| `style`                     | Style                       | enum   | no       | `small`, `center`, `medium`, `large`                      | `small` | small, center (centered title), medium or large (large title on two lines).                                                               |
-| `navigationIcon`            | Navigation icon             | string | no       | free text; icon suggestions (`Home`, `Search`, `Person`…) |         | Icon on the left (Menu or ArrowBack, for example). Empty = no icon.                                                                       |
-| `navigationIconDescription` | Navigation icon description | string | no       | free text                                                 |         | Accessible name of the navigation icon (it is an action): what a screen reader reads ("Search", "Open the menu"). Empty = a pending item. |
-| `actionIcon1`               | Action 1                    | string | no       | free text; icon suggestions (`Home`, `Search`, `Person`…) |         | First action icon on the right. Empty = no action.                                                                                        |
-| `actionIcon1Description`    | Action 1 description        | string | no       | free text                                                 |         | Accessible name of action 1 (it is an action): what a screen reader reads ("Search", "Open the menu"). Empty = a pending item.            |
-| `actionIcon2`               | Action 2                    | string | no       | free text; icon suggestions (`Home`, `Search`, `Person`…) |         | Second action icon on the right. Empty = no action.                                                                                       |
-| `actionIcon2Description`    | Action 2 description        | string | no       | free text                                                 |         | Accessible name of action 2 (it is an action): what a screen reader reads ("Search", "Open the menu"). Empty = a pending item.            |
+| Key                         | Label                       | Type   | Required | Options                                                  | Default | Description                                                                                                                               |
+| --------------------------- | --------------------------- | ------ | -------- | -------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`                     | Title                       | string | yes      |                                                          |         | Screen title.                                                                                                                             |
+| `style`                     | Style                       | enum   | no       | `small`, `center`, `medium`, `large`                     | `small` | small, center (centered title), medium or large (large title on two lines).                                                               |
+| `navigationIcon`            | Navigation icon             | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         | Icon on the left (Menu or ArrowBack, for example). Empty = no icon.                                                                       |
+| `navigationIconDescription` | Navigation icon description | string | no       | free text                                                |         | Accessible name of the navigation icon (it is an action): what a screen reader reads ("Search", "Open the menu"). Empty = a pending item. |
+| `actionIcon1`               | Action 1                    | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         | First action icon on the right. Empty = no action.                                                                                        |
+| `actionIcon1Description`    | Action 1 description        | string | no       | free text                                                |         | Accessible name of action 1 (it is an action): what a screen reader reads ("Search", "Open the menu"). Empty = a pending item.            |
+| `actionIcon2`               | Action 2                    | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         | Second action icon on the right. Empty = no action.                                                                                       |
+| `actionIcon2Description`    | Action 2 description        | string | no       | free text                                                |         | Accessible name of action 2 (it is an action): what a screen reader reads ("Search", "Open the menu"). Empty = a pending item.            |
 
 ## Compose
 
@@ -57,15 +57,15 @@ fun ScreenTopBar() {
 
 ## Examples
 
-- **Default**: title=Home, style=small, navigationIcon=Menu, navigationIconDescription=Open the menu, actionIcon1=Search, actionIcon1Description=Search, actionIcon2=MoreVert, actionIcon2Description=More options
-- **Centered**: title=Profile, style=center, navigationIcon=ArrowBack, navigationIconDescription=Back
-- **Large**: title=Settings, style=large, navigationIcon=ArrowBack, navigationIconDescription=Back
-- **Labeled actions**: title=Inbox, style=small, navigationIcon=Menu, navigationIconDescription=Open the menu, actionIcon1=Search, actionIcon1Description=Search, actionIcon2=MoreVert, actionIcon2Description=More options
-- **Actions without a label**: title=Inbox, style=small, navigationIcon=Menu, actionIcon1=Search, actionIcon2=MoreVert
+- **Default**: title=Home, style=small, navigationIcon=menu, navigationIconDescription=Open the menu, actionIcon1=search, actionIcon1Description=Search, actionIcon2=more_vert, actionIcon2Description=More options
+- **Centered**: title=Profile, style=center, navigationIcon=arrow_back, navigationIconDescription=Back
+- **Large**: title=Settings, style=large, navigationIcon=arrow_back, navigationIconDescription=Back
+- **Labeled actions**: title=Inbox, style=small, navigationIcon=menu, navigationIconDescription=Open the menu, actionIcon1=search, actionIcon1Description=Search, actionIcon2=more_vert, actionIcon2Description=More options
+- **Actions without a label**: title=Inbox, style=small, navigationIcon=menu, actionIcon1=search, actionIcon2=more_vert
 
 ## Fidelity
 
-Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb65928ff` (decisions 1 to 3 of the faithful Material 3 stage). 1 dp = 1 component unit; the container density converts it to image pixels (`docs/COMPONENT-FORMAT.md`, "Units and density"). The values come from the specialization tokens (`tokens`, in the `light` and `dark` modes), which mirror the androidx token files; no color, font or radius is literal in the component, no text node declares `family` (all inherit `font-sans`) and the icons are the `icon` node of the library set, chosen by the field's `$switch` (no SVG path in the component).
+Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb65928ff` (decisions 1 to 3 of the faithful Material 3 stage). 1 dp = 1 component unit; the container density converts it to image pixels (`docs/COMPONENT-FORMAT.md`, "Units and density"). The values come from the specialization tokens (`tokens`, in the `light` and `dark` modes), which mirror the androidx token files; no color, font or radius is literal in the component, no text node declares `family` (all inherit `font-sans`) and the icons are the `icon` node of the library set, which reads each icon field (no SVG path in the component).
 
 **Files used**
 

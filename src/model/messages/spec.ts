@@ -47,6 +47,7 @@ export const specMessages = {
   'spec.valueMustBeNumber': 'the value must be a number',
   'spec.valueMustBeDate': 'must be a valid date YYYY-MM-DD',
   'spec.valueMustBeOption': 'must be one of the options',
+  'spec.valueMustBeIcon': 'must be an icon name or <pack>:<name>',
   'spec.valueNotForTable': 'does not exist for table',
   'spec.valueNotForRef': 'does not exist for ref',
   // Suggestions
@@ -195,6 +196,8 @@ export const specMessages = {
   'spec.migrationFieldTopLevel':
     '"{key}" is not a top-level field: custom-columns and section-rows only apply to a top-level table',
   'spec.notAColor': '"{value}" is not a #RRGGBB color',
+  'spec.mapValuesNotIcon': '"{value}" is not an icon name',
+  'spec.formatHexNotColor': '{placeholder} only works on a color field',
   'spec.visibleWhenUnknownField': 'the field "{key}" does not exist in the type',
   'spec.visibleWhenSelf': "a field's visibleWhen cannot cite the field itself",
   'spec.visibleWhenOwnGroup':

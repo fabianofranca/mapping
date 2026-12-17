@@ -6,6 +6,8 @@ How the library's markings become Jetpack Compose code and how its fields are re
 
 `onClick`, `icon = { … }`, `title = { … }` and `content` are lambdas, not fields: `params` passes only simple values (booleans, colors, numbers, enums). The `notes` of each type say how to build every slot from the fields (`label = { Text(label) }`) and from the children placed in the marking's named slots.
 
+A type that holds children declares them as `slots` in the spec and maps each one to its Compose parameter in `code.compose.slots`: `card.content`, `list-item.leading` and `trailing` (`leadingContent`, `trailingContent`), `alert-dialog.content` (`text`, after the `text` field, with no default content) and `navigation-drawer.content` (`drawerContent`, the sheet's content, not the screen beside it). A slot with default content draws the field it replaces until a child arrives (`leadingIcon`, `trailingIcon`); a slot with none takes no room while empty, and its padding exists only with children. A type with a single slot never stores `slot` on its children.
+
 ## Scaffold by the child's type
 
 The children of a `scaffold` go to the parameter that fits their type: `top-app-bar` in `topBar`, `navigation-bar` in `bottomBar`, `fab` and `extended-fab` in `floatingActionButton` and everything else in `content = { innerPadding -> … }`.
@@ -20,7 +22,11 @@ The options of an alignment field have the Compose name (`SpaceBetween`, `Center
 
 ## Icons
 
-An icon field is a `string` with `suggestions`: the icons of the set, in the Compose name (`Home`, `Search`, `Add`…). The value is not restricted: a name outside the set draws the placeholder and warns. In code, `notes` uses `Icons.Filled.<name>`. Version 1.4.0 of `material3` stopped shipping the icons: the app adds `androidx.compose.material:material-icons-core` (or `-extended`), or uses a Material Symbol with `painterResource`. The icons that mirror (`ArrowBack`, `KeyboardArrowRight`, `List`) are in `Icons.AutoMirrored.Filled` and, in `rtl`, the drawing flips them (`mirror` in the set).
+An icon field is an `icon` field: one spelling, the name of the icon in the set (`home`, `search`, `shopping_cart`, `keyboard_arrow_right`…, the set has the whole Material Icons Filled variant: 2122 icons). A name that is not in the set is an `invalid-value` pending item and draws the placeholder; a project written with the Compose names (version 22 and before) is migrated to the set's names by the `22 → 23` migration. The components read the field directly (`{ "$field": "icon" }`). In code, the `icon` type writes `imageVector` as `Icons.Filled.<Pascal>` (or `Icons.AutoMirrored.Filled.<Pascal>` for the names that mirror), and the other types' `notes` say `Icons.Filled.<Pascal(icon)>`, where `Pascal` splits the name on `_` and capitalizes each part (`shopping_cart` → `ShoppingCart`); a name that starts with a digit gets a leading `_`, as androidx does (`10k` → `_10k`, `3d_rotation` → `_3dRotation`). Version 1.4.0 of `material3` stopped shipping the icons: the app adds `androidx.compose.material:material-icons-core` (or `-extended`), or uses a Material Symbol with `painterResource`. The icons that mirror (`arrow_back`, `keyboard_arrow_right`, `list`…) are in `Icons.AutoMirrored.Filled` and, in `rtl`, the drawing flips them (`mirror` in the set).
+
+## Color
+
+A color field of a primitive (`text.color`, `icon.tint`, `surface.color`, `contentColor` and `borderColor`, the `background` of `box`, `row` and `column`, `divider.color`, `progress-indicator.color` and `trackColor`, the `containerColor` and `contentColor` of `card` and `badge`) is a theme role, and its last option is `custom`. With `custom` the sibling field `<key>Custom` (a `color`, shown only then) holds a free `#RRGGBB`: the drawing uses it in light and dark, and the code writes `Color(0xFFRRGGBB)` as the one argument of the same parameter. Back to a role, the stored hex stays and is ignored: the code writes the role (`MaterialTheme.colorScheme.primary`). Where the color goes through a `Modifier` (`background`), the type's notes say how to write it. The other color fields keep the roles only.
 
 ## Remote image
 

@@ -294,6 +294,11 @@ function labelWithoutRoleWarnings(spec: Spec): SpecWarning[] {
   return found;
 }
 
+/** An arrow-only type is not instantiated by code (the arrow has no component): it has no `code` to declare. */
+const needsCode = (type: SpecAnnotationType): boolean =>
+  Object.keys(type.code ?? {}).length === 0 &&
+  !(type.appliesTo?.length === 1 && type.appliesTo[0] === 'arrow');
+
 /**
  * Warnings of the specialization (already validated), in file order (the type ones, then
  * `unused-platform` and `path-without-repo`, per platform, and finally the v11 ones:
@@ -326,7 +331,7 @@ export function specWarnings(
         const paths = codePathCount(entry);
         if (paths > 0) withPath.set(platform, (withPath.get(platform) ?? 0) + paths);
       }
-      if (platforms.length > 0 && Object.keys(type.code ?? {}).length === 0) {
+      if (platforms.length > 0 && needsCode(type)) {
         warnings.push(
           warning(
             'type-without-code',

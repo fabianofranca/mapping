@@ -29,7 +29,7 @@ const kinds = (root: SceneNode, type: string): SceneNode[] =>
 describe('M2 group C — Compose values', () => {
   it('button: height 40, full shape, label in label-large, 18 icon drawn by the icon node', () => {
     for (const mode of MODES) {
-      const d = draw('button', { label: 'Save', style: 'filled', icon: 'Add' }, mode);
+      const d = draw('button', { label: 'Save', style: 'filled', icon: 'add' }, mode);
       expect(d.warnings.filter((w) => /unknown icon/.test(w))).toEqual([]);
       expect(d.root.height).toBe(40);
       const container = named(d.root, 'container');
@@ -121,7 +121,7 @@ describe('M2 group C — Compose values', () => {
 
   it('icon-button: 40 container, full shape, centered 24 icon, colors by style', () => {
     for (const mode of MODES) {
-      const d = draw('icon-button', { icon: 'Add', style: 'filled' }, mode);
+      const d = draw('icon-button', { icon: 'add', style: 'filled' }, mode);
       expect(d.warnings.filter((w) => /unknown icon/.test(w))).toEqual([]);
       expect(d.root.width).toBe(40);
       expect(d.root.height).toBe(40);
@@ -134,17 +134,17 @@ describe('M2 group C — Compose values', () => {
       expect(kinds(icon, 'path').length).toBeGreaterThan(0);
       expect(solid(kinds(icon, 'path')[0]!.fills)).toBe(color('on-primary', mode));
 
-      const tonal = draw('icon-button', { icon: 'Add', style: 'tonal' }, mode);
+      const tonal = draw('icon-button', { icon: 'add', style: 'tonal' }, mode);
       expect(solid(named(tonal.root, 'container')!.fills)).toBe(
         color('secondary-container', mode),
       );
-      const outlined = draw('icon-button', { icon: 'Add', style: 'outlined' }, mode);
+      const outlined = draw('icon-button', { icon: 'add', style: 'outlined' }, mode);
       expect(solid(named(outlined.root, 'outline')!.stroke?.paints ?? [])).toBe(
         color('on-surface', mode),
       );
       const off = draw(
         'icon-button',
-        { icon: 'Add', style: 'filled', enabled: 'false' },
+        { icon: 'add', style: 'filled', enabled: 'false' },
         mode,
       );
       expect(named(off.root, 'container')!.opacity).toBe(0.1);
@@ -156,7 +156,7 @@ describe('M2 group C — Compose values', () => {
   it('icon-toggle-button: on and off swap the colors of each style', () => {
     for (const mode of MODES) {
       const v = (style: string, checked: string, enabled = 'true') => ({
-        icon: 'Favorite',
+        icon: 'favorite',
         style,
         checked,
         enabled,

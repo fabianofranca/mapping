@@ -110,8 +110,8 @@ describe('M3 group B — text-field', () => {
       label: 'Name',
       value: 'Maria',
       supportingText: 'Help',
-      leadingIcon: 'Email',
-      trailingIcon: 'Lock',
+      leadingIcon: 'email',
+      trailingIcon: 'lock',
     };
     const normal = both('text-field', base);
     // LabelColor/SupportingColor = onSurfaceVariant; InputColor = onSurface; icons onSurfaceVariant
@@ -165,8 +165,8 @@ describe('M3 group B — text-field', () => {
       label: 'Name',
       value: 'Maria',
       supportingText: 'Help',
-      leadingIcon: 'Email',
-      trailingIcon: 'Lock',
+      leadingIcon: 'email',
+      trailingIcon: 'lock',
     }).root;
     const boxes = absoluteBoxes(d);
     const at = (name: string) => boxes.get(named(d, name)!.id)!;
@@ -189,7 +189,7 @@ describe('M3 group B — text-field', () => {
       label: 'Name',
       value: 'Maria',
       supportingText: 'Help',
-      leadingIcon: 'Email',
+      leadingIcon: 'email',
       enabled: 'false',
     };
     const { light, dark } = both('text-field', base);
@@ -336,8 +336,8 @@ describe('M3 group B — secure-text-field', () => {
       label: 'Password',
       hasText: 'true',
       supportingText: 'Help',
-      leadingIcon: 'Lock',
-      trailingIcon: 'Visibility',
+      leadingIcon: 'lock',
+      trailingIcon: 'visibility',
     });
     expect(boxOf(light, 'container')?.height).toBe(56);
     expect(color(named(light.root, 'background'))).toBe('#E6E0E9');
@@ -370,7 +370,7 @@ describe('M3 group B — secure-text-field', () => {
       label: 'Password',
       hasText: 'true',
       supportingText: 'Incorrect',
-      trailingIcon: 'Visibility',
+      trailingIcon: 'visibility',
     };
     const errored = both('secure-text-field', { ...base, isError: 'true' });
     expect(strokeColor(named(errored.light.root, 'indicator'))).toBe('#B3261E');
@@ -433,7 +433,7 @@ describe('M3 group B — search-bar', () => {
   it('height 56, full shape, surface-container-high background and no shadow', () => {
     const { light, dark } = both('search-bar', {
       placeholder: 'Search',
-      leadingIcon: 'Search',
+      leadingIcon: 'search',
     });
     expect(light.root.height).toBe(56);
     expect(light.root.width).toBe(360);
@@ -451,8 +451,8 @@ describe('M3 group B — search-bar', () => {
   it('icons by the icon node: leading onSurface, trailing onSurfaceVariant, 24, 16 from the edges', () => {
     const { light, dark } = both('search-bar', {
       query: 'jazz',
-      leadingIcon: 'Search',
-      trailingIcon: 'Close',
+      leadingIcon: 'search',
+      trailingIcon: 'close',
     });
     expect(iconOf(light, 'search').color).toBe('#1D1B20');
     expect(iconOf(dark, 'search').color).toBe('#E6E0E9');
@@ -590,9 +590,9 @@ describe('M3 group B — icons and combinations', () => {
           for (const isError of ['true', 'false']) {
             for (const icons of [
               {},
-              { leadingIcon: 'Email' },
-              { trailingIcon: 'Lock' },
-              { leadingIcon: 'Email', trailingIcon: 'Lock' },
+              { leadingIcon: 'email' },
+              { trailingIcon: 'lock' },
+              { leadingIcon: 'email', trailingIcon: 'lock' },
             ]) {
               for (const extra of [
                 { value: 'Maria', hasText: 'true' },
@@ -621,8 +621,8 @@ describe('M3 group B — icons and combinations', () => {
           const values = {
             query: 'jazz',
             placeholder: 'Search',
-            leadingIcon: 'Search',
-            trailingIcon: 'Close',
+            leadingIcon: 'search',
+            trailingIcon: 'close',
             style,
             expanded,
           };

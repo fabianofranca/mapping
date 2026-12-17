@@ -15,13 +15,13 @@ Annotation type: `navigation-drawer` (Components layer).
 
 Columns of `items` (one row per item):
 
-| Key               | Label            | Type   | Required | Options                                                   | Default |
-| ----------------- | ---------------- | ------ | -------- | --------------------------------------------------------- | ------- |
-| `label`           | Label            | string | yes      |                                                           |         |
-| `icon`            | Icon             | string | no       | free text; icon suggestions (`Home`, `Search`, `Person`…) |         |
-| `iconDescription` | Icon description | string | no       | free text                                                 |         |
-| `selected`        | Selected         | enum   | no       | `true`, `false`                                           | `false` |
-| `badge`           | Badge            | string | no       |                                                           |         |
+| Key               | Label            | Type   | Required | Options                                                  | Default |
+| ----------------- | ---------------- | ------ | -------- | -------------------------------------------------------- | ------- |
+| `label`           | Label            | string | yes      |                                                          |         |
+| `icon`            | Icon             | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         |
+| `iconDescription` | Icon description | string | no       | free text                                                |         |
+| `selected`        | Selected         | enum   | no       | `true`, `false`                                          | `false` |
+| `badge`           | Badge            | string | no       |                                                          |         |
 
 ## Compose
 
@@ -106,6 +106,11 @@ The field chooses the resting look of a state; it does not go into the `code` or
 - **State layer:** the `state` node is a `rect` the size of the item (the 56 pill, `corner-full`), on top of it, in the content color of the selected item, `on-secondary-container` (the `Surface` ripple uses the `contentColor` of the `secondary-container` background). The opacity comes from the tokens `state-hover` (0.08), `state-focus` (0.10) and `state-pressed` (0.10). The drawer tokens **do not name** the layer or the opacity: it is the `Surface` ripple, at rest.
 - **Content colors:** the `Active*Hover/Focus/Pressed*` repeat `on-secondary-container`: icon, label and badge do not change.
 - **State item:** it applies to the selected item (decision 6 of the stage); with no item selected nothing changes. Compose draws the state on the item that the mouse, the focus or the touch reaches; choosing "the first" would require the item index in the `repeat` (#897), and an item index field is left out. The state examples carry the `preview`'s `items`: in the Catalog the example draws the destinations, with the state layer on the selected item.
+
+**Slots (named, B1 of #5319)**
+
+- `content` is the `drawerContent` parameter that fills the sheet (`NavigationDrawer.kt`, cited above; the compose commit is `5113b82a4ed6416d6344efa50e41db8cb65928ff`): the children follow the items inside the sheet (`ModalDrawerSheet`, `DismissibleDrawerSheet` or `PermanentDrawerSheet`), as wide as the sheet and as high as they are (hug). It is not the screen's content, which is the `content` of the Compose drawer itself.
+- Without children the slot takes no room and the drawing is the one of before. `get_code_hints` writes the children inside the `drawerContent`, after the `NavigationDrawerItem` calls.
 
 **What still differs from Compose**
 

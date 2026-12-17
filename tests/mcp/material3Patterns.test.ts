@@ -4,7 +4,7 @@ import { readSpecJson, type ScreenLibrary } from '../support/screenLibraries';
 import { runOperations } from './designAuditSupport';
 import { PROJECT, libraryWorkspace, plan, type Served } from './createTreeSupport';
 
-// The proof by creation of the three screen patterns of `material3-compose` (delivery #3658, C1, decisions 30 to 33):
+// The proof by creation of the six screen patterns of `material3-compose` (delivery #3658, C1, decisions 30 to 33, and B3 of #5319, decision 18):
 // `list_patterns` of the library by `path` lists them, each one read with `get_pattern` is created with `create_tree`
 // in a container of the first ready-made size whose Window class it applies in (Desktop for `expanded`, Phone for
 // `compact`), the batch plans with no error and no pending item, and `audit_container` gives no finding.
@@ -37,6 +37,15 @@ interface Size {
   height: number;
 }
 
+const IDS = [
+  'list-detail',
+  'supporting-pane',
+  'feed',
+  'list-compact',
+  'detail-compact',
+  'supporting-pane-compact',
+];
+const COMPACT = ['list-compact', 'detail-compact', 'supporting-pane-compact'];
 const spec = readSpecJson(M3);
 const entries = spec.patterns as Entry[];
 const sizes = spec.containers as Size[];
@@ -72,23 +81,33 @@ describe('the patterns of material3-compose', () => {
     await ws?.close();
   });
 
-  it('declares list-detail, supporting-pane and feed with their texts and classes', () => {
-    expect(entries.map((e) => e.id)).toEqual(['list-detail', 'supporting-pane', 'feed']);
+  it('declares the six patterns with their texts and classes', () => {
+    expect(entries.map((e) => e.id)).toEqual(IDS);
     for (const e of entries) {
       expect(e.when.length, e.id).toBeGreaterThan(0);
       expect(e.whenNot.length, e.id).toBeGreaterThan(0);
       expect(e.doc, e.id).toBe(`patterns/${e.id}.md`);
     }
-    expect(entries.map((e) => sizeOf(e).name)).toEqual(['Desktop', 'Desktop', 'Phone']);
+    expect(entries.map((e) => sizeOf(e).name)).toEqual([
+      'Desktop',
+      'Desktop',
+      'Phone',
+      'Phone',
+      'Phone',
+      'Phone',
+    ]);
+    for (const id of COMPACT) {
+      expect(entries.find((e) => e.id === id)!.appliesIn.window, id).toEqual(['compact']);
+    }
   });
 
-  it('list_patterns lists the three by the library folder', async () => {
+  it('list_patterns lists the six by the library folder', async () => {
     const result = await ws.mcp.call<{ patterns: { id: string }[] }>('list_patterns', {
       path: `${PROJECT}/specs/${M3.id}`,
     });
     expect(result.isError).not.toBe(true);
     expect(result.data.patterns.map((p) => p.id).sort()).toEqual(
-      ['feed', 'list-detail', 'supporting-pane'].map((id) => `${M3.id}/${id}`),
+      [...IDS].sort().map((id) => `${M3.id}/${id}`),
     );
   });
 
@@ -107,17 +126,14 @@ describe('the patterns of material3-compose', () => {
     ];
   };
 
-  it.each(['list-detail', 'supporting-pane', 'feed'])(
-    '%s: plan_changes gives no error and no new item',
-    async (id) => {
-      const planned = await plan(ws.mcp, batch(entries.find((e) => e.id === id)!));
-      expect(planned.errors ?? []).toEqual([]);
-      expect(planned.valid).toBe(true);
-      expect(planned.issues.new).toEqual([]);
-    },
-  );
+  it.each(IDS)('%s: plan_changes gives no error and no new item', async (id) => {
+    const planned = await plan(ws.mcp, batch(entries.find((e) => e.id === id)!));
+    expect(planned.errors ?? []).toEqual([]);
+    expect(planned.valid).toBe(true);
+    expect(planned.issues.new).toEqual([]);
+  });
 
-  it.each(['list-detail', 'supporting-pane', 'feed'])(
+  it.each(IDS)(
     '%s: the design audit gives no finding',
     async (id) => {
       const { containers } = await runOperations(
@@ -140,6 +156,9 @@ describe('the patterns of material3-compose', () => {
         'list-detail': [barTitle('Inbox')],
         'supporting-pane': [barTitle('Trip to Lisbon')],
         feed: [],
+        'list-compact': [],
+        'detail-compact': [],
+        'supporting-pane-compact': [],
       };
       expect(findings.map((f) => [f.check, f.rule, f.discriminator, f.measured])).toEqual(
         expected[id],
@@ -147,4 +166,22 @@ describe('the patterns of material3-compose', () => {
     },
     60_000,
   );
+});
+
+describe('the compact patterns of material3-compose', () => {
+  it('cite the Material 3 canonical layouts in their docs and point back from the expanded ones', async () => {
+    const { readFileSync } = await import('node:fs');
+    const read = (f: string) => readFileSync(`${M3.dir}/patterns/${f}.md`, 'utf8');
+    for (const id of COMPACT) {
+      expect(read(id), id).toContain(
+        'm3.material.io/foundations/layout/canonical-layouts/',
+      );
+      expect(read(id), id).toContain('About the source');
+    }
+    expect(read('list-detail')).toContain('In a compact window');
+    expect(read('list-detail')).toContain('list-compact');
+    expect(read('list-detail')).toContain('detail-compact');
+    expect(read('supporting-pane')).toContain('In a compact window');
+    expect(read('supporting-pane')).toContain('supporting-pane-compact');
+  });
 });

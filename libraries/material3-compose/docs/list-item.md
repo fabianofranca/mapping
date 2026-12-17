@@ -6,16 +6,16 @@ Annotation type: `list-item` (Components layer).
 
 ## Fields
 
-| Key                 | Label           | Type   | Required | Options                                                   | Default | Description                                                                                                                                                                                                                                                   |
-| ------------------- | --------------- | ------ | -------- | --------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `headlineContent`   | Headline        | string | yes      |                                                           |         | Main line of the item.                                                                                                                                                                                                                                        |
-| `overlineContent`   | Overline        | string | no       |                                                           |         | Small line above the headline. Empty = no line.                                                                                                                                                                                                               |
-| `supportingContent` | Supporting text | string | no       |                                                           |         | Supporting line below the headline. Empty = no line.                                                                                                                                                                                                          |
-| `leadingIcon`       | Leading icon    | string | no       | free text; icon suggestions (`Home`, `Search`, `Person`…) |         | Icon on the left. Empty = no icon.                                                                                                                                                                                                                            |
-| `leadingImage`      | Avatar (URL)    | string | no       |                                                           |         | https:// address of the avatar on the left. Empty = no avatar.                                                                                                                                                                                                |
-| `trailingContent`   | Trailing text   | string | no       |                                                           |         | Short text on the right (time, amount). Empty = no text.                                                                                                                                                                                                      |
-| `trailingIcon`      | Trailing icon   | string | no       | free text; icon suggestions (`Home`, `Search`, `Person`…) |         | Icon on the right. Empty = no icon.                                                                                                                                                                                                                           |
-| `interaction`       | Interaction     | enum   | no       | `none`, `hovered`, `focused`, `pressed`, `dragged`        | `none`  | Resting look of the interaction state: hovered, focused, pressed or dragged (with the level 4 shadow); none = no state layer. It only changes the drawing, it does not go into the code. The item has no disabled state (no enabled): the state always draws. |
+| Key                 | Label           | Type   | Required | Options                                                  | Default | Description                                                                                                                                                                                                                                                   |
+| ------------------- | --------------- | ------ | -------- | -------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `headlineContent`   | Headline        | string | yes      |                                                          |         | Main line of the item.                                                                                                                                                                                                                                        |
+| `overlineContent`   | Overline        | string | no       |                                                          |         | Small line above the headline. Empty = no line.                                                                                                                                                                                                               |
+| `supportingContent` | Supporting text | string | no       |                                                          |         | Supporting line below the headline. Empty = no line.                                                                                                                                                                                                          |
+| `leadingIcon`       | Leading icon    | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         | Icon on the left. Empty = no icon.                                                                                                                                                                                                                            |
+| `leadingImage`      | Avatar (URL)    | string | no       |                                                          |         | https:// address of the avatar on the left. Empty = no avatar.                                                                                                                                                                                                |
+| `trailingContent`   | Trailing text   | string | no       |                                                          |         | Short text on the right (time, amount). Empty = no text.                                                                                                                                                                                                      |
+| `trailingIcon`      | Trailing icon   | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         | Icon on the right. Empty = no icon.                                                                                                                                                                                                                           |
+| `interaction`       | Interaction     | enum   | no       | `none`, `hovered`, `focused`, `pressed`, `dragged`       | `none`  | Resting look of the interaction state: hovered, focused, pressed or dragged (with the level 4 shadow); none = no state layer. It only changes the drawing, it does not go into the code. The item has no disabled state (no enabled): the state always draws. |
 
 ## Compose
 
@@ -40,14 +40,14 @@ Notes from `code` (what the tool hands to the agent):
 
 ## Examples
 
-- **One line**: headlineContent=Wi-Fi, leadingIcon=Settings
+- **One line**: headlineContent=Wi-Fi, leadingIcon=settings
 - **Two lines**: headlineContent=Ana Souza, supportingContent=Shall we get lunch?, trailingContent=12:30, leadingImage=https://example.com/ana.jpg
-- **Three lines**: overlineContent=Today, headlineContent=Planning meeting, supportingContent=Room 3, with the product team., trailingIcon=KeyboardArrowRight
-- **Two-line supporting text**: headlineContent=Planning meeting, supportingContent=Room 3, with the product team, to agree on the semester planning., leadingIcon=DateRange, trailingContent=12:30
-- **Hovered**: headlineContent=Ana Souza, supportingContent=Shall we get lunch?, leadingIcon=Person, interaction=hovered
+- **Three lines**: overlineContent=Today, headlineContent=Planning meeting, supportingContent=Room 3, with the product team., trailingIcon=keyboard_arrow_right
+- **Two-line supporting text**: headlineContent=Planning meeting, supportingContent=Room 3, with the product team, to agree on the semester planning., leadingIcon=date_range, trailingContent=12:30
+- **Hovered**: headlineContent=Ana Souza, supportingContent=Shall we get lunch?, leadingIcon=person, interaction=hovered
 - **Focused**: headlineContent=Ana Souza, overlineContent=Today, supportingContent=Shall we get lunch?, trailingContent=12:30, interaction=focused
-- **Pressed**: headlineContent=Ana Souza, supportingContent=Shall we get lunch?, leadingIcon=Person, interaction=pressed
-- **Dragged**: headlineContent=Ana Souza, supportingContent=Shall we get lunch?, leadingIcon=Person, interaction=dragged
+- **Pressed**: headlineContent=Ana Souza, supportingContent=Shall we get lunch?, leadingIcon=person, interaction=pressed
+- **Dragged**: headlineContent=Ana Souza, supportingContent=Shall we get lunch?, leadingIcon=person, interaction=dragged
 
 ## Fidelity
 
@@ -81,6 +81,12 @@ The field chooses the resting look of a state; it does not go into the `code` or
 - **Dragged:** the elevation goes from level 0 (`ListItemContainerElevation`) to level 4 (`ListItemDraggedContainerElevation`, line 36): the root gains the two level 4 shadows (point: `y` 2, `blur` 3; ambient: `y` 6, `blur` 10, `spread` 4; tokens `elevation-4-point` and `elevation-4-ambient`). The elevation tint (`surface-tint`) is not drawn.
 - **Content colors:** the label (`on-surface`) and the icons (`on-surface-variant`) repeat the usual roles in all states (`ListItem*LeadingIconColor`, `ListItem*TrailingIconColor`).
 - **Structure:** the root became `layout` `none` and the content (the row of avatar, icon, texts and trailing content) went into the `body` frame; the size stays `hug` in height.
+
+**Slots (named, B1 of #5319)**
+
+- `leading` and `trailing` (`max: 1` each) are the `leadingContent` and `trailingContent` of `ListItem` (`ListItem.kt`, cited above; the compose commit is `5113b82a4ed6416d6344efa50e41db8cb65928ff`). They sit before and after the texts, hug in width.
+- Without a child the slot draws its default content, as before: `leading` draws `leadingImage` (or, without it, `leadingIcon`), `trailing` draws `trailingContent` and `trailingIcon`. A child (a `switch`, a `checkbox`, an `icon`) replaces it, and `get_code_hints` writes it in `leadingContent` or `trailingContent`, leaving the replaced fields out of the arguments.
+- The 16 between the slot and the texts is the slot's padding (its fallback carries it too): it exists only when the slot has a child or a default content, so an item with neither keeps the texts at the start as before.
 
 **What still differs from Compose**
 

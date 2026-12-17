@@ -10,6 +10,7 @@ import {
   text,
   V1_NO_DEFAULT,
   maskTextValues,
+  v1IconValues,
   v1WithEstados,
   COMPOSE_SIZES,
 } from '../support/material3Library';
@@ -72,7 +73,9 @@ describe('M2 — layout and actions in format 4', () => {
       const { actual, expected } = v1WithEstados(id, type, before);
       expect(actual).toEqual(expected);
       const dropped = V1_NO_DEFAULT[id];
-      const previewBefore = { ...(before.preview as Rec) };
+      const previewBefore = {
+        ...v1IconValues((before as { fields: Rec[] }).fields, before.preview as Rec),
+      };
       if (dropped !== undefined) delete previewBefore[dropped];
       expect(maskTextValues(type.fields, now.preview as Rec)).toEqual(
         maskTextValues(type.fields, previewBefore),

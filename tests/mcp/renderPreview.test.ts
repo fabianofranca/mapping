@@ -606,6 +606,32 @@ describe('refusals', () => {
     }
   });
 
+  it('`refs` over a batch takes the project from the references and refuses a `project` that disagrees', async () => {
+    const other = join(base, 'outros');
+    mkdirSync(other, { recursive: true });
+    writeFileSync(join(other, 'mapping.json'), readFileSync(mappingPath(), 'utf8'));
+    try {
+      const implicit = await call('render_container', {
+        refs: ['mapping://telas/i/bbbbbbbb', '$screen'],
+        operations: BATCH,
+      });
+      expect(implicit.isError, JSON.stringify(implicit)).not.toBe(true);
+      const disagree = await call('render_container', {
+        project: 'outros',
+        refs: ['mapping://telas/i/bbbbbbbb', '$screen'],
+        operations: BATCH,
+      });
+      expect(errorOf(disagree).code).toBe('project-mismatch');
+      const mixed = await call('render_container', {
+        refs: ['mapping://telas/i/bbbbbbbb', 'mapping://outros/i/bbbbbbbb'],
+        operations: BATCH,
+      });
+      expect(errorOf(mixed).code).toBe('project-mismatch');
+    } finally {
+      rmSync(other, { recursive: true, force: true });
+    }
+  });
+
   it('a ref and a proposal of different projects, with no `project`, blames `ref` and names both projects', async () => {
     const other = join(base, 'outros');
     mkdirSync(other, { recursive: true });

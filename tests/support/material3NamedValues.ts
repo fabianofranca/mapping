@@ -78,7 +78,8 @@ export function allScenes(): Record<
     string,
     { id: string; example: string; mode: Mode; values: unknown; nodes: string[] }
   > = {};
-  for (const t of types) {
+  // the arrow-only Transition type has no component to draw
+  for (const t of types.filter((type) => type.component !== undefined)) {
     (t.examples ?? []).forEach((ex, i) => {
       for (const mode of MODES) {
         const values = ex.values ?? {};

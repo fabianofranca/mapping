@@ -1,5 +1,6 @@
 // fiel.mjs: node fiel.mjs <library folder> [formatVersion]
 import fs from 'node:fs';
+import { dropSlots } from './dropSlots.mjs';
 const usage = (reason) => {
   console.error(`Usage: node fiel.mjs <library folder> [formatVersion]\n${reason}`);
   process.exit(2);
@@ -559,3 +560,4 @@ for (const layer of spec.layers)
         throw new Error('example "Long label" of the button not found');
     }
 fs.writeFileSync(specFile, JSON.stringify(spec, null, 2));
+dropSlots(process.argv[2], ['card', 'list-item']);

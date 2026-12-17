@@ -380,7 +380,7 @@ describe('M5 group B — swipe-to-dismiss', () => {
     ({
       title: 'Team meeting',
       supportingText: 'Today, 2:00 PM',
-      icon: 'Delete',
+      icon: 'delete',
       ...extra,
     }) as unknown as Values;
 
@@ -421,7 +421,7 @@ describe('M5 group B — swipe-to-dismiss', () => {
 
   it('StartToEnd: the item moves out 56 toward the end and reveals primary-container with the icon 24 from the start in on-primary-container', () => {
     for (const mode of MODES) {
-      const d = both('swipe-to-dismiss', item({ direction: 'StartToEnd', icon: 'Done' }))[
+      const d = both('swipe-to-dismiss', item({ direction: 'StartToEnd', icon: 'done' }))[
         mode
       ];
       expect(d.root.fills[0]).toMatchObject({ color: tok('primary-container', mode) });
@@ -455,7 +455,7 @@ describe('M5 group B — swipe-to-dismiss', () => {
     expect(empty.warnings.filter((w) => /unknown icon/.test(w))).toEqual([]);
     const star = both(
       'swipe-to-dismiss',
-      item({ direction: 'EndToStart', icon: 'Star' }),
+      item({ direction: 'EndToStart', icon: 'star' }),
     ).light;
     expect(backdropIcon(star)!.path.d).not.toBe(del);
     const bad = both(

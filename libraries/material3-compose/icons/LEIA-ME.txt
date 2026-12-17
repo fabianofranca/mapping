@@ -3,24 +3,31 @@ Icons of the Material 3 (Compose) package
 
 The specialization (material3-compose.spec.json) declares the set in "icons":
 
-  - icons/material-icons.json (mapping-icons, formatVersion 2, viewBox 24 x 24)
+  - icons/material-icons.json (mapping-icons, formatVersion 3, viewBox 24 x 24)
 
-The set is a subset of Material Icons in the Filled variant (Compose's Icons.Default), with the
-paths taken from the npm package @material-design-icons/svg 0.14.15 ("filled" folder), licensed
-under the Apache License 2.0. The license text is in LICENSE-material-icons.txt, next to it.
+The set is the whole Material Icons Filled variant (Compose's Icons.Default): 2122 icons, with
+the drawing taken from the npm package @material-design-icons/svg 0.14.15 ("filled"
+folder), licensed under the Apache License 2.0. The license text is in LICENSE-material-icons.txt,
+next to it.
 
-In formatVersion 2, "mirror": true marks the icons that androidx puts in
-Icons.AutoMirrored.Filled (arrow_back, arrow_forward, keyboard_arrow_left, keyboard_arrow_right,
-list, send, help…): in the rtl reading direction the drawing flips them horizontally. The list
-(24 icons of the set) comes from the androidx.compose.material:material-icons-core and -extended
-1.7.8 artifacts (the latest stable: the pinned androidx commit, 5113b82a…, does not include the
-icon files, which are generated and published separately).
+The name of each icon is the package's, in snake_case (home, keyboard_arrow_right), in order. The icon
+fields of the types are icon fields and store that same name: one spelling, no translation in the
+components. The Compose name (Home, KeyboardArrowRight) only appears in the code of the icon type
+(values.imageVector: Icons.Filled.Home). An icon that is a circle or an ellipse in the package becomes
+a path of two arcs, and an icon with several elements takes one "paths" item per element ("fillRule":
+"evenodd" where the package says so).
 
-The name of each icon is the package's, in snake_case (home, keyboard_arrow_right). The icon
-fields of the types store the Compose name (Home, KeyboardArrowRight, what goes in
-Icons.Default.<name>), and the component translates one into the other.
+"mirror": true marks the 144 icons that androidx puts in Icons.AutoMirrored.Filled (arrow_back,
+arrow_forward, keyboard_arrow_left, keyboard_arrow_right, list, send, help...): in the rtl reading
+direction the drawing flips them horizontally. The list comes from the androidx.compose.material
+material-icons-core and -extended 1.7.8 artifacts (tests/fixtures/material3-automirrored-filled.json).
+The formatVersion is the lowest the content needs (2 for "mirror", 3 for "fillRule").
 
-To add an icon: take the <name>.svg from the package's "filled" folder, copy the "d" of the
-<path> into a new entry of "icons" (an icon with several paths takes one "paths" item per
-<path>), and add the Compose name to the "suggestions" of the icon fields and to the
-$switch of names of the icon component.
+To generate the set again (the file and this text are overwritten, byte for byte the same):
+
+  npm pack @material-design-icons/svg@0.14.15      (in a scratch folder: never a dependency)
+  tar xzf material-design-icons-svg-0.14.15.tgz
+  node scripts/material3Icons.mjs <folder>/package
+
+then `npm run build:material3-zip` for examples/material3-compose.zip. The generator is
+scripts/material3Icons.mjs; its test is tests/model/material3IconSet.test.ts.

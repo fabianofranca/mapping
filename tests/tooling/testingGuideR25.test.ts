@@ -49,6 +49,11 @@ const MSG_18 = 'only allowed with formatVersion 18';
 const MSG_21 = 'only allowed with formatVersion 21';
 const MSG_23 = 'only allowed with formatVersion 23';
 const MSG_26 = 'only allowed with formatVersion 26';
+const MSG_29 = 'only allowed with formatVersion 29';
+const MSG_30 = 'only allowed with formatVersion 30';
+const MSG_31 = 'only allowed with formatVersion 31';
+const MSG_41 = 'only allowed with formatVersion 41';
+const MSG_43 = 'only allowed with formatVersion 43';
 const MSG_32 = 'only allowed with formatVersion 32';
 
 /**
@@ -71,8 +76,30 @@ function onlyVersionErrors(
       (e.message === MSG_23 && /^containers\[\d+\]\.background$/.test(e.path)) ||
       // LA4 (#3177): the `fixedWidth` and `fixedHeight` fields show only while the option is `fixed`.
       (e.message === MSG_26 && e.path.endsWith('.visibleWhen')) ||
+      // C1 (#5349): the library declares `usage` on its types (`formatVersion` 30).
+      (e.message === MSG_30 &&
+        /^layers\[\d+\]\.annotationTypes\[\d+\]\.usage$/.test(e.path)) ||
       // C1 (#3658): the library declares `patterns` (`formatVersion` 32).
       (e.message === MSG_32 && e.path === 'patterns') ||
+      // D1 (#5351): the library declares `design` and `topics` on its documents (`formatVersion` 29).
+      (e.message === MSG_29 &&
+        (e.path === 'design' || /^documents\[\d+\]\.topics$/.test(e.path))) ||
+      // B2 (#5345): the hints of `alert-dialog` and `search-bar` are the fields' `placeholder` (`formatVersion` 41).
+      (e.message === MSG_41 &&
+        /^layers\[\d+\]\.annotationTypes\[\d+\]\.fields\[\d+\]\.placeholder$/.test(
+          e.path,
+        )) ||
+      // B4 (#5347): the Transition type declares its `arrows` look (`formatVersion` 36 and 40: markers, `color`, `variants`).
+      (/^only allowed with formatVersion (36|40)$/.test(e.message) &&
+        /^layers\[\d+\]\.annotationTypes\[\d+\]\.arrows(\.|$)/.test(e.path)) ||
+      // A3 (#5342): the 35 former icon fields are `icon` fields (31), `map-values` steps (43) and `imageVector` (an `icon`, not an enum).
+      (e.message === MSG_31 &&
+        /\.fields\[\d+\](\.columns\[\d+\])?\.type$/.test(e.path)) ||
+      (e.message === MSG_43 && /^migrations\[\d+\]\.steps\[\d+\]\.field$/.test(e.path)) ||
+      e.message === '"imageVector" must be an enum field of the type' ||
+      // A4 (#5343): the 15 free color fields translate `custom` to `null` and format `{hex}` (43).
+      (e.message === MSG_43 &&
+        /\.code\.compose\.(values\.\w+\.custom|formats\.\w+)$/.test(e.path)) ||
       (e.message === MSG_16 &&
         (e.path === 'fieldModels' || e.path.includes('.code.compose.'))),
   );
@@ -128,7 +155,9 @@ describe('R25.22 and R25.23: the guide tokens.mjs merges the package tokens', ()
 
 describe('R25.43 and R25.44: the screen folders of the guide', () => {
   const colorField = typeOf('divider').fields.find((f) => f.key === 'color');
-  const dividerColors = colorField?.type === 'enum' ? colorField.options : [];
+  // The roles only: the free color's `custom` case (A4 of #5319) reads a field and has no `$token` to flag.
+  const dividerColors =
+    colorField?.type === 'enum' ? colorField.options.filter((o) => o !== 'custom') : [];
   const divider = (dir: string) => join(dir, 'components/divider.json');
   const specOf = (dir: string) => join(dir, 'material3-compose.spec.json');
   const issues = (dir: string) =>

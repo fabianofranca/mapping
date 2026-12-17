@@ -135,7 +135,7 @@ export interface ContainerNews {
 
 /** The key of one library entry's finding (type, check, rule): what tells it apart from the others. */
 const entryKeys = (e: LibraryEntry): string[] => [
-  `${e.spec}/${e.type}|sizes`,
+  ...(e.sizes.length > 0 ? [`${e.spec}/${e.type}|sizes`] : []),
   ...e.findings.map((f) => `${e.spec}/${e.type}|${f.check}|${f.rule}`),
 ];
 

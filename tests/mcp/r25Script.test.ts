@@ -37,7 +37,7 @@ describe('R25.1 to R25.2: the material3-compose test library (fiel.mjs)', () => 
     expect(data['valid']).toBe(true);
     expect(errors).toEqual([]);
     expect(data['warnings']).toEqual([]);
-    expect(data['summary']).toMatchObject({ types: 50, components: 50 });
+    expect(data['summary']).toMatchObject({ types: 51, components: 50 });
     const components = readdirSync(join(dir, 'components')).filter((f) =>
       f.endsWith('.json'),
     );
@@ -94,9 +94,9 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     expect(data['valid']).toBe(true);
     expect(errors).toEqual([]);
     expect(data['warnings']).toEqual([]);
-    expect(data['summary']).toMatchObject({ types: 50, components: 50 });
+    expect(data['summary']).toMatchObject({ types: 51, components: 50 });
     const spec = readJson(join(dir, 'material3-compose.spec.json'));
-    expect(spec['formatVersion']).toBe(40);
+    expect(spec['formatVersion']).toBe(43);
     expect(spec['tokens'].modes).toEqual(['light', 'dark']);
     expect(spec['tokens'].values.primary).toMatchObject({
       light: '#6750A4',
@@ -131,19 +131,27 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     expect(old.errors.every((e) => e.file === 'material3-compose.spec.json')).toBe(true);
     const by = (version: number) =>
       count(old.errors, `only allowed with formatVersion ${version}`);
-    expect(by(15)).toBe(2);
-    expect(by(17)).toBe(6);
-    expect(by(18)).toBe(28);
-    expect(by(21)).toBe(2);
-    expect(by(23)).toBe(4);
-    expect(by(26)).toBe(43);
-    expect(by(32)).toBe(1);
-    // The list is capped at 100: the format 16 errors beyond the cap are the `moreErrors`.
+    // The list is capped at 100, so the `usage` errors (C1 of #5319, `formatVersion` 30) and the
+    // 35 `icon` field errors (A3 of #5319, `formatVersion` 43) push the `icons` (15), `patterns` (32)
+    // and most older errors out of the visible part.
+    expect(by(15)).toBe(0);
+    expect(by(17)).toBe(0);
+    expect(by(18)).toBe(0);
+    expect(by(21)).toBe(0);
+    expect(by(23)).toBe(0);
+    expect(by(26)).toBe(0);
+    expect(by(29)).toBe(0);
+    expect(by(30)).toBe(0);
+    expect(by(32)).toBe(0);
+    expect(by(43)).toBe(45);
+    // The list is capped at 100: the rest are the `moreErrors`.
     expect(old.errors).toHaveLength(100);
-    expect(old.data['moreErrors']).toBe(262);
-    const known = [15, 17, 18, 21, 23, 26, 32].reduce((sum, v) => sum + by(v), 0);
-    expect(known + by(16)).toBe(100);
-    expect(100 + (old.data['moreErrors'] as number) - known).toBe(276);
+    // 362 errors before D1 and C1, plus the 3 of D1, one `usage` error for each of the library's 50 types (C1 and C2)
+    // the 71 of A3's `icon` fields and the 44 of A4's free colors (the `color` fields, the `null` values and the `{hex}` formats).
+    expect(old.errors.length + (old.data['moreErrors'] as number)).toBe(
+      // B4 (#5347): one more `usage` error (the Transition type) and one for its `arrows` look.
+      362 + 3 + 50 + 6 + 71 + 44 + 4 + 1 + 1,
+    );
     expect(snapshot(dir)).toEqual(before);
   });
 });
@@ -265,19 +273,42 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
     const at15 = old.errors.filter(
       (e) => e.message === 'only allowed with formatVersion 15',
     );
+    // The cap of 100 pushes `icons` and `tokens` out of the visible part (the `usage` errors of C1
+    // and the `icon` field errors of A3 come first).
     expect(at15.map((e) => e.path).sort()).toEqual(
-      ['icons', 'layers[2].annotationTypes[25].structural', 'tokens'].sort(),
+      ['layers[2].annotationTypes[25].structural'].sort(),
     );
-    expect(by(17)).toBe(6);
-    expect(by(18)).toBe(28);
-    expect(by(21)).toBe(2);
-    expect(by(23)).toBe(4);
-    expect(by(26)).toBe(43);
-    expect(by(32)).toBe(1);
+    expect(by(17)).toBe(0);
+    expect(by(18)).toBe(0);
+    expect(by(21)).toBe(0);
+    expect(by(23)).toBe(0);
+    expect(by(26)).toBe(0);
+    // D1 (#5351): `design` and the `topics` of the two documents.
+    expect(by(29)).toBe(0);
+    expect(by(30)).toBe(0);
+    expect(by(32)).toBe(0);
+    // A3 (#5319): each `icon` field is also an error of its `imageVector` mapping (31) and of 43.
+    // A4 (#5319): the `<key>Custom` color fields (31) and the `null` values of the free colors (43) come before them.
+    expect(by(31)).toBe(50);
+    expect(by(43)).toBe(44);
     // The cap of 100 hides the rest: every visible error is one of the listed versions.
-    const known = [15, 17, 18, 21, 23, 26, 32].reduce((sum, v) => sum + by(v), 0);
-    expect(known + by(16)).toBe(old.errors.length);
-    expect(old.errors.length + (old.data['moreErrors'] as number) - known).toBe(276);
+    const known = [15, 17, 18, 21, 23, 26, 29, 30, 31, 32, 41, 43].reduce(
+      (sum, v) => sum + by(v),
+      0,
+    );
+    expect(
+      known +
+        by(16) +
+        old.errors.filter((e) =>
+          e.message.includes('"imageVector" must be an enum field'),
+        ).length,
+    ).toBe(old.errors.length);
+    // 363 errors before D1 and C1, plus the 3 of D1, one `usage` error for each of the library's 50 types (C1 and C2)
+    // the 71 of A3's `icon` fields and the 44 of A4's free colors.
+    expect(old.errors.length + (old.data['moreErrors'] as number)).toBe(
+      // B4 (#5347): one more `usage` error (the Transition type) and one for its `arrows` look.
+      363 + 3 + 50 + 8 + 71 + 44 + 4 + 1 + 1,
+    );
     expect(snapshot(tela)).toEqual(beforeTela);
   });
 });

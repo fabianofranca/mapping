@@ -754,6 +754,37 @@ export async function previewContainer(
 }
 
 /**
+ * The project of a `refs` preview: `project`, or the one the references carry. Every reference that names a project
+ * must name the same one, and the same as `project` (another one is `project-mismatch`).
+ */
+async function projectOfRefs(
+  roots: Roots,
+  refs: readonly string[],
+  project: string | undefined,
+): Promise<string | undefined> {
+  let chosen = project;
+  for (const ref of refs) {
+    const named = projectOfRef(ref);
+    if (named === undefined) continue;
+    if (chosen === undefined) {
+      chosen = named;
+      continue;
+    }
+    const [byRef, byChosen] = [
+      await findProject(roots, named),
+      await findProject(roots, chosen),
+    ];
+    if (byRef.dir !== byChosen.dir) {
+      throw new ToolError(
+        'project-mismatch',
+        `the reference is from project "${byRef.name}", but the preview is of project "${byChosen.name}"`,
+      );
+    }
+  }
+  return chosen;
+}
+
+/**
  * `render_container` with `refs` and `proposal`, `operations` or `operationsFile`: the batch is prepared once
  * and every cited container is drawn from the same preview.
  */
@@ -764,7 +795,8 @@ export async function previewContainers(
   options: RenderOptions,
   images: ImageServer | null,
 ): Promise<ImagesResult> {
-  const preview = await openPreview(roots, now, args, options.signal);
+  const project = await projectOfRefs(roots, args.refs, args.project);
+  const preview = await openPreview(roots, now, { ...args, project }, options.signal);
   const known = projectIndex(preview.before);
   const entries: RenderedEntry[] = args.refs.map((ref) => {
     const target = targetOf(preview, ref, 'i');

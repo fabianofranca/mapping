@@ -136,7 +136,8 @@ export function checkTokenList(
   listPath: Path,
   env: TokenEnv,
 ): void {
-  if (!list.some(isTokensItem)) return;
+  // a broken document can bring `null` here: the schema reports it, this check only reads lists
+  if (!Array.isArray(list) || !list.some(isTokensItem)) return;
   const unique = new Set<string>();
   list.forEach((item, i) => {
     if (typeof item === 'string') unique.add(item);

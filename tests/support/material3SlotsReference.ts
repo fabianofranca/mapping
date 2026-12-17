@@ -21,20 +21,25 @@ export const SLOT_TYPES = [
   'switch',
   'swipe-to-dismiss',
   'bottom-sheet',
+  // B1 of #5319 (decision 16): the four types that gain content slots.
+  'card',
+  'list-item',
+  'alert-dialog',
+  'navigation-drawer',
 ] as const;
 export type SlotType = (typeof SLOT_TYPES)[number];
 export type Mode = 'light' | 'dark';
 
 const FOUR = {
-  actionIcon1: 'Home',
-  actionIcon2: 'Search',
-  actionIcon3: 'Person',
-  actionIcon4: 'Menu',
+  actionIcon1: 'home',
+  actionIcon2: 'search',
+  actionIcon3: 'person',
+  actionIcon4: 'menu',
 };
 const ITEMS = [
-  { label: 'Favorites', icon: 'Favorite' },
-  { label: 'Edit', icon: 'Edit' },
-  { label: 'Settings', icon: 'Settings' },
+  { label: 'Favorites', icon: 'favorite' },
+  { label: 'Edit', icon: 'edit' },
+  { label: 'Settings', icon: 'settings' },
 ];
 
 /** The cases of each type: the values (over the fields' defaults) that the reference hashes. */
@@ -42,52 +47,52 @@ export const CASES: Record<SlotType, Record<string, Record<string, unknown>>> = 
   'bottom-app-bar': {
     empty: {},
     preview: {
-      actionIcon1: 'Check',
-      actionIcon2: 'Edit',
-      actionIcon3: 'Favorite',
-      floatingActionButton: 'Add',
+      actionIcon1: 'check',
+      actionIcon2: 'edit',
+      actionIcon3: 'favorite',
+      floatingActionButton: 'add',
     },
     four: FOUR,
-    'four-fab': { ...FOUR, floatingActionButton: 'Add' },
-    fab: { floatingActionButton: 'Add' },
-    one: { actionIcon1: 'Check' },
+    'four-fab': { ...FOUR, floatingActionButton: 'add' },
+    fab: { floatingActionButton: 'add' },
+    one: { actionIcon1: 'check' },
   },
   'top-app-bar': {
     'small-empty': { style: 'small' },
     'small-full': {
       style: 'small',
       title: 'Home',
-      navigationIcon: 'Menu',
-      actionIcon1: 'Search',
-      actionIcon2: 'MoreVert',
+      navigationIcon: 'menu',
+      actionIcon1: 'search',
+      actionIcon2: 'more_vert',
     },
     'center-full': {
       style: 'center',
       title: 'Home',
-      navigationIcon: 'ArrowBack',
-      actionIcon1: 'Search',
-      actionIcon2: 'MoreVert',
+      navigationIcon: 'arrow_back',
+      actionIcon1: 'search',
+      actionIcon2: 'more_vert',
     },
-    'center-one': { style: 'center', title: 'Home', actionIcon1: 'Search' },
+    'center-one': { style: 'center', title: 'Home', actionIcon1: 'search' },
     'medium-full': {
       style: 'medium',
       title: 'Home',
-      navigationIcon: 'Menu',
-      actionIcon1: 'Search',
-      actionIcon2: 'MoreVert',
+      navigationIcon: 'menu',
+      actionIcon1: 'search',
+      actionIcon2: 'more_vert',
     },
     'large-full': {
       style: 'large',
       title: 'Home',
-      navigationIcon: 'Menu',
-      actionIcon1: 'Search',
-      actionIcon2: 'MoreVert',
+      navigationIcon: 'menu',
+      actionIcon1: 'search',
+      actionIcon2: 'more_vert',
     },
     subtitle: {
       style: 'small',
       title: 'Home',
       subtitle: 'Inbox',
-      navigationIcon: 'Menu',
+      navigationIcon: 'menu',
     },
   },
   scaffold: {
@@ -114,21 +119,21 @@ export const CASES: Record<SlotType, Record<string, Record<string, unknown>>> = 
       width: 'fill',
       title: 'Team meeting',
       supportingText: 'Today, 2 pm',
-      icon: 'Delete',
+      icon: 'delete',
     },
     'start-to-end': {
       width: 'fill',
       title: 'Team meeting',
       supportingText: 'Today, 2 pm',
       direction: 'StartToEnd',
-      icon: 'Check',
+      icon: 'check',
     },
     'end-to-start': {
       width: 'fill',
       title: 'Team meeting',
       supportingText: 'Today, 2 pm',
       direction: 'EndToStart',
-      icon: 'Delete',
+      icon: 'delete',
     },
     'end-to-start-no-icon': {
       width: 'fill',
@@ -140,7 +145,7 @@ export const CASES: Record<SlotType, Record<string, Record<string, unknown>>> = 
       title: 'Team meeting',
       direction: 'EndToStart',
       enableDismissFromEndToStart: 'false',
-      icon: 'Delete',
+      icon: 'delete',
     },
   },
   'bottom-sheet': {
@@ -149,6 +154,76 @@ export const CASES: Record<SlotType, Record<string, Record<string, unknown>>> = 
     'no-handle': { title: 'Share', dragHandle: 'false', items: ITEMS },
     'no-title': { style: 'modal', items: ITEMS.slice(0, 1) },
     empty: { style: 'modal' },
+  },
+  card: {
+    filled: {
+      title: 'Praia do Rosa',
+      subtitle: 'Santa Catarina',
+      supportingText: 'Sunny weekend.',
+    },
+    elevated: {
+      style: 'elevated',
+      title: 'Praia do Rosa',
+      supportingText: 'Sunny weekend.',
+    },
+    outlined: { style: 'outlined', title: 'Praia do Rosa', subtitle: 'Santa Catarina' },
+    'title-only': { title: 'Praia do Rosa' },
+    empty: {},
+  },
+  'list-item': {
+    'headline-only': { headlineContent: 'Inbox' },
+    'two-lines': { headlineContent: 'Inbox', supportingContent: 'Unread messages' },
+    'three-lines': {
+      overlineContent: 'Mail',
+      headlineContent: 'Inbox',
+      supportingContent: 'Unread messages',
+    },
+    'leading-icon': { headlineContent: 'Inbox', leadingIcon: 'home' },
+    'leading-image': {
+      headlineContent: 'Inbox',
+      leadingImage: 'https://example.com/a.jpg',
+    },
+    'trailing-text': { headlineContent: 'Inbox', trailingContent: '100+' },
+    'trailing-icon': { headlineContent: 'Inbox', trailingIcon: 'check' },
+    both: {
+      headlineContent: 'Inbox',
+      supportingContent: 'Unread messages',
+      leadingIcon: 'person',
+      trailingContent: '12',
+      trailingIcon: 'check',
+    },
+    focused: { headlineContent: 'Inbox', leadingIcon: 'home', interaction: 'focused' },
+    empty: {},
+  },
+  'alert-dialog': {
+    basic: {
+      title: 'Discard draft?',
+      text: 'The draft will be deleted.',
+      confirmButton: 'Discard',
+      dismissButton: 'Cancel',
+    },
+    icon: {
+      title: 'Discard draft?',
+      text: 'The draft will be deleted.',
+      confirmButton: 'Discard',
+      dismissButton: 'Cancel',
+      icon: 'delete',
+    },
+    'no-text': { title: 'Discard draft?', confirmButton: 'Discard' },
+    'no-title': { text: 'The draft will be deleted.', confirmButton: 'OK' },
+    empty: {},
+  },
+  'navigation-drawer': {
+    default: {},
+    headline: { headline: 'Mail' },
+    items: {
+      headline: 'Mail',
+      items: [
+        { label: 'Inbox', icon: 'home', selected: 'true' },
+        { label: 'Sent', icon: 'send' },
+      ],
+    },
+    focused: { headline: 'Mail', interaction: 'focused' },
   },
 };
 

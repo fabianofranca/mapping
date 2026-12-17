@@ -45,6 +45,7 @@
             "type": "column",
             "values": {
               "width": "fixed",
+              "height": "fill",
               "fixedWidth": 360,
               "spacing": 12,
               "padding": 16

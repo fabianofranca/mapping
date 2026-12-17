@@ -1,6 +1,6 @@
 // Material 3 (Compose) library (`libraries/material3-compose/`, ready to use and applied by the person):
 // the specialization (`formatVersion` 40, with the named slots of SL7 of #1080 and the accessibility of A4 of #1081: light and dark tokens and an icon set) with the layout and content structures and the
-// Jetpack Compose Material 3 components, 50 types in three layers, each with `code.compose` (symbol and file in
+// Jetpack Compose Material 3 components, 51 types in four layers, each with `code.compose` (symbol and file in
 // androidx, at the pinned commit), a component that draws, a document and examples. The variants that swap the
 // symbol (`variants`) and the icons by `suggestions` follow the library's pattern.
 import { readFileSync } from 'node:fs';
@@ -76,8 +76,12 @@ const LAYERS: Record<string, string[]> = {
     ...['short-navigation-bar', 'navigation-drawer', 'tabs', 'bottom-app-bar'],
     ...['carousel', 'pull-to-refresh', 'swipe-to-dismiss'],
   ],
+  flow: ['transition'],
 };
-const ALL_TYPES = Object.values(LAYERS).flat();
+/** The types with a component (the `flow` layer's Transition is arrow-only: no component, no signature). */
+const ALL_TYPES = Object.entries(LAYERS)
+  .filter(([layer]) => layer !== 'flow')
+  .flatMap(([, ids]) => ids);
 
 /** The 30 suggestions of library v1: all of them remain in the v2 subset (decision 11). */
 const V1_ICONS = [
@@ -274,7 +278,20 @@ function signatureFiles(): string[] {
 const LIBRARY_DOCUMENTS = ['foundations', 'conventions'];
 
 /** The screen patterns of the root `patterns` (delivery #3658, C1), each a pattern file and a document. */
-const PATTERN_IDS = ['list-detail', 'supporting-pane', 'feed'];
+const PATTERN_IDS = [
+  'list-detail',
+  'supporting-pane',
+  'feed',
+  'list-compact',
+  'detail-compact',
+  'supporting-pane-compact',
+];
+
+/** The Window classes each pattern applies in: the expanded ones, the compact ones (B3 of #5319) and the feed. */
+function windowOf(id: string): string[] {
+  if (id === 'feed') return ['compact', 'medium', 'expanded'];
+  return id.endsWith('-compact') ? ['compact'] : ['expanded'];
+}
 
 describe('Material 3 (Compose) library', () => {
   it('has the specialization, the fonts, a component and a document per type', () => {
@@ -291,6 +308,7 @@ describe('Material 3 (Compose) library', () => {
         'icons/material-icons.json',
         ...ALL_TYPES.map((id) => `components/${id}.json`),
         ...ALL_TYPES.map((id) => `docs/${id}.md`),
+        'docs/transition.md',
         ...LIBRARY_DOCUMENTS.map((id) => `docs/${id}.md`),
         ...signatureFiles(),
         ...PATTERN_IDS.flatMap((id) => [`patterns/${id}.json`, `patterns/${id}.md`]),
@@ -298,7 +316,7 @@ describe('Material 3 (Compose) library', () => {
     );
   });
 
-  it('declares the three screen patterns, each with when, whenNot, doc and appliesIn', () => {
+  it('declares the six screen patterns, each with when, whenNot, doc and appliesIn', () => {
     const patterns = (spec as unknown as { patterns?: Record<string, unknown>[] })
       .patterns;
     expect(patterns?.map((p) => p['id'])).toEqual(PATTERN_IDS);
@@ -309,7 +327,7 @@ describe('Material 3 (Compose) library', () => {
       expect(pattern['file'], id).toBe(`patterns/${id}.json`);
       expect(pattern['doc'], id).toBe(`patterns/${id}.md`);
       expect(pattern['appliesIn'], id).toEqual({
-        window: id === 'feed' ? ['compact', 'medium', 'expanded'] : ['expanded'],
+        window: windowOf(id),
       });
     }
   });
@@ -320,7 +338,7 @@ describe('Material 3 (Compose) library', () => {
         f.path.startsWith('docs/') &&
         !LIBRARY_DOCUMENTS.some((id) => f.path === `docs/${id}.md`),
     );
-    expect(docs).toHaveLength(50);
+    expect(docs).toHaveLength(51);
     for (const doc of docs) {
       const body = text(doc.path);
       // the translation of the docs words it in three ways ("the container density converts [it] to", "the container's density")
@@ -331,12 +349,12 @@ describe('Material 3 (Compose) library', () => {
     }
   });
 
-  it('has 50 types in the layout, content and components layers, in order', () => {
+  it('has 51 types in the layout, content, components and flow layers, in order', () => {
     expect(spec.layers.map((l) => l.id)).toEqual(Object.keys(LAYERS));
     for (const layer of spec.layers) {
       expect(layer.annotationTypes.map((t) => t.id)).toEqual(LAYERS[layer.id]);
     }
-    expect(types).toHaveLength(50);
+    expect(types).toHaveLength(51);
   });
 
   it('validates with no error or warning at the three levels', () => {
@@ -345,20 +363,20 @@ describe('Material 3 (Compose) library', () => {
     expect(report.ok).toBe(true);
     expect(report.summary).toMatchObject({
       level: 3,
-      types: 50,
+      types: 51,
       components: 50,
-      docs: 52,
+      docs: 53,
     });
     // The package validates with no warnings: the fonts come in it and a `variants` case no longer inherits a base
     // parameter that its own sheet lacks.
     expect(report.warnings).toEqual([]);
   }, 30_000);
 
-  it('is formatVersion 40, version 22, with tokens in light and dark modes and the compose platform in androidx pinned at the commit', () => {
+  it('is formatVersion 43, version 23, with tokens in light and dark modes and the compose platform in androidx pinned at the commit', () => {
     expect(spec).toMatchObject({
-      formatVersion: 40,
+      formatVersion: 43,
       id: 'material3-compose',
-      version: 22,
+      version: 23,
       icons: 'icons/material-icons.json',
     });
     expect(spec.tokens?.modes).toEqual(['light', 'dark']);
@@ -374,7 +392,7 @@ describe('Material 3 (Compose) library', () => {
   });
 
   it('every type has code.compose with an androidx symbol and a file in compose/', () => {
-    for (const type of types) {
+    for (const type of types.filter((t) => t.id !== 'transition')) {
       const code = type.code?.compose;
       expect(code, type.id).toBeDefined();
       expect(code?.symbol.startsWith('androidx.compose.'), type.id).toBe(true);
@@ -450,19 +468,15 @@ describe('Material 3 (Compose) library', () => {
     expect(tri.values?.state?.indeterminate).toBe('ToggleableState.Indeterminate');
   });
 
-  it('every icon field is a string with the same suggestions list', () => {
+  it('every icon field is of the icon type (snake_case names of the Material set), with no suggestions list', () => {
     const imageVectorField = typeOf('icon').fields.find((f) => f.key === 'imageVector');
-    expect(imageVectorField?.type).toBe('string');
-    const suggestions =
-      imageVectorField?.type === 'string' ? imageVectorField.suggestions : undefined;
-    expect(suggestions?.length).toBeGreaterThanOrEqual(100);
-    expect(suggestions?.length).toBeLessThanOrEqual(170);
-    for (const name of V1_ICONS) expect(suggestions, name).toContain(name);
+    expect(imageVectorField?.type).toBe('icon');
+    expect(imageVectorField).not.toHaveProperty('suggestions');
     let checked = 0;
     const check = (f: SpecField, where: string): void => {
       if (!ICON_KEYS.includes(f.key)) return;
-      expect(f.type, where).toBe('string');
-      expect(f.type === 'string' ? f.suggestions : undefined, where).toEqual(suggestions);
+      expect(f.type, where).toBe('icon');
+      expect(f, where).not.toHaveProperty('suggestions');
       checked += 1;
     };
     for (const type of types) {
@@ -874,8 +888,18 @@ describe('Material 3 (Compose) library — documents (stage #1905, LA3)', () => 
 
   it('documents is exactly foundations and conventions, right after the platforms in the root order', () => {
     expect(spec.documents).toEqual([
-      { id: 'foundations', name: 'Foundations', doc: 'docs/foundations.md' },
-      { id: 'conventions', name: 'Conventions', doc: 'docs/conventions.md' },
+      {
+        id: 'foundations',
+        name: 'Foundations',
+        doc: 'docs/foundations.md',
+        topics: ['color', 'typography', 'states'],
+      },
+      {
+        id: 'conventions',
+        name: 'Conventions',
+        doc: 'docs/conventions.md',
+        topics: ['layout', 'components', 'alignment'],
+      },
     ]);
     const keys = Object.keys(JSON.parse(readFileSync(join(ROOT, SPEC_FILE), 'utf8')));
     // the order of the root: `documents` comes right after `docRepos`, and the library has no `docRepos`
@@ -933,33 +957,28 @@ describe('Material 3 (Compose) library — documents (stage #1905, LA3)', () => 
 describe('Material 3 (Compose) library v2 icon set', () => {
   it('is a valid mapping-icons (the library validates with 0 errors and 0 warnings at the three levels)', () => {
     expect(iconSet.format).toBe('mapping-icons');
-    expect(iconSet.formatVersion).toBe(2);
+    expect(iconSet.formatVersion).toBe(3);
     const report = validateLibrary({ files, specPath: SPEC_FILE });
     expect(report.errors).toEqual([]);
     expect(report.warnings).toEqual([]);
     expect(report.summary.level).toBe(3);
   }, 30_000);
 
-  it('covers every suggestion (by Compose name) through the $switch of the icon node, and what the components draw on their own', () => {
-    const field = typeOf('icon').fields.find((f) => f.key === 'imageVector');
-    const suggestions = field?.type === 'string' ? (field.suggestions ?? []) : [];
-    expect(suggestions.length).toBeGreaterThan(0);
+  it('the icon node reads the field directly, every V1 icon is in the set, and what the components draw on their own too', () => {
     const iconComponent = JSON.parse(text('components/icon.json')) as {
-      template: { children: { type: string; name: { cases: Record<string, string> } }[] };
+      template: { children: { type: string; name: { $field?: string } }[] };
     };
     const node = iconComponent.template.children[0]!;
     expect(node.type).toBe('icon');
-    for (const name of suggestions) {
-      expect(node.name.cases[name], name).toBe(snake(name));
-      expect(iconSet.icons[snake(name)], name).toBeDefined();
-    }
+    expect(node.name).toEqual({ $field: 'imageVector' });
+    for (const name of V1_ICONS) expect(iconSet.icons[snake(name)], name).toBeDefined();
     for (const name of SELF_DRAWN_ICONS) expect(iconSet.icons[name], name).toBeDefined();
   });
 
   it('an icon name outside the list becomes the placeholder, with the warning', () => {
     const catalog = sharedCatalog;
     const entry = findEntry(catalog, 'icon')!;
-    const drawing = drawIn(catalog, entry, { imageVector: 'DoesNotExist' }, 'light');
+    const drawing = drawIn(catalog, entry, { imageVector: 'does_not_exist' }, 'light');
     expect(drawing.warnings.join('|')).toMatch(/unknown icon/);
   });
 });
@@ -1048,11 +1067,12 @@ describe('Material 3 (Compose) library update with the numeric slider', () => {
           );
     expect(missingMigrations(previous, spec)).toEqual([]);
     expect(spec.migrations?.map((m) => [m.from, m.to])).toEqual([
-      [1, spec.version],
-      [2, spec.version],
-      [3, spec.version],
-      [4, spec.version],
-      [5, spec.version],
+      [1, 22],
+      [2, 22],
+      [3, 22],
+      [4, 22],
+      [5, 22],
+      [22, spec.version],
     ]);
     const report = validateLibrary({ files, specPath: SPEC_FILE, previous });
     expect(report.errors).toEqual([]);
@@ -1210,8 +1230,8 @@ describe('reading direction and anchor in the Material 3 (Compose) library (R5, 
       .join('');
   const catalog = buildCatalog(files);
 
-  it('the icon set is formatVersion 2 and the specialization is at least at version 18', () => {
-    expect(iconSet.formatVersion).toBe(2);
+  it('the icon set is formatVersion 3 (mirror and fillRule) and the specialization is at least at version 18', () => {
+    expect(iconSet.formatVersion).toBe(3);
     expect(spec.version).toBeGreaterThanOrEqual(18);
   });
 
@@ -1452,7 +1472,7 @@ describe('reading direction and anchor in the Material 3 (Compose) library (R5, 
     };
 
     it('the ArrowBack icon flips in rtl and not in ltr', () => {
-      const values = { imageVector: 'ArrowBack', contentDescription: 'Back' };
+      const values = { imageVector: 'arrow_back', contentDescription: 'Back' };
       expect(iconScale(drawWith('icon', values), 'arrow_back')).toBeGreaterThan(0);
       expect(
         iconScale(drawWith('icon', values, { direction: 'rtl' }), 'arrow_back'),
@@ -1460,7 +1480,7 @@ describe('reading direction and anchor in the Material 3 (Compose) library (R5, 
     });
 
     it('the rtl top-app-bar mirrors the back arrow and keeps it in ltr', () => {
-      const values = { title: 'Profile', style: 'center', navigationIcon: 'ArrowBack' };
+      const values = { title: 'Profile', style: 'center', navigationIcon: 'arrow_back' };
       expect(iconScale(drawWith('top-app-bar', values), 'arrow_back')).toBeGreaterThan(0);
       const rtl = drawWith('top-app-bar', values, { direction: 'rtl' });
       expect(iconScale(rtl, 'arrow_back')).toBeLessThan(0);
@@ -1470,8 +1490,8 @@ describe('reading direction and anchor in the Material 3 (Compose) library (R5, 
     it('the rtl list-item flips the trailing chevron and puts the leading icon on the right', () => {
       const values = {
         headlineContent: 'Meeting',
-        leadingIcon: 'DateRange',
-        trailingIcon: 'KeyboardArrowRight',
+        leadingIcon: 'date_range',
+        trailingIcon: 'keyboard_arrow_right',
       };
       const ltr = drawWith('list-item', values);
       const rtl = drawWith('list-item', values, { direction: 'rtl' });
@@ -1486,9 +1506,9 @@ describe('reading direction and anchor in the Material 3 (Compose) library (R5, 
 
     it('the "Back" example of the icon and the top-app-bar one exist and cover the back arrow', () => {
       const icon = typeOf('icon').examples?.find((e) => e.name === 'Back');
-      expect(icon?.values).toMatchObject({ imageVector: 'ArrowBack' });
+      expect(icon?.values).toMatchObject({ imageVector: 'arrow_back' });
       const bar = typeOf('top-app-bar').examples?.some(
-        (e) => (e.values as Record<string, unknown>)?.navigationIcon === 'ArrowBack',
+        (e) => (e.values as Record<string, unknown>)?.navigationIcon === 'arrow_back',
       );
       expect(bar).toBe(true);
     });
@@ -1537,49 +1557,49 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     {
       type: 'scaffold',
       old: 'compose: the drawing paints only the background and content area; mark `topBar`, `bottomBar`, `snackbarHost` and the FAB as child markings where they sit (the FAB position is not drawn).',
-      neu: 'compose: the drawing paints only the background; `topBar`, `bottomBar`, `snackbarHost` and the FAB are not drawn, so mark them as child markings where they sit (`floatingActionButtonPosition` only moves the FAB slot: a FAB already marked stays where it is).',
+      neu: 'compose: the drawing paints only the background; mark `topBar`, `bottomBar`, `snackbarHost` and the FAB as child markings where they sit',
     },
     {
       type: 'surface',
       field: 'tonalElevation',
       old: 'compose: the tonal elevation overlay is tabled for whole dp values 1 to 12; any other value is drawn as 0.14, so use a whole dp to match Compose',
-      neu: 'compose: the tonal elevation overlay is tabled for whole dp values 1 to 12; 0, a fraction or a value above 12 is drawn as 0.14 (Compose draws none at 0), so use a whole dp from 1 to 12 and leave the field empty for no overlay.',
+      neu: 'compose: the tonal overlay is tabled for whole dp 1 to 12 (others draw as 0.14; Compose draws none at 0); use a whole dp 1 to 12, or empty for none',
     },
     {
       type: 'column',
       old: 'compose: children taller than the Column are shrunk by its constraints, while the drawing cuts what goes past the box; mark children that fit inside the Column',
-      neu: 'compose: children taller than the Column are shrunk by its constraints, while the drawing never shrinks a child: it cuts what goes past the box as marked and Fit to materialization (`fit_marking`) grows the Column to fit them; mark children that fit inside the Column.',
+      neu: 'compose: children taller than the Column are shrunk in Compose but cut by the drawing; mark children that fit, or use Fit to materialization (`fit_marking`)',
     },
     {
       type: 'lazy-vertical-grid',
       old: 'compose: a child keeps its own size at the start of its cell, while Compose limits it to the cell width; resize each child marking to fill the column.',
-      neu: "compose: each child gets the cell width as a fixed width (`Constraints.fixedWidth`) and fills it, while the drawing keeps the child's own size at the start of its cell; resize each child marking to the column width.",
+      neu: "compose: Compose fixes each child to the cell width, the drawing keeps the child's own size at the cell start; resize each child marking to the column width",
     },
     {
       type: 'flow-row',
       old: 'compose: rows always stack from the top (`verticalArrangement` has no effect beyond `verticalSpacing`) and children beyond `maxLines` rows are not drawn; mark only what fits.',
-      neu: 'compose: rows always stack from the top (`verticalArrangement` has no effect beyond `verticalSpacing`); children beyond `maxLines` rows are not hidden (Compose does not show them): they stay drawn where they were, so mark only what fits.',
+      neu: 'compose: rows always stack from the top and children beyond `maxLines` stay drawn (Compose hides them); mark only what fits',
     },
     {
       type: 'top-app-bar',
       old: 'compose: the starting size is the large bar (152); after changing `style` use Fit to materialization (`fit_marking`) to resize the marking to 64, 112 or 152, otherwise the leftover shows only the background',
-      neu: 'compose: changing `style` does not resize the marking (the bar is 64 high in small and center, 112 in medium, 152 in large); a taller marking shows only the surface background below it, so use Fit to materialization (`fit_marking`) after changing `style`',
+      neu: 'compose: changing `style` does not resize the marking (64 small and center, 112 medium, 152 large); use Fit to materialization (`fit_marking`) after changing it',
     },
     {
       type: 'top-app-bar',
       old: 'compose: the drawing ignores expandedHeight and collapsedHeight and draws the subtitle only in style small; size the marking with Fit to materialization (`fit_marking`) instead',
-      neu: "compose: the drawing ignores expandedHeight and collapsedHeight (Fit to materialization gives only the style height, so mark the real height by hand) and draws the subtitle only in style small; at this commit Compose's `subtitle` overloads are internal, not public API",
+      neu: 'compose: expandedHeight and collapsedHeight are ignored (mark the real height by hand); the subtitle draws only in style small and is internal API here',
     },
     {
       type: 'text-field',
       field: 'placeholder',
       old: 'compose: the drawing shows the placeholder with the minimized label; in Compose the placeholder only appears with focus, and unfocused and empty the label stays expanded',
-      neu: 'compose: the drawing shows the placeholder with the minimized label even unfocused; by default Compose shows it only with focus (unfocused and empty the label stays expanded), unless `labelPosition = TextFieldLabelPosition.Attached(alwaysMinimize = true)`',
+      neu: 'compose: the placeholder is drawn with the minimized label even unfocused; Compose does it only focused, unless `Attached(alwaysMinimize = true)`',
     },
     {
       type: 'checkbox',
       old: 'compose: the error state (`SelectedError*` colors) and the custom color fields (`checkedColor`, `uncheckedColor`, `checkmarkColor`, disabled ones) are not drawn; check them on screen',
-      neu: 'compose: the custom color fields (`checkedColor`, `uncheckedColor`, `checkmarkColor` and the disabled ones) only go into the code; the drawing keeps the default colors, so check them on screen',
+      neu: 'compose: the custom color fields only go into the code; the drawing keeps the default colors, so check them on screen',
     },
     {
       type: 'list-item',
@@ -1594,34 +1614,33 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       type: 'icon-button',
       field: 'shape',
       old: 'compose: the drawing ignores `shape` and `width` (they only go to the code); the button always draws the standard 40 dp round container, so mark that size.',
-      neu: 'compose: the drawing ignores `shape` and the outlined `width` and `color` (they only go to the code); it always draws the standard 40 dp round container, with a 1 `on-surface` outline in `outlined`, so mark that size.',
+      neu: 'compose: the drawing ignores `shape` and the outlined `width` and `color` (code only); it always draws the 40 dp round container with a 1 `on-surface` outline',
     },
     {
       type: 'icon-toggle-button',
       field: 'shape',
       old: 'compose: the drawing ignores `shape` and `width` (they only go to the code) and the checked shape of Material expressive; it always draws the standard 40 dp round container.',
-      neu: 'compose: the drawing ignores `shape` and the outlined `width` and `color` (they only go to the code); it always draws the standard 40 dp round container, with a 1 `on-surface` outline in unchecked `outlined`.',
+      neu: 'compose: `shape` and the outlined `width` and `color` only go to the code; the drawing is always the 40 dp round container, outlined with a 1 `on-surface` line',
     },
     {
       type: 'segmented-button',
       old: 'compose: a segment too narrow for "check + label" shows the label on one line cut with an ellipsis; Compose does not truncate, so mark the row wide enough or shorten the labels.',
-      neu: 'compose: a segment too narrow for "check + label" shows the label on one line cut with an ellipsis; Compose wraps the label onto more lines (a taller segment) instead of truncating, so mark the row wide enough or shorten the labels.',
+      neu: 'compose: a segment too narrow for check + label cuts the label with an ellipsis, Compose wraps it onto more lines; mark the row wide enough or shorten labels',
     },
     {
       type: 'slider',
       field: 'steps',
       old: 'compose: with very many steps (under 1 px between ticks or over 1000) the drawing replaces the ticks by a 4 px strip per segment; use fewer steps to see the ticks',
-      neu: 'compose: with many steps the ticks stop fitting: under 4 px between ticks (77 steps on 328 wide) the drawing packs them 4 px apart past the box end, and under 1 px (or over 1000 ticks) it replaces them by a 4 px strip per segment; use fewer steps.',
+      neu: 'compose: with many steps the ticks stop fitting (under 4 px apart they are packed 4 px apart past the box, under 1 px a strip); use fewer steps.',
     },
     {
       type: 'date-picker',
       old: "compose: the calendar always reserves 6 rows (512 high); the drawing hugs the month's 4, 5 or 6 rows, so a box of 512 shows empty space below; crop to the real month",
-      neu: "compose: the calendar always reserves 6 rows (512 high in single) and its unused rows stay empty; the drawing hugs the month's 4, 5 or 6 rows, so fit_marking gives 416, 464 or 512; mark 512 to match Compose.",
+      neu: "compose: the calendar always reserves 6 rows (512 high in single); the drawing hugs the month's 4 to 6 rows (416, 464, 512 by `fit_marking`); mark 512 to match",
     },
     {
       type: 'time-picker',
       old: 'compose: the drawing reserves 72 at the bottom for the TimePickerDialog actions row (mode toggle, cancel, confirm), which is not drawn; the TimePicker alone has no such row',
-      neu: 'compose: the TimePickerDialog adds a 48 actions row (mode toggle, cancel, confirm) and the clock a 24 bottom margin, 72 in all, which the drawing does not draw: its fitted height is 456 (picker) and the default size 528 leaves them blank; the TimePicker alone has no actions row.',
     },
     {
       type: 'time-picker',
@@ -1640,64 +1659,63 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       type: 'tooltip',
       field: 'action',
       old: 'compose: the drawing assumes the default TextButton (40 high, 12 padding) for the action; an action of another size or content is not drawn, so pass it in code',
-      neu: 'compose: the drawing assumes the default TextButton for the action and lays it out 40 high, but Compose lays it out 48 high (touch target), so a rich tooltip with an action is 8 taller there; another size or content is not drawn, so pass it in code',
+      neu: "compose: Compose lays the rich tooltip's action out 48 high (touch target), the drawing 40, so it is 8 taller there; other content is not drawn, pass it in code",
     },
     {
       type: 'progress-indicator',
       old: 'compose: `color`, `gapSize` and `strokeWidth` only go into the code; the drawing keeps the default color, gap and thickness, so check them on screen.',
-      neu: 'compose: `color`, `gapSize` and, on the circular, `strokeWidth` only go into the code; the drawing keeps the default color, gap and thickness, so check them on screen (the linear has no `strokeWidth`: its thickness is the Modifier height).',
+      neu: 'compose: `color`, `gapSize`, `strokeWidth` and `strokeCap` only go into the code; the drawing keeps the default look (Butt gap too), so check on screen',
     },
     {
       type: 'progress-indicator',
       field: 'strokeCap',
       old: 'compose: on the circular the drawing ignores the cap in the arc ends and the gap, so `Butt` shows a smaller gap than Compose; check the circular gap on screen.',
-      neu: 'compose: on the circular the drawing keeps the round-cap gap (22.9 degrees between the arcs) with any cap, so `Butt` shows a larger gap than Compose (11.5 degrees, without the stroke width); check the circular gap on screen.',
     },
     {
       type: 'secure-text-field',
       old: 'compose: the fitted height counts one line of `supportingText`, so a two-line one overflows the box; mark the field taller (and the hint shows with the minimized label).',
-      neu: 'compose: the fitted height counts one line of `supportingText`, so a two-line one overflows the box (mark the field taller); the hint is drawn with the minimized label, but Compose shows it only while the field is focused, unless `labelPosition = TextFieldLabelPosition.Attached(alwaysMinimize = true)`.',
+      neu: 'compose: a two-line `supportingText` overflows the box (mark it taller) and the hint is drawn minimized, which Compose does only when focused',
     },
     {
       type: 'alert-dialog',
       old: 'compose: `title`, `text` and `icon` accept any composable and the text scrolls when taller than the window; the drawing shows only text and an icon from the set, with no scroll',
-      neu: "compose: `title`, `text` and `icon` accept any composable; Compose limits the text to the window height and it scrolls only with the screen's `verticalScroll`, while the drawing grows with the text and shows only text and an icon from the set",
+      neu: 'compose: `title`, `text` and `icon` accept any composable and scroll only with `verticalScroll`; the drawing grows with the text and draws only text and an icon',
     },
     {
       type: 'navigation-rail',
       old: 'compose: the drawing has no scrim, header, rail button or modal elevation (`modal-wide` draws only the sheet); mark them as separate markings and pass `header` in the code.',
-      neu: "compose: the drawing has no scrim or `header` (menu button, FAB or logo) and `modal-wide` draws only the sheet (Compose's sheet has no shadow either); mark them as separate markings and pass `header` in the code.",
+      neu: 'compose: the drawing has no scrim or `header`, and `modal-wide` draws only the sheet; mark them as separate markings and pass `header` in the code.',
     },
     {
       type: 'short-navigation-bar',
       field: 'iconPosition',
       old: 'compose: with `Start` and 5 or 6 items the pill is wider than its item and overflows it (the drawing neither clips nor abbreviates); use the icon on top or fewer items.',
-      neu: 'compose: with `Start` the pill is the label plus 60 wide and overflows its item (width / items) when the label is wider than that minus 60 (at 412: 43 with 4 items, 22 with 5); Compose clamps the pill and wraps the label, the drawing does not; shorten labels or use the icon on top.',
+      neu: 'compose: with `Start` the pill is the label plus 60 wide and overflows its item when the label exceeds item width minus 60; Compose wraps it; shorten labels',
     },
     {
       type: 'navigation-drawer',
       old: "compose: the sheet takes the marking's width, while Compose keeps it between 240 and 360; mark a width in that range, and the scrim is not drawn (mark it separately if needed).",
-      neu: "compose: the sheet takes the marking's width, while Compose's is 360 by default (the items fill up to it; `sizeIn` keeps 240 to 360 unless `Modifier.width` is passed): mark 360 or pass `Modifier.width` in the code; the scrim is not drawn (mark it separately).",
+      neu: "compose: the sheet takes the marking's width, Compose's is 360 by default (`sizeIn` 240 to 360): mark 360 or pass `Modifier.width`; the scrim is not drawn",
     },
     {
       type: 'tabs',
       old: 'compose: the drawing paints unselected tabs on-surface-variant; Compose only does so if you pass selectedContentColor and unselectedContentColor, otherwise all tabs share one color',
-      neu: 'compose: the drawing paints unselected tabs on-surface-variant; Compose paints every tab with the row content color unless you pass `unselectedContentColor` (`selectedContentColor` defaults to that color), so pass it in the code.',
+      neu: 'compose: unselected tabs are drawn on-surface-variant, Compose uses the row content color unless `unselectedContentColor` is passed; pass it in the code',
     },
     {
       type: 'carousel',
       old: 'compose: with a width slightly above `preferredItemWidth` Compose may shrink to several large items plus medium and small ones, while the drawing keeps a single large item; check the layout on screen',
-      neu: "compose: just above `preferredItemWidth` (up to about 1.15x) the drawing's first item can collapse to 0 wide (Compose: one large and a small); near 1.5x (277 to 291 with 186) Compose shrinks to two large of about 80, a medium and a small, the drawing keeps one large; check on screen.",
+      neu: 'compose: just above `preferredItemWidth` (to ~1.15x) the first item can collapse to 0 wide; near 1.5x Compose shows two large, a medium, a small; check it',
     },
     {
       type: 'carousel',
       old: 'compose: the drawing is the unscrolled state: centered-hero shows the large item centered (Compose snaps it to the start at scroll 0) and uncontained shows the cut item at full width (Compose masks it)',
-      neu: 'compose: the drawing is the unscrolled state: centered-hero shows the large item centered (Compose snaps it to the start at scroll 0) and uncontained shows the item that crosses the edge as the part that remains (56 of 140 at 360), where Compose lays it out at about 1.5x that and masks it.',
+      neu: 'compose: the drawing is the unscrolled state: centered-hero centers the large item (Compose snaps it to the start), uncontained shows the remaining edge item',
     },
     {
       type: 'swipe-to-dismiss',
       old: 'compose: the content takes any composable (a Card, a ListItem with icons), but the type only draws a ListItem with title and supporting text; pass the real content in code',
-      neu: 'compose: the content takes any composable (a Card, a ListItem with icons), but the type draws by default only a ListItem with title and supporting text; mark the real content as a child marking in the `content` slot.',
+      neu: 'compose: the content takes any composable, but the type draws only a ListItem (title, supporting text); mark the real content as a child in `content`.',
     },
   ];
 
@@ -1769,7 +1787,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     const itemsOf = (labels: string[], extra: Record<string, unknown> = {}) =>
       labels.map((label, i) => ({
         label,
-        icon: 'Home',
+        icon: 'home',
         selected: i === 0 ? 'true' : 'false',
         ...extra,
       }));
@@ -1995,7 +2013,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
         const d = drawIn(
           sharedCatalog,
           entry,
-          vals({ headlineContent: 'Wi-Fi', leadingIcon: 'Settings' }),
+          vals({ headlineContent: 'Wi-Fi', leadingIcon: 'settings' }),
           mode,
         );
         expect([...walk(d.root)].filter((n) => /divider/i.test(n.name))).toEqual([]);
@@ -2017,7 +2035,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
         const sheet = drawIn(
           sharedCatalog,
           entryOf('bottom-sheet'),
-          vals({ title: 'Share', items: [{ label: 'Edit', icon: 'Edit' }] }),
+          vals({ title: 'Share', items: [{ label: 'Edit', icon: 'edit' }] }),
           mode,
         );
         const item = solid(first(sheet.root, 'item').fills);
@@ -2038,7 +2056,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     it.each(['icon-button', 'icon-toggle-button'])(
       '%s: shape, width and color do not change the drawing; the outline is 1 wide',
       (id) => {
-        const base = { icon: 'Edit', style: 'outlined', checked: 'false' };
+        const base = { icon: 'edit', style: 'outlined', checked: 'false' };
         for (const mode of MODES) {
           expect(
             signature(id, { ...base, shape: 'none', width: 4, color: 'error' }, mode),
@@ -2055,7 +2073,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
               const d = drawIn(
                 sharedCatalog,
                 entryOf(id),
-                vals({ icon: 'Edit', style: 'filled', checked }),
+                vals({ icon: 'edit', style: 'filled', checked }),
                 mode,
               );
               const c = d.root.children[0] as FrameNode;

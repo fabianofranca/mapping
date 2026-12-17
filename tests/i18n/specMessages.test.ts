@@ -496,6 +496,10 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
     (s) => (type(s).fields = [{ key: 'e', type: 'enum', options: ['a'], default: 'z' }]),
   ],
   [
+    'spec.valueMustBeIcon',
+    (s) => (type(s).fields = [{ key: 'i', type: 'icon', default: 'A B' }]),
+  ],
+  [
     'spec.valueNotForTable',
     (s) =>
       (type(s).fields = [
@@ -1379,6 +1383,24 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
       (s.migrations = [
         { from: 1, to: 5, steps: [{ op: 'remove-type', type: 'zz', mode: 'delete' }] },
       ])
+    ),
+  ],
+  [
+    'spec.mapValuesNotIcon',
+    (s) => (
+      (s.formatVersion = 43),
+      (type(s).fields = [{ key: 'i', type: 'icon' }]),
+      steps({ op: 'map-values', type: 't', field: 'i', values: { a: 'Not An Icon' } })(s)
+    ),
+  ],
+  [
+    'spec.formatHexNotColor',
+    (s) => (
+      (s.formatVersion = 43),
+      (type(s).fields = [{ key: 'k', type: 'string' }]),
+      (type(s).code = {
+        android: { symbol: 'X', params: { k: 'k' }, formats: { k: '{hex}' } },
+      })
     ),
   ],
   [

@@ -58,6 +58,7 @@ const NO_ROLE = [
   ...['list-item', 'date-picker', 'time-picker', 'carousel', 'pull-to-refresh', 'text'],
   ...['divider', 'scaffold', 'surface', 'box', 'row', 'column', 'lazy-column'],
   ...['lazy-row', 'lazy-vertical-grid', 'flow-row', 'spacer', 'horizontal-pager'],
+  'transition', // B4: an arrow-only type, so it has no role
 ];
 
 /** Interactive types whose Compose does not use `minimumInteractiveComponentSize` declare `visual` (decision 11). */
@@ -157,24 +158,27 @@ const NEW_COLUMNS: Record<string, string> = {
 const accessibilityOf = (id: string) => typeAccessibility(spec, typeOf(id));
 
 describe('Material 3 (Compose): accessibility of the library (A4, decision 11)', () => {
-  it('is formatVersion 40, at least version 18, with the root touch target 48 x 48 expanded', () => {
-    expect(spec.formatVersion).toBe(40);
+  it('is formatVersion 43, at least version 18, with the root touch target 48 x 48 expanded', () => {
+    expect(spec.formatVersion).toBe(43);
     expect(spec.version).toBeGreaterThanOrEqual(18);
     expect(spec.accessibility).toEqual({
       touchTarget: { width: 48, height: 48, mode: 'expanded' },
     });
   });
 
-  it('adds no migration step: only the `to` of the existing ones follows the version', () => {
+  it('adds no migration step for accessibility: the earlier ones stop at 22 and the only new entry is the icon one (22 to 23)', () => {
     expect(spec.migrations?.map((m) => [m.from, m.to])).toEqual([
-      [1, spec.version],
-      [2, spec.version],
-      [3, spec.version],
-      [4, spec.version],
-      [5, spec.version],
+      [1, 22],
+      [2, 22],
+      [3, 22],
+      [4, 22],
+      [5, 22],
+      [22, spec.version],
     ]);
-    for (const migration of spec.migrations ?? [])
+    for (const migration of (spec.migrations ?? []).filter((m) => m.to === 22))
       expect(migration.steps.every((s) => s.op === 'fill-field')).toBe(true);
+    for (const migration of (spec.migrations ?? []).filter((m) => m.from === 22))
+      expect(migration.steps.every((s) => s.op === 'map-values')).toBe(true);
   });
 
   it.each(Object.entries(ROLES))('%s: exact role and label', (id, expected) => {
@@ -346,7 +350,8 @@ function exampleProject(): { project: Project; ids: Map<string, string> } {
   p = addContainer(p, { id: 'I1', file: 'a.png', width: 4000, height: 4000 });
   const ids = new Map<string, string>();
   let n = 0;
-  for (const type of types) {
+  // the arrow-only Transition type is not a marking: it has no example to build into a marking
+  for (const type of types.filter((t) => t.appliesTo?.includes('arrow') !== true)) {
     const entry = findEntry(catalog, type.id);
     const size = entry?.component?.size ?? { width: 100, height: 100 };
     for (const example of type.examples ?? []) {

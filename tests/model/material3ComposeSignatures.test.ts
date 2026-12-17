@@ -49,23 +49,26 @@ const NAMES = {
 } as const;
 
 // Pinned by CP3 of #3300; R18.14 cites it.
-const PENDING_COUNT = 54;
+const PENDING_COUNT = 48;
 
 const COMMIT = '5113b82a4ed6416d6344efa50e41db8cb65928ff';
 
 /** Every signature sheet path the specialization cites: the type's and that of each `variants` case. */
-const cited = types.flatMap((type) => {
-  const code = type.code?.compose;
-  const base = [
-    { id: type.id, variant: undefined as string | undefined, path: code?.signature },
-  ];
-  const cases = Object.entries(code?.variants?.cases ?? {}).map(([variant, kase]) => ({
-    id: type.id,
-    variant: variant as string | undefined,
-    path: kase.signature,
-  }));
-  return [...base, ...cases];
-});
+// the arrow-only Transition type has no `code`, so it cites no sheet
+const cited = types
+  .filter((t) => t.code?.compose !== undefined)
+  .flatMap((type) => {
+    const code = type.code?.compose;
+    const base = [
+      { id: type.id, variant: undefined as string | undefined, path: code?.signature },
+    ];
+    const cases = Object.entries(code?.variants?.cases ?? {}).map(([variant, kase]) => ({
+      id: type.id,
+      variant: variant as string | undefined,
+      path: kase.signature,
+    }));
+    return [...base, ...cases];
+  });
 
 const fieldOf = (type: SpecAnnotationType, key: string): SpecField | undefined =>
   type.fields.find((f) => f.key === key);
@@ -80,8 +83,8 @@ function readSignature(path: string) {
 }
 
 describe('Material 3 (Compose): the signature sheets (decision 14 of #1079)', () => {
-  it('is formatVersion 40 and at least version 18 (each epic that changes the library raises it; the number is not fixed here)', () => {
-    expect(spec.formatVersion).toBe(40);
+  it('is formatVersion 43 and at least version 18 (each epic that changes the library raises it; the number is not fixed here)', () => {
+    expect(spec.formatVersion).toBe(43);
     expect(spec.version).toBeGreaterThanOrEqual(18);
   });
 

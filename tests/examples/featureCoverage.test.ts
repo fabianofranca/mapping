@@ -123,10 +123,6 @@ const MISSING_TODAY: string[] = [
   // them on a top-level field only. Covered by tests/model/tags.test.ts.
   'spec:layers[].annotationTypes[].fields[].columns[].type=tagSet',
   'spec:layers[].annotationTypes[].fields[].columns[].set',
-  // `spec:design` and `spec:documents[].topics` (formatVersion 29, stage #3166 screen libraries): no distributed
-  // library or example adopts them in this stage. Covered by tests/fixtures/screen-libraries/ui/, tests/model/specDesign.test.ts and script R78.
-  'spec:design',
-  'spec:documents[].topics',
   // `catalogPage` at the root (formatVersion 33, stage #4351, CP2; decision 11): no distributed library or example adopts
   // it in this stage. Covered by tests/fixtures/catalog-page/ (CP3), tests/model/catalogPage.test.ts and script R102.
   'spec:catalogPage',
@@ -136,10 +132,6 @@ const MISSING_TODAY: string[] = [
   // `notes` on a type (formatVersion 38, stage #4355, FN1; decision 23): no distributed library or example adopts it in
   // this stage. Covered by tests/fixtures/catalog-page/, tests/model/specNotes.test.ts and tests/mcp/getComponentNotes.test.ts.
   'spec:layers[].annotationTypes[].notes',
-  // `usage` on a type (formatVersion 30, stage #3588, FC1; decision 24): no distributed library or example adopts it in
-  // this stage (#3634 makes them adopt it and removes this entry). Covered by tests/fixtures/screen-libraries/ui/,
-  // tests/model/specUsage.test.ts and script R81.
-  'spec:layers[].annotationTypes[].usage',
   // `drawingMode` on a `component` node (component formatVersion 4, stage #3438, PM1; decision 14): no example package
   // adopts it in this stage (each one needs its `examples/README.md` section, held by #1905). Covered by
   // tests/model/components/drawingMode*.test.ts, tests/model/libraryDrawingModePin.test.ts, from PM2 by
@@ -288,12 +280,6 @@ const MISSING_TODAY: string[] = [
   // `repeat.layout` do, in L5); `span` has an example since the Uneven grid of `drawing-extras` (stage #1903, DX6);
   // covered by tests/model/components/gridInstantiate.test.ts, gridParse.test.ts,
   // gridSlot.test.ts and by script R25.
-  // `code.slots` (formatVersion 17, stage #1080, SL3): the Material 3 library (SL7) declares the `slots`
-  // on the type and `slot.id`/`slot.fallback` on the components, but binds the slots to the call
-  // parameters through the `role: slot` parameter, not through `code{}.slots`; covered by
-  // tests/model/specV17.test.ts, tests/model/specSlots.test.ts, tests/model/librarySlots.test.ts,
-  // the fixture tests/fixtures/slots/ and script R28.
-  'spec:layers[].annotationTypes[].code{}.slots',
   'spec:layers[].annotationTypes[].code{}.variants.cases{}.slots',
   // `accessibility` (formatVersion 18, stage #1081): the Material 3 library adopts it in A4 and covers all but
   // these three: the root declares `expanded` (no example of the root `visual`), the types declare `visual` where

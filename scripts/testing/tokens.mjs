@@ -1,5 +1,6 @@
 // tokens.mjs: node scripts/testing/tokens.mjs <library folder> [ok|error]
 import fs from 'node:fs';
+import { dropSlots } from './dropSlots.mjs';
 const dir = process.argv[2];
 const failing = process.argv[3] === 'error';
 const specFile = dir + '/material3-compose.spec.json';
@@ -96,3 +97,4 @@ fs.writeFileSync(
     2,
   ),
 );
+dropSlots(dir, ['card']);
