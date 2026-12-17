@@ -13,6 +13,7 @@ import {
   arrowLook,
   arrowRoute,
   fromCanvasPoint,
+  routeRounding,
   projectIndex,
   type Arrow,
   type ArrowEnd,
@@ -103,7 +104,7 @@ export function shapeOf(
   let path: readonly Point[] = points;
   let mids: readonly Point[];
   if (arrow.style === 'curve') {
-    const curve = curvePath(points, route.fromSide, route.toSide);
+    const curve = curvePath(points, route.fromSide, route.toSide, routeRounding(route));
     path = curve.path;
     mids = curve.mids;
   } else {

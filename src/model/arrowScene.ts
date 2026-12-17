@@ -9,6 +9,7 @@ import {
   startDirection,
 } from './arrowPath';
 import type { SpaceArrow } from './arrowSpace';
+import { routeRounding } from './arrows';
 import type { ArrowMarker } from './specArrows';
 import {
   baseNode,
@@ -50,7 +51,12 @@ function lengthOf(path: readonly Point[]): number {
 function strokeOf(arrow: SpaceArrow, scale: number): Point[] {
   const points = arrow.route.points.map((p) => ({ x: p.x * scale, y: p.y * scale }));
   if (arrow.style !== 'curve') return points;
-  return curvePath(points, arrow.route.fromSide, arrow.route.toSide).path;
+  return curvePath(
+    points,
+    arrow.route.fromSide,
+    arrow.route.toSide,
+    routeRounding(arrow.route, scale),
+  ).path;
 }
 
 /** SVG data for a polyline relative to `origin`; a single point draws a dot-length stroke. */

@@ -2,6 +2,7 @@
 // head and marker shapes and the stroke trimmed behind them. Moved from the canvas (`src/canvas/arrowGeometry.ts`,
 // which re-exports it) so the MCP drawings and the viewer draw an arrow exactly like the canvas. Pure functions
 // (no DOM or Konva): reusable by the MCP server.
+import { roundedPath } from './arrowAvoid';
 import type { ArrowLook } from './arrowLook';
 import type { ArrowPoint, ArrowSide } from './types';
 
@@ -36,10 +37,23 @@ export function curvePath(
   points: readonly Point[],
   fromSide: ArrowSide,
   toSide: ArrowSide,
+  rounding = 0,
 ): { readonly path: Point[]; readonly mids: Point[] } {
   const n = points.length;
   const path: Point[] = [];
   const mids: Point[] = [];
+  // A route around the screens (`rounding` > 0, in the unit of `points`): its orthogonal corners rounded, not the
+  // smooth curve through them, so the stroke stays beside the screens it goes around.
+  if (rounding > 0 && n > 2) {
+    const mid = (a: Point, b: Point): Point => ({
+      x: (a.x + b.x) / 2,
+      y: (a.y + b.y) / 2,
+    });
+    return {
+      path: roundedPath(points, rounding),
+      mids: points.slice(1).map((pt, i) => mid(points[i] as Point, pt)),
+    };
+  }
   const first = points[0];
   if (!first || n < 2) return { path: first ? [first] : [], mids };
   const tangent = (i: number): Point => {

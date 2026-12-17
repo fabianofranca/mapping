@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   accessibilityAudit,
   addAnnotation,
+  arrowRoute,
   addPerspective,
   approximateMeasurer,
   componentPlacement,
@@ -45,6 +46,7 @@ import { expectLinearGrowth, GROWTH_OPTIONS } from '../support/growth';
 import { expectBelow } from '../support/perfReport';
 import { withAccessibility } from './accessibilityFixtures';
 import { SPEC_ID, componentProject, testCatalog } from './componentFixtures';
+import { crossingGrid } from './arrowAvoidFixture';
 import { buildLargeProject } from './largeProject';
 import { buildLayoutProject, layoutCatalog, withEveryTreeText } from './layoutProject';
 import { buildLargeTypedProject } from './largeTypedProject';
@@ -702,4 +704,34 @@ describe('completion patterns: 32 rules of 200 characters over 500 characters', 
     const last = compiled[31] as CompletionPattern;
     expect(matchAtEnd(last, 'a'.repeat(500), { atStart: false })).toBeUndefined();
   });
+});
+
+// Arrows that go around the screens (stage #5409, A1; decision 15, budget a): a page of 120 screens in 4 columns and 150
+// arrows that each cross at least one screen, all routed cold (a new project version: no obstacle list, no memo). The
+// measure of the phase is ~56 ms median on the development container (every arrow detours); the budget is twice that,
+// and never above 200 ms.
+const AROUND_BUDGET_MS = 120;
+const AROUND_CEILING_MS = 200;
+
+describe('arrows that go around the screens', () => {
+  const page = crossingGrid(30, 150);
+
+  it('the fixture is 120 screens and 150 arrows that each go around one', () => {
+    expect(page.containers).toHaveLength(120);
+    expect(page.arrows).toHaveLength(150);
+    const detours = page.arrows.filter((a) => arrowRoute({ ...page }, a)?.detour);
+    expect(detours).toHaveLength(150);
+  });
+
+  budgetIt(
+    'routes all of them, cold, in at most 120 ms (median of 3)',
+    BUDGET_OPTIONS,
+    () => {
+      const routeAll = (p: Project) => p.arrows.map((a) => arrowRoute(p, a));
+      routeAll({ ...page }); // warms up the JIT
+      const runs = Array.from({ length: 3 }, () => time(() => routeAll({ ...page })).ms);
+      expect(AROUND_BUDGET_MS).toBeLessThanOrEqual(AROUND_CEILING_MS);
+      expectBelow(median(runs), AROUND_BUDGET_MS, 'arrows around screens');
+    },
+  );
 });
