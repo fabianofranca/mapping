@@ -9,3 +9,4 @@
 ## Alterado
 
 - `revise_proposal` answers compact by default without its three per-change lists (`added`, `changed`, `dropped`): `counts` stays and `omitted` lists each list with its bytes; `detail: "full"` is unchanged. The server instructions send the agent to the guide's "Typical flow" through `read_doc` instead of the whole 627 KB resource, and the workspace's `AGENTS.md` and `screen-builder` skill say to read the guide by section (#5401).
+- Script R133 of `docs/TESTING.md` gets six steps (R133.41 to R133.46: the 120-screen plan and its refused proposal, the labeled controls, the compact `revise_proposal`, the instructions and `invalid-value` on an icon field) and the new readiness counts at R133.22; the MCP is raised to 0.132.0 (`docs/MCP.md`, "Change in 0.132.0"). `tools/list` stays at 199,982 bytes and the input schemas at 88,603 (INT, #5403).

@@ -2,6 +2,16 @@
 
 ## Project
 
+**Purpose.** Mapping gives the agent the same visual reference the human has. That reference is what the result of whatever gets built later is compared against and measured by.
+
+Specializations specialize that purpose: each one brings the specific tools for one kind of result, for example the data to generate code or the data to generate a cartoon. The core stays generic.
+
+**Principles.**
+
+- **The tool informs, it does not lock.** It gives the agent the resources and their documentation; findings and rules never block.
+- **The strategy belongs to the agent with the user.** The tool prescribes no workflow, default step or preferred path; what to build and how is agreed between the two.
+- **The agent only proposes; the person applies.** Every change by an agent arrives as a proposal the person reviews in the app.
+
 Mapping: a web app to mark rectangular areas on images, organize them into layers and annotate them with key-value pairs, saving everything in a `mapping.json` next to the images.
 
 **Before any task of a stage, read its GitHub issue and [`docs/PROCESS.md`](docs/PROCESS.md)** (label `ready` or `in-progress`, with the phase sub-issues and comments). Work on **one phase at a time**, in order, and tick the finished checkboxes in the phase sub-issue. The reference is in `docs/` (`MODEL.md`, `ARCHITECTURE.md`, `FORMAT.md`, `SPEC-FORMAT.md`, `COMMENT-FORMAT.md`, `MCP.md`, `AGENT-GUIDE.md`, `DESIGN-SYSTEM.md`); the plan of finished stages is in the closed `in-progress` issues. Manual test scripts: `docs/TESTING.md`; the cloud tester's prompt: `docs/TESTING-NUVEM.md`.
