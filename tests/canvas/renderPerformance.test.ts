@@ -1661,31 +1661,35 @@ describe('edit frame with the whole project in view (2,000 markings)', () => {
 // Stage #5409, A2 (decision 15, budget b): a preview frame that moves one of 120 screens (4 columns, 150 arrows
 // that go around screens) routes only the arrows whose window it touches.
 describe('a preview frame that moves one screen of a page of 120 screens and 150 arrows', () => {
-  it('routes only the arrows whose window it touches, in at most 8 ms (median)', () => {
-    const base = crossingGrid(30, 150);
-    const visibility = new Map();
-    const cold = visibleArrowShapes(base, visibility);
-    expect(cold).toHaveLength(150);
-    const moveOne = (p: Project, dy: number): Project => ({
-      ...p,
-      containers: p.containers.map((c) =>
-        c.id === 'S15_1' && c.placement
-          ? { ...c, placement: { ...c.placement, y: c.placement.y + dy } }
-          : c,
-      ),
-    });
-    const times: number[] = [];
-    let previous = cold;
-    for (let i = 1; i <= 9; i++) {
-      const next = moveOne(base, i * 4);
-      const start = performance.now();
-      const shapes = visibleArrowShapes(next, visibility);
-      times.push(performance.now() - start);
-      const kept = shapes.filter((s, k) => s === previous[k]).length;
-      expect(kept).toBeGreaterThan(100);
-      previous = shapes;
-    }
-    times.sort((a, b) => a - b);
-    expect(times[4] as number).toBeLessThanOrEqual(8);
-  });
+  budgetIt(
+    'routes only the arrows whose window it touches, in at most 8 ms (median)',
+    BUDGET_OPTIONS,
+    () => {
+      const base = crossingGrid(30, 150);
+      const visibility = new Map();
+      const cold = visibleArrowShapes(base, visibility);
+      expect(cold).toHaveLength(150);
+      const moveOne = (p: Project, dy: number): Project => ({
+        ...p,
+        containers: p.containers.map((c) =>
+          c.id === 'S15_1' && c.placement
+            ? { ...c, placement: { ...c.placement, y: c.placement.y + dy } }
+            : c,
+        ),
+      });
+      const times: number[] = [];
+      let previous = cold;
+      for (let i = 1; i <= 9; i++) {
+        const next = moveOne(base, i * 4);
+        const start = performance.now();
+        const shapes = visibleArrowShapes(next, visibility);
+        times.push(performance.now() - start);
+        const kept = shapes.filter((s, k) => s === previous[k]).length;
+        expect(kept).toBeGreaterThan(100);
+        previous = shapes;
+      }
+      times.sort((a, b) => a - b);
+      expect(times[4] as number).toBeLessThanOrEqual(8);
+    },
+  );
 });
