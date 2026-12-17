@@ -3,6 +3,7 @@
 ## Corrigido
 
 - _(each phase adds its item)_
+- The readiness `iconFields` line and `library.iconOptionMissing` count a value that an `icon` node's `$switch` maps into the icon set as inside it (a `$field` read of the field still compares the value itself), so a library that maps Compose-style suggestions reports only the values that draw no icon. `invalid-value` on an `icon` field (`create_tree`, `create_annotation`, `update_annotation`) says the value "is not an icon name", gives `expected` and, when the set has the normalized name, `suggestion` (`Email` → `email`); the type name in the tree message reads "an icon" (#5402).
 
 ## Alterado
 
