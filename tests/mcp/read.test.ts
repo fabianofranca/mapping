@@ -1137,7 +1137,6 @@ describe('resources and instructions', () => {
       'resolve',
       'revise_proposal',
       'search_components',
-      'translate_roles',
       'validate_library',
       'validate_specialization',
       'wait_for_comment',
@@ -1179,7 +1178,6 @@ describe('resources and instructions', () => {
         'get_design_guidance',
         'audit_container',
         'search_components',
-        'translate_roles',
         'render_catalog',
         'list_reference_libraries',
         'get_reference_file',
@@ -1204,12 +1202,12 @@ describe('resources and instructions', () => {
     );
     // Stage #3591, SP3: the two pattern tools exist and say what they return.
     expect(mcp.client.getInstructions()).toContain(
-      "list_patterns lists the screen patterns of the libraries in scope and the screens the project already has, ranked by a question; get_pattern returns one pattern's tree and states in the form create_tree takes.",
+      "list_patterns lists the screen patterns of the libraries in scope and the screens the project already has; get_pattern returns one pattern's tree and states in the form create_tree takes.",
     );
-    // Stage #3591, SP5: translate_roles is one more resource, described with the other two.
-    expect(mcp.client.getInstructions()).toContain(
-      'translate_roles translates a tree of roles the caller wrote into the types of the libraries in scope, returns the tree in the form create_tree takes and lists the nodes it found no type for.',
-    );
+    // Stage #5409, C1 (decision 24): there is no translate_roles and list_patterns ranks nothing.
+    expect(mcp.client.getInstructions()).not.toContain('translate_roles');
+    expect(mcp.client.getInstructions()).not.toContain('ranked by a question');
+    expect(tools.map((t) => t.name)).not.toContain('translate_roles');
     // Stage #3584, SB4: building a screen points to its section of the guide.
     expect(mcp.client.getInstructions()).toContain(
       'To build a screen from a written request or a reference image, follow "Building a screen" in the guide.',
