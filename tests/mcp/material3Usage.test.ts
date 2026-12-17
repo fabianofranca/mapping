@@ -5,8 +5,8 @@ import { searchComponents, type SearchLibrary } from '../../src/model';
 import { loadScreenLibrary, type ScreenLibrary } from '../support/screenLibraries';
 
 // Phase C2 of the Material 3 delivery (#5319, decision 21): every type of `material3-compose` declares `usage`,
-// so `search_components` answers the purpose questions with the right type first. The ranking is the model's
-// (`searchComponents`, what the MCP tool runs); the library is the distributed one.
+// so the Catalog's search answers the purpose questions with the right type first. The ranking is the model's
+// (`searchComponents`, what the Catalog reads); the library is the distributed one.
 
 const LIBRARY: ScreenLibrary = {
   id: 'material3-compose',
@@ -63,10 +63,11 @@ const QUESTIONS: readonly (readonly [string, readonly string[]])[] = [
 
 describe('material3-compose usage', () => {
   it('declares usage on every type', () => {
-    const result = searchComponents([library], { query: 'button' });
-    const coverage = result.libraries[0]!;
-    expect(coverage.usage.missing).toEqual([]);
-    expect(coverage.usage.declared).toBe(coverage.usage.of);
+    const types = library.spec.layers
+      .flatMap((layer) => layer.annotationTypes)
+      .filter((type) => type.component !== undefined);
+    expect(types.length).toBeGreaterThan(0);
+    expect(types.filter((type) => type.usage === undefined).map((t) => t.id)).toEqual([]);
   });
 
   it('has at least 10 purpose questions', () => {

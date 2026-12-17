@@ -215,7 +215,8 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R79.'))).toHaveLength(9);
     expect(steps.filter((s) => s.startsWith('R80.'))).toHaveLength(15);
     expect(steps.filter((s) => s.startsWith('R84.'))).toHaveLength(22);
-    expect(steps.filter((s) => s.startsWith('R81.'))).toHaveLength(14);
+    // R81 and R127 lost the steps of `search_components` and R134 two of its purpose questions (#5409, C2).
+    expect(steps.filter((s) => s.startsWith('R81.'))).toHaveLength(8);
     // R83 went to block 7 with no raise of the block ceiling.
     expect(steps.filter((s) => s.startsWith('R83.'))).toHaveLength(10);
     expect(steps.filter((s) => s.startsWith('R85.'))).toHaveLength(6);
@@ -255,10 +256,10 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R126.'))).toHaveLength(35);
     expect(blockOf('R126.1')).toEqual([2]);
     expect(blockOf('R126.35')).toEqual([2]);
-    // R127 (library format requests, #5128): 36 steps, in block 5.
-    expect(steps.filter((s) => s.startsWith('R127.'))).toHaveLength(36);
+    // R127 (library format requests, #5128): 33 steps, in block 5.
+    expect(steps.filter((s) => s.startsWith('R127.'))).toHaveLength(33);
     expect(blockOf('R127.1')).toEqual([5]);
-    expect(blockOf('R127.36')).toEqual([5]);
+    expect(blockOf('R127.33')).toEqual([5]);
     // R132 (review by origin, #5229 RV10): 21 steps, in block 7.
     expect(steps.filter((s) => s.startsWith('R132.'))).toHaveLength(21);
     expect(blockOf('R132.1')).toEqual([7]);
@@ -267,10 +268,10 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R133.'))).toHaveLength(40);
     expect(blockOf('R133.1')).toEqual([3]);
     expect(blockOf('R133.40')).toEqual([3]);
-    // R134 (Material 3 v23, #5319 INT): 30 steps in four parts, in block 4 (SM1 of #4002: R133 from main took block 3 to 431,349, so R134 moved to block 4).
-    expect(steps.filter((s) => s.startsWith('R134.'))).toHaveLength(30);
+    // R134 (Material 3 v23, #5319 INT): 28 steps in four parts, in block 4 (SM1 of #4002: R133 from main took block 3 to 431,349, so R134 moved to block 4).
+    expect(steps.filter((s) => s.startsWith('R134.'))).toHaveLength(28);
     expect(blockOf('R134.1')).toEqual([4]);
-    expect(blockOf('R134.30')).toEqual([4]);
+    expect(blockOf('R134.28')).toEqual([4]);
   });
 
   it('every step from R0 to R134 is in exactly one block, and R0 in all of them', () => {

@@ -63,7 +63,6 @@ import { Proposals } from './proposals';
 import { loadProjectPeople } from './people';
 import { Threads, resolveExtended } from './threads';
 import { registerCatalogSheetTool } from './catalogSheet';
-import { registerComponentSearchTools } from './componentSearch';
 import { registerPatternTools } from './patternTools';
 import { registerDesignAuditTools } from './designAuditTools';
 import { registerFlowTools } from './flowTools';
@@ -1306,7 +1305,6 @@ export function registerTools(
     optionalProjectArg,
   });
   registerDesignTools(server, { roots, respond });
-  registerComponentSearchTools(server, { roots, respond });
   registerPatternTools(server, { roots, respond });
   registerCatalogSheetTool(server, { roots, respondWithImage, images });
 
@@ -1853,7 +1851,7 @@ export function registerTools(
     'list_components',
     {
       description:
-        'The components of a library (formatVersion 4): per annotation type with a component, `type`, `name`, `layer`, `size` and `minSize` (px), whether it has a document (`hasDoc`) and how many examples. With `fields: true` each component also carries its `fields` (key, label, type, required, `options` or `optionSet` + `optionCount`, default) and its `slots` (`accepts`, `max`), and the long shared option lists come once at the top in `optionSets` (key `<type>.<field>`): the field sheet of the whole library in one call, to write a tree without a `get_component` per type. To choose a type by its purpose, call search_components. Provide `project` + `specId` (the applied copy), the package `path` or a `reference` (a reference library, see list_reference_libraries); exactly one. Read-only.',
+        'The components of a library (formatVersion 4): per annotation type with a component, `type`, `name`, `layer`, `size` and `minSize` (px), whether it has a document (`hasDoc`) and how many examples. With `fields: true` each component also carries its `fields` (key, label, type, required, `options` or `optionSet` + `optionCount`, default) and its `slots` (`accepts`, `max`), and the long shared option lists come once at the top in `optionSets` (key `<type>.<field>`): the field sheet of the whole library in one call, to write a tree without a `get_component` per type. Provide `project` + `specId` (the applied copy), the package `path` or a `reference` (a reference library, see list_reference_libraries); exactly one. Read-only.',
       inputSchema: {
         ...packageArgs,
         fields: z

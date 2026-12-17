@@ -669,7 +669,6 @@
   "tests/mcp/scratchRoot.test.ts": 1.7,
   "tests/mcp/screenBenchReferences.test.ts": 2.2,
   "tests/mcp/screenLibraries.test.ts": 3.9,
-  "tests/mcp/searchComponents.test.ts": 4.4,
   "tests/mcp/server.test.ts": 0.2,
   "tests/mcp/settleOnRead.test.ts": 0,
   "tests/mcp/settleUnits.test.ts": 0.6,
