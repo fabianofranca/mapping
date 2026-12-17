@@ -295,6 +295,252 @@ A **library** is a v4 specialization and its **folder**: the specialization at t
 - **Applying and updating go through the proposal.** `apply_specialization` (first time) and `update_specialization` (a higher version of one already applied) accept in `file` the package's **folder**, or the specialization file inside it (v1 to v3 files still go only by the file). The server validates the package with the same levels as `validate_library` (with the applied copy as `previous` in the update): an **error** refuses the operation with `invalid-library` (the response brings the first errors, with `file` and `path`); a **warning** lets it proceed and comes back in `warnings` (`code: "library-warning"`). The package files, including the fonts, wait in `proposals/<id>/specs/<folder>/…`; when the person accepts and applies, the app copies the folder to `specs/<folder>/`. The server never writes `specs/` nor the `mapping.json`. After it is applied, `list_components` and `get_component` with `project` + `specId` read the copy (`specs/<id>/`), and `get_specialization` lists its files in `package`.
 - **Read before assembling:** to know how to use a component, `get_component` returns the document (and, for a type with `notes`, the free section: `notesPath` and `notes`), the fields (a long option list that several fields share comes once in `optionSets`, and each of those fields carries `optionSet` and `optionCount` in place of `options`), the examples, `slots` and the `sources` of the type at once. It is compact by default: the component JSON, the `code` and an external example's `json` come only with `include` (`["component"]`, `["code"]`, `["examples"]`, or several), and `omitted` lists what was left out with its `bytes`. Ask for `component` for the layout detail the fields do not give (`gap`, `padding`, the sizes of the parts), `code` before writing the instantiation. `slots` already says whether the type has a slot. An example's `values` bring, in a `table` field, the list of rows as it is in the file (column → value objects, no `_id`); an example that does not bring the field has no rows. A type whose component has named slots (a `slot` with `id`) also brings `slots`: `[{ id, name, description?, accepts, max, parameters? }]` in the template's order, with `accepts` resolved to a list of type ids (`null`: any type with a component), `max` (`null`: no limit) and `parameters` (the parameter of each platform whose `code` maps the type: the slot's `id`, or what `code.slots` renames); the same list is in the `type` of `get_annotation`. Without a slot with an `id`, there is no `slots` key. In `get_marking`, the marking that draws such a component carries `slots: [{ id, name, children, fallback }]` (`children` as references, in the order of the siblings; `fallback: true` while no child is in the slot and its default content shows) and each child carries `slot: { id, name }`, the slot its geometry puts it in (`null` when no slot receives it).
 
+**A worked example: a small library written when the person asks for a piece the libraries lack.** A banner with a trend line or a bar chart, say, can be a component of a small library of its own, written with the `spec-author` skill: one type and one component file per piece, in a folder inside the roots. Validate it with `validate_library` (level 3) and bring it **in the same batch** that uses it: `apply_specialization` with `file` = the folder first, then `create_tree` with the pieces next to the components of the library the project already applies; the proposal carries both. The trend line is a `polyline` over a `table` field and the bars are a `repeat` over a `table` field, so the numbers stay in the annotation and the drawing follows them. A piece follows the applied library's colors and drawing mode with `$tokenNamed` and a literal name (`{ "$tokenNamed": "primary", "default": "#1E88E5" }`): the name is read among the tokens of the piece's own library first, then the other applied libraries in `specializations[]` order, in the drawing mode of its container, so it draws the project's `primary` in light and in dark and falls back to `default` only where no library declares it. Its limits: it works only where a color or a font family is expected (a size, a radius or a gap cannot take a token from another library), it takes no `alpha` or `over`, and outside a project (the Catalog, the library preview, `validate_library`) the `default` is what draws. A library that re-themes another, a component shared by the whole project or a tree reused between screens are not possible yet; `docs/COMPONENT-FORMAT.md`, "A token named by a field value", has the rules. The example, two pieces (the files of the folder, by path):
+
+```json
+{
+  "mine.spec.json": {
+    "format": "mapping-spec",
+    "formatVersion": 15,
+    "id": "mine",
+    "name": "Mine",
+    "version": 1,
+    "layers": [
+      {
+        "id": "pieces",
+        "name": "Pieces",
+        "color": "#6750A4",
+        "annotationTypes": [
+          {
+            "id": "hero",
+            "name": "Hero",
+            "description": "A banner with a title and a trend line over a gradient.",
+            "component": "components/hero.json",
+            "fields": [
+              {
+                "key": "title",
+                "label": "Title",
+                "type": "string"
+              },
+              {
+                "key": "trend",
+                "label": "Trend",
+                "type": "table",
+                "columns": [
+                  {
+                    "key": "day",
+                    "label": "Day",
+                    "type": "number"
+                  },
+                  {
+                    "key": "value",
+                    "label": "Value",
+                    "type": "number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "bars",
+            "name": "Bars",
+            "description": "A bar chart: one bar per row, as tall as its value.",
+            "component": "components/bars.json",
+            "fields": [
+              {
+                "key": "bars",
+                "label": "Bars",
+                "type": "table",
+                "columns": [
+                  {
+                    "key": "label",
+                    "label": "Label",
+                    "type": "string"
+                  },
+                  {
+                    "key": "value",
+                    "label": "Value",
+                    "type": "number"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "components/hero.json": {
+    "format": "mapping-component",
+    "formatVersion": 4,
+    "id": "hero",
+    "name": "Hero",
+    "size": {
+      "width": 360,
+      "height": 160
+    },
+    "preview": {
+      "title": "Revenue",
+      "trend": [
+        {
+          "day": 0,
+          "value": 3
+        },
+        {
+          "day": 1,
+          "value": 5
+        },
+        {
+          "day": 2,
+          "value": 4
+        },
+        {
+          "day": 3,
+          "value": 8
+        }
+      ]
+    },
+    "template": {
+      "type": "frame",
+      "layout": {
+        "type": "none"
+      },
+      "cornerRadius": 16,
+      "fill": {
+        "type": "linear",
+        "angle": 90,
+        "stops": [
+          {
+            "offset": 0,
+            "color": {
+              "$tokenNamed": "primary",
+              "default": "#1E88E5"
+            }
+          },
+          {
+            "offset": 1,
+            "color": {
+              "$tokenNamed": "tertiary",
+              "default": "#0D47A1"
+            }
+          }
+        ]
+      },
+      "children": [
+        {
+          "type": "text",
+          "text": {
+            "$field": "title"
+          },
+          "anchors": {
+            "left": 16,
+            "top": 16
+          },
+          "width": "hug",
+          "color": {
+            "$tokenNamed": "on-primary",
+            "default": "#FFFFFF"
+          },
+          "font": {
+            "size": 20,
+            "weight": 600
+          }
+        },
+        {
+          "type": "polyline",
+          "field": "trend",
+          "x": {
+            "$field": "day"
+          },
+          "y": {
+            "$field": "value"
+          },
+          "yMin": 0,
+          "curve": "smooth",
+          "anchors": {
+            "left": 16,
+            "right": 16,
+            "bottom": 16
+          },
+          "height": 72,
+          "stroke": {
+            "color": {
+              "$tokenNamed": "on-primary",
+              "default": "#FFFFFF"
+            },
+            "width": 2,
+            "join": "round"
+          }
+        }
+      ]
+    }
+  },
+  "components/bars.json": {
+    "format": "mapping-component",
+    "formatVersion": 4,
+    "id": "bars",
+    "name": "Bars",
+    "size": {
+      "width": 360,
+      "height": 140
+    },
+    "preview": {
+      "bars": [
+        {
+          "label": "Mon",
+          "value": 40
+        },
+        {
+          "label": "Tue",
+          "value": 70
+        },
+        {
+          "label": "Wed",
+          "value": 55
+        },
+        {
+          "label": "Thu",
+          "value": 90
+        }
+      ]
+    },
+    "template": {
+      "type": "frame",
+      "layout": {
+        "type": "none"
+      },
+      "children": [
+        {
+          "type": "repeat",
+          "field": "bars",
+          "layout": {
+            "type": "row",
+            "gap": 12,
+            "align": "end"
+          },
+          "anchors": {
+            "left": 16,
+            "bottom": 16
+          },
+          "template": {
+            "type": "frame",
+            "width": 32,
+            "height": {
+              "$field": "value"
+            },
+            "cornerRadius": 4,
+            "fill": {
+              "$tokenNamed": "primary",
+              "default": "#1E88E5"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
+```
+
 ### Reference libraries
 
 The server carries the official libraries and a set of examples inside its own file, so an agent in a workspace with no Mapping repository can still read how a good library is written. `list_reference_libraries()` lists them (`id`, `kind`, `name`, `version`, `formatVersion`, `shows`, `installable`, `fileCount`, `bytes`); with `id`, it adds the library's `files` (`path`, `bytes`, `binary`). `get_reference_file({ id, path, offset?, limit? })` reads one text file in pages of lines (`limit` 400 by default, 2000 at most; follow `nextOffset` until it is `null`, and the pages put back together are the file byte for byte). A font or an image is not served: it answers `binary: true` with its `mediaType`. The versions are the release's, never renumbered.
@@ -731,6 +977,7 @@ The file of a created pack is written at `proposals/<id>/icons/<pack>.json` (the
 - **How.** `variantOf` in `add_container` (the new container joins the one it names) or in `update_container` (a container reference, or `$name` of the batch; never the raw id). The link is symmetric, with no main container: linking two containers that already have groups merges the groups. `variantOf: null` in `update_container` leaves the group. The same container, or one already in the group, is `invalid-arguments` with `variantError` (`variant-self` or `variant-already-linked`); an unknown reference is `not-found`.
 - **What you read.** `get_container` returns `variants` (`ref`, `name`, `page`, `effectiveClasses`) and `missingTypes` (`type`, `name`, `variants`: the annotation types that other variants map and this container does not). `get_project` lists `variants` only on the containers that have them.
 - **`missingTypes` is a hint, not a pending item.** A variant can lack a type on purpose (a compact layout without the side panel; the empty state of a screen has no list); it never counts as incomplete. Look at it, and map the type only when the screen really has the element.
+- **When the person asks for the states of a screen** (empty, loading, error), build each as a container named `<Screen> — <state>`, created with `variantOf` set to the main one and filled with its own `create_tree`. To start from the main screen, `get_tree` with its container (or the batch's `operations` and `ref` = its `$alias`) returns the tree as the `create_tree` entry that creates it again: copy it, change the nodes that differ and create it in the new state's container; read `omitted` first, because what it lists is not in the copy. Without the request, build the screen asked for and no more.
 - **Proposals.** A proposal that links or unlinks containers is written in `formatVersion` 14, and one that stores the structure of a materialized marking (a `parent` change, or a created child with a stored parent or slot) in `formatVersion` 15; update the MCP and the app first.
 
 ### Assembling a container with components
@@ -796,12 +1043,11 @@ To build a screen from a written request or a reference image, use the library t
 
 1. **Understand the input.** Classify it: a written request, a reference in the same library, a reference in another design system, or a change to an existing screen (`get_container`, `get_marking`, and `get_tree` to read it as the tree that creates it again). Ask at most three questions, only for what is missing and changes the screen (the container class or size, the main task, the real content); with nobody to answer, assume and state the assumptions in the rationale.
 2. **Read the library.** `get_specialization` (tokens, ready-made `containers`, `containerClasses`), `list_components` and `get_library_document`. A library that is not applied yet is read by `path` (absolute, or relative to a root of the server: `list_projects` lists the roots) with `list_components`, `get_component` and `get_library_document`, and `apply_specialization` goes first in the batch. With several libraries, pick the one meant for screens and ask only when two fit. Then read the design guidance: `get_design_guidance({ project })` gives the spacing scale, the screen margin, the type roles and the primary action of each library, each with its `source` (`declared`, `tokens`, `components`, `types`, `default` or `unknown`), and the rules the library added or changed. A value that is not `declared` was inferred by the server: use it and say so in the rationale.
-3. **Plan in words before building.** The sections in reading order, the one primary action, the text hierarchy (at most three levels) and the states the screen needs; check the plan against the rules you read in `get_design_guidance` (and the checklist below). The library and the project may already hold a structure the plan can start from: `list_patterns` lists the library's screen patterns and the project's screens, `get_pattern` reads a pattern's tree and `get_tree` reads a project screen's; "Sources of structure for a screen" below says what each reads.
+3. **Plan in words before building.** The sections in reading order, the one primary action and the text hierarchy (at most three levels); check the plan against the rules you read in `get_design_guidance` (and the checklist below). The library and the project may already hold a structure the plan can start from: `list_patterns` lists the library's screen patterns and the project's screens, `get_pattern` reads a pattern's tree and `get_tree` reads a project screen's; "Sources of structure for a screen" below says what each reads.
 4. **Choose the components.** For each part of the plan, `search_components({ project, query })` with the purpose in words ("a field to type an email"): take the first candidate whose `when` fits and whose `whenNot` does not apply, and use its `values` as a starting point. Then `get_component` on the ones you picked (the description, the document, the fields, the `values` examples, `appliesIn`; the compact answer leaves out the component JSON and the `code`: ask for them with `include` only when you need them). When two or three candidates fit, draw them with the search's `sheet` arguments (`render_catalog`) and choose by looking. Prefer the type whose document says it is meant for the job, and never style a generic type to look like another; `measure_component` only to choose between two.
 5. **Build without geometry.** `add_container` with a ready-made size and a token background, then one `create_tree` with `container` = its alias and `tree` = the screen: the root component that covers the container, and each part as a node under the part that holds it (`children`, and `slot` when the first slot that takes the child is not the one you want), in reading order, with no `rect`. `file` takes a large tree from a `.json` in the scratch folder. `get_operations` gives the shape of the operations you use (`get_operations({ ops: ["create_tree"] })`), and the `unknown-field` error lists the `fields` the type accepts. A tree with a problem creates nothing and reports every problem at once, each with its `node`. Real content, never placeholder text. A part that is not a component goes with `create_marking` and a `rect`, after the tree.
 6. **Check and fix, at most three rounds.** `plan_changes` until there is no error and `issues.new` is empty (`component-overflow`, `slot-not-accepted`, `slot-full`, `accessible-label-missing`); each error and each issue of the tree has the `node` that has it (`tree.children[1]`): read `errors[].node` and `issues.new[].node` and fix those nodes; read the `warnings` (`touch-target-small`, `touch-target-overlap`, each with its `rule` and `severity`) and the `design` key, which already shows the new design findings of the containers the batch changed (the first 5, `must` first); `render_container` with the same batch, in each drawing mode the library declares (the axes of its `tokens`), and look at the image; then `audit_container` on the same batch (`ref` = the container's `$alias`, `operationsFile` = the batch) for the full list and what was skipped: it measures the screen against the rules, the contrast in each drawing mode of the library with one call, where the plan reads only the effective mode. Fix every `must` finding, or keep it and explain why in the rationale, and fix every `should` finding or explain it when it matters; read the `skipped` list too. Then go through the checklist for what the server does not check. After the third round, propose with what is still open, listed in the rationale and in the proposal's `description`, one per line with the rule id and the reason.
-7. **States.** When the screen shows data, build its empty, loading and error states, each a container named `<Screen> — <state>` created with `variantOf` (see "Linking variants") and filled with its own `create_tree`, or say in the rationale why the screen needs none. To start from the main screen, `get_tree` with its container (or the batch's `operations` and `ref` = its `$alias`) returns the tree as the `create_tree` entry that creates it again: copy it, change the nodes that differ and create it in the new state's container; read `omitted` first, because what it lists is not in the copy.
-8. **Propose with a rationale.** `propose_changes` with a `title` and, in `description`, the structure chosen and why, the assumptions, the choices that were not obvious, what the checks found and what was kept and why, what was not converted from the reference and what the library lacked, which values were inferred and from where (their `source`), the ids of the design rules that shaped the screen (`spacing.proximity`, `lib.list-gap`) and every `audit_container` finding you kept, each with its rule id and the reason; `thread` when the request came from a conversation. Then wait for the review (`get_proposal`, `get_proposal_review`) and fix the same proposal with `revise_proposal`.
+7. **Propose with a rationale.** `propose_changes` with a `title` and, in `description`, the structure chosen and why, the assumptions, the choices that were not obvious, what the checks found and what was kept and why, what was not converted from the reference and what the library lacked, which values were inferred and from where (their `source`), the ids of the design rules that shaped the screen (`spacing.proximity`, `lib.list-gap`) and every `audit_container` finding you kept, each with its rule id and the reason; `thread` when the request came from a conversation. Then wait for the review (`get_proposal`, `get_proposal_review`) and fix the same proposal with `revise_proposal`.
 
 **Design checklist (version 1).** The rules come from `get_design_guidance`, each with an id you can cite in the rationale; this list stays as the short form for a server that lacks the tool.
 
@@ -809,7 +1055,7 @@ To build a screen from a written request or a reference image, use the library t
 - Siblings do not overlap, unless one floats over the others on purpose. `overlap` checks that: it lists each pair of siblings whose rectangles intersect by more than 1 unit, with the size of the intersection.
 - One primary action per view (`primary-action-count`); at most three text levels, and only the library's type roles (`type-scale` counts the sizes against its `max` and, when the library declares its roles, checks them).
 - Text contrast of at least 4.5:1 (3:1 for large text) in each mode of the library (`contrast-low`); the border, fill or icon of an interactive control at least 3:1 against what is around it (`contrast-parts-low`); text of at least 12 units (`text-too-small`); touch targets and a label on every field and on every icon-only button (`touch-target-small`, `touch-target-overlap`, `accessible-label-missing`).
-- Every state of the data covered; verbs on buttons and sentence case. The server does not check these two.
+- Verbs on buttons and sentence case. The server does not check these two.
 
 **From a reference image.** This is a list of resources, not a method: it prescribes no step, no order and no default strategy, and the agent decides the strategy with the user (a faithful copy, a conversion to the project's library or only an inspiration each ask for another path).
 
@@ -822,10 +1068,10 @@ To build a screen from a written request or a reference image, use the library t
 - **Seeing where two drawings differ:** `render_container` with `compare` draws two sides and returns the regions whose pixels differ (`compare.ref` takes another container of the same project); it is an exact pixel difference at the call's `zoom`, not a verdict on the structure.
 - **Tips:** build a component screen with `inside`, not with rectangles traced over the pixels; when the reference comes from another design system, the role and the structure of each part usually say more than the color or the exact look; the rationale is a good place to say what had no equivalent and what was left out.
 
-**When the library lacks something**, the server infers the value and `get_design_guidance` tells you its `source`; say what was assumed, from where, and what the library could declare (`get_design_guidance({ path, draft: true })` drafts that `design` section for the library's author). The order is: what the library declares, its tokens, the components themselves (their `gap`, `padding` and sizes, read in `get_component` with `include: ["component"]`), then the neutral default: spacing in multiples of 4 (8 between related items, 16 as the screen margin, 24 between sections), a 360 × 800 container for a phone request and 1280 × 800 otherwise with a `#FFFFFF` background, and the three text levels by the sizes the library's text type offers. For a job with no component, assemble it from what the library has; when that is not possible, write a small library of the project's own pieces ("The project's own pieces", below); and when that is not worth it, use a plain marking with a free annotation that says what it stands for, and a conversation (`open_thread`) on it.
+**When the library lacks something**, the server infers the value and `get_design_guidance` tells you its `source`; say what was assumed, from where, and what the library could declare (`get_design_guidance({ path, draft: true })` drafts that `design` section for the library's author). The order is: what the library declares, its tokens, the components themselves (their `gap`, `padding` and sizes, read in `get_component` with `include: ["component"]`), then the neutral default: spacing in multiples of 4 (8 between related items, 16 as the screen margin, 24 between sections), a 360 × 800 container for a phone request and 1280 × 800 otherwise with a `#FFFFFF` background, and the three text levels by the sizes the library's text type offers. For a job with no component, build the screen with what the applied libraries offer, what their components accept included (a free color, an image, an icon). When the job still has no answer, tell the person the screen is limited to what the libraries offer (in the rationale and in the proposal's `description`) and mark the gap with a plain marking with a free annotation that says what it stands for, and a conversation (`open_thread`) on it. Creating the missing piece is library work (the `spec-author` skill, "Writing a library" below has an example), done when the person asks.
 **Findings inform, they never block.** A finding (a design rule, an `audit_container` finding, an audit warning) never stops a proposal: fix what can be fixed, put what is kept in the rationale with the reason, and `open_thread` on the item when the request conflicts with a rule and the developer must decide (two primary actions, for example). A `must` rule you go against asks for the same: a reason in the rationale, or a conversation, and then you carry on. For a design question that comes up while building (how much space between cards, which text size for a caption), call `get_design_guidance` with a `query` or a `topic` instead of guessing. Never refuse to build, and never drop a finding in silence.
 
-**Example: the Team screen in `ui/…`**, its main state and its empty state (an excerpt of a batch that also builds the loading and error states, each linked with `variantOf`):
+**Example: the Team screen in `ui/…`**, its main state and, because the person asked for it, its empty state (linked with `variantOf`):
 
 ```json
 [
@@ -905,254 +1151,6 @@ To build a screen from a written request or a reference image, use the library t
     }
   }
 ]
-```
-
-### The project's own pieces
-
-**A small library for the project's own pieces.** A piece the applied library lacks (a banner with a trend line, a bar chart) can be a component of a small library of its own, written with the `spec-author` skill: one type and one component file per piece, in a folder inside the roots. Validate it with `validate_library` (level 3) and bring it **in the same batch** that uses it: `apply_specialization` with `file` = the folder first, then `create_tree` with the pieces next to the components of the library the project already applies; the proposal carries both. The trend line is a `polyline` over a `table` field and the bars are a `repeat` over a `table` field, so the numbers stay in the annotation and the drawing follows them. A piece follows the applied library's colors and drawing mode with `$tokenNamed` and a literal name (`{ "$tokenNamed": "primary", "default": "#1E88E5" }`): the name is read among the tokens of the piece's own library first, then the other applied libraries in `specializations[]` order, in the drawing mode of its container, so it draws the project's `primary` in light and in dark and falls back to `default` only where no library declares it. Its limits: it works only where a color or a font family is expected (a size, a radius or a gap cannot take a token from another library), it takes no `alpha` or `over`, and outside a project (the Catalog, the library preview, `validate_library`) the `default` is what draws. A library that re-themes another, a component shared by the whole project or a tree reused between screens are not possible yet (#5322); `docs/COMPONENT-FORMAT.md`, "A token named by a field value", has the rules. The example, two pieces (the files of the folder, by path):
-
-```json
-{
-  "mine.spec.json": {
-    "format": "mapping-spec",
-    "formatVersion": 15,
-    "id": "mine",
-    "name": "Mine",
-    "version": 1,
-    "layers": [
-      {
-        "id": "pieces",
-        "name": "Pieces",
-        "color": "#6750A4",
-        "annotationTypes": [
-          {
-            "id": "hero",
-            "name": "Hero",
-            "description": "A banner with a title and a trend line over a gradient.",
-            "component": "components/hero.json",
-            "fields": [
-              {
-                "key": "title",
-                "label": "Title",
-                "type": "string"
-              },
-              {
-                "key": "trend",
-                "label": "Trend",
-                "type": "table",
-                "columns": [
-                  {
-                    "key": "day",
-                    "label": "Day",
-                    "type": "number"
-                  },
-                  {
-                    "key": "value",
-                    "label": "Value",
-                    "type": "number"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "bars",
-            "name": "Bars",
-            "description": "A bar chart: one bar per row, as tall as its value.",
-            "component": "components/bars.json",
-            "fields": [
-              {
-                "key": "bars",
-                "label": "Bars",
-                "type": "table",
-                "columns": [
-                  {
-                    "key": "label",
-                    "label": "Label",
-                    "type": "string"
-                  },
-                  {
-                    "key": "value",
-                    "label": "Value",
-                    "type": "number"
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      }
-    ]
-  },
-  "components/hero.json": {
-    "format": "mapping-component",
-    "formatVersion": 4,
-    "id": "hero",
-    "name": "Hero",
-    "size": {
-      "width": 360,
-      "height": 160
-    },
-    "preview": {
-      "title": "Revenue",
-      "trend": [
-        {
-          "day": 0,
-          "value": 3
-        },
-        {
-          "day": 1,
-          "value": 5
-        },
-        {
-          "day": 2,
-          "value": 4
-        },
-        {
-          "day": 3,
-          "value": 8
-        }
-      ]
-    },
-    "template": {
-      "type": "frame",
-      "layout": {
-        "type": "none"
-      },
-      "cornerRadius": 16,
-      "fill": {
-        "type": "linear",
-        "angle": 90,
-        "stops": [
-          {
-            "offset": 0,
-            "color": {
-              "$tokenNamed": "primary",
-              "default": "#1E88E5"
-            }
-          },
-          {
-            "offset": 1,
-            "color": {
-              "$tokenNamed": "tertiary",
-              "default": "#0D47A1"
-            }
-          }
-        ]
-      },
-      "children": [
-        {
-          "type": "text",
-          "text": {
-            "$field": "title"
-          },
-          "anchors": {
-            "left": 16,
-            "top": 16
-          },
-          "width": "hug",
-          "color": {
-            "$tokenNamed": "on-primary",
-            "default": "#FFFFFF"
-          },
-          "font": {
-            "size": 20,
-            "weight": 600
-          }
-        },
-        {
-          "type": "polyline",
-          "field": "trend",
-          "x": {
-            "$field": "day"
-          },
-          "y": {
-            "$field": "value"
-          },
-          "yMin": 0,
-          "curve": "smooth",
-          "anchors": {
-            "left": 16,
-            "right": 16,
-            "bottom": 16
-          },
-          "height": 72,
-          "stroke": {
-            "color": {
-              "$tokenNamed": "on-primary",
-              "default": "#FFFFFF"
-            },
-            "width": 2,
-            "join": "round"
-          }
-        }
-      ]
-    }
-  },
-  "components/bars.json": {
-    "format": "mapping-component",
-    "formatVersion": 4,
-    "id": "bars",
-    "name": "Bars",
-    "size": {
-      "width": 360,
-      "height": 140
-    },
-    "preview": {
-      "bars": [
-        {
-          "label": "Mon",
-          "value": 40
-        },
-        {
-          "label": "Tue",
-          "value": 70
-        },
-        {
-          "label": "Wed",
-          "value": 55
-        },
-        {
-          "label": "Thu",
-          "value": 90
-        }
-      ]
-    },
-    "template": {
-      "type": "frame",
-      "layout": {
-        "type": "none"
-      },
-      "children": [
-        {
-          "type": "repeat",
-          "field": "bars",
-          "layout": {
-            "type": "row",
-            "gap": 12,
-            "align": "end"
-          },
-          "anchors": {
-            "left": 16,
-            "bottom": 16
-          },
-          "template": {
-            "type": "frame",
-            "width": 32,
-            "height": {
-              "$field": "value"
-            },
-            "cornerRadius": 4,
-            "fill": {
-              "$tokenNamed": "primary",
-              "default": "#1E88E5"
-            }
-          }
-        }
-      ]
-    }
-  }
-}
 ```
 
 ### Sources of structure for a screen
@@ -2108,7 +2106,7 @@ Concurrent writing of a conversation uses the usual `revision-conflict` (call ag
 
 ## Best practices
 
-- When the library lacks a piece (a chart, a banner), prefer a small library of the project's own pieces, applied in the same batch, to a plain marking with a free annotation: its data stays in the annotation and the drawing follows the applied library's colors with `$tokenNamed` (see "Changing a project: proposals for review"). The design guide's last chapter, "Beyond correctness", is reading on identity, emphasis, data visualization and journeys: read it before you plan a screen, and never take it for a rule.
+- Build a screen with what the applied libraries offer, and say so when it is limited by them (see "Building a screen"). The design guide's last chapter, "Beyond correctness", is reading on identity, emphasis, data visualization and journeys: read it before you plan a screen, and never take it for a rule.
 - Prefer `list_markings` with filters over opening marking by marking; use `incomplete: true` to find what is left to fill in.
 - Build a screen with one `create_tree`, not a list of `create_marking`: it is checked as a whole, reports every problem with its `node`, and needs no rectangle. Read a screen back with `get_tree` to change it or to make a state of it.
 - Change a screen that exists with `get_tree` (`nodeRefs: true`) and one `update_tree` per root, not one operation per difference: edit the tree you read and send it back, and the instances that stay keep their ids.
