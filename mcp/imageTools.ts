@@ -58,6 +58,12 @@ export interface ImageResult {
   readonly image: { readonly bytes: Uint8Array; readonly mimeType: string };
 }
 
+/** Text (JSON) and several images, in order (`render_container` with `refs`). */
+export interface ImagesResult {
+  readonly json: Record<string, unknown>;
+  readonly images: readonly { readonly bytes: Uint8Array; readonly mimeType: string }[];
+}
+
 export interface LoadedImage {
   readonly raster: Raster;
   readonly bytes: Uint8Array;

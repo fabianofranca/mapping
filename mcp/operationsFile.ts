@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { ToolError } from './errors';
 import { operationSchema, type Operation } from './operations';
 import type { Roots } from './paths';
+import { issueTexts } from './schemaHints';
 
 // `operationsFile` (Faithful components stage, CF10, decision 28): the batch of `plan_changes`,
 // `propose_changes` and `revise_proposal` can come from a `.json` inside the roots or the scratch
@@ -28,7 +29,8 @@ export const operationsListSchema = z
   .max(MAX_FILE_OPERATIONS);
 
 export interface OperationsArgs {
-  readonly operations?: readonly Operation[];
+  /** The inline batch as the tool schema lets it through (the op name and loose keys): `resolveOperations` validates it. */
+  readonly operations?: readonly unknown[];
   readonly operationsFile?: string;
 }
 
@@ -61,15 +63,22 @@ function parseOperations(text: string, file: string, maxOperations: number): Ope
       path: file,
     });
   }
+  return validateOperations(data, `operationsFile ${basename(file)}`, { path: file });
+}
+
+/** The batch checked by `operationSchema`: the same function, and the same message, for an inline batch and a file. */
+function validateOperations(
+  data: unknown,
+  label: string,
+  details?: Record<string, unknown>,
+): Operation[] {
   const parsed = operationsListSchema.safeParse(data);
   if (parsed.success) return parsed.data;
-  const issues = parsed.error.issues
-    .slice(0, 5)
-    .map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`);
+  const issues = issueTexts(parsed.error.issues, data);
   throw new ToolError(
     'invalid-arguments',
-    `operationsFile ${basename(file)}: invalid batch; ${issues.join('; ')}`,
-    { path: file },
+    `${label}: invalid batch; ${issues.join('; ')}`,
+    details,
   );
 }
 
@@ -93,7 +102,7 @@ export async function resolveOperations(
         'provide `operations` (the inline batch) or `operationsFile` (a .json inside the roots or the scratch folder)',
       );
     }
-    return operations;
+    return validateOperations(operations, 'operations');
   }
   const { real } = await roots.resolveInputFile(operationsFile);
   const info = await stat(real);

@@ -259,7 +259,7 @@ export class Proposals {
             warnings: [...(Array.isArray(repoWarnings) ? repoWarnings : []), ...warnings],
           }
         : {}),
-      hint: 'the proposal awaits review by the user in the app (Proposals window); tell them and write nothing more. The `created` references only start to exist after the user accepts and applies. When the review ends (get_proposal: nothing pending or accepted without being applied), read get_proposal_review.',
+      hint: 'the proposal awaits review by the user in the app (Proposals window); tell them and write nothing more. The final references of the created items (`aliases`, or `created` with `detail: "full"`) only start to exist after the user accepts and applies. When the review ends (get_proposal: nothing pending or accepted without being applied), read get_proposal_review.',
     };
   }
 

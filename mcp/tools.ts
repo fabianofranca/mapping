@@ -1,3 +1,5 @@
+import { DOC_RESOURCES } from './docs';
+import { readDoc } from './docSections';
 import { isCancelled } from './cancel';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
@@ -7,6 +9,7 @@ import {
   projectIndex,
   READING_DIRECTIONS,
 } from '../src/model';
+import { batchAnswer, detailArg } from './batchAnswer';
 import { planChanges } from './changes';
 import { LocalFileChecker } from './codeFiles';
 import { codeHintsView, type CodeContext } from './codeViews';
@@ -16,26 +19,43 @@ import { ToolError } from './errors';
 import { DEFAULT_MAX_SIZE, MAX_MAX_SIZE, MIN_MAX_SIZE } from './image/compose';
 import type { ImageServer } from './imageServer';
 import { arrowImage } from './arrowImage';
-import { imageFile, markingImage, type ImageResult } from './imageTools';
+import {
+  imageFile,
+  markingImage,
+  type ImageResult,
+  type ImagesResult,
+} from './imageTools';
 import { renderCompare } from './renderCompare';
-import { MAX_ZOOM, MIN_ZOOM, renderContainer, renderMarking } from './renderImage';
+import {
+  MAX_RENDER_REFS,
+  MAX_ZOOM,
+  MIN_RENDER_REFS,
+  MIN_ZOOM,
+  renderContainer,
+  renderContainers,
+  renderMarking,
+} from './renderImage';
 import { findByCodeResult } from './findByCode';
 import { Refs, resolveItem } from './items';
 import { listMarkings } from './markingList';
 import { modelToolError } from './modelErrors';
 import { previewedPerspective } from './perspectivePreview';
 import { findPerspective, perspectiveDetail } from './perspectives';
-import { operationSchema } from './operations';
+import { MAX_REFERENCE_OPS, operationReference } from './operationReference';
+import { leanOperationSchema } from './operations';
 import {
   MAX_WRITE_OPERATIONS,
   resolveOperations,
   resolveOptionalOperations,
 } from './operationsFile';
+import { resolveProposal } from './proposalRefs';
 import {
+  batchOptions,
   drawableMarking,
   hasPreview,
   openPreview,
   previewContainer,
+  previewContainers,
   previewMarking,
 } from './renderPreview';
 import { treeResponse } from './treeViews';
@@ -47,6 +67,7 @@ import { registerComponentSearchTools } from './componentSearch';
 import { registerPatternTools } from './patternTools';
 import { registerRoleTranslateTools } from './roleTranslate';
 import { registerDesignAuditTools } from './designAuditTools';
+import { registerFlowTools } from './flowTools';
 import { DESIGN_KEY_TEXT } from './designAuditViews';
 import { registerDesignTools } from './designTools';
 import { registerThreadTools } from './threadTools';
@@ -105,17 +126,20 @@ async function respondTo(produce: () => Promise<Json>): Promise<ToolResult> {
 }
 
 /** Like `respondTo`, but the tool also returns an image (the text comes first: it describes the image). */
-async function respondImageTo(produce: () => Promise<ImageResult>): Promise<ToolResult> {
+async function respondImageTo(
+  produce: () => Promise<ImageResult | ImagesResult>,
+): Promise<ToolResult> {
   try {
-    const { json, image } = await produce();
+    const result = await produce();
+    const pictures = 'images' in result ? result.images : [result.image];
     return {
       content: [
-        { type: 'text', text: JSON.stringify(json) },
-        {
-          type: 'image',
+        { type: 'text', text: JSON.stringify(result.json) },
+        ...pictures.map((image) => ({
+          type: 'image' as const,
           data: Buffer.from(image.bytes).toString('base64'),
           mimeType: image.mimeType,
-        },
+        })),
       ],
     };
   } catch (error) {
@@ -187,10 +211,12 @@ const proposalRefArg = z
   );
 
 const operationsArg = z
-  .array(operationSchema)
+  .array(leanOperationSchema)
   .min(1)
   .max(1000)
-  .describe('Operations, applied in order. See the AGENT-GUIDE.md resource.');
+  .describe(
+    'Operations, applied in order. Read the shape of the ones you use with `get_operations`; see the AGENT-GUIDE.md resource.',
+  );
 
 /**
  * Inline `operations` or `operationsFile` (decision 28): `plan_changes` and `propose_changes` accept
@@ -200,7 +226,7 @@ const batchOperationsArgs = {
   operations: operationsArg
     .optional()
     .describe(
-      'Operations, applied in order (inline). See the AGENT-GUIDE.md resource. Use `operations` OR `operationsFile`, never both.',
+      'Operations, applied in order (inline). Read the shape of the ones you use with `get_operations`; see the AGENT-GUIDE.md resource. Use `operations` OR `operationsFile`, never both.',
     ),
   operationsFile: z
     .string()
@@ -243,6 +269,25 @@ function codeContext(roots: Roots, refs: Refs): CodeContext {
   };
 }
 
+/** The checks of `render_container` with `refs`: the count, and nothing that works on a single `ref`. */
+function checkManyRefs(
+  ref: string | undefined,
+  refs: readonly string[],
+  compare: unknown,
+  region: unknown,
+): void {
+  const refuse = (message: string) => new ToolError('invalid-arguments', message);
+  if (ref !== undefined) throw refuse('give `ref` or `refs`, not both');
+  if (refs.length < MIN_RENDER_REFS || refs.length > MAX_RENDER_REFS) {
+    throw refuse(
+      `\`refs\` takes ${MIN_RENDER_REFS} to ${MAX_RENDER_REFS} containers (got ${refs.length}); a single container goes in \`ref\``,
+    );
+  }
+  if (compare !== undefined || region !== undefined) {
+    throw refuse('`compare` and `region` work with a single `ref` only');
+  }
+}
+
 export function registerTools(
   server: McpServer,
   roots: Roots,
@@ -255,11 +300,31 @@ export function registerTools(
       roots.beginCall();
       return produce();
     });
-  const respondWithImage = (produce: () => Promise<ImageResult>) =>
+  const respondWithImage = (produce: () => Promise<ImageResult | ImagesResult>) =>
     respondImageTo(() => {
       roots.beginCall();
       return produce();
     });
+
+  server.registerTool(
+    'get_operations',
+    {
+      description:
+        'The reference of the batch operations (`operations` of plan_changes, propose_changes, revise_proposal, render_container and the other tools that take a batch), read on demand: the tools list only the op names. With no `ops` it lists every operation with one line; with `ops` (up to ' +
+        `${MAX_REFERENCE_OPS} names) it returns the JSON Schema of each one: the keys, their types and what each does. An unknown name is \`invalid-arguments\` with the known ones. Read the schemas of the operations you are about to use before writing the batch. It writes nothing.`,
+      inputSchema: {
+        ops: z
+          .array(z.string())
+          .max(MAX_REFERENCE_OPS)
+          .optional()
+          .describe(
+            `Operation names (\`create_marking\`, \`update_tree\`, ...), at most ${MAX_REFERENCE_OPS}. Omit to list every operation with its one-line description.`,
+          ),
+      },
+      annotations: READ_ONLY,
+    },
+    ({ ops }) => respond(async () => operationReference(ops)),
+  );
 
   server.registerTool(
     'list_projects',
@@ -1031,7 +1096,13 @@ export function registerTools(
         PREVIEW_NOTE +
         RENDER_NOTE,
       inputSchema: {
-        ref: refArg,
+        ref: refArg.optional(),
+        refs: z
+          .array(z.string())
+          .optional()
+          .describe(
+            `${MIN_RENDER_REFS} to ${MAX_RENDER_REFS} containers instead of \`ref\`: one image each, the batch prepared once (no \`compare\`/\`region\`).`,
+          ),
         project: optionalProjectArg,
         ...previewArgs,
         zoom: zoomArg,
@@ -1069,10 +1140,46 @@ export function registerTools(
       },
       annotations: READ_ONLY,
     },
-    ({ ref, project, proposal, operations, operationsFile, compare, ...rest }, extra) =>
+    (
+      { ref, refs, project, proposal, operations, operationsFile, compare, ...rest },
+      extra,
+    ) =>
       respondWithImage(async () => {
-        const preview = { ref, project, proposal, operations, operationsFile };
         const options = { ...rest, signal: extra.signal };
+        if (refs !== undefined) {
+          checkManyRefs(ref, refs, compare, rest.region);
+          const many = { refs, project, proposal, operations, operationsFile };
+          if (hasPreview(many)) {
+            return previewContainers(roots, Date.now, many, options, images);
+          }
+          const found = [];
+          for (const one of refs) found.push(await containerOf(one, project));
+          const [first] = found;
+          if (
+            found.some(
+              ({ item }) => item.loaded.location.dir !== first!.item.loaded.location.dir,
+            )
+          ) {
+            throw new ToolError(
+              'project-mismatch',
+              '`refs` must all be containers of the same project',
+            );
+          }
+          return renderContainers(
+            roots,
+            first!.item.refs,
+            found.map(({ container }) => ({ container })),
+            options,
+            images,
+          );
+        }
+        if (ref === undefined) {
+          throw new ToolError(
+            'invalid-arguments',
+            'give `ref` (one container) or `refs` (2 to 12)',
+          );
+        }
+        const preview = { ref, project, proposal, operations, operationsFile };
         if (compare !== undefined) {
           const today = async (itemRef: string, name: string | undefined) => {
             const { item, container } = await containerOf(itemRef, name);
@@ -1087,6 +1194,18 @@ export function registerTools(
         return renderContainer(roots, item.refs, container, options, images);
       }),
   );
+
+  registerFlowTools(server, {
+    roots,
+    images,
+    respond,
+    respondWithImage,
+    projectArg,
+    previewArgs,
+    drawingModeArg,
+    zoomArg,
+    previewNote: PREVIEW_NOTE,
+  });
 
   registerDesignAuditTools(server, {
     roots,
@@ -1129,25 +1248,53 @@ export function registerTools(
     'plan_changes',
     {
       description:
-        'Preview of a batch of changes: validates against the Mapping rules and returns whether it is valid, the errors per operation, a readable summary, the counts, the new pending items (`issues`), the new specialization notices (`notices.new`: one entry per notice that the created or changed annotations come to have, `{ type, kind, message, key?, column?, annotations }`, with `annotations` the number of annotations of the batch it affects; a notice blocks nothing), the references of the items that will be created and how many changes the user would have to review. It does NOT write anything (not even a proposal). ' +
+        'Preview of a batch of changes: validates against the Mapping rules and returns whether it is valid, the errors per operation, a readable summary, the counts, the new pending items (`issues`), the new specialization notices and the references of the items that will be created (the default answer is compact: `notices.new` is the number of notices, `aliases` maps each `as` alias to its final reference and `omitted` lists what was left out; pass `detail: "full"` for `notices.new` as one entry per notice, `{ type, kind, message, key?, column?, annotations }` with `annotations` the number of annotations of the batch it affects, and for `created`; a notice blocks nothing), and how many changes the user would have to review. It does NOT write anything (not even a proposal). ' +
         'The operations are applied in order; a created item can be cited in the following ones by its `as` alias (e.g. "$door"). Locked items cannot be moved, resized or deleted. The size of a materialized marking (an instance of a type with a component) is always the one its materialization gives, laid out after every operation, so there is nothing to fit or arrange after a value, a child or a parent changes: the `rect` of `create_marking` and `update_marking` gives only the position (the warning `ignored-argument` names the size it ignored), and to resize an axis write the number field its `sizing` reads (`get_marking.sizeFields` says which). `fit_marking` only corrects a marking whose size differs from its materialization (the pending item `size-differs`; a project that came from outside), `arrange_marking` is accepted and does nothing (it warns). A marking with `anchor` (`create_marking`/`update_marking`) is only linked to the target: to snap it against the target (after anchoring it or changing its size) include `snap_to_anchor`; moving the target already carries the anchored ones along. `op` (in `created` and `warnings`), `index` (in `errors`) and the numbers of `summary` are the 0-based position of the operation in the batch. Each created marking or container comes in `created` with its final place (`parent`, and `container` for a marking), and `membership` is always present (`[]` when nothing that existed changes place). The "For everyone" perspectives are changed in the same batch (`add_perspective`, `rename_perspective`, `delete_perspective`, `send_to_perspective`, `remove_from_perspective`, `move_in_perspective`); a root the batch creates enters no perspective unless it is sent, and `changes.perspectives` counts the perspectives created, changed and deleted. Type styles and project icon packs are changed in the same batch too: `create_style`, `update_style` and `delete_style` (a style is cited by its id or by the `as` alias of a `create_style` earlier in the batch; `delete_style` detaches the annotations that use it), the `style` of the `annotation` of `create_marking`, of `create_annotation` and of `update_annotation` (`null` detaches), and `create_icon_pack`, `update_icon_pack` and `delete_icon_pack` (an icon of a pack is written `<pack>:<name>` in an `icon` field). Tags are changed in the same batch: `create_tag` (`set`, `name`, optional `color`, `icon`, `description`; `as` names it), `update_tag` (a `name` the set already has MERGES the two, as in the app) and `delete_tag` (it leaves every value); a tag is cited by its id, `set/name` or an alias, and a `tagSet` value of `create_annotation`/`update_annotation` is a list of tag names or ids (an unknown name creates the tag in the set, with the next color of the set). `render_marking` and `render_container` draw a batch that creates and applies a style or a pack before any proposal exists. A free layer lives only while it has annotations: the batch checks it once, at its end, so `create_layer` goes with its first `create_annotation` in the same batch (a layer created and left with no annotation is not created, with the warning `layer-without-annotation`; one whose last annotation the batch deletes is removed with it), and `move_layer` is accepted and changes nothing (the order follows the creation order). A whole screen (or any tree of instances) is one `create_tree` operation: the `tree` (inline, or a `file` in the roots or the scratch folder) gives each node its `type`, `values`, `slot`, `name` and `children`, and the server places and lays it out as the same `create_marking` operations in pre-order would (up to 1,000 nodes and 32 levels per tree, 5,000 nodes per batch here and 1,000 in propose_changes). Every problem of the tree comes at once in `errors`, each with its `node` path (`tree.children[2]`) and nothing is created; `created`, `issues.new` and `warnings` carry the `node` of each item, a full or refusing slot is a pending item, never a problem, and a later operation cites a node by its `as` alias (a failed tree defines none: `alias-unavailable`). To change a screen that exists, keeping its instances, one `update_tree` per root takes `marking` and the edited `tree` (or `file`): a node with `ref` updates that instance and keeps its ids, a node without one creates it, a member no node cites is removed with its descendants, and `treeUpdates` in the report lists what each update changed and removed. See docs/TREE-FORMAT.md. To send the change to the user, use propose_changes (the agent never writes the project directly). ' +
         DESIGN_KEY_TEXT,
       inputSchema: {
         project: projectArg,
+        proposal: z
+          .string()
+          .optional()
+          .describe(
+            "Plans over an OPEN proposal (reference `mapping://<project>/p/<code>`, as get_proposal takes it): the batch starts from the proposal's whole proposed state (every change, the rejected ones too), the same state revise_proposal starts from, and cites the proposal's items by their final reference (the `created` of propose_changes). Use it to plan each part of a proposal built in parts before sending it with revise_proposal. A proposal that is not open is `not-open`, one with an applied change is `proposal-applied`. Nothing is written.",
+          ),
         ...batchOperationsArgs,
+        detail: detailArg,
       },
       annotations: READ_ONLY,
     },
-    ({ project, ...args }, extra) =>
-      respond(async () =>
-        planChanges(
-          roots,
-          await findProject(roots, project),
-          await resolveOperations(roots, args),
-          Date.now,
-          extra.signal,
-        ),
-      ),
+    ({ project, proposal, detail, ...args }, extra) =>
+      respond(async () => {
+        const operations = await resolveOperations(roots, args);
+        const resolved =
+          proposal === undefined
+            ? undefined
+            : await resolveProposal(roots, proposal, project);
+        const location = resolved?.location ?? (await findProject(roots, project));
+        return batchAnswer(
+          await planChanges(
+            roots,
+            location,
+            operations,
+            Date.now,
+            extra.signal,
+            resolved === undefined
+              ? undefined
+              : {
+                  ref: resolved.refs.ref(resolved.stored.id),
+                  options: await batchOptions(
+                    roots,
+                    Date.now,
+                    location,
+                    resolved,
+                    extra.signal,
+                  ),
+                },
+          ),
+          detail,
+        );
+      }),
   );
 
   const clientName = () => server.server.getClientVersion()?.name;
@@ -1170,7 +1317,7 @@ export function registerTools(
     {
       description:
         'Sends a change to the user as a PROPOSAL for review: validates the batch like plan_changes, computes the changes (creations, field-by-field alterations, removals) and writes `proposals/<id>/proposal.json` (new images in `proposals/<id>/images/`). The `mapping.json` is NOT changed: the user reviews in the app, accepts or rejects at any level (proposal, container, item, change), leaves notes and applies what they accepted. ' +
-        'Returns the reference `mapping://<project>/p/<code>`, a summary per level and the final references of the created items, with the new pending items (`issues`) and the new specialization notices (`notices.new`, grouped per notice with `annotations`, as in plan_changes; a notice does not block the proposal). Then, tell the user and wait for the review to finish (get_proposal: nothing pending or accepted without being applied); read the result with get_proposal_review and, to correct it, use revise_proposal on the same proposal (while nothing has been applied) or, afterwards, send another proposal with `supersedes` containing only the corrections. The proposal carries the rectangles the layout gave (the size of a materialized marking is never the one asked in `rect`). A `create_tree` or `update_tree` operation travels whole: the proposal keeps the tree, the batch takes at most 1,000 nodes in all (plan_changes accepts 5,000; split the trees into several proposals above 1,000). Re-exports: use `source` on containers and markings and find_by_source to propose only what changed. ' +
+        'Returns the reference `mapping://<project>/p/<code>`, a summary per level and the final references of the created items as `aliases` (the compact default; `detail: "full"` brings `created` and the notices as in plan_changes), with the new pending items (`issues`) and the count of new specialization notices (`notices.new`; a notice does not block the proposal). Then, tell the user and wait for the review to finish (get_proposal: nothing pending or accepted without being applied); read the result with get_proposal_review and, to correct it, use revise_proposal on the same proposal (while nothing has been applied) or, afterwards, send another proposal with `supersedes` containing only the corrections. The proposal carries the rectangles the layout gave (the size of a materialized marking is never the one asked in `rect`). A `create_tree` or `update_tree` operation travels whole: the proposal keeps the tree, the batch takes at most 1,000 nodes in all (plan_changes accepts 5,000; split the trees into several proposals above 1,000). Re-exports: use `source` on containers and markings and find_by_source to propose only what changed. ' +
         DESIGN_KEY_TEXT +
         ' A proposal with a `must` finding is written all the same: fix it, or say in the description why you kept it.',
       inputSchema: {
@@ -1207,21 +1354,25 @@ export function registerTools(
             'Conversation to link the proposal to (reference `mapping://project/c/code` from list_threads or open_thread). The tool checks the conversation BEFORE writing (nonexistent or resolved: it refuses and writes nothing) and, once the proposal is written, adds to the conversation a message of its own with the proposal, which the app shows as a card with the Review button. The proposal format does not change.',
           ),
         ...batchOperationsArgs,
+        detail: detailArg,
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
-    ({ operations: inline, operationsFile, ...args }, extra) =>
+    ({ operations: inline, operationsFile, detail, ...args }, extra) =>
       respond(async () =>
-        proposals.propose(
-          {
-            ...args,
-            operations: await resolveOperations(
-              roots,
-              { operations: inline, operationsFile },
-              MAX_WRITE_OPERATIONS,
-            ),
-          },
-          extra.signal,
+        batchAnswer(
+          await proposals.propose(
+            {
+              ...args,
+              operations: await resolveOperations(
+                roots,
+                { operations: inline, operationsFile },
+                MAX_WRITE_OPERATIONS,
+              ),
+            },
+            extra.signal,
+          ),
+          detail,
         ),
       ),
   );
@@ -1243,7 +1394,7 @@ export function registerTools(
           .optional()
           .describe('Ids of the changes to remove (`c3`), as get_proposal shows.'),
         operations: z
-          .array(operationSchema)
+          .array(leanOperationSchema)
           .max(1000)
           .optional()
           .describe(
@@ -1254,23 +1405,27 @@ export function registerTools(
           .boolean()
           .optional()
           .describe('Only computes and returns the result, without writing.'),
+        detail: detailArg,
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
-    ({ ref, project, operations, operationsFile, ...args }, extra) =>
+    ({ ref, project, operations, operationsFile, detail, ...args }, extra) =>
       respond(async () =>
-        proposals.revise(
-          ref,
-          project,
-          {
-            ...args,
-            operations: await resolveOptionalOperations(
-              roots,
-              { operations, operationsFile },
-              MAX_WRITE_OPERATIONS,
-            ),
-          },
-          extra.signal,
+        batchAnswer(
+          await proposals.revise(
+            ref,
+            project,
+            {
+              ...args,
+              operations: await resolveOptionalOperations(
+                roots,
+                { operations, operationsFile },
+                MAX_WRITE_OPERATIONS,
+              ),
+            },
+            extra.signal,
+          ),
+          detail,
         ),
       ),
   );
@@ -1700,8 +1855,16 @@ export function registerTools(
     'list_components',
     {
       description:
-        'The components of a library (formatVersion 4): per annotation type with a component, `type`, `name`, `layer`, `size` and `minSize` (px), whether it has a document (`hasDoc`) and how many examples. To choose a type by its purpose, call search_components. Provide `project` + `specId` (the applied copy), the package `path` or a `reference` (a reference library, see list_reference_libraries); exactly one. Read-only.',
-      inputSchema: packageArgs,
+        'The components of a library (formatVersion 4): per annotation type with a component, `type`, `name`, `layer`, `size` and `minSize` (px), whether it has a document (`hasDoc`) and how many examples. With `fields: true` each component also carries its `fields` (key, label, type, required, `options` or `optionSet` + `optionCount`, default) and its `slots` (`accepts`, `max`), and the long shared option lists come once at the top in `optionSets` (key `<type>.<field>`): the field sheet of the whole library in one call, to write a tree without a `get_component` per type. To choose a type by its purpose, call search_components. Provide `project` + `specId` (the applied copy), the package `path` or a `reference` (a reference library, see list_reference_libraries); exactly one. Read-only.',
+      inputSchema: {
+        ...packageArgs,
+        fields: z
+          .boolean()
+          .optional()
+          .describe(
+            'true: each component also carries its `fields` and `slots`, with `optionSets` once at the top (the field sheet of the library). Default false.',
+          ),
+      },
       annotations: READ_ONLY,
     },
     (args) => respond(() => listComponents(roots, args)),
@@ -1717,6 +1880,12 @@ export function registerTools(
         type: z
           .string()
           .describe('Id of the annotation type (or the name), see list_components.'),
+        doc: z
+          .boolean()
+          .optional()
+          .describe(
+            'false: leave the markdown document (`doc`) out; `omitted` lists it with its bytes. Use it when you already read the document. Default true.',
+          ),
         include: z
           .array(z.enum(['component', 'code', 'examples']))
           .refine((parts) => new Set(parts).size === parts.length, {
@@ -1730,6 +1899,37 @@ export function registerTools(
       annotations: READ_ONLY,
     },
     (args) => respond(() => getComponent(roots, args)),
+  );
+
+  server.registerTool(
+    'read_doc',
+    {
+      description:
+        "Reads the documentation the server serves (the `mapping-docs://` resources) by section, instead of the whole resource. With only `doc` (a file name such as `AGENT-GUIDE.md`, or its resource name) it answers the index: every `##` and `###` heading with its `slug`, `title`, `level` and `bytes`. With `section` (a slug or a title from the index) it answers that heading with its subsections as `text`. A section above 60,000 bytes answers `tooLarge: true`, its own text in `intro`, the index of its `subsections` and a `hint`: call again with one of their slugs; when the section's own text is above 60,000 bytes too, `parts` says how many pieces it has and `part` (1 to `parts`) reads one. An unknown document or section is `not-found` with the known ones. Read-only.",
+      inputSchema: {
+        doc: z
+          .string()
+          .describe(
+            'The document: its file name (`MODEL.md`, `AGENT-GUIDE.md`) or resource name.',
+          ),
+        section: z
+          .string()
+          .optional()
+          .describe(
+            'The slug or the title of a heading from the index. Without it, the index.',
+          ),
+        part: z
+          .number()
+          .int()
+          .min(1)
+          .optional()
+          .describe(
+            'With a `tooLarge` section whose answer says `parts`: the piece to read, 1 to `parts`.',
+          ),
+      },
+      annotations: READ_ONLY,
+    },
+    (args) => respond(async () => readDoc(DOC_RESOURCES, args) as Json),
   );
 
   server.registerTool(

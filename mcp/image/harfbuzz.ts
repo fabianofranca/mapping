@@ -141,6 +141,8 @@ export interface Face {
     size: number,
     style?: FaceStyle,
   ): PathCommand[];
+  /** Whether the font has a glyph for the code point (HarfBuzz glyph 0 is "no glyph": the drawing is an empty box). */
+  hasGlyph(codepoint: number): boolean;
   /** The glyphs of the text from the left, as `path` lays them out: their cluster and left edge (px, from 0). */
   positions(text: string, size: number, style?: FaceStyle): GlyphPosition[];
 }
@@ -281,6 +283,11 @@ class HarfBuzzFace implements Face {
     const extents = this.font.hExtents();
     this.ascender = extents.ascender / SCALE_SUBDIVISIONS;
     this.descender = extents.descender / SCALE_SUBDIVISIONS;
+  }
+
+  hasGlyph(codepoint: number): boolean {
+    const glyph = this.font.nominalGlyph(codepoint);
+    return glyph !== undefined && glyph !== 0;
   }
 
   capHeight(size: number): number {

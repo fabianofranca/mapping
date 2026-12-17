@@ -77,6 +77,7 @@ import {
   applySpecialization,
   checkSpecApply,
   shortCodeAfterAppend,
+  annotationInstanceLabel,
   effectiveDensity,
   componentMinSize,
   EMPTY_CATALOG,
@@ -110,6 +111,7 @@ import {
   projectIssues,
   projectLayerFor,
   removeAnnotation,
+  arrangeContainers,
   removeContainer,
   removeLayer,
   removeMarking,
@@ -182,7 +184,13 @@ import {
   type SpecInput,
 } from './library';
 import { MAX_BASE64_LENGTH, MIME, detectFormat } from './image/formats';
-import { builtinFontBook, measurerFor, type FontBook } from './image/textMeasurer';
+import {
+  builtinFontBook,
+  measurerFor,
+  takeMissingGlyphs,
+  type FontBook,
+  type MissingGlyph,
+} from './image/textMeasurer';
 import {
   buildPreviewFonts,
   carriedPackageDirs,
@@ -191,7 +199,13 @@ import {
   type FontReader,
 } from './previewFonts';
 import { prepareImage } from './imagePrepare';
-import { isBlindOperation, isPlainCreation } from './batchLayoutFlush';
+import {
+  isBlindOperation,
+  isPlainCreation,
+  placeOfWarning,
+  type LayoutPlace,
+  type TouchedMarking,
+} from './batchLayoutFlush';
 import { Refs } from './items';
 import { containersNamed, findMarking } from './markingList';
 import { describeModelError, modelErrorMessage } from './modelErrors';
@@ -257,6 +271,11 @@ export interface BatchIo {
    * (`PrepareOptions.packagePath`) and then the project copy. Absent = only the files the batch carries.
    */
   readPackageBytes?(path: string): Promise<Uint8Array | null>;
+  /**
+   * The ids of the stand-in containers that only hold the space of an open proposal's creations (`withReserved`): they
+   * are not the project's, so a reference to one is `not-found` (stage #4002, CL1, P5).
+   */
+  readonly heldContainers?: ReadonlySet<string>;
   /** Reads the `svg` and `file` inputs of the icon pack operations (the roots and scratch folders). Absent = they fail. */
   readonly iconPacks?: IconPackInput;
   /** Files that already exist in `images/` on disk (`images/…`), so they are not overwritten. */
@@ -347,6 +366,10 @@ export interface BatchResult {
    * `itemSize fill inside hug`), one line per text and in the order they came (stage #5128, decision 26).
    */
   readonly layoutWarnings: readonly string[];
+  /** The operation (and `create_tree` node) of the tree each layout warning comes from, by the warning's text. */
+  readonly layoutPlaces: ReadonlyMap<string, LayoutPlace>;
+  /** The characters no font draws (decision 23 of #4002), each with the place of the tree whose text has it. */
+  readonly missingGlyphs: readonly (MissingGlyph & Partial<LayoutPlace>)[];
   /** The nodes of the trees the batch created, in all: the report's `hint` compares them with a proposal's limit. */
   readonly treeNodes: number;
   /** What each `update_tree` did to the instances it cites (decision 17 of #3609): the report's `treeUpdates`. */
@@ -696,6 +719,12 @@ class Batch {
   private readonly packageFiles = new Map<string, Uint8Array>();
   private readonly libraryWarnings: LibraryWarning[] = [];
   private readonly layoutWarnings = new Set<string>();
+  /** The markings each operation created or changed, in the operations' order (what names a tree's place). */
+  private readonly touchedMarkings: TouchedMarking[] = [];
+  private readonly layoutPlaces = new Map<string, LayoutPlace>();
+  private readonly missingGlyphs = new Map<string, MissingGlyph & Partial<LayoutPlace>>();
+  /** The font book `measurer` was built from (the glyph log is read from it). */
+  private book: FontBook;
   private readonly deprecations: {
     index: number;
     op: string;
@@ -744,7 +773,10 @@ class Batch {
     this.laidOut = loaded.project;
     this.catalog = loaded.catalog ?? EMPTY_CATALOG;
     this.laidOutCatalog = this.catalog;
-    this.measurer = measurerFor(loaded.fonts ?? builtinFontBook());
+    this.book = loaded.fonts ?? builtinFontBook();
+    // What an earlier call left in the shared log belongs to that call, not to this batch (stage #4002, CL1, P1).
+    takeMissingGlyphs(this.book);
+    this.measurer = measurerFor(this.book);
     this.people = loaded.people;
     this.laidOutMeasurer = this.measurer;
   }
@@ -849,6 +881,7 @@ class Batch {
         }
         for (const [file, data] of step.imageFiles ?? []) this.imageFiles.set(file, data);
         this.takePackage(index, step);
+        this.noteTouched(index, op, step);
         this.refreshCatalog(op, step);
         await this.refreshFonts(op, projectBefore, step);
         // The continuous layout (stage #3136, decision 10) at the batch's flushes (stage #3560): the trees this
@@ -876,6 +909,7 @@ class Batch {
       }
     }
     await this.layOutPending();
+    this.placeMissingGlyphs(undefined);
     this.settleSlotChildren();
     this.dropEmptiedLayers();
     const invariantIssues = validateProject(this.p).map(
@@ -892,6 +926,8 @@ class Batch {
       packageFiles: this.packageFiles,
       libraryWarnings: this.libraryWarnings,
       layoutWarnings: [...this.layoutWarnings],
+      layoutPlaces: this.layoutPlaces,
+      missingGlyphs: [...this.missingGlyphs.values()],
       deprecations: this.deprecations,
       treeNodes: this.treeNodes,
       treeUpdates: this.treeUpdates,
@@ -928,6 +964,67 @@ class Batch {
     // version of the project does not build for it.
     this.anchored ??= this.p.markings.some((m) => m.anchor != null);
     return !this.anchored;
+  }
+
+  /**
+   * Remembers the markings an operation created (and the one an update names), so a layout warning can say which
+   * operation (and node) made its tree (stage #4002, decision 27). Cheap: the tree of a marking is only looked up when
+   * a warning needs it.
+   */
+  private noteTouched(index: number, op: Operation, step: Step): void {
+    for (const item of step.created ?? []) {
+      if (item.kind === 'm') {
+        this.touchedMarkings.push({
+          id: item.id,
+          op: index,
+          ...(item.node === undefined ? {} : { node: item.node }),
+        });
+      }
+    }
+    if ('marking' in op && typeof op.marking === 'string') {
+      try {
+        this.touchedMarkings.push({ id: this.item(op.marking, 'm'), op: index });
+      } catch {
+        // A reference that does not resolve is the operation's own error.
+      }
+    }
+  }
+
+  /** Writes the place of the operation behind each warning a layout step gave (the first place of a text stays). */
+  private placeLayoutWarnings(step: {
+    readonly root: string;
+    readonly warnings: readonly {
+      readonly text: string;
+      readonly params: Readonly<Record<string, string | number>>;
+    }[];
+  }): void {
+    this.placeMissingGlyphs(step.root);
+    for (const warning of step.warnings) {
+      if (this.layoutPlaces.has(warning.text)) continue;
+      const place = placeOfWarning(this.p, step.root, warning, this.touchedMarkings);
+      if (place !== undefined) this.layoutPlaces.set(warning.text, place);
+    }
+  }
+
+  /** The characters no font drew in the tree this step laid out, with the place of its operation (the first stays). */
+  private placeMissingGlyphs(root: string | undefined): void {
+    const found = takeMissingGlyphs(this.book);
+    if (found.length === 0) return;
+    for (const glyph of found) {
+      const key = `${glyph.font}|${glyph.codepoint}`;
+      if (this.missingGlyphs.has(key)) continue;
+      // The marking that carries the character, else the last one of the tree (CL1, P2).
+      const place =
+        root === undefined
+          ? undefined
+          : placeOfWarning(
+              this.p,
+              root,
+              { params: { value: glyph.char } },
+              this.touchedMarkings,
+            );
+      this.missingGlyphs.set(key, { ...glyph, ...place });
+    }
   }
 
   /** Keeps the engine's layout warnings of a flush, once per text. */
@@ -971,9 +1068,11 @@ class Batch {
         const next = steps.next();
         if (next.done === true) {
           this.p = next.value.project;
+          this.placeMissingGlyphs(undefined);
           this.collectLayoutWarnings(next.value.warnings);
           break;
         }
+        this.placeLayoutWarnings(next.value);
       }
     } catch (error) {
       if (isCancelled(error)) throw error;
@@ -1145,7 +1244,10 @@ class Batch {
     if (next.key === this.fontsKey) return;
     this.fontsKey = next.key;
     this.fonts = next.book;
-    this.measurer = measurerFor(next.book);
+    this.book = next.book;
+    // The book may be one an earlier call used (a cache by content): its log is not this batch's (CL1, P1).
+    takeMissingGlyphs(this.book);
+    this.measurer = measurerFor(this.book);
   }
 
   /**
@@ -1223,6 +1325,16 @@ class Batch {
    * a name shared by more than one container → `ambiguous-image`.
    */
   private containerItem(text: string, p: Project = this.p): string {
+    const id = this.resolvedContainer(text, p);
+    if (this.io.heldContainers?.has(id) === true) {
+      throw new ToolError('not-found', `container not found: ${text}`, {
+        hint: 'it exists only in an open proposal: plan over it with `proposal`',
+      });
+    }
+    return id;
+  }
+
+  private resolvedContainer(text: string, p: Project): string {
     try {
       return this.item(text, 'i', p);
     } catch (error) {
@@ -1499,11 +1611,31 @@ class Batch {
     project: Project,
     marking: Marking,
     typeName: string | null,
+    annotationId: string | null,
   ): string {
     if (marking.parentId !== null) return this.markingLabel(project, marking.id);
     const code = shortCodeAfterAppend(before, project, marking.id);
-    const name = marking.name ?? `${typeName ?? 'Marking'} ${code}`;
+    const name =
+      marking.name ?? this.unnamedName(before, project, typeName, annotationId, code);
     return [this.refs(project).imageLabelNoIndex(marking.containerId), name].join(' › ');
+  }
+
+  /** `<Type> "<label>" <code>` for an unnamed instance with a filled `labelField`, else `<Type> <code>`. */
+  private unnamedName(
+    before: Project,
+    project: Project,
+    typeName: string | null,
+    annotationId: string | null,
+    code: string,
+  ): string {
+    if (typeName === null) return `Marking ${code}`;
+    // The annotation was appended last; anything else falls back to the type name alone.
+    const last = project.annotations[project.annotations.length - 1];
+    const label =
+      last !== undefined && last.id === annotationId
+        ? annotationInstanceLabel(project, last, before)
+        : null;
+    return label === null ? `${typeName} ${code}` : `${typeName} "${label}" ${code}`;
   }
 
   /**
@@ -1746,6 +1878,8 @@ class Batch {
         return this.replaceContainerOp(op, this.containerItem(op.container, p), p);
       case 'replace_image':
         return this.replaceContainerOp(op, this.containerItem(op.image, p), p);
+      case 'arrange_containers':
+        return this.arrangeContainersOp(op, p);
       case 'delete_container':
         return this.deleteContainerOp(this.containerItem(op.container, p), p);
       case 'delete_image':
@@ -2331,6 +2465,26 @@ class Batch {
       project,
       ...(notes.length > 0 ? { notes } : {}),
       description: `Snap the marking "${label}" to the anchor: ${rectText(before)} → ${rectText(after)}`,
+    };
+  }
+
+  /** `arrange_containers` (stage #4002, decision 35): the pure `arrangeContainers`, which moves nothing unless asked. */
+  private arrangeContainersOp(
+    op: Extract<Operation, { op: 'arrange_containers' }>,
+    p: Project,
+  ): Step {
+    const ids = op.containers.map((text) => this.containerItem(text, p));
+    const pageId = op.page === undefined ? undefined : this.page(op.page, p).id;
+    const project = arrangeContainers(p, {
+      containers: ids,
+      columns: op.columns,
+      ...(op.gap === undefined ? {} : { gap: op.gap }),
+      ...(op.origin === undefined ? {} : { origin: op.origin }),
+      ...(pageId === undefined ? {} : { pageId }),
+    });
+    return {
+      project,
+      description: `Arrange ${ids.length} container(s) in ${op.columns} column(s)${op.gap === undefined ? '' : `, gap ${op.gap}`}`,
     };
   }
 
@@ -2976,7 +3130,13 @@ class Batch {
     const { marking: created, typeRef, notes } = made;
     const styled = this.withStyle(made.project, made.annotationId, op.annotation);
     const { project } = styled;
-    const label = this.createdMarkingLabel(p, project, created, made.componentName);
+    const label = this.createdMarkingLabel(
+      p,
+      project,
+      created,
+      made.componentName,
+      made.annotationId,
+    );
     const tail = `${op.rect === undefined ? ', initial size of the component' : ''}${
       op.source ? `, ${sourceLabel(toSource(op.source))}` : ''
     })${typeRef ? ` with the annotation ${typeRef.specId}/${typeRef.typeId}` : ''}${styled.tail}`;

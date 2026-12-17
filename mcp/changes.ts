@@ -1,4 +1,5 @@
 import { checkpoint } from './cancel';
+import { missingGlyphText } from './image/textMeasurer';
 import { createHash } from 'node:crypto';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { basename, isAbsolute, join } from 'node:path';
@@ -24,7 +25,9 @@ import {
   type BatchResult,
   type OperationError,
 } from './batch';
+import { aliasesOf } from './batchAnswer';
 import { batchDesign } from './designAudit';
+import type { MarkingOrigins } from './designAuditViews';
 import { batchAudits, touchWarnings, withDrawingIssues } from './drawingProof';
 import { ToolError } from './errors';
 import { Refs } from './items';
@@ -296,7 +299,8 @@ export async function prepareBatch(
     options.startFrom?.(loaded.project, loaded.catalog, loaded.people) ?? loaded.project;
   const { start, held } = withReserved(base, options.reservedContainers ?? []);
   const startLoaded = await loadedAt(loaded, start, base, options, io);
-  const ran = await runBatch(startLoaded, operations, io);
+  const heldContainers = new Set(held.map((c) => c.id));
+  const ran = await runBatch(startLoaded, operations, { ...io, heldContainers });
   await checkpoint(options.signal);
   const result = held.length === 0 ? ran : withoutContainers(ran, held);
   let changes: readonly Change[] | undefined;
@@ -555,10 +559,72 @@ function withTreeOrigins(
   };
 }
 
+/** The operation and node that created each marking of the batch (decision 28 of #4002), by id. */
+function markingOrigins(result: BatchResult): MarkingOrigins {
+  const origins = new Map<string, { op: number; node?: string }>();
+  for (const item of result.created) {
+    if (item.kind !== 'm') continue;
+    origins.set(item.id, {
+      op: item.index,
+      ...(item.node === undefined ? {} : { node: item.node }),
+    });
+  }
+  return origins;
+}
+
+/**
+ * `empty-page` (decision 32 of #4002): a page with no roots after the batch, while the batch created roots on
+ * another page. The usual cause is the project's first page left empty by a build that went to a new one.
+ */
+export function emptyPageWarnings(
+  before: Project,
+  after: Project,
+): Record<string, unknown>[] {
+  const rootsAfter = projectIndex(after).rootsByPage;
+  if (rootsAfter.size < 2) return [];
+  const had = new Set([...projectIndex(before).rootsByPage.values()].flat());
+  const created = [...rootsAfter.values()].some((ids) => ids.some((id) => !had.has(id)));
+  if (!created) return [];
+  return after.pages
+    .filter((page) => (rootsAfter.get(page.id) ?? []).length === 0)
+    .map((page) => ({
+      code: 'empty-page',
+      page: page.id,
+      name: page.name,
+      message: `The page "${page.name}" has no containers or markings while the batch created some on another page`,
+      hint: 'Rename it with update_page and use it, or remove it with delete_page',
+    }));
+}
+
+/**
+ * The layout and missing-glyph warnings of a batch, each with its `code` and the `op` and `node` of what caused it
+ * (decisions 23 and 27 of #4002): the shape `plan_changes` answers and the preview of `render_container` shares (CL2, T1).
+ */
+export function locatedLayoutWarnings(
+  result: Pick<BatchResult, 'layoutWarnings' | 'layoutPlaces' | 'missingGlyphs'>,
+): Record<string, unknown>[] {
+  return [
+    ...result.layoutWarnings.map((message) => ({
+      code: 'layout-warning',
+      ...result.layoutPlaces.get(message),
+      message,
+    })),
+    ...result.missingGlyphs.map((g) => ({
+      code: 'missing-glyph',
+      ...(g.op === undefined ? {} : { op: g.op }),
+      ...(g.node === undefined ? {} : { node: g.node }),
+      char: g.char,
+      codepoint: g.codepoint,
+      font: g.font,
+      message: missingGlyphText(g),
+    })),
+  ];
+}
+
 /**
  * Common part of the `plan_changes`, `propose_changes` and `revise_proposal` responses: the batch result. The `design`
- * key (stage #3587, decision 20) is only for a valid batch: the findings of a batch that stopped at an error would
- * describe a project the operations did not finish building.
+ * key (stage #3587, decision 20) is also answered for an invalid batch, over what the operations that succeeded built,
+ * with `partial: true` (decision 29 of #4002).
  */
 export async function batchReport(
   prepared: PreparedBatch,
@@ -566,13 +632,14 @@ export async function batchReport(
 ): Promise<Record<string, unknown>> {
   const { result, location, loaded, refs } = prepared;
   const audits = batchAudits(refs, result.before);
-  const design = prepared.valid
-    ? await batchDesign(refs, result.before, audits, signal)
-    : undefined;
+  const design = await batchDesign(refs, result.before, audits, signal, {
+    origins: markingOrigins(result),
+    ...(prepared.valid ? {} : { partial: true }),
+  });
   // Warnings (they block nothing): the library's.
   const warnings: unknown[] = [
     ...libraryWarningViews(result),
-    ...result.layoutWarnings.map((message) => ({ code: 'layout-warning', message })),
+    ...locatedLayoutWarnings(result),
     ...result.deprecations.map((d) => ({
       code: d.code ?? 'deprecated-op',
       op: d.index,
@@ -588,6 +655,7 @@ export async function batchReport(
       message: c.message,
     })),
     ...touchWarnings(refs, result.before, audits),
+    ...emptyPageWarnings(result.before, result.project),
   ];
   const created = createdRefs(refs, result);
   const membership = membershipView(
@@ -616,6 +684,7 @@ export async function batchReport(
     ...(warnings.length > 0 ? { warnings } : {}),
     ...(design === undefined ? {} : { design }),
     created,
+    aliases: aliasesOf(created),
     ...(result.formatImports.length > 0
       ? { imports: formatImportViews(refs, result, created) }
       : {}),
@@ -644,6 +713,25 @@ function planHint(changes: number, operations: number, treeNodes: number): strin
   return treeNodes > MAX_WRITE_TREE_NODES ? `${sent}; ${treeHint(treeNodes)}` : sent;
 }
 
+/** A `plan_changes` over an open proposal: the reference to echo and the batch options of the preview over it. */
+export interface OverProposal {
+  readonly ref: string;
+  readonly options: PrepareOptions;
+}
+
+/** The `hint` of a valid plan over a proposal: the batch goes into it with `revise_proposal` (1,000 operations per call). */
+function planOverHint(changes: number, operations: number, treeNodes: number): string {
+  if (changes === 0) {
+    return 'the operations change nothing in the proposal: there is nothing to add';
+  }
+  const sent =
+    'nothing was written; to add it to the proposal, send the same batch with revise_proposal';
+  if (operations > 1000) {
+    return `${sent}, which takes at most 1,000 operations per call (this batch has ${operations.toLocaleString('en-US')}): split it into parts, plan each part over the proposal before it and send them one after the other`;
+  }
+  return treeNodes > MAX_WRITE_TREE_NODES ? `${sent}; ${treeHint(treeNodes)}` : sent;
+}
+
 /** `plan_changes`: validates and summarizes the batch without writing anything (not even a proposal). */
 export async function planChanges(
   roots: Roots,
@@ -651,13 +739,20 @@ export async function planChanges(
   operations: readonly Operation[],
   now: () => number,
   signal?: AbortSignal,
+  over?: OverProposal,
 ): Promise<Record<string, unknown>> {
   // As a `propose_changes` without `supersedes` would: the names and the space of the open proposals are taken.
-  const prepared = await prepareBatch(roots, location, operations, {
-    now,
-    signal,
-    ...(await newProposalReserveAt(roots, location)),
-  });
+  // Over a proposal (decision 36 of #4002): the options are the preview's, over the proposal's whole proposed state.
+  const prepared = await prepareBatch(
+    roots,
+    location,
+    operations,
+    over?.options ?? {
+      now,
+      signal,
+      ...(await newProposalReserveAt(roots, location)),
+    },
+  );
   await checkpoint(signal);
   const report = await batchReport(prepared, signal);
   if (!prepared.valid) {
@@ -671,6 +766,10 @@ export async function planChanges(
   return {
     ...report,
     reviewChanges: proposed.length,
-    hint: planHint(proposed.length, operations.length, prepared.result.treeNodes),
+    ...(over === undefined ? {} : { proposal: over.ref }),
+    hint:
+      over === undefined
+        ? planHint(proposed.length, operations.length, prepared.result.treeNodes)
+        : planOverHint(proposed.length, operations.length, prepared.result.treeNodes),
   };
 }

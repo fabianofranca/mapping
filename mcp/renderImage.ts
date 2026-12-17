@@ -7,6 +7,11 @@ import {
   type Marking,
   type ProjectContainer,
 } from '../src/model';
+import {
+  builtinFontBook,
+  missingGlyphText,
+  takeMissingGlyphs,
+} from './image/textMeasurer';
 import type { TokenSelection } from '../src/model/components/tokens';
 import { ToolError } from './errors';
 import { checkpoint } from './cancel';
@@ -24,7 +29,7 @@ import {
   type Raster,
 } from './image/raster';
 import { loadImage, rectJson, scaleRect, sizeWarning, urlFields } from './imageTools';
-import type { ImageResult, ImageSource } from './imageTools';
+import type { ImageResult, ImageSource, ImagesResult } from './imageTools';
 import type { ImageServer } from './imageServer';
 import type { Refs } from './items';
 import type { Roots } from './paths';
@@ -203,6 +208,8 @@ async function drawRegion(
     pinned,
   );
   await checkpoint(options.signal);
+  // Characters noted before this drawing (a batch's layout, another container) are not this drawing's (CL1, P6).
+  glyphNotes(refs);
   const scaleX = width / region.width;
   const scaleY = height / region.height;
   const drawn = await paintContainerDrawingsWithImages(
@@ -232,7 +239,8 @@ async function drawRegion(
     },
   );
   await checkpoint(options.signal);
-  const warnings = [warning, ...drawn.notes].filter((w) => w !== undefined);
+  const glyphs = glyphNotes(refs);
+  const warnings = [warning, ...drawn.notes, ...glyphs].filter((w) => w !== undefined);
   return {
     raster,
     format,
@@ -378,6 +386,13 @@ export interface DrawnContainer {
   readonly warning: string | undefined;
 }
 
+/** The `missing-glyph` lines of the characters the drawing found no font for (decision 23 of #4002). */
+function glyphNotes(refs: Refs): string[] {
+  return takeMissingGlyphs(refs.loaded.fonts ?? builtinFontBook()).map(
+    (g) => `missing-glyph: ${missingGlyphText(g)}`,
+  );
+}
+
 /** The drawing of the components of the container (all of it, or a `region`), as a raster. */
 export async function drawContainer(
   roots: Roots,
@@ -421,4 +436,56 @@ export async function renderContainer(
     json: { ...json, ...(warnings.length === 0 ? {} : { warning: warnings.join('; ') }) },
     image: { bytes, mimeType: MIME[drawn.format] },
   };
+}
+
+/** The most containers one `render_container` call draws with `refs` (decision 20 of #4002). */
+export const MAX_RENDER_REFS = 12;
+export const MIN_RENDER_REFS = 2;
+
+/** A container of a `refs` call, with what the preview knows about the reference that named it. */
+export interface RenderedEntry {
+  readonly container: ProjectContainer;
+  /** The `$alias` the call cited (a container the batch creates). */
+  readonly alias?: string | undefined;
+  readonly provisional?: true | undefined;
+}
+
+/**
+ * `render_container` with `refs`: each container drawn as a single `ref` draws it, in order, over the same
+ * `refs` (the batch was prepared once by the caller). The answer lists `containers` (`ref`, `alias`, size and
+ * `warnings`, plus `url`/`markdown` when served) and carries one image per container.
+ */
+export async function renderContainers(
+  roots: Roots,
+  refs: Refs,
+  entries: readonly RenderedEntry[],
+  options: RenderOptions,
+  images: ImageServer | null = null,
+  source?: ImageSource,
+): Promise<ImagesResult> {
+  const containers: Record<string, unknown>[] = [];
+  const pictures: ImagesResult['images'][number][] = [];
+  for (const entry of entries) {
+    const one = await renderContainer(
+      roots,
+      refs,
+      entry.container,
+      options,
+      images,
+      source,
+    );
+    const { warning, ...fields } = one.json;
+    containers.push({
+      ref: fields.ref,
+      ...(entry.alias === undefined ? {} : { alias: entry.alias }),
+      ...(entry.provisional === undefined ? {} : { provisional: true }),
+      width: fields.width,
+      height: fields.height,
+      ...(fields.url === undefined ? {} : { url: fields.url }),
+      ...(fields.markdown === undefined ? {} : { markdown: fields.markdown }),
+      warnings: typeof warning === 'string' ? warning.split('; ') : [],
+    });
+    pictures.push(one.image);
+  }
+  return { json: { containers }, images: pictures };
 }

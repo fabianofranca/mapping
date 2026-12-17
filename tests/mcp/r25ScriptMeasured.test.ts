@@ -282,11 +282,15 @@ describe('R25.61 to R25.66: the measured import (CF11)', () => {
         code: string;
         message: string;
       }[];
-      expect(warnings).toHaveLength(1);
-      expect(warnings[0]!.code).toBe('ignored-argument');
-      expect(warnings[0]!.message).toContain('the `rect` gave only the position');
-      expect(warnings[0]!.message).toContain('(160×40) were ignored');
-      expect(warnings[0]!.message).toContain("materialization's (120×40)");
+      // The engine's "content larger than the box" of the overflowing button reaches the batch too (C1, decision 21).
+      expect(warnings.map((w) => w.code).sort()).toEqual([
+        'ignored-argument',
+        'layout-warning',
+      ]);
+      const ignored = warnings.find((w) => w.code === 'ignored-argument')!;
+      expect(ignored.message).toContain('the `rect` gave only the position');
+      expect(ignored.message).toContain('(160×40) were ignored');
+      expect(ignored.message).toContain("materialization's (120×40)");
       const created = (first.data['issues']?.new ?? []) as {
         issues: { code: string; kind?: string; node?: string; missing?: number }[];
       }[];

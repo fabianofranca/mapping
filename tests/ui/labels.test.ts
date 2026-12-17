@@ -46,6 +46,28 @@ describe('marking labels', () => {
     expect(markingLabel(p, marking(p, 'M4'))).toBe('Unnamed marking');
   });
 
+  it('unnamed instance with a filled labelField reads "<Type> · <label>"', () => {
+    locale.value = 'en-US';
+    const filled = (title: string) => {
+      const p = withNoteInstance(sampleProject());
+      return {
+        ...p,
+        annotations: p.annotations.map((a) =>
+          a.id === 'A-N1' ? { ...a, values: { ...a.values, title } } : a,
+        ),
+      };
+    };
+    const p = filled('Sign in');
+    expect(markingLabel(p, marking(p, 'N1'))).toBe('Note · Sign in');
+    // A name still wins, and a blank label field falls back to the type name.
+    expect(markingLabel(p, { id: 'N1', name: 'My note' })).toBe('My note');
+    const blank = filled('   ');
+    expect(markingLabel(blank, marking(blank, 'N1'))).toBe('Note');
+    // A long label is cut to 40 characters with an ellipsis.
+    const long = filled('x'.repeat(60));
+    expect(markingLabel(long, marking(long, 'N1'))).toBe(`Note · ${'x'.repeat(39)}…`);
+  });
+
   it('the arrow and the path use the type name on unnamed ends', () => {
     const p = createArrow(withNoteInstance(sampleProject()), {
       id: 'S1',

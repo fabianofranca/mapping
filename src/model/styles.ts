@@ -4,7 +4,12 @@ import { fold } from './fold';
 import { annotationOf, projectIndex } from './projectIndex';
 import { isRecord } from './refs';
 import type { SpecAnnotationType, SpecColumn, SpecField } from './spec';
-import { fieldOf, findSpecType, type ResolvedType } from './specLookup';
+import {
+  fieldOf,
+  findSpecType,
+  unknownFieldAmong,
+  type ResolvedType,
+} from './specLookup';
 import { sameFieldValue } from './specStyles';
 import { SECTION_KEY, columnsDetached, isSectionRow, resetColumns } from './tableColumns';
 import {
@@ -115,7 +120,8 @@ function checkedObject(
   const result: Record<string, JsonValue> = {};
   for (const [key, inner] of Object.entries(value)) {
     const at = `${path}.${key}`;
-    const field = object.fields.find((f) => f.key === key) ?? fail('unknown-field', at);
+    const field =
+      object.fields.find((f) => f.key === key) ?? unknownFieldAmong(at, object.fields);
     if (isEmptyStored(inner, field)) continue;
     result[key] = checkedField(field, inner, newId, at);
   }
@@ -213,7 +219,7 @@ function checkedValues(
 ): TypedValues {
   const result: Record<string, JsonValue> = {};
   for (const [key, value] of Object.entries(values)) {
-    const field = fieldOf(type, key) ?? fail('unknown-field', key);
+    const field = fieldOf(type, key) ?? unknownFieldAmong(key, type.fields);
     if (field.type === 'ref') fail('style-ref-field', key);
     if (field.type === 'tagSet') fail('style-tag-field', key);
     if (isEmptyStored(value, field)) continue;
@@ -481,7 +487,7 @@ export function resetStyleField(p: Project, annotationId: string, key: string): 
   const a = styledAnnotation(p, annotationId);
   const type = a.type === null ? null : findSpecType(p, a.type);
   if (type === null) return p;
-  if (!fieldOf(type.type, key)) fail('unknown-field', key);
+  if (!fieldOf(type.type, key)) unknownFieldAmong(key, type.type.fields);
   const cleared = styleOverrides(p, a, type.type).filter((k) => k === key);
   return withoutOwnColumns(
     withCleared(p, annotationId, cleared),

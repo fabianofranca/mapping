@@ -1,4 +1,64 @@
+import { treeRootOf } from '../src/model/materializedTrees';
+import { projectIndex } from '../src/model/projectIndex';
+import type { Project } from '../src/model/types';
 import type { Operation } from './operations';
+
+/** A marking an operation created or changed: the operation's index and, for a `create_tree` item, its node. */
+export interface TouchedMarking {
+  readonly id: string;
+  readonly op: number;
+  readonly node?: string;
+}
+
+/** The operation (and node) that made or last changed a tree. */
+export interface LayoutPlace {
+  readonly op: number;
+  readonly node?: string;
+}
+
+/**
+ * The place of a layout warning (stage #4002, decision 27): the last operation that created or changed the marking the
+ * warning names (its `label` is the marking's name or id), looked for in the tree the step laid out first and then in
+ * the whole batch; a warning with no such label gets the last operation that created or changed a marking of the tree
+ * with this root. A tree the batch did not touch has none.
+ */
+export function placeOfWarning(
+  p: Project,
+  root: string,
+  warning: { readonly params: Readonly<Record<string, string | number>> },
+  touched: readonly TouchedMarking[],
+): LayoutPlace | undefined {
+  const { markings } = projectIndex(p);
+  const label = warning.params.label;
+  const named = (entry: TouchedMarking): boolean =>
+    typeof label === 'string' &&
+    (entry.id === label || markings.get(entry.id)?.name === label);
+  const last = (
+    match: (entry: TouchedMarking) => boolean,
+  ): TouchedMarking | undefined => {
+    for (let i = touched.length - 1; i >= 0; i--) {
+      if (match(touched[i]!)) return touched[i];
+    }
+    return undefined;
+  };
+  // A warning that quotes a value (a text, a missing character) or a name (an unknown icon) belongs to the marking that
+  // carries it (CL1, P2; CL2, T2).
+  const quoted = warning.params.value ?? warning.params.name;
+  const carries = (entry: TouchedMarking): boolean => {
+    if (quoted === undefined || String(quoted) === '') return false;
+    const text = String(quoted);
+    return (projectIndex(p).annotationsByMarking.get(entry.id) ?? []).some((a) =>
+      JSON.stringify(a.values).includes(text),
+    );
+  };
+  const found =
+    last((e) => named(e) && treeRootOf(p, e.id) === root) ??
+    last(named) ??
+    last((e) => carries(e) && treeRootOf(p, e.id) === root) ??
+    last((e) => treeRootOf(p, e.id) === root);
+  if (found === undefined) return undefined;
+  return { op: found.op, ...(found.node === undefined ? {} : { node: found.node }) };
+}
 
 // The blind list of the batch's layout (stage #3560, decision 5): the operations that never read the geometry of a
 // materialized tree, so the batch only marks the trees they touch as pending and lays them out at its next flush (before

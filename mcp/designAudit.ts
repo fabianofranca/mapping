@@ -17,6 +17,7 @@ import {
   setContainerDrawingMode,
   unitsOf,
   type DesignAudit,
+  type LibraryEntry,
   type DesignValueKey,
   type DrawingModeMap,
   type ComponentDrawings,
@@ -37,7 +38,9 @@ import {
   countsView,
   designView,
   findingView,
+  libraryEntriesView,
   skipView,
+  type DesignContext,
   type MarkingNames,
   type NewFinding,
 } from './designAuditViews';
@@ -217,6 +220,11 @@ async function otherDrawings(
   return out;
 }
 
+/** Draws a stock project (`stockProject`) as the loaded project it belongs to would: its catalog, fonts and modes. */
+function stockDrawerOf(loaded: LoadedProject): (stock: Project) => ComponentDrawings {
+  return (stock) => projectDrawings({ ...loaded, project: stock });
+}
+
 function remember(key: string | undefined, entry: MemoEntry): void {
   if (key === undefined) return;
   memo.delete(key);
@@ -248,6 +256,7 @@ async function runAudit(
   const audit = auditContainer(main.project, containerId, {
     drawings: projectDrawings(main),
     catalog: loaded.catalog,
+    drawStock: stockDrawerOf(main),
     ...(modes.length === 0 ? {} : { modes }),
     ...(args.checks === undefined ? {} : { checks: args.checks }),
   });
@@ -315,7 +324,10 @@ function answer(
     },
     density,
     classes: effectiveContainerClasses(refs.project, containerId),
-    library: libraryView(refs, library.spec),
+    library: {
+      ...libraryView(refs, library.spec),
+      ...libraryEntriesView(refs, run.effective, library.entries),
+    },
     drawingModes: run.modes,
     counts: countsView(findings),
     findings: shown.map((f) => findingView(refs, names, run.effective, f)),
@@ -375,6 +387,7 @@ function planAudit(
   containerId: string,
   drawings: ComponentDrawings,
   loaded: LoadedProject,
+  modes: readonly ModeDrawings[] = [],
 ): DesignAudit {
   let byContainer = planMemo.get(drawings);
   if (byContainer === undefined) {
@@ -387,23 +400,46 @@ function planAudit(
     drawings,
     catalog: loaded.catalog,
     checks: PLAN_DESIGN_CHECKS,
+    drawStock: stockDrawerOf({ ...loaded, project }),
+    ...(modes.length === 0 ? {} : { modes }),
   });
   byContainer.set(containerId, audit);
   return audit;
 }
 
+const NO_ARGS: AuditContainerArgs = { ref: '' };
+
 /** The new findings of one container: those of the audit after the batch whose key the audit before did not have. */
-function newsOf(
+async function newsOf(
   refs: Refs,
   before: Project,
   audits: BatchAudits,
   containerId: string,
-): ContainerNews {
-  return containerNews(
-    before,
+  signal: AbortSignal | undefined,
+): Promise<ContainerNews> {
+  // The contrast checks read the other drawing modes too, as `audit_container` does (CL1, P4): the two agree.
+  const modesIn = async (project: Project): Promise<ModeDrawings[]> => {
+    // A container the batch created is not in the project before it: nothing to read there.
+    if (!projectIndex(project).containers.has(containerId)) return [];
+    const loaded = { ...refs.loaded, project };
+    return await otherDrawings(
+      loaded,
+      containerId,
+      modeOf(project, containerId, NO_ARGS),
+      NO_ARGS,
+      signal,
+    );
+  };
+  const after = planAudit(
+    refs.project,
     containerId,
-    planAudit(refs.project, containerId, audits.drawingsAfter, refs.loaded),
-    () => planAudit(before, containerId, audits.drawingsBefore, refs.loaded),
+    audits.drawingsAfter,
+    refs.loaded,
+    await modesIn(refs.project),
+  );
+  const beforeModes = after.findings.length === 0 ? [] : await modesIn(before);
+  return containerNews(before, containerId, after, () =>
+    planAudit(before, containerId, audits.drawingsBefore, refs.loaded, beforeModes),
   );
 }
 
@@ -418,21 +454,33 @@ export async function batchDesign(
   before: Project,
   audits: BatchAudits,
   signal?: AbortSignal,
+  context: DesignContext = {},
 ): Promise<Json | undefined> {
   const fresh: NewFinding[] = [];
   const containers: string[] = [];
+  const library: { containerId: string; entries: readonly LibraryEntry[] }[] = [];
   let existing = 0;
   let skipped = 0;
   for (const containerId of changedContainers(before, refs.project, audits.changed)) {
     await checkpoint(signal);
-    const news = newsOf(refs, before, audits, containerId);
+    const news = await newsOf(refs, before, audits, containerId, signal);
     existing += news.existing;
     skipped += news.skipped;
+    if (news.library.length > 0) library.push({ containerId, entries: news.library });
     if (news.fresh.length === 0) continue;
     containers.push(refs.ref('i', containerId));
     const effective = effectiveModeMap(refs.project, containerId);
     for (const finding of news.fresh) fresh.push({ containerId, effective, finding });
   }
-  if (fresh.length === 0) return undefined;
-  return designView(refs, inPlanOrder(fresh), { existing, containers, skipped });
+  if (fresh.length === 0 && library.length === 0) return undefined;
+  for (const { containerId } of library) {
+    const ref = refs.ref('i', containerId);
+    if (!containers.includes(ref)) containers.push(ref);
+  }
+  return designView(
+    refs,
+    inPlanOrder(fresh),
+    { existing, containers, skipped, library },
+    context,
+  );
 }

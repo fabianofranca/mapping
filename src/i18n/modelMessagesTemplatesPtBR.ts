@@ -964,6 +964,8 @@ export const templatePtBR: {
   'model.component.expectedCell': 'esperava texto, número ou null',
   'model.component.fontFamilyInvalid':
     'família de fonte inválida para o CSS ({family}): o texto cai em sans-serif',
+  'model.component.textFillIgnored':
+    'fill não faz nada num nó text; a cor do texto é color',
   'model.component.colorUnknown':
     'não é uma cor do formato: {value} (use #rrggbb, rgb(), hsl(), transparent ou none)',
   'model.iconsFile.expectedObject': 'esperava um objeto',
@@ -1180,6 +1182,8 @@ export const templatePtBR: {
     'O texto "{sample}" tem {size} unidades, que não é um tamanho dos papéis tipográficos da biblioteca ({sizes}).',
   'model.design.type-scale.roleHint':
     'Use o tamanho de um dos papéis tipográficos da biblioteca para este texto.',
+  'model.design.library.sizes':
+    'O desenho padrão de {name} desenha os tamanhos de texto {sizes}: a contagem de tamanhos da tela os deixa de fora.',
   'model.design.touch-target-small.message':
     'A área de toque tem {width} x {height} unidades, abaixo do mínimo de {minWidth} x {minHeight}.',
   'model.design.touch-target-small.blocked':

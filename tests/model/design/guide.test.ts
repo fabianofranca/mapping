@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { DESIGN_RULES, DESIGN_TOPICS, rulesOfTopic } from '../../../src/model/design';
 import { DESIGN_CHECKS } from '../../../src/model/design/audit';
 import { DESIGN_GUIDE, ruleGuide } from '../../../src/model/design/guide';
+import { READING_CHAPTER } from '../../../src/model/design/guide/reading';
 import {
   MUST_SHOULD_SENTENCE,
   renderDesignGuide,
@@ -242,9 +243,10 @@ describe('renderDesignGuide', () => {
     expect(md.startsWith('# Design guide\n')).toBe(true);
     const lines = md.split('\n');
     expect(lines.filter((l) => l.startsWith('# '))).toHaveLength(1);
-    expect(lines.filter((l) => l.startsWith('## '))).toEqual(
-      DESIGN_TOPICS.map((t) => `## ${t.name}`),
-    );
+    expect(lines.filter((l) => l.startsWith('## '))).toEqual([
+      ...DESIGN_TOPICS.map((t) => `## ${t.name}`),
+      `## ${READING_CHAPTER.title}`,
+    ]);
     const rules = lines.filter((l) => l.startsWith('### '));
     expect(rules).toHaveLength(53);
     expect(rules.filter((l) => l.endsWith('— must'))).toHaveLength(8);
@@ -315,5 +317,43 @@ describe('renderDesignGuide', () => {
     for (const topic of DESIGN_TOPICS) {
       expect(md).toContain(`## ${topic.name}\n\n${DESIGN_GUIDE[topic.id].summary}\n`);
     }
+  });
+});
+
+describe('the reading chapter "Beyond correctness" (stage #4002, F1, decision 38)', () => {
+  const md = renderDesignGuide();
+  const chapter = md.slice(md.indexOf(`## ${READING_CHAPTER.title}`));
+
+  it('has four sections: identity, emphasis, data visualization and journeys', () => {
+    expect(READING_CHAPTER.title).toBe('Beyond correctness');
+    expect(READING_CHAPTER.sections.map((s) => s.title)).toEqual([
+      'Visual identity',
+      'Emphasis',
+      'Data visualization',
+      'Journeys across screens',
+    ]);
+    for (const section of READING_CHAPTER.sections) {
+      expect(chapter, section.title).toContain(`**${section.title}.**`);
+      expect(section.text.trim().length, section.title).toBeGreaterThan(200);
+    }
+  });
+
+  it('comes after the twelve topics and is the end of the guide', () => {
+    const last = DESIGN_TOPICS[DESIGN_TOPICS.length - 1]!;
+    expect(md.indexOf(`## ${last.name}`)).toBeLessThan(md.indexOf(chapter));
+    expect(md.indexOf('\n## ', md.indexOf(chapter) + 1)).toBe(-1);
+  });
+
+  it('is reading, never a rule: no id, no severity, no heading of a rule', () => {
+    expect(chapter).not.toMatch(/^### /m);
+    expect(chapter).not.toMatch(/`[a-z]+\.[a-z-]+`/);
+    expect(chapter).not.toMatch(/\b(must|should)\b/i);
+    expect(chapter).toMatch(/not a rule|never a rule|no rule/i);
+  });
+
+  it('adds no topic, no rule and no must to the index', () => {
+    expect(DESIGN_TOPICS).toHaveLength(12);
+    expect(DESIGN_RULES).toHaveLength(53);
+    expect(DESIGN_RULES.filter((r) => r.severity === 'must')).toHaveLength(8);
   });
 });

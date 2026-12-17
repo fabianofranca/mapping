@@ -4234,6 +4234,13 @@ function collectWarnings(node: unknown, path: string): ComponentIssue[] {
   if (!isRecord(node)) return [];
   const out: ComponentIssue[] = nodeColorWarnings(node, path);
   out.push(...familyWarning(node.font, join(path, 'font')));
+  if (node.type === 'text' && node.fill !== undefined)
+    out.push(
+      issueOf(
+        join(path, 'fill'),
+        'fill does nothing on a text node; the text color is color',
+      ),
+    );
   if (Array.isArray(node.runs))
     node.runs.forEach((item: unknown, i) => {
       const at = `${join(path, 'runs')}[${i}]`;

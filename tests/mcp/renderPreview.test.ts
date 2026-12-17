@@ -30,6 +30,7 @@ import { createRaster, type Raster } from '../../mcp/image/raster';
 import { NOW } from '../model/fixtures';
 import { applyAcceptedOnDisk, readProposal, reviewDecide } from './proposalSupport';
 import { projectWithLayer } from '../support/projectWithLayer';
+import { withFullDetail } from './workspace';
 
 // BP2 (#2099, decisions 5 to 10): `render_container` and `render_marking` draw a batch, an open
 // proposal or a batch over a proposal, without writing anything.
@@ -188,7 +189,7 @@ interface Reply {
 }
 
 async function call(name: string, args: Record<string, unknown>): Promise<Reply> {
-  const result = await client.callTool({ name, arguments: args });
+  const result = await client.callTool({ name, arguments: withFullDetail(name, args) });
   const content = result.content as { type: string; text?: string; data?: string }[];
   const text = content.find((c) => c.type === 'text')?.text ?? '{}';
   return {

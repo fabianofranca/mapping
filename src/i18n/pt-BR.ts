@@ -126,6 +126,7 @@ export const ptBR: Dictionary = {
   'panel.treeTitle': 'Árvore de marcações',
   'panel.treeEmpty': 'Nenhuma imagem ainda.',
   'marking.unnamed': 'Marcação sem nome',
+  'marking.instanceLabel': '{type} · {label}',
   'marking.pathSeparator': ' › ',
   'marking.inImage': 'Em {file}',
   'authorship.createdBy': 'Criada por',
@@ -1970,4 +1971,6 @@ export const ptBR: Dictionary = {
   'shortcuts.key.rightButton': 'botão direito',
   'shortcuts.contextMenu': 'Abrir o menu de contexto do canvas',
   'container.design.none': 'Nenhum achado de design nesta tela',
+  'design.library.title': 'Da biblioteca ({count})',
+  'design.library.type': '{name} · {count} nesta tela',
 };

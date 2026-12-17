@@ -7,7 +7,6 @@ import {
   parseRef,
   prepareRevision,
   projectIndex,
-  proposalDir,
   proposalImagePath,
   type ComponentCatalog,
   type PeopleLookup,
@@ -19,11 +18,11 @@ import {
 } from '../src/model';
 import type { BatchResult } from './batch';
 import { checkpoint } from './cancel';
-import { prepareBatch, type PrepareOptions } from './changes';
+import { locatedLayoutWarnings, prepareBatch, type PrepareOptions } from './changes';
 import { ToolError } from './errors';
 import { assertFileSize } from './image/codecs';
-import { builtinFontBook, measurerFor } from './image/textMeasurer';
-import type { ImageResult, ImageSource } from './imageTools';
+import { builtinFontBook, measurerFor, missingGlyphText } from './image/textMeasurer';
+import type { ImageResult, ImageSource, ImagesResult } from './imageTools';
 import {
   ACCEPTED_FORMATS,
   INVALID_REF_HINT,
@@ -53,9 +52,16 @@ import {
   type FontReader,
 } from './previewFonts';
 import { revisionReserve, toToolError } from './proposalRevise';
+import { componentPath } from './proposalPackage';
 import { newProposalReserveAt } from './proposalStore';
 import { parseProposalRef, resolveProposal, type ResolvedProposal } from './proposalRefs';
-import { renderContainer, renderMarking, type RenderOptions } from './renderImage';
+import {
+  renderContainer,
+  renderContainers,
+  renderMarking,
+  type RenderedEntry,
+  type RenderOptions,
+} from './renderImage';
 import type { ImageServer } from './imageServer';
 
 // The preview of `render_container` and `render_marking` (stage #2090, decisions 5 to 10): they draw
@@ -67,7 +73,7 @@ export interface PreviewArgs {
   readonly ref: string;
   readonly project?: string | undefined;
   readonly proposal?: string | undefined;
-  readonly operations?: readonly Operation[] | undefined;
+  readonly operations?: readonly unknown[] | undefined;
   readonly operationsFile?: string | undefined;
 }
 
@@ -97,6 +103,8 @@ export interface Previewed {
   readonly operations: number | undefined;
   readonly proposal: string | undefined;
   readonly warning: string | undefined;
+  /** The batch's layout and missing-glyph warnings with their `code`, `op` and `node` (CL2, T1). */
+  readonly warnings?: readonly Record<string, unknown>[];
   /** Revision of the `mapping.json` that was read. */
   readonly revision: number;
 }
@@ -147,28 +155,6 @@ async function locationOf(
     );
   }
   return findProject(roots, name);
-}
-
-/** The package folders (`specs/<folder>`) that the proposal brings or replaces. */
-function packageDirsOf(proposal: Proposal): Set<string> {
-  const dirs = new Set<string>();
-  for (const c of proposal.changes) {
-    if (c.entity !== 'specialization' || c.kind === 'remove') continue;
-    const file = (c.to as { file?: unknown } | null)?.file;
-    const dir = typeof file === 'string' ? packageDirOf(file) : null;
-    if (dir !== null) dirs.add(dir);
-  }
-  return dirs;
-}
-
-/** Where a component file is read: in the proposal folder when the proposal brings its package. */
-function componentPath(proposal: Proposal) {
-  const dirs = packageDirsOf(proposal);
-  if (dirs.size === 0) return undefined;
-  return (path: string): string => {
-    const dir = packageDirOf(path);
-    return dir !== null && dirs.has(dir) ? `${proposalDir(proposal.id)}/${path}` : path;
-  };
 }
 
 /** Image bytes of the preview: the batch's new images, then `proposals/<id>/images/`; else the project folder. */
@@ -382,7 +368,7 @@ async function previewProposal(
  * What the batch is prepared with. Over a proposal: its reserve, its whole proposed state and its
  * package components. Without one: the reserve of a new proposal, as `propose_changes` would have.
  */
-async function batchOptions(
+export async function batchOptions(
   roots: Roots,
   now: () => number,
   location: ProjectLocation,
@@ -453,9 +439,14 @@ async function previewBatch(
     operations: batch.length,
     proposal: resolved?.refs.ref(resolved.stored.id),
     warning:
-      [drawn.warning, ...result.layoutWarnings]
+      [
+        drawn.warning,
+        ...result.layoutWarnings,
+        ...result.missingGlyphs.map((g) => `missing-glyph: ${missingGlyphText(g)}`),
+      ]
         .filter((w): w is string => w !== undefined)
         .join('; ') || undefined,
+    warnings: locatedLayoutWarnings(result),
     revision: prepared.loaded.project.revision,
   };
 }
@@ -664,12 +655,27 @@ export function previewFields(
   return {
     ...(target.alias === undefined ? {} : { alias: target.alias }),
     ...(exists ? {} : { provisional: true }),
+    ...previewedBlock(preview),
+  };
+}
+
+/** The `preview` of an answer over a batch or a proposal: what it drew and the revision it started from. */
+export function previewedBlock(preview: Previewed): { preview: Record<string, unknown> } {
+  return {
     preview: {
       ...(preview.proposal === undefined ? {} : { proposal: preview.proposal }),
       ...(preview.operations === undefined ? {} : { operations: preview.operations }),
       revision: preview.revision,
     },
   };
+}
+
+/** The located `warnings` of a previewed batch, when it has any. */
+function warningsField(preview: Previewed): {
+  warnings?: readonly Record<string, unknown>[];
+} {
+  const { warnings } = preview;
+  return warnings === undefined || warnings.length === 0 ? {} : { warnings };
 }
 
 /** The `preview` of the response, with the item's `alias` and `provisional` when the batch creates it. */
@@ -679,9 +685,14 @@ function withPreview(
   kind: ItemKind,
   result: ImageResult,
 ): ImageResult {
-  const warning = [result.json.warning, preview.warning]
-    .filter((w): w is string => typeof w === 'string')
-    .join('; ');
+  // The batch and the drawing both find a missing glyph: each text once (CL1, P3).
+  const warning = [
+    ...new Set(
+      [result.json.warning, preview.warning]
+        .filter((w): w is string => typeof w === 'string')
+        .flatMap((w) => w.split('; ')),
+    ),
+  ].join('; ');
   const { alias, provisional, preview: previewed } = previewFields(preview, target, kind);
   return {
     ...result,
@@ -690,6 +701,7 @@ function withPreview(
       ...(alias === undefined ? {} : { alias }),
       ...(provisional === undefined ? {} : { provisional }),
       ...(warning === '' ? {} : { warning }),
+      ...warningsField(preview),
       preview: previewed,
     },
   };
@@ -739,6 +751,48 @@ export async function previewContainer(
     preview.source,
   );
   return withPreview(preview, target, 'i', result);
+}
+
+/**
+ * `render_container` with `refs` and `proposal`, `operations` or `operationsFile`: the batch is prepared once
+ * and every cited container is drawn from the same preview.
+ */
+export async function previewContainers(
+  roots: Roots,
+  now: () => number,
+  args: Omit<PreviewArgs, 'ref'> & { readonly refs: readonly string[] },
+  options: RenderOptions,
+  images: ImageServer | null,
+): Promise<ImagesResult> {
+  const preview = await openPreview(roots, now, args, options.signal);
+  const known = projectIndex(preview.before);
+  const entries: RenderedEntry[] = args.refs.map((ref) => {
+    const target = targetOf(preview, ref, 'i');
+    const container = projectIndex(preview.refs.project).containers.get(target.id);
+    if (!container) throw new ToolError('not-found', `container not found: ${ref}`);
+    return {
+      container,
+      alias: target.alias,
+      provisional: known.containers.has(target.id) ? undefined : true,
+    };
+  });
+  const result = await renderContainers(
+    roots,
+    preview.refs,
+    entries,
+    options,
+    images,
+    preview.source,
+  );
+  return {
+    ...result,
+    json: {
+      ...result.json,
+      ...(preview.warning === undefined ? {} : { warning: preview.warning }),
+      ...warningsField(preview),
+      ...previewedBlock(preview),
+    },
+  };
 }
 
 /** `render_marking` with `proposal`, `operations` or `operationsFile`. */
