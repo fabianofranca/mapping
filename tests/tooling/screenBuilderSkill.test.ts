@@ -31,7 +31,6 @@ const STEPS = [
   'Choose the components',
   'Build without geometry',
   'Check and fix, at most three rounds',
-  'States',
   'Propose with a rationale',
 ];
 
@@ -136,19 +135,10 @@ describe('screen-builder skill', () => {
     expect(titles).toEqual(SECTIONS);
   });
 
-  it('has the eight steps of the flow, in order, and one line on what a later tool replaces in step 4', () => {
+  it('has the seven steps of the flow, in order, and one line on what a later tool replaces in step 4', () => {
     const flow = skillSection('The flow');
     const steps = [...flow.matchAll(/^### (\d+)\. (.+)$/gm)];
-    expect(steps.map((match) => match[1])).toEqual([
-      '1',
-      '2',
-      '3',
-      '4',
-      '5',
-      '6',
-      '7',
-      '8',
-    ]);
+    expect(steps.map((match) => match[1])).toEqual(['1', '2', '3', '4', '5', '6', '7']);
     expect(steps.map((match) => match[2])).toEqual(STEPS);
     const bodies = flow.split(/^### /m).slice(1);
     // The step that a later tool replaces says so in one line (a "Later:" line); step 5 is built with one tree.
@@ -171,7 +161,6 @@ describe('screen-builder skill', () => {
       '3:1',
       'touch target',
       'label',
-      'every state',
       'sentence case',
     ]) {
       expect(checklist.toLowerCase(), text).toContain(text.toLowerCase());
@@ -191,6 +180,37 @@ describe('screen-builder skill', () => {
       expect(missing, text).toContain(text);
     }
     expect(missing.indexOf('tokens')).toBeLessThan(missing.indexOf('neutral default'));
+  });
+
+  it('says "Seven steps", has no States step and keeps the how-to as a paragraph after step 5 (decision 18)', () => {
+    const flow = skillSection('The flow');
+    expect(flow).toMatch(/^Seven steps, in this order\./m);
+    expect(flow).not.toMatch(/^### \d+\. States/m);
+    const three = flow.split(/^### /m).find((body) => body.startsWith('3. ')) ?? '';
+    expect(three).not.toMatch(/states the screen needs/i);
+    const paragraph = flow
+      .split('\n')
+      .find((line) => line.startsWith('**States, when the person asks.**'));
+    expect(paragraph, 'the how-to paragraph').toBeDefined();
+    for (const text of ['`variantOf`', '`get_tree`', '`create_tree`', '`omitted`'])
+      expect(paragraph, text).toContain(text);
+    expect(flow.indexOf('**States, when the person asks.**')).toBeGreaterThan(
+      flow.indexOf('### 5. Build without geometry'),
+    );
+    expect(flow.indexOf('**States, when the person asks.**')).toBeLessThan(
+      flow.indexOf('### 6. Check and fix'),
+    );
+    expect(skillSection('Design checklist')).not.toMatch(/Every state of the data/);
+  });
+
+  it('builds with what the libraries offer and offers no library of its own pieces (decisions 21 and 22)', () => {
+    const missing = skillSection('When the library lacks something');
+    expect(missing).toMatch(/what their components accept/i);
+    expect(missing).toMatch(/limited to what the libraries offer/i);
+    expect(missing).toMatch(/plain marking with a free annotation/i);
+    expect(missing).toMatch(/library work/i);
+    expect(missing).toContain('`spec-author`');
+    expect(missing).not.toMatch(/own pieces|\$tokenNamed|The project's own pieces/);
   });
 
   it('never makes a finding block the build', () => {
@@ -259,7 +279,7 @@ describe('screen-builder skill', () => {
     expect(SKILL).toContain('Team');
   });
 
-  it('builds with one tree: step 5 names `create_tree`, step 6 reads the node and step 7 reads `get_tree`', () => {
+  it('builds with one tree: step 5 names `create_tree` and step 6 reads the node', () => {
     const flow = skillSection('The flow');
     const step = (n: number) =>
       flow.split(/^### /m).find((body) => body.startsWith(`${n}. `)) ?? '';
@@ -267,8 +287,6 @@ describe('screen-builder skill', () => {
     expect(step(5)).not.toMatch(/Later:/);
     expect(step(6)).toContain('`errors[].node`');
     expect(step(6)).toContain('`issues.new[].node`');
-    expect(step(7)).toContain('`get_tree`');
-    expect(step(7)).toContain('`variantOf`');
     expect(SKILL).not.toMatch(/intent tree will/i);
   });
 
@@ -336,7 +354,7 @@ describe('guide section "Building a screen"', () => {
     expect(headings).toEqual(['Assembling a container with components']);
   });
 
-  it('carries the eight steps, the checklist, the resources, the missing-library rules and the Team example', () => {
+  it('carries the seven steps, the checklist, the resources, the missing-library rules and the Team example', () => {
     const section = guideSection();
     for (const step of STEPS) expect(section, step).toContain(step);
     for (const text of [
@@ -354,6 +372,38 @@ describe('guide section "Building a screen"', () => {
     expect(section).toMatch(/resources/i);
   });
 
+  it('has no States step, no checklist line on states and no pointer to own pieces (decision 18)', () => {
+    const section = guideSection();
+    expect(section).not.toMatch(/^7\. \*\*States\.\*\*/m);
+    expect(section).not.toMatch(/states the screen needs/i);
+    expect(section).not.toMatch(/Every state of the data covered/);
+    expect(section.split('\n').filter((line) => /^\d+\. \*\*/.test(line))).toHaveLength(
+      7,
+    );
+    expect(GUIDE).not.toContain("### The project's own pieces");
+    expect(GUIDE).not.toMatch(/#5322/);
+  });
+
+  it('puts the how-to of a state in "Linking variants" and builds with what the libraries offer (decisions 18, 21)', () => {
+    const link = GUIDE.slice(
+      GUIDE.indexOf('### Linking variants'),
+      GUIDE.indexOf('### Assembling a container'),
+    );
+    expect(link).toContain('When the person asks for the states of a screen');
+    for (const text of ['`get_tree`', '`create_tree`', '`variantOf`', '`omitted`'])
+      expect(link, text).toContain(text);
+    const lacks = guideSection()
+      .split('\n')
+      .find((l) => l.startsWith('**When the library lacks something**'))!;
+    expect(lacks).toMatch(/what their components accept/i);
+    expect(lacks).toMatch(/limited to what the libraries offer/i);
+    expect(lacks).toMatch(/library work/i);
+    expect(lacks).not.toMatch(/own pieces/i);
+    const best = GUIDE.slice(GUIDE.indexOf('\n## Best practices\n'));
+    expect(best).not.toMatch(/project's own pieces/);
+    expect(best).toContain('Beyond correctness');
+  });
+
   it('shows the Team example as trees, with its empty state linked by `variantOf`', async () => {
     const section = guideSection();
     const block = /```json\n([\s\S]*?)\n```/.exec(section)?.[1];
@@ -366,15 +416,13 @@ describe('guide section "Building a screen"', () => {
     await expectExamplesAreTheFixture([block!]);
   });
 
-  it('builds with one tree and revises with `get_tree`, in steps 1, 5, 6 and 7 and in the best practices', () => {
+  it('builds with one tree and revises with `get_tree`, in steps 1, 5 and 6 and in the best practices', () => {
     const section = guideSection();
     const step = (n: number) =>
       section.split('\n').find((line) => line.startsWith(`${n}. `)) ?? '';
     expect(step(1)).toContain('`get_tree`');
     expect(step(5)).toContain('`create_tree`');
     expect(step(6)).toContain('`errors[].node`');
-    expect(step(7)).toContain('`get_tree`');
-    expect(step(7)).toContain('`create_tree`');
     const best = GUIDE.slice(GUIDE.indexOf('\n## Best practices\n'));
     expect(best).toContain('`create_tree`');
     expect(best).toContain('`get_tree`');
