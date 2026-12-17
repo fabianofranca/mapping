@@ -329,6 +329,8 @@ interface Obstacle {
 
 /** The canvas rectangles of the containers of each page, interned by value: an edit that moves none keeps the list. */
 const interned = new Map<string, readonly Obstacle[]>();
+/** The interning is a convenience, not a store: past this many pages (several projects in one process) it starts over. */
+const INTERNED_LIMIT = 256;
 const sameObstacles = (a: readonly Obstacle[], b: readonly Obstacle[]): boolean =>
   a.length === b.length &&
   a.every((o, i) => {
@@ -353,6 +355,7 @@ const obstaclesByPage = memoByProject(
     }
     const result = new Map<string, readonly Obstacle[]>();
     for (const [pageId, list] of byPage) {
+      if (interned.size > INTERNED_LIMIT && !interned.has(pageId)) interned.clear();
       const before = interned.get(pageId);
       const kept = before && sameObstacles(before, list) ? before : list;
       interned.set(pageId, kept);
@@ -361,6 +364,20 @@ const obstaclesByPage = memoByProject(
     return result;
   },
 );
+
+/**
+ * What the route of an automatic arrow depends on besides its ends: the page's container rectangles (the same array
+ * while no container of the page moves, appears or goes), `undefined` for an arrow the person routed or with both ends
+ * in one container. The canvas shape cache compares it by identity.
+ */
+export function arrowObstaclesKey(
+  p: Project,
+  arrow: Arrow,
+): readonly unknown[] | undefined {
+  if (arrow.points.length > 0) return undefined;
+  const page = projectIndex(p).pageOf.get(arrow.id);
+  return page === undefined ? undefined : obstaclesByPage(p).get(page);
+}
 
 /**
  * The route of an arrow with no route of the person's whose ends are not in one container (decisions 10 to 13 of

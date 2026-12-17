@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { threeInARow } from './arrowAvoidFixture';
 import {
   addAnnotation,
   addTypedAnnotation,
   arrowDeletionImpact,
   arrowLinksOf,
   arrowPointsSpace,
+  arrowObstaclesKey,
   arrowRoute,
   arrowsOf,
   arrowsOfSpace,
@@ -743,5 +745,22 @@ describe('arrowsOfSpace', () => {
       end: 'arrow',
       color: null,
     });
+  });
+});
+
+describe('arrowObstaclesKey (stage #5409, A1)', () => {
+  it('is the same array while no container moves and another one after a container moves', () => {
+    const p = threeInARow('elbow');
+    const arrow = p.arrows[0] as Arrow;
+    const key = arrowObstaclesKey(p, arrow);
+    expect(key).toBeDefined();
+    expect(arrowObstaclesKey({ ...p }, arrow)).toBe(key);
+    const moved = {
+      ...p,
+      containers: p.containers.map((c) =>
+        c.id === 'S2' ? { ...c, placement: { ...c.placement, y: 900 } } : c,
+      ),
+    };
+    expect(arrowObstaclesKey(moved, arrow)).not.toBe(key);
   });
 });

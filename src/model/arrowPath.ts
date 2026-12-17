@@ -44,7 +44,7 @@ export function curvePath(
   const mids: Point[] = [];
   // A route around the screens (`rounding` > 0, in the unit of `points`): its orthogonal corners rounded, not the
   // smooth curve through them, so the stroke stays beside the screens it goes around.
-  if (rounding > 0 && n > 2) {
+  if (rounding > 0 && n >= 2) {
     const mid = (a: Point, b: Point): Point => ({
       x: (a.x + b.x) / 2,
       y: (a.y + b.y) / 2,
