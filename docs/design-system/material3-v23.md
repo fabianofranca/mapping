@@ -2,11 +2,11 @@
 
 ## Pendências
 
-None yet.
+None. The delivery changes no app control, token or screen: the library's drawings (`material3-compose`) are not the app's design system.
 
 ## Sincronização
 
-Pending (filled at the closing).
+Design system impact: none. Nothing to sync with the design tool.
 
 ## Ficou sem gravar
 

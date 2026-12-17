@@ -5,17 +5,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   addContainer,
   applySpecialization,
-  parseSpecText,
   runLibraryMigrations,
   serialize,
   type Project,
   type Spec,
-  type SpecAnnotationType,
-  type SpecField,
 } from '../../src/model';
 import { emptyProject } from '../model/fixtures';
 import { annotationOf, libProject, row } from '../model/libraryMigrationFixtures';
 import { idGen } from '../model/specFixtures';
+import { LIB, asVersion22, migration, spec23 } from '../support/material3V22';
 import { ok } from './proposalSupport';
 import {
   PNG_1X1,
@@ -30,16 +28,6 @@ import {
 // A3 of #5319 (decision 14): the 35 icon fields of the Material 3 (Compose) library became `icon` (snake_case
 // names of the full set) and version 23 migrates a v22 project (Compose names) with a `map-values` step per field.
 
-const LIB = join(__dirname, '../../libraries/material3-compose');
-const spec23 = (() => {
-  const parsed = parseSpecText(
-    readFileSync(join(LIB, 'material3-compose.spec.json'), 'utf8'),
-  );
-  if (!parsed.ok)
-    throw new Error('unreadable library: ' + JSON.stringify(parsed).slice(0, 600));
-  return parsed.spec;
-})();
-
 /** The key of each field that became `icon`, per type (a table column is `<table>.<column>`). */
 function iconFields(spec: Spec): { type: string; path: string[] }[] {
   const found: { type: string; path: string[] }[] = [];
@@ -52,79 +40,6 @@ function iconFields(spec: Spec): { type: string; path: string[] }[] {
             if (c.type === 'icon') found.push({ type: t.id, path: [f.key, c.key] });
       }
   return found;
-}
-
-const migration = spec23.migrations?.find((m) => m.from === 22 && m.to === 23);
-
-/** Version 22 had no `imageVector` code and labeled the icon types by their icon field. */
-function oldIconType(t: SpecAnnotationType): SpecAnnotationType {
-  const labels: Record<string, string> = {
-    icon: 'imageVector',
-    'icon-button': 'icon',
-    'icon-toggle-button': 'icon',
-  };
-  const out: SpecAnnotationType = { ...t };
-  if (labels[t.id] !== undefined) out.labelField = labels[t.id]!;
-  const compose = t.code?.['compose'] as unknown as Record<string, unknown> | undefined;
-  if (t.id === 'icon' && compose !== undefined) {
-    const params = { ...(compose['params'] as Record<string, unknown> | undefined) };
-    const values = { ...(compose['values'] as Record<string, unknown> | undefined) };
-    delete params['imageVector'];
-    delete values['imageVector'];
-    out.code = {
-      ...t.code,
-      compose: { ...compose, params, values },
-    } as unknown as SpecAnnotationType['code'];
-  }
-  return out;
-}
-
-/** The package as it was at version 22: the 35 fields are `string` with the Compose names as suggestions. */
-function asVersion22(spec: Spec): Spec {
-  const steps = migration?.steps ?? [];
-  const compose = (type: string, field: string): Record<string, string> => {
-    const s = steps.find(
-      (x) => x.op === 'map-values' && x.type === type && x.field === field,
-    );
-    return s?.op === 'map-values' ? s.values : {};
-  };
-  const revert = (type: string, f: SpecField, path: string): SpecField => {
-    if (f.type !== 'icon') return f;
-    const values = compose(type, path);
-    const back = Object.fromEntries(Object.entries(values).map(([k, v]) => [v, k]));
-    const { default: def, ...rest } = f as SpecField & { default?: string };
-    return {
-      ...rest,
-      type: 'string',
-      suggestions: Object.keys(values),
-      ...(def === undefined ? {} : { default: back[def] ?? def }),
-    } as SpecField;
-  };
-  const layers = spec.layers.map((l) => ({
-    ...l,
-    annotationTypes: l.annotationTypes.map((t): SpecAnnotationType => ({
-      ...t,
-      fields: (t.fields ?? []).map((f) =>
-        f.type === 'table'
-          ? {
-              ...f,
-              columns: (f.columns ?? []).map((c) =>
-                revert(t.id, c as SpecField, `${f.key}.${c.key}`),
-              ),
-            }
-          : revert(t.id, f, f.key),
-      ),
-    })),
-  }));
-  return {
-    ...spec,
-    version: 22,
-    layers: layers.map((l) => ({
-      ...l,
-      annotationTypes: l.annotationTypes.map((t) => oldIconType(t)),
-    })),
-    migrations: (spec.migrations ?? []).filter((m) => !(m.from === 22 && m.to === 23)),
-  } as Spec;
 }
 
 describe('the 35 icon fields (decision 14 of #5319)', () => {
