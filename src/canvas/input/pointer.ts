@@ -637,26 +637,9 @@ export class PointerInput {
         // or canvas units): a new point (`mid`) enters at position `index`.
         const at = fromCanvasPoint(g.placement, viewport.toCanvas(p));
         const point = { x: Math.round(at.x), y: Math.round(at.y) };
-        if (g.mode === 'segment') {
-          // The segment moves in parallel: only the coordinate perpendicular to it follows the pointer.
-          actions.previewArrowRoute(
-            g.arrowId,
-            g.base.map((q, i) =>
-              i !== g.index
-                ? q
-                : g.axis === 'x'
-                  ? { x: point.x, y: q.y }
-                  : { x: q.x, y: point.y },
-            ),
-          );
-          return;
-        }
-        actions.previewArrowRoute(
-          g.arrowId,
-          g.mode === 'mid'
-            ? [...g.base.slice(0, g.index), point, ...g.base.slice(g.index)]
-            : g.base.map((q, i) => (i === g.index ? point : q)),
-        );
+        const moved = this.routeGesturePoints(g, point);
+        this.previewSides(g);
+        actions.previewArrowRoute(g.arrowId, moved);
         return;
       }
       case 'arrow-end':
@@ -676,6 +659,37 @@ export class PointerInput {
         return;
       }
     }
+  }
+
+  /** The waypoints the gesture previews with the pointer at `point` (the points' space). */
+  private routeGesturePoints(
+    g: Extract<Gesture, { kind: 'arrow-route' }>,
+    point: Point,
+  ): Point[] {
+    if (g.mode === 'segment') {
+      // The segment moves in parallel: only the coordinate perpendicular to it follows the pointer.
+      return g.base.map((q, i) =>
+        i !== g.index
+          ? q
+          : g.axis === 'x'
+            ? { x: point.x, y: q.y }
+            : { x: q.x, y: point.y },
+      );
+    }
+    return g.mode === 'mid'
+      ? [...g.base.slice(0, g.index), point, ...g.base.slice(g.index)]
+      : g.base.map((q, i) => (i === g.index ? point : q));
+  }
+
+  /** A route around the screens keeps the sides it was drawn with, in the same undo entry as its points. */
+  private previewSides(g: Extract<Gesture, { kind: 'arrow-route' }>): void {
+    if (!g.sides) return;
+    const project = this.project();
+    const arrow = project && projectIndex(project).arrows.get(g.arrowId);
+    if (!arrow) return;
+    const { actions } = this.o;
+    actions.previewArrowEndpoint(g.arrowId, 'from', arrow.from, g.sides.from);
+    actions.previewArrowEndpoint(g.arrowId, 'to', arrow.to, g.sides.to);
   }
 
   /** The selection rectangle goes from the drag start to the pointer. */
@@ -1252,14 +1266,15 @@ export class PointerInput {
           )
         : arrowHandleAt(shape, viewport.toCanvas(p), viewport.scale);
     if (handle?.kind !== 'point' && handle?.kind !== 'segment') return;
-    const result = actions.setArrowRoute(
-      arrowId,
+    const rest =
       handle.kind === 'segment'
         ? []
         : routePointsBase(shape, arrowPointsSpace(project, arrow).placement).filter(
             (_, i) => i !== handle.index,
-          ),
-    );
+          );
+    // The only bend of a route around the screens: removing it changes nothing the person sees.
+    if (rest.length === 0 && arrow.points.length === 0) return;
+    const result = actions.setArrowRoute(arrowId, rest);
     if (result.ok) ui.selection.value = { kind: 'arrow', id: arrowId };
   }
 
