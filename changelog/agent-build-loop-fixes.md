@@ -3,8 +3,8 @@
 ## Corrigido
 
 - `plan_changes`, `propose_changes`, `revise_proposal` and `audit_container` draw the other drawing modes of the design audit for the changed container alone, not for the whole project once per container: a 120-screen plan drops from about 63 s to about 8 s (same machine), with the same `design` answer (A1, #5393).
-- _(each phase adds its item)_
 - The readiness `iconFields` line and `library.iconOptionMissing` count a value that an `icon` node's `$switch` maps into the icon set as inside it (a `$field` read of the field still compares the value itself), so a library that maps Compose-style suggestions reports only the values that draw no icon. `invalid-value` on an `icon` field (`create_tree`, `create_annotation`, `update_annotation`) says the value "is not an icon name", gives `expected` and, when the set has the normalized name, `suggestion` (`Email` → `email`); the type name in the tree message reads "an icon" (#5402).
+- The design audit no longer reports `contrast-parts-low` on a labeled button, link, tab, menu item or option whose container is a child node (a tonal fill or an outlined border under 3:1): the exemption now follows the control's resolved role, not whether the root paints the boundary. A text field's, checkbox's or switch's box is still judged (#5400, B1).
 
 ## Alterado
 
