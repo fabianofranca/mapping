@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { threeInARow } from './arrowAvoidFixture';
 import {
   addAnnotation,
   addTypedAnnotation,
   arrowDeletionImpact,
   arrowLinksOf,
   arrowPointsSpace,
+  arrowObstacleKey,
+  obstacleKeyHolds,
   arrowRoute,
   arrowsOf,
   arrowsOfSpace,
@@ -29,6 +32,7 @@ import {
   validateProject,
   type Arrow,
   type Project,
+  type ProjectContainer,
 } from '../../src/model';
 import { arrowBase, arrowProject, withArrow } from './arrowFixtures';
 import { expectValid } from './fixtures';
@@ -743,5 +747,43 @@ describe('arrowsOfSpace', () => {
       end: 'arrow',
       color: null,
     });
+  });
+});
+
+describe('the obstacle key of an automatic arrow (stage #5409, A1)', () => {
+  const moveS = (p: Project, id: string, y: number): Project => ({
+    ...p,
+    containers: p.containers.map((c) =>
+      c.id === id ? { ...c, placement: { ...c.placement, y } } : c,
+    ),
+  });
+
+  it('holds on a new version, and when a far screen moves; fails when one moves in the window', () => {
+    let p = threeInARow('elbow');
+    p = {
+      ...p,
+      containers: [
+        ...p.containers,
+        {
+          ...(p.containers[0] as ProjectContainer),
+          id: 'FAR',
+          placement: { x: 0, y: 90000, scale: 1 },
+        },
+      ],
+    };
+    const arrow = p.arrows[0] as Arrow;
+    const route = arrowRoute(p, arrow) as never;
+    const key = arrowObstacleKey(p, arrow, route);
+    expect(key?.near).toHaveLength(1);
+    expect(obstacleKeyHolds(key, { ...p }, arrow)).toBe(true);
+    expect(obstacleKeyHolds(key, moveS(p, 'FAR', 95000), arrow)).toBe(true);
+    expect(obstacleKeyHolds(key, moveS(p, 'S2', 900), arrow)).toBe(false);
+  });
+
+  it('is undefined for an arrow the person routed', () => {
+    const p = threeInARow('elbow');
+    const arrow = { ...(p.arrows[0] as Arrow), points: [{ x: 1, y: 2 }] };
+    expect(arrowObstacleKey(p, arrow, arrowRoute(p, arrow) as never)).toBeUndefined();
+    expect(obstacleKeyHolds(undefined, p, arrow)).toBe(true);
   });
 });

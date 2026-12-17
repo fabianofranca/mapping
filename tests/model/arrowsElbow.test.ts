@@ -5,11 +5,13 @@ import {
   createMarking,
   ELBOW_STUB,
   setArrowRoute,
+  type Arrow,
   type ArrowPoint,
   type ArrowSide,
   type Project,
   type Rect,
 } from '../../src/model';
+import { threeInARow } from './arrowAvoidFixture';
 import { emptyProject } from './fixtures';
 
 // The elbow router (`elbow` style, ME4): only horizontal and vertical segments, departure and arrival
@@ -293,5 +295,35 @@ describe('elbow: waypoints are middle segments', () => {
       toSide: 'left',
       lanes: [],
     });
+  });
+});
+
+describe('the route around the screens is expressed as lanes (stage #5409, decision 13)', () => {
+  it('elbowRoute with those lanes as the waypoints gives the same polyline', () => {
+    for (const sides of [
+      {},
+      { fromSide: 'bottom' as const },
+      { toSide: 'top' as const },
+    ]) {
+      const around = threeInARow('elbow', sides);
+      const arrow = around.arrows[0];
+      if (!arrow) throw new Error('arrow');
+      const automatic = arrowRoute(around, arrow);
+      expect(automatic?.detour).toBeDefined();
+      expect(automatic?.lanes.length).toBeGreaterThan(0);
+      // what A2 stores on the first drag: the sides the route drew and the lanes as waypoints
+      const given: Arrow = {
+        ...arrow,
+        fromSide: automatic?.fromSide ?? null,
+        toSide: automatic?.toSide ?? null,
+        points: (automatic?.lanes ?? []).map((lane) =>
+          lane.axis === 'x' ? { x: lane.value, y: 0 } : { x: 0, y: lane.value },
+        ),
+      };
+      const stored: Project = { ...around, arrows: [given] };
+      const manual = arrowRoute(stored, given);
+      expect(manual?.points).toEqual(automatic?.points);
+      expect(manual?.lanes).toEqual(automatic?.lanes);
+    }
   });
 });
