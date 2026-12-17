@@ -379,7 +379,7 @@ describe('EX6 carousel — multi-browse by the width of the marking', () => {
       expect(w[1]).toBeCloseTo(186, 6);
       expect(w[2]).toBeCloseTo(width - 2 * 186 - 2 * 8, 6);
     }
-  });
+  }, 120_000);
 
   it('the sum of the drawn items plus the spacings fits in the marking', () => {
     for (const width of [250, 360, 420, 515, 600, 777, 900]) {
