@@ -1,5 +1,15 @@
 # Mapping
 
+**Purpose.** Mapping gives the agent the same visual reference the human has. That reference is what the result of whatever gets built later is compared against and measured by.
+
+Specializations specialize that purpose: each one brings the specific tools for one kind of result, for example the data to generate code or the data to generate a cartoon. The core stays generic.
+
+**Principles.**
+
+- **The tool informs, it does not lock.** It gives the agent the resources and their documentation; findings and rules never block.
+- **The strategy belongs to the agent with the user.** The tool prescribes no workflow, default step or preferred path; what to build and how is agreed between the two.
+- **The agent only proposes; the person applies.** Every change by an agent arrives as a proposal the person reviews in the app.
+
 A web app to mark **rectangular areas** on images, organize them into **layers** and annotate them with free key-value pairs or with **typed annotations** defined by a _specialization_ (e.g. SDUI, data model). Everything is saved in a `mapping.json` next to the images, in a format designed to be read by an AI agent: the coordinates are pixels of the original image, so the agent crops exactly the marked area.
 
 The core is **generic** (images, markings, layers, annotations, components and screens): every domain concept (SDUI, platforms, design tools, contracts) comes in through _specializations_, so the same tool serves any number of applications.
