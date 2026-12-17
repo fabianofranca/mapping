@@ -915,11 +915,11 @@ describe('no workflow interpolates PR, input or event data in run:', () => {
 // time measured on 2026-11-09, so the required check finishes instead of staying pending. The test
 // job was measured again on 2026-12-01 (shards up to 7.9 min): 15 min, then on 2026-12-09 (shard 1 up
 // to 14 min, bug #4767): 25 min, then 17 min on 2026-12-10 (stage #4717: five shards, longest run 8.0 min). The build job: 12 min on 2026-12-03 (stage #3560), 20 min on
-// 2026-12-04 (bug #4007); the reasoning is in the ci.yml header.
+// 2026-12-04 (bug #4007); the reasoning is in the ci.yml header. The static job: 6 min on 2026-12-17 (stage #5393: a cold lint cache took lint:ci 155 s and the typecheck 90 s, over the old 4).
 describe('timeout-minutes on every ci.yml job', () => {
   const table: Record<string, number> = {
     epic: 3,
-    static: 4,
+    static: 6,
     test: 17,
     'queue-paths': 3,
     // Local `npm run test:queue` takes ~85 s and the CI job 1.3 to 1.5 min (stage #4717, decision 5): double, rounded up.
