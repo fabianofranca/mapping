@@ -1,5 +1,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createServer } from '../../mcp/server';
 
@@ -54,5 +56,32 @@ describe('MCP server (in memory)', () => {
     expect(index.doc).toBe('MODEL.md');
     expect(index.sections.map((s) => s.slug)).toContain('where-the-details-are');
     await client.close();
+  });
+
+  // Stage #5393, C1 (decision 15): no instruction sends an agent to the whole guide.
+  it('the instructions cite no resource but MODEL.md and name the guide section through read_doc', async () => {
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await createServer({ roots: ['/root/a'] }).connect(serverSide);
+    const client = new Client({ name: 'teste', version: '0' });
+    await client.connect(clientSide);
+    const instructions = client.getInstructions() ?? '';
+    const resources = instructions.match(/mapping-docs:\/\/[A-Za-z-]+\.md/g) ?? [];
+    expect([...new Set(resources)]).toEqual(['mapping-docs://MODEL.md']);
+    expect(instructions).toContain(
+      'read_doc({ doc: "AGENT-GUIDE.md", section: "Typical flow" })',
+    );
+    await client.close();
+  });
+
+  it('every line of the workspace texts that names the guide resource also names read_doc', () => {
+    const base = join(__dirname, '../../examples/workspace');
+    for (const file of ['AGENTS.md', '.agents/skills/screen-builder/SKILL.md']) {
+      const lines = readFileSync(join(base, file), 'utf8').split('\n');
+      lines.forEach((line, index) => {
+        if (line.includes('mapping-docs://AGENT-GUIDE.md')) {
+          expect(line, `${file}:${index + 1}`).toContain('read_doc');
+        }
+      });
+    }
   });
 });
