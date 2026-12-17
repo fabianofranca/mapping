@@ -1,4 +1,4 @@
-# Agent build loop fixes — [Não lançado] (épico `epic/agent-build-loop-fixes`, PR #0, MCP 0.132.0, schema v32)
+# Agent build loop fixes — [Não lançado] (épico `epic/agent-build-loop-fixes`, PR #5404, MCP 0.132.0, schema v32)
 
 ## Corrigido
 
