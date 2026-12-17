@@ -1,4 +1,4 @@
-# Agent build loop through the MCP — [Não lançado] (épico `epic/agent-build-loop`, PR #5353, MCP 0.130.0, schema v32)
+# Agent build loop through the MCP — 2026-12-16 (épico `epic/agent-build-loop`, PR #5353, MCP 0.130.0, schema v32)
 
 ## Alterado
 
