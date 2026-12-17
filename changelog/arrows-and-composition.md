@@ -1,4 +1,4 @@
-# Arrows and composition — [Não lançado] (épico `epic/arrows-and-composition`, PR #5420, MCP 0.132.0, schema v32)
+# Arrows and composition — [Não lançado] (épico `epic/arrows-and-composition`, PR #5420, MCP 0.133.0, schema v32)
 
 ## Alterado
 
@@ -9,7 +9,7 @@
 - On the canvas, the bends of an arrow that goes around the screens are its handles: dragging one keeps the route the person saw plus their change after a reload, and removing every point (or the double click on an `elbow`'s segment) brings the route around back; moving a screen redraws only the arrows near it (#5414).
 - The measured size of the tool list is lower: `translate_roles` and `search_components` are gone from it.
 - The agent guide ("Typical flow", "Viewing the images", "Assembling a container with components", "Building a screen" step 4, "From a reference image" and "Sources of structure"), the `screen-builder` skill and the `spec-author` skill (12e) say what there is to choose a component with: the field sheet (`list_components` with `fields`), `get_component` (its document, `usage`, examples) and `render_catalog` with the chosen `types`. `usage` is reading, for `get_component` and the Catalog's search. The `list_components` and `render_catalog` descriptions, the server instructions, `docs/MCP.md`, `docs/SPEC-FORMAT.md`, `docs/ARCHITECTURE.md` and `libraries/README.md` follow. The engine behind the Catalog's search keeps only the ranking it reads (each match's type and reasons); the scope helpers moved to `mcp/libraryScope.ts`. The scripts R81 (8 steps), R127 (33) and R134 (28) lost the steps that called the search (#5417).
-- The MCP server is at 0.132.0 (minor; schema 32 and formats unchanged): the "Change in 0.132.0" note of `docs/MCP.md` lists the route around the screens in `render_page`, the two tools that left and `list_patterns` without a question. The test script R135 (`docs/TESTING.md`) covers the three parts (#5418).
+- The MCP server is at 0.133.0 (minor; schema 32 and formats unchanged): the "Change in 0.133.0" note of `docs/MCP.md` lists the route around the screens in `render_page`, the two tools that left and `list_patterns` without a question. The test script R135 (`docs/TESTING.md`) covers the three parts (#5418).
 
 ## Removido
 

@@ -180,7 +180,7 @@ jobs:
   # `e2e`, `epic`) do not change (stage #375, decision 4).
   static:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v7
         with:

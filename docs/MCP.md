@@ -615,13 +615,22 @@ A marking can be **decorative**: a child like any marking that is never a parent
 - **Proposals.** A proposal that creates or changes a decorative marking is written at proposal `formatVersion` 13 (only then; a proposal that never touches the flag keeps its version).
 - **Compatibility.** A server earlier than 0.62.0 does not know schema v25: it opens a project that holds the flag as read-only (`read-only`).
 
-### Change in 0.132.0 — arrows around the screens, two tools out (delivery #5409)
+### Change in 0.133.0 — arrows around the screens, two tools out (delivery #5409)
 
 - **`render_page` draws the route around the screens (A1).** An arrow with no route of the person's (`points` empty, in the drawn view) that would cross another container of its page is drawn around it, in `elbow`, `curve` and `straight`, as the canvas draws it. The route is derived and never stored: `points` stay the person's only, and `create_arrow` and `update_arrow` still refuse them. An arrow inside one container, one with nothing in its way and one with a route of the person's draw as before; a side chosen by the person is kept and the route still goes around.
 - **`translate_roles` removed (C1).** The tool and the role tree it took (`docs/TREE-FORMAT.md`, "Role trees") are gone; an agent builds a screen from `get_pattern`, `get_tree` and the field sheet of the library, and writes the tree in the library's own types. A call to it is an unknown tool.
 - **`list_patterns` without a question (C1).** The `query` argument is gone and so are `score`, `why`, `query`, `interpreted`, `unmatched` and the no-match `hint` of the answer: patterns come in the libraries' and file order, the project's screens in project order; `containerClasses` and `limit` (`more`) work as before. An argument the schema does not name is ignored, so a client that still sends `query` gets the whole list. The Catalog's pattern search in the app still ranks by its search text.
 - **`search_components` removed (C2).** The tool, its `sheet` block and its tests are gone: to choose a type by its purpose an agent reads the field sheet (`list_components` with `fields`) and `get_component` (its document, `usage`, examples), and looks with `render_catalog` and the chosen `types`. `usage` stays as reading, for `get_component` and the Catalog's search. The tool list is shorter: 58 tools, a `tools/list` response of 192,200 characters.
 - **Compatibility.** Schema (32) and formats (specialization `formatVersion` 43, component 4) unchanged. A client that called `translate_roles` or `search_components` fails with an unknown tool on this server and works on an earlier one.
+
+### Change in 0.132.0 — the agent build loop fixes (delivery #5393)
+
+- **The design audit draws each changed container alone in the other drawing modes (A1).** `plan_changes`, `propose_changes`, `revise_proposal` and `audit_container` draw the other drawing modes of the audit for the changed container only, not for the whole project once per container: a 120-screen plan drops from about 63 s to about 8 s (same machine), with the same `design` answer. A refused proposal (more than 1,000 nodes) still answers with `design.partial`.
+- **`color.non-text-contrast` follows the control's role (B1).** A labeled button, link, tab, menu item or option whose container is a child node (a tonal fill or an outlined border under 3:1) is identified by its text and gets no `contrast-parts-low`; a text field's, checkbox's or switch's box is still judged.
+- **Compact `revise_proposal` and the instructions (C1).** `revise_proposal` answers compact by default without its three per-change lists (`added`, `changed`, `dropped`): `counts` stays and `omitted` lists each list with its bytes; `detail: "full"` is unchanged. The server `instructions` send the agent to the guide's "Typical flow" through `read_doc` and cite only `mapping-docs://MODEL.md` as a resource.
+- **Icon fields (C2).** The readiness topic `iconFields` and the warning `library.iconOptionMissing` count a value that an `icon` node's `$switch` maps into the icon set as inside it (a `$field` read of the field still compares the value itself). `invalid-value` on an `icon` field (`create_tree`, `create_annotation`, `update_annotation`) says the value "is not an icon name", gives `expected` and, when the set has the normalized name, `suggestion` (`Email` → `email`).
+- **Size.** No tool and no argument is added: `tools/list` is still 199,982 bytes and the input schemas 88,603.
+- **Compatibility.** No project schema or format change (schema 32, specialization `formatVersion` unchanged).
 
 ### Change in 0.130.0 — the agent build loop (delivery #4002)
 

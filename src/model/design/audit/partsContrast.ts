@@ -27,9 +27,24 @@ import { findingTexts, skipTexts, type DesignFinding, type DesignSkip } from './
 // control passes when its fill or its stroke reaches `min`; one with no stroke and a fill that does not differ from
 // the backdrop (a text-only control) has no boundary to judge. A gradient, an image, a blend mode or a non-solid
 // paint is not judged and the `backdrop-unknown` skip counts the control. Pure, no browser API.
+//
+// The boundary is judged by the control's resolved role (decision 11 of #5393; a `variants` case counts): a button,
+// link, tab, menu item or option that draws a text label is identified by that label (WCAG 1.4.11), so its boundary
+// is not judged, whether the root or a child node paints it. In a text box, search box, checkbox, radio, switch or
+// slider the box is the input area or shows the state, so it is judged with or without a label. The icons rule does
+// not depend on the role.
 
 const CHECK = 'contrast-parts-low';
 const RULE = 'color.non-text-contrast';
+
+/** The roles whose text label identifies the control: their boundary is not judged when a text is drawn. */
+const LABELED_ROLES: ReadonlySet<string> = new Set([
+  'button',
+  'link',
+  'tab',
+  'menuitem',
+  'option',
+]);
 
 /** The part of a control a finding is about. */
 type Part = 'border' | 'fill' | 'icon';
@@ -249,12 +264,13 @@ function judgeMarking(
     inner: Parameters<typeof judgeIcons>[2];
   },
   min: number,
+  role: string | undefined,
 ): Judged {
   const labeled = drawnTexts(drawing).length > 0;
-  // WCAG 1.4.11 asks no boundary of a control whose text label identifies it (decision 5 of #4002).
-  // A field draws its box on a child under its label: that box is still its only boundary, so it is judged.
-  const found = boundaryOf(drawing);
-  const boundary = labeled && found?.node === drawing.root ? undefined : found;
+  // WCAG 1.4.11 asks no boundary of a control whose text label identifies it (decision 5 of #4002), by its role
+  // (decision 11 of #5393): the box of a field, a checkbox or a switch is still its input area or its state.
+  const exempt = labeled && role !== undefined && LABELED_ROLES.has(role);
+  const boundary = exempt ? undefined : boundaryOf(drawing);
   const edge: Judged =
     boundary === undefined
       ? { unknown: false }
@@ -278,20 +294,25 @@ function judgeMarking(
   };
 }
 
-/** The subjects: the audited instances whose resolved role is interactive. */
-function interactiveSubjects(input: CheckInput): readonly Marking[] {
+/** The subjects: the audited instances whose resolved role is interactive, each with that role. */
+function interactiveSubjects(input: CheckInput): ReadonlyMap<Marking, string> {
   const { annotationsByMarking } = projectIndex(input.project);
-  return input.subjects.filter((m) =>
-    (annotationsByMarking.get(m.id) ?? []).some((a) =>
-      isInteractive(annotationAccessibility(input.project, a)?.role),
-    ),
-  );
+  const out = new Map<Marking, string>();
+  for (const m of input.subjects) {
+    for (const a of annotationsByMarking.get(m.id) ?? []) {
+      const role = annotationAccessibility(input.project, a)?.role;
+      if (role === undefined || !isInteractive(role)) continue;
+      out.set(m, role);
+      break;
+    }
+  }
+  return out;
 }
 
 /** What one drawing mode gave: the judged result of each control. */
 function judgeMode(
   input: CheckInput,
-  subjects: readonly Marking[],
+  subjects: ReadonlyMap<Marking, string>,
   drawings: ComponentDrawings,
   pinned: DrawingMode | undefined,
   min: number,
@@ -308,10 +329,10 @@ function judgeMode(
   };
   const readers = { outer: outerBackdropReader(src), inner: backdropReader(src) };
   const out = new Map<string, Judged>();
-  for (const marking of subjects) {
+  for (const [marking, role] of subjects) {
     const drawing = drawings.get(marking.id);
     if (drawing !== undefined)
-      out.set(marking.id, judgeMarking(drawing, marking.id, readers, min));
+      out.set(marking.id, judgeMarking(drawing, marking.id, readers, min, role));
   }
   return out;
 }
@@ -371,7 +392,7 @@ export function contrastPartsLow(input: CheckInput): CheckRun {
   const results = modes.map((m) => judgeMode(input, subjects, m.drawings, m.pinned, min));
   const unknown = new Set<string>();
   const findings: DesignFinding[] = [];
-  for (const marking of subjects) {
+  for (const marking of subjects.keys()) {
     const failing = results.flatMap((r, i) => {
       const judged = r.get(marking.id);
       if (judged?.unknown === true) unknown.add(marking.id);

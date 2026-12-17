@@ -359,6 +359,35 @@ const ICONS_REPORT: readonly Recorded[] = [
   },
 ];
 
+/** The icons fixture with an enum option a `$switch` case of the icon node maps into the set. */
+function iconsWithMappedOption(): LibraryFile[] {
+  return readFolder('tests/fixtures/icons').map((file) => {
+    if (file.text === undefined) return file;
+    if (file.path === 'icons.spec.json') {
+      const spec: Raw = JSON.parse(file.text);
+      spec.layers[0].annotationTypes[0].fields[0].options = ['check', 'Home'];
+      return { path: file.path, text: JSON.stringify(spec) };
+    }
+    if (file.path === 'components/badge.json') {
+      const component: Raw = JSON.parse(file.text);
+      component.template.children[0].name = {
+        $switch: 'icon',
+        cases: { Home: 'check' },
+        default: { $field: 'icon' },
+      };
+      return { path: file.path, text: JSON.stringify(component) };
+    }
+    return file;
+  });
+}
+
+describe('an enum option mapped by a `$switch` case', () => {
+  it('into the icon set gives no library.iconOptionMissing', () => {
+    const issues = validateLibrary({ files: iconsWithMappedOption(), level: 3 }).issues;
+    expect(issues.filter((i) => i.code === 'library.iconOptionMissing')).toEqual([]);
+  });
+});
+
 describe('the recorded level-3 reports', () => {
   it('a package with an issue of each kind (the sizing field, the cases, the images, the system examples, the origins)', () => {
     expect(

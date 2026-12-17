@@ -52,6 +52,39 @@ export function nameFields(expr: unknown): string[] {
   return nested.flatMap(nameFields);
 }
 
+/** The text a `name` expression gives for `value` of the field `key`, or `undefined` when it does not depend on it. */
+function drawnFor(expr: unknown, key: string, value: string): string | undefined {
+  if (typeof expr === 'string') return expr;
+  if (!isRecord(expr)) return undefined;
+  if (expr.$field === key) return value;
+  if (expr.$switch !== key) return undefined;
+  const cases = isRecord(expr.cases) ? expr.cases : {};
+  return drawnFor(Object.hasOwn(cases, value) ? cases[value] : expr.default, key, value);
+}
+
+/**
+ * The icon name an `icon` node's `name` expression draws for `value` of the field `key` (decision 16): a `$switch`
+ * on that field picks its case (else its `default`), a `$field` of that field gives the value, and any other
+ * expression leaves the value itself (what the field offers is compared as it is).
+ */
+export function drawnIconName(name: unknown, key: string, value: string): string {
+  return drawnFor(name, key, value) ?? value;
+}
+
+/** Whether every `icon` node that reads `key` draws, for `value`, a library name the set does not have. */
+export function drawsOutsideSet(
+  nodes: readonly IconNodeRef[],
+  key: string,
+  value: string,
+  set: IconSet,
+): boolean {
+  const reading = nodes.filter((node) => nameFields(node.name).includes(key));
+  return (
+    reading.length > 0 &&
+    reading.every((node) => outsideSet(set, drawnIconName(node.name, key, value)))
+  );
+}
+
 /**
  * Level 2: every literal name of an `icon` node exists in the set. Without `icons` declared in the
  * specialization the name cannot be checked and the node would only draw a placeholder: an error too.
@@ -100,13 +133,12 @@ export function iconOptionIssues(
   set: IconSet | undefined,
 ): LibraryIssue[] {
   if (set === undefined) return [];
-  const read = new Set(nodes.flatMap((node) => nameFields(node.name)));
   const out: LibraryIssue[] = [];
   type.fields.forEach((field, fi) => {
-    if (field.type !== 'enum' || !read.has(field.key)) return;
+    if (field.type !== 'enum') return;
     (field.options ?? []).forEach((option, oi) => {
-      // A `<pack>:<name>` option belongs to a project pack, like a literal name.
-      if (!outsideSet(set, option)) return;
+      // A `<pack>:<name>` option belongs to a project pack, like a literal name; a `$switch` case may map it into the set.
+      if (!drawsOutsideSet(nodes, field.key, option, set)) return;
       out.push(
         libraryIssue(
           'warning',
