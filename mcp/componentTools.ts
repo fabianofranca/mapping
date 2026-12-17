@@ -46,6 +46,11 @@ export interface ComponentArgs {
   reference?: string | undefined;
 }
 
+export interface ListComponentsArgs extends ComponentArgs {
+  /** The field sheet: each component also carries its `fields` and `slots` (decision 18 of #4002). */
+  fields?: boolean | undefined;
+}
+
 interface OpenedPackage {
   readonly source: PackageSource;
   /** Project that applies the package (`project` + `specId`); `null` when reading by `path`. */
@@ -153,8 +158,12 @@ function typeEntries(spec: Spec): TypeEntry[] {
 }
 
 /** `list_components`: one item per type with a component. */
-export async function listComponents(roots: Roots, args: ComponentArgs): Promise<Json> {
+export async function listComponents(
+  roots: Roots,
+  args: ListComponentsArgs,
+): Promise<Json> {
   const { source } = await openPackage(roots, args);
+  const sheets: { type: string; fields: Json[]; owner: Json }[] = [];
   const entries = typeEntries(source.spec);
   const withComponent = entries.filter((e) => e.type.component !== undefined);
   const components: Json[] = [];
@@ -175,12 +184,21 @@ export async function listComponents(roots: Roots, args: ComponentArgs): Promise
       hasDoc: type.doc !== undefined,
       examples: (type.examples ?? []).length,
     });
+    if (args.fields === true) {
+      const sheet = sheetView(source.spec, type, loaded!.component);
+      const owner = components[components.length - 1]!;
+      Object.assign(owner, sheet);
+      sheets.push({ type: type.id, fields: sheet.fields, owner });
+    }
   }
+  const optionSets = shareSheetOptions(sheets);
+  for (const sheet of sheets) sheet.owner.fields = sheet.fields.map(compactField);
   const without = entries.length - withComponent.length;
   return {
     spec: { id: source.spec.id, name: source.spec.name, version: source.spec.version },
     count: components.length,
     components,
+    ...(Object.keys(optionSets).length === 0 ? {} : { optionSets }),
     typesWithoutComponent: without,
     ...(components.length === 0
       ? {
@@ -387,6 +405,122 @@ function slotsField(
   return slots === null ? {} : { slots };
 }
 
+const SHEET_SPECIAL = /[|()=@!:]/;
+
+/**
+ * A sheet field with nothing but what the one-line form says is that line: `key:type`, `!` after
+ * it when required, `key:enum(a|b)` or `key:enum@<optionSet>` for an enum, `=<default>` at the end.
+ * The others (a `table`, an `object`, a `ref` with `accepts`, a value with a special character)
+ * stay objects.
+ */
+function compactField(field: Json): Json | string {
+  for (const nested of ['columns', 'fields'] as const) {
+    if (Array.isArray(field[nested]))
+      field[nested] = (field[nested] as Json[]).map(compactField);
+  }
+  return fieldLine(field) ?? field;
+}
+
+const LINE_KEYS = ['key', 'type', 'required', 'options', 'optionSet', 'default'];
+
+/** Whether the field's texts can sit in the one-line form (no separator character, a plain default). */
+function lineSafe(field: Json): boolean {
+  const def = field.default;
+  const texts = [String(field.key), ...((field.options as string[] | undefined) ?? [])];
+  if (def !== undefined) {
+    if (!['string', 'number', 'boolean'].includes(typeof def)) return false;
+    texts.push(String(def));
+  }
+  return !texts.some((t) => SHEET_SPECIAL.test(t));
+}
+
+/** The one-line form of `compactField`, or `null` when the field does not fit it. */
+function fieldLine(field: Json): string | null {
+  if (Object.keys(field).some((k) => !LINE_KEYS.includes(k)) || !lineSafe(field))
+    return null;
+  const options = field.options as string[] | undefined;
+  let list = '';
+  if (options !== undefined) list = `(${options.join('|')})`;
+  else if (typeof field.optionSet === 'string') list = `@${field.optionSet}`;
+  if (field.type !== 'enum' && list !== '') return null;
+  const def = field.default === undefined ? '' : `=${String(field.default)}`;
+  return `${String(field.key)}:${String(field.type)}${list}${field.required === true ? '!' : ''}${def}`;
+}
+
+/**
+ * The field sheet of a type for `list_components` (decision 18 of #4002): its `fields` and `slots`.
+ * The option lists stay inline here; `shareSheetOptions` moves the repeated ones to `optionSets`.
+ */
+function sheetView(
+  spec: Spec,
+  type: SpecAnnotationType,
+  component: ComponentFile | undefined,
+): { fields: Json[]; slots?: unknown } {
+  const strip = (fields: Json[]): Json[] => {
+    for (const f of fields) {
+      // The sheet keeps what a tree needs; `get_component` has the label, description and sources.
+      delete f.label;
+      delete f.description;
+      delete f.sources;
+      if (f.required === false) delete f.required;
+      for (const nested of ['columns', 'fields'] as const) {
+        if (Array.isArray(f[nested])) f[nested] = strip(f[nested] as Json[]);
+      }
+    }
+    return fields;
+  };
+  const fields = strip(type.fields.map((f) => fieldView(f, new Map(), {})));
+  return { fields, ...slotsField(spec, type, component) };
+}
+
+/**
+ * Moves each `enum` list that the library's sheet repeats to `optionSets` once, when that is shorter
+ * (key: the field's key, or `<type>.<field>` of the first field that has it when that key is taken).
+ */
+function shareSheetOptions(
+  sheets: { type: string; fields: Json[] }[],
+): Record<string, string[]> {
+  const uses = new Map<string, { key: string; list: string[]; holders: Json[] }>();
+  const visit = (type: string, fields: Json[], prefix: string): void => {
+    for (const f of fields) {
+      if (typeof f === 'string') continue;
+      const key = `${prefix}${f.key as string}`;
+      if (Array.isArray(f.options)) {
+        const sig = JSON.stringify(f.options);
+        const use = uses.get(sig) ?? {
+          key: `${type}.${key}`,
+          list: f.options as string[],
+          holders: [],
+        };
+        use.holders.push(f);
+        uses.set(sig, use);
+      }
+      for (const nested of [f.columns, f.fields]) {
+        if (Array.isArray(nested)) visit(type, nested as Json[], `${key}.`);
+      }
+    }
+  };
+  for (const sheet of sheets) visit(sheet.type, sheet.fields, '');
+  const sets: Record<string, string[]> = {};
+  const nameOf = (use: { key: string }): string => {
+    const short = use.key.slice(use.key.lastIndexOf('.') + 1);
+    return short in sets ? use.key : short;
+  };
+  for (const [sig, use] of uses) {
+    const saved =
+      (use.holders.length - 1) * (sig.length - use.key.length - 15) -
+      (use.key.length + sig.length);
+    if (use.holders.length < 2 || saved <= 0) continue;
+    const name = nameOf(use);
+    sets[name] = use.list;
+    for (const f of use.holders) {
+      delete f.options;
+      f.optionSet = name;
+    }
+  }
+  return sets;
+}
+
 /** `accessibility` of the type resolved (role, label, touch target, parts and variants), only when it declares one. */
 function accessibilityField(spec: Spec, type: SpecAnnotationType): Json {
   const accessibility = typeAccessibility(spec, type);
@@ -587,7 +721,12 @@ function componentHint(parts: HintParts): string | undefined {
  */
 export async function getComponent(
   roots: Roots,
-  args: ComponentArgs & { type: string; include?: readonly string[] | undefined },
+  args: ComponentArgs & {
+    type: string;
+    include?: readonly string[] | undefined;
+    /** `false` leaves the document out (it is listed in `omitted`). */
+    doc?: boolean | undefined;
+  },
 ): Promise<Json> {
   const include = includedParts(args.include);
   const { source, loaded: project } = await openPackage(roots, args);
@@ -618,7 +757,9 @@ export async function getComponent(
   const hint =
     external?.hint ??
     componentHint({ type, loaded, doc, docPath, notesPath, notes, notesTooLarge });
-  const omitted: { part: ComponentPart; bytes: number }[] = [];
+  const omitted: { part: ComponentPart | 'doc'; bytes: number }[] = [];
+  if (args.doc === false && doc !== null)
+    omitted.push({ part: 'doc', bytes: jsonBytes(doc) });
   if (loaded?.json !== undefined && !include.has('component'))
     omitted.push({ part: 'component', bytes: jsonBytes(loaded.json) });
   if (code !== undefined && !include.has('code'))
@@ -649,7 +790,7 @@ export async function getComponent(
           ...(include.has('component') ? { component: loaded.json ?? null } : {}),
         }),
     docPath,
-    doc,
+    ...(args.doc === false ? {} : { doc }),
     ...(typeof type.doc === 'object' ? { docRef: { ...type.doc } } : {}),
     ...(external ? { docExternal: external.view } : {}),
     ...(notesPath === null

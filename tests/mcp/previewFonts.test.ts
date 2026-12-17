@@ -28,6 +28,7 @@ import { openPreview } from '../../mcp/renderPreview';
 import { createServer } from '../../mcp/server';
 import { NOW } from '../model/fixtures';
 import { projectWithLayer } from '../support/projectWithLayer';
+import { withFullDetail } from './workspace';
 
 // PC1 (#2971, stage #2928, decisions 1 to 3 and 11): `render_container` draws a library's new `fonts`
 // before the batch or the proposal that brings them is applied.
@@ -142,7 +143,7 @@ interface Reply {
 }
 
 async function call(name: string, args: Record<string, unknown>): Promise<Reply> {
-  const result = await client.callTool({ name, arguments: args });
+  const result = await client.callTool({ name, arguments: withFullDetail(name, args) });
   const content = result.content as { type: string; text?: string; data?: string }[];
   return {
     isError: result.isError === true,

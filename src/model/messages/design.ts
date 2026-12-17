@@ -98,6 +98,9 @@ export const designMessages = {
     'The text "{sample}" is {size} units, which is no size of the library\'s type roles ({sizes}).',
   'design.type-scale.roleHint':
     "Use the size of one of the library's type roles for this text.",
+  // The library's own drawing apart (decision 30 of #4002)
+  'design.library.sizes':
+    "The default drawing of {name} draws the text sizes {sizes}: the screen's count of sizes leaves them out.",
   // touch-target-small
   'design.touch-target-small.message':
     'The touch area is {width} x {height} units, below the minimum {minWidth} x {minHeight}.',

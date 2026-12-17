@@ -415,10 +415,22 @@ describe('variants are also states', () => {
     await createServer({ roots: [] }).connect(serverSide);
     const client = new Client({ name: 'teste', version: '0' });
     await client.connect(clientSide);
-    const { tools } = await client.listTools();
+    // The tools list only the op names (stage #4002, B1): the operations' shapes come from `get_operations`.
+    const listed = await client.callTool({ name: 'get_operations', arguments: {} });
+    const names = (
+      JSON.parse((listed.content as { text: string }[])[0]!.text) as {
+        operations: { op: string }[];
+      }
+    ).operations.map((entry) => entry.op);
+    let text = '';
+    for (let at = 0; at < names.length; at += 20) {
+      const part = await client.callTool({
+        name: 'get_operations',
+        arguments: { ops: names.slice(at, at + 20) },
+      });
+      text += (part.content as { text: string }[])[0]!.text;
+    }
     await client.close();
-    const plan = tools.find((tool) => tool.name === 'plan_changes')!;
-    const text = JSON.stringify(plan.inputSchema);
     expect(text).toContain('the same screen in another size or state');
     expect(text).not.toContain('the same screen in another size)');
   });

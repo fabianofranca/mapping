@@ -40,6 +40,7 @@ import {
   isAllowedOwner,
   projectLayerFor,
   typeOfAnnotation,
+  unknownFieldAmong,
   type ResolvedType,
   ownerRolesOf,
 } from './specLookup';
@@ -332,7 +333,7 @@ function checkedRows(
       if (column === '_id') continue;
       const col =
         table.columns.find((c) => c.key === column) ??
-        fail('unknown-field', `${at}.${column}`);
+        unknownFieldAmong(`${at}.${column}`, table.columns);
       cells[column] =
         col.type === 'table'
           ? checkedRows(p, annotationId, col, `${at}.${column}`, cell)
@@ -359,7 +360,7 @@ function checkedObject(
   for (const [key, inner] of Object.entries(value)) {
     const where = `${at}.${key}`;
     const column =
-      field.fields.find((f) => f.key === key) ?? fail('unknown-field', where);
+      field.fields.find((f) => f.key === key) ?? unknownFieldAmong(where, field.fields);
     written[key] =
       column.type === 'table'
         ? checkedRows(p, annotationId, column, where, inner)
@@ -410,11 +411,12 @@ function fieldValueOf(
   value: JsonValue,
 ): JsonValue {
   const [head = '', ...rest] = path;
-  let field: SpecColumn = fieldOf(type, head) ?? fail('unknown-field', head);
+  let field: SpecColumn = fieldOf(type, head) ?? unknownFieldAmong(head, type.fields);
   const at = pathText(path);
   for (const key of rest) {
     if (field.type !== 'object') fail('invalid-value', at);
-    field = field.fields.find((f) => f.key === key) ?? fail('unknown-field', at);
+    field =
+      field.fields.find((f) => f.key === key) ?? unknownFieldAmong(at, field.fields);
   }
   return checkedLeaf(p, annotationId, field, at, value);
 }
@@ -538,7 +540,7 @@ function rowRoot(
   key: string,
 ): SpecField & { type: 'table' | 'object' } {
   const head = toPath(key)[0] ?? key;
-  const field = fieldOf(type, head) ?? fail('unknown-field', head);
+  const field = fieldOf(type, head) ?? unknownFieldAmong(head, type.fields);
   if (field.type !== 'table' && field.type !== 'object') fail('invalid-value', head);
   return field;
 }

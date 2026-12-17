@@ -236,7 +236,7 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R108.'))).toHaveLength(13);
     expect(steps.filter((s) => s.startsWith('R113.'))).toHaveLength(16);
     expect(steps.filter((s) => s.startsWith('R105.'))).toHaveLength(17);
-    expect(steps.filter((s) => s.startsWith('R116.'))).toHaveLength(11);
+    expect(steps.filter((s) => s.startsWith('R116.'))).toHaveLength(12);
     expect(steps.filter((s) => s.startsWith('R117.'))).toHaveLength(9);
     expect(steps.filter((s) => s.startsWith('R118.'))).toHaveLength(12);
     expect(steps.filter((s) => s.startsWith('R120.'))).toHaveLength(10);
@@ -263,6 +263,10 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R132.'))).toHaveLength(21);
     expect(blockOf('R132.1')).toEqual([7]);
     expect(blockOf('R132.21')).toEqual([7]);
+    // R133 (the agent build loop, #4002 INT): 40 steps, in block 3.
+    expect(steps.filter((s) => s.startsWith('R133.'))).toHaveLength(40);
+    expect(blockOf('R133.1')).toEqual([3]);
+    expect(blockOf('R133.40')).toEqual([3]);
     // R134 (Material 3 v23, #5319 INT): 30 steps in four parts, in block 3, next to R120.
     expect(steps.filter((s) => s.startsWith('R134.'))).toHaveLength(30);
     expect(blockOf('R134.1')).toEqual([3]);

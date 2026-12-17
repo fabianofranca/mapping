@@ -6,7 +6,7 @@ import { LAYER_PALETTE } from './layers';
 import { annotationOf } from './projectIndex';
 import { TAG_SET_RE, type SpecTagSetField } from './spec';
 import { isIconValue } from './specStyles';
-import { fieldOf, typeOfAnnotation } from './specLookup';
+import { fieldOf, typeOfAnnotation, unknownFieldAmong } from './specLookup';
 import type { Annotation, JsonValue, Project, Tag } from './types';
 
 // The tags of the tag sets (schema 32, stage #5100, decisions 25 to 28). A `tagSet` field's value is a list of ids of
@@ -177,7 +177,7 @@ function tagSetFieldOf(p: Project, annotationId: string, key: string): SpecTagSe
   const a = annotationOf(p, annotationId);
   const type = typeOfAnnotation(p, a)?.type;
   if (!type) fail('invalid-value', key);
-  const field = fieldOf(type, key) ?? fail('unknown-field', key);
+  const field = fieldOf(type, key) ?? unknownFieldAmong(key, type.fields);
   if (field.type !== 'tagSet') fail('invalid-value', key);
   return field;
 }

@@ -830,6 +830,8 @@ The `params`, `off` and `check: false` of a rule change in the library's `design
 
 The validation is the same as the app's import, with the exact path of the error (`layers[0].annotationTypes[2].fields[1].default: …`). **Library (v4):** validate the **whole folder** (see "Validate the library" below), not only the file. Run it, fix the pointed-out part, run again, until **zero errors**. For each **warning** (a declared and unused platform, a platform with `path` and without `repo`, a type without `code` in a specialization with platforms, an old `format`), either fix it or explain in the delivery why it stays; the `ignored-field` warning (`codeRef` field) is always fixed, by removing the field.
 
+`validate_library` also answers `readiness`: lines (`usage`, `design`, `patterns`, `iconFields`, `relationArrows`) that count how usable the library is for an agent, each with a hint to its section of the format. They are never errors and never change `valid`; read them before delivering and fill what the library should have (`usage` on each component type, a `design` section, `patterns`, icons for every suggestion an icon reads), or say in the delivery why it stays.
+
 1. **With the MCP server** (the normal path): `validate_specialization({ text })` with the JSON, or `validate_specialization({ path })` if the file is inside the roots. It applies to no project.
 2. **Without MCP, with the Mapping repository within reach**: a disposable test in `tests/model/`, run with `npx vitest run tests/model/spec-draft.test.ts` and deleted afterward. It gives no warnings, only errors.
 
@@ -914,6 +916,7 @@ Do not apply the specialization to a project or create a proposal, unless the pr
 
 ## Frequent pitfalls
 
+- `fill` on a `text` node to color the text: `fill` is a base key of every node, so it is accepted, but a text node draws with `color` and the key does nothing; the validation warns at `<node>.fill` (`fill does nothing on a text node; the text color is color`). Write `color` (a `frame` or `rect` behind the text takes the `fill`).
 - A `sizing` `$field` that reads a field that is not a `number` (a `string` "width", an `enum` of sizes): the warning is `library.sizingField` (the axis cannot be resized); make it a `number` field (component units), or use `$switch` over the enum in the `sizing`. Also a `$field` on an axis that should follow the content (`hug`) or the parent (`fill`): the person could then set a size that fights the layout.
 - A type that asks the agent to "fit" or "arrange" after a value in its `docs/*.md` or `examples`: the layout is continuous, so a document says how to **resize** (the `number` field the `sizing` reads) and never to call `fit_marking` or `arrange_marking`.
 - `origins` at the root, or an example with `system` and `file`, in a `formatVersion` 22 specialization: it is refused (`only allowed up to formatVersion 21`). Declare a `fileFormats` plugin (step 12b) and keep the `sources` as plain data, or stay at 21.

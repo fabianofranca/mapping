@@ -13,7 +13,15 @@ const dictionaries: Record<Locale, Dictionary> = { 'pt-BR': ptBR, 'en-US': enUS 
 export function t(key: TranslationKey, params?: Record<string, string | number>): string {
   const text = dictionaries[locale.value][key];
   if (!params) return text;
+  const comma = locale.value === 'pt-BR';
   return text.replace(/\{(\w+)\}/g, (match, name: string) =>
-    name in params ? String(params[name]) : match,
+    name in params ? paramText(params[name]!, comma) : match,
   );
+}
+
+/** A parameter as text; a decimal number takes the decimal comma in pt-BR (CL1, F3). */
+function paramText(value: string | number, comma: boolean): string {
+  return comma && typeof value === 'number' && !Number.isInteger(value)
+    ? String(value).replace('.', ',')
+    : String(value);
 }

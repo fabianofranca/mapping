@@ -600,7 +600,7 @@ test('R93.14 — several tables share one pane and scroll inside it', async () =
     files: await filesFromZip('examples/suggestions-kotlin.zip'),
   });
   await kotlin
-    .locator('.tree-label', { hasText: /^Data class$/ })
+    .locator('.tree-label', { hasText: /^Data class( · .*)?$/ })
     .first()
     .click();
   await expect(kotlin.getByRole('region', { name: 'Details' })).toContainText('User');

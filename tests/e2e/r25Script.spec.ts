@@ -806,7 +806,7 @@ test.describe('fiel: faithful components', () => {
 
   test('R25.17 — bold in the middle of the line', async () => {
     await closeWindows(page, ['incomplete', 'diagnostics']);
-    await selectRow(page, 'Chip');
+    await selectRow(page, 'Chip · novo');
     await closeWindows(page, ['tree']);
     await frameSelection(page);
     await zoomKeysTo(page, 625);

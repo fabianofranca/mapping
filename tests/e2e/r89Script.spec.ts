@@ -440,7 +440,7 @@ test('R89.6 — a Material 3 list item', async () => {
 test('R89.7 — a Notes note', async () => {
   const before = await estado();
   const note = before.markings.find((m) => m.floating)!;
-  await pick('Note', note.id);
+  await pick('Note · Sign up', note.id);
   await key('Control+C');
   await expect.poll(clip).toBe(ref(note.id));
   await key('Escape');

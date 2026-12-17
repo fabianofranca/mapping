@@ -25,6 +25,29 @@ const create = (rect: { x: number; y: number }, extra: object = {}) => ({
 
 afterEach(() => vi.restoreAllMocks());
 
+/** The test type `text` with `label` as its `labelField`. */
+function withLabelField(p: typeof project): typeof project {
+  return {
+    ...p,
+    specializations: p.specializations.map((s) =>
+      s.spec === null
+        ? s
+        : {
+            ...s,
+            spec: {
+              ...s.spec,
+              layers: s.spec.layers.map((layer) => ({
+                ...layer,
+                annotationTypes: layer.annotationTypes.map((type) =>
+                  type.id === 'text' ? { ...type, labelField: 'label' } : type,
+                ),
+              })),
+            },
+          },
+    ),
+  };
+}
+
 describe('batch: label of the created marking', () => {
   it('is the same as the one from Refs, with and without a name', async () => {
     const result = await runBatch(
@@ -90,6 +113,27 @@ describe('batch: label of the created marking', () => {
     const refs = new Refs({ project: result.project } as never);
     const code = shortCode(result.project, 'm', id);
     expect(refs.label('m', id)).toContain(`Type text ${code}`);
+    expect(result.steps[0]!.description).toContain(`"${refs.label('m', id)}"`);
+  });
+
+  it('reads an unnamed instance as <Type> "<label>" <code> when its labelField is filled', async () => {
+    const result = await runBatch(
+      { project: withLabelField(componentProject()), catalog: new Map() } as never,
+      [
+        {
+          op: 'create_marking',
+          container: 'I1',
+          rect: { x: 10, y: 10, width: 200, height: 100 },
+          annotation: { type: 'test/text', values: { label: 'Sign in' } },
+        },
+      ] as never,
+      deps as never,
+    );
+    expect(result.errors).toEqual([]);
+    const id = result.created.find((c) => c.kind === 'm')!.id;
+    const refs = new Refs({ project: result.project } as never);
+    const code = shortCode(result.project, 'm', id);
+    expect(refs.label('m', id)).toContain(`Type text "Sign in" ${code}`);
     expect(result.steps[0]!.description).toContain(`"${refs.label('m', id)}"`);
   });
 

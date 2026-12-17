@@ -201,7 +201,7 @@ A tree is checked in two passes, and either way a tree with a problem leaves the
 1. **The first pass** checks every node without creating anything: the shape, the type, the simple values, the slots and the aliases (the rows of a table and the references between nodes are checked as the node is created, in the second pass). It uses the model's own checks, so it never refuses what `create_marking` accepts.
 2. **The second pass** creates the nodes. It goes on past a node the model refuses: that node's subtree is skipped and its siblings continue, so every refusal of one run comes at once.
 
-Every problem has the node path (`node`), the code the same problem has in `create_marking` and a message. No new error code exists. A problem about the operation's own arguments (`container`, `inside`, `at`, the limits) has no `node`.
+Every problem has the node path (`node`), the code the same problem has in `create_marking` and a message. An `unknown-field` also has `fields`, the names the type accepts. No new error code exists. A problem about the operation's own arguments (`container`, `inside`, `at`, the limits) has no `node`.
 
 | Problem                                                                                                                                                                            | Code                                               |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
@@ -240,6 +240,7 @@ The second pass goes on past a node the model refuses, as `create_tree`'s does. 
 - The trees of **one batch** have together at most **5,000 nodes** in `plan_changes` and in the renders and previews, and at most **1,000 nodes** in `propose_changes` and `revise_proposal`. The operation that goes over gets `invalid-arguments` with the count and the limit, and nothing of it is created. A valid `plan_changes` whose trees add up to more than 1,000 nodes has a `hint` that says `propose_changes` takes at most 1,000 and that the batch must be split.
 - `update_tree` has the same limits, and every node of the update counts in the batch's budget of nodes, matched or new.
 - To build more than a tree holds, split it into trees of its own, each with `inside` the marking that receives it.
+- To build **more than 1,000 nodes in all as one proposal**, send it in parts: the limit is per call, so `propose_changes` takes the first part and each `revise_proposal` adds another (at most 1,000 nodes each), planned beforehand with `plan_changes` and `proposal`, which starts from the proposal's whole proposed state and cites the earlier parts' items by their final references. A valid `plan_changes` over a proposal whose trees add up to more than 1,000 nodes has a `hint` that says `revise_proposal` takes at most 1,000 per call.
 
 ## Role trees
 

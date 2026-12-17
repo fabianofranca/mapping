@@ -291,4 +291,22 @@ describe('get_component through the tool, with a library on disk', () => {
     const last = answer.fields.find((f) => f.key === 'last')!;
     expect(last).toMatchObject({ optionSet: 'grid.cell', optionCount: 21 });
   });
+
+  it('doc: false leaves the document out and lists it in omitted; the default is unchanged', async () => {
+    const withDoc = await getComponent(roots, {
+      reference: 'material3-compose',
+      type: 'chip',
+    });
+    expect(typeof withDoc.doc).toBe('string');
+    const bytes = size(withDoc.doc);
+    const out = await getComponent(roots, {
+      reference: 'material3-compose',
+      type: 'chip',
+      doc: false,
+    });
+    expect(out).not.toHaveProperty('doc');
+    expect(out.omitted as Omitted[]).toContainEqual({ part: 'doc', bytes });
+    expect(out.fields).toEqual(withDoc.fields);
+    expect((withDoc.omitted as Omitted[]).some((o) => o.part === 'doc')).toBe(false);
+  });
 });

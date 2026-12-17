@@ -205,6 +205,8 @@ export const componentMessages = {
   // Warning
   'component.fontFamilyInvalid':
     'font family not valid for CSS ({family}): the text falls back to sans-serif',
+  'component.textFillIgnored':
+    'fill does nothing on a text node; the text color is color',
   'component.colorUnknown':
     'not a color of the format: {value} (use #rrggbb, rgb(), hsl(), transparent or none)',
 } as const;

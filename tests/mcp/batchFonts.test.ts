@@ -26,6 +26,7 @@ import { openPreview } from '../../mcp/renderPreview';
 import { createServer } from '../../mcp/server';
 import { NOW } from '../model/fixtures';
 import { projectWithLayer } from '../support/projectWithLayer';
+import { withFullDetail } from './workspace';
 
 // PF3 (#3942, stage #2966, decisions 5 to 7 and 10): a batch that applies, updates or removes a library with `fonts`
 // fits, arranges and checks the drawing with that library's fonts, and lays every tree out again when the bytes of
@@ -139,7 +140,7 @@ interface Reply {
 }
 
 async function call(name: string, args: Record<string, unknown>): Promise<Reply> {
-  const result = await client.callTool({ name, arguments: args });
+  const result = await client.callTool({ name, arguments: withFullDetail(name, args) });
   const content = result.content as { type: string; text?: string }[];
   return {
     isError: result.isError === true,
