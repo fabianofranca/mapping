@@ -15,7 +15,6 @@ import type { ImageServer } from './imageServer';
 import { rectJson, urlFields } from './imageTools';
 import type { ImageResult, ImageSource } from './imageTools';
 import type { Refs } from './items';
-import type { Operation } from './operations';
 import type { Roots } from './paths';
 import {
   drawContainer,
@@ -39,7 +38,7 @@ import {
 export interface CompareArgs {
   readonly ref?: string | undefined;
   readonly proposal?: string | undefined;
-  readonly operations?: readonly Operation[] | undefined;
+  readonly operations?: readonly unknown[] | undefined;
   readonly operationsFile?: string | undefined;
 }
 

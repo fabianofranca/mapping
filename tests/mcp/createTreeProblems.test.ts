@@ -74,6 +74,19 @@ describe.each(SCREEN_LIBRARIES)(
       nothingCreated(reply);
     });
 
+    it('an unknown field lists the type fields, so the agent fixes it without another read', async () => {
+      const reply = await plan(
+        ws.mcp,
+        withTree({
+          type: kit.root,
+          children: [{ type: kit.labeled.type, values: { nope: 'x' } }],
+        }),
+      );
+      expect(codesByNode(reply)).toEqual([['tree.children[0]', 'unknown-field']]);
+      expect(reply.errors![0]!.fields).toEqual(expect.arrayContaining([kit.labeled.key]));
+      expect(reply.errors![0]!.fields).not.toContain('nope');
+    });
+
     it('the message of a rect says that a tree carries no geometry', async () => {
       const reply = await plan(
         ws.mcp,
@@ -451,7 +464,7 @@ describe('create_tree pending items stay pending', () => {
   const call = async (w: Workspace, operations: unknown[]): Promise<TreePlan> => {
     const result = await w.client.callTool({
       name: 'plan_changes',
-      arguments: { project: 'slots', operations },
+      arguments: { project: 'slots', operations, detail: 'full' },
     });
     const text = (result.content as { text: string }[])[0]!.text;
     expect(result.isError, text).not.toBe(true);

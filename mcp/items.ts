@@ -2,6 +2,7 @@ import {
   ancestorsOf,
   annotationShortLabel,
   formatRef,
+  markingInstanceLabel,
   markingTypeName,
   matchShortCode,
   parseAnyRef,
@@ -113,7 +114,10 @@ export class Refs {
     if (!marking) return markingId;
     if (marking.name !== null) return marking.name;
     const code = shortCode(this.project, 'm', markingId);
-    return `${markingTypeName(this.project, markingId) ?? 'Marking'} ${code}`;
+    const typeName = markingTypeName(this.project, markingId);
+    if (typeName === null) return `Marking ${code}`;
+    const label = markingInstanceLabel(this.project, markingId);
+    return label === null ? `${typeName} ${code}` : `${typeName} "${label}" ${code}`;
   }
 
   /** `Container › Parent › Marking` (`Canvas › Parent › Marking` on the canvas). */

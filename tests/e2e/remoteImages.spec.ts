@@ -723,6 +723,9 @@ test.describe('remote images: package that arrives through a proposal', () => {
 
 /** Selects the first Avatar through the marking Tree and waits for the Foto field in the panel. */
 async function selectFirstMarking(page: Page): Promise<void> {
-  await page.getByText('Avatar', { exact: true }).first().click();
+  await page
+    .getByText(/^Avatar( · .*)?$/)
+    .first()
+    .click();
   await expect(page.getByLabel('Foto', { exact: true })).toBeVisible();
 }

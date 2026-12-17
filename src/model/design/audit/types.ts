@@ -4,6 +4,7 @@ import type { DrawingModeMap as DrawingMode } from '../../types';
 import type { ModelMessage } from '../../modelMessage';
 import { templateMessage, type ModelMessageTemplateCode } from '../../messages';
 import type { DesignSeverity } from '../rules';
+import type { Project } from '../../types';
 
 // The contract of the design audit (stage #3587, decisions 1, 2 and 6): what a finding and a skip are,
 // what the audit takes and gives. Pure, no browser API. Every check and both MCP tools read these types.
@@ -87,6 +88,24 @@ export interface DesignSkip {
 /** The library the audit picked for a container (decision 5): `spec` is its id, `null` with none. */
 export interface AuditLibrary {
   readonly spec: string | null;
+  /** The library's own findings, once per type (decisions 5 and 30 of #4002); absent or empty without any. */
+  readonly entries?: readonly LibraryEntry[];
+}
+
+/** What the default drawing of one type brings to every screen that uses it, reported once for the type. */
+export interface LibraryEntry {
+  readonly spec: string;
+  /** The type id inside the specialization. */
+  readonly type: string;
+  readonly name: string;
+  /** How many instances of the screen carry what is reported. */
+  readonly instances: number;
+  /** The findings of the default drawing (no marking), with their severity. */
+  readonly findings: readonly DesignFinding[];
+  /** The text sizes only the default drawing brings, which `typography.max-sizes` does not count. */
+  readonly sizes: readonly number[];
+  /** Says what `sizes` are, when there are some. */
+  readonly sizesText?: ModelMessage;
 }
 
 export interface DesignAudit {
@@ -114,6 +133,11 @@ export interface DesignAuditContext {
   readonly modes?: readonly ModeDrawings[];
   /** Narrows the run to these check codes; absent runs every check. */
   readonly checks?: readonly string[];
+  /**
+   * Draws the stock project (`stockProject`: the container with each audited type once, with its default values) so the
+   * audit can tell the library's own findings from the screen's. Without it nothing is set apart.
+   */
+  readonly drawStock?: (project: Project) => ComponentDrawings;
 }
 
 /** The key of decision 6: two findings with the same key are the same finding. */

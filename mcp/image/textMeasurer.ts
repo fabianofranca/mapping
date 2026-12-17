@@ -3,6 +3,7 @@ import {
   fontExtents,
   layingFace,
   LIBRARY_SLANT,
+  noteMissingGlyphs,
   textWidth,
   type Synthesis,
 } from './glyphs';
@@ -33,6 +34,7 @@ import {
 // from here, so the scene rasterizer stays free of it.
 
 export { textWidth };
+export { missingGlyphText, takeMissingGlyphs, type MissingGlyph } from './glyphs';
 
 /** Weight from which the bold font kicks in. */
 const BOLD_FROM = 600;
@@ -262,7 +264,7 @@ export function measurerFor(book: FontBook): TextMeasurer {
     // measure works per text, not per line (stage #2267, decision 2).
     // The measurer memoizes by (text, font, limit): the fonts of a `FontBook` do not change, so
     // the measurement holds as long as the reader exists (decision 19 of #1078).
-    measure = cachedMeasurer(
+    const cached = cachedMeasurer(
       (text, font, maxWidth) =>
         measureLines(
           text,
@@ -274,6 +276,11 @@ export function measurerFor(book: FontBook): TextMeasurer {
         ),
       { limit: MEASURE_CACHE_LIMIT },
     );
+    // The glyph check runs outside the cache: a text measured before (an earlier batch) is still checked.
+    measure = (text, font, maxWidth) => {
+      noteMissingGlyphs(book, text, font);
+      return cached(text, font, maxWidth);
+    };
     measurers.set(book, measure);
   }
   return measure;

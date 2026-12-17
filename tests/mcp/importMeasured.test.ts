@@ -156,7 +156,7 @@ interface Reply {
 async function plan(operations: unknown[]): Promise<Reply> {
   const result = await client.callTool({
     name: 'plan_changes',
-    arguments: { project: 'screens', operations },
+    arguments: { project: 'screens', operations, detail: 'full' },
   });
   const text = (result.content as { text: string }[])[0]!.text;
   return { isError: result.isError === true, data: JSON.parse(text) };

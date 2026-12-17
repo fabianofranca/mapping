@@ -201,23 +201,23 @@ describe.each(SCREEN_LIBRARIES)('audit_container on the Team screen of $id', (li
       }
       expect(countByCheck(a.findings)).toEqual({
         'contrast-low': 4,
-        'text-too-small': 4,
+        'text-too-small': 3,
         'spacing-proximity': 1,
         'edge-crowded': 7,
       });
       // `must` before `should`, then the order of the checks.
       expect(a.findings.map((f) => f.severity)).toEqual([
         ...Array(4).fill('must'),
-        ...Array(12).fill('should'),
+        ...Array(11).fill('should'),
       ]);
       expect(a.counts).toEqual({
         must: 4,
-        should: 12,
+        should: 11,
         checks: {
           'spacing-proximity': 1,
           'edge-crowded': 7,
           'contrast-low': 4,
-          'text-too-small': 4,
+          'text-too-small': 3,
         },
       });
       expect(a.drawingModes).toEqual([{}]);
