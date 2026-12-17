@@ -25,7 +25,7 @@ import {
   componentsOf,
   packagesInScope,
   type ScopeArgs,
-} from './componentSearch';
+} from './libraryScope';
 import { checkPatternNodes } from '../src/model/libraryPatterns';
 import { MAX_DOC_BYTES } from './docFiles';
 import { ToolError } from './errors';
@@ -35,8 +35,7 @@ import type { Roots } from './paths';
 
 // `list_patterns` and `get_pattern` (stage #3591, SP3; `list_patterns` without a question: #5409, decision 25): what the libraries in scope say
 // about screens and what the project already has. Read-only. The filter and the limit live in `src/model/patternSearch.ts`
-// and the project's screens in `src/model/projectScreens.ts`; this file opens the libraries in scope (the helper
-// `search_components` uses), reads the pattern files and the documents and builds the JSON.
+// and the project's screens in `src/model/projectScreens.ts`; this file opens the libraries in scope (`libraryScope.ts`), reads the pattern files and the documents and builds the JSON.
 
 type Json = Record<string, unknown>;
 
