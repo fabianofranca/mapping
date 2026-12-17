@@ -267,10 +267,10 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R133.'))).toHaveLength(40);
     expect(blockOf('R133.1')).toEqual([3]);
     expect(blockOf('R133.40')).toEqual([3]);
-    // R134 (Material 3 v23, #5319 INT): 30 steps in four parts, in block 3, next to R120.
+    // R134 (Material 3 v23, #5319 INT): 30 steps in four parts, in block 4 (SM1 of #4002: R133 from main took block 3 to 431,349, so R134 moved to block 4).
     expect(steps.filter((s) => s.startsWith('R134.'))).toHaveLength(30);
-    expect(blockOf('R134.1')).toEqual([3]);
-    expect(blockOf('R134.30')).toEqual([3]);
+    expect(blockOf('R134.1')).toEqual([4]);
+    expect(blockOf('R134.30')).toEqual([4]);
   });
 
   it('every step from R0 to R134 is in exactly one block, and R0 in all of them', () => {
