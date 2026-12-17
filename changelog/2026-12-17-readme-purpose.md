@@ -1,4 +1,4 @@
-# README purpose — [Não lançado] (épico `epic/readme-purpose`, PR #5422, MCP unchanged, schema v32)
+# README purpose — 2026-12-17 (épico `epic/readme-purpose`, PR #5422, MCP unchanged, schema v32)
 
 ## Adicionado
 
