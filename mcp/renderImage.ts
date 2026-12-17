@@ -208,6 +208,8 @@ async function drawRegion(
     pinned,
   );
   await checkpoint(options.signal);
+  // Characters noted before this drawing (a batch's layout, another container) are not this drawing's (CL1, P6).
+  glyphNotes(refs);
   const scaleX = width / region.width;
   const scaleY = height / region.height;
   const drawn = await paintContainerDrawingsWithImages(
