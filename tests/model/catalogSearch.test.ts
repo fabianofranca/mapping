@@ -14,7 +14,7 @@ import { files as m3Files } from '../support/material3Library';
 import { SCREEN_LIBRARIES, libraryFiles } from '../support/screenLibraries';
 
 // The search of a Catalog (stage #3658, B2, decisions 24 and 26): the Catalog ranks the types the way
-// `search_components` does over the same library, falls back to the filter when nothing ranks, and reads
+// the component search does over the same library, falls back to the filter when nothing ranks, and reads
 // the library's own text whatever language it is written in.
 
 const ui = SCREEN_LIBRARIES.find((l) => l.id === 'ui')!;
@@ -29,9 +29,8 @@ function typeIds(catalog: Catalog, query: string): string[] {
 describe('searchCatalog on the ui fixture', () => {
   it('ranks the types as the component search ranks them over the same library', () => {
     const library = catalogSearchLibrary(uiCatalog) as SearchLibrary;
-    const total = uiCatalog.layers.reduce((n, l) => n + l.entries.length, 0);
     for (const query of ['main action', 'secondary action', 'a toggle for a setting']) {
-      const expected = searchComponents([library], { query, limit: total }).matches;
+      const expected = searchComponents([library], { query }).matches;
       const answer = searchCatalog(uiCatalog, query);
       expect(answer.mode).toBe('ranked');
       if (answer.mode !== 'ranked') continue;
@@ -45,7 +44,7 @@ describe('searchCatalog on the ui fixture', () => {
   it('lists every match, not only the first five', () => {
     expect(typeIds(uiCatalog, 'action').length).toBeGreaterThan(0);
     const library = catalogSearchLibrary(uiCatalog) as SearchLibrary;
-    const all = searchComponents([library], { query: 'a', limit: 100 }).matches.length;
+    const all = searchComponents([library], { query: 'a' }).matches.length;
     expect(typeIds(uiCatalog, 'a').length).toBe(all);
   });
 

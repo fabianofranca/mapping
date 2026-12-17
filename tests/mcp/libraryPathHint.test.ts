@@ -32,7 +32,6 @@ const bare = UI.id;
 describe.each([
   ['list_components', {}],
   ['get_component', { type: 'button' }],
-  ['search_components', { query: 'button' }],
   ['list_patterns', {}],
   ['get_design_guidance', {}],
 ])('%s with a path written from the root folder name', (tool, extra) => {

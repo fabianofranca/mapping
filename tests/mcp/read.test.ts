@@ -1136,7 +1136,6 @@ describe('resources and instructions', () => {
       'render_page',
       'resolve',
       'revise_proposal',
-      'search_components',
       'validate_library',
       'validate_specialization',
       'wait_for_comment',
@@ -1177,7 +1176,6 @@ describe('resources and instructions', () => {
         'get_proposal_review',
         'get_design_guidance',
         'audit_container',
-        'search_components',
         'render_catalog',
         'list_reference_libraries',
         'get_reference_file',
@@ -1196,10 +1194,9 @@ describe('resources and instructions', () => {
     expect(mcp.client.getInstructions()).toContain(
       'After building or changing a screen, read audit_container on it',
     );
-    // Stage #3588, FC3 (decision 14): choosing a component for a job points to search_components.
-    expect(mcp.client.getInstructions()).toContain(
-      'To choose a component for a job, call search_components before reading the components one by one.',
-    );
+    // Stage #5409, C2 (decision 26): there is no search_components and the instructions do not cite it.
+    expect(mcp.client.getInstructions()).not.toContain('search_components');
+    expect(tools.map((t) => t.name)).not.toContain('search_components');
     // Stage #3591, SP3: the two pattern tools exist and say what they return.
     expect(mcp.client.getInstructions()).toContain(
       "list_patterns lists the screen patterns of the libraries in scope and the screens the project already has; get_pattern returns one pattern's tree and states in the form create_tree takes.",

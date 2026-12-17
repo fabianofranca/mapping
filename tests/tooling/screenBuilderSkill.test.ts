@@ -135,17 +135,17 @@ describe('screen-builder skill', () => {
     expect(titles).toEqual(SECTIONS);
   });
 
-  it('has the seven steps of the flow, in order, and one line on what a later tool replaces in step 4', () => {
+  it('has the seven steps of the flow, in order, and no "Later:" line', () => {
     const flow = skillSection('The flow');
     const steps = [...flow.matchAll(/^### (\d+)\. (.+)$/gm)];
     expect(steps.map((match) => match[1])).toEqual(['1', '2', '3', '4', '5', '6', '7']);
     expect(steps.map((match) => match[2])).toEqual(STEPS);
     const bodies = flow.split(/^### /m).slice(1);
-    // The step that a later tool replaces says so in one line (a "Later:" line); step 5 is built with one tree.
+    // No step waits for a later tool: step 4 chooses with the field sheet, `get_component` and `render_catalog` (#5409, C2).
     const withLater = bodies
       .map((body, index) => (/^Later: .+\.$/m.test(body) ? index + 1 : 0))
       .filter((n) => n > 0);
-    expect(withLater).toEqual([4]);
+    expect(withLater).toEqual([]);
   });
 
   it('has the design checklist of version 1', () => {
