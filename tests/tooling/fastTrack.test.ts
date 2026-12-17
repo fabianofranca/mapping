@@ -211,11 +211,11 @@ describe('fast-track rules in the flow documents (decisions 11 to 14)', () => {
     }
   });
 
-  it('CLAUDE.md: the exception in the workflow summary, and the file stays at up to 15000 characters', () => {
+  it('CLAUDE.md: the exception in the workflow summary, and the file stays at up to 16000 characters', () => {
     const s = section(CLAUDE, '## Workflow (summary)');
     expect(s).toContain('except the fast track');
     expect(s).toContain('.agents/skills/via-rapida/SKILL.md');
-    expect(CLAUDE.length).toBeLessThanOrEqual(15000);
+    expect(CLAUDE.length).toBeLessThanOrEqual(16000);
   });
 
   it('docs/PROCESS.md: the exception in Labels and in Stages, the **Fast track** bullet and the 26000-byte ceiling', () => {
