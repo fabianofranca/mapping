@@ -1,4 +1,4 @@
-# AGENTS.md states the purpose and the three principles — [Não lançado] (épico `epic/agents-md-purpose`, PR #5426, MCP unchanged (0.131.0), schema v32)
+# AGENTS.md states the purpose and the three principles — 2026-12-17 (épico `epic/agents-md-purpose`, PR #5426, MCP unchanged (0.131.0), schema v32)
 
 ## Adicionado
 
