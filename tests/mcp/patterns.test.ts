@@ -8,7 +8,7 @@ import {
 } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { NO_PATTERNS_HINT, NO_PATTERN_MATCH_HINT } from '../../src/model';
+import { NO_PATTERNS_HINT } from '../../src/model';
 import type { IntentNode } from '../../src/model/intentTree';
 import {
   SCREEN_LIBRARIES,
@@ -38,8 +38,6 @@ interface Entry {
   states?: string[];
   error?: string;
   hasDoc: boolean;
-  score?: number;
-  why?: { words: string; in: string; weight: number }[];
 }
 
 interface Screen {
@@ -53,14 +51,9 @@ interface Screen {
   nodes: number;
   roots: string[];
   variants?: string[];
-  score?: number;
-  why?: { words: string; in: string; weight: number }[];
 }
 
 interface Listing {
-  query?: string;
-  interpreted?: { words: string }[];
-  unmatched?: string[];
   patterns: Entry[];
   screens?: Screen[];
   more: { patterns: number; screens: number };
@@ -129,18 +122,8 @@ describe('the arguments (decision 16)', () => {
     ['specId without project', { specId: 'ui' }, '`specId` needs `project`'],
     [
       'neither project nor path',
-      { query: 'team' },
+      { limit: 5 },
       'give `project` (every applied specialization, or one with `specId`) or `path`',
-    ],
-    [
-      'a blank query',
-      { path: 'screens/specs/ui', query: '  ' },
-      '`query` is 1 to 200 characters',
-    ],
-    [
-      'a query of 201 characters',
-      { path: 'screens/specs/ui', query: 'a'.repeat(201) },
-      '`query` is 1 to 200 characters',
     ],
     [
       'limit 0',
@@ -197,7 +180,6 @@ describe('a library by path (decisions 14 and 16)', () => {
     expect(result.more).toEqual({ patterns: 0, screens: 0 });
     expect(result).not.toHaveProperty('screens');
     expect(result).not.toHaveProperty('hint');
-    expect(result.patterns.every((p) => p.score === undefined)).toBe(true);
   });
 
   it('a library without patterns answers with no error, no warning and the hint on its entry', async () => {
@@ -270,7 +252,6 @@ describe('the libraries of a project and its screens (decisions 16 and 18)', () 
     expect(team!.nodes).toBeGreaterThan(10);
     expect(team!.variants).toEqual(states.map((s) => s.ref));
     for (const state of states) expect(state.variants).toContain(team!.ref);
-    expect(screens.every((s) => s.score === undefined)).toBe(true);
   });
 
   it('with `specId`, only the screens with an instance of that library', async () => {
@@ -296,43 +277,22 @@ describe('the libraries of a project and its screens (decisions 16 and 18)', () 
   });
 });
 
-describe('the question (decision 17)', () => {
-  it('ranks the patterns and the screens of the project, each with why', async () => {
-    const result = await list({ project: PROJECT, query: 'team' });
-    expect(result.query).toBe('team');
-    expect(result.interpreted).toEqual([{ words: 'team' }]);
-    expect(result.unmatched).toEqual([]);
+describe('no question (decision 25)', () => {
+  it('answers no score, why, query, interpreted or unmatched, in library and file order', async () => {
+    const result = await list({ project: PROJECT });
     expect(ids(result)).toEqual(['ui/team-list', 'ui/team-list-wide']);
-    expect(result.patterns[0]).toMatchObject({
-      score: 6,
-      why: [{ words: 'team', in: 'name', weight: 6 }],
-    });
-    expect(result.screens!.map((s) => [s.name, s.score])).toEqual([
-      ['Team', 6],
-      ['Team — empty', 6],
-      ['Team — loading', 6],
-      ['Team — error', 6],
-    ]);
-    expect(result.screens![0]!.why).toEqual([{ words: 'team', in: 'name', weight: 6 }]);
+    for (const key of ['query', 'interpreted', 'unmatched', 'hint'])
+      expect(result).not.toHaveProperty(key);
+    for (const entry of [...result.patterns, ...result.screens!]) {
+      expect(entry).not.toHaveProperty('score');
+      expect(entry).not.toHaveProperty('why');
+    }
   });
 
-  it('an alias and the document are read; `whenNot` is not', async () => {
-    const byAlias = await list({ path: 'screens/specs/ui', query: 'members' });
-    expect(byAlias.patterns[0]!.why).toEqual([
-      { words: 'member', in: 'alias', weight: 5 },
-    ]);
-    // The words of `whenNot` of team-list ("A list without search or without a main action.").
-    const byWhenNot = await list({ path: 'screens/specs/ui', query: 'without' });
-    expect(byWhenNot.patterns).toEqual([]);
-  });
-
-  it('nothing matched gives the empty lists, `unmatched` and the hint', async () => {
-    const result = await list({ project: PROJECT, query: 'zebra' });
-    expect(result.patterns).toEqual([]);
-    expect(result.screens).toEqual([]);
-    expect(result.unmatched).toEqual(['zebra']);
-    expect(result.hint).toBe(NO_PATTERN_MATCH_HINT);
-    expect(result.libraries).toHaveLength(2);
+  it('a call with a `query` answers the whole list, unranked', async () => {
+    const plain = await list({ project: PROJECT });
+    const asked = await list({ project: PROJECT, query: 'zebra' });
+    expect(asked).toEqual(plain);
   });
 });
 

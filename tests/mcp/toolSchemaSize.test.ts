@@ -11,10 +11,11 @@ import { createServer } from '../../mcp/server';
  * `tools/list` sum 88,603 bytes (the sum of `JSON.stringify(inputSchema).length` of every tool, the `schemaBytes` of
  * `npm run perf:mcp`) and the whole response (`JSON.stringify({ tools }).length`, the `tools/list` row of
  * `npm run perf:mcp`) is 199,982 (682,940 on `main` before the delivery; 181,804 after B1 alone). The ceilings are
- * the measures + 1.5%.
+ * the measures + 1.5%. Measured again in stage #5409, phase C1 (decision 29), with `translate_roles` and the
+ * `query` of `list_patterns` gone (59 tools): 87,543 and 196,894.
  */
-const MEASURED_TOTAL = 88_603;
-const MEASURED_LIST = 199_982;
+const MEASURED_TOTAL = 87_543;
+const MEASURED_LIST = 196_894;
 const TOTAL_CEILING = Math.ceil(MEASURED_TOTAL * 1.015);
 const LIST_CEILING = Math.ceil(MEASURED_LIST * 1.015);
 /** No single tool's input schema goes past this. */
