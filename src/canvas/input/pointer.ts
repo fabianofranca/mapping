@@ -1277,8 +1277,9 @@ export class PointerInput {
         : routePointsBase(shape, arrowPointsSpace(project, arrow).placement).filter(
             (_, i) => i !== handle.index,
           );
-    // The only bend of a route around the screens: removing it changes nothing the person sees.
-    if (rest.length === 0 && arrow.points.length === 0) return;
+    // A bend of a route around the screens the person has not touched: removing it would drop the sides the detour
+    // used and redraw the rest across a screen, so it stays.
+    if (arrow.points.length === 0) return;
     const result = actions.setArrowRoute(arrowId, rest);
     if (result.ok) ui.selection.value = { kind: 'arrow', id: arrowId };
   }

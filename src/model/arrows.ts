@@ -374,6 +374,8 @@ const obstaclesByPage = memoByProject(
 export interface ObstacleKey {
   readonly near: readonly Rect[];
   readonly wide: readonly unknown[] | null;
+  /** The drawn route's bounding box grown by the clearance, and the page's obstacles that touch it. */
+  readonly reach: { readonly box: Rect; readonly obstacles: readonly Rect[] } | null;
 }
 
 interface Nearby {
@@ -426,8 +428,33 @@ export function arrowObstacleKey(
   const nearby = nearbyOf(p, arrow);
   if (!nearby) return undefined;
   const widened = (route.detour?.obstacles.length ?? 0) > nearby.near.length;
-  return { near: nearby.near, wide: widened ? nearby.page : null };
+  return {
+    near: nearby.near,
+    wide: widened ? nearby.page : null,
+    reach: reachOf(nearby, route),
+  };
 }
+
+/** A route that runs outside the search window depends on what lies where it runs: its box and the screens in it. */
+function reachOf(nearby: Nearby, route: ArrowRoute): ObstacleKey['reach'] {
+  if (!route.detour) return null;
+  const all = [...route.points, ...route.detour.bends];
+  if (all.length === 0) return null;
+  const xs = all.map((q) => q.x);
+  const ys = all.map((q) => q.y);
+  const x = Math.min(...xs) - AVOID_CLEARANCE;
+  const y = Math.min(...ys) - AVOID_CLEARANCE;
+  const box = {
+    x,
+    y,
+    width: Math.max(...xs) + AVOID_CLEARANCE - x,
+    height: Math.max(...ys) + AVOID_CLEARANCE - y,
+  };
+  return { box, obstacles: inBox(nearby, box) };
+}
+
+const inBox = (nearby: Nearby, box: Rect): Rect[] =>
+  nearby.page.filter((o) => rectsTouch(box, o.rect)).map((o) => o.rect);
 
 /**
  * Does the stored key still describe the arrow's surroundings? Moving a screen that stays out of the arrow's window
@@ -441,7 +468,9 @@ export function obstacleKeyHolds(
   const nearby = nearbyOf(p, arrow);
   if (!key || !nearby) return key === undefined && nearby === undefined;
   return (
-    sameRects(key.near, nearby.near) && (key.wide === null || key.wide === nearby.page)
+    sameRects(key.near, nearby.near) &&
+    (key.wide === null || key.wide === nearby.page) &&
+    (key.reach === null || sameRects(key.reach.obstacles, inBox(nearby, key.reach.box)))
   );
 }
 

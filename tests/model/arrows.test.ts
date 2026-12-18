@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { threeInARow } from './arrowAvoidFixture';
+import {
+  screenOf,
+  screensProject,
+  threeInARow,
+  withArrowBetween,
+  withMarking,
+} from './arrowAvoidFixture';
 import {
   addAnnotation,
   addTypedAnnotation,
@@ -778,6 +784,29 @@ describe('the obstacle key of an automatic arrow (stage #5409, A1)', () => {
     expect(obstacleKeyHolds(key, { ...p }, arrow)).toBe(true);
     expect(obstacleKeyHolds(key, moveS(p, 'FAR', 95000), arrow)).toBe(true);
     expect(obstacleKeyHolds(key, moveS(p, 'S2', 900), arrow)).toBe(false);
+  });
+
+  it('fails when a screen lands across a route that runs beyond the search window', () => {
+    let p = screensProject([
+      { id: 'A', rect: { x: 0, y: 0, width: 100, height: 100 } },
+      { id: 'B', rect: { x: 500, y: 0, width: 100, height: 100 } },
+      { id: 'C', rect: { x: 200, y: -3000, width: 100, height: 6100 } },
+    ]);
+    p = withMarking(p, 'ma', 'A', { x: 10, y: 10, width: 20, height: 20 });
+    p = withMarking(p, 'mb', 'B', { x: 10, y: 10, width: 20, height: 20 });
+    p = withArrowBetween(p, 'ar', 'ma', 'mb', 'straight');
+    const arrow = p.arrows[0] as Arrow;
+    const route = arrowRoute(p, arrow) as never;
+    expect(route).toHaveProperty('detour');
+    const key = arrowObstacleKey(p, arrow, route);
+    const withD: Project = {
+      ...p,
+      containers: [
+        ...p.containers,
+        screenOf({ id: 'D', rect: { x: 200, y: -3100, width: 100, height: 100 } }),
+      ],
+    };
+    expect(obstacleKeyHolds(key, withD, arrow)).toBe(false);
   });
 
   it('is undefined for an arrow the person routed', () => {

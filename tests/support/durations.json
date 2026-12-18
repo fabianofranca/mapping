@@ -598,7 +598,6 @@
   "tests/mcp/pagesRead.test.ts": 0.2,
   "tests/mcp/pagesWrite.test.ts": 0.7,
   "tests/mcp/paths.test.ts": 0.1,
-  "tests/mcp/patternProof.test.ts": 3.8,
   "tests/mcp/patterns.test.ts": 1,
   "tests/mcp/people.test.ts": 0.1,
   "tests/mcp/peopleMentions.test.ts": 0.2,

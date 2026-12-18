@@ -1,4 +1,4 @@
-# Arrows and composition — [Não lançado] (épico `epic/arrows-and-composition`, PR #5420, MCP 0.133.0, schema v32)
+# Arrows and composition — 2026-12-18 (épico `epic/arrows-and-composition`, PR #5420, MCP 0.133.0, schema v32)
 
 ## Alterado
 

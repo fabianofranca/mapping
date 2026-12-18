@@ -102,7 +102,7 @@ function patternsLine(spec: Spec): ReadinessLine {
       patterns.length === 0
         ? 'no screen patterns'
         : `${patterns.length} screen pattern(s)${classes === '' ? '' : `; by window class: ${classes}`}`,
-    hint: 'patterns (and `appliesIn` per window class) are how list_patterns ranks screens; see "Screen patterns" in docs/SPEC-FORMAT.md',
+    hint: 'patterns (and `appliesIn` per window class) are what list_patterns lists and filters by containerClasses; see "Screen patterns" in docs/SPEC-FORMAT.md',
   };
 }
 
