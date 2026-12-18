@@ -55,7 +55,7 @@ function build(columnWidth = 260): Project {
       annotationId: 'A_C',
       parentId: null,
       typeId: 'column',
-      rect: { x: 20, y: 20, width: columnWidth, height: 100 },
+      rect: { x: 20, y: 20, width: columnWidth, height: 120 },
     },
     approximateMeasurer,
   );
@@ -83,10 +83,10 @@ describe('R9.26: full slot', () => {
     expect(
       ['B1', 'B2', 'B3'].map((id) => p.markings.find((m) => m.id === id)!.parentId),
     ).toEqual(['C', 'C', 'C']);
-    // The first two stack with gap 8; the third does not fit below (88 of 100 used).
+    // The first two stack with gap 8; the third does not fit below (104 of 120 used: the buttons are 48 tall).
     expect(b2).toEqual({ ...b1, y: b1.y + b1.height + 8 });
     expect(b3.x).toBe(b1.x + b1.width + 8);
-    expect(b3.y).toBe(20 + 100 - b3.height);
+    expect(b3.y).toBe(20 + 120 - b3.height);
     // It fit the slot (without `ignored-argument`): the row break is not a "full slot".
     const before: Project = {
       ...p,

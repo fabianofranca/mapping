@@ -12,6 +12,9 @@
 // Third exception (B2 of #5319, decision 17, the owner's choice P5): the two hashes of `alert-dialog/empty` moved because
 // a dialog with no title, text or confirm button now draws its hints ("Title", "Supporting text", "Confirm", in
 // `on-surface-variant`); every dialog with a value draws as before.
+// Fourth exception (A2 of #5441, decision 15): the sixteen hashes of the eight `switch` cases moved because the switch lays
+// out 48 tall (Compose's `minimumInteractiveComponentSize`) and draws its 52 × 32 visible switch centered: the image is
+// 200 × 48 (it was 200 × 32) and the switch moved 8 px down; the track, handle and colors are the same.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';

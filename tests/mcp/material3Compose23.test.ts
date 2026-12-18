@@ -185,7 +185,7 @@ describe('a v22 project of material3-compose updated to v23 and then built on', 
         as: '$next',
         container: newRef,
         annotation: { type: T('button'), values: { label: 'Next' } },
-        rect: { x: 20, y: 700, width: 78, height: 40 },
+        rect: { x: 20, y: 700, width: 78, height: 48 },
       },
       { op: 'create_arrow', as: '$flow', from: '$empty', to: '$next' },
       {

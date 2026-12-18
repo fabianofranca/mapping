@@ -6,11 +6,11 @@
   "description": "20 checkbox (CheckboxSize) in the 48 minimum touch target area, with a label: checked (check), unchecked (outline) or indeterminate (dash).",
   "size": {
     "width": 200,
-    "height": 40
+    "height": 48
   },
   "sizing": {
     "width": "fill",
-    "height": 40
+    "height": 48
   },
   "preview": {
     "label": "Remember me",
@@ -29,7 +29,7 @@
         "type": "frame",
         "name": "area",
         "width": 48,
-        "height": 40,
+        "height": 48,
         "layout": {
           "type": "none"
         },

@@ -124,13 +124,13 @@ describe('lazy-vertical-grid: Arrange puts the children in a grid', () => {
       verticalSpacing: 12,
       contentPadding: 0,
     });
-    // Columns of (360 − 8) / 2 = 176: the second starts at 20 + 184; rows of 40 + 12.
+    // Columns of (360 − 8) / 2 = 176: the second starts at 20 + 184; rows of 48 + 12.
     expect(cells(p)).toEqual([
       [20, 20],
       [204, 20],
-      [20, 72],
-      [204, 72],
-      [20, 124],
+      [20, 80],
+      [204, 80],
+      [20, 140],
     ]);
   });
 
@@ -147,8 +147,8 @@ describe('lazy-vertical-grid: Arrange puts the children in a grid', () => {
       [20, 20],
       [143, 20],
       [265, 20],
-      [20, 72],
-      [143, 72],
+      [20, 80],
+      [143, 80],
     ]);
   });
 
@@ -205,7 +205,9 @@ describe('segmented-button: segments of equal width set by the widest', () => {
   });
 
   it('the segments are a grid with one column per option', () => {
-    const repeat = (component('segmented-button').template as Json).children as Json[];
+    // The segments sit in the `visible` frame (the 40-high look centered in the 48 touch target).
+    const visible = (component('segmented-button').template as Json).children as Json[];
+    const repeat = (visible[0].children ?? []) as Json[];
     const grid = repeat.find((c) => c.type === 'repeat') as Json;
     expect(grid.layout).toMatchObject({ type: 'grid', columns: { $rows: 'options' } });
     expect(grid.direction).toBeUndefined();

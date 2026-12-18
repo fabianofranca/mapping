@@ -372,13 +372,13 @@ describe('M3 group C — segmented-button', () => {
   const segments = (d: Drawing) =>
     allNamed(d, 'segment').map((n) => ({ n, ...boxOf(d, n) }));
 
-  it('segments of equal width (repeat distribute fill) with 2, 3 and 4 options, height 40', () => {
+  it('segments of equal width (repeat distribute fill) with 2, 3 and 4 options, height 48 (the touch target)', () => {
     for (const count of [2, 3, 4]) {
       const options = Array.from({ length: count }, (_, i) =>
         option(`Option ${i + 1}`, i === 0 ? 'true' : 'false'),
       );
       const d = draw('segmented-button', { options, selection: 'single' });
-      expect([d.root.width, d.root.height]).toEqual([W, 40]);
+      expect([d.root.width, d.root.height]).toEqual([W, 48]);
       const segs = segments(d);
       expect(segs).toHaveLength(count);
       const widths = segs.map((s) => s.width);
@@ -461,7 +461,8 @@ describe('M3 group C — segmented-button', () => {
       expect(outline.stroke?.width).toBe(1);
       expect(radiusOf(outline)).toBe(Number(tok('corner-full', mode)));
       const b = boxOf(d, outline);
-      expect([b.x, b.y, b.width, b.height]).toEqual([0, 0, W, 40]);
+      // the 40 outline is centered in the 48 touch target: 4 below its top
+      expect([b.x, b.y, b.width, b.height]).toEqual([0, 4, W, 40]);
       // inside the box there is a divider at each boundary between segments
       const dividers = allNamed(d, 'divider')
         .map((n) => ({ n, ...boxOf(d, n) }))

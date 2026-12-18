@@ -6,7 +6,7 @@
   "description": "32 chip with the small shape, like the Compose chips: assist, filter (selected with check), input (trailing icon) and suggestion, each one (except input) with an elevated version; disabled uses on-surface at 0.38 on the content and 0.12 on the container. The input with `avatar` opens with the 24 circular image in place of the leading icon.",
   "size": {
     "width": 232,
-    "height": 32
+    "height": 48
   },
   "sizing": {
     "width": "hug",
@@ -286,209 +286,35 @@
     ],
     "children": [
       {
-        "type": "rect",
-        "name": "level 2 shadow",
+        "type": "frame",
+        "name": "visible",
+        "clip": false,
+        "layout": {
+          "type": "none"
+        },
+        "width": "fill",
+        "height": "hug",
         "anchors": {
           "left": 0,
-          "right": 0,
-          "top": 0,
-          "bottom": 0
+          "centerY": true
         },
-        "fill": {
-          "$if": {
-            "$eq": ["enabled", "false"]
-          },
-          "then": "none",
-          "else": {
-            "$if": {
-              "$and": [
-                {
-                  "$eq": ["selected", "true"]
-                },
-                {
-                  "$or": [
-                    {
-                      "$or": [
-                        {
-                          "$eq": ["style", "filter"]
-                        },
-                        {
-                          "$eq": ["style", "filter-elevated"]
-                        }
-                      ]
-                    },
-                    {
-                      "$eq": ["style", "input"]
-                    }
-                  ]
-                }
-              ]
+        "children": [
+          {
+            "type": "rect",
+            "name": "level 2 shadow",
+            "anchors": {
+              "left": 0,
+              "right": 0,
+              "top": 0,
+              "bottom": 0
             },
-            "then": {
-              "$token": "secondary-container"
-            },
-            "else": {
+            "fill": {
               "$if": {
-                "$or": [
-                  {
-                    "$eq": ["style", "assist-elevated"]
-                  },
-                  {
-                    "$eq": ["style", "filter-elevated"]
-                  },
-                  {
-                    "$eq": ["style", "suggestion-elevated"]
-                  }
-                ]
-              },
-              "then": {
-                "$token": "surface-container-low"
-              },
-              "else": "none"
-            }
-          }
-        },
-        "cornerRadius": {
-          "$token": "corner-small"
-        },
-        "visible": {
-          "$and": [
-            {
-              "$not": {
                 "$eq": ["enabled", "false"]
-              }
-            },
-            {
-              "$or": [
-                {
-                  "$eq": ["style", "assist-elevated"]
-                },
-                {
-                  "$eq": ["style", "filter-elevated"]
-                },
-                {
-                  "$eq": ["style", "suggestion-elevated"]
-                }
-              ]
-            },
-            {
-              "$eq": ["interaction", "hovered"]
-            }
-          ]
-        },
-        "shadow": [
-          {
-            "$token": "elevation-2-point"
-          },
-          {
-            "$token": "elevation-2-ambient"
-          }
-        ]
-      },
-      {
-        "type": "rect",
-        "name": "level 4 shadow",
-        "anchors": {
-          "left": 0,
-          "right": 0,
-          "top": 0,
-          "bottom": 0
-        },
-        "fill": {
-          "$if": {
-            "$eq": ["enabled", "false"]
-          },
-          "then": "none",
-          "else": {
-            "$if": {
-              "$and": [
-                {
-                  "$eq": ["selected", "true"]
-                },
-                {
-                  "$or": [
-                    {
-                      "$or": [
-                        {
-                          "$eq": ["style", "filter"]
-                        },
-                        {
-                          "$eq": ["style", "filter-elevated"]
-                        }
-                      ]
-                    },
-                    {
-                      "$eq": ["style", "input"]
-                    }
-                  ]
-                }
-              ]
-            },
-            "then": {
-              "$token": "secondary-container"
-            },
-            "else": {
-              "$if": {
-                "$or": [
-                  {
-                    "$eq": ["style", "assist-elevated"]
-                  },
-                  {
-                    "$eq": ["style", "filter-elevated"]
-                  },
-                  {
-                    "$eq": ["style", "suggestion-elevated"]
-                  }
-                ]
               },
-              "then": {
-                "$token": "surface-container-low"
-              },
-              "else": "none"
-            }
-          }
-        },
-        "cornerRadius": {
-          "$token": "corner-small"
-        },
-        "visible": {
-          "$and": [
-            {
-              "$not": {
-                "$eq": ["enabled", "false"]
-              }
-            },
-            {
-              "$eq": ["interaction", "dragged"]
-            }
-          ]
-        },
-        "shadow": [
-          {
-            "$token": "elevation-4-point"
-          },
-          {
-            "$token": "elevation-4-ambient"
-          }
-        ],
-        "stroke": {
-          "color": {
-            "$if": {
-              "$or": [
-                {
-                  "$or": [
-                    {
-                      "$eq": ["style", "assist-elevated"]
-                    },
-                    {
-                      "$eq": ["style", "filter-elevated"]
-                    },
-                    {
-                      "$eq": ["style", "suggestion-elevated"]
-                    }
-                  ]
-                },
-                {
+              "then": "none",
+              "else": {
+                "$if": {
                   "$and": [
                     {
                       "$eq": ["selected", "true"]
@@ -512,119 +338,11 @@
                     }
                   ]
                 },
-                {
-                  "$eq": ["enabled", "false"]
-                }
-              ]
-            },
-            "then": "none",
-            "else": {
-              "$token": "outline-variant"
-            }
-          },
-          "width": 1,
-          "align": "inside"
-        }
-      },
-      {
-        "type": "rect",
-        "name": "disabled container",
-        "anchors": {
-          "left": 0,
-          "right": 0,
-          "top": 0,
-          "bottom": 0
-        },
-        "fill": {
-          "$token": "on-surface"
-        },
-        "opacity": {
-          "$token": "state-disabled-container"
-        },
-        "cornerRadius": {
-          "$token": "corner-small"
-        },
-        "visible": {
-          "$and": [
-            {
-              "$eq": ["enabled", "false"]
-            },
-            {
-              "$or": [
-                {
-                  "$or": [
-                    {
-                      "$eq": ["style", "assist-elevated"]
-                    },
-                    {
-                      "$eq": ["style", "filter-elevated"]
-                    },
-                    {
-                      "$eq": ["style", "suggestion-elevated"]
-                    }
-                  ]
+                "then": {
+                  "$token": "secondary-container"
                 },
-                {
-                  "$and": [
-                    {
-                      "$eq": ["selected", "true"]
-                    },
-                    {
-                      "$or": [
-                        {
-                          "$or": [
-                            {
-                              "$eq": ["style", "filter"]
-                            },
-                            {
-                              "$eq": ["style", "filter-elevated"]
-                            }
-                          ]
-                        },
-                        {
-                          "$eq": ["style", "input"]
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        }
-      },
-      {
-        "type": "rect",
-        "name": "disabled outline",
-        "anchors": {
-          "left": 0,
-          "right": 0,
-          "top": 0,
-          "bottom": 0
-        },
-        "fill": "none",
-        "stroke": {
-          "color": {
-            "$token": "on-surface"
-          },
-          "width": 1,
-          "align": "inside"
-        },
-        "opacity": {
-          "$token": "state-disabled-container"
-        },
-        "cornerRadius": {
-          "$token": "corner-small"
-        },
-        "visible": {
-          "$and": [
-            {
-              "$eq": ["enabled", "false"]
-            },
-            {
-              "$not": {
-                "$or": [
-                  {
+                "else": {
+                  "$if": {
                     "$or": [
                       {
                         "$eq": ["style", "assist-elevated"]
@@ -637,177 +355,580 @@
                       }
                     ]
                   },
-                  {
-                    "$and": [
+                  "then": {
+                    "$token": "surface-container-low"
+                  },
+                  "else": "none"
+                }
+              }
+            },
+            "cornerRadius": {
+              "$token": "corner-small"
+            },
+            "visible": {
+              "$and": [
+                {
+                  "$not": {
+                    "$eq": ["enabled", "false"]
+                  }
+                },
+                {
+                  "$or": [
+                    {
+                      "$eq": ["style", "assist-elevated"]
+                    },
+                    {
+                      "$eq": ["style", "filter-elevated"]
+                    },
+                    {
+                      "$eq": ["style", "suggestion-elevated"]
+                    }
+                  ]
+                },
+                {
+                  "$eq": ["interaction", "hovered"]
+                }
+              ]
+            },
+            "shadow": [
+              {
+                "$token": "elevation-2-point"
+              },
+              {
+                "$token": "elevation-2-ambient"
+              }
+            ]
+          },
+          {
+            "type": "rect",
+            "name": "level 4 shadow",
+            "anchors": {
+              "left": 0,
+              "right": 0,
+              "top": 0,
+              "bottom": 0
+            },
+            "fill": {
+              "$if": {
+                "$eq": ["enabled", "false"]
+              },
+              "then": "none",
+              "else": {
+                "$if": {
+                  "$and": [
+                    {
+                      "$eq": ["selected", "true"]
+                    },
+                    {
+                      "$or": [
+                        {
+                          "$or": [
+                            {
+                              "$eq": ["style", "filter"]
+                            },
+                            {
+                              "$eq": ["style", "filter-elevated"]
+                            }
+                          ]
+                        },
+                        {
+                          "$eq": ["style", "input"]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "then": {
+                  "$token": "secondary-container"
+                },
+                "else": {
+                  "$if": {
+                    "$or": [
                       {
-                        "$eq": ["selected", "true"]
+                        "$eq": ["style", "assist-elevated"]
                       },
+                      {
+                        "$eq": ["style", "filter-elevated"]
+                      },
+                      {
+                        "$eq": ["style", "suggestion-elevated"]
+                      }
+                    ]
+                  },
+                  "then": {
+                    "$token": "surface-container-low"
+                  },
+                  "else": "none"
+                }
+              }
+            },
+            "cornerRadius": {
+              "$token": "corner-small"
+            },
+            "visible": {
+              "$and": [
+                {
+                  "$not": {
+                    "$eq": ["enabled", "false"]
+                  }
+                },
+                {
+                  "$eq": ["interaction", "dragged"]
+                }
+              ]
+            },
+            "shadow": [
+              {
+                "$token": "elevation-4-point"
+              },
+              {
+                "$token": "elevation-4-ambient"
+              }
+            ],
+            "stroke": {
+              "color": {
+                "$if": {
+                  "$or": [
+                    {
+                      "$or": [
+                        {
+                          "$eq": ["style", "assist-elevated"]
+                        },
+                        {
+                          "$eq": ["style", "filter-elevated"]
+                        },
+                        {
+                          "$eq": ["style", "suggestion-elevated"]
+                        }
+                      ]
+                    },
+                    {
+                      "$and": [
+                        {
+                          "$eq": ["selected", "true"]
+                        },
+                        {
+                          "$or": [
+                            {
+                              "$or": [
+                                {
+                                  "$eq": ["style", "filter"]
+                                },
+                                {
+                                  "$eq": ["style", "filter-elevated"]
+                                }
+                              ]
+                            },
+                            {
+                              "$eq": ["style", "input"]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "$eq": ["enabled", "false"]
+                    }
+                  ]
+                },
+                "then": "none",
+                "else": {
+                  "$token": "outline-variant"
+                }
+              },
+              "width": 1,
+              "align": "inside"
+            }
+          },
+          {
+            "type": "rect",
+            "name": "disabled container",
+            "anchors": {
+              "left": 0,
+              "right": 0,
+              "top": 0,
+              "bottom": 0
+            },
+            "fill": {
+              "$token": "on-surface"
+            },
+            "opacity": {
+              "$token": "state-disabled-container"
+            },
+            "cornerRadius": {
+              "$token": "corner-small"
+            },
+            "visible": {
+              "$and": [
+                {
+                  "$eq": ["enabled", "false"]
+                },
+                {
+                  "$or": [
+                    {
+                      "$or": [
+                        {
+                          "$eq": ["style", "assist-elevated"]
+                        },
+                        {
+                          "$eq": ["style", "filter-elevated"]
+                        },
+                        {
+                          "$eq": ["style", "suggestion-elevated"]
+                        }
+                      ]
+                    },
+                    {
+                      "$and": [
+                        {
+                          "$eq": ["selected", "true"]
+                        },
+                        {
+                          "$or": [
+                            {
+                              "$or": [
+                                {
+                                  "$eq": ["style", "filter"]
+                                },
+                                {
+                                  "$eq": ["style", "filter-elevated"]
+                                }
+                              ]
+                            },
+                            {
+                              "$eq": ["style", "input"]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "type": "rect",
+            "name": "disabled outline",
+            "anchors": {
+              "left": 0,
+              "right": 0,
+              "top": 0,
+              "bottom": 0
+            },
+            "fill": "none",
+            "stroke": {
+              "color": {
+                "$token": "on-surface"
+              },
+              "width": 1,
+              "align": "inside"
+            },
+            "opacity": {
+              "$token": "state-disabled-container"
+            },
+            "cornerRadius": {
+              "$token": "corner-small"
+            },
+            "visible": {
+              "$and": [
+                {
+                  "$eq": ["enabled", "false"]
+                },
+                {
+                  "$not": {
+                    "$or": [
                       {
                         "$or": [
                           {
-                            "$or": [
-                              {
-                                "$eq": ["style", "filter"]
-                              },
-                              {
-                                "$eq": ["style", "filter-elevated"]
-                              }
-                            ]
+                            "$eq": ["style", "assist-elevated"]
                           },
                           {
-                            "$eq": ["style", "input"]
+                            "$eq": ["style", "filter-elevated"]
+                          },
+                          {
+                            "$eq": ["style", "suggestion-elevated"]
+                          }
+                        ]
+                      },
+                      {
+                        "$and": [
+                          {
+                            "$eq": ["selected", "true"]
+                          },
+                          {
+                            "$or": [
+                              {
+                                "$or": [
+                                  {
+                                    "$eq": ["style", "filter"]
+                                  },
+                                  {
+                                    "$eq": ["style", "filter-elevated"]
+                                  }
+                                ]
+                              },
+                              {
+                                "$eq": ["style", "input"]
+                              }
+                            ]
                           }
                         ]
                       }
                     ]
                   }
-                ]
-              }
-            }
-          ]
-        }
-      },
-      {
-        "type": "rect",
-        "name": "state",
-        "anchors": {
-          "left": 0,
-          "right": 0,
-          "top": 0,
-          "bottom": 0
-        },
-        "fill": {
-          "$if": {
-            "$and": [
-              {
-                "$eq": ["selected", "true"]
-              },
-              {
-                "$or": [
-                  {
-                    "$or": [
-                      {
-                        "$eq": ["style", "filter"]
-                      },
-                      {
-                        "$eq": ["style", "filter-elevated"]
-                      }
-                    ]
-                  },
-                  {
-                    "$eq": ["style", "input"]
-                  }
-                ]
-              }
-            ]
-          },
-          "then": {
-            "$token": "on-secondary-container"
-          },
-          "else": {
-            "$switch": "style",
-            "cases": {
-              "assist": {
-                "$token": "on-surface"
-              },
-              "assist-elevated": {
-                "$token": "on-surface"
-              }
-            },
-            "default": {
-              "$token": "on-surface-variant"
-            }
-          }
-        },
-        "opacity": {
-          "$switch": "interaction",
-          "cases": {
-            "hovered": {
-              "$token": "state-hover"
-            },
-            "focused": {
-              "$token": "state-focus"
-            },
-            "pressed": {
-              "$token": "state-pressed"
-            },
-            "dragged": {
-              "$token": "state-dragged"
+                }
+              ]
             }
           },
-          "default": 0
-        },
-        "cornerRadius": {
-          "$token": "corner-small"
-        },
-        "visible": {
-          "$and": [
-            {
-              "$not": {
-                "$eq": ["enabled", "false"]
-              }
+          {
+            "type": "rect",
+            "name": "state",
+            "anchors": {
+              "left": 0,
+              "right": 0,
+              "top": 0,
+              "bottom": 0
             },
-            {
-              "$not": {
-                "$eq": ["interaction", "none"]
-              }
-            }
-          ]
-        }
-      },
-      {
-        "type": "rect",
-        "name": "focus ring",
-        "anchors": {
-          "left": 0,
-          "right": 0,
-          "top": 0,
-          "bottom": 0
-        },
-        "cornerRadius": {
-          "$token": "corner-small"
-        },
-        "fill": "none",
-        "stroke": {
-          "color": {
-            "$token": "secondary"
-          },
-          "width": 3,
-          "align": "outside",
-          "offset": 2
-        },
-        "visible": {
-          "$and": [
-            {
-              "$eq": ["interaction", "focused"]
-            },
-            {
-              "$not": {
-                "$eq": ["enabled", "false"]
-              }
-            }
-          ]
-        }
-      },
-      {
-        "type": "frame",
-        "name": "content",
-        "clip": false,
-        "anchors": {
-          "left": 0,
-          "centerY": true
-        },
-        "layout": {
-          "type": "row",
-          "gap": 8,
-          "padding": {
-            "$if": {
-              "$eq": ["style", "input"]
-            },
-            "then": {
+            "fill": {
               "$if": {
                 "$and": [
                   {
+                    "$eq": ["selected", "true"]
+                  },
+                  {
+                    "$or": [
+                      {
+                        "$or": [
+                          {
+                            "$eq": ["style", "filter"]
+                          },
+                          {
+                            "$eq": ["style", "filter-elevated"]
+                          }
+                        ]
+                      },
+                      {
+                        "$eq": ["style", "input"]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "then": {
+                "$token": "on-secondary-container"
+              },
+              "else": {
+                "$switch": "style",
+                "cases": {
+                  "assist": {
+                    "$token": "on-surface"
+                  },
+                  "assist-elevated": {
+                    "$token": "on-surface"
+                  }
+                },
+                "default": {
+                  "$token": "on-surface-variant"
+                }
+              }
+            },
+            "opacity": {
+              "$switch": "interaction",
+              "cases": {
+                "hovered": {
+                  "$token": "state-hover"
+                },
+                "focused": {
+                  "$token": "state-focus"
+                },
+                "pressed": {
+                  "$token": "state-pressed"
+                },
+                "dragged": {
+                  "$token": "state-dragged"
+                }
+              },
+              "default": 0
+            },
+            "cornerRadius": {
+              "$token": "corner-small"
+            },
+            "visible": {
+              "$and": [
+                {
+                  "$not": {
+                    "$eq": ["enabled", "false"]
+                  }
+                },
+                {
+                  "$not": {
+                    "$eq": ["interaction", "none"]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "type": "rect",
+            "name": "focus ring",
+            "anchors": {
+              "left": 0,
+              "right": 0,
+              "top": 0,
+              "bottom": 0
+            },
+            "cornerRadius": {
+              "$token": "corner-small"
+            },
+            "fill": "none",
+            "stroke": {
+              "color": {
+                "$token": "secondary"
+              },
+              "width": 3,
+              "align": "outside",
+              "offset": 2
+            },
+            "visible": {
+              "$and": [
+                {
+                  "$eq": ["interaction", "focused"]
+                },
+                {
+                  "$not": {
+                    "$eq": ["enabled", "false"]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "type": "frame",
+            "name": "content",
+            "clip": false,
+            "anchors": {
+              "left": 0,
+              "centerY": true
+            },
+            "layout": {
+              "type": "row",
+              "gap": 8,
+              "padding": {
+                "$if": {
+                  "$eq": ["style", "input"]
+                },
+                "then": {
+                  "$if": {
+                    "$and": [
+                      {
+                        "$or": [
+                          {
+                            "$has": "leadingIcon"
+                          },
+                          {
+                            "$and": [
+                              {
+                                "$and": [
+                                  {
+                                    "$eq": ["selected", "true"]
+                                  },
+                                  {
+                                    "$or": [
+                                      {
+                                        "$or": [
+                                          {
+                                            "$eq": ["style", "filter"]
+                                          },
+                                          {
+                                            "$eq": ["style", "filter-elevated"]
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "$eq": ["style", "input"]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "$or": [
+                                  {
+                                    "$eq": ["style", "filter"]
+                                  },
+                                  {
+                                    "$eq": ["style", "filter-elevated"]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "$not": {
+                          "$and": [
+                            {
+                              "$eq": ["style", "input"]
+                            },
+                            {
+                              "$has": "avatar"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "then": {
+                    "$if": {
+                      "$and": [
+                        {
+                          "$has": "trailingIcon"
+                        },
+                        {
+                          "$not": {
+                            "$or": [
+                              {
+                                "$eq": ["style", "suggestion"]
+                              },
+                              {
+                                "$eq": ["style", "suggestion-elevated"]
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    "then": [0, 8, 0, 8],
+                    "else": [0, 12, 0, 8]
+                  },
+                  "else": {
+                    "$if": {
+                      "$and": [
+                        {
+                          "$has": "trailingIcon"
+                        },
+                        {
+                          "$not": {
+                            "$or": [
+                              {
+                                "$eq": ["style", "suggestion"]
+                              },
+                              {
+                                "$eq": ["style", "suggestion-elevated"]
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    "then": [0, 8, 0, 12],
+                    "else": [0, 12, 0, 12]
+                  }
+                },
+                "else": {
+                  "$if": {
                     "$or": [
                       {
                         "$has": "leadingIcon"
@@ -852,100 +973,151 @@
                       }
                     ]
                   },
-                  {
-                    "$not": {
+                  "then": {
+                    "$if": {
                       "$and": [
                         {
-                          "$eq": ["style", "input"]
+                          "$has": "trailingIcon"
                         },
                         {
-                          "$has": "avatar"
+                          "$not": {
+                            "$or": [
+                              {
+                                "$eq": ["style", "suggestion"]
+                              },
+                              {
+                                "$eq": ["style", "suggestion-elevated"]
+                              }
+                            ]
+                          }
                         }
                       ]
+                    },
+                    "then": [0, 8, 0, 8],
+                    "else": [0, 16, 0, 8]
+                  },
+                  "else": {
+                    "$if": {
+                      "$and": [
+                        {
+                          "$has": "trailingIcon"
+                        },
+                        {
+                          "$not": {
+                            "$or": [
+                              {
+                                "$eq": ["style", "suggestion"]
+                              },
+                              {
+                                "$eq": ["style", "suggestion-elevated"]
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    "then": [0, 8, 0, 16],
+                    "else": [0, 16, 0, 16]
+                  }
+                }
+              },
+              "align": "center",
+              "justify": "start"
+            },
+            "children": [
+              {
+                "type": "frame",
+                "name": "avatar",
+                "width": 24,
+                "height": 24,
+                "clip": true,
+                "layout": {
+                  "type": "none"
+                },
+                "cornerRadius": {
+                  "$token": "corner-full"
+                },
+                "opacity": {
+                  "$if": {
+                    "$eq": ["enabled", "false"]
+                  },
+                  "then": {
+                    "$token": "state-disabled-content"
+                  },
+                  "else": 1
+                },
+                "visible": {
+                  "$and": [
+                    {
+                      "$eq": ["style", "input"]
+                    },
+                    {
+                      "$has": "avatar"
+                    }
+                  ]
+                },
+                "children": [
+                  {
+                    "type": "image",
+                    "name": "avatar image",
+                    "src": {
+                      "$field": "avatar"
+                    },
+                    "fit": "cover",
+                    "fill": {
+                      "$token": "surface-variant"
+                    },
+                    "anchors": {
+                      "left": 0,
+                      "right": 0,
+                      "top": 0,
+                      "bottom": 0
                     }
                   }
                 ]
               },
-              "then": {
-                "$if": {
-                  "$and": [
-                    {
-                      "$has": "trailingIcon"
-                    },
-                    {
-                      "$not": {
-                        "$or": [
-                          {
-                            "$eq": ["style", "suggestion"]
-                          },
-                          {
-                            "$eq": ["style", "suggestion-elevated"]
-                          }
-                        ]
-                      }
-                    }
-                  ]
-                },
-                "then": [0, 8, 0, 8],
-                "else": [0, 12, 0, 8]
-              },
-              "else": {
-                "$if": {
-                  "$and": [
-                    {
-                      "$has": "trailingIcon"
-                    },
-                    {
-                      "$not": {
-                        "$or": [
-                          {
-                            "$eq": ["style", "suggestion"]
-                          },
-                          {
-                            "$eq": ["style", "suggestion-elevated"]
-                          }
-                        ]
-                      }
-                    }
-                  ]
-                },
-                "then": [0, 8, 0, 12],
-                "else": [0, 12, 0, 12]
-              }
-            },
-            "else": {
-              "$if": {
-                "$or": [
-                  {
-                    "$has": "leadingIcon"
+              {
+                "type": "icon",
+                "name": "done",
+                "width": 18,
+                "height": 18,
+                "color": {
+                  "$if": {
+                    "$eq": ["enabled", "false"]
                   },
-                  {
-                    "$and": [
-                      {
-                        "$and": [
-                          {
-                            "$eq": ["selected", "true"]
-                          },
-                          {
-                            "$or": [
-                              {
-                                "$or": [
-                                  {
-                                    "$eq": ["style", "filter"]
-                                  },
-                                  {
-                                    "$eq": ["style", "filter-elevated"]
-                                  }
-                                ]
-                              },
-                              {
-                                "$eq": ["style", "input"]
-                              }
-                            ]
-                          }
-                        ]
-                      },
-                      {
+                  "then": {
+                    "$token": "on-surface"
+                  },
+                  "else": {
+                    "$if": {
+                      "$or": [
+                        {
+                          "$or": [
+                            {
+                              "$eq": ["style", "assist"]
+                            },
+                            {
+                              "$eq": ["style", "assist-elevated"]
+                            }
+                          ]
+                        },
+                        {
+                          "$or": [
+                            {
+                              "$eq": ["style", "suggestion"]
+                            },
+                            {
+                              "$eq": ["style", "suggestion-elevated"]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "then": {
+                      "$token": "primary"
+                    },
+                    "else": {
+                      "$if": {
                         "$or": [
                           {
                             "$eq": ["style", "filter"]
@@ -954,557 +1126,506 @@
                             "$eq": ["style", "filter-elevated"]
                           }
                         ]
-                      }
-                    ]
-                  }
-                ]
-              },
-              "then": {
-                "$if": {
-                  "$and": [
-                    {
-                      "$has": "trailingIcon"
-                    },
-                    {
-                      "$not": {
-                        "$or": [
-                          {
-                            "$eq": ["style", "suggestion"]
-                          },
-                          {
-                            "$eq": ["style", "suggestion-elevated"]
-                          }
-                        ]
-                      }
-                    }
-                  ]
-                },
-                "then": [0, 8, 0, 8],
-                "else": [0, 16, 0, 8]
-              },
-              "else": {
-                "$if": {
-                  "$and": [
-                    {
-                      "$has": "trailingIcon"
-                    },
-                    {
-                      "$not": {
-                        "$or": [
-                          {
-                            "$eq": ["style", "suggestion"]
-                          },
-                          {
-                            "$eq": ["style", "suggestion-elevated"]
-                          }
-                        ]
-                      }
-                    }
-                  ]
-                },
-                "then": [0, 8, 0, 16],
-                "else": [0, 16, 0, 16]
-              }
-            }
-          },
-          "align": "center",
-          "justify": "start"
-        },
-        "children": [
-          {
-            "type": "frame",
-            "name": "avatar",
-            "width": 24,
-            "height": 24,
-            "clip": true,
-            "layout": {
-              "type": "none"
-            },
-            "cornerRadius": {
-              "$token": "corner-full"
-            },
-            "opacity": {
-              "$if": {
-                "$eq": ["enabled", "false"]
-              },
-              "then": {
-                "$token": "state-disabled-content"
-              },
-              "else": 1
-            },
-            "visible": {
-              "$and": [
-                {
-                  "$eq": ["style", "input"]
-                },
-                {
-                  "$has": "avatar"
-                }
-              ]
-            },
-            "children": [
-              {
-                "type": "image",
-                "name": "avatar image",
-                "src": {
-                  "$field": "avatar"
-                },
-                "fit": "cover",
-                "fill": {
-                  "$token": "surface-variant"
-                },
-                "anchors": {
-                  "left": 0,
-                  "right": 0,
-                  "top": 0,
-                  "bottom": 0
-                }
-              }
-            ]
-          },
-          {
-            "type": "icon",
-            "name": "done",
-            "width": 18,
-            "height": 18,
-            "color": {
-              "$if": {
-                "$eq": ["enabled", "false"]
-              },
-              "then": {
-                "$token": "on-surface"
-              },
-              "else": {
-                "$if": {
-                  "$or": [
-                    {
-                      "$or": [
-                        {
-                          "$eq": ["style", "assist"]
-                        },
-                        {
-                          "$eq": ["style", "assist-elevated"]
-                        }
-                      ]
-                    },
-                    {
-                      "$or": [
-                        {
-                          "$eq": ["style", "suggestion"]
-                        },
-                        {
-                          "$eq": ["style", "suggestion-elevated"]
-                        }
-                      ]
-                    }
-                  ]
-                },
-                "then": {
-                  "$token": "primary"
-                },
-                "else": {
-                  "$if": {
-                    "$or": [
-                      {
-                        "$eq": ["style", "filter"]
-                      },
-                      {
-                        "$eq": ["style", "filter-elevated"]
-                      }
-                    ]
-                  },
-                  "then": {
-                    "$if": {
-                      "$and": [
-                        {
-                          "$eq": ["selected", "true"]
-                        },
-                        {
-                          "$or": [
-                            {
-                              "$or": [
-                                {
-                                  "$eq": ["style", "filter"]
-                                },
-                                {
-                                  "$eq": ["style", "filter-elevated"]
-                                }
-                              ]
-                            },
-                            {
-                              "$eq": ["style", "input"]
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    "then": {
-                      "$token": "on-secondary-container"
-                    },
-                    "else": {
-                      "$token": "primary"
-                    }
-                  },
-                  "else": {
-                    "$if": {
-                      "$and": [
-                        {
-                          "$eq": ["selected", "true"]
-                        },
-                        {
-                          "$or": [
-                            {
-                              "$or": [
-                                {
-                                  "$eq": ["style", "filter"]
-                                },
-                                {
-                                  "$eq": ["style", "filter-elevated"]
-                                }
-                              ]
-                            },
-                            {
-                              "$eq": ["style", "input"]
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    "then": {
-                      "$token": "primary"
-                    },
-                    "else": {
-                      "$token": "on-surface-variant"
-                    }
-                  }
-                }
-              }
-            },
-            "opacity": {
-              "$if": {
-                "$eq": ["enabled", "false"]
-              },
-              "then": {
-                "$token": "state-disabled-content"
-              },
-              "else": 1
-            },
-            "visible": {
-              "$and": [
-                {
-                  "$and": [
-                    {
-                      "$and": [
-                        {
-                          "$eq": ["selected", "true"]
-                        },
-                        {
-                          "$or": [
-                            {
-                              "$or": [
-                                {
-                                  "$eq": ["style", "filter"]
-                                },
-                                {
-                                  "$eq": ["style", "filter-elevated"]
-                                }
-                              ]
-                            },
-                            {
-                              "$eq": ["style", "input"]
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    {
-                      "$or": [
-                        {
-                          "$eq": ["style", "filter"]
-                        },
-                        {
-                          "$eq": ["style", "filter-elevated"]
-                        }
-                      ]
-                    },
-                    {
-                      "$not": {
-                        "$has": "leadingIcon"
-                      }
-                    }
-                  ]
-                },
-                {
-                  "$not": {
-                    "$and": [
-                      {
-                        "$eq": ["style", "input"]
-                      },
-                      {
-                        "$has": "avatar"
-                      }
-                    ]
-                  }
-                }
-              ]
-            }
-          },
-          {
-            "type": "icon",
-            "name": {
-              "$field": "leadingIcon"
-            },
-            "width": 18,
-            "height": 18,
-            "color": {
-              "$if": {
-                "$eq": ["enabled", "false"]
-              },
-              "then": {
-                "$token": "on-surface"
-              },
-              "else": {
-                "$if": {
-                  "$or": [
-                    {
-                      "$or": [
-                        {
-                          "$eq": ["style", "assist"]
-                        },
-                        {
-                          "$eq": ["style", "assist-elevated"]
-                        }
-                      ]
-                    },
-                    {
-                      "$or": [
-                        {
-                          "$eq": ["style", "suggestion"]
-                        },
-                        {
-                          "$eq": ["style", "suggestion-elevated"]
-                        }
-                      ]
-                    }
-                  ]
-                },
-                "then": {
-                  "$token": "primary"
-                },
-                "else": {
-                  "$if": {
-                    "$or": [
-                      {
-                        "$eq": ["style", "filter"]
-                      },
-                      {
-                        "$eq": ["style", "filter-elevated"]
-                      }
-                    ]
-                  },
-                  "then": {
-                    "$if": {
-                      "$and": [
-                        {
-                          "$eq": ["selected", "true"]
-                        },
-                        {
-                          "$or": [
-                            {
-                              "$or": [
-                                {
-                                  "$eq": ["style", "filter"]
-                                },
-                                {
-                                  "$eq": ["style", "filter-elevated"]
-                                }
-                              ]
-                            },
-                            {
-                              "$eq": ["style", "input"]
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    "then": {
-                      "$token": "on-secondary-container"
-                    },
-                    "else": {
-                      "$token": "primary"
-                    }
-                  },
-                  "else": {
-                    "$if": {
-                      "$and": [
-                        {
-                          "$eq": ["selected", "true"]
-                        },
-                        {
-                          "$or": [
-                            {
-                              "$or": [
-                                {
-                                  "$eq": ["style", "filter"]
-                                },
-                                {
-                                  "$eq": ["style", "filter-elevated"]
-                                }
-                              ]
-                            },
-                            {
-                              "$eq": ["style", "input"]
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    "then": {
-                      "$token": "primary"
-                    },
-                    "else": {
-                      "$token": "on-surface-variant"
-                    }
-                  }
-                }
-              }
-            },
-            "opacity": {
-              "$if": {
-                "$eq": ["enabled", "false"]
-              },
-              "then": {
-                "$token": "state-disabled-content"
-              },
-              "else": 1
-            },
-            "visible": {
-              "$and": [
-                {
-                  "$has": "leadingIcon"
-                },
-                {
-                  "$not": {
-                    "$and": [
-                      {
-                        "$eq": ["style", "input"]
-                      },
-                      {
-                        "$has": "avatar"
-                      }
-                    ]
-                  }
-                }
-              ]
-            }
-          },
-          {
-            "type": "text",
-            "name": "label",
-            "text": {
-              "$field": "label",
-              "default": "Label"
-            },
-            "font": {
-              "$token": "label-large",
-              "verticalAlign": "cap-middle"
-            },
-            "color": {
-              "$if": {
-                "$eq": ["enabled", "false"]
-              },
-              "then": {
-                "$token": "on-surface"
-              },
-              "else": {
-                "$if": {
-                  "$or": [
-                    {
-                      "$eq": ["style", "assist"]
-                    },
-                    {
-                      "$eq": ["style", "assist-elevated"]
-                    }
-                  ]
-                },
-                "then": {
-                  "$token": "on-surface"
-                },
-                "else": {
-                  "$if": {
-                    "$or": [
-                      {
-                        "$eq": ["style", "suggestion"]
-                      },
-                      {
-                        "$eq": ["style", "suggestion-elevated"]
-                      }
-                    ]
-                  },
-                  "then": {
-                    "$token": "on-surface-variant"
-                  },
-                  "else": {
-                    "$if": {
-                      "$and": [
-                        {
-                          "$eq": ["selected", "true"]
-                        },
-                        {
-                          "$or": [
-                            {
-                              "$or": [
-                                {
-                                  "$eq": ["style", "filter"]
-                                },
-                                {
-                                  "$eq": ["style", "filter-elevated"]
-                                }
-                              ]
-                            },
-                            {
-                              "$eq": ["style", "input"]
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    "then": {
-                      "$token": "on-secondary-container"
-                    },
-                    "else": {
-                      "$token": "on-surface-variant"
-                    }
-                  }
-                }
-              }
-            },
-            "opacity": {
-              "$if": {
-                "$eq": ["enabled", "false"]
-              },
-              "then": {
-                "$token": "state-disabled-content"
-              },
-              "else": 1
-            },
-            "height": "hug",
-            "width": "hug",
-            "maxWidth": {
-              "$sub": [
-                {
-                  "$size": "width"
-                },
-                {
-                  "$add": [
-                    {
-                      "$if": {
-                        "$eq": ["style", "input"]
                       },
                       "then": {
                         "$if": {
                           "$and": [
                             {
+                              "$eq": ["selected", "true"]
+                            },
+                            {
+                              "$or": [
+                                {
+                                  "$or": [
+                                    {
+                                      "$eq": ["style", "filter"]
+                                    },
+                                    {
+                                      "$eq": ["style", "filter-elevated"]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "$eq": ["style", "input"]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        "then": {
+                          "$token": "on-secondary-container"
+                        },
+                        "else": {
+                          "$token": "primary"
+                        }
+                      },
+                      "else": {
+                        "$if": {
+                          "$and": [
+                            {
+                              "$eq": ["selected", "true"]
+                            },
+                            {
+                              "$or": [
+                                {
+                                  "$or": [
+                                    {
+                                      "$eq": ["style", "filter"]
+                                    },
+                                    {
+                                      "$eq": ["style", "filter-elevated"]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "$eq": ["style", "input"]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        "then": {
+                          "$token": "primary"
+                        },
+                        "else": {
+                          "$token": "on-surface-variant"
+                        }
+                      }
+                    }
+                  }
+                },
+                "opacity": {
+                  "$if": {
+                    "$eq": ["enabled", "false"]
+                  },
+                  "then": {
+                    "$token": "state-disabled-content"
+                  },
+                  "else": 1
+                },
+                "visible": {
+                  "$and": [
+                    {
+                      "$and": [
+                        {
+                          "$and": [
+                            {
+                              "$eq": ["selected", "true"]
+                            },
+                            {
+                              "$or": [
+                                {
+                                  "$or": [
+                                    {
+                                      "$eq": ["style", "filter"]
+                                    },
+                                    {
+                                      "$eq": ["style", "filter-elevated"]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "$eq": ["style", "input"]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "$or": [
+                            {
+                              "$eq": ["style", "filter"]
+                            },
+                            {
+                              "$eq": ["style", "filter-elevated"]
+                            }
+                          ]
+                        },
+                        {
+                          "$not": {
+                            "$has": "leadingIcon"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "$not": {
+                        "$and": [
+                          {
+                            "$eq": ["style", "input"]
+                          },
+                          {
+                            "$has": "avatar"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "icon",
+                "name": {
+                  "$field": "leadingIcon"
+                },
+                "width": 18,
+                "height": 18,
+                "color": {
+                  "$if": {
+                    "$eq": ["enabled", "false"]
+                  },
+                  "then": {
+                    "$token": "on-surface"
+                  },
+                  "else": {
+                    "$if": {
+                      "$or": [
+                        {
+                          "$or": [
+                            {
+                              "$eq": ["style", "assist"]
+                            },
+                            {
+                              "$eq": ["style", "assist-elevated"]
+                            }
+                          ]
+                        },
+                        {
+                          "$or": [
+                            {
+                              "$eq": ["style", "suggestion"]
+                            },
+                            {
+                              "$eq": ["style", "suggestion-elevated"]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "then": {
+                      "$token": "primary"
+                    },
+                    "else": {
+                      "$if": {
+                        "$or": [
+                          {
+                            "$eq": ["style", "filter"]
+                          },
+                          {
+                            "$eq": ["style", "filter-elevated"]
+                          }
+                        ]
+                      },
+                      "then": {
+                        "$if": {
+                          "$and": [
+                            {
+                              "$eq": ["selected", "true"]
+                            },
+                            {
+                              "$or": [
+                                {
+                                  "$or": [
+                                    {
+                                      "$eq": ["style", "filter"]
+                                    },
+                                    {
+                                      "$eq": ["style", "filter-elevated"]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "$eq": ["style", "input"]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        "then": {
+                          "$token": "on-secondary-container"
+                        },
+                        "else": {
+                          "$token": "primary"
+                        }
+                      },
+                      "else": {
+                        "$if": {
+                          "$and": [
+                            {
+                              "$eq": ["selected", "true"]
+                            },
+                            {
+                              "$or": [
+                                {
+                                  "$or": [
+                                    {
+                                      "$eq": ["style", "filter"]
+                                    },
+                                    {
+                                      "$eq": ["style", "filter-elevated"]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "$eq": ["style", "input"]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        "then": {
+                          "$token": "primary"
+                        },
+                        "else": {
+                          "$token": "on-surface-variant"
+                        }
+                      }
+                    }
+                  }
+                },
+                "opacity": {
+                  "$if": {
+                    "$eq": ["enabled", "false"]
+                  },
+                  "then": {
+                    "$token": "state-disabled-content"
+                  },
+                  "else": 1
+                },
+                "visible": {
+                  "$and": [
+                    {
+                      "$has": "leadingIcon"
+                    },
+                    {
+                      "$not": {
+                        "$and": [
+                          {
+                            "$eq": ["style", "input"]
+                          },
+                          {
+                            "$has": "avatar"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "text",
+                "name": "label",
+                "text": {
+                  "$field": "label",
+                  "default": "Label"
+                },
+                "font": {
+                  "$token": "label-large",
+                  "verticalAlign": "cap-middle"
+                },
+                "color": {
+                  "$if": {
+                    "$eq": ["enabled", "false"]
+                  },
+                  "then": {
+                    "$token": "on-surface"
+                  },
+                  "else": {
+                    "$if": {
+                      "$or": [
+                        {
+                          "$eq": ["style", "assist"]
+                        },
+                        {
+                          "$eq": ["style", "assist-elevated"]
+                        }
+                      ]
+                    },
+                    "then": {
+                      "$token": "on-surface"
+                    },
+                    "else": {
+                      "$if": {
+                        "$or": [
+                          {
+                            "$eq": ["style", "suggestion"]
+                          },
+                          {
+                            "$eq": ["style", "suggestion-elevated"]
+                          }
+                        ]
+                      },
+                      "then": {
+                        "$token": "on-surface-variant"
+                      },
+                      "else": {
+                        "$if": {
+                          "$and": [
+                            {
+                              "$eq": ["selected", "true"]
+                            },
+                            {
+                              "$or": [
+                                {
+                                  "$or": [
+                                    {
+                                      "$eq": ["style", "filter"]
+                                    },
+                                    {
+                                      "$eq": ["style", "filter-elevated"]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "$eq": ["style", "input"]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        "then": {
+                          "$token": "on-secondary-container"
+                        },
+                        "else": {
+                          "$token": "on-surface-variant"
+                        }
+                      }
+                    }
+                  }
+                },
+                "opacity": {
+                  "$if": {
+                    "$eq": ["enabled", "false"]
+                  },
+                  "then": {
+                    "$token": "state-disabled-content"
+                  },
+                  "else": 1
+                },
+                "height": "hug",
+                "width": "hug",
+                "maxWidth": {
+                  "$sub": [
+                    {
+                      "$size": "width"
+                    },
+                    {
+                      "$add": [
+                        {
+                          "$if": {
+                            "$eq": ["style", "input"]
+                          },
+                          "then": {
+                            "$if": {
+                              "$and": [
+                                {
+                                  "$or": [
+                                    {
+                                      "$has": "leadingIcon"
+                                    },
+                                    {
+                                      "$and": [
+                                        {
+                                          "$and": [
+                                            {
+                                              "$eq": ["selected", "true"]
+                                            },
+                                            {
+                                              "$or": [
+                                                {
+                                                  "$or": [
+                                                    {
+                                                      "$eq": ["style", "filter"]
+                                                    },
+                                                    {
+                                                      "$eq": ["style", "filter-elevated"]
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "$eq": ["style", "input"]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "$or": [
+                                            {
+                                              "$eq": ["style", "filter"]
+                                            },
+                                            {
+                                              "$eq": ["style", "filter-elevated"]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "$not": {
+                                    "$and": [
+                                      {
+                                        "$eq": ["style", "input"]
+                                      },
+                                      {
+                                        "$has": "avatar"
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            "then": {
+                              "$if": {
+                                "$and": [
+                                  {
+                                    "$has": "trailingIcon"
+                                  },
+                                  {
+                                    "$not": {
+                                      "$or": [
+                                        {
+                                          "$eq": ["style", "suggestion"]
+                                        },
+                                        {
+                                          "$eq": ["style", "suggestion-elevated"]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
+                              },
+                              "then": 16,
+                              "else": 20
+                            },
+                            "else": {
+                              "$if": {
+                                "$and": [
+                                  {
+                                    "$has": "trailingIcon"
+                                  },
+                                  {
+                                    "$not": {
+                                      "$or": [
+                                        {
+                                          "$eq": ["style", "suggestion"]
+                                        },
+                                        {
+                                          "$eq": ["style", "suggestion-elevated"]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
+                              },
+                              "then": 20,
+                              "else": 24
+                            }
+                          },
+                          "else": {
+                            "$if": {
                               "$or": [
                                 {
                                   "$has": "leadingIcon"
@@ -1549,190 +1670,218 @@
                                 }
                               ]
                             },
-                            {
-                              "$not": {
+                            "then": {
+                              "$if": {
                                 "$and": [
                                   {
-                                    "$eq": ["style", "input"]
+                                    "$has": "trailingIcon"
                                   },
                                   {
-                                    "$has": "avatar"
-                                  }
-                                ]
-                              }
-                            }
-                          ]
-                        },
-                        "then": {
-                          "$if": {
-                            "$and": [
-                              {
-                                "$has": "trailingIcon"
-                              },
-                              {
-                                "$not": {
-                                  "$or": [
-                                    {
-                                      "$eq": ["style", "suggestion"]
-                                    },
-                                    {
-                                      "$eq": ["style", "suggestion-elevated"]
-                                    }
-                                  ]
-                                }
-                              }
-                            ]
-                          },
-                          "then": 16,
-                          "else": 20
-                        },
-                        "else": {
-                          "$if": {
-                            "$and": [
-                              {
-                                "$has": "trailingIcon"
-                              },
-                              {
-                                "$not": {
-                                  "$or": [
-                                    {
-                                      "$eq": ["style", "suggestion"]
-                                    },
-                                    {
-                                      "$eq": ["style", "suggestion-elevated"]
-                                    }
-                                  ]
-                                }
-                              }
-                            ]
-                          },
-                          "then": 20,
-                          "else": 24
-                        }
-                      },
-                      "else": {
-                        "$if": {
-                          "$or": [
-                            {
-                              "$has": "leadingIcon"
-                            },
-                            {
-                              "$and": [
-                                {
-                                  "$and": [
-                                    {
-                                      "$eq": ["selected", "true"]
-                                    },
-                                    {
+                                    "$not": {
                                       "$or": [
                                         {
-                                          "$or": [
-                                            {
-                                              "$eq": ["style", "filter"]
-                                            },
-                                            {
-                                              "$eq": ["style", "filter-elevated"]
-                                            }
-                                          ]
+                                          "$eq": ["style", "suggestion"]
                                         },
                                         {
-                                          "$eq": ["style", "input"]
+                                          "$eq": ["style", "suggestion-elevated"]
                                         }
                                       ]
                                     }
-                                  ]
-                                },
-                                {
-                                  "$or": [
-                                    {
-                                      "$eq": ["style", "filter"]
-                                    },
-                                    {
-                                      "$eq": ["style", "filter-elevated"]
+                                  }
+                                ]
+                              },
+                              "then": 16,
+                              "else": 24
+                            },
+                            "else": {
+                              "$if": {
+                                "$and": [
+                                  {
+                                    "$has": "trailingIcon"
+                                  },
+                                  {
+                                    "$not": {
+                                      "$or": [
+                                        {
+                                          "$eq": ["style", "suggestion"]
+                                        },
+                                        {
+                                          "$eq": ["style", "suggestion-elevated"]
+                                        }
+                                      ]
                                     }
-                                  ]
-                                }
-                              ]
+                                  }
+                                ]
+                              },
+                              "then": 24,
+                              "else": 32
                             }
-                          ]
+                          }
                         },
-                        "then": {
+                        {
                           "$if": {
-                            "$and": [
-                              {
-                                "$has": "trailingIcon"
-                              },
-                              {
-                                "$not": {
-                                  "$or": [
-                                    {
-                                      "$eq": ["style", "suggestion"]
-                                    },
-                                    {
-                                      "$eq": ["style", "suggestion-elevated"]
-                                    }
-                                  ]
-                                }
-                              }
-                            ]
-                          },
-                          "then": 16,
-                          "else": 24
-                        },
-                        "else": {
-                          "$if": {
-                            "$and": [
-                              {
-                                "$has": "trailingIcon"
-                              },
-                              {
-                                "$not": {
-                                  "$or": [
-                                    {
-                                      "$eq": ["style", "suggestion"]
-                                    },
-                                    {
-                                      "$eq": ["style", "suggestion-elevated"]
-                                    }
-                                  ]
-                                }
-                              }
-                            ]
-                          },
-                          "then": 24,
-                          "else": 32
-                        }
-                      }
-                    },
-                    {
-                      "$if": {
-                        "$and": [
-                          {
                             "$and": [
                               {
                                 "$and": [
                                   {
-                                    "$eq": ["selected", "true"]
+                                    "$and": [
+                                      {
+                                        "$eq": ["selected", "true"]
+                                      },
+                                      {
+                                        "$or": [
+                                          {
+                                            "$or": [
+                                              {
+                                                "$eq": ["style", "filter"]
+                                              },
+                                              {
+                                                "$eq": ["style", "filter-elevated"]
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "$eq": ["style", "input"]
+                                          }
+                                        ]
+                                      }
+                                    ]
                                   },
                                   {
                                     "$or": [
                                       {
-                                        "$or": [
-                                          {
-                                            "$eq": ["style", "filter"]
-                                          },
-                                          {
-                                            "$eq": ["style", "filter-elevated"]
-                                          }
-                                        ]
+                                        "$eq": ["style", "filter"]
                                       },
                                       {
-                                        "$eq": ["style", "input"]
+                                        "$eq": ["style", "filter-elevated"]
                                       }
                                     ]
+                                  },
+                                  {
+                                    "$not": {
+                                      "$has": "leadingIcon"
+                                    }
                                   }
                                 ]
                               },
+                              {
+                                "$not": {
+                                  "$and": [
+                                    {
+                                      "$eq": ["style", "input"]
+                                    },
+                                    {
+                                      "$has": "avatar"
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          "then": 26,
+                          "else": 0
+                        },
+                        {
+                          "$if": {
+                            "$and": [
+                              {
+                                "$has": "leadingIcon"
+                              },
+                              {
+                                "$not": {
+                                  "$and": [
+                                    {
+                                      "$eq": ["style", "input"]
+                                    },
+                                    {
+                                      "$has": "avatar"
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          "then": 26,
+                          "else": 0
+                        },
+                        {
+                          "$if": {
+                            "$and": [
+                              {
+                                "$eq": ["style", "input"]
+                              },
+                              {
+                                "$has": "avatar"
+                              }
+                            ]
+                          },
+                          "then": 32,
+                          "else": 0
+                        },
+                        {
+                          "$if": {
+                            "$and": [
+                              {
+                                "$has": "trailingIcon"
+                              },
+                              {
+                                "$not": {
+                                  "$or": [
+                                    {
+                                      "$eq": ["style", "suggestion"]
+                                    },
+                                    {
+                                      "$eq": ["style", "suggestion-elevated"]
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          "then": 26,
+                          "else": 0
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "icon",
+                "name": {
+                  "$field": "trailingIcon"
+                },
+                "width": 18,
+                "height": 18,
+                "color": {
+                  "$if": {
+                    "$eq": ["enabled", "false"]
+                  },
+                  "then": {
+                    "$token": "on-surface"
+                  },
+                  "else": {
+                    "$if": {
+                      "$or": [
+                        {
+                          "$eq": ["style", "assist"]
+                        },
+                        {
+                          "$eq": ["style", "assist-elevated"]
+                        }
+                      ]
+                    },
+                    "then": {
+                      "$token": "primary"
+                    },
+                    "else": {
+                      "$if": {
+                        "$and": [
+                          {
+                            "$eq": ["selected", "true"]
+                          },
+                          {
+                            "$or": [
                               {
                                 "$or": [
                                   {
@@ -1744,190 +1893,58 @@
                                 ]
                               },
                               {
-                                "$not": {
-                                  "$has": "leadingIcon"
-                                }
+                                "$eq": ["style", "input"]
                               }
                             ]
-                          },
-                          {
-                            "$not": {
-                              "$and": [
-                                {
-                                  "$eq": ["style", "input"]
-                                },
-                                {
-                                  "$has": "avatar"
-                                }
-                              ]
-                            }
                           }
                         ]
                       },
-                      "then": 26,
-                      "else": 0
-                    },
-                    {
-                      "$if": {
-                        "$and": [
-                          {
-                            "$has": "leadingIcon"
-                          },
-                          {
-                            "$not": {
-                              "$and": [
-                                {
-                                  "$eq": ["style", "input"]
-                                },
-                                {
-                                  "$has": "avatar"
-                                }
-                              ]
-                            }
-                          }
-                        ]
+                      "then": {
+                        "$token": "on-secondary-container"
                       },
-                      "then": 26,
-                      "else": 0
-                    },
-                    {
-                      "$if": {
-                        "$and": [
-                          {
-                            "$eq": ["style", "input"]
-                          },
-                          {
-                            "$has": "avatar"
-                          }
-                        ]
-                      },
-                      "then": 32,
-                      "else": 0
-                    },
-                    {
-                      "$if": {
-                        "$and": [
-                          {
-                            "$has": "trailingIcon"
-                          },
-                          {
-                            "$not": {
-                              "$or": [
-                                {
-                                  "$eq": ["style", "suggestion"]
-                                },
-                                {
-                                  "$eq": ["style", "suggestion-elevated"]
-                                }
-                              ]
-                            }
-                          }
-                        ]
-                      },
-                      "then": 26,
-                      "else": 0
-                    }
-                  ]
-                }
-              ]
-            }
-          },
-          {
-            "type": "icon",
-            "name": {
-              "$field": "trailingIcon"
-            },
-            "width": 18,
-            "height": 18,
-            "color": {
-              "$if": {
-                "$eq": ["enabled", "false"]
-              },
-              "then": {
-                "$token": "on-surface"
-              },
-              "else": {
-                "$if": {
-                  "$or": [
-                    {
-                      "$eq": ["style", "assist"]
-                    },
-                    {
-                      "$eq": ["style", "assist-elevated"]
-                    }
-                  ]
-                },
-                "then": {
-                  "$token": "primary"
-                },
-                "else": {
-                  "$if": {
-                    "$and": [
-                      {
-                        "$eq": ["selected", "true"]
-                      },
-                      {
-                        "$or": [
-                          {
-                            "$or": [
-                              {
-                                "$eq": ["style", "filter"]
-                              },
-                              {
-                                "$eq": ["style", "filter-elevated"]
-                              }
-                            ]
-                          },
-                          {
-                            "$eq": ["style", "input"]
-                          }
-                        ]
+                      "else": {
+                        "$token": "on-surface-variant"
                       }
-                    ]
+                    }
+                  }
+                },
+                "opacity": {
+                  "$if": {
+                    "$eq": ["enabled", "false"]
                   },
                   "then": {
-                    "$token": "on-secondary-container"
+                    "$token": "state-disabled-content"
                   },
-                  "else": {
-                    "$token": "on-surface-variant"
-                  }
+                  "else": 1
+                },
+                "visible": {
+                  "$and": [
+                    {
+                      "$has": "trailingIcon"
+                    },
+                    {
+                      "$not": {
+                        "$or": [
+                          {
+                            "$eq": ["style", "suggestion"]
+                          },
+                          {
+                            "$eq": ["style", "suggestion-elevated"]
+                          }
+                        ]
+                      }
+                    }
+                  ]
                 }
               }
-            },
-            "opacity": {
-              "$if": {
-                "$eq": ["enabled", "false"]
-              },
-              "then": {
-                "$token": "state-disabled-content"
-              },
-              "else": 1
-            },
-            "visible": {
-              "$and": [
-                {
-                  "$has": "trailingIcon"
-                },
-                {
-                  "$not": {
-                    "$or": [
-                      {
-                        "$eq": ["style", "suggestion"]
-                      },
-                      {
-                        "$eq": ["style", "suggestion-elevated"]
-                      }
-                    ]
-                  }
-                }
-              ]
-            }
+            ],
+            "width": "hug",
+            "height": "hug"
           }
         ],
-        "width": "hug",
-        "height": "hug"
+        "minHeight": 32
       }
     ],
-    "minHeight": 32
+    "minHeight": 48
   }
 }
