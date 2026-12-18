@@ -44,7 +44,7 @@ export interface DesignAuditSources {
   readonly catalog: ReadonlySignal<ComponentCatalog>;
   /** Drawings of a project (`derived.drawingsOf`). */
   drawingsOf(p: Project | null): ComponentDrawings;
-  /** Drawings of the stock project the audit separates the library's own findings with (`derived.stockDrawingsOf`). */
+  /** Drawings of the instances drawn alone, with which the audit tells the library's own findings from the screen's (`derived.stockDrawingsOf`). */
   stockDrawingsOf?(p: Project | null): ComponentDrawings;
 }
 

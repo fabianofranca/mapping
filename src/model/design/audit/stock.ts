@@ -99,7 +99,7 @@ function groupAlone(project: Project, subjects: readonly Marking[]): Map<string,
     if (annotation?.type == null) continue;
     const fields = typeOfAnnotation(project, annotation)?.type.fields ?? [];
     const values = valuesWithoutColors(fields, annotation.values ?? {}) as TypedValues;
-    const key = `${annotation.type.specId}/${annotation.type.typeId}#${JSON.stringify(values)}`;
+    const key = `${annotation.type.specId}/${annotation.type.typeId}#${JSON.stringify(values, (k, v) => (k === '_id' ? undefined : v))}`;
     const known = byKey.get(key);
     if (known === undefined)
       byKey.set(key, { first: marking, annotation, values, ids: [marking.id] });

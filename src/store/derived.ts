@@ -197,7 +197,7 @@ export interface EditorDerived {
    * is re-instantiated. It reads the same signals: it can be called inside a `computed`.
    */
   drawingsOf(p: Project | null): ComponentDrawings;
-  /** Drawings of a stock project (`stockProject`, the design audit's default drawings): its own cache, so the audit never evicts the canvas's. */
+  /** Drawings of the alone project (`stockProject`, the instances a design finding names, drawn alone): its own cache, so the audit never evicts the canvas's. */
   stockDrawingsOf(p: Project | null): ComponentDrawings;
   /**
    * Drawings of `p` as the person sees them (stage #4347, decisions 15 and 17): `p` with the person's
