@@ -23,7 +23,7 @@ Seven steps, in this order. A step that does not apply is one line in the ration
 
 Classify it: a written request, a reference in the same library, a reference in another design system, or a change to an existing screen (`get_container`, `get_marking`, and `get_tree` to read it as the tree that creates it again).
 
-- Ask at most three questions, only for what is missing and changes the screen: the container class or size, the main task, the real content.
+- What is missing and changes the screen: the container class or size, the main task, the real content. A question to the person answers it.
 - With nobody to answer, assume, and state the assumptions in the rationale.
 - When the request conflicts with a rule of the checklist, `open_thread` on the item (see "Findings inform, they never block").
 
@@ -36,9 +36,9 @@ Classify it: a written request, a reference in the same library, a reference in 
 - Several libraries: pick the one meant for screens (types with a component and slots). Ask only when two fit.
 - The design guidance: `get_design_guidance({ project })` (or `{ path }` for a library not applied yet). It gives the spacing scale, the screen margin, the type roles and the primary action of each library, each with its `source` (`declared`, `tokens`, `components`, `types`, `default` or `unknown`), and the rules the library added (`lib.<name>`) or changed. Read it before planning. A value that is not `declared` was inferred by the server: use it, and say in the rationale that it is a guess and from where.
 
-### 3. Plan in words before building
+### 3. A plan in words
 
-Write down, before choosing any component: the sections in reading order, the one primary action, the text hierarchy (at most three levels). Check the plan against the rules of `get_design_guidance` (the design checklist below is the short form).
+A plan written down before any component is chosen holds the sections in reading order, the one primary action and the text hierarchy. The rules of `get_design_guidance` (the design checklist below is the short form) say what to check it against.
 
 The library and the project may already hold a structure the plan can start from; these are resources, and you decide with the developer which source to use, or none:
 
@@ -131,7 +131,7 @@ Example, the Team screen in `ui/…` (the container and the whole tree):
 
 **States, when the person asks.** When the person asks for the states of a screen (empty, loading, error), build each: it is a container named `<Screen> — <state>`, created with `variantOf` set to the main one (the states are linked variants of the same screen) and filled with its own `create_tree`. To start from the main screen, read it with `get_tree` (`ref` = the container; `operations` and `ref` = its `$alias` when it is only in the batch): it returns the tree as the `create_tree` entry that creates it again, so you copy it, change the nodes that differ (the list becomes an empty message, a banner appears) and create it in the new container. Read `omitted` before you copy a tree: what it lists is not in the copy. When the screen needs no state, say why in the rationale. Without the request, build the screen asked for and no more.
 
-### 6. Check and fix, at most three rounds
+### 6. Check and fix
 
 Each round:
 
@@ -140,7 +140,7 @@ Each round:
 3. `audit_container` on the same batch (`operationsFile` or `operations`, `project`, `ref` = the container's alias). It measures the screen against the design rules and answers with the findings (each has its check, rule id, severity, the markings it is about, what was measured and what the rule expects, and a `hint`), the checks it skipped and why (`skipped`), and the modes it read (`drawingModes`: a library with a light and a dark theme has its contrast checked in both). It gives the full list, where the plan's `design` key gives the first new ones, and the contrast in every drawing mode, where the plan reads only the effective one. Read it after every `plan_changes`, never instead of it. A server without `audit_container` gives no audit: go through the checklist below by eye.
 4. Go through the design checklist below for what the server does not check.
 
-Loop on `plan_changes` and `audit_container` until no `must` finding is left unexplained and each `should` finding is fixed or explained. Fix and draw again. After the third round, propose with what is still open, listed in the rationale.
+`plan_changes` and `audit_container` repeat after each fix until no `must` finding is left unexplained and each `should` finding is fixed or explained. What is still open when you propose goes in the rationale.
 
 Example, the Team screen: after the batch of step 5, `audit_container({ project: "<project>", ref: "$team", operationsFile: "scratch/team.json" })`. If it answers with an `edge-crowded` finding (a field 8 units from the left edge where the screen margin is 16), move that part into the column that has the margin and call again; if it answers with a `contrast-low` finding that fails only in the dark theme, change the color token of that text, not the light one. A `should` finding you decide to keep (an intended offset, say) goes into the rationale with its rule id.
 

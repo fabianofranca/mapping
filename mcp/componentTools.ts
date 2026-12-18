@@ -28,6 +28,7 @@ import { packageCodeView } from './codeViews';
 import { packageSignatureReader } from './signatureFiles';
 import { Refs } from './items';
 import { typeSlotsView } from './slotViews';
+import { parseSelect, pickSelected } from './select';
 import { findProject, loadProject, type LoadedProject } from './projects';
 import type { Roots } from './paths';
 
@@ -713,6 +714,39 @@ function componentHint(parts: HintParts): string | undefined {
   return notesHint(parts);
 }
 
+/** The top-level keys of the answer of `get_component`: what `select` may name (stage #5441, decision 31). */
+export const COMPONENT_KEYS: readonly string[] = [
+  'spec',
+  'type',
+  'name',
+  'layer',
+  'layerName',
+  'description',
+  'usage',
+  'hasComponent',
+  'componentPath',
+  'component',
+  'size',
+  'minSize',
+  'problem',
+  'docPath',
+  'doc',
+  'docRef',
+  'docExternal',
+  'notesPath',
+  'notes',
+  'notesTooLarge',
+  'fields',
+  'optionSets',
+  'slots',
+  'accessibility',
+  'examples',
+  'code',
+  'sources',
+  'omitted',
+  'hint',
+];
+
 /**
  * `get_component`: everything about a library type. It is compact by default: the component JSON,
  * the `code` view and the external examples' JSON come with `include` (`omitted` says what was left
@@ -725,6 +759,22 @@ export async function getComponent(
     type: string;
     include?: readonly string[] | undefined;
     /** `false` leaves the document out (it is listed in `omitted`). */
+    doc?: boolean | undefined;
+    /** What the answer keeps, shaped like the answer (`mcp/select.ts`). */
+    select?: unknown;
+  },
+): Promise<Json> {
+  // A bad selection is refused before any file is read.
+  const selection =
+    args.select === undefined ? undefined : parseSelect(args.select, COMPONENT_KEYS);
+  return pickSelected(await componentAnswer(roots, args), selection);
+}
+
+async function componentAnswer(
+  roots: Roots,
+  args: ComponentArgs & {
+    type: string;
+    include?: readonly string[] | undefined;
     doc?: boolean | undefined;
   },
 ): Promise<Json> {

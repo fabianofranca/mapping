@@ -639,8 +639,7 @@ export class PointerInput {
         const at = fromCanvasPoint(g.placement, viewport.toCanvas(p));
         const point = { x: Math.round(at.x), y: Math.round(at.y) };
         const moved = this.routeGesturePoints(g, point);
-        this.previewSides(g);
-        actions.previewArrowRoute(g.arrowId, moved);
+        actions.previewArrowRoute(g.arrowId, moved, g.sides);
         return;
       }
       case 'arrow-end':
@@ -680,17 +679,6 @@ export class PointerInput {
     return g.mode === 'mid'
       ? [...g.base.slice(0, g.index), point, ...g.base.slice(g.index)]
       : g.base.map((q, i) => (i === g.index ? point : q));
-  }
-
-  /** A route around the screens keeps the sides it was drawn with, in the same undo entry as its points. */
-  private previewSides(g: Extract<Gesture, { kind: 'arrow-route' }>): void {
-    if (!g.sides) return;
-    const project = this.project();
-    const arrow = project && projectIndex(project).arrows.get(g.arrowId);
-    if (!arrow) return;
-    const { actions } = this.o;
-    actions.previewArrowEndpoint(g.arrowId, 'from', arrow.from, g.sides.from);
-    actions.previewArrowEndpoint(g.arrowId, 'to', arrow.to, g.sides.to);
   }
 
   /** The selection rectangle goes from the drag start to the pointer. */

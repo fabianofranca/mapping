@@ -2,7 +2,6 @@ import type { Marking } from '../../types';
 import { resolveDesign } from '../resolve';
 import type { DesignComponents, DesignSpec, ResolvedDesign } from '../resolveTypes';
 import type { CheckInput } from './checks';
-import type { DesignLibrary } from './scope';
 import { siblingSets, type SiblingSet } from './siblings';
 
 // What the geometry checks read of a `CheckInput` besides the project (stage #3587): the library values of the
@@ -13,7 +12,9 @@ import { siblingSets, type SiblingSet } from './siblings';
 const NO_COMPONENTS: DesignComponents = new Map();
 const NO_LIBRARY: DesignSpec = { layers: [] };
 
-const resolvedByLibrary = new WeakMap<DesignLibrary, ResolvedDesign>();
+// By the library's specialization and component files (both stable objects), not by the `DesignLibrary` view, which
+// `libraryOf` builds anew on each audit: the library's own audit runs one audit per case over the same library.
+const resolvedBySpec = new WeakMap<object, WeakMap<object, ResolvedDesign>>();
 const setsBySubjects = new WeakMap<readonly Marking[], readonly SiblingSet[]>();
 let neutral: ResolvedDesign | undefined;
 
@@ -24,11 +25,14 @@ let neutral: ResolvedDesign | undefined;
 export function resolvedDesignOf(input: CheckInput): ResolvedDesign {
   const { library } = input;
   if (library === null) return (neutral ??= resolveDesign(NO_LIBRARY));
-  const known = resolvedByLibrary.get(library);
-  if (known !== undefined) return known;
   const components = input.context.catalog?.get(library.id)?.byType ?? NO_COMPONENTS;
+  let byComponents = resolvedBySpec.get(library.spec);
+  if (byComponents === undefined)
+    resolvedBySpec.set(library.spec, (byComponents = new WeakMap()));
+  const known = byComponents.get(components);
+  if (known !== undefined) return known;
   const resolved = resolveDesign(library.spec, components);
-  resolvedByLibrary.set(library, resolved);
+  byComponents.set(components, resolved);
   return resolved;
 }
 

@@ -71,7 +71,7 @@ export function base(width = 600): Project {
   return p;
 }
 
-/** The container `typeId` at `rect` with `values`, and `n` 100 × 40 buttons stacked in its corner. */
+/** The container `typeId` at `rect` with `values`, and `n` 100 × 48 buttons stacked in its corner. */
 export function withButtons(
   typeId: string,
   rect: Rect,
@@ -86,7 +86,7 @@ export function withButtons(
       markingId: `B${i + 1}`,
       typeId: 'button',
       parentId: 'C',
-      rect: { x: rect.x + 4 + i, y: rect.y + 4 + i, width: 100, height: 40 },
+      rect: { x: rect.x + 4 + i, y: rect.y + 4 + i, width: 100, height: 48 },
     });
   return p;
 }

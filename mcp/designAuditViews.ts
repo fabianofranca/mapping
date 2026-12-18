@@ -2,11 +2,9 @@ import {
   DESIGN_CHECKS,
   type DesignFinding,
   type DesignSkip,
-  type LibraryEntry,
 } from '../src/model/design/audit';
 import { MUST_SHOULD_SENTENCE } from '../src/model/design/guideText';
 import type { DrawingModeMap } from '../src/model';
-import { effectiveModeMap } from './drawingModeInput';
 import type { Refs } from './items';
 
 // The JSON of `audit_container` (stage #3587, DA5, decision 18): a finding, a skip, the counts and the answer. The
@@ -98,31 +96,6 @@ export function skipView(s: DesignSkip): Json {
   };
 }
 
-/**
- * The library's own findings apart (decisions 5 and 30 of #4002): `{ entries }` with one entry per type (`ref` of its
- * specialization and type id, `name`, the instances of the screen it holds, its findings without a marking, and the
- * text sizes only its default drawing brings), or nothing when there are none.
- */
-export function libraryEntriesView(
-  refs: Refs,
-  effective: Readonly<Record<string, string>>,
-  entries: readonly LibraryEntry[] | undefined,
-): Json {
-  if (entries === undefined || entries.length === 0) return {};
-  return {
-    entries: entries.map((e) => ({
-      spec: e.spec,
-      type: e.type,
-      name: e.name,
-      instances: e.instances,
-      findings: e.findings.map((f) => findingView(refs, undefined, effective, f)),
-      ...(e.sizes.length === 0
-        ? {}
-        : { sizes: e.sizes, message: e.sizesText?.text ?? '' }),
-    })),
-  };
-}
-
 /** `counts`: the findings by severity and by check (in the order of the checks), over every finding. */
 export function countsView(findings: readonly DesignFinding[]): Json {
   const byCheck = new Map<string, number>();
@@ -157,11 +130,6 @@ export interface DesignTotals {
   readonly containers: readonly string[];
   /** The skip entries of the audited containers (a container with no instance has none to count). */
   readonly skipped: number;
-  /** The library's own findings the batch brings, once per type, by container. */
-  readonly library?: readonly {
-    readonly containerId: string;
-    readonly entries: readonly LibraryEntry[];
-  }[];
 }
 
 /** The findings of one container that say the same thing (check, rule and message), in the order they came in. */
@@ -206,18 +174,6 @@ export interface DesignContext {
   readonly partial?: boolean;
 }
 
-/** The plan's `library` group: the entries of each container that has some, with the container's reference. */
-function libraryOfPlan(refs: Refs, totals: DesignTotals): Json {
-  const groups = totals.library ?? [];
-  if (groups.length === 0) return {};
-  return {
-    library: groups.map(({ containerId, entries }) => ({
-      container: refs.ref('i', containerId),
-      ...libraryEntriesView(refs, effectiveModeMap(refs.project, containerId), entries),
-    })),
-  };
-}
-
 /**
  * The `design` key of `plan_changes`, `propose_changes` and `revise_proposal` (stage #3587, decision 20): the counts of
  * the new findings (`must`, `should` and per check), the first `DESIGN_ITEMS` items in the order they come in (the shape of
@@ -241,7 +197,6 @@ export function designView(
     should: counts.should,
     checks: counts.checks,
     items: items.map((g) => groupView(refs, origins, g)),
-    ...libraryOfPlan(refs, totals),
     more: groups.length - items.length,
     existing: totals.existing,
     containers: totals.containers,

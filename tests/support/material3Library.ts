@@ -674,6 +674,23 @@ export const COMPOSE_SIZES: Record<string, { width: number; height: number }> = 
   'time-picker': { width: 328, height: 528 },
   'alert-dialog': { width: 312, height: 248 },
   slider: { width: 328, height: 48 },
+  // The touch targets (the 48 of Compose minimumInteractiveComponentSize): the visible look is drawn inside.
+  button: { width: 136, height: 48 },
+  chip: { width: 232, height: 48 },
+  'icon-button': { width: 48, height: 48 },
+  'icon-toggle-button': { width: 48, height: 48 },
+  checkbox: { width: 200, height: 48 },
+  switch: { width: 200, height: 48 },
+  'radio-button': { width: 200, height: 48 },
+  'segmented-button': { width: 328, height: 48 },
+};
+
+/** The `minSize` that the touch targets take (48 high), where v1 had 40 or 32. */
+export const COMPOSE_MIN_SIZES: Record<string, { width: number; height: number }> = {
+  button: { width: 58, height: 48 },
+  'icon-button': { width: 48, height: 48 },
+  'icon-toggle-button': { width: 48, height: 48 },
+  'segmented-button': { width: 58, height: 48 },
 };
 
 /** Table columns that the stage added to a type (ME4 gave `selected` to the items of the `dropdown-menu`). */

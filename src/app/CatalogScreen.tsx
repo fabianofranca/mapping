@@ -54,6 +54,7 @@ export function CatalogScreen({ library }: CatalogScreenProps) {
             report={report}
             validating={status === 'pending' || status === 'running'}
             proofsFailed={status === 'failed'}
+            design={library.design.value}
           />
         </div>
       </main>

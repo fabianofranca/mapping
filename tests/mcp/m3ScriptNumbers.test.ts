@@ -128,7 +128,7 @@ describe('R9.24 to R9.26: children in the slot of a Column', () => {
     })),
   ];
 
-  it('R9.24: three buttons stacked, 91×40, +0 +48 +96', async () => {
+  it('R9.24: three buttons stacked, 91×48, +0 +56 +112', async () => {
     const operations = column(160);
     const reply = await plan('telas', operations);
     expect(reply.valid, JSON.stringify(reply)).toBe(true);
@@ -136,9 +136,9 @@ describe('R9.24 to R9.26: children in the slot of a Column', () => {
     expect(
       await Promise.all([1, 2, 3].map((i) => rectOf('telas', operations, i))),
     ).toEqual([
-      [20, 20, 91, 40],
-      [20, 68, 91, 40],
-      [20, 116, 91, 40],
+      [20, 20, 91, 48],
+      [20, 76, 91, 48],
+      [20, 132, 91, 48],
     ]);
   });
 
@@ -167,23 +167,23 @@ describe('R9.24 to R9.26: children in the slot of a Column', () => {
     expect(
       await Promise.all([1, 2, 3].map((i) => rectOf('telas', operations, i))),
     ).toEqual([
-      [20, 20, 91, 40],
-      [20, 68, 91, 40],
-      [20, 116, 91, 40],
+      [20, 20, 91, 48],
+      [20, 76, 91, 48],
+      [20, 132, 91, 48],
     ]);
   });
 });
 
 describe('R9.26b: no free spot in the slot (CL1-F13)', () => {
   it('the second button is still created, over the first, and the warning says it did not fit', async () => {
-    // A LazyColumn at (200, 160) has a 100 × 40 slot (the rest of the 300 × 200 Card): one Button fills it.
+    // A LazyColumn at (200, 152) has a 100 × 48 slot (the rest of the 300 × 200 Card): one Button fills it.
     const operations = [
       {
         op: 'create_marking',
         container: 'Card',
         as: '$col',
         annotation: { type: `${M3}/lazy-column`, values: { spacing: 8 } },
-        rect: { x: 200, y: 160, width: 10, height: 10 },
+        rect: { x: 200, y: 152, width: 10, height: 10 },
       },
       ...[1, 2].map(() => ({
         op: 'create_marking',
@@ -197,12 +197,11 @@ describe('R9.26b: no free spot in the slot (CL1-F13)', () => {
     // pair (stage #1998). The layout's own warnings come first (CL1, P3).
     expect(withoutRectNote(reply.warnings)?.map((w) => w.code)).toEqual([
       'layout-warning',
-      'layout-warning',
       'ignored-argument',
       'touch-target-overlap',
       'touch-target-overlap',
     ]);
-    expect(withoutRectNote(reply.warnings)?.[2]?.message).toMatch(
+    expect(withoutRectNote(reply.warnings)?.[1]?.message).toMatch(
       /did not fit in the slot/,
     );
     const [first, second] = [

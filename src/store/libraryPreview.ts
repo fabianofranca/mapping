@@ -1,10 +1,12 @@
 import { signal, type ReadonlySignal, type Signal } from '@preact/signals';
 import {
+  approximateMeasurer,
   buildCatalog,
   packageSpecNameOf,
   type Catalog,
   type FormatRunner,
 } from '../model';
+import { libraryDesignSteps, type LibraryDesign } from '../model/design/audit';
 import { libraryProofSteps, type LibraryIssue } from '../model/library';
 import { createFontRegistry, type FontRegistry } from '../storage/fonts';
 import { createPackageImages, type PackageImages } from '../storage/packageImages';
@@ -35,6 +37,12 @@ export interface LibraryPreview {
    * level-3 report, or `failed`. The format checks start only when this is `done`.
    */
   readonly proofs: ReadonlySignal<ProofState>;
+  /**
+   * The design audit of the library's own cases (stage #5441, decision 29): `null` until it finishes, then published
+   * once. It runs in slices after the proofs end (never when they failed or were canceled) and informs: it never
+   * changes the validation.
+   */
+  readonly design: ReadonlySignal<LibraryDesign | null>;
   /** Rises when the fonts finish registering: the drawings are remeasured. */
   readonly fontsEpoch: ReadonlySignal<number>;
   /** The package images, decoded from the files in memory (decision 18 of stage #1903). */
@@ -107,6 +115,27 @@ async function startFormatChecks(
   }
 }
 
+/**
+ * The design audit runs in slices once the proofs are done (it reads the catalog's drawings, which the proofs already
+ * warmed); a failure is reported and leaves it absent, and the validation line is not touched.
+ */
+async function startDesign(
+  catalog: Catalog,
+  proofs: ReadonlySignal<ProofState>,
+  slices: Pick<SliceDeps, 'now' | 'yieldNow'> | undefined,
+  design: Signal<LibraryDesign | null>,
+  isDisposed: () => boolean,
+): Promise<void> {
+  if (isDisposed() || proofs.value.status !== 'done') return;
+  try {
+    const steps = libraryDesignSteps({ catalog, measure: approximateMeasurer });
+    const outcome = await runInSlices(steps, { ...slices, cancelled: isDisposed });
+    if (outcome === 'done' && !isDisposed()) design.value = steps.result();
+  } catch (error) {
+    reportError('library.preview.design', error);
+  }
+}
+
 export function openLibraryPreview(
   files: SpecPackageFiles,
   options: {
@@ -151,10 +180,13 @@ export function openLibraryPreview(
 
   const formatIssues = signal<readonly LibraryIssue[]>([]);
   const proofs = signal<ProofState>({ status: 'pending', report: catalog.report });
+  const design = signal<LibraryDesign | null>(null);
   const isDisposed = () => disposed;
-  void startProofs(files, catalog, proofs, options.slices, isDisposed).then(() =>
-    startFormatChecks(files, catalog, proofs, options.run, formatIssues, isDisposed),
-  );
+  void startProofs(files, catalog, proofs, options.slices, isDisposed)
+    .then(() => startDesign(catalog, proofs, options.slices, design, isDisposed))
+    .then(() =>
+      startFormatChecks(files, catalog, proofs, options.run, formatIssues, isDisposed),
+    );
 
   const imagesEpoch = signal(0);
   const images = createPackageImages({
@@ -174,6 +206,7 @@ export function openLibraryPreview(
     catalog,
     formatIssues,
     proofs,
+    design,
     fontsEpoch: epoch,
     images,
     imagesEpoch,

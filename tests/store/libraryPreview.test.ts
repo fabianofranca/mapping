@@ -10,6 +10,11 @@ import { libraryInputFiles } from '../../src/store/packageValidation';
 import * as packageValidation from '../../src/store/packageValidation';
 import * as report from '../../src/utils/report';
 import { largeLibrary } from '../support/largeLibrary';
+import {
+  SCREEN_LIBRARIES,
+  libraryFiles,
+  type ScreenLibrary,
+} from '../support/screenLibraries';
 import { material3Package } from '../storage/packageFixture';
 import { pngBytes } from '../support/imageBytes';
 import {
@@ -328,5 +333,106 @@ describe('openLibraryPreview: the file formats', () => {
     preview.dispose();
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(preview.formatIssues.value).toEqual([]);
+  });
+});
+
+// Stage #5441, phase C2 (decision 29): the design audit of the library's own cases runs after the drawing proofs, in
+// slices, and is published once; the Catalog counts it on its validation line and shows it on each component page.
+
+const UI_LIBRARY = SCREEN_LIBRARIES.find((l) => l.id === 'ui') as ScreenLibrary;
+
+/** The UI fixture library as an in-memory package, its outline token so pale that the fields' border barely shows. */
+function paleUiPackage(): Map<string, string | Blob> {
+  return new Map(
+    libraryFiles(UI_LIBRARY).map((file) => {
+      if (file.path !== UI_LIBRARY.specFile || file.text === undefined)
+        return [file.path, file.text ?? new Blob([])] as [string, string | Blob];
+      const spec = JSON.parse(file.text);
+      spec.tokens.values.outline.$value = {
+        $axis: 'theme',
+        light: '#EDEDED',
+        dark: '#EDEDED',
+      };
+      return [file.path, JSON.stringify(spec)] as [string, string | Blob];
+    }),
+  );
+}
+
+describe('openLibraryPreview: the design audit', () => {
+  it('is absent until the proofs end, then published with the library findings', async () => {
+    const { registry } = fakeRegistry();
+    const preview = openLibraryPreview(paleUiPackage(), {
+      fonts: registry,
+      slices: steppingClock(),
+    });
+    expect(preview.design.value).toBeNull();
+    await vi.waitFor(() => expect(preview.design.value).not.toBeNull());
+    expect(preview.proofs.value.status).toBe('done');
+    const found = preview.design.value?.findings.find(
+      (f) => f.type === 'text-field' && f.check === 'contrast-parts-low',
+    );
+    expect(found).toMatchObject({ cases: expect.arrayContaining(['preview']) });
+    expect(preview.design.value?.types).toBeGreaterThan(5);
+    preview.dispose();
+  });
+
+  it('runs in slices: it yields to the browser between the steps', async () => {
+    const { registry } = fakeRegistry();
+    let yields = 0;
+    const clock = steppingClock();
+    const preview = openLibraryPreview(paleUiPackage(), {
+      fonts: registry,
+      slices: {
+        now: clock.now,
+        yieldNow: () => {
+          yields += 1;
+          return Promise.resolve();
+        },
+      },
+    });
+    await proofsSettled(preview);
+    const afterProofs = yields;
+    await vi.waitFor(() => expect(preview.design.value).not.toBeNull());
+    expect(yields).toBeGreaterThan(afterProofs + 5);
+    preview.dispose();
+  });
+
+  it('is skipped when the proofs failed', async () => {
+    vi.mocked(library.libraryProofSteps).mockImplementationOnce(() => ({
+      total: 1,
+      next() {
+        throw new Error('boom');
+      },
+      report() {
+        throw new Error('boom');
+      },
+    }));
+    const { registry } = fakeRegistry();
+    const preview = openLibraryPreview(paleUiPackage(), { fonts: registry });
+    await proofsSettled(preview);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(preview.proofs.value.status).toBe('failed');
+    expect(preview.design.value).toBeNull();
+    preview.dispose();
+  });
+
+  it('closing the preview while it runs drops the result', async () => {
+    const { registry } = fakeRegistry();
+    const preview = openLibraryPreview(paleUiPackage(), {
+      fonts: registry,
+      slices: steppingClock(),
+    });
+    await proofsSettled(preview);
+    preview.dispose();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(preview.design.value).toBeNull();
+  });
+
+  it('a library without a specialization has an empty audit', async () => {
+    const { registry } = fakeRegistry();
+    const preview = openLibraryPreview(new Map(), { fonts: registry });
+    await vi.waitFor(() => expect(preview.design.value).not.toBeNull());
+    expect(preview.design.value).toEqual({ types: 0, findings: [] });
+    preview.dispose();
   });
 });

@@ -12,6 +12,7 @@ import { findProject, loadProject } from './projects';
 import type { ImageResult } from './imageTools';
 import type { ImageServer } from './imageServer';
 import type { Roots } from './paths';
+import { FLOW_KEYS, selectArg, selecting } from './select';
 
 // `get_flow` and `render_page` (stage #4002, E1, decision 34): which screen leads to which on a page, as data and as
 // one image, for the project, a batch or an open proposal. Both read; neither writes.
@@ -143,23 +144,27 @@ export function registerFlowTools(server: McpServer, deps: FlowToolDeps): void {
             'Only this page (id or name; see `pages` in get_project). Default: every page.',
           ),
         ...deps.previewArgs,
+        select: selectArg,
       },
       annotations: READ_ONLY,
     },
     (args) =>
-      respond(async () => {
-        const { page } = args as { page?: string };
-        const from = await sourceOf(roots, args as unknown as SourceArgs);
-        const chosen = page === undefined ? undefined : findPage(from.refs.project, page);
-        const pages = flowGraph(from.refs.project, chosen?.id).map((flow) =>
-          pageView_(from, flow),
-        );
-        return {
-          ...(chosen === undefined ? {} : { page: pageView(chosen) }),
-          pages,
-          ...(from.preview === undefined ? {} : previewedBlock(from.preview)),
-        };
-      }),
+      respond(() =>
+        selecting((args as { select?: unknown }).select, FLOW_KEYS, async () => {
+          const { page } = args as { page?: string };
+          const from = await sourceOf(roots, args as unknown as SourceArgs);
+          const chosen =
+            page === undefined ? undefined : findPage(from.refs.project, page);
+          const pages = flowGraph(from.refs.project, chosen?.id).map((flow) =>
+            pageView_(from, flow),
+          );
+          return {
+            ...(chosen === undefined ? {} : { page: pageView(chosen) }),
+            pages,
+            ...(from.preview === undefined ? {} : previewedBlock(from.preview)),
+          };
+        }),
+      ),
   );
 
   server.registerTool(

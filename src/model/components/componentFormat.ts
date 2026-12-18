@@ -513,6 +513,13 @@ export interface LayoutSpec {
    */
   readonly itemSize?: Expr<'fill' | number>;
   /**
+   * The slot scrolls along its main axis (v4; a literal boolean on a `row`, `column` or `grid` slot; decision 21 of
+   * #5441): a `row` its width, a `column` its height, a `grid` the lines' axis. On that axis only, a `fill` child is
+   * its content size (as `hug`), a root `weight` shares nothing and the content may pass the box with no overflow
+   * warning; `itemSize` still sets each page's size. `false` is the same as no key. A lazy list's slot.
+   */
+  readonly scroll?: boolean;
+  /**
    * Grid (`type: "grid"`, v4; exactly one of the four tracks, numbers or expression): `columns`
    * (integer ≥ 1) is Compose's `GridCells.Fixed` and CSS's `repeat(n, 1fr)`, or a list of 1 to 24
    * tracks (px, `"<n>fr"` or `"hug"`), CSS's `grid-template-columns`; `minColumnWidth`

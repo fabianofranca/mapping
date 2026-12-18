@@ -44,6 +44,7 @@ const EXPECTED: Record<
   ],
   scaffold: [
     { id: 'topBar', accepts: ['top-app-bar', 'search-bar'], max: 1 },
+    { id: 'content' },
     {
       id: 'bottomBar',
       accepts: ['navigation-bar', 'short-navigation-bar', 'bottom-app-bar'],
@@ -51,7 +52,6 @@ const EXPECTED: Record<
     },
     { id: 'floatingActionButton', accepts: ['fab', 'extended-fab'], max: 1 },
     { id: 'snackbarHost', accepts: ['snackbar'] },
-    { id: 'content' },
   ],
   switch: [{ id: 'thumbContent', accepts: ['icon'], max: 1 }],
   'swipe-to-dismiss': [{ id: 'content' }, { id: 'backgroundContent' }],
@@ -82,7 +82,11 @@ describe('the six types declare their named slots (decision 17)', () => {
 
   it.each(SIX)('%s: the type declares `slots` and every one has a name', (id) => {
     const declared = typeOf(id).slots;
-    expect(declared?.map((s) => s.id)).toEqual(EXPECTED[id]!.map((s) => s.id));
+    // The template order is the drawing order (the Scaffold lists `content` second, version 24); the declaration
+    // keeps its own, so the two lists are compared as sets.
+    expect(declared?.map((s) => s.id).sort()).toEqual(
+      EXPECTED[id]!.map((s) => s.id).sort(),
+    );
     for (const slot of declared ?? []) expect(slot.name, slot.id).toBeTruthy();
   });
 

@@ -44,7 +44,7 @@ export interface DesignAuditSources {
   readonly catalog: ReadonlySignal<ComponentCatalog>;
   /** Drawings of a project (`derived.drawingsOf`). */
   drawingsOf(p: Project | null): ComponentDrawings;
-  /** Drawings of the stock project the audit separates the library's own findings with (`derived.stockDrawingsOf`). */
+  /** Drawings of the instances drawn alone, with which the audit tells the library's own findings from the screen's (`derived.stockDrawingsOf`). */
   stockDrawingsOf?(p: Project | null): ComponentDrawings;
 }
 
@@ -119,8 +119,7 @@ export function createDesignAudit(sources: DesignAuditSources): DesignAuditStore
         planAudit(after, dAfter, catalog, containerId),
         () => planAudit(before, dBefore, catalog, containerId),
       );
-      if (news.fresh.length > 0 || news.library.length > 0)
-        entries.push({ containerId, ...news });
+      if (news.fresh.length > 0) entries.push({ containerId, ...news });
     }
     return entries.length === 0 ? NO_DESIGN : { entries };
   }

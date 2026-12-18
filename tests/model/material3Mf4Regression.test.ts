@@ -238,6 +238,12 @@ function flatten(
   out: Rec[],
   skip: readonly string[],
 ): void {
+  // A2 (#5441): the `visible` wrapper of a control with a 48 touch target is the old root: it records nothing and
+  // its children keep the positions they had in the old root.
+  if (node.name === 'visible' && 'children' in node) {
+    for (const c of node.children) flatten(c, ox, oy, out, skip);
+    return;
+  }
   const x = ox + node.transform[4];
   const y = oy + node.transform[5];
   if (node.visible) out.push([node.type, node.name, x, y, node.width, node.height]);
@@ -248,6 +254,30 @@ function flatten(
 /** The scene recorded in the frozen fixture, with the Portuguese node names mapped to the current English ones. */
 const translated = (id: string, recs: Rec[]): Rec[] =>
   recs.map((r): Rec => [r[0], currentNodeName(id, r[1]), r[2], r[3], r[4], r[5]]);
+
+/** A2 (#5441): the drawn height of each control that now lays out at 48, and whether a `visible` wrapper holds the old root. */
+const TOUCH_TARGETS: Record<
+  string,
+  { visible: number; wrapped: boolean; sameWidth?: boolean }
+> = {
+  button: { visible: 40, wrapped: true },
+  chip: { visible: 32, wrapped: true },
+  'icon-button': { visible: 40, wrapped: true, sameWidth: true },
+  'icon-toggle-button': { visible: 40, wrapped: true, sameWidth: true },
+  switch: { visible: 32, wrapped: false },
+};
+
+/** The scene as the old root drew it: the root is the visible height and what was centered in 48 is moved back. */
+function undoTouchTarget(id: string, recs: Rec[]): Rec[] {
+  const t = TOUCH_TARGETS[id];
+  if (t === undefined) return recs;
+  const dy = (48 - t.visible) / 2;
+  return recs.map((r, i): Rec =>
+    i === 0
+      ? [r[0], r[1], r[2], r[3], t.sameWidth ? t.visible : r[4], t.visible]
+      : [r[0], r[1], r[2], t.wrapped ? r[3] : r[3] - dy, r[4], r[5]],
+  );
+}
 
 function normalize(id: string, recs: Rec[]): Rec[] {
   const ex = EXCEPTIONS[id];
@@ -291,7 +321,7 @@ function sceneOf(
         recs,
         SKIP_CHILDREN[id] ?? [],
       );
-      result[`${id}|${mode}|${name}`] = normalize(id, recs);
+      result[`${id}|${mode}|${name}`] = normalize(id, undoTouchTarget(id, recs));
     }
   }
   return result;

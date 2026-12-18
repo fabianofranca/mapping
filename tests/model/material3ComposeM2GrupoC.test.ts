@@ -27,11 +27,11 @@ const kinds = (root: SceneNode, type: string): SceneNode[] =>
   [...walk(root)].filter((n) => n.type === type);
 
 describe('M2 group C — Compose values', () => {
-  it('button: height 40, full shape, label in label-large, 18 icon drawn by the icon node', () => {
+  it('button: height 48 (the touch target, the 40 look inside), full shape, label in label-large, 18 icon drawn by the icon node', () => {
     for (const mode of MODES) {
       const d = draw('button', { label: 'Save', style: 'filled', icon: 'add' }, mode);
       expect(d.warnings.filter((w) => /unknown icon/.test(w))).toEqual([]);
-      expect(d.root.height).toBe(40);
+      expect(d.root.height).toBe(48);
       const container = named(d.root, 'container');
       expect(container?.type === 'rect' && container.cornerRadius).toBe(
         number('corner-full'),
@@ -119,12 +119,12 @@ describe('M2 group C — Compose values', () => {
     }
   });
 
-  it('icon-button: 40 container, full shape, centered 24 icon, colors by style', () => {
+  it('icon-button: 48 touch target over the 40 container, full shape, centered 24 icon, colors by style', () => {
     for (const mode of MODES) {
       const d = draw('icon-button', { icon: 'add', style: 'filled' }, mode);
       expect(d.warnings.filter((w) => /unknown icon/.test(w))).toEqual([]);
-      expect(d.root.width).toBe(40);
-      expect(d.root.height).toBe(40);
+      expect(d.root.width).toBe(48);
+      expect(d.root.height).toBe(48);
       const box = named(d.root, 'container')!;
       expect(box.type === 'rect' && box.cornerRadius).toBe(number('corner-full'));
       expect(solid(box.fills)).toBe(color('primary', mode));
@@ -163,7 +163,7 @@ describe('M2 group C — Compose values', () => {
       });
       const d = draw('icon-toggle-button', v('filled', 'true'), mode);
       expect(d.warnings.filter((w) => /unknown icon/.test(w))).toEqual([]);
-      expect([d.root.width, d.root.height]).toEqual([40, 40]);
+      expect([d.root.width, d.root.height]).toEqual([48, 48]);
       const box = (style: string, checked: string, enabled?: string) =>
         named(
           draw('icon-toggle-button', v(style, checked, enabled), mode).root,
