@@ -1,4 +1,4 @@
-# Reference fidelity — [Não lançado] (épico `epic/reference-fidelity`, PR #5452, MCP 0.134.0 provisional, schema v32)
+# Reference fidelity — 2026-12-18 (épico `epic/reference-fidelity`, PR #5452, MCP 0.134.0 provisional, schema v32)
 
 ## Adicionado
 
