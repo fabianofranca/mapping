@@ -40,7 +40,7 @@ const GAP = 1000;
  * The surface a type is drawn on: neutral white, not the screen's. A finding that the container's own background causes
  * (text of the background's color) is the screen's, so the stock copy must not inherit it.
  */
-const STOCK_BACKGROUND = '#ffffff';
+export const STOCK_BACKGROUND = '#ffffff';
 
 /** The first typed annotation of a marking, which is the one that makes it a component. */
 function typedOf(project: Project, marking: Marking): Annotation | undefined {

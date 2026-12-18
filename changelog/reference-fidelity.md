@@ -2,6 +2,8 @@
 
 ## Adicionado
 
+- **The library's design audit (C2, #5441).** `validate_library` at level 3 answers `design` (`{ types, findings }`): each type with a component drawn alone on the library's surface, in each drawing mode the library declares and in its `preview`, each named example and each option of its code `variants` field, one finding per cause with its `cases` and `modes`; it never changes `valid` and is absent below level 3. The Catalog opened from the home screen computes it after the drawing proofs, in slices, counts it on the validation line and shows a **Design** section on each component page that has findings; the project's Catalog window and the project's answers show nothing new.
+
 - **The scrolling slot: `layout.scroll` (B2, #5441).** A `row`, `column` or `grid` slot can say `"scroll": true` (component `formatVersion` 4, no version raise, a literal boolean). On the scroll axis (the width of a `row`, the height of a `column` and of a vertical grid) a `fill` child is its content size, as Compose's lazy lists give it, a root `weight` shares nothing, and the content may pass the slot's box with no `content is larger than the container` warning and no `component-overflow`; `itemSize` still sets each page and the cross axis is unchanged. Refused with `scroll is only valid on a slot`, `scroll needs a row, column or grid layout`, `expected true or false` and, before version 4, `only allowed with formatVersion 4`, at `layout.scroll`. An older app or MCP refuses the key (`unknown key: scroll`).
 
 ## Alterado

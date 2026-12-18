@@ -4,6 +4,8 @@ import { readFile, readdir, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { NOTES_LIBRARY } from '../libraries/notes';
 import {
+  approximateMeasurer,
+  buildCatalog,
   getSpecialization,
   libraryReadiness,
   parseSpecText,
@@ -13,6 +15,7 @@ import {
   type Project,
   type Spec,
 } from '../src/model';
+import { auditLibrary } from '../src/model/design/audit';
 import { resolvePath } from '../src/model/components/library';
 import { isImagePath } from '../src/model/components/imagePath';
 import { MAX_IMAGE_BYTES } from '../src/model/libraryImages';
@@ -667,6 +670,22 @@ function readinessOf(pkg: ReadPackage, spec: Spec): Json {
   return libraryReadiness(spec, specPath, (path) => texts.get(path)) as unknown as Json;
 }
 
+/**
+ * The library's design audit (decision 28 of #5441): at level 3 only (the default), over the package already read, with
+ * the same approximate text measure the drawing proof uses. It informs: it never touches `valid`, `errors` or `warnings`.
+ */
+function designOf(
+  pkg: ReadPackage,
+  level: 1 | 2 | 3 | undefined,
+  spec: Spec | undefined,
+): { design: Json } | Record<string, never> {
+  if ((level ?? 3) < 3 || spec === undefined) return {};
+  const catalog = buildCatalog(pkg.files, { proofs: false });
+  return {
+    design: auditLibrary({ catalog, measure: approximateMeasurer }) as unknown as Json,
+  };
+}
+
 /** `validate_library`: the three levels over the folder, in the format of the other validation tools. */
 export async function validateLibraryTool(
   roots: Roots,
@@ -724,6 +743,7 @@ export async function validateLibraryTool(
       : { spec: { ...summarize(report.spec), ...libraryCounts(report.spec) } }),
     summary: report.summary,
     ...(report.spec === undefined ? {} : { readiness: readinessOf(pkg, report.spec) }),
+    ...designOf(pkg, args.level, report.spec),
     errors: errors.slice(0, MAX_ISSUES),
     ...(errors.length > MAX_ISSUES ? { moreErrors: errors.length - MAX_ISSUES } : {}),
     warnings: warnings.slice(0, MAX_ISSUES),
