@@ -177,6 +177,8 @@ const MAX_CACHED_PACKAGES = 4;
 
 const packageCache = new Lru<ReadPackage>(MAX_CACHED_PACKAGES);
 const reportCache = new Lru<LibraryReport>(MAX_CACHED_PACKAGES);
+/** The design audit of a cached package (stage #5441, C2), by the package key: it only depends on the files. */
+const designCache = new Lru<Json>(MAX_CACHED_PACKAGES);
 /** The key a cached package was stored under: the report cache builds on it (a package built by hand has none and is never cached). */
 const packageKeys = new WeakMap<ReadPackage, string>();
 
@@ -306,6 +308,7 @@ export async function steppedPackageReport(
 export function clearPackageCache(): void {
   packageCache.clear();
   reportCache.clear();
+  designCache.clear();
 }
 
 /** The package read from disk, ready for `validateLibrary`. */
@@ -680,10 +683,16 @@ function designOf(
   spec: Spec | undefined,
 ): { design: Json } | Record<string, never> {
   if ((level ?? 3) < 3 || spec === undefined) return {};
+  const key = packageKeys.get(pkg);
+  const hit = key === undefined ? undefined : designCache.get(key);
+  if (hit !== undefined) return { design: hit };
   const catalog = buildCatalog(pkg.files, { proofs: false });
-  return {
-    design: auditLibrary({ catalog, measure: approximateMeasurer }) as unknown as Json,
-  };
+  const design = auditLibrary({
+    catalog,
+    measure: approximateMeasurer,
+  }) as unknown as Json;
+  if (key !== undefined) designCache.set(key, design);
+  return { design };
 }
 
 /** `validate_library`: the three levels over the folder, in the format of the other validation tools. */
