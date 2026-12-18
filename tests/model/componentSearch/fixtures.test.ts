@@ -2,8 +2,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  NO_MATCH_HINT,
-  NO_USAGE_HINT,
   parseSpec,
   searchComponents,
   type SearchLibrary,
@@ -84,7 +82,7 @@ const ANSWERS: Record<string, Record<Question, Answer>> = {
       matches: [
         'floating-action 14',
         'list-item 9',
-        'button 9 {"variant":"primary"}',
+        'button 9',
         'icon-button 9',
         'app-bar 8',
         'nav-bar 8',
@@ -98,7 +96,7 @@ const ANSWERS: Record<string, Record<Question, Answer>> = {
     },
     'secondary action': {
       matches: [
-        'button 9 {"variant":"secondary"}',
+        'button 9',
         'list-item 7',
         'floating-action 6',
         'icon-button 5',
@@ -151,9 +149,9 @@ const ANSWERS: Record<string, Record<Question, Answer>> = {
         'section 4',
         'list 4',
         'list-item 4',
-        'icon 3 {"name":"settings"}',
-        'icon-button 3 {"icon":"settings"}',
-        'floating-action 3 {"icon":"settings"}',
+        'icon 3',
+        'icon-button 3',
+        'floating-action 3',
       ],
       unmatched: [],
     },
@@ -199,7 +197,7 @@ const ANSWERS: Record<string, Record<Question, Answer>> = {
   'ui-bare': {
     'the main action of the screen': {
       matches: [
-        'button 9 {"variant":"primary"}',
+        'button 9',
         'floating-action 8',
         'icon-button 7',
         'screen 6',
@@ -210,7 +208,7 @@ const ANSWERS: Record<string, Record<Question, Answer>> = {
     },
     'secondary action': {
       matches: [
-        'button 9 {"variant":"secondary"}',
+        'button 9',
         'floating-action 6',
         'icon-button 5',
         'empty-state 3',
@@ -228,12 +226,7 @@ const ANSWERS: Record<string, Record<Question, Answer>> = {
       unmatched: [],
     },
     'a toggle for a setting': {
-      matches: [
-        'switch 7',
-        'icon 3 {"name":"settings"}',
-        'icon-button 3 {"icon":"settings"}',
-        'floating-action 3 {"icon":"settings"}',
-      ],
+      matches: ['switch 7', 'icon 3', 'icon-button 3', 'floating-action 3'],
       unmatched: [],
     },
     'loading indicator': {
@@ -264,11 +257,11 @@ const ANSWERS: Record<string, Record<Question, Answer>> = {
   },
   blocks: {
     'the main action of the screen': {
-      matches: ['action 10 {"tone":"solid"}', 'entry 3'],
+      matches: ['action 10', 'entry 3'],
       unmatched: ['screen'],
     },
     'secondary action': {
-      matches: ['action 10 {"tone":"outline"}'],
+      matches: ['action 10'],
       unmatched: [],
     },
     'a field to type an email': {
@@ -303,11 +296,11 @@ const ANSWERS: Record<string, Record<Question, Answer>> = {
 };
 
 const search = (library: SearchLibrary, query: string): SearchResult =>
-  searchComponents([library], { query, limit: 20 });
+  searchComponents([library], { query });
 
 function lineOf(m: SearchResult['matches'][number]): string {
   const id = m.type.split('/')[1]!;
-  return `${id} ${m.score}${m.values === undefined ? '' : ` ${JSON.stringify(m.values)}`}`;
+  return `${id} ${m.why.reduce((sum, w) => sum + w.weight, 0)}`;
 }
 
 const byId = (id: string) => SCREEN_LIBRARIES.find((l) => l.id === id)!;
@@ -320,7 +313,7 @@ describe.each(SCREEN_LIBRARIES)('the search on $id', (lib) => {
     for (const question of QUESTIONS) {
       const result = search(library, question);
       expect({
-        matches: result.matches.map(lineOf),
+        matches: result.matches.slice(0, 20).map(lineOf),
         unmatched: result.unmatched,
       }).toEqual(ANSWERS[lib.id]![question]);
     }
@@ -331,19 +324,6 @@ describe.each(SCREEN_LIBRARIES)('the search on $id', (lib) => {
       expect(search(library, question)).toEqual(search(library, question));
     }
   });
-
-  it('gives the coverage of the usage and the hint', () => {
-    const [coverage] = search(library, 'tag').libraries;
-    expect(coverage!.spec).toBe(lib.id);
-    if (lib.nature === 'bare') {
-      expect(coverage!.usage).toMatchObject({ declared: 0, of: 14 });
-      expect(coverage!.usage.missing).toHaveLength(14);
-      expect(coverage!.hint).toBe(NO_USAGE_HINT);
-    } else {
-      expect(coverage!.usage).toEqual({ declared: 27, of: 27, missing: [] });
-      expect(coverage).not.toHaveProperty('hint');
-    }
-  });
 });
 
 describe('the table of the phase', () => {
@@ -352,14 +332,8 @@ describe('the table of the phase', () => {
 
   it('blocks (nothing but types): the first match of each question', () => {
     const first = (q: Question) => answer('blocks', q).matches[0];
-    expect(first('the main action of the screen')).toMatchObject({
-      type: 'blocks/action',
-      values: { tone: 'solid' },
-    });
-    expect(first('secondary action')).toMatchObject({
-      type: 'blocks/action',
-      values: { tone: 'outline' },
-    });
+    expect(first('the main action of the screen')?.type).toBe('blocks/action');
+    expect(first('secondary action')?.type).toBe('blocks/action');
     expect(first('a field to type an email')?.type).toBe('blocks/input');
     expect(first('a list item with two lines')?.type).toBe('blocks/entry');
     expect(first('a toggle for a setting')?.type).toBe('blocks/toggle');
@@ -368,19 +342,10 @@ describe('the table of the phase', () => {
     expect(first('tag')?.type).toBe('blocks/tag');
   });
 
-  it('blocks: a question with nothing the library has gives no match, the words and the hint', () => {
+  it('blocks: a question with nothing the library has gives no match and the words', () => {
     const result = answer('blocks', 'a row with an avatar and two lines');
     expect(result.matches).toEqual([]);
     expect(result.unmatched).toEqual(['row', 'avatar', 'two', 'line']);
-    expect(result.hint).toBe(NO_MATCH_HINT);
-  });
-
-  it('blocks: every role, kind and emphasis is inferred', () => {
-    for (const m of answer('blocks', 'the main action of the screen').matches) {
-      for (const part of [m.role, m.kind, m.emphasis]) {
-        if (part !== undefined) expect(part.source).toBe('inferred');
-      }
-    }
   });
 
   it('ui (with usage): the type of each question', () => {
@@ -391,31 +356,13 @@ describe('the table of the phase', () => {
     expect(among('the main action of the screen', 3)).toEqual(
       expect.arrayContaining(['floating-action', 'button']),
     );
-    const main = answer('ui', 'the main action of the screen').matches;
-    expect(main.find((m) => m.type === 'ui/button')?.values).toEqual({
-      variant: 'primary',
-    });
     expect(typeOf(answer('ui', 'secondary action'), 0)).toBe('button');
-    expect(answer('ui', 'secondary action').matches[0]!.values).toEqual({
-      variant: 'secondary',
-    });
     expect(among('a field to type an email', 3)).toContain('text-field');
     expect(typeOf(answer('ui', 'a list item with two lines'), 0)).toBe('list-item');
     expect(typeOf(answer('ui', 'a toggle for a setting'), 0)).toBe('switch');
     expect(typeOf(answer('ui', 'loading indicator'), 0)).toBe('progress');
     expect(among('separator between rows', 3)).toContain('divider');
     expect(typeOf(answer('ui', 'tag'), 0)).toBe('chip');
-  });
-
-  it('ui: the declared usage shows in when, whenNot, related and the emphasis source', () => {
-    const button = answer('ui', 'the main action of the screen').matches.find(
-      (m) => m.type === 'ui/button',
-    )!;
-    expect(button.when).toBeTypeOf('string');
-    expect(button.whenNot).toBeTypeOf('string');
-    expect(button.related).toContain('floating-action');
-    expect(button.emphasis).toMatchObject({ field: 'variant', source: 'declared' });
-    expect(button.role).toEqual({ id: 'button', source: 'declared' });
   });
 
   it('ui: "a row with an avatar and two lines" finds list-item through its alias row', () => {
@@ -438,17 +385,10 @@ describe('ui without its metadata', () => {
     for (const question of QUESTIONS) {
       const result = answer(question);
       expect({
-        matches: result.matches.map(lineOf),
+        matches: result.matches.slice(0, 20).map(lineOf),
         unmatched: result.unmatched,
       }).toEqual(ANSWERS['ui-bare']![question]);
     }
-  });
-
-  it('the first match of the main action is button with the primary variant, inferred', () => {
-    const [first] = answer('the main action of the screen').matches;
-    expect(first).toMatchObject({ type: 'ui/button', values: { variant: 'primary' } });
-    expect(first!.role).toEqual({ id: 'button', source: 'inferred' });
-    expect(first!.emphasis).toMatchObject({ field: 'variant', source: 'inferred' });
   });
 
   it('the type of the ui column is among the first five of each question but the last', () => {
@@ -468,11 +408,5 @@ describe('ui without its metadata', () => {
         .map((m) => m.type.split('/')[1]);
       expect(first5, question).toContain(id);
     }
-  });
-
-  it('declares nothing: the coverage says 0 of 27 with the hint', () => {
-    const [coverage] = answer('tag').libraries;
-    expect(coverage!.usage).toMatchObject({ declared: 0, of: 27 });
-    expect(coverage!.hint).toBe(NO_USAGE_HINT);
   });
 });

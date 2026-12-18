@@ -29,6 +29,7 @@ import {
   type Project,
 } from '../../src/model';
 import { arrowProject, withArrow } from '../model/arrowFixtures';
+import { screenOf, threeInARow } from '../model/arrowAvoidFixture';
 
 // r1: a1 (100,100,300,300) → a3 (600,600,200,200), both in container A (scale 1, at 0,0).
 // Automatic side: exit through the right of a1 (400,250) and arrival through the left of a3 (600,700).
@@ -404,5 +405,61 @@ describe('handles', () => {
     // Inside: the closest border side.
     expect(nearestSide(rect, { x: 90, y: 25 })).toBe('right');
     expect(nearestSide(rect, { x: 50, y: 5 })).toBe('top');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// A route around the screens (stage #5409, A2)
+
+describe('shape cache around screens', () => {
+  const moveScreen = (p: Project, id: string, dy: number): Project => ({
+    ...p,
+    containers: p.containers.map((c) =>
+      c.id === id && c.placement
+        ? { ...c, placement: { ...c.placement, y: c.placement.y + dy } }
+        : c,
+    ),
+  });
+
+  it('moving the screen the route read gives a new shape; one outside every window keeps the array', () => {
+    let p = threeInARow('straight');
+    p = {
+      ...p,
+      containers: [
+        ...p.containers,
+        screenOf({ id: 'FAR', rect: { x: 0, y: 5000, width: 300, height: 400 } }),
+      ],
+    };
+    const before = visibleArrowShapes(p, NONE);
+    const far = visibleArrowShapes(moveScreen(p, 'FAR', 40), NONE);
+    expect(far).toBe(before);
+    const near = visibleArrowShapes(moveScreen(p, 'S2', 40), NONE);
+    expect(near).not.toBe(before);
+    expect(near[0]).not.toBe(before[0]);
+  });
+
+  it.each(['straight', 'curve'] as const)(
+    '%s: the handles are the bends of the route around',
+    (style) => {
+      const shape = shapeOf(threeInARow(style), 'r');
+      const bends = shape.route.detour?.bends ?? [];
+      expect(bends.length).toBeGreaterThan(0);
+      const points = arrowHandles(shape, 1).filter((h) => h.kind === 'point');
+      expect(points.map((h) => h.at)).toEqual(bends);
+    },
+  );
+
+  it('elbow: the handles are segments', () => {
+    const shape = shapeOf(threeInARow('elbow'), 'r');
+    expect(shape.route.detour).toBeDefined();
+    const kinds = arrowHandles(shape, 1).map((h) => h.kind);
+    expect(kinds).toContain('segment');
+    expect(kinds).not.toContain('point');
+  });
+
+  it('curve around draws the rounded path', () => {
+    const shape = shapeOf(threeInARow('curve'), 'r');
+    expect(shape.route.detour).toBeDefined();
+    expect(shape.path.length).toBeGreaterThan(shape.route.points.length);
   });
 });

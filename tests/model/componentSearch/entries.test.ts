@@ -237,12 +237,4 @@ describe('the columns of a table field (decisions 10 and 11)', () => {
   it('the field of the table itself keeps its own weight, above the columns', () => {
     expect(why(table, 'lines')).toEqual([{ in: 'field', weight: 3 }]);
   });
-
-  it('a column does not become an option of the question values', () => {
-    const [match] = searchComponents(
-      [{ spec: makeSpec([{ id: 'thing', name: 'Thing', ...table }]) }],
-      { query: 'kilogram' },
-    ).matches;
-    expect(match).not.toHaveProperty('values');
-  });
 });

@@ -853,6 +853,8 @@ It lives in its own collection, `arrows`, between `markings` and `annotations`.
 The fields `fromSide`, `toSide`, `points`, `style`, `name` and `locked` may be missing in a hand-written file: they come in with
 `null`, `[]`, `curve`, `null` and `false`, and the next write brings them.
 
+An arrow with `points` empty whose default stroke crosses a screen is drawn around it (stage #5409); that route is never stored. Dragging one of its bends (a `point` handle in `straight` and `curve`, a `segment` handle in `elbow`) stores the drawn bends plus the change in `points` (and the sides the route was drawn with, when the arrow leaves them automatic), in one undo entry, so the arrow keeps the route the person saw after a reload; from then on it is a route of the person's and draws as such (a `curve` through its points, with no rounded corners). Removing every point, or the double click on an `elbow`'s segment, empties `points` and the route around comes back.
+
 **The space of the `points` is not written: it derives from the two endpoints.**
 
 - The two markings in the **same container** (equal and non-null `containerId`): the `points` are in **container pixels**.
@@ -871,7 +873,7 @@ the last waypoint or the source's center), chosen by the dominant axis of the ve
 horizontal). The drawn route is departure anchor, waypoints and arrival anchor, in canvas units.
 
 **The `points` in the elbow (`elbow`).** The elbow stroke only has horizontal and vertical stretches, leaves perpendicular to the
-source's side and arrives perpendicular to the destination's side (no obstacle avoidance). There **each point of `points`
+source's side and arrives perpendicular to the destination's side. There **each point of `points`
 pins a middle segment** of the stroke, in stroke order, and only the coordinate perpendicular to the segment counts (the `x` of
 a vertical segment, the `y` of a horizontal one; the other is ignored, and the app writes the segment's midpoint in it). Moving a
 marking stretches only the first and last segments; the middle ones stay still. The `points` only apply if the count
@@ -880,6 +882,16 @@ vertical), even when they are perpendicular; otherwise, and with empty `points`,
 a minimum departure and arrival stretch), which follows the markings. The elbow's automatic side looks at the center of the other
 marking, never at the points. Dragging a middle segment moves it in parallel (one history entry) and double-clicking
 it goes back to the default route.
+
+**`[]` is the automatic route, and it goes around the other screens.** An arrow with empty `points` (as the drawn view has them: in a
+perspective with its own layout for the arrow, that layout's `points`) whose ends are not in one container is drawn around the other
+containers of its page when its default stroke (the sampled curve for `curve`, the polyline otherwise) would cross one: the obstacles are
+the canvas rectangles of the page's containers except the ones that hold either end (canvas markings are not obstacles), the route keeps
+a clearance of 16 canvas units, leaves and arrives perpendicular to the sides and uses the fewest bends it can; an automatic side may
+be any of the four, a side the person chose (`fromSide`/`toSide` not `null`) is kept. `elbow` draws the orthogonal route, `straight`
+draws it pulled taut and `curve` rounds its corners. An arrow whose default stroke crosses no screen, an arrow with both ends in one
+container and an arrow with `points` are drawn exactly as before. The route is derived when the arrow is drawn and never stored: the
+schema does not change, `points` stay the person's only, and an end enclosed by screens on every side gets the default route.
 
 **Outside the containment tree.** The arrow has no `rect`, container or parent, is not a parent or a child, no drag
 carries it and `get_marking_image` does not crop it. The settle only touches it to delete the `points` of an endpoint

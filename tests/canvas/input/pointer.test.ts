@@ -27,6 +27,8 @@ import {
   type Selection,
   type SelectionItem,
 } from '../../../src/store/ui';
+import { arrowShape } from '../../../src/canvas/arrowGeometry';
+import { threeInARow } from '../../model/arrowAvoidFixture';
 import { arrowProject, withArrow } from '../../model/arrowFixtures';
 import { canvasProject, editorFor, setFilter, setOnlyScreens } from '../harness';
 import { signal } from '@preact/signals';
@@ -2254,6 +2256,31 @@ describe('PointerInput: arrows (ME4)', () => {
       expect(s.ui.selection.value).toEqual({ kind: 'arrow', id: 'r1' });
       expect(undoAll(s)).toBe(1);
       expect(r1(s)?.points).toHaveLength(2);
+      s.cleanup();
+    });
+
+    it('double-click on a bend 3 px from the tip removes the bend, not the tip (route back to automatic)', () => {
+      // The tip of r1 is at (600, 700): the bend sits inside the tip handle's reach.
+      const project = setArrowRoute(straightProject(), 'r1', [{ x: 603, y: 700 }]);
+      const s = setup(false, project);
+      select(s, { kind: 'arrow', id: 'r1' });
+      s.doubleClick(603, 700);
+      expect(r1(s)?.points).toEqual([]);
+      expect(s.ui.selection.value).toEqual({ kind: 'arrow', id: 'r1' });
+      expect(undoAll(s)).toBe(1);
+      expect(r1(s)?.points).toHaveLength(1);
+      s.cleanup();
+    });
+
+    it('double-click on a bend of a route around the screens the person has not touched keeps the route', () => {
+      const project = threeInARow('straight');
+      const s = setup(false, project);
+      select(s, { kind: 'arrow', id: 'r' });
+      const bends = arrowShape(project, project.arrows[0]!)!.route.detour!.bends;
+      expect(bends.length).toBeGreaterThan(1);
+      s.doubleClick(bends[0]!.x, bends[0]!.y);
+      expect(arrowsOf(s)[0]?.points).toEqual([]);
+      expect(s.store.canUndo.value).toBe(false);
       s.cleanup();
     });
 

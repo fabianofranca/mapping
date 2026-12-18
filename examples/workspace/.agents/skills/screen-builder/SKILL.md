@@ -17,7 +17,7 @@ Do not use it to map an existing app's code or to write a library: those are oth
 
 ## The flow
 
-Eight steps, in this order. A step that does not apply is one line in the rationale, not a silent skip. Read the guide section "Building a screen" (`mapping-docs://AGENT-GUIDE.md`, with `read_doc({ doc: "AGENT-GUIDE.md", section: "Building a screen" })`, never the whole guide) for the short form.
+Seven steps, in this order. A step that does not apply is one line in the rationale, not a silent skip. Read the guide section "Building a screen" (`mapping-docs://AGENT-GUIDE.md`, with `read_doc({ doc: "AGENT-GUIDE.md", section: "Building a screen" })`, never the whole guide) for the short form.
 
 ### 1. Understand the input
 
@@ -38,27 +38,24 @@ Classify it: a written request, a reference in the same library, a reference in 
 
 ### 3. Plan in words before building
 
-Write down, before choosing any component: the sections in reading order, the one primary action, the text hierarchy (at most three levels) and the states the screen needs. Check the plan against the rules of `get_design_guidance` (the design checklist below is the short form).
+Write down, before choosing any component: the sections in reading order, the one primary action, the text hierarchy (at most three levels). Check the plan against the rules of `get_design_guidance` (the design checklist below is the short form).
 
 The library and the project may already hold a structure the plan can start from; these are resources, and you decide with the developer which source to use, or none:
 
-- `list_patterns({ project, query })` lists the screen patterns the library's author wrote (or `{ path }` for a library not applied yet) and the project's own screens, ranked by the question with a `why` per entry; `containerClasses` leaves out what does not apply to the container. A pattern is the library's example of a screen, not a rule.
+- `list_patterns({ project })` lists the screen patterns the library's author wrote (or `{ path }` for a library not applied yet) and the project's own screens, unranked, in the libraries' and file order: read each `when` and choose; `containerClasses` leaves out what does not apply to the container. A pattern is the library's example of a screen, not a rule.
 - `get_pattern({ project, id })` returns one pattern's tree and the tree of each state, in the form `create_tree` takes: on `ui`, `ui/team-list` and its `empty`, `loading` and `error` states.
-- `translate_roles({ project, tree })` translates a tree of roles you write (each node says what the part is: `role`, `kind`, `emphasis`, `query`, or a `type`) into the library's types and returns the trees in the form `create_tree` takes, each node with its `source`, and an `unmapped` list of what it found no type for; the content is filled in the returned tree.
 - `get_tree` with the `ref` of a project screen returns its tree the same way.
 
-`list_patterns`, `get_pattern` and `translate_roles` read the library and never choose a layout, invent content or create anything; `translate_roles` fills a role the library lacks only with the `otherwise` you wrote. The guide's "Sources of structure for a screen" says what each one reads and returns.
+`list_patterns` and `get_pattern` read the library and never choose a layout, invent content or create anything. The guide's "Sources of structure for a screen" says what each one reads and returns.
 
 ### 4. Choose the components
 
-For each part of the plan, ask `search_components({ project, query })` with the purpose in words ("a field to type an email"). Each match says why it matched (`why`), when to use it and when not (`when`, `whenNot`, `related`), the `values` that give what you asked and what it takes to instantiate it (`slots`, `required`, `examples`, `hasDoc`). Take the first candidate whose `when` fits and whose `whenNot` does not apply; a `role`, `kind` or `emphasis` marked `inferred` is a guess, so say so in the rationale. Then `get_component` on the ones you picked: the description, the document, the fields, the `values` examples and `appliesIn` (it leaves out the component JSON and the `code`; `include: ["component"]` brings the first, only when you need a `gap`, a `padding` or a size). When two or three candidates fit, draw them with the search's `sheet` arguments (`render_catalog`) and choose by looking. A library with no documents still gives the type names, the fields and their options: choose by those, and say in the rationale what the choice rests on.
+For each part of the plan, choose with what the library gives: the field sheet (`list_components` with `fields: true`: every type with its `fields` and `slots`), `get_component` (its document, `usage` with `when`, `whenNot` and `related`, and examples) and `render_catalog` with the chosen `types` to compare by looking. Take the type whose `when` fits and whose `whenNot` does not apply, and start from its examples' `values`. Then `get_component` on the ones you picked: the description, the document, the fields, the `values` examples and `appliesIn` (it leaves out the component JSON and the `code`; `include: ["component"]` brings the first, only when you need a `gap`, a `padding` or a size). When two or three candidates fit, draw them with `render_catalog` (`types`) and choose by looking. A library with no documents still gives the type names, the fields and their options: choose by those, and say in the rationale what the choice rests on.
 
 - Prefer the type whose document says it is meant for the job.
 - Never style a generic type to look like another.
 - `measure_component` only to choose between two components that could do the same job.
-- A search with no match (`matches: []`) is not an answer to build around: read `list_components` before you decide the library has nothing.
-
-Later: a sheet of candidates drawn side by side will replace comparing them by reading.
+- Read `list_components` (with `fields: true`) before you decide the library has nothing for a part of the plan.
 
 ### 5. Build without geometry
 
@@ -132,6 +129,8 @@ Example, the Team screen in `ui/…` (the container and the whole tree):
 
 **A prototype in parts.** A call takes at most 1,000 operations and 1,000 tree nodes, so a bigger prototype goes in several `revise_proposal` calls: plan the next part with `plan_changes({ project, proposal, operations })`, which starts from the proposal's proposed state and cites the earlier parts' items by their final references.
 
+**States, when the person asks.** When the person asks for the states of a screen (empty, loading, error), build each: it is a container named `<Screen> — <state>`, created with `variantOf` set to the main one (the states are linked variants of the same screen) and filled with its own `create_tree`. To start from the main screen, read it with `get_tree` (`ref` = the container; `operations` and `ref` = its `$alias` when it is only in the batch): it returns the tree as the `create_tree` entry that creates it again, so you copy it, change the nodes that differ (the list becomes an empty message, a banner appears) and create it in the new container. Read `omitted` before you copy a tree: what it lists is not in the copy. When the screen needs no state, say why in the rationale. Without the request, build the screen asked for and no more.
+
 ### 6. Check and fix, at most three rounds
 
 Each round:
@@ -145,11 +144,7 @@ Loop on `plan_changes` and `audit_container` until no `must` finding is left une
 
 Example, the Team screen: after the batch of step 5, `audit_container({ project: "<project>", ref: "$team", operationsFile: "scratch/team.json" })`. If it answers with an `edge-crowded` finding (a field 8 units from the left edge where the screen margin is 16), move that part into the column that has the margin and call again; if it answers with a `contrast-low` finding that fails only in the dark theme, change the color token of that text, not the light one. A `should` finding you decide to keep (an intended offset, say) goes into the rationale with its rule id.
 
-### 7. States
-
-When the screen shows data, build its empty, loading and error states: each is a container named `<Screen> — <state>`, created with `variantOf` set to the main one (the states are linked variants of the same screen) and filled with its own `create_tree`. To start from the main screen, read it with `get_tree` (`ref` = the container; `operations` and `ref` = its `$alias` when it is only in the batch): it returns the tree as the `create_tree` entry that creates it again, so you copy it, change the nodes that differ (the list becomes an empty message, a banner appears) and create it in the new container. Read `omitted` before you copy a tree: what it lists is not in the copy. When the screen needs no state, say why in the rationale.
-
-### 8. Propose with a rationale
+### 7. Propose with a rationale
 
 `propose_changes` with a `title` and, in `description`:
 
@@ -181,7 +176,6 @@ Marked **(checked)** or **(partly checked)** are the items `audit_container` che
 - Non-text contrast: the border, fill or icon of an interactive control at least 3:1 against what is around it. **(checked: `contrast-parts-low`, in each mode of the library)**
 - Touch targets large enough. **(checked: `touch-target-small`, `touch-target-overlap`)**
 - A label on every field and on every icon-only button. **(checked: `accessible-label-missing`)**
-- Every state of the data covered.
 - Verbs on buttons, and sentence case.
 
 ## From a reference image
@@ -192,8 +186,8 @@ Resources:
 
 - **The reference inside the project.** `add_container` with `file` stores the image as a container, where it can be marked, cropped and compared. `density` says how many image pixels one unit has in a real capture at 2x or 3x. `beside` makes the new container be born next to another one, at the same scale. An image that stays only a file can simply be read.
 - **Looking at it.** `get_container_file` returns the whole image. `get_marking_image` returns the crop of one marking (with `padding`), the whole container with the marking outlined (`mode: "context"`), or the marking with its direct children outlined and a legend (`outlineChildren`).
-- **Searching the library.** `search_components` answers which types of the library play a role: `query` in words, also filtered by `role`, `kind` and `emphasis`, and each match says why it matched.
-- **Seeing the candidates side by side.** `render_catalog` draws the candidates of a search (the `sheet` block of its answer), or a whole library, in numbered cells, so a cell can be named by its number; its legend says where each cell is in the image.
+- **Looking up the library.** `list_components` with `fields: true` and `get_component` say which types of the library play a role, and `render_catalog` draws the candidates side by side.
+- **Seeing the candidates side by side.** `render_catalog` draws the candidates you chose (`types`), or a whole library, in numbered cells, so a cell can be named by its number; its legend says where each cell is in the image.
 - **Marking an area.** A plain marking (`create_marking` with `container`, `rect` and a `name`) marks an area of the image; who contains whom comes from the geometry. A free annotation (`create_layer`, then `create_annotation` with `layer` and `entries`) keeps notes on it as pairs of key and value, with the keys you and the user choose.
 - **Pointing from one marking to another.** `create_arrow` links two markings, also of two containers of the same page, with an optional `name`. `get_marking` lists the arrows that leave and reach a marking, and removing either end removes the arrow.
 - **Seeing where two drawings differ.** `render_container` with `compare` draws two sides and returns the regions whose pixels differ; `compare.ref` takes another container of the same project as the other side. It is an exact pixel difference at the call's `zoom`: it says where the pixels differ, not whether the structure is the same.
@@ -213,7 +207,7 @@ The server infers what the library does not declare and `get_design_guidance` gi
 3. The components themselves: their `gap`, `padding` and sizes, read in `get_component` with `include: ["component"]`.
 4. The neutral default.
 
-When the job has no component and assembling does not give it (a banner with a trend line, a bar chart), a third resource sits between assembling and a plain marking with a free annotation: a small library of the project's own pieces, written with the `spec-author` skill (one type and one component file per piece), checked with `validate_library` and applied **in the same batch** (`apply_specialization` with `file` = its folder first, then `create_tree` with its pieces next to the applied library's components). A piece follows the applied library's colors and drawing mode with `{ "$tokenNamed": "primary", "default": "#1E88E5" }` (a literal token name): it is read in the piece's own library first, then in the other applied libraries in `specializations[]` order, and only in a color or font-family position. It takes no number tokens, no `alpha` and no `over`, and outside a project (the Catalog, `validate_library`) the `default` draws. The agent guide ("Changing a project: proposals for review", "The project's own pieces") has a worked example of two pieces. The design guide's last chapter, "Beyond correctness", is reading on identity, emphasis, data visualization and journeys: read it while you plan, and never take it for a rule.
+Build the screen with what the applied libraries offer, what their components accept included (a free color, an image, an icon). When the job has no component and assembling does not give it (a banner with a trend line, a bar chart), tell the person the screen is limited to what the libraries offer (in the rationale and in the proposal's `description`), and mark the gap with a plain marking with a free annotation that says what it stands for, and a conversation (`open_thread`) on it. Creating the missing piece is library work (the `spec-author` skill), done when the person asks. The design guide's last chapter, "Beyond correctness", is reading on identity, emphasis, data visualization and journeys: read it while you plan, and never take it for a rule.
 
 Neutral defaults, version 1:
 
@@ -221,11 +215,9 @@ Neutral defaults, version 1:
 - A 360 x 800 container for a phone request and 1280 x 800 otherwise, with a `#FFFFFF` background.
 - The three text levels by the sizes the library's text type offers.
 
-`search_components` says in `libraries[].usage` how many types the library describes with `usage`: when it is low, the answers rest on names and descriptions, so say so in the rationale and name `usage` (when, aliases, emphasis) as what the library could declare.
+`get_component` shows each type's `usage`: when a library declares little of it, the choice rests on names, descriptions and fields, so say so in the rationale and name `usage` (when, aliases, emphasis) as what the library could declare.
 
 `list_patterns` lists each library in `libraries` with its number of patterns. A library with `patterns: 0` carries the `hint` `this library declares no screen pattern`: the library lists none, nothing is wrong, and the screen is built from its components as before; a pattern the library could declare is a way to say what a good screen of it looks like.
-
-In the answer of `translate_roles`, each `unmapped` entry gives the reason, up to three `candidates` that fit the place and where the children went (`childrenTo`). What to do with it is yours to decide: another role for the node, one of the candidates, composing the part from other types of the library, or asking the developer; say in the rationale what the library could not give.
 
 No component for a job: assemble it from what the library has. When that is not possible, a plain marking with a free annotation that says what it stands for, and a conversation (`open_thread`) on it.
 

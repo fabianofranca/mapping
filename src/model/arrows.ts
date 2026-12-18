@@ -1,5 +1,14 @@
+import {
+  AVOID_CLEARANCE,
+  polylineCrosses,
+  rectsTouch,
+  routeAround,
+  searchWindowOf,
+  type ArrowDetour,
+} from './arrowAvoid';
+import { curvePath } from './arrowPath';
 import { fail } from './errors';
-import { right, bottom, toCanvasPoint } from './geometry';
+import { right, bottom, imageCanvasRect, toCanvasPoint } from './geometry';
 import {
   CANVAS_SPACE,
   containerSpace,
@@ -13,7 +22,7 @@ import {
   withClearedPerspectivePoints,
   withoutPerspectiveArrows,
 } from './perspectiveArrows';
-import { projectIndex, idInUse } from './projectIndex';
+import { projectIndex, idInUse, memoByProject } from './projectIndex';
 import { countBrokenRefs } from './refs';
 import {
   ARROW_SIDES,
@@ -21,6 +30,7 @@ import {
   DEFAULT_ARROW_STYLE,
   type Arrow,
   type ArrowPoint,
+  type Marking,
   type ArrowSide,
   type ArrowStyle,
   type Project,
@@ -156,6 +166,11 @@ export interface ArrowRoute {
    * `points[j + 1]` and `points[j + 2]`. Empty in the other styles and in a single-bend corner.
    */
   readonly lanes: readonly ElbowLane[];
+  /**
+   * Only on a route that goes around the screens (an arrow with no route of the person's whose default stroke crossed
+   * one): the corners as drawn and the obstacles the search read. Absent on every other route.
+   */
+  readonly detour?: ArrowDetour;
 }
 
 function centerOf(rect: Rect): ArrowPoint {
@@ -167,6 +182,14 @@ function centerOf(rect: Rect): ArrowPoint {
  * side.
  */
 export const ELBOW_STUB = 16;
+
+/** The radius that rounds the corners of a `curve` route around the screens, in the unit of its points. */
+export const ROUTE_ROUNDING = AVOID_CLEARANCE;
+
+/** The rounding to hand `curvePath` for this route: its corners when it goes around screens, none otherwise. */
+export function routeRounding(route: Pick<ArrowRoute, 'detour'>, unit = 1): number {
+  return route.detour ? ROUTE_ROUNDING * unit : 0;
+}
 
 function sideNormal(side: ArrowSide): ArrowPoint {
   switch (side) {
@@ -275,16 +298,228 @@ export function arrowRoute(p: Project, arrow: Arrow): ArrowRoute | null {
   const from = markings.get(arrow.from);
   const to = markings.get(arrow.to);
   if (!from || !to) return null;
-  const { placement } = arrowPointsSpace(p, arrow);
-  return routeBetween(
-    markingCanvasRectOf(p, from),
-    markingCanvasRectOf(p, to),
+  const automatic = arrow.points.length === 0;
+  const cached = automatic ? automaticRoutes(p).get(arrow) : undefined;
+  if (cached) return cached;
+  const { containerId, placement } = arrowPointsSpace(p, arrow);
+  const fromRect = markingCanvasRectOf(p, from);
+  const toRect = markingCanvasRectOf(p, to);
+  const base = routeBetween(
+    fromRect,
+    toRect,
     arrow.style,
     arrow.fromSide,
     arrow.toSide,
     arrow.points.map((pt) => toCanvasPoint(placement, pt)),
   );
+  if (!automatic || containerId !== null) return base;
+  const route = routeAroundScreens(p, arrow, from, to, fromRect, toRect, base);
+  automaticRoutes(p).set(arrow, route);
+  return route;
 }
+
+/** The routes of the arrows with no route of the person's, memoized per project version and arrow. */
+const automaticRoutesOf = memoByProject(
+  (): WeakMap<Arrow, ArrowRoute> => new WeakMap<Arrow, ArrowRoute>(),
+);
+const automaticRoutes = (p: Project): WeakMap<Arrow, ArrowRoute> => automaticRoutesOf(p);
+
+interface Obstacle {
+  readonly id: string;
+  readonly rect: Rect;
+}
+
+/** The canvas rectangles of the containers of each page, interned by value: an edit that moves none keeps the list. */
+const interned = new Map<string, readonly Obstacle[]>();
+/** The interning is a convenience, not a store: past this many pages (several projects in one process) it starts over. */
+const INTERNED_LIMIT = 256;
+const sameObstacles = (a: readonly Obstacle[], b: readonly Obstacle[]): boolean =>
+  a.length === b.length &&
+  a.every((o, i) => {
+    const q = b[i] as Obstacle;
+    return (
+      o.id === q.id &&
+      o.rect.x === q.rect.x &&
+      o.rect.y === q.rect.y &&
+      o.rect.width === q.rect.width &&
+      o.rect.height === q.rect.height
+    );
+  });
+
+const obstaclesByPage = memoByProject(
+  (p: Project): ReadonlyMap<string, readonly Obstacle[]> => {
+    const byPage = new Map<string, Obstacle[]>();
+    for (const c of p.containers) {
+      const obstacle = { id: c.id, rect: imageCanvasRect(c, c.placement) };
+      const list = byPage.get(c.pageId);
+      if (list) list.push(obstacle);
+      else byPage.set(c.pageId, [obstacle]);
+    }
+    const result = new Map<string, readonly Obstacle[]>();
+    for (const [pageId, list] of byPage) {
+      if (interned.size > INTERNED_LIMIT && !interned.has(pageId)) interned.clear();
+      const before = interned.get(pageId);
+      const kept = before && sameObstacles(before, list) ? before : list;
+      interned.set(pageId, kept);
+      result.set(pageId, kept);
+    }
+    return result;
+  },
+);
+
+/**
+ * What the drawn route of an automatic arrow depends on besides its ends and style (the canvas shape cache's key): the
+ * obstacles in its search window, by value, and, when the search widened to the whole page, that page's list.
+ */
+export interface ObstacleKey {
+  readonly near: readonly Rect[];
+  readonly wide: readonly unknown[] | null;
+  /** The drawn route's bounding box grown by the clearance, and the page's obstacles that touch it. */
+  readonly reach: { readonly box: Rect; readonly obstacles: readonly Rect[] } | null;
+}
+
+interface Nearby {
+  readonly page: readonly Obstacle[];
+  readonly near: readonly Rect[];
+}
+
+/** The page's obstacles of the arrow that touch its search window; `undefined` when the route cannot detour. */
+function nearbyOf(p: Project, arrow: Arrow): Nearby | undefined {
+  if (arrow.points.length > 0) return undefined;
+  const index = projectIndex(p);
+  const from = index.markings.get(arrow.from);
+  const to = index.markings.get(arrow.to);
+  const page = index.pageOf.get(arrow.id);
+  if (!from || !to || page === undefined) return undefined;
+  if (from.containerId !== null && from.containerId === to.containerId) return undefined;
+  const onPage = obstaclesByPage(p).get(page);
+  if (!onPage) return undefined;
+  const window = searchWindowOf(markingCanvasRectOf(p, from), markingCanvasRectOf(p, to));
+  const near = onPage
+    .filter(
+      (o) =>
+        o.id !== from.containerId &&
+        o.id !== to.containerId &&
+        rectsTouch(window, o.rect),
+    )
+    .map((o) => o.rect);
+  return { page: onPage, near };
+}
+
+const sameRects = (a: readonly Rect[], b: readonly Rect[]): boolean =>
+  a.length === b.length &&
+  a.every(
+    (r, i) =>
+      r.x === (b[i] as Rect).x &&
+      r.y === (b[i] as Rect).y &&
+      r.width === (b[i] as Rect).width &&
+      r.height === (b[i] as Rect).height,
+  );
+
+/**
+ * The key to store with the arrow's drawn `route`: the obstacles in its window and, when the route read more than the
+ * window (the search widened to the page), the page's list. `undefined` for an arrow that cannot detour.
+ */
+export function arrowObstacleKey(
+  p: Project,
+  arrow: Arrow,
+  route: ArrowRoute,
+): ObstacleKey | undefined {
+  const nearby = nearbyOf(p, arrow);
+  if (!nearby) return undefined;
+  const widened = (route.detour?.obstacles.length ?? 0) > nearby.near.length;
+  return {
+    near: nearby.near,
+    wide: widened ? nearby.page : null,
+    reach: reachOf(nearby, route),
+  };
+}
+
+/** A route that runs outside the search window depends on what lies where it runs: its box and the screens in it. */
+function reachOf(nearby: Nearby, route: ArrowRoute): ObstacleKey['reach'] {
+  if (!route.detour) return null;
+  const all = [...route.points, ...route.detour.bends];
+  if (all.length === 0) return null;
+  const xs = all.map((q) => q.x);
+  const ys = all.map((q) => q.y);
+  const x = Math.min(...xs) - AVOID_CLEARANCE;
+  const y = Math.min(...ys) - AVOID_CLEARANCE;
+  const box = {
+    x,
+    y,
+    width: Math.max(...xs) + AVOID_CLEARANCE - x,
+    height: Math.max(...ys) + AVOID_CLEARANCE - y,
+  };
+  return { box, obstacles: inBox(nearby, box) };
+}
+
+const inBox = (nearby: Nearby, box: Rect): Rect[] =>
+  nearby.page.filter((o) => rectsTouch(box, o.rect)).map((o) => o.rect);
+
+/**
+ * Does the stored key still describe the arrow's surroundings? Moving a screen that stays out of the arrow's window
+ * changes nothing; one that enters or leaves it, or moves inside it, does.
+ */
+export function obstacleKeyHolds(
+  key: ObstacleKey | undefined,
+  p: Project,
+  arrow: Arrow,
+): boolean {
+  const nearby = nearbyOf(p, arrow);
+  if (!key || !nearby) return key === undefined && nearby === undefined;
+  return (
+    sameRects(key.near, nearby.near) &&
+    (key.wide === null || key.wide === nearby.page) &&
+    (key.reach === null || sameRects(key.reach.obstacles, inBox(nearby, key.reach.box)))
+  );
+}
+
+/**
+ * The route of an arrow with no route of the person's whose ends are not in one container (decisions 10 to 13 of
+ * stage #5409): the default one when its drawn stroke crosses no screen of the page, else the one around them.
+ */
+function routeAroundScreens(
+  p: Project,
+  arrow: Arrow,
+  from: Marking,
+  to: Marking,
+  fromRect: Rect,
+  toRect: Rect,
+  base: ArrowRoute,
+): ArrowRoute {
+  const page = projectIndex(p).pageOf.get(arrow.id);
+  const onPage = page === undefined ? undefined : obstaclesByPage(p).get(page);
+  if (!onPage) return base;
+  const obstacles = onPage
+    .filter((o) => o.id !== from.containerId && o.id !== to.containerId)
+    .map((o) => o.rect);
+  if (obstacles.length === 0) return base;
+  const stroke =
+    arrow.style === 'curve'
+      ? curvePath(base.points, base.fromSide, base.toSide).path
+      : base.points;
+  if (!polylineCrosses(stroke, obstacles)) return base;
+  const around = routeAround({
+    style: arrow.style,
+    fromRect,
+    toRect,
+    fromSide: arrow.fromSide,
+    toSide: arrow.toSide,
+    defaultFromSide: base.fromSide,
+    defaultToSide: base.toSide,
+    fromAnchors: anchorsOf(fromRect),
+    toAnchors: anchorsOf(toRect),
+    obstacles,
+  });
+  return around ?? base;
+}
+
+const anchorsOf = (rect: Rect): Record<ArrowSide, ArrowPoint> => ({
+  top: sideAnchor(rect, 'top'),
+  bottom: sideAnchor(rect, 'bottom'),
+  left: sideAnchor(rect, 'left'),
+  right: sideAnchor(rect, 'right'),
+});
 
 /**
  * The route between two boxes (`arrowRoute`'s body, with no project): the boxes, the waypoints `via` and the sides

@@ -642,7 +642,7 @@ Declare **design rules** when the origin says how its screens are built: a spaci
 
 ### 12e. When to use (`usage`, `formatVersion` 30)
 
-Declare `usage` on a type when the origin's own documentation says when to use it, so a tool that looks for the right type for a request finds it by meaning and not only by id and name. The format is in `docs/SPEC-FORMAT.md`, "When to use the type (`usage`, `formatVersion` 30)". `usage` is optional: a tool that reads it works without it and says what it inferred, so leave it out of a type whose source says nothing.
+Declare `usage` on a type when the origin's own documentation says when to use it, so `usage` is reading for whoever chooses a type: `get_component` and the Catalog show when to use it, and the Catalog's search matches it, not only the id and the name. The format is in `docs/SPEC-FORMAT.md`, "When to use the type (`usage`, `formatVersion` 30)". `usage` is optional: what reads it works without it and says what it inferred, so leave it out of a type whose source says nothing.
 
 - **`when`** and **`whenNot`**: one text each, 1 to 400 characters, written from the source's own documentation (what the type is for, and when another type is the right one). Never invented: without evidence, omit the key.
 - **`aliases`**: 1 to 16 names, 1 to 48 characters each, distinct after folding case and accents. They are the names people ask by (the words of a request), not marketing names or the type's own name again.
@@ -667,8 +667,6 @@ Declare `usage` on a type when the origin's own documentation says when to use i
   }
 }
 ```
-
-Check what you declared with the tool an agent will use: call `search_components` with `path` on the library and ask three purposes the library serves (in words a person would use, never the type's own name), and see that the right type comes first. When it does not, the fault is in the `usage` (a missing `alias`, a `when` that does not say the job) or in a name that reads as another kind: fix that and ask again; do not tune the question.
 
 ### 12f. Screen patterns (`patterns`, `formatVersion` 32)
 

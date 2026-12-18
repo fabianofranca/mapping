@@ -294,6 +294,55 @@ describe('render_page', () => {
     ).toBe(true);
   });
 
+  for (const style of ['elbow', 'curve', 'straight'] as const) {
+    it(`draws no ${style} arrow pixel inside the screen between its two ends (it goes around)`, async () => {
+      const name = writeProject(`page-around-${style}`, (p0) => {
+        let p = p0;
+        [S1, S2, S3].forEach((id, i) => {
+          p = addBackgroundContainer(p, {
+            id,
+            name: `Screen ${i + 1}`,
+            width: 400,
+            height: 300,
+            background: ['#FF0000', '#00FF00', '#0000FF'][i]!,
+            center: { x: 10000 * (i + 1), y: 150 },
+          });
+          p = setContainerPlacement(p, id, { x: i * 600, y: 0, scale: 1 });
+        });
+        const at = { x: 20, y: 100, width: 80, height: 60 };
+        p = createMarking(p, { id: A, containerId: S1, rect: at } as never);
+        p = createMarking(p, { id: C, containerId: S3, rect: at } as never);
+        return createArrow(p, { id: GO, from: A, to: C, style });
+      });
+      const reply = ok(
+        await call('render_page', { project: name, page: 'Page 1', labels: false }),
+      );
+      const image = await raster(reply);
+      const scale = reply.json.scale as number;
+      const region = reply.json.region as { x: number; y: number };
+      const at = (x: number, y: number) =>
+        pixel(
+          image,
+          Math.round((x - region.x) * scale),
+          Math.round((y - region.y) * scale),
+        );
+      // every pixel of the middle screen (inset by a pixel against anti-aliasing) is still its green
+      let foreign = 0;
+      for (let x = 601; x < 999; x += 2) {
+        for (let y = 1; y < 299; y += 2) {
+          if (!near(at(x, y), [0, 255, 0], 12)) foreign++;
+        }
+      }
+      expect(foreign).toBe(0);
+      // and the arrow is drawn: the gap above the screens, or below them, holds stroke pixels
+      const outside = [];
+      for (let x = 400; x < 1200; x += 2) {
+        outside.push(at(x, -16), at(x, 316));
+      }
+      expect(outside.some((px) => !near(px, [255, 255, 255], 6))).toBe(true);
+    });
+  }
+
   it('names the screens by default, and `labels: false` leaves the names off', async () => {
     const name = writeProject('page-labels');
     const on = ok(await call('render_page', { project: name, page: 'Page 1' }));

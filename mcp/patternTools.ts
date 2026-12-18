@@ -21,12 +21,11 @@ import {
   type SpecPattern,
 } from '../src/model';
 import {
-  checkQuery,
   checkScope,
   componentsOf,
   packagesInScope,
   type ScopeArgs,
-} from './componentSearch';
+} from './libraryScope';
 import { checkPatternNodes } from '../src/model/libraryPatterns';
 import { MAX_DOC_BYTES } from './docFiles';
 import { ToolError } from './errors';
@@ -34,10 +33,9 @@ import { Refs } from './items';
 import type { PackageSource } from './library';
 import type { Roots } from './paths';
 
-// `list_patterns` and `get_pattern` (stage #3591, SP3, decisions 16 to 19): what the libraries in scope say
-// about screens and what the project already has. Read-only. The ranking lives in `src/model/patternSearch.ts`
-// and the project's screens in `src/model/projectScreens.ts`; this file opens the libraries in scope (the helper
-// `search_components` uses), reads the pattern files and the documents and builds the JSON.
+// `list_patterns` and `get_pattern` (stage #3591, SP3; `list_patterns` without a question: #5409, decision 25): what the libraries in scope say
+// about screens and what the project already has. Read-only. The filter and the limit live in `src/model/patternSearch.ts`
+// and the project's screens in `src/model/projectScreens.ts`; this file opens the libraries in scope (`libraryScope.ts`), reads the pattern files and the documents and builds the JSON.
 
 type Json = Record<string, unknown>;
 
@@ -47,7 +45,6 @@ export interface PatternToolDeps {
 }
 
 export interface ListPatternsArgs extends ScopeArgs {
-  query?: string | undefined;
   containerClasses?: Record<string, string> | undefined;
   limit?: number | undefined;
 }
@@ -124,12 +121,8 @@ function declared(pattern: SpecPattern): Json {
   return out;
 }
 
-/** The entry of a pattern, as `list_patterns` writes it (`score` and `why` only with a question). */
-function entryOf(
-  ranked: Ranked<PatternCandidate>,
-  loaded: Loaded,
-  asking: boolean,
-): Json {
+/** The entry of a pattern, as `list_patterns` writes it. */
+function entryOf(ranked: Ranked<PatternCandidate>, loaded: Loaded): Json {
   const { specId, pattern } = ranked.item;
   return {
     id: qualifiedId(specId, pattern),
@@ -137,7 +130,6 @@ function entryOf(
     ...declared(pattern),
     ...factsOf(loaded),
     hasDoc: pattern.doc !== undefined,
-    ...(asking ? { score: ranked.score, why: ranked.why } : {}),
   };
 }
 
@@ -195,7 +187,6 @@ function screensOf(refs: Refs, specId: string | undefined): ScreenView[] {
 
 function checkListArguments(args: ListPatternsArgs): void {
   checkScope(args);
-  checkQuery(args.query);
   const { limit } = args;
   if (
     limit !== undefined &&
@@ -204,7 +195,7 @@ function checkListArguments(args: ListPatternsArgs): void {
     throw invalid(`\`limit\` is a whole number from 1 to ${MAX_PATTERN_LIMIT}`);
 }
 
-/** The tool: validates the arguments, opens the libraries in scope, ranks and builds the answer. */
+/** The tool: validates the arguments, opens the libraries in scope and lists them (no ranking: decision 25 of #5409). */
 export async function listPatterns(roots: Roots, args: ListPatternsArgs): Promise<Json> {
   checkListArguments(args);
   const { sources, project } = await packagesInScope(roots, args);
@@ -214,30 +205,16 @@ export async function listPatterns(roots: Roots, args: ListPatternsArgs): Promis
   const ranking = rankPatterns(
     loaded.map((l) => l.candidate),
     screens,
-    { query: args.query, containerClasses: args.containerClasses, limit: args.limit },
+    { containerClasses: args.containerClasses, limit: args.limit },
   );
   const byCandidate = new Map(loaded.map((l) => [l.candidate, l]));
-  const { asking } = ranking;
   return {
-    ...(args.query === undefined
-      ? {}
-      : {
-          query: args.query,
-          interpreted: ranking.interpreted,
-          unmatched: ranking.unmatched,
-        }),
-    patterns: ranking.patterns.map((r) => entryOf(r, byCandidate.get(r.item)!, asking)),
+    patterns: ranking.patterns.map((r) => entryOf(r, byCandidate.get(r.item)!)),
     ...(project === undefined
       ? {}
-      : {
-          screens: ranking.screens.map((r) => ({
-            ...r.item.json,
-            ...(asking ? { score: r.score, why: r.why } : {}),
-          })),
-        }),
+      : { screens: ranking.screens.map((r) => r.item.json) }),
     more: ranking.more,
     libraries: librariesView(sources),
-    ...(ranking.hint === undefined ? {} : { hint: ranking.hint }),
   };
 }
 
@@ -350,11 +327,11 @@ export async function getPattern(roots: Roots, args: GetPatternArgs): Promise<Js
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
 
 export const LIST_PATTERNS_DESCRIPTION =
-  "Lists the screen patterns of the libraries in scope and, with `project`, the screens the project already has, and ranks them by a question. A pattern is the library's example of a screen, not a rule: each entry says what the library wrote about it (`name`, `description`, `when`, `whenNot`, `aliases`, `appliesIn`, `hasDoc`) and what its file holds (`root`, the type of the root; `nodes`, the number of nodes; `states`, the ids of its other states); a pattern whose file does not load keeps its entry with `error` in place of those three. It returns no tree: `get_pattern` returns one. " +
+  "Lists the screen patterns of the libraries in scope and, with `project`, the screens the project already has. A pattern is the library's example of a screen, not a rule: each entry says what the library wrote about it (`name`, `description`, `when`, `whenNot`, `aliases`, `appliesIn`, `hasDoc`) and what its file holds (`root`, the type of the root; `nodes`, the number of nodes; `states`, the ids of its other states); a pattern whose file does not load keeps its entry with `error` in place of those three. It returns no tree: `get_pattern` returns one. " +
   'With `project`, `screens` lists the containers that hold at least one materialized tree: `ref`, `name`, `page`, `width`, `height`, `effectiveClasses`, `trees`, `nodes`, `roots` (the type of each root) and `variants` (the other containers of its variant group, as in get_project); with `specId`, only those with an instance of that library. A project screen is read with `get_tree` and its `ref`, in the form `create_tree` takes; the entry carries no tree. ' +
   'Libraries in scope: `project` (every applied specialization, in the applied order), `project` + `specId` (one), or `path` (a package folder or a specialization file inside the roots, for a library not applied yet; the answer has no `screens`). `libraries` lists each library in scope with its number of patterns and, for one that declares none, a `hint`: a library with no pattern is not an error and gets no warning. ' +
-  'A `query` (1 to 200 characters) ranks the entries: a pattern by its id or name (weight 6), an alias (5), `when` (4), its description (3) and the headings and opening paragraph of its document (2); a screen by the name of its container (6). Each ranked entry carries `score` and `why` (`words`, `in`, `weight`); `whenNot` is returned and never read; an entry that matched nothing is left out, and `unmatched` lists the words nothing matched. `containerClasses` (`{ "<set>": "<class>" }`, as `effectiveClasses` of get_container) leaves out a pattern whose `appliesIn` names the set without the class and a screen whose effective classes have the set with another class. Without a `query` the patterns come in library and file order and the screens in the order of the project. `limit` is 1 to 50, default 20, on each list; `more` counts what it left out of each. ' +
-  'Read-only: it writes nothing, and it does not choose a screen, convert a pattern or create one. Errors: `invalid-arguments` (the scope, a `query` or `limit` out of range), `not-found` for a `specId` that is not applied.';
+  '`containerClasses` (`{ "<set>": "<class>" }`, as `effectiveClasses` of get_container) leaves out a pattern whose `appliesIn` names the set without the class and a screen whose effective classes have the set with another class. The patterns come in library and file order and the screens in the order of the project: nothing is ranked or scored, and `when` is for you to read. `limit` is 1 to 50, default 20, on each list; `more` counts what it left out of each. ' +
+  'Read-only: it writes nothing, and it does not choose a screen, convert a pattern or create one. Errors: `invalid-arguments` (the scope or a `limit` out of range), `not-found` for a `specId` that is not applied.';
 
 export const GET_PATTERN_DESCRIPTION =
   "Reads one screen pattern of a library: the entry as the library wrote it (`name`, `description`, `when`, `whenNot`, `aliases`, `appliesIn`, `file`), the text of its document in `doc` (when it has one), `root`, `nodes`, the `tree` and each state (`states`: `id`, `name`, `tree`, `nodes`). A pattern is the library's example of a screen, not a rule. Every node `type` is written `<specId>/<typeId>`, also when the file wrote it bare, so `tree` and the tree of each state are input of `create_tree` in a project where the library is applied. " +
@@ -387,12 +364,6 @@ export function registerPatternTools(server: McpServer, deps: PatternToolDeps): 
       description: LIST_PATTERNS_DESCRIPTION,
       inputSchema: {
         ...scope,
-        query: z
-          .string()
-          .optional()
-          .describe(
-            'What the screen is, in words (1 to 200 characters): "a list of people with a search field".',
-          ),
         containerClasses: z
           .record(z.string(), z.string())
           .optional()

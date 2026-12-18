@@ -15,7 +15,7 @@ Mapping marks **rectangular areas** on images (or on background-only containers)
 - **Hierarchy.** A marking can be inside another (`parent`). There are two natures (`nature` in `get_marking`): a **materialized** marking is an instance of a type with a component (its `parent`, and the `slot` of a parent with several, are **stored** and chosen), and an **observation** marking (a plain marking, a type without a component) takes its parent from the geometry: the smallest observation marking that fully contains it (see "Containment" below).
 - **The size of a materialized marking comes from its materialization.** A marking that is an instance of a type with a component is always the size the component gives for its values, its children and its parent, laid out after every operation like the app does; its `rect` in a write gives only the position (`ignored-argument` names what was ignored). Never fit or arrange after a value. To resize it, edit the `number` field its `sizing` reads: `get_marking.sizeFields` says which axes have one (`{ "width": "w" }`). A project written by hand can have a stored size that differs (the pending item `size-differs`, fixed by `fit_marking`). See "The size of a materialized marking".
 - **Three worlds, linked by one of them.** The **visual** is what you see and knows nothing: the canvas, the containers with their images, the component drawings, the post-its and the stroke of the arrows. The **annotations** are the data: tables of values, one per layer. The **markings** link the two: the marking covers the button in the image (link to the visual, by containment) and crosses all the layers, with one possible annotation in each (link to the data). Whatever carries information is always a marking; containers and drawings are visual and carry no annotations.
-- **The arrow is a marking that points.** Instead of covering an area, it links two markings (`from`, `to`), has its own route and style and can have annotations per layer, which describe the relationship (a deep link, a fired event). A library can declare a relation type for arrows (an arrow-only type with `arrows`, `formatVersion` 40): its annotation sets how the arrow is drawn (the markers at both ends, the color, a case picked by an `enum` field such as the kind of relation), and the label of the arrow is its own `name`; the tool never creates an arrow by itself. Read it with `get_marking` (which returns `kind: "arrow"`) and annotate it with `create_annotation`, passing its reference in `marking`. A field `ref` is still data pointing to data: it draws no arrow and does not point to a marking or container.
+- **The arrow is a marking that points.** Instead of covering an area, it links two markings (`from`, `to`), has its own route and style and can have annotations per layer, which describe the relationship (a deep link, a fired event). A library can declare a relation type for arrows (an arrow-only type with `arrows`, `formatVersion` 40): its annotation sets how the arrow is drawn (the markers at both ends, the color, a case picked by an `enum` field such as the kind of relation), and the label of the arrow is its own `name`; the tool never creates an arrow by itself. An arrow with no route of the person's (`points` empty, which is what `create_arrow` writes) goes around the other screens of its page by itself, in all three styles: you do not route it, and a route you would write is refused. Read it with `get_marking` (which returns `kind: "arrow"`) and annotate it with `create_annotation`, passing its reference in `marking`. A field `ref` is still data pointing to data: it draws no arrow and does not point to a marking or container.
 - **Spaces.** A marking lives in one of two spaces, and `space` (in `get_marking` and in the rows of `list_markings`) says which: `"container"` (the `rect` in container pixels, as above) or `"canvas"` (the marking is not inside any container; the `rect` is in **canvas units**, the same as the containers' `placement`, and can be negative). A canvas marking has, in `get_marking`, `container: null` and the `path` starting with `Canvas`; the `list_markings` row carries `container: "Canvas"` (text, no `path`). Do not compare `rect`s from different spaces. `list_markings` without `canvas: true` (or `floating: true`) lists only the markings inside containers, so ask for `canvas: true` to find the canvas markings, floating notes included.
 - **Containment: read it, choose it only for a materialized marking.** The two natures decide who contains whom differently. An **observation** marking's parent comes from the geometry, in the app when each gesture is released: the smallest observation marking that fully contains it; you never choose it. A **materialized** marking's parent is **stored**: it is set once, at creation (with `inside`, or by the creation rule below) or afterwards (`update_marking` `parent`), and no geometry changes it later: moving or resizing a rectangle does not change the parent. You **read**: `nature`; `parent` (the marking that holds this one); on a child of a materialized marking, `slot` (the slot that holds it) and `slotStored` (`false` while the slot is only read from the geometry); `members` lists the items whose parent is this marking (`markings` with `ref`, `name` and `rect`; `containers` with `ref` and `name`), with `markingsTotal`/`containersTotal` when it goes over the limit; `children` are the direct children in the same space; the `parent` of a container (in `get_container` and `get_project`) is the canvas marking that contains it. **Never** compute rectangle intersections to find this out, and **never aim a rectangle to change a parent after the creation**: set a materialized marking's parent with `update_marking` `parent` (and `slot`; `parent: null` makes it loose), and place a new child with `inside` in `create_marking` (see "Assembling a container with components"): `inside` stores the parent, either a component with a slot (`slot` picks it) or an observation marking. `parent` in `create_marking` is still accepted with a warning (`ignored-argument`) and ignored. **The creation rule:** a materialized marking created without `inside` takes once, as stored parent, the smallest marking that fully contains it at that moment, of either nature, and the slot the geometry gives it. An observation marking never takes a parent by choice (`parent-by-geometry`). **A component keeps its size in units when the geometry changes its space:** a marking that draws a component (a `notas/texto`, a button) created on the canvas over a container, or moved into or out of one, has its `rect` scaled by the density × scale of the new space over the old one (a Text over a density-2 container at scale 1 is created with twice the size in container pixels, and `floating: true` halves it back on the canvas). The `rect` you read afterwards is the converted one (`membership` lists who changed space); do not send the size again to "fix" it. A plain marking keeps its size on screen, as before.
 - **Floating notes and tables.** A type that declares `floating: true` (the notes library: `note`, whose `rows` field is the table, with an optional `text` (markdown) before, `details` after and `links` that open, `tags` under the title, and a look chosen by `card`, `color`, `accent` and `icon`) creates a **floating** marking (`floating: true`): it lives only on the canvas, is never a child or a parent of anything and stays above everything. It is not content of what is underneath; it is a comment, and its relationship with things is the arrow. With `near` in `create_marking` (a reference to a container or a marking), it is born in a free spot on the target's margin.
@@ -101,10 +101,9 @@ Every tool that receives an item (`ref`) accepts: the full reference (the one th
 13. **`list_components`** / **`get_component`** / **`measure_component`** — in a `formatVersion` 4 specialization (or a reference library, with `reference: "<id>"`, except `measure_component`), the components (document, fields, examples, `sources`; the component's JSON, the `code` view and the external examples' JSON come with `include`, and `omitted` lists what the default left out) without opening the package files, and the size a component has for given values (`measure_component`, no marking and no dry-run batch).
 14. **`get_library_document`** — when `get_specialization` lists `documents` (`formatVersion` 21), read the library's general documents (conventions, glossary, rules of no single type) before mapping with it: `get_library_document({ project, specId, document })`, `document` being the id. All three tools also take `reference: "<id>"` (a reference library, see `list_reference_libraries`) in place of `project` + `specId`.
 15. **`get_design_guidance`** — the design guide (twelve topics, each rule with an id such as `spacing.proximity`) and what the libraries in scope declare or the server inferred, each value with its `source`: `get_design_guidance({ project })` before planning a screen, `{ project, query }` or `{ project, topic }` for a design question, `{ project, ruleId }` for one rule in full, and `{ path, draft: true }` for a library's author (see "Building a screen").
-16. **`search_components`** — the library types for a purpose, ranked, each with why it matched (`why`), when to use it (`when`, `whenNot`, `related`), the field `values` that answer the question and what it takes to instantiate it (`slots`, `required`, `examples`, `hasDoc`): `search_components({ project, query: "a field to type an email" })` puts `ui/text-field` first. Call it before reading the components one by one (see "Assembling a container with components").
-17. **`render_catalog`** — a library's components side by side in one labeled image, so you can choose by looking: `render_catalog({ path })` draws a whole library that is not applied, `{ project, specId, types: ["button"], vary: "variant" }` the options of one field. After `search_components`, pass its `sheet` block as the arguments to draw the candidates in rank order (see "Viewing the images").
-18. **`list_reference_libraries`** / **`get_reference_file`** — before writing a specialization or a library, read how the official libraries and the examples are written: they are embedded in the server, with no install and no repository (see "Reference libraries").
-19. **`audit_container`** — the design review of a container, measured against the rules of `get_design_guidance`: `audit_container({ ref, project })` after building or changing a screen, `{ ref, operationsFile }` (with `$alias` refs) on a batch before `propose_changes`, `{ ref, proposal }` on an open proposal. Every finding has its check, rule id, severity (`must` or `should`), markings, `measured` and `expected` values and a `hint`; `skipped` says what did not run and why. `library` (the specialization's view) also carries `entries` when the library's own default drawing brings findings: a finding an instance shares with its type's default drawing (the type drawn with no values) is not listed in `findings` but once per type in `library.entries` (`type`, `name`, `instances`, its `findings` with their severity, and the text `sizes` only the default drawing brings, which `typography.max-sizes` does not count). A button, link, tab, menu item or option that draws a text label is not judged on its border or fill, whether the root or a child node paints it (WCAG 1.4.11: the label identifies it); a text box, search box, checkbox, radio, switch or slider keeps its box judged, with or without a label, because the box is the input area or shows the state. It writes nothing and never blocks (see "Building a screen").
+16. **`render_catalog`** — a library's components side by side in one labeled image, so you can choose by looking: `render_catalog({ path })` draws a whole library that is not applied, `{ project, specId, types: ["button"], vary: "variant" }` the options of one field.
+17. **`list_reference_libraries`** / **`get_reference_file`** — before writing a specialization or a library, read how the official libraries and the examples are written: they are embedded in the server, with no install and no repository (see "Reference libraries").
+18. **`audit_container`** — the design review of a container, measured against the rules of `get_design_guidance`: `audit_container({ ref, project })` after building or changing a screen, `{ ref, operationsFile }` (with `$alias` refs) on a batch before `propose_changes`, `{ ref, proposal }` on an open proposal. Every finding has its check, rule id, severity (`must` or `should`), markings, `measured` and `expected` values and a `hint`; `skipped` says what did not run and why. `library` (the specialization's view) also carries `entries` when the library's own default drawing brings findings: a finding an instance shares with its type's default drawing (the type drawn with no values) is not listed in `findings` but once per type in `library.entries` (`type`, `name`, `instances`, its `findings` with their severity, and the text `sizes` only the default drawing brings, which `typography.max-sizes` does not count). A button, link, tab, menu item or option that draws a text label is not judged on its border or fill, whether the root or a child node paints it (WCAG 1.4.11: the label identifies it); a text box, search box, checkbox, radio, switch or slider keeps its box judged, with or without a label, because the box is the input area or shows the state. It writes nothing and never blocks (see "Building a screen").
 
 When the dev pastes a reference in the chat, call `get_marking` (or `resolve`) with it: there is no need to give the project.
 
@@ -122,7 +121,7 @@ A project (schema v25) is a set of **pages**, each one a canvas of its own: cont
 - **Manage the list with `add_page`, `update_page` and `delete_page`.** `add_page { name }` appends a page (an empty or repeated name, case-insensitive, fails with `page-name-empty` or `page-name-taken`); `update_page { page, name?, position? }` renames and/or reorders it (`position` is the 0-based place among the pages; with neither field it is a successful no-op, like `update_marking` with no field); `delete_page { page, move_to? , discard? }` deletes it: with content you must say what happens, `move_to` (the page that receives every root, as `move_to_page`, which can also fail with `page-arrow-crossing` or `page-anchor-crossing`; **locked roots go along** and stay locked, `delete_page` never fails with `locked`) or `discard: true` (the containers, markings, arrows and annotations of the page go away with it), otherwise it fails with `page-not-empty` and `contents` (what is on the page); an empty page goes without either; the last page cannot go (`page-last`). **A conversation on an empty spot of the deleted page becomes an orphan even with `move_to`** (its file lives outside `mapping.json`, so the delete cannot rewrite it): read `list_threads` after the delete and, if the question still holds, open it again on the new page.
 - **Proposals.** The same operations go in `plan_changes` and `propose_changes`. A proposal that creates, renames, reorders or removes pages, or moves a root to another page, is written as `formatVersion` 10 (the user accepts or rejects the page change whole); the others keep their earlier version. Accepting only part of a group that changes page can leave an arrow between pages: the app calls it the invalid set and offers the two exits.
 - **Read the flow with `get_flow`.** `get_flow { project, page? }` tells which screen leads to which: per page, `nodes` (its containers with `ref`, `name` and canvas `rect`, and the canvas markings an arrow starts or ends at) and `edges` (its arrows, each with `from` and `to`: the end marking and its `container`, `null` on the canvas). Compare an edge's two `container` refs to tell a change of screen from a link inside one. It reads a batch (`operations`, `operationsFile`) or an open `proposal` too, and what they create carries its `alias` and `provisional: true`: check the flow you are about to propose before proposing it. `render_page` draws the same page (see "Viewing the images").
-- **Lay the flow out with `arrange_containers`.** `arrange_containers { containers, columns, gap?, origin?, page? }` puts the containers of one page in a grid: row by row in the order you give, `columns` per row, each cell as wide as the widest container of its column and as tall as the tallest of its row, `gap` canvas units apart (default 200, which leaves room for the arrows), from `origin` (default: the first container's top-left). Each container keeps its scale and goes to its cell, so the arrows keep their ends and routes. The order and the columns are your choice (the order of the flow, not the order they were added); nothing moves unless you ask. A repeated container or one of another page is `invalid-arguments`, a locked one fails with `locked`, and a layout that would land over a container you did not list fails with `image-overlap`. Then read the result with `render_page`.
+- **Lay the flow out with `arrange_containers`.** `arrange_containers { containers, columns, gap?, origin?, page? }` puts the containers of one page in a grid: row by row in the order you give, `columns` per row, each cell as wide as the widest container of its column and as tall as the tallest of its row, `gap` canvas units apart (default 200, which leaves room for the arrows), from `origin` (default: the first container's top-left). Each container keeps its scale and goes to its cell, so the arrows keep their ends and routes (the ones the person routed stay as they are; the automatic ones go around the screens again at the new places). The order and the columns are your choice (the order of the flow, not the order they were added); nothing moves unless you ask. A repeated container or one of another page is `invalid-arguments`, a locked one fails with `locked`, and a layout that would land over a container you did not list fails with `image-overlap`. Then read the result with `render_page`.
 - **A conversation point on the canvas** belongs to a page: `open_thread` with `{ point: { container: null, x, y, page } }` needs `page` when the project has several pages (`page-required`); the point is read back with its `page`.
 
 ## Viewing the images
@@ -141,7 +140,7 @@ The two image tools return the **image** (`image` content) and, before it, a JSO
   - In a **background-only container** the crop is the **drawing of the components** (`drawing: "rendered"`), the same as `render_container`: real text, shadow (outer and inner, `inner: true`), dashes, icons and the images of the library package; gradients (linear, radial and angular, painted per pixel); only the remote image (a placeholder) is simplified.
   - A background-only container whose `background` is a token (`{ "$token": "surface" }`) is painted with the **resolved color** in its effective drawing mode (the `get_container` `resolvedBackground`); `render_*` with `drawingMode` resolves it with the pinned axes, so the same screen shows the light and the dark board.
 - **An arrow's image.** `get_marking_image` of an **arrow** whose two ends are in one container returns the crop of the box over the arrow and both ends (`padding` adds context; `mode: "context"` shows the whole container with the box outlined in magenta), drawn like `render_container`: the file underneath, the components, the arrows. `outlineChildren` does nothing on an arrow (a warning says so). An arrow between containers or on the canvas has no image (`arrow`): `render_container` of a container draws the arrows whose two ends are in it.
-- **`render_page(project, page, { zoom, drawingMode, labels, format, proposal?, operations?, operationsFile? })`** — the whole page as one image: every container at its place on the page's canvas, drawn as `render_container` draws it, with every arrow of the page (inside a screen, between screens or to a canvas marking) and the container names over the screens (`labels`, default true). By default the largest side is 2,048 px; `zoom` is pixels per canvas unit, and a page that passes the pixel limit fails with `image-too-large`. Read the answer's `region` (the canvas window the image shows: a canvas point `(x, y)` is at `((x - region.x) * scale, (y - region.y) * scale)`) and `containers` (`ref`, `name`, canvas `rect` and place in the image). Use it to see the flow you built, and `get_flow` to read it. A batch or a proposal is drawn as it would be, with nothing written.
+- **`render_page(project, page, { zoom, drawingMode, labels, format, proposal?, operations?, operationsFile? })`** — the whole page as one image (an arrow between screens is drawn around the screens in between, like the app's Main view): every container at its place on the page's canvas, drawn as `render_container` draws it, with every arrow of the page (inside a screen, between screens or to a canvas marking) and the container names over the screens (`labels`, default true). By default the largest side is 2,048 px; `zoom` is pixels per canvas unit, and a page that passes the pixel limit fails with `image-too-large`. Read the answer's `region` (the canvas window the image shows: a canvas point `(x, y)` is at `((x - region.x) * scale, (y - region.y) * scale)`) and `containers` (`ref`, `name`, canvas `rect` and place in the image). Use it to see the flow you built, and `get_flow` to read it. A batch or a proposal is drawn as it would be, with nothing written.
 - A **canvas marking** (`canvas-marking`, no container) has no image to crop: use `get_container_file` of the containers under it (`members` of `get_marking`).
 - **`get_container_file(ref, { maxSize, format })`** — the whole image of a container that has a file, reduced if it exceeds `maxSize`. If it fits and no other format is requested, it is the original file. On a background-only container it fails with `container-without-file`.
 - **`render_marking(ref, { zoom, drawingMode, direction, background, arrows, padding, format, proposal?, operations?, operationsFile? })`** and **`render_container(ref, { zoom, region?, drawingMode, direction, background, arrows, format, proposal?, operations?, operationsFile?, compare? })`** — **see the component's drawing** without opening the app: a PNG of the marking's drawing (with its children) or of the whole container, with **real text** (an embedded free font, or the library's `fonts`), stroke with `align`/`cap`/`join`/`sides`, dashes, shadow and icons (partial `sides` follow the corner arcs, and `stroke.cornerRadius` sets the outline's radius). It is the server's drawing, not a capture of the app: check the fit, the line breaks and the colors, and use the app for the finishing.
@@ -173,7 +172,6 @@ The two image tools return the **image** (`image` content) and, before it, a JSO
   - A cell is the Catalog's own drawing of a type, as the app's Gallery shows it, with the library's fonts, tokens and package images. Its label reads `<n> <type id>`, plus ` · <example name>` or ` · <option>`; `n` counts the cells of the whole sheet from 1, so a number names the same cell on every page, and the `cells` legend of the response says what each number is and where it is (`box`, in pixels of the returned image).
   - `types` (1 to 60, each an id, a name or `{ type, values?, example? }`) limits the sheet; without it every type with a component is drawn. `examples: "all"` adds one cell per example; `vary` (the key of a top-level `enum` field) gives one cell per option instead of the preview cell. `drawingMode` is an entry or a map over the library's **own** token axes (`invalid-arguments` with `drawingAxes` for one it does not declare).
   - A sheet that does not fit comes in pages of at most 1568 pixels a side: `page` picks one and `pages` says how many. A type that cannot be drawn is listed in `notDrawn` with the reason, and the other cells are still drawn.
-  - The `sheet` block that `search_components` returns for each library with matches is the ready argument list for this call: search, then look, then choose.
 
 **`url` and `markdown`** (in the render tools and in `render_catalog`, unless the server runs with `--no-http`) accompany the `image` content in the JSON text: `url` is an address `http://127.0.0.1:<port>/<token>/<key>.<ext>` and `markdown` is `![name](url)`, ready to paste. The image stays only in the server's memory and the `url` is valid while the MCP server process runs, only on this computer (when the client restarts, the images of an old chat stop loading). Use it when your client does not show the image in the chat (like Cursor): paste the `markdown` in the reply so the user sees the crop. The same bytes give the same URL.
 
@@ -294,6 +292,252 @@ A **library** is a v4 specialization and its **folder**: the specialization at t
 - **A non-visual field: `codeOnly: true`** (specialization `formatVersion` 24). A field that only the code reads (the mask or the keyboard type of a text input) gets `"codeOnly": true` on the field, with no `code` entry needed: `validate_library` no longer warns `library.fieldUnused` for it, and warns `library.codeOnlyDrawn` if the drawing uses it anyway (then drop the key, or stop drawing it). It is only valid on a top-level field, not on a `table` column, and a library raises to 24 only when it declares it.
 - **Applying and updating go through the proposal.** `apply_specialization` (first time) and `update_specialization` (a higher version of one already applied) accept in `file` the package's **folder**, or the specialization file inside it (v1 to v3 files still go only by the file). The server validates the package with the same levels as `validate_library` (with the applied copy as `previous` in the update): an **error** refuses the operation with `invalid-library` (the response brings the first errors, with `file` and `path`); a **warning** lets it proceed and comes back in `warnings` (`code: "library-warning"`). The package files, including the fonts, wait in `proposals/<id>/specs/<folder>/…`; when the person accepts and applies, the app copies the folder to `specs/<folder>/`. The server never writes `specs/` nor the `mapping.json`. After it is applied, `list_components` and `get_component` with `project` + `specId` read the copy (`specs/<id>/`), and `get_specialization` lists its files in `package`.
 - **Read before assembling:** to know how to use a component, `get_component` returns the document (and, for a type with `notes`, the free section: `notesPath` and `notes`), the fields (a long option list that several fields share comes once in `optionSets`, and each of those fields carries `optionSet` and `optionCount` in place of `options`), the examples, `slots` and the `sources` of the type at once. It is compact by default: the component JSON, the `code` and an external example's `json` come only with `include` (`["component"]`, `["code"]`, `["examples"]`, or several), and `omitted` lists what was left out with its `bytes`. Ask for `component` for the layout detail the fields do not give (`gap`, `padding`, the sizes of the parts), `code` before writing the instantiation. `slots` already says whether the type has a slot. An example's `values` bring, in a `table` field, the list of rows as it is in the file (column → value objects, no `_id`); an example that does not bring the field has no rows. A type whose component has named slots (a `slot` with `id`) also brings `slots`: `[{ id, name, description?, accepts, max, parameters? }]` in the template's order, with `accepts` resolved to a list of type ids (`null`: any type with a component), `max` (`null`: no limit) and `parameters` (the parameter of each platform whose `code` maps the type: the slot's `id`, or what `code.slots` renames); the same list is in the `type` of `get_annotation`. Without a slot with an `id`, there is no `slots` key. In `get_marking`, the marking that draws such a component carries `slots: [{ id, name, children, fallback }]` (`children` as references, in the order of the siblings; `fallback: true` while no child is in the slot and its default content shows) and each child carries `slot: { id, name }`, the slot its geometry puts it in (`null` when no slot receives it).
+
+**A worked example: a small library written when the person asks for a piece the libraries lack.** A banner with a trend line or a bar chart, say, can be a component of a small library of its own, written with the `spec-author` skill: one type and one component file per piece, in a folder inside the roots. Validate it with `validate_library` (level 3) and bring it **in the same batch** that uses it: `apply_specialization` with `file` = the folder first, then `create_tree` with the pieces next to the components of the library the project already applies; the proposal carries both. The trend line is a `polyline` over a `table` field and the bars are a `repeat` over a `table` field, so the numbers stay in the annotation and the drawing follows them. A piece follows the applied library's colors and drawing mode with `$tokenNamed` and a literal name (`{ "$tokenNamed": "primary", "default": "#1E88E5" }`): the name is read among the tokens of the piece's own library first, then the other applied libraries in `specializations[]` order, in the drawing mode of its container, so it draws the project's `primary` in light and in dark and falls back to `default` only where no library declares it. Its limits: it works only where a color or a font family is expected (a size, a radius or a gap cannot take a token from another library), it takes no `alpha` or `over`, and outside a project (the Catalog, the library preview, `validate_library`) the `default` is what draws. A library that re-themes another, a component shared by the whole project or a tree reused between screens are not possible yet; `docs/COMPONENT-FORMAT.md`, "A token named by a field value", has the rules. The example, two pieces (the files of the folder, by path):
+
+```json
+{
+  "mine.spec.json": {
+    "format": "mapping-spec",
+    "formatVersion": 15,
+    "id": "mine",
+    "name": "Mine",
+    "version": 1,
+    "layers": [
+      {
+        "id": "pieces",
+        "name": "Pieces",
+        "color": "#6750A4",
+        "annotationTypes": [
+          {
+            "id": "hero",
+            "name": "Hero",
+            "description": "A banner with a title and a trend line over a gradient.",
+            "component": "components/hero.json",
+            "fields": [
+              {
+                "key": "title",
+                "label": "Title",
+                "type": "string"
+              },
+              {
+                "key": "trend",
+                "label": "Trend",
+                "type": "table",
+                "columns": [
+                  {
+                    "key": "day",
+                    "label": "Day",
+                    "type": "number"
+                  },
+                  {
+                    "key": "value",
+                    "label": "Value",
+                    "type": "number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "bars",
+            "name": "Bars",
+            "description": "A bar chart: one bar per row, as tall as its value.",
+            "component": "components/bars.json",
+            "fields": [
+              {
+                "key": "bars",
+                "label": "Bars",
+                "type": "table",
+                "columns": [
+                  {
+                    "key": "label",
+                    "label": "Label",
+                    "type": "string"
+                  },
+                  {
+                    "key": "value",
+                    "label": "Value",
+                    "type": "number"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "components/hero.json": {
+    "format": "mapping-component",
+    "formatVersion": 4,
+    "id": "hero",
+    "name": "Hero",
+    "size": {
+      "width": 360,
+      "height": 160
+    },
+    "preview": {
+      "title": "Revenue",
+      "trend": [
+        {
+          "day": 0,
+          "value": 3
+        },
+        {
+          "day": 1,
+          "value": 5
+        },
+        {
+          "day": 2,
+          "value": 4
+        },
+        {
+          "day": 3,
+          "value": 8
+        }
+      ]
+    },
+    "template": {
+      "type": "frame",
+      "layout": {
+        "type": "none"
+      },
+      "cornerRadius": 16,
+      "fill": {
+        "type": "linear",
+        "angle": 90,
+        "stops": [
+          {
+            "offset": 0,
+            "color": {
+              "$tokenNamed": "primary",
+              "default": "#1E88E5"
+            }
+          },
+          {
+            "offset": 1,
+            "color": {
+              "$tokenNamed": "tertiary",
+              "default": "#0D47A1"
+            }
+          }
+        ]
+      },
+      "children": [
+        {
+          "type": "text",
+          "text": {
+            "$field": "title"
+          },
+          "anchors": {
+            "left": 16,
+            "top": 16
+          },
+          "width": "hug",
+          "color": {
+            "$tokenNamed": "on-primary",
+            "default": "#FFFFFF"
+          },
+          "font": {
+            "size": 20,
+            "weight": 600
+          }
+        },
+        {
+          "type": "polyline",
+          "field": "trend",
+          "x": {
+            "$field": "day"
+          },
+          "y": {
+            "$field": "value"
+          },
+          "yMin": 0,
+          "curve": "smooth",
+          "anchors": {
+            "left": 16,
+            "right": 16,
+            "bottom": 16
+          },
+          "height": 72,
+          "stroke": {
+            "color": {
+              "$tokenNamed": "on-primary",
+              "default": "#FFFFFF"
+            },
+            "width": 2,
+            "join": "round"
+          }
+        }
+      ]
+    }
+  },
+  "components/bars.json": {
+    "format": "mapping-component",
+    "formatVersion": 4,
+    "id": "bars",
+    "name": "Bars",
+    "size": {
+      "width": 360,
+      "height": 140
+    },
+    "preview": {
+      "bars": [
+        {
+          "label": "Mon",
+          "value": 40
+        },
+        {
+          "label": "Tue",
+          "value": 70
+        },
+        {
+          "label": "Wed",
+          "value": 55
+        },
+        {
+          "label": "Thu",
+          "value": 90
+        }
+      ]
+    },
+    "template": {
+      "type": "frame",
+      "layout": {
+        "type": "none"
+      },
+      "children": [
+        {
+          "type": "repeat",
+          "field": "bars",
+          "layout": {
+            "type": "row",
+            "gap": 12,
+            "align": "end"
+          },
+          "anchors": {
+            "left": 16,
+            "bottom": 16
+          },
+          "template": {
+            "type": "frame",
+            "width": 32,
+            "height": {
+              "$field": "value"
+            },
+            "cornerRadius": 4,
+            "fill": {
+              "$tokenNamed": "primary",
+              "default": "#1E88E5"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
+```
 
 ### Reference libraries
 
@@ -731,13 +975,14 @@ The file of a created pack is written at `proposals/<id>/icons/<pack>.json` (the
 - **How.** `variantOf` in `add_container` (the new container joins the one it names) or in `update_container` (a container reference, or `$name` of the batch; never the raw id). The link is symmetric, with no main container: linking two containers that already have groups merges the groups. `variantOf: null` in `update_container` leaves the group. The same container, or one already in the group, is `invalid-arguments` with `variantError` (`variant-self` or `variant-already-linked`); an unknown reference is `not-found`.
 - **What you read.** `get_container` returns `variants` (`ref`, `name`, `page`, `effectiveClasses`) and `missingTypes` (`type`, `name`, `variants`: the annotation types that other variants map and this container does not). `get_project` lists `variants` only on the containers that have them.
 - **`missingTypes` is a hint, not a pending item.** A variant can lack a type on purpose (a compact layout without the side panel; the empty state of a screen has no list); it never counts as incomplete. Look at it, and map the type only when the screen really has the element.
+- **When the person asks for the states of a screen** (empty, loading, error), build each as a container named `<Screen> — <state>`, created with `variantOf` set to the main one and filled with its own `create_tree`. To start from the main screen, `get_tree` with its container (or the batch's `operations` and `ref` = its `$alias`) returns the tree as the `create_tree` entry that creates it again: copy it, change the nodes that differ and create it in the new state's container; read `omitted` first, because what it lists is not in the copy. Without the request, build the screen asked for and no more.
 - **Proposals.** A proposal that links or unlinks containers is written in `formatVersion` 14, and one that stores the structure of a materialized marking (a `parent` change, or a created child with a stored parent or slot) in `formatVersion` 15; update the MCP and the app first.
 
 ### Assembling a container with components
 
 A library (a `formatVersion` 4 specialization, applied by the app or by a proposal) brings components: annotation types that the app **draws** on the marking. On a container without a file, the drawing is the content (an app screen, a panel, a card); the agent assembles the container by proposal and the person reviews.
 
-1. **Choose the components.** For a purpose, ask first: `search_components({ project, query: "loading indicator" })` answers with the candidates of every applied library, ranked, each with `why` it matched, `when` and `whenNot` to use it, the `values` that give what you asked, and `slots`, `required`, `examples` and `hasDoc` for what it takes to instantiate it; a `role`, `kind` or `emphasis` marked `inferred` is a guess, say so in the rationale, and `libraries[].usage` says how many types the library describes (when it is low, the answer is poorer and the `hint` says what the library could declare). Read the best candidates in full with `get_component`, with `doc: false` when you already read the document; read the field sheet of the whole library once with `list_components({ …, fields: true })` (`fields` and `slots` of every type, `optionSets` once at the top) instead of one `get_component` per type; `list_components({ project, specId })` lists the types with a component (`type`, `name`, `size`, `minSize`, `hasDoc` and the number of `examples`; `get_component` says whether there is a slot in `slots`) and `get_component({ project, specId, type })` brings the document, the `fields` and the `values` examples, without the component JSON or the `code` (they come with `include`). Use the examples' `values` as a starting point. `measure_component({ project, specId, type, values, container })` gives the size those values need, in `units` and in `pixels`, to know it before creating (the marking is born at that size: `rect` gives only the position, see "The size of a materialized marking"). For a component with a slot, that size is the one with the slots empty (the `hint` says so): the instance is born at the component's `size`, and the layout follows the children afterwards.
+1. **Choose the components.** For a purpose, start from the field sheet of the library: `list_components({ …, fields: true })` lists every type with a component and its `fields` and `slots`, and `get_component` brings each type's document, `usage` (`when`, `whenNot`, `aliases`, `related`) and examples; `render_catalog` with the chosen `types` draws the candidates side by side to compare by looking. Read the best candidates in full with `get_component`, with `doc: false` when you already read the document; the field sheet (`fields` and `slots` of every type, `optionSets` once at the top) saves one `get_component` per type; `list_components({ project, specId })` lists the types with a component (`type`, `name`, `size`, `minSize`, `hasDoc` and the number of `examples`; `get_component` says whether there is a slot in `slots`) and `get_component({ project, specId, type })` brings the document, the `fields` and the `values` examples, without the component JSON or the `code` (they come with `include`). Use the examples' `values` as a starting point. `measure_component({ project, specId, type, values, container })` gives the size those values need, in `units` and in `pixels`, to know it before creating (the marking is born at that size: `rect` gives only the position, see "The size of a materialized marking"). For a component with a slot, that size is the one with the slots empty (the `hint` says so): the instance is born at the component's `size`, and the layout follows the children afterwards.
 2. **Create the container.** `add_container` with the size (e.g. 390 × 844 for a phone screen; the specialization may bring ready-made sizes in `containers`, see `get_specialization`) and the `background` (`"#FFFFFF"`, or `{ "$token": "surface" }` to follow the library's theme; a ready-made size's `background` goes through as written); give it the alias `as` (`"$screen"`). The container only accepts markings inside it.
 3. **Create the instances.** `create_marking` with `annotation: { type: "specId/typeId", values: { … } }`. The marking is born at the size its materialization gives (a `rect` gives only the position: its `width` and `height` are ignored with an `ignored-argument` warning). Without `rect`, the marking is born at that size, **in the free spot nearest the container's center**, without covering or coinciding with other markings, **inside the smallest marking that contains the rectangle centered at that point (and is different from it), when there is one**; with no free spot in that marking, the piece **goes up a level** (the marking that contains it, and so on up to the container) and takes the nearest free spot there, outside the marking that was full, with the stored parent at that level; with no spot at any level it is born **over the others**, never inside or equal to a sibling, with the `ignored-argument` warning "no free space: the marking was born over other markings (give `rect` or make room in the container)"; on the canvas (without `container`), it is born centered at 0,0 and in the free spot nearest there (a floating type, like the Note, does not look for a spot: it is born centered at 0,0); unless it carries `inside` (step 4). Only the **required fields without a `default`** that `values` does not give start with the component's `preview` (the app's palette, unlike this, uses the whole `preview`), so partial `values` do not leave a required field empty when the `preview` has it. The other fields keep the type's `default` or stay empty: media, icons, actions and the like are not filled with sample content, so **give those in `values`** when you want them. This also holds after `apply_specialization` or `update_specialization` in the **same batch**: the batch rebuilds the specialization's component catalog with the package it just read, and the following operations see the `preview` (of the required fields), the `minSize` and the optional `rect` of the new version (and, after `remove_specialization`, the type ceases to exist). If the type declares a component and the batch does not find it (file missing, unreadable or with a problem), the step brings the `ignored-argument` warning "the type … declares a component, but …: the annotation was created without the preview and without the minimum size": read it and fix the package. `create_annotation` with `type` on an already existing marking does **not** apply the `preview`: the fields start only with the `default`s, and you give the `values`. Use `annotationAs` to cite the annotation later (for example in a `ref` field).
 4. **Component with a slot and children.** To build a whole container, use one `create_tree` (the next paragraph); the steps below are for one component with its children, or for a container that already has a part. Create the component with a slot first (the marking whose component has a `slot`, such as `Column` or `Card`) and give it an alias; then create each child with `inside` = the alias of the component with a slot, **without `rect`**: it is born in the slot, after the last created child, with the slot's `gap` and `padding` (like the app's **Add inside X**), in batch order. With more than one named slot, `slot: "<id>"` says which one receives the child (the ids are in `slots` of `get_component` and of the component's `get_marking`; without it, the first slot that takes the type and is not full). A `rect` on a child of a slot is ignored whole (`ignored-argument`): the slot's layout gives its position and its size, so do not compute them. `inside` stores the parent (and the `slot`), whatever the rectangle; to move a child to another slot or another parent later, `update_marking` with `parent` and `slot`, never a new rectangle; check with `membership` in `plan_changes`. A child of a plain marking (an observation parent, such as a card drawn by hand) also takes `inside`, without `slot`. Full slot: the child is accepted, attached to the component, with the `ignored-argument` warning "did not fit in the slot of …" (enlarge the component). **Nothing to arrange afterwards.** After each step the layout gives the children the rectangles the person would get (`justify`, `wrap`, grid, the root `weight`), and a `hug` parent grows with them, nested components included: do not end the batch with `arrange_marking` (it does nothing). A parent that is anchored (`anchor`) still needs `snap_to_anchor` after its size changes.
@@ -796,12 +1041,11 @@ To build a screen from a written request or a reference image, use the library t
 
 1. **Understand the input.** Classify it: a written request, a reference in the same library, a reference in another design system, or a change to an existing screen (`get_container`, `get_marking`, and `get_tree` to read it as the tree that creates it again). Ask at most three questions, only for what is missing and changes the screen (the container class or size, the main task, the real content); with nobody to answer, assume and state the assumptions in the rationale.
 2. **Read the library.** `get_specialization` (tokens, ready-made `containers`, `containerClasses`), `list_components` and `get_library_document`. A library that is not applied yet is read by `path` (absolute, or relative to a root of the server: `list_projects` lists the roots) with `list_components`, `get_component` and `get_library_document`, and `apply_specialization` goes first in the batch. With several libraries, pick the one meant for screens and ask only when two fit. Then read the design guidance: `get_design_guidance({ project })` gives the spacing scale, the screen margin, the type roles and the primary action of each library, each with its `source` (`declared`, `tokens`, `components`, `types`, `default` or `unknown`), and the rules the library added or changed. A value that is not `declared` was inferred by the server: use it and say so in the rationale.
-3. **Plan in words before building.** The sections in reading order, the one primary action, the text hierarchy (at most three levels) and the states the screen needs; check the plan against the rules you read in `get_design_guidance` (and the checklist below). The library and the project may already hold a structure the plan can start from: `list_patterns` lists the library's screen patterns and the project's screens, `get_pattern` reads a pattern's tree, `translate_roles` translates a tree of roles you write into the library's types and `get_tree` reads a project screen's; "Sources of structure for a screen" below says what each reads.
-4. **Choose the components.** For each part of the plan, `search_components({ project, query })` with the purpose in words ("a field to type an email"): take the first candidate whose `when` fits and whose `whenNot` does not apply, and use its `values` as a starting point. Then `get_component` on the ones you picked (the description, the document, the fields, the `values` examples, `appliesIn`; the compact answer leaves out the component JSON and the `code`: ask for them with `include` only when you need them). When two or three candidates fit, draw them with the search's `sheet` arguments (`render_catalog`) and choose by looking. Prefer the type whose document says it is meant for the job, and never style a generic type to look like another; `measure_component` only to choose between two.
+3. **Plan in words before building.** The sections in reading order, the one primary action and the text hierarchy (at most three levels); check the plan against the rules you read in `get_design_guidance` (and the checklist below). The library and the project may already hold a structure the plan can start from: `list_patterns` lists the library's screen patterns and the project's screens, `get_pattern` reads a pattern's tree and `get_tree` reads a project screen's; "Sources of structure for a screen" below says what each reads.
+4. **Choose the components.** For each part of the plan, choose with what the library gives: the field sheet (`list_components` with `fields: true`), `get_component` (its document, `usage` with `when` and `whenNot`, and examples) and `render_catalog` with the chosen `types` to compare by looking. Take the type whose `when` fits and whose `whenNot` does not apply, and use its examples' `values` as a starting point. Then `get_component` on the ones you picked (the description, the document, the fields, the `values` examples, `appliesIn`; the compact answer leaves out the component JSON and the `code`: ask for them with `include` only when you need them). When two or three candidates fit, draw them with `render_catalog` (`types`) and choose by looking. Prefer the type whose document says it is meant for the job, and never style a generic type to look like another; `measure_component` only to choose between two.
 5. **Build without geometry.** `add_container` with a ready-made size and a token background, then one `create_tree` with `container` = its alias and `tree` = the screen: the root component that covers the container, and each part as a node under the part that holds it (`children`, and `slot` when the first slot that takes the child is not the one you want), in reading order, with no `rect`. `file` takes a large tree from a `.json` in the scratch folder. `get_operations` gives the shape of the operations you use (`get_operations({ ops: ["create_tree"] })`), and the `unknown-field` error lists the `fields` the type accepts. A tree with a problem creates nothing and reports every problem at once, each with its `node`. Real content, never placeholder text. A part that is not a component goes with `create_marking` and a `rect`, after the tree.
 6. **Check and fix, at most three rounds.** `plan_changes` until there is no error and `issues.new` is empty (`component-overflow`, `slot-not-accepted`, `slot-full`, `accessible-label-missing`); each error and each issue of the tree has the `node` that has it (`tree.children[1]`): read `errors[].node` and `issues.new[].node` and fix those nodes; read the `warnings` (`touch-target-small`, `touch-target-overlap`, each with its `rule` and `severity`) and the `design` key, which already shows the new design findings of the containers the batch changed (the first 5, `must` first); `render_container` with the same batch, in each drawing mode the library declares (the axes of its `tokens`), and look at the image; then `audit_container` on the same batch (`ref` = the container's `$alias`, `operationsFile` = the batch) for the full list and what was skipped: it measures the screen against the rules, the contrast in each drawing mode of the library with one call, where the plan reads only the effective mode. Fix every `must` finding, or keep it and explain why in the rationale, and fix every `should` finding or explain it when it matters; read the `skipped` list too. Then go through the checklist for what the server does not check. After the third round, propose with what is still open, listed in the rationale and in the proposal's `description`, one per line with the rule id and the reason.
-7. **States.** When the screen shows data, build its empty, loading and error states, each a container named `<Screen> — <state>` created with `variantOf` (see "Linking variants") and filled with its own `create_tree`, or say in the rationale why the screen needs none. To start from the main screen, `get_tree` with its container (or the batch's `operations` and `ref` = its `$alias`) returns the tree as the `create_tree` entry that creates it again: copy it, change the nodes that differ and create it in the new state's container; read `omitted` first, because what it lists is not in the copy.
-8. **Propose with a rationale.** `propose_changes` with a `title` and, in `description`, the structure chosen and why, the assumptions, the choices that were not obvious, what the checks found and what was kept and why, what was not converted from the reference and what the library lacked, which values were inferred and from where (their `source`), the ids of the design rules that shaped the screen (`spacing.proximity`, `lib.list-gap`) and every `audit_container` finding you kept, each with its rule id and the reason; `thread` when the request came from a conversation. Then wait for the review (`get_proposal`, `get_proposal_review`) and fix the same proposal with `revise_proposal`.
+7. **Propose with a rationale.** `propose_changes` with a `title` and, in `description`, the structure chosen and why, the assumptions, the choices that were not obvious, what the checks found and what was kept and why, what was not converted from the reference and what the library lacked, which values were inferred and from where (their `source`), the ids of the design rules that shaped the screen (`spacing.proximity`, `lib.list-gap`) and every `audit_container` finding you kept, each with its rule id and the reason; `thread` when the request came from a conversation. Then wait for the review (`get_proposal`, `get_proposal_review`) and fix the same proposal with `revise_proposal`.
 
 **Design checklist (version 1).** The rules come from `get_design_guidance`, each with an id you can cite in the rationale; this list stays as the short form for a server that lacks the tool.
 
@@ -809,23 +1053,23 @@ To build a screen from a written request or a reference image, use the library t
 - Siblings do not overlap, unless one floats over the others on purpose. `overlap` checks that: it lists each pair of siblings whose rectangles intersect by more than 1 unit, with the size of the intersection.
 - One primary action per view (`primary-action-count`); at most three text levels, and only the library's type roles (`type-scale` counts the sizes against its `max` and, when the library declares its roles, checks them).
 - Text contrast of at least 4.5:1 (3:1 for large text) in each mode of the library (`contrast-low`); the border, fill or icon of an interactive control at least 3:1 against what is around it (`contrast-parts-low`); text of at least 12 units (`text-too-small`); touch targets and a label on every field and on every icon-only button (`touch-target-small`, `touch-target-overlap`, `accessible-label-missing`).
-- Every state of the data covered; verbs on buttons and sentence case. The server does not check these two.
+- Verbs on buttons and sentence case. The server does not check these two.
 
 **From a reference image.** This is a list of resources, not a method: it prescribes no step, no order and no default strategy, and the agent decides the strategy with the user (a faithful copy, a conversion to the project's library or only an inspiration each ask for another path).
 
 - **The reference inside the project:** `add_container` with `file` stores the image as a container, where it can be marked, cropped and compared; `density` says how many image pixels one unit has in a real capture at 2x or 3x; `beside` makes a new container be born next to another one, at the same scale.
 - **Looking at it:** `get_container_file` returns the whole image; `get_marking_image` returns the crop of one marking (with `padding`), the container with the marking outlined (`mode: "context"`) or the marking with its direct children outlined and a legend (`outlineChildren`).
-- **Searching the library:** `search_components` answers which types of the library play a role (`query` in words, also filtered by `role`, `kind` and `emphasis`), each with why it matched.
-- **Seeing the candidates side by side:** `render_catalog` draws the candidates of a search (the `sheet` block of its answer), or a whole library, in numbered cells, so a cell can be named by its number.
+- **Looking up the library:** `list_components` with `fields: true` (the field sheet) and `get_component` (`usage`, document, examples) say which types of the library play a role.
+- **Seeing the candidates side by side:** `render_catalog` draws the candidates you chose (`types`), or a whole library, in numbered cells, so a cell can be named by its number.
 - **Marking an area:** a plain marking (`create_marking` with `container`, `rect` and a `name`) marks an area of the image; a free annotation (`create_layer`, then `create_annotation` with `layer` and `entries`) keeps notes on it as pairs of key and value.
 - **Pointing from one marking to another:** `create_arrow` links two markings, also of two containers of the same page; `get_marking` lists the arrows that leave and reach a marking.
 - **Seeing where two drawings differ:** `render_container` with `compare` draws two sides and returns the regions whose pixels differ (`compare.ref` takes another container of the same project); it is an exact pixel difference at the call's `zoom`, not a verdict on the structure.
 - **Tips:** build a component screen with `inside`, not with rectangles traced over the pixels; when the reference comes from another design system, the role and the structure of each part usually say more than the color or the exact look; the rationale is a good place to say what had no equivalent and what was left out.
 
-**When the library lacks something**, the server infers the value and `get_design_guidance` tells you its `source`; say what was assumed, from where, and what the library could declare (`get_design_guidance({ path, draft: true })` drafts that `design` section for the library's author). The order is: what the library declares, its tokens, the components themselves (their `gap`, `padding` and sizes, read in `get_component` with `include: ["component"]`), then the neutral default: spacing in multiples of 4 (8 between related items, 16 as the screen margin, 24 between sections), a 360 × 800 container for a phone request and 1280 × 800 otherwise with a `#FFFFFF` background, and the three text levels by the sizes the library's text type offers. For a job with no component, assemble it from what the library has; when that is not possible, write a small library of the project's own pieces ("The project's own pieces", below); and when that is not worth it, use a plain marking with a free annotation that says what it stands for, and a conversation (`open_thread`) on it.
+**When the library lacks something**, the server infers the value and `get_design_guidance` tells you its `source`; say what was assumed, from where, and what the library could declare (`get_design_guidance({ path, draft: true })` drafts that `design` section for the library's author). The order is: what the library declares, its tokens, the components themselves (their `gap`, `padding` and sizes, read in `get_component` with `include: ["component"]`), then the neutral default: spacing in multiples of 4 (8 between related items, 16 as the screen margin, 24 between sections), a 360 × 800 container for a phone request and 1280 × 800 otherwise with a `#FFFFFF` background, and the three text levels by the sizes the library's text type offers. For a job with no component, build the screen with what the applied libraries offer, what their components accept included (a free color, an image, an icon). When the job still has no answer, tell the person the screen is limited to what the libraries offer (in the rationale and in the proposal's `description`) and mark the gap with a plain marking with a free annotation that says what it stands for, and a conversation (`open_thread`) on it. Creating the missing piece is library work (the `spec-author` skill, "Writing a library" below has an example), done when the person asks.
 **Findings inform, they never block.** A finding (a design rule, an `audit_container` finding, an audit warning) never stops a proposal: fix what can be fixed, put what is kept in the rationale with the reason, and `open_thread` on the item when the request conflicts with a rule and the developer must decide (two primary actions, for example). A `must` rule you go against asks for the same: a reason in the rationale, or a conversation, and then you carry on. For a design question that comes up while building (how much space between cards, which text size for a caption), call `get_design_guidance` with a `query` or a `topic` instead of guessing. Never refuse to build, and never drop a finding in silence.
 
-**Example: the Team screen in `ui/…`**, its main state and its empty state (an excerpt of a batch that also builds the loading and error states, each linked with `variantOf`):
+**Example: the Team screen in `ui/…`**, its main state and, because the person asked for it, its empty state (linked with `variantOf`):
 
 ```json
 [
@@ -907,264 +1151,14 @@ To build a screen from a written request or a reference image, use the library t
 ]
 ```
 
-### The project's own pieces
-
-**A small library for the project's own pieces.** A piece the applied library lacks (a banner with a trend line, a bar chart) can be a component of a small library of its own, written with the `spec-author` skill: one type and one component file per piece, in a folder inside the roots. Validate it with `validate_library` (level 3) and bring it **in the same batch** that uses it: `apply_specialization` with `file` = the folder first, then `create_tree` with the pieces next to the components of the library the project already applies; the proposal carries both. The trend line is a `polyline` over a `table` field and the bars are a `repeat` over a `table` field, so the numbers stay in the annotation and the drawing follows them. A piece follows the applied library's colors and drawing mode with `$tokenNamed` and a literal name (`{ "$tokenNamed": "primary", "default": "#1E88E5" }`): the name is read among the tokens of the piece's own library first, then the other applied libraries in `specializations[]` order, in the drawing mode of its container, so it draws the project's `primary` in light and in dark and falls back to `default` only where no library declares it. Its limits: it works only where a color or a font family is expected (a size, a radius or a gap cannot take a token from another library), it takes no `alpha` or `over`, and outside a project (the Catalog, the library preview, `validate_library`) the `default` is what draws. A library that re-themes another, a component shared by the whole project or a tree reused between screens are not possible yet (#5322); `docs/COMPONENT-FORMAT.md`, "A token named by a field value", has the rules. The example, two pieces (the files of the folder, by path):
-
-```json
-{
-  "mine.spec.json": {
-    "format": "mapping-spec",
-    "formatVersion": 15,
-    "id": "mine",
-    "name": "Mine",
-    "version": 1,
-    "layers": [
-      {
-        "id": "pieces",
-        "name": "Pieces",
-        "color": "#6750A4",
-        "annotationTypes": [
-          {
-            "id": "hero",
-            "name": "Hero",
-            "description": "A banner with a title and a trend line over a gradient.",
-            "component": "components/hero.json",
-            "fields": [
-              {
-                "key": "title",
-                "label": "Title",
-                "type": "string"
-              },
-              {
-                "key": "trend",
-                "label": "Trend",
-                "type": "table",
-                "columns": [
-                  {
-                    "key": "day",
-                    "label": "Day",
-                    "type": "number"
-                  },
-                  {
-                    "key": "value",
-                    "label": "Value",
-                    "type": "number"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "bars",
-            "name": "Bars",
-            "description": "A bar chart: one bar per row, as tall as its value.",
-            "component": "components/bars.json",
-            "fields": [
-              {
-                "key": "bars",
-                "label": "Bars",
-                "type": "table",
-                "columns": [
-                  {
-                    "key": "label",
-                    "label": "Label",
-                    "type": "string"
-                  },
-                  {
-                    "key": "value",
-                    "label": "Value",
-                    "type": "number"
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      }
-    ]
-  },
-  "components/hero.json": {
-    "format": "mapping-component",
-    "formatVersion": 4,
-    "id": "hero",
-    "name": "Hero",
-    "size": {
-      "width": 360,
-      "height": 160
-    },
-    "preview": {
-      "title": "Revenue",
-      "trend": [
-        {
-          "day": 0,
-          "value": 3
-        },
-        {
-          "day": 1,
-          "value": 5
-        },
-        {
-          "day": 2,
-          "value": 4
-        },
-        {
-          "day": 3,
-          "value": 8
-        }
-      ]
-    },
-    "template": {
-      "type": "frame",
-      "layout": {
-        "type": "none"
-      },
-      "cornerRadius": 16,
-      "fill": {
-        "type": "linear",
-        "angle": 90,
-        "stops": [
-          {
-            "offset": 0,
-            "color": {
-              "$tokenNamed": "primary",
-              "default": "#1E88E5"
-            }
-          },
-          {
-            "offset": 1,
-            "color": {
-              "$tokenNamed": "tertiary",
-              "default": "#0D47A1"
-            }
-          }
-        ]
-      },
-      "children": [
-        {
-          "type": "text",
-          "text": {
-            "$field": "title"
-          },
-          "anchors": {
-            "left": 16,
-            "top": 16
-          },
-          "width": "hug",
-          "color": {
-            "$tokenNamed": "on-primary",
-            "default": "#FFFFFF"
-          },
-          "font": {
-            "size": 20,
-            "weight": 600
-          }
-        },
-        {
-          "type": "polyline",
-          "field": "trend",
-          "x": {
-            "$field": "day"
-          },
-          "y": {
-            "$field": "value"
-          },
-          "yMin": 0,
-          "curve": "smooth",
-          "anchors": {
-            "left": 16,
-            "right": 16,
-            "bottom": 16
-          },
-          "height": 72,
-          "stroke": {
-            "color": {
-              "$tokenNamed": "on-primary",
-              "default": "#FFFFFF"
-            },
-            "width": 2,
-            "join": "round"
-          }
-        }
-      ]
-    }
-  },
-  "components/bars.json": {
-    "format": "mapping-component",
-    "formatVersion": 4,
-    "id": "bars",
-    "name": "Bars",
-    "size": {
-      "width": 360,
-      "height": 140
-    },
-    "preview": {
-      "bars": [
-        {
-          "label": "Mon",
-          "value": 40
-        },
-        {
-          "label": "Tue",
-          "value": 70
-        },
-        {
-          "label": "Wed",
-          "value": 55
-        },
-        {
-          "label": "Thu",
-          "value": 90
-        }
-      ]
-    },
-    "template": {
-      "type": "frame",
-      "layout": {
-        "type": "none"
-      },
-      "children": [
-        {
-          "type": "repeat",
-          "field": "bars",
-          "layout": {
-            "type": "row",
-            "gap": 12,
-            "align": "end"
-          },
-          "anchors": {
-            "left": 16,
-            "bottom": 16
-          },
-          "template": {
-            "type": "frame",
-            "width": 32,
-            "height": {
-              "$field": "value"
-            },
-            "cornerRadius": 4,
-            "fill": {
-              "$tokenNamed": "primary",
-              "default": "#1E88E5"
-            }
-          }
-        }
-      ]
-    }
-  }
-}
-```
-
 ### Sources of structure for a screen
 
 A screen can start from a structure that already exists. These are resources, not a method: the guide prescribes no order among them, and the agent decides with the developer which source to use, or none.
 
-- **A pattern of the library:** `list_patterns({ project, query })` (or `{ path }` for a library that is not applied yet) lists the screen patterns the library's author wrote, each with `when`, `whenNot`, `appliesIn`, its root, its number of nodes and the ids of its states, ranked by the question with a `why` per entry. A pattern is the library's example of a screen, not a rule. `get_pattern({ project, id })` (or `{ path, id }`) returns one pattern: its tree and the tree of each state, every node `type` written `<specId>/<typeId>`, in the form `create_tree` takes. It reads and returns; it does not choose a pattern, adapt it to the request or create the screen. Example: on `ui`, a question of "team" lists `ui/team-list` (with the states `empty`, `loading` and `error`, for a compact container) and `ui/team-list-wide` (for an expanded one); `containerClasses` leaves out the one that does not apply to the container.
+- **A pattern of the library:** `list_patterns({ project })` (or `{ path }` for a library that is not applied yet) lists the screen patterns the library's author wrote, in the libraries' and file order, each with `when`, `whenNot`, `appliesIn`, its root, its number of nodes and the ids of its states; nothing is ranked, so read each `when` and choose. A pattern is the library's example of a screen, not a rule. `get_pattern({ project, id })` (or `{ path, id }`) returns one pattern: its tree and the tree of each state, every node `type` written `<specId>/<typeId>`, in the form `create_tree` takes. It reads and returns; it does not choose a pattern, adapt it to the request or create the screen. Example: on `ui`, the list has `ui/team-list` (with the states `empty`, `loading` and `error`, for a compact container) and `ui/team-list-wide` (for an expanded one); `containerClasses` leaves out the one that does not apply to the container.
 - **A screen of the project:** `list_patterns({ project })` also lists the project's own screens, the containers that hold at least one materialized tree, with `ref`, `name`, size, `effectiveClasses`, the number of trees and nodes, the types of the roots and the `variants` of the same group. The entry carries no tree: `get_tree` with its `ref` returns it as the `create_tree` entry that creates it again, and tells what it `omitted`. Example: the Team screen of a project built on `ui` is one entry with its three states as `variants`.
-- **A tree of roles, translated:** `translate_roles({ project, tree })` (or `{ path, tree }` for a library that is not applied yet, and `file` in place of `tree` for a `.json`) takes a tree you write in roles: each node says what the part is (`role`, `kind`, `emphasis`, `query`, or a `type` you already chose), not which type draws it (the format is in `docs/TREE-FORMAT.md`, "Role trees"). For the libraries in scope it returns `trees`, the trees in the form `create_tree` takes; `mapped`, each node it kept with its `type` and its `source` (`declared` and `inferred` come from the library's own words, `structure` from the shape of its root component, `given` is the `type` you wrote); `unmapped`, the nodes it found no type for; and `types`, the fields and slots of the types it used. It chooses no layout, invents no content and fills no role the library lacks, unless you wrote the alternative in `otherwise`, and then the answer marks it with `substituteFor`; the content is filled in the returned tree. It writes nothing. Example: on `ui`, the Team screen written as a `screen` with an `app-bar`, a `searchbox`, a `list` of three `list-item` and a `button` with `emphasis: "high"` returns one tree rooted at `ui/screen` with every node mapped.
-  - **Reading `unmapped`:** each entry says the `node` (its path in your tree), what it `wanted`, the `reason` (`no-type`: no type has the role or kind; `no-slot`: the node has children and no candidate has a slot; `not-accepted`: no slot of the parent takes a candidate; `unknown-type`: a `type` nobody has), up to three `candidates` that fit the place, and `childrenTo`, the node of the answer that received its children, or `null`. A `source` of `inferred` or `structure` is a guess of the server: read it, and say so in the rationale when the translation rests on it. What to do with an entry is yours to decide with the developer.
 - **A reference image:** see "From a reference image" in "Building a screen".
-- **The library's components:** `search_components` and `get_component`, step 4 of "Building a screen".
+- **The library's components:** `list_components`, `get_component` and `render_catalog`, step 4 of "Building a screen".
 
 A library that declares no pattern answers with a `hint` in its `libraries` entry; that is not an error, and the screen is built from the components as before. The resources above are also the place where a later resource that reads another source of structure is listed.
 
@@ -2110,7 +2104,7 @@ Concurrent writing of a conversation uses the usual `revision-conflict` (call ag
 
 ## Best practices
 
-- When the library lacks a piece (a chart, a banner), prefer a small library of the project's own pieces, applied in the same batch, to a plain marking with a free annotation: its data stays in the annotation and the drawing follows the applied library's colors with `$tokenNamed` (see "Changing a project: proposals for review"). The design guide's last chapter, "Beyond correctness", is reading on identity, emphasis, data visualization and journeys: read it before you plan a screen, and never take it for a rule.
+- Build a screen with what the applied libraries offer, and say so when it is limited by them (see "Building a screen"). The design guide's last chapter, "Beyond correctness", is reading on identity, emphasis, data visualization and journeys: read it before you plan a screen, and never take it for a rule.
 - Prefer `list_markings` with filters over opening marking by marking; use `incomplete: true` to find what is left to fill in.
 - Build a screen with one `create_tree`, not a list of `create_marking`: it is checked as a whole, reports every problem with its `node`, and needs no rectangle. Read a screen back with `get_tree` to change it or to make a state of it.
 - Change a screen that exists with `get_tree` (`nodeRefs: true`) and one `update_tree` per root, not one operation per difference: edit the tree you read and send it back, and the instances that stay keep their ids.

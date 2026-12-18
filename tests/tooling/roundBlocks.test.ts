@@ -104,7 +104,7 @@ const { automatedMark } = (await import('../../scripts/testing/round-guide.mjs')
 /** The steps with the `**Automated:**` mark (stage #4525, decision 6): the Steps column does not count them. */
 const automatedSteps = new Set<string>();
 
-/** The steps of the main test scripts (R0 to R134), in the order of the guide, outside the on-demand test scripts. */
+/** The steps of the main test scripts (R0 to R135), in the order of the guide, outside the on-demand test scripts. */
 function guideSteps(): string[] {
   const lines = GUIDE.split('\n');
   const start = lines.findIndex((l) => /^## 8\. Test scripts/.test(l));
@@ -197,7 +197,7 @@ const blockOf = (step: string): number[] =>
   blocks.filter((b) => b.steps.includes(step)).map((b) => b.n);
 
 describe('split of the full round into blocks (stages #424, #841, #2024 and #2625)', () => {
-  it('the guide has the steps from R0 to R134 and the table has 8 blocks numbered 1 to 8', () => {
+  it('the guide has the steps from R0 to R135 and the table has 8 blocks numbered 1 to 8', () => {
     expect(steps.length).toBeGreaterThan(200);
     expect(steps.some((s) => s.startsWith('R17.'))).toBe(true);
     expect(steps.some((s) => s.startsWith('R26.'))).toBe(true);
@@ -215,9 +215,10 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R79.'))).toHaveLength(9);
     expect(steps.filter((s) => s.startsWith('R80.'))).toHaveLength(15);
     expect(steps.filter((s) => s.startsWith('R84.'))).toHaveLength(22);
-    expect(steps.filter((s) => s.startsWith('R81.'))).toHaveLength(14);
+    // R81 and R127 lost the steps of `search_components` and R134 two of its purpose questions (#5409, C2).
+    expect(steps.filter((s) => s.startsWith('R81.'))).toHaveLength(8);
     // R83 went to block 7 with no raise of the block ceiling.
-    expect(steps.filter((s) => s.startsWith('R83.'))).toHaveLength(14);
+    expect(steps.filter((s) => s.startsWith('R83.'))).toHaveLength(10);
     expect(steps.filter((s) => s.startsWith('R85.'))).toHaveLength(6);
     expect(steps.filter((s) => s.startsWith('R96.'))).toHaveLength(18);
     expect(steps.filter((s) => s.startsWith('R97.'))).toHaveLength(23);
@@ -255,10 +256,10 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R126.'))).toHaveLength(35);
     expect(blockOf('R126.1')).toEqual([2]);
     expect(blockOf('R126.35')).toEqual([2]);
-    // R127 (library format requests, #5128): 36 steps, in block 5.
-    expect(steps.filter((s) => s.startsWith('R127.'))).toHaveLength(36);
+    // R127 (library format requests, #5128): 33 steps, in block 5.
+    expect(steps.filter((s) => s.startsWith('R127.'))).toHaveLength(33);
     expect(blockOf('R127.1')).toEqual([5]);
-    expect(blockOf('R127.36')).toEqual([5]);
+    expect(blockOf('R127.33')).toEqual([5]);
     // R132 (review by origin, #5229 RV10): 21 steps, in block 7.
     expect(steps.filter((s) => s.startsWith('R132.'))).toHaveLength(21);
     expect(blockOf('R132.1')).toEqual([7]);
@@ -266,14 +267,18 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     // R133 (the agent build loop, #4002 INT; #5393 INT added R133.41 to R133.46): 46 steps, in block 3.
     expect(steps.filter((s) => s.startsWith('R133.'))).toHaveLength(46);
     expect(blockOf('R133.1')).toEqual([3]);
-    expect(blockOf('R133.46')).toEqual([3]);
-    // R134 (Material 3 v23, #5319 INT): 30 steps in four parts, in block 4 (SM1 of #4002: R133 from main took block 3 to 431,349, so R134 moved to block 4).
-    expect(steps.filter((s) => s.startsWith('R134.'))).toHaveLength(30);
+    expect(blockOf('R133.40')).toEqual([3]);
+    // R134 (Material 3 v23, #5319 INT): 28 steps in four parts, in block 4 (SM1 of #4002: R133 from main took block 3 to 431,349, so R134 moved to block 4).
+    expect(steps.filter((s) => s.startsWith('R134.'))).toHaveLength(28);
     expect(blockOf('R134.1')).toEqual([4]);
-    expect(blockOf('R134.30')).toEqual([4]);
+    expect(blockOf('R134.28')).toEqual([4]);
+    // R135 (arrows around the screens, #5409 INT): 14 steps in three parts, in block 8, the lightest in steps (246 -> 260; 362,310 characters, base 54,264).
+    expect(steps.filter((s) => s.startsWith('R135.'))).toHaveLength(14);
+    expect(blockOf('R135.1')).toEqual([8]);
+    expect(blockOf('R135.14')).toEqual([8]);
   });
 
-  it('every step from R0 to R134 is in exactly one block, and R0 in all of them', () => {
+  it('every step from R0 to R135 is in exactly one block, and R0 in all of them', () => {
     for (const s of steps) {
       const where = blockOf(s);
       if (scriptOf(s) === 'R0') expect(where, s).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);

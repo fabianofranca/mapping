@@ -18,7 +18,12 @@ import {
   type Rect,
 } from '../../model';
 import { existingItems, type SelectionItem } from '../../store/ui';
-import { arrowShape, elbowLanePoints, type ArrowShape } from '../arrowGeometry';
+import {
+  arrowShape,
+  elbowLanePoints,
+  routePointsBase,
+  type ArrowShape,
+} from '../arrowGeometry';
 import { absorbCandidates, type AbsorbCandidate } from '../containment';
 import type { Draft } from '../frame';
 import type { Corner, Handle } from '../imageGeometry';
@@ -143,6 +148,11 @@ export type Gesture =
       readonly base: readonly ArrowPoint[];
       /** Position of the points' space: the container's or the identity, on the canvas. */
       readonly placement: Placement;
+      /**
+       * Only on a route around the screens with automatic sides: the sides it was drawn with, stored together with the
+       * points so the stored route redraws as the person saw it.
+       */
+      readonly sides?: { readonly from: ArrowSide; readonly to: ArrowSide };
     }
   /**
    * Drag an arrow tip to another marking (swaps `from`/`to`) or, over the same one, to another
@@ -210,6 +220,16 @@ export function isStoreGesture(g: Gesture | null): g is StoreGesture {
 export interface StartedGesture {
   readonly gesture: Gesture;
   readonly draft: Draft | null;
+}
+
+/** The sides of a route around the screens the person has not touched, when the arrow leaves them automatic. */
+function detourSides(
+  shape: ArrowShape,
+): { readonly from: ArrowSide; readonly to: ArrowSide } | undefined {
+  const { arrow, route } = shape;
+  if (!route.detour || arrow.points.length > 0) return undefined;
+  if (arrow.fromSide !== null && arrow.toSide !== null) return undefined;
+  return { from: route.fromSide, to: route.toSide };
 }
 
 /**
@@ -282,24 +302,9 @@ export function startGesture(
       return { gesture: arrowEndGesture(pointerId, shape, handle.end), draft: null };
     }
     const { placement } = arrowPointsSpace(project, arrow);
-    if (handle.kind === 'segment') {
-      const shape = arrowShape(project, arrow);
-      if (!shape || !beginGesture()) return null;
-      return {
-        gesture: {
-          kind: 'arrow-route',
-          pointerId,
-          arrowId: arrow.id,
-          mode: 'segment',
-          index: handle.index,
-          axis: handle.axis,
-          base: elbowLanePoints(shape, placement),
-          placement,
-        },
-        draft: null,
-      };
-    }
-    if (!beginGesture()) return null;
+    const shape = arrowShape(project, arrow);
+    if (!shape || !beginGesture()) return null;
+    const segment = handle.kind === 'segment';
     return {
       gesture: {
         kind: 'arrow-route',
@@ -307,9 +312,12 @@ export function startGesture(
         arrowId: arrow.id,
         mode: handle.kind,
         index: handle.index,
-        axis: null,
-        base: arrow.points,
+        axis: segment ? handle.axis : null,
+        base: segment
+          ? elbowLanePoints(shape, placement)
+          : routePointsBase(shape, placement),
         placement,
+        sides: detourSides(shape),
       },
       draft: null,
     };

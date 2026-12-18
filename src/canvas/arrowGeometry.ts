@@ -13,6 +13,10 @@ import {
   arrowLook,
   arrowRoute,
   fromCanvasPoint,
+  routeRounding,
+  arrowObstacleKey,
+  obstacleKeyHolds,
+  type ObstacleKey,
   projectIndex,
   type Arrow,
   type ArrowEnd,
@@ -103,7 +107,7 @@ export function shapeOf(
   let path: readonly Point[] = points;
   let mids: readonly Point[];
   if (arrow.style === 'curve') {
-    const curve = curvePath(points, route.fromSide, route.toSide);
+    const curve = curvePath(points, route.fromSide, route.toSide, routeRounding(route));
     path = curve.path;
     mids = curve.mids;
   } else {
@@ -132,6 +136,8 @@ interface ShapeEntry {
   readonly fromContainer: ProjectContainer | undefined;
   readonly toContainer: ProjectContainer | undefined;
   readonly look: ArrowLook;
+  /** The page's container rectangles the automatic route read (`arrowObstacleKey`). */
+  readonly obstacles: ObstacleKey | undefined;
   readonly shape: ArrowShape | null;
 }
 
@@ -160,13 +166,15 @@ export function arrowShape(project: Project, arrow: Arrow): ArrowShape | null {
     cached.to === to &&
     cached.fromContainer === fromContainer &&
     cached.toContainer === toContainer &&
-    cached.look === look
+    cached.look === look &&
+    obstacleKeyHolds(cached.obstacles, project, arrow)
   ) {
     return cached.shape;
   }
   const route = arrowRoute(project, arrow);
   const shape = route ? shapeOf(arrow, route, look) : null;
-  shapeCache.set(arrow, { from, to, fromContainer, toContainer, look, shape });
+  const obstacles = route ? arrowObstacleKey(project, arrow, route) : undefined;
+  shapeCache.set(arrow, { from, to, fromContainer, toContainer, look, obstacles, shape });
   return shape;
 }
 
@@ -397,6 +405,20 @@ export function elbowLanePoints(shape: ArrowShape, placement: Placement): ArrowP
   });
 }
 
+/**
+ * The through points a `point` or `mid` gesture starts from, in the points' space (`placement`): the stored ones or,
+ * on a route around the screens the person has not touched, the drawn bends, so the stored route is what they saw
+ * plus their change.
+ */
+export function routePointsBase(shape: ArrowShape, placement: Placement): ArrowPoint[] {
+  const { arrow, route } = shape;
+  if (arrow.points.length > 0 || !route.detour) return [...arrow.points];
+  return route.points.slice(1, -1).map((bend) => {
+    const at = fromCanvasPoint(placement, bend);
+    return { x: Math.round(at.x), y: Math.round(at.y) };
+  });
+}
+
 /** The handle under `c`: the first in priority order, and among those of the same kind the closest. */
 export function arrowHandleAt(
   shape: ArrowShape,
@@ -418,6 +440,30 @@ export function arrowHandleAt(
   }
   if (!best && shape.arrow.style === 'elbow')
     return segmentHandleAt(shape, c, zoom, segmentTolerance);
+  return best;
+}
+
+/**
+ * The through point (bend) under `c`, the closest within reach, ignoring the priority of the ends: for a
+ * double click, a bend that sits at the tip must win over the tip handle, or it could never be removed.
+ */
+export function arrowBendAt(
+  shape: ArrowShape,
+  c: Point,
+  zoom: number,
+  radius = ARROW_HANDLE_HIT_RADIUS,
+): ArrowHandle | null {
+  const reach = radius / zoom;
+  let best: ArrowHandle | null = null;
+  let bestDistance = Infinity;
+  for (const handle of arrowHandles(shape, zoom)) {
+    if (handle.kind !== 'point') continue;
+    const distance = dist(c, handle.at);
+    if (distance <= reach && distance < bestDistance) {
+      best = handle;
+      bestDistance = distance;
+    }
+  }
   return best;
 }
 
