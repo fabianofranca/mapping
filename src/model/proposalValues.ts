@@ -163,7 +163,13 @@ export function annotationValue(a: Annotation): JsonValue {
 }
 
 export function layerValue(l: Layer): JsonValue {
-  return toJson({ id: l.id, name: l.name, color: l.color, spec: l.spec });
+  return toJson({
+    id: l.id,
+    name: l.name,
+    color: l.color,
+    ...(l.icon === undefined ? {} : { icon: l.icon }),
+    spec: l.spec,
+  });
 }
 
 export function pageValue(g: Page): JsonValue {
@@ -243,7 +249,7 @@ export const COMPARED_FIELDS = {
     'layerId',
     'style',
   ],
-  layer: ['name', 'color', 'spec'],
+  layer: ['name', 'color', 'icon', 'spec'],
   page: ['name'],
 } as const;
 
@@ -406,6 +412,8 @@ export function layerField(p: Project, l: Layer, field: string): JsonValue | und
       return l.name;
     case 'color':
       return l.color;
+    case 'icon':
+      return l.icon === undefined ? null : toJson(l.icon);
     case 'spec':
       return toJson(l.spec);
     case 'position':

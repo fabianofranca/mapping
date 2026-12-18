@@ -24,6 +24,7 @@ import {
   removeMarking,
   removeSpecialization,
   renameLayer,
+  setLayerIcon,
   renameMarking,
   renamePage,
   renamePerspective,
@@ -1136,5 +1137,28 @@ describe('mergeProjects: type styles and icon packs', () => {
       );
       expect(styleOf(r.project, 'S1')).toBeDefined();
     });
+  });
+});
+
+describe('mergeProjects: the layer icon (stage #5127, LM1)', () => {
+  it('two sides changing different fields of a layer merge', () => {
+    const b = withLayers();
+    const ours = setLayerIcon(b, 'L1', { pack: 'brand', name: 'star' });
+    const theirs = renameLayer(b, 'L1', 'Renamed');
+    const r = merge(b, ours, theirs);
+    expect(r.conflicts).toEqual([]);
+    const merged = r.project.layers.find((l) => l.id === 'L1');
+    expect(merged?.name).toBe('Renamed');
+    expect(merged?.icon).toEqual({ pack: 'brand', name: 'star' });
+  });
+
+  it('the same icon changed on both sides is a conflict', () => {
+    const b = withLayers();
+    const ours = setLayerIcon(b, 'L1', { pack: 'brand', name: 'star' });
+    const theirs = setLayerIcon(b, 'L1', { pack: 'brand', name: 'bolt' });
+    const r = merge(b, ours, theirs);
+    expect(
+      r.conflicts.some((c) => c.entity === 'layer' && c.entityId === 'L1' && c.field === 'icon'),
+    ).toBe(true);
   });
 });

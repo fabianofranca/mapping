@@ -483,6 +483,13 @@ export const migrateFrom30To31: Migration = (data) => data;
  */
 export const migrateFrom31To32: Migration = (data) => data;
 
+/**
+ * v32 → v33 (stage #5127, LM1): a free layer may carry an optional `icon` (`{ spec | pack, name }`). A v32 file has none and
+ * the new key is only written when set; the new version exists so that an earlier app opens a file that holds one
+ * read-only, instead of dropping the key when writing. It adds nothing.
+ */
+export const migrateFrom32To33: Migration = (data) => data;
+
 /** Migration registry: the key is the source version. */
 export const migrations: ReadonlyMap<number, Migration> = new Map([
   [1, migrateFrom1To2],
@@ -516,6 +523,7 @@ export const migrations: ReadonlyMap<number, Migration> = new Map([
   [29, migrateFrom29To30],
   [30, migrateFrom30To31],
   [31, migrateFrom31To32],
+  [32, migrateFrom32To33],
 ]);
 
 export type MigrationResult =

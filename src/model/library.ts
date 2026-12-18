@@ -30,6 +30,7 @@ import {
   enumIconOptionIssues,
   iconFieldIssues,
   iconLiteralIssues,
+  layerIconIssues,
   iconOptionIssues,
   inlineFormatIconIssues,
   markupFormatIssues,
@@ -1384,6 +1385,7 @@ function level2(
 
   out.issues.push(
     ...inlineFormatIconIssues(pkg.specPath, spec.inlineFormats, pkg.icons, pkg.iconsPath),
+    ...layerIconIssues(pkg.specPath, spec.layers, pkg.icons, pkg.iconsPath),
   );
   const declaredFormats = new Set((spec.inlineFormats ?? []).map((format) => format.id));
   for (const [path, json] of pkg.componentJson) {

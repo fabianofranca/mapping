@@ -30,6 +30,7 @@ import {
   type ProposalIconPackFile,
 } from './proposalStyles';
 import { setIconPacks } from './iconPacks';
+import { layerWithIcon } from './proposalLayerIcons';
 import { decodeTag, tagWithField, withTagList } from './proposalTags';
 import { withStyles } from './styles';
 import { anchorsOfChanges, placeCreatedMarkings } from './proposalOrder';
@@ -478,6 +479,7 @@ function withField(
     case 'layer': {
       const l = current as Layer;
       if (field === 'spec') return { ...l, spec: to as unknown as LayerSpecRef | null };
+      if (field === 'icon') return layerWithIcon(l, to);
       return { ...l, [field]: to };
     }
     case 'arrow':

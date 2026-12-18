@@ -1,0 +1,108 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 44,
+  "id": "marcadores",
+  "name": "Layer markers",
+  "version": 1,
+  "icons": "icons/icons.json",
+  "layers": [
+    {
+      "id": "actions",
+      "name": "Actions",
+      "color": "#1E88E5",
+      "annotationTypes": [
+        {
+          "id": "button",
+          "name": "Button",
+          "allowedChildren": [
+            "event"
+          ],
+          "childRoles": [
+            {
+              "id": "click",
+              "name": "Click"
+            },
+            {
+              "id": "press",
+              "name": "Press"
+            }
+          ],
+          "fields": []
+        }
+      ]
+    },
+    {
+      "id": "events",
+      "name": "Events",
+      "color": "#FB8C00",
+      "icon": "bolt",
+      "annotationTypes": [
+        {
+          "id": "event",
+          "name": "Event",
+          "requiresOwner": true,
+          "fields": [
+            {
+              "key": "name",
+              "type": "string"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "analytics",
+      "name": "Analytics",
+      "color": "#2E7D32",
+      "icon": "chart",
+      "annotationTypes": [
+        {
+          "id": "analytics-note",
+          "name": "Note",
+          "fields": [
+            {
+              "key": "text",
+              "type": "string"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "flags",
+      "name": "Flags",
+      "color": "#D81B60",
+      "icon": "flag",
+      "annotationTypes": [
+        {
+          "id": "flag-note",
+          "name": "Note",
+          "fields": [
+            {
+              "key": "text",
+              "type": "string"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "help",
+      "name": "Help",
+      "color": "#7E57C2",
+      "icon": "help",
+      "annotationTypes": [
+        {
+          "id": "help-note",
+          "name": "Note",
+          "fields": [
+            {
+              "key": "text",
+              "type": "string"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

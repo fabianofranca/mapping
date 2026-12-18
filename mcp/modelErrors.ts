@@ -133,6 +133,8 @@ export const MODEL_ERROR_MESSAGES: Readonly<Record<ModelErrorCode, string>> = {
   'not-custom-columns': 'the field is not a table with customColumns',
   'unknown-column': 'the table has no column with that id',
   'column-name-empty': 'the column name is empty',
+  'invalid-icon':
+    'the layer icon is not valid: { spec, name } or { pack, name }, the name [a-z0-9][a-z0-9-_]*',
   'column-name-taken':
     'another column of the table already has that name (case-insensitive)',
   'fixed-column': 'a fixed column cannot be renamed, retyped or removed',

@@ -8,6 +8,7 @@ import {
   removeLayer,
   renameLayer,
   setLayerColor,
+  setLayerIcon,
 } from '../../src/model';
 import { emptyProject, expectValid, moveLayerForTest, sampleProject } from './fixtures';
 
@@ -84,5 +85,40 @@ describe('layers', () => {
       q = addLayer(q, { id: `X${i}`, name: 'X', color });
     }
     expect(LAYER_PALETTE).toContain(nextLayerColor(q));
+  });
+});
+
+describe('layer icon (stage #5127, LM1)', () => {
+  it('sets, replaces and removes the icon of a free layer (null removes the key)', () => {
+    let p = addLayer(emptyProject(), { id: 'F1', name: 'Free', color: '#1E88E5' });
+    p = setLayerIcon(p, 'F1', { spec: 'marks', name: 'bolt' });
+    expect(p.layers[1]?.icon).toEqual({ spec: 'marks', name: 'bolt' });
+    p = setLayerIcon(p, 'F1', { pack: 'brand', name: 'star' });
+    expect(p.layers[1]?.icon).toEqual({ pack: 'brand', name: 'star' });
+    p = setLayerIcon(p, 'F1', null);
+    expect(Object.hasOwn(p.layers[1] ?? {}, 'icon')).toBe(false);
+  });
+
+  it('addLayer accepts an icon', () => {
+    const p = addLayer(emptyProject(), {
+      id: 'F1',
+      name: 'Free',
+      color: '#1E88E5',
+      icon: { pack: 'brand', name: 'star' },
+    });
+    expect(p.layers[1]?.icon).toEqual({ pack: 'brand', name: 'star' });
+  });
+
+  it('fails on a specialization layer with spec-layer, and on a bad name', () => {
+    const p = {
+      ...emptyProject(),
+      layers: [
+        { id: 'S', name: 'S', color: '#000000', spec: { specId: 'x', layerId: 'y' } },
+      ],
+    };
+    expect(() => setLayerIcon(p, 'S', { spec: 'x', name: 'bolt' })).toThrow('spec-layer');
+    const q = addLayer(emptyProject(), { id: 'F1', name: 'F', color: '#000000' });
+    expect(() => setLayerIcon(q, 'F1', { spec: 'x', name: 'Bolt' })).toThrow();
+    expect(() => setLayerIcon(q, 'nope', null)).toThrow('not-found');
   });
 });
