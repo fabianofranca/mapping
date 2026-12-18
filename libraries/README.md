@@ -24,7 +24,11 @@ The properties of each declaration (each row of **Properties**) are reference ta
 
 ## Material 3 (Compose)
 
-Specialization `formatVersion` 43, library `version` 23 (`id` `material3-compose`) that maps the Material Design 3 components (baseline, light **and dark** theme) to Jetpack Compose: each type carries the composable in `code` (`symbol` and `path`), the variants in `variants` (an `outlined` button becomes `OutlinedButton`) and, in `notes`, how to build the slots. It is the ready-to-use library; a frozen copy of an old package, in `tests/fixtures/material3/`, is the fixed base of some tests.
+Specialization `formatVersion` 43, library `version` 24 (`id` `material3-compose`) that maps the Material Design 3 components (baseline, light **and dark** theme) to Jetpack Compose: each type carries the composable in `code` (`symbol` and `path`), the variants in `variants` (an `outlined` button becomes `OutlinedButton`) and, in `notes`, how to build the slots. It is the ready-to-use library; a frozen copy of an old package, in `tests/fixtures/material3/`, is the fixed base of some tests.
+
+**Version 24 (delivery #5441).** What the version changes, with no `migrations` entry (a project updating from 23 is relaid out on the update):
+
+- **The Scaffold is a column.** The `scaffold` template lays its slots out as `Scaffold` does: the root is a `column`; `topBar`, `content` and `bottomBar` are `column` slots in that order (`fill` wide; the bars `hug`, the content `fill`s what is left), so the content lies between the bars (64..720 with a small top bar and a navigation bar on a 360 × 800 screen, 112..720 with a medium one, 64..800 with no bottom bar), whatever the order the children were created in. Several children in the content stack as in a `Column(Modifier.padding(innerPadding))`. `floatingActionButton` and `snackbarHost` are `position: "absolute"` with the same anchors. The slot ids do not change, so stored children keep their slot; see [`material3-compose/docs/scaffold.md`](material3-compose/docs/scaffold.md).
 
 **Version 23 (delivery #5319).** What the version adds, all of it additive except the icon fields, which the `22 -> 23` migration carries over (a project of version 22 keeps its icons):
 

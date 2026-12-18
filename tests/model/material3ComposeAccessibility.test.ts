@@ -173,7 +173,7 @@ describe('Material 3 (Compose): accessibility of the library (A4, decision 11)',
       [3, 22],
       [4, 22],
       [5, 22],
-      [22, spec.version],
+      [22, 23], // version 24 (the Scaffold column) has no migration step
     ]);
     for (const migration of (spec.migrations ?? []).filter((m) => m.to === 22))
       expect(migration.steps.every((s) => s.op === 'fill-field')).toBe(true);

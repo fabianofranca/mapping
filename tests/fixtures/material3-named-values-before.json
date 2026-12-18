@@ -420,11 +420,11 @@
       },
       "nodes": [
         "frame|scaffold|0,0,360,800|#FEF7FF|||||",
-        "unknown|top bar|0,0,360,64||||||",
-        "unknown|bottom bar|0,720,360,80||||||",
+        "unknown|top bar|0,0,360,0||||||",
+        "unknown|Scaffold · FAB End · fill × fill|0,0,360,800||||||",
+        "unknown|bottom bar|0,800,360,0||||||",
         "unknown|floating action button|288,648,56,56||||||",
-        "unknown|snackbar host|0,656,360,48||||||",
-        "unknown|Scaffold · FAB End · fill × fill|0,0,360,800||||||"
+        "unknown|snackbar host|0,656,360,48||||||"
       ]
     },
     "scaffold-ex0-dark": {
@@ -439,11 +439,11 @@
       },
       "nodes": [
         "frame|scaffold|0,0,360,800|#141218|||||",
-        "unknown|top bar|0,0,360,64||||||",
-        "unknown|bottom bar|0,720,360,80||||||",
+        "unknown|top bar|0,0,360,0||||||",
+        "unknown|Scaffold · FAB End · fill × fill|0,0,360,800||||||",
+        "unknown|bottom bar|0,800,360,0||||||",
         "unknown|floating action button|288,648,56,56||||||",
-        "unknown|snackbar host|0,656,360,48||||||",
-        "unknown|Scaffold · FAB End · fill × fill|0,0,360,800||||||"
+        "unknown|snackbar host|0,656,360,48||||||"
       ]
     },
     "scaffold-ex1-light": {
@@ -458,11 +458,11 @@
       },
       "nodes": [
         "frame|scaffold|0,0,360,800|#FEF7FF|||||",
-        "unknown|top bar|0,0,360,64||||||",
-        "unknown|bottom bar|0,720,360,80||||||",
+        "unknown|top bar|0,0,360,0||||||",
+        "unknown|Scaffold · FAB Center · fill × fill|0,0,360,800||||||",
+        "unknown|bottom bar|0,800,360,0||||||",
         "unknown|floating action button|152,648,56,56||||||",
-        "unknown|snackbar host|0,656,360,48||||||",
-        "unknown|Scaffold · FAB Center · fill × fill|0,0,360,800||||||"
+        "unknown|snackbar host|0,656,360,48||||||"
       ]
     },
     "scaffold-ex1-dark": {
@@ -477,11 +477,11 @@
       },
       "nodes": [
         "frame|scaffold|0,0,360,800|#141218|||||",
-        "unknown|top bar|0,0,360,64||||||",
-        "unknown|bottom bar|0,720,360,80||||||",
+        "unknown|top bar|0,0,360,0||||||",
+        "unknown|Scaffold · FAB Center · fill × fill|0,0,360,800||||||",
+        "unknown|bottom bar|0,800,360,0||||||",
         "unknown|floating action button|152,648,56,56||||||",
-        "unknown|snackbar host|0,656,360,48||||||",
-        "unknown|Scaffold · FAB Center · fill × fill|0,0,360,800||||||"
+        "unknown|snackbar host|0,656,360,48||||||"
       ]
     },
     "surface-ex0-light": {
