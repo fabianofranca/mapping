@@ -33,7 +33,8 @@ export interface NodeSizeInput {
   readonly room: Readonly<Partial<Record<SizingAxis, number>>>;
   /**
    * The main axis of the parent's `row`/`column` slot when the marking is not weighted on it: a `fill` axis there is
-   * the component's `size` (decision 2 of #3350), since only the root `weight` shares the free space.
+   * the component's `size`. A `fill` main axis with no root `weight` counts as a weight of 1 (decision 18 of #5441),
+   * so the parent owns it (`owned`) and this fallback is what a slot that shares nothing leaves.
    */
   readonly slotMain?: SizingAxis | undefined;
   /** The room to the image's edge, which limits a `hug` width (decision 14); `undefined` = no limit. */
