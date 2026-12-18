@@ -37,6 +37,15 @@ import {
 } from './renderImage';
 import { findByCodeResult } from './findByCode';
 import { Refs, resolveItem } from './items';
+import {
+  ANNOTATION_KEYS,
+  CONTAINER_KEYS,
+  MARKING_KEYS,
+  MARKING_LIST_KEYS,
+  TREE_KEYS,
+  selectArg,
+  selecting,
+} from './select';
 import { listMarkings } from './markingList';
 import { modelToolError } from './modelErrors';
 import { previewedPerspective } from './perspectivePreview';
@@ -248,14 +257,6 @@ const formatArg = z
   .optional()
   .describe(
     'Format of the returned image. Default: jpeg if the original file is JPEG, otherwise png (lossless, good for screens and text).',
-  );
-
-/** `select` of the read tools (stage #5441, decision 30): what the answer keeps, shaped like the answer. */
-const selectArg = z
-  .record(z.string(), z.unknown())
-  .optional()
-  .describe(
-    'Optional: which parts of the answer to keep, an object shaped like the answer (`true` keeps a key whole; an object keeps only the keys named inside it, for each item of a list; `"*"` selects inside every entry of an object keyed by id). `truncated`, `nextOffset`, `more` and `omitted` always stay. An unknown top-level key or an empty selection is `invalid-arguments` with `known`. See the guide, "Choosing what a read returns".',
   );
 
 const platformArg = z
@@ -590,20 +591,23 @@ export function registerTools(
             "Writes `ref` (the marking reference) on every node of `tree`: the tree with `nodeRefs` is `update_tree`'s input, and without it `create_tree`'s. Default false.",
           ),
         ...previewArgs,
+        select: selectArg,
       },
       annotations: READ_ONLY,
     },
-    ({ ref, project, refs, nodeRefs, proposal, operations, operationsFile }) =>
+    ({ ref, project, refs, nodeRefs, proposal, operations, operationsFile, select }) =>
       respond(() =>
-        treeResponse(roots, Date.now, {
-          ref,
-          project,
-          refs,
-          nodeRefs,
-          proposal,
-          operations,
-          operationsFile,
-        }),
+        selecting(select, TREE_KEYS, () =>
+          treeResponse(roots, Date.now, {
+            ref,
+            project,
+            refs,
+            nodeRefs,
+            proposal,
+            operations,
+            operationsFile,
+          }),
+        ),
       ),
   );
 
@@ -688,14 +692,17 @@ export function registerTools(
           .min(0)
           .optional()
           .describe('How many rows to skip (pagination).'),
+        select: selectArg,
       },
       annotations: READ_ONLY,
     },
-    ({ project, ...filters }) =>
-      respond(async () => {
-        const loaded = await loadProject(roots, await findProject(roots, project));
-        return listMarkings(new Refs(loaded), filters);
-      }),
+    ({ project, select, ...filters }) =>
+      respond(() =>
+        selecting(select, MARKING_LIST_KEYS, async () => {
+          const loaded = await loadProject(roots, await findProject(roots, project));
+          return listMarkings(new Refs(loaded), filters);
+        }),
+      ),
   );
 
   server.registerTool(
@@ -713,18 +720,21 @@ export function registerTools(
           .describe(
             'Only the `code` of this platform (e.g. the one you will write the solution in).',
           ),
+        select: selectArg,
       },
       annotations: READ_ONLY,
     },
-    ({ ref, project, platform }) =>
-      respond(async () => {
-        const item = await resolveItem(roots, ref, project, 'm');
-        const arrow = projectIndex(item.refs.project).arrows.get(item.id);
-        if (arrow) return arrowView(codeContext(roots, item.refs), arrow, platform);
-        const marking = projectIndex(item.refs.project).markings.get(item.id);
-        if (!marking) throw new ToolError('not-found', `marking not found: ${ref}`);
-        return markingView(codeContext(roots, item.refs), marking, platform);
-      }),
+    ({ ref, project, platform, select }) =>
+      respond(() =>
+        selecting(select, MARKING_KEYS, async () => {
+          const item = await resolveItem(roots, ref, project, 'm');
+          const arrow = projectIndex(item.refs.project).arrows.get(item.id);
+          if (arrow) return arrowView(codeContext(roots, item.refs), arrow, platform);
+          const marking = projectIndex(item.refs.project).markings.get(item.id);
+          if (!marking) throw new ToolError('not-found', `marking not found: ${ref}`);
+          return markingView(codeContext(roots, item.refs), marking, platform);
+        }),
+      ),
   );
 
   server.registerTool(
@@ -781,16 +791,19 @@ export function registerTools(
       description:
         "An annotation (free-form or typed): content, layer, marking, owner and linked ones, resolved outgoing references (`refs`, with a 0-based `row` and the `column`), backlinks (one entry per source, with `fields`) and pending items. A linked annotation carries the role it holds in the owner (`parentRole` and `roleName`); an owner whose type declares roles carries `linkedByRole` (`label`, `roles` with the children of each role in the type's order and `unassigned`: those without a role or with a role the owner does not offer, which are `missing-role` / `unknown-role` pending items). To find an owner's children read `linkedByRole` (or `linked`), not the raw `allowedChildren` list. " +
         "`style` is the type style the annotation uses (`{ id, name }`, `null` without one); `resolved` (typed annotations only) gives each field's meaning as `{ <key>: { value, from } }`, where `from` is `style` for a linked field the annotation stores empty and `marking` for what it stores; `overrides` lists the linked fields the annotation stores itself over its style (`[]` without a style). `tags` (typed, when a `tagSet` field has a value) names the tags each field holds, in order: `{ <key>: [{ id, name, color, icon? }] }`, `{ id, unknown: true }` for a stored id that is no tag (`values` keeps the ids).",
-      inputSchema: { ref: refArg, project: optionalProjectArg },
+      inputSchema: { ref: refArg, project: optionalProjectArg, select: selectArg },
       annotations: READ_ONLY,
     },
-    ({ ref, project }) =>
-      respond(async () => {
-        const item = await resolveItem(roots, ref, project, 'a');
-        const annotation = projectIndex(item.refs.project).annotations.get(item.id);
-        if (!annotation) throw new ToolError('not-found', `annotation not found: ${ref}`);
-        return annotationDetail(codeContext(roots, item.refs), annotation);
-      }),
+    ({ ref, project, select }) =>
+      respond(() =>
+        selecting(select, ANNOTATION_KEYS, async () => {
+          const item = await resolveItem(roots, ref, project, 'a');
+          const annotation = projectIndex(item.refs.project).annotations.get(item.id);
+          if (!annotation)
+            throw new ToolError('not-found', `annotation not found: ${ref}`);
+          return annotationDetail(codeContext(roots, item.refs), annotation);
+        }),
+      ),
   );
 
   const containerOf = async (ref: string, project: string | undefined) => {
@@ -805,14 +818,16 @@ export function registerTools(
     {
       description:
         'A container of the project (the reference `mapping://<project>/i/<code>`: the letter `i` is the container): `file` (image file, or `null`), `background` (when there is no file: the color `#RRGGBB` or `{ "$token": "<name>" }` as stored, `null` with a file) and `resolvedBackground` (the `#RRGGBB` it resolves to in the effective drawing mode of the container, `null` with a file), absolute path of the file (if it exists), dimensions, position, lock, `drawingMode` (the drawing mode the container pins, a map axis → entry; `null` = follows the project), `effectiveDrawingMode` (the one that applies to it: a map with every declared axis), `direction` (the reading direction the container pins, `ltr` or `rtl`; `null` = follows the project), `effectiveDirection` (the one that applies to it), `classes` (the chosen container classes, a map `set id → class id`, `null` when none) and `effectiveClasses` (every class that applies: the chosen ones an applied specialization declares and the computed ones, from the size ÷ density; a stored choice nobody declares stays in `classes` only), `parent` (the canvas marking that contains the container, or `null`), `variants` (the other containers that are the same screen in another size, `[{ ref, name, page: { id, name }, effectiveClasses }]`, empty without a link; set with `variantOf` in `add_container` and `update_container`), `missingTypes` (the annotation types the variants map and this container does not, `[{ type, name, variants }]`: a hint, not a pending item) and the first-level markings.',
-      inputSchema: { ref: refArg, project: optionalProjectArg },
+      inputSchema: { ref: refArg, project: optionalProjectArg, select: selectArg },
       annotations: READ_ONLY,
     },
-    ({ ref, project }) =>
-      respond(async () => {
-        const { item, container } = await containerOf(ref, project);
-        return containerView(roots, item.refs, container);
-      }),
+    ({ ref, project, select }) =>
+      respond(() =>
+        selecting(select, CONTAINER_KEYS, async () => {
+          const { item, container } = await containerOf(ref, project);
+          return containerView(roots, item.refs, container);
+        }),
+      ),
   );
 
   server.registerTool(
