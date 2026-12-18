@@ -292,10 +292,17 @@ function mainAxisOf(layout: ResolvedSlotLayout): 'width' | 'height' | undefined 
   return layout.type === 'column' ? 'height' : undefined;
 }
 
+/** The component's `sizing` (or `size`) on this axis is `fill` or an expression that may evaluate to it. */
+function mayFill(component: ComponentFile, axis: AxisName): boolean {
+  const raw = component.sizing?.[axis] ?? component.size[axis];
+  return raw === 'fill' || (typeof raw === 'object' && raw !== null);
+}
+
 /**
  * What a child marking asks of its `row`/`column` slot through the root `weight` of its component (decision 10
  * of #2829): the weight and its main-axis floor and ceiling, or the warning of an invalid result. A child
- * without a `weight`, or with an empty one, is not weighted (no warning).
+ * without a `weight`, or with an empty one, is not weighted (no warning), unless its `sizing` on the main axis
+ * is `fill`: that counts as a weight of 1 (decision 18 of #5441).
  */
 interface KidWeight {
   readonly weight?: number;
@@ -320,7 +327,9 @@ function kidWeight(
 ): KidWeight {
   const main = mainAxisOf(layout);
   const mc = markingComponent(p, catalog, kid.id);
-  if (main === undefined || mc === null || mc.component.weight === undefined)
+  if (main === undefined || mc === null) return { messages: [] };
+  // Cheap exit: no root `weight` and a main axis that is neither `fill` nor an expression can never count.
+  if (mc.component.weight === undefined && !mayFill(mc.component, main))
     return { messages: [] };
   const values = drawingValues(
     p,
@@ -334,10 +343,17 @@ function kidWeight(
     anchor,
   };
   const resolved = resolveWeight(mc.component, values, drawn.tokens, drawn);
-  if (resolved.weight === undefined) return { messages: resolved.messages };
+  // Decision 18 of #5441: with no root `weight`, a `fill` main axis counts as the template node's default of 1.
+  const share =
+    resolved.weight ??
+    (resolved.messages.length === 0 &&
+    resolveSizing(mc.component, values, drawn.tokens, drawn)[main].spec === 'fill'
+      ? 1
+      : undefined);
+  if (share === undefined) return { messages: resolved.messages };
   const limits = resolveWeightLimits(mc.component, values, main, drawn.tokens, drawn);
   return {
-    weight: resolved.weight,
+    weight: share,
     minMain: Math.max(limits.min, MIN_STORED_MARKING_SIZE),
     ...(Number.isFinite(limits.max) ? { maxMain: limits.max } : {}),
     messages: [],
