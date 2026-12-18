@@ -13,7 +13,7 @@ The whole Mapping model on one page, in generic terms, with the format's own wor
 - **Layer:** a table of annotations of one domain. A free layer holds free-form annotations and lives only while it has some; a specialization layer holds typed ones. `mapping-docs://AGENT-GUIDE.md` "Concepts that matter".
 - **Annotation:** the data on a marking, one per layer: free-form key-value pairs, or the typed values of an annotation type. Fields that point to other data are `ref`. `mapping-docs://FORMAT.md` "References (`ref`)".
 - **Style:** a named set of values of one annotation type's own fields, kept in the project (`styles` in `get_project`), never in the library. An annotation that uses it follows the style for its **linked** fields until it stores a value of its own (an override), and a **copied** field (a starting text, starting table rows) is written once when the annotation gets the style. The project can also hold **icon packs**. `mapping-docs://AGENT-GUIDE.md` "Styles and settings".
-- **Proposal:** the batch of changes you send for review, `mapping://<project>/p/<code>`. Check it with `plan_changes` first; fix it with `revise_proposal` while nothing is applied. `mapping-docs://AGENT-GUIDE.md` "Typical flow".
+- **Proposal:** the batch of changes you send for review, `mapping://<project>/p/<code>`. Check it with `plan_changes` first; fix it with `revise_proposal` while nothing is applied. `mapping-docs://AGENT-GUIDE.md` "The tools at a glance".
 
 ## Component, instance, property, variant, slot
 
@@ -77,7 +77,7 @@ The resources are whole documents; to read only the part a topic needs, call the
 
 | Topic                                        | Resource and section                                                   |
 | -------------------------------------------- | ---------------------------------------------------------------------- |
-| The flow of a task, and what each tool does  | `mapping-docs://AGENT-GUIDE.md` "Typical flow"                         |
+| The flow of a task, and what each tool does  | `mapping-docs://AGENT-GUIDE.md` "The tools at a glance"                |
 | Building a screen from a request or an image | `mapping-docs://AGENT-GUIDE.md` "Building a screen"                    |
 | Writing a library                            | `mapping-docs://AGENT-GUIDE.md` "Writing a library"                    |
 | Importing tokens from DTCG                   | `mapping-docs://AGENT-GUIDE.md` "Importing design tokens (DTCG)"       |

@@ -27,10 +27,10 @@ const SECTIONS = [
 const STEPS = [
   'Understand the input',
   'Read the library',
-  'Plan in words before building',
+  'A plan in words',
   'Choose the components',
   'Build without geometry',
-  'Check and fix, at most three rounds',
+  'Check and fix',
   'Propose with a rationale',
 ];
 
@@ -516,10 +516,10 @@ describe('the docs cite the skill', () => {
       const screen = block.indexOf('## Skill `screen-builder`');
       expect(spec).toBeGreaterThan(-1);
       expect(screen).toBeGreaterThan(spec);
-      expect(screen).toBeLessThan(block.indexOf('## Typical flow'));
-      const section = block.slice(screen, block.indexOf('## Typical flow'));
+      expect(screen).toBeLessThan(block.indexOf('## The tools at a glance'));
+      const section = block.slice(screen, block.indexOf('## The tools at a glance'));
       expect(section).toContain('.agents/skills/screen-builder/SKILL.md');
-      const flow = block.slice(block.indexOf('## Typical flow'));
+      const flow = block.slice(block.indexOf('## The tools at a glance'));
       expect(flow).toContain('`screen-builder`');
       const row = block.split('\n').find((l) => l.startsWith('| `.agents/skills/`'))!;
       for (const name of ['spec-author', 'watch-conversations', 'screen-builder']) {
