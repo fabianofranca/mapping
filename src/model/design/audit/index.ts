@@ -291,10 +291,15 @@ function withLibrary(
       ? first
       : runAll(project, containerId, context, library, subjects, reported);
   const aloneSubjects = auditedMarkings(setup.project, setup.containerId, drawings);
+  // The copy is judged in the modes the screen is: a text the library draws pale in `dark` only is the library's there too.
+  const aloneModes = context.modes?.map((m) => ({
+    mode: m.mode,
+    drawings: context.drawStock!(stockDrawingProject(setup), m.mode),
+  }));
   const alone = runAll(
     setup.project,
     setup.containerId,
-    { ...context, drawings },
+    { ...context, drawings, ...(aloneModes === undefined ? {} : { modes: aloneModes }) },
     library,
     aloneSubjects,
   );

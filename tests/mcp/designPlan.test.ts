@@ -323,6 +323,71 @@ describe('the design key and the rest of the library', () => {
     expect('design' in planned).toBe(false);
   });
 
+  it('gives no item for an instance the library draws the same way alone, in a mode other than the effective one (3.1 of #5465)', async () => {
+    // Three default spacers on a white container: the spacer draws a pale text in `dark` only, and so does its copy drawn alone.
+    const lib = mkdtempSync(join(tmpdir(), 'mapping-design-plan-m3-'));
+    cpSync(
+      resolve('libraries/material3-compose'),
+      join(lib, 'specializations', 'material3-compose'),
+      {
+        recursive: true,
+      },
+    );
+    const m3 = await connect([lib]);
+    try {
+      ok(await m3.call('create_project', { path: 'projetos/m3', name: 'm3' }));
+      const spacer = (y: number) => ({
+        op: 'create_marking',
+        container: '$s',
+        rect: { x: 16, y, width: 200, height: 40 },
+        annotation: { type: 'material3-compose/spacer' },
+      });
+      const operations = [
+        { op: 'apply_specialization', file: 'specializations/material3-compose' },
+        {
+          op: 'add_container',
+          as: '$s',
+          name: 'Probe',
+          width: 360,
+          height: 800,
+          background: '#FFFFFF',
+        },
+        spacer(16),
+        spacer(100),
+        spacer(200),
+      ];
+      const planned = await plan('m3', operations, m3);
+      expect(planned.valid, JSON.stringify(planned.errors)).toBe(true);
+      expect(planned.design?.items ?? []).toEqual([]);
+      // `audit_container` reads the same container over the proposal: the library's own contrast is not its finding either (3.3).
+      const proposed = ok(
+        await m3.call<{
+          aliases: Record<string, { ref: string }>;
+          proposal: { ref: string };
+        }>('propose_changes', {
+          project: 'm3',
+          operations,
+          title: 'Library probe',
+        }),
+      );
+      const audit = ok(
+        await m3.call<{ findings: { check: string }[]; counts: { must: number } }>(
+          'audit_container',
+          {
+            project: 'm3',
+            ref: proposed.aliases['$s']!.ref,
+            proposal: proposed.proposal.ref,
+          },
+        ),
+      );
+      expect(audit.findings.filter((f) => f.check === 'contrast-low')).toEqual([]);
+      expect(audit.counts.must).toBe(0);
+    } finally {
+      await m3.close();
+      rmSync(lib, { recursive: true, force: true });
+    }
+  });
+
   it('propose_changes returns the key and writes the proposal all the same, a must finding included', async () => {
     const { name, dir } = await newProject();
     const operations = batchOf(ui, ui.screens.design);

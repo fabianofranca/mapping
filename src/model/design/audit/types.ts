@@ -117,9 +117,10 @@ export interface DesignAuditContext {
   readonly checks?: readonly string[];
   /**
    * Draws the alone project (`stockProject`: each instance a finding names, alone, with its values but its colors) so
-   * the audit can tell the library's own findings from the screen's. Without it nothing is set apart.
+   * the audit can tell the library's own findings from the screen's. Without it nothing is set apart. With a `mode`,
+   * the copies are drawn in that other drawing mode (one of `modes`); without it, in the effective one.
    */
-  readonly drawStock?: (project: Project) => ComponentDrawings;
+  readonly drawStock?: (project: Project, mode?: DrawingMode) => ComponentDrawings;
 }
 
 /** The key of decision 6: two findings with the same key are the same finding. */

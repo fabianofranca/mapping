@@ -111,7 +111,8 @@ describe('a labeled button has no contrast-parts-low finding', () => {
       ),
     });
     expect(planned.valid).toBe(true);
-    const text = JSON.stringify(planned.design);
+    // No design key at all when the plan has no finding (the drawn-alone copy takes the library's own out).
+    const text = JSON.stringify(planned.design ?? null);
     expect(text).not.toContain('contrast-parts-low');
   }, 120_000);
 });
