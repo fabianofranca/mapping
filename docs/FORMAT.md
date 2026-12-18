@@ -213,6 +213,7 @@ dialog offers **Repair and open**:
 | Pair with an `id` already used (in another annotation or in the same one)                                                                                                      | The first keeps the id; the others get a new id.                                            |
 | `rect` outside the image                                                                                                                                                       | Clipped to the image bounds; if no area is left, the marking is removed.                    |
 | Marking of a nonexistent image                                                                                                                                                 | Removed.                                                                                    |
+| `icon` on a specialization layer (v33)                                                                                                                                         | Cleared (`icon-cleared`).                                                                   |
 | Arrow with a nonexistent endpoint (or that is another arrow) or linked to itself (v13)                                                                                         | Removed, with its annotations (in the next round).                                          |
 | Annotation of a nonexistent marking or layer                                                                                                                                   | Removed, with the annotations it owns (`parentAnnotationId`).                               |
 | Nonexistent `parentId` or cycle in the marking hierarchy                                                                                                                       | The marking (in a cycle, each one in the cycle) becomes a root of its space.                |
@@ -1016,18 +1017,19 @@ layers; see "Fields of v29"). The content is the project's; **only the position 
 
 Each code below rejects opening (and has a mechanical repair, see "Inconsistent files"):
 
-| Code                          | When                                                                                   |
-| ----------------------------- | -------------------------------------------------------------------------------------- |
-| `perspective-root-missing`    | `items[].root` is neither a container nor an existing marking.                         |
-| `perspective-root-not-root`   | `items[].root` exists, but is not a root (it has a parent, or is a container marking). |
-| `perspective-root-duplicate`  | The same root appears twice in the same perspective.                                   |
-| `perspective-duplicate-name`  | Two perspectives with the same name (case-insensitive, with `trim`).                   |
-| `duplicate-id`                | Two perspectives with the same `id`.                                                   |
-| `arrival-root-missing`        | `arrivals[].root` does not exist.                                                      |
-| `arrival-root-not-root`       | `arrivals[].root` exists, but is not a root.                                           |
-| `arrival-duplicate`           | The same root has two arrivals.                                                        |
-| `perspective-arrow-missing`   | `perspectives[].arrows[].arrow` is not an arrow of the project (v28).                  |
-| `perspective-arrow-duplicate` | The same arrow has two entries in the same perspective (v28).                          |
+| Code                          | When                                                                                                 |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `perspective-root-missing`    | `items[].root` is neither a container nor an existing marking.                                       |
+| `perspective-root-not-root`   | `items[].root` exists, but is not a root (it has a parent, or is a container marking).               |
+| `perspective-root-duplicate`  | The same root appears twice in the same perspective.                                                 |
+| `perspective-duplicate-name`  | Two perspectives with the same name (case-insensitive, with `trim`).                                 |
+| `duplicate-id`                | Two perspectives with the same `id`.                                                                 |
+| `arrival-root-missing`        | `arrivals[].root` does not exist.                                                                    |
+| `arrival-root-not-root`       | `arrivals[].root` exists, but is not a root.                                                         |
+| `arrival-duplicate`           | The same root has two arrivals.                                                                      |
+| `perspective-arrow-missing`   | `perspectives[].arrows[].arrow` is not an arrow of the project (v28).                                |
+| `perspective-arrow-duplicate` | The same arrow has two entries in the same perspective (v28).                                        |
+| `layer-icon-on-spec`          | A specialization layer (`spec` not `null`) stores an `icon` (v33): it comes from the specialization. |
 
 `x` and `y` must be finite numbers and `name` and `fromName` strings (the schema); an empty or repeated name of a
 perspective created in the app is refused by the model before reaching the file. Missing `perspectives` and `arrivals`
