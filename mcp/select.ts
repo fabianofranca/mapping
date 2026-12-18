@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { ToolError } from './errors';
 
 /**
@@ -126,3 +127,148 @@ export function applySelect(
     select === undefined ? undefined : parseSelect(select, known),
   );
 }
+
+/**
+ * `select` for a tool that builds its whole answer: a bad selection is refused before anything is read, then the
+ * answer is built and the selection applied to it.
+ */
+export async function selecting(
+  select: unknown,
+  known: readonly string[],
+  build: () => Promise<Json> | Json,
+): Promise<Json> {
+  const selection = select === undefined ? undefined : parseSelect(select, known);
+  return pickSelected(await build(), selection);
+}
+
+/** The top-level keys of each read tool's answer that `select` may name (stage #5441, phase D2, decision 31). */
+export const CONTAINER_KEYS: readonly string[] = [
+  'ref',
+  'name',
+  'file',
+  'background',
+  'resolvedBackground',
+  'width',
+  'height',
+  'locked',
+  'drawingMode',
+  'effectiveDrawingMode',
+  'direction',
+  'effectiveDirection',
+  'density',
+  'classes',
+  'effectiveClasses',
+  'parent',
+  'exists',
+  'path',
+  'placement',
+  'root',
+  'perspectives',
+  'variants',
+  'missingTypes',
+  'markingColor',
+  'markings',
+  'topLevelMarkings',
+  'topLevelMarkingsTotal',
+];
+
+/** `get_marking`: a marking's keys and an arrow's (`kind`, `from`, `to`, `style`). */
+export const MARKING_KEYS: readonly string[] = [
+  'kind',
+  'ref',
+  'id',
+  'name',
+  'path',
+  'container',
+  'space',
+  'nature',
+  'floating',
+  'decorative',
+  'root',
+  'perspectives',
+  'rect',
+  'order',
+  'component',
+  'minSize',
+  'sizeFields',
+  'slots',
+  'slot',
+  'slotStored',
+  'lock',
+  'needsReview',
+  'created',
+  'edited',
+  'parent',
+  'anchor',
+  'anchoredBy',
+  'children',
+  'childrenTotal',
+  'members',
+  'from',
+  'to',
+  'style',
+  'platform',
+  'layers',
+  'typeAccessibility',
+  'arrows',
+  'linkTree',
+  'incompleteAnnotations',
+];
+
+export const ANNOTATION_KEYS: readonly string[] = [
+  'ref',
+  'kind',
+  'name',
+  'title',
+  'layer',
+  'marking',
+  'owner',
+  'parentRole',
+  'roleName',
+  'linked',
+  'linkedByRole',
+  'type',
+  'values',
+  'code',
+  'entries',
+  'style',
+  'overrides',
+  'resolved',
+  'columns',
+  'tags',
+  'refs',
+  'backlinks',
+  'issues',
+  'audit',
+];
+
+export const TREE_KEYS: readonly string[] = [
+  'container',
+  'trees',
+  'alias',
+  'provisional',
+  'preview',
+  'warning',
+];
+
+/** `list_markings`: `truncated` and `nextOffset` stay whatever is selected. */
+export const MARKING_LIST_KEYS: readonly string[] = [
+  'project',
+  'total',
+  'offset',
+  'returned',
+  'truncated',
+  'nextOffset',
+  'markings',
+  'warnings',
+];
+
+export const FLOW_KEYS: readonly string[] = ['page', 'pages', 'preview'];
+
+/** `select` of the read tools (stage #5441, decision 30): what the answer keeps, shaped like the answer. */
+export const selectArg = z
+  .record(z.string(), z.unknown())
+  .optional()
+  .describe(
+    'Optional: which parts of the answer to keep, an object shaped like the answer (`true` keeps a key whole; an object keeps only the keys named inside it, for each item of a list; `"*"` selects inside every entry of an object keyed by id). `truncated`, `nextOffset`, `more` and `omitted` always stay. An unknown top-level key or an empty selection is `invalid-arguments` with `known`. See the guide, "Choosing what a read returns".',
+  );
