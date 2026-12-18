@@ -1494,7 +1494,9 @@ function checkScroll(value: Rec, path: string, out: Ctx, onSlot: boolean): void 
   const at = join(path, 'scroll');
   if (!onSlot) return add(out, at, 'scroll is only valid on a slot');
   if (value.type === 'none')
-    return add(out, at, 'scroll needs a row, column or grid layout');
+    return value.scroll === false
+      ? undefined
+      : add(out, at, 'scroll needs a row, column or grid layout');
   if (typeof value.scroll !== 'boolean') add(out, at, 'expected true or false');
 }
 

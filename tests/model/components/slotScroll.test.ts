@@ -38,6 +38,10 @@ describe('scroll: validation', () => {
     );
   });
 
+  it('accepts `false` on a none layout, as no key', () => {
+    expect(issues({ type: 'none', scroll: false })).toEqual([]);
+  });
+
   it('refuses it on a frame', () => {
     const f = file({ type: 'row' });
     (f.template as Json).layout = { type: 'row', scroll: true };
@@ -69,5 +73,11 @@ describe('scroll: the resolved layout', () => {
       resolveSlotLayout(slotWith({ type: 'row', scroll: false }), {}).scroll,
     ).toBeUndefined();
     expect(resolveSlotLayout(slotWith({ type: 'row' }), {}).scroll).toBeUndefined();
+  });
+
+  it('is ignored with wrap (a wrapped line has no scroll axis)', () => {
+    expect(
+      resolveSlotLayout(slotWith({ type: 'row', wrap: 'wrap', scroll: true }), {}).scroll,
+    ).toBeUndefined();
   });
 });

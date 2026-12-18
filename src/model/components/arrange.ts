@@ -324,18 +324,17 @@ export function resolveSlotLayout(
     justify: choice(layout.justify, LAYOUT_JUSTIFIES, 'start', values),
     reverse,
     ...resolveWrapAndItemSize(layout, values),
-    ...scrollOf(layout),
   };
 }
 
-/** The `wrap` fields of a `row`/`column`, plus its `itemSize` (a wrapped line has no page size). */
+/** The `wrap` fields of a `row`/`column`, plus its `itemSize` and `scroll` (a wrapped line has no page size and no scroll axis). */
 function resolveWrapAndItemSize(
   layout: NonNullable<SlotTemplate['layout']>,
   values: FieldValues,
 ) {
   const wrapped = resolveWrap(layout, values);
   return wrapped.wrap === 'none'
-    ? { ...wrapped, itemSize: resolveItemSize(layout, values) }
+    ? { ...wrapped, itemSize: resolveItemSize(layout, values), ...scrollOf(layout) }
     : wrapped;
 }
 

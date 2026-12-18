@@ -399,6 +399,8 @@ function stretchedBy(
   if (layout === undefined) return false;
   // Grid: `justify` stretches on the tracks' axis and `align` on the lines' axis (in the cell).
   if (layout.type === 'grid') {
+    // The lines' axis of a scrolling grid is its scroll axis: a `fill` or `hug` there is the child's content.
+    if (axis === scrollAxisOf(layout)) return false;
     const onTracks = alongTracks(layout) === (axis === 'width');
     return (onTracks ? layout.justify : layout.align) === 'stretch';
   }
