@@ -207,7 +207,7 @@ describe('segmented-button: segments of equal width set by the widest', () => {
   it('the segments are a grid with one column per option', () => {
     // The segments sit in the `visible` frame (the 40-high look centered in the 48 touch target).
     const visible = (component('segmented-button').template as Json).children as Json[];
-    const repeat = (visible[0].children ?? []) as Json[];
+    const repeat = (visible[0]!.children ?? []) as Json[];
     const grid = repeat.find((c) => c.type === 'repeat') as Json;
     expect(grid.layout).toMatchObject({ type: 'grid', columns: { $rows: 'options' } });
     expect(grid.direction).toBeUndefined();

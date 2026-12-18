@@ -1,5 +1,5 @@
-// Phase CL1 (#1630, finding 4.3 of the #898 round): R9.26 (full slot). The 260 × 100 Column with three
-// Buttons without `rect`: the first two stack (88 of 100) and the third, with no room below, goes to
+// Phase CL1 (#1630, finding 4.3 of the #898 round): R9.26 (full slot). The 260 × 120 Column with three
+// Buttons without `rect`: the first two stack (104 of 120) and the third, with no room below, goes to
 // the free spot closest to where the slot would put it (`componentPlacement`, decision 5 of #1087), in the
 // row beside, inside the Column and against the bottom. It is the placement behavior, not Arrange's:
 // `layout.wrap` only acts when arranging (Arrange puts the new row at the top).
