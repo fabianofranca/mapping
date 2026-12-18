@@ -1183,8 +1183,6 @@ export const templatePtBR: {
     'O texto "{sample}" tem {size} unidades, que não é um tamanho dos papéis tipográficos da biblioteca ({sizes}).',
   'model.design.type-scale.roleHint':
     'Use o tamanho de um dos papéis tipográficos da biblioteca para este texto.',
-  'model.design.library.sizes':
-    'O desenho padrão de {name} desenha os tamanhos de texto {sizes}: a contagem de tamanhos da tela os deixa de fora.',
   'model.design.touch-target-small.message':
     'A área de toque tem {width} x {height} unidades, abaixo do mínimo de {minWidth} x {minHeight}.',
   'model.design.touch-target-small.blocked':
