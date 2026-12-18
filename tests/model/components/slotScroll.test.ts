@@ -65,9 +65,9 @@ describe('scroll: the resolved layout', () => {
     expect(resolveSlotLayout(slotWith({ type: 'row', scroll: true }), {}).scroll).toBe(
       true,
     );
-    expect(resolveSlotLayout(slotWith({ type: 'row', scroll: false }), {}).scroll).toBe(
-      false,
-    );
-    expect(resolveSlotLayout(slotWith({ type: 'row' }), {}).scroll).toBe(false);
+    expect(
+      resolveSlotLayout(slotWith({ type: 'row', scroll: false }), {}).scroll,
+    ).toBeUndefined();
+    expect(resolveSlotLayout(slotWith({ type: 'row' }), {}).scroll).toBeUndefined();
   });
 });

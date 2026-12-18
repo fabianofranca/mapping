@@ -113,6 +113,10 @@ export interface ResolvedSlotLayout {
   readonly grain?: number | undefined;
 }
 
+/** `scroll: true` of the slot's layout (absent otherwise, so a layout without the key resolves as before). */
+const scrollOf = (layout: LayoutSpec): { scroll?: true } =>
+  layout.scroll === true ? { scroll: true } : {};
+
 /**
  * The axis a scrolling slot scrolls along (decision 21 of #5441; `x` of a `row`, `y` of a `column` and of a vertical
  * grid, `x` of a horizontal one); `undefined` without `scroll` or in a `none` layout.
@@ -306,7 +310,7 @@ export function resolveSlotLayout(
         0,
         toNumber(evaluate<unknown>(layout.lineGap as Expr<unknown>, values, 0), 0),
       ),
-      scroll: layout.scroll === true,
+      ...scrollOf(layout),
     };
   }
   // `baseline` only applies in a `row`: in a `column` it falls back to `start`, as in the engine.
@@ -320,7 +324,7 @@ export function resolveSlotLayout(
     justify: choice(layout.justify, LAYOUT_JUSTIFIES, 'start', values),
     reverse,
     ...resolveWrapAndItemSize(layout, values),
-    scroll: layout.scroll === true,
+    ...scrollOf(layout),
   };
 }
 
