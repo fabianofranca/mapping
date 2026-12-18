@@ -830,6 +830,8 @@ The validation is the same as the app's import, with the exact path of the error
 
 `validate_library` also answers `readiness`: lines (`usage`, `design`, `patterns`, `iconFields`, `relationArrows`) that count how usable the library is for an agent, each with a hint to its section of the format. They are never errors and never change `valid`; read them before delivering and fill what the library should have (`usage` on each component type, a `design` section, `patterns`, icons for every suggestion an icon reads; a `$switch` case of the icon node that maps a suggestion into the set counts as inside it, so `iconFields` counts only the values that draw no icon), or say in the delivery why it stays.
 
+At level 3 `validate_library` also answers `design` (`{ types, findings }`): what the checks of `audit_container` find drawing each type with a component alone, in each drawing mode the library declares and in its `preview`, each named example and each option of its code `variants` field (`cases` and `modes` say where). Read it before delivering: fix what the library can fix (a token, a size, a `design` declaration, an `accessibility` label) and run it again, or say in the delivery why a finding stays. It is never an error, never changes `valid` and is absent below level 3 and while the library has errors (fix those first).
+
 1. **With the MCP server** (the normal path): `validate_specialization({ text })` with the JSON, or `validate_specialization({ path })` if the file is inside the roots. It applies to no project.
 2. **Without MCP, with the Mapping repository within reach**: a disposable test in `tests/model/`, run with `npx vitest run tests/model/spec-draft.test.ts` and deleted afterward. It gives no warnings, only errors.
 

@@ -39,6 +39,8 @@ import { Playground } from './Playground';
 import { PreviewImage } from './PreviewImage';
 import { drawWarningText } from './drawWarnings';
 import { CatalogPageIndex } from './CatalogPageIndex';
+import type { LibraryDesignFinding } from '../../model/design/audit';
+import { LibraryDesignFindings } from './LibraryDesignFindings';
 import { UsageBlock } from './UsageBlock';
 import {
   type CatalogImages,
@@ -68,7 +70,14 @@ export interface CatalogPageProps {
   readonly docAccess?: DocFolderAccess;
   /** Shows the "On this page" index (the maximized dialog) beside the sections. */
   readonly index?: boolean;
+  /**
+   * What the library's design audit found drawing this type alone (stage #5441, C2): the "Design" section shows only
+   * with findings, and only on the Catalog opened from the home screen (the project's window never gives it).
+   */
+  readonly designFindings?: readonly LibraryDesignFinding[];
 }
+
+const NO_FINDINGS: readonly LibraryDesignFinding[] = [];
 
 const TYPE_LABEL = {
   string: 'catalog.page.type.string',
@@ -700,6 +709,7 @@ export function CatalogPage({
   addDisabledReason,
   docAccess = docFolderAccess,
   index = false,
+  designFindings = NO_FINDINGS,
 }: CatalogPageProps) {
   const uid = useId();
   const pageRef = useRef<HTMLElement>(null);
@@ -811,7 +821,11 @@ export function CatalogPage({
         <CatalogPageIndex
           entries={indexEntries}
           headingId={section}
-          rows={layout.sections.length + (usage === null ? 1 : 2)}
+          rows={
+            layout.sections.length +
+            (usage === null ? 1 : 2) +
+            (designFindings.length > 0 ? 1 : 0)
+          }
           page={pageRef}
         />
       )}
@@ -862,6 +876,15 @@ export function CatalogPage({
           {body[id]()}
         </section>
       ))}
+
+      {designFindings.length > 0 && (
+        <section class="catalog-section" aria-labelledby={section('design')}>
+          <h3 id={section('design')} tabIndex={-1}>
+            {t('catalog.libraryDesign.title')}
+          </h3>
+          <LibraryDesignFindings findings={designFindings} />
+        </section>
+      )}
     </article>
   );
 }
