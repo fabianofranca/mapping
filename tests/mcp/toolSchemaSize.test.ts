@@ -13,10 +13,14 @@ import { createServer } from '../../mcp/server';
  * `npm run perf:mcp`) is 199,982 (682,940 on `main` before the delivery; 181,804 after B1 alone). The ceilings are
  * the measures + 1.5%. Measured again in stage #5409, phase C1 (decision 29), with `translate_roles` and the
  * `query` of `list_patterns` gone (59 tools): 87,543 and 196,894. And in phase C2 (decision 29), with
- * `search_components` gone (58 tools): 85,747 and 192,200.
+ * `search_components` gone (58 tools): 85,747 and 192,200. And in stage #5441, phase C2 (decision 28), with the `design`
+ * sentence of `validate_library` (58 tools): 85,747 and 192,745. And in stage #5441, phase D1 (decision 33), with
+ * `select` on `get_code_hints` and `get_component` (58 tools): 86,819 and 193,817. And in phase D2 (decision 33), with
+ * `select` on `get_container`, `get_marking`, `get_annotation`, `get_tree`, `list_markings` and `get_flow` (58 tools):
+ * 90,035 and 197,033.
  */
-const MEASURED_TOTAL = 85_747;
-const MEASURED_LIST = 192_200;
+const MEASURED_TOTAL = 90_035;
+const MEASURED_LIST = 197_033;
 const TOTAL_CEILING = Math.ceil(MEASURED_TOTAL * 1.015);
 const LIST_CEILING = Math.ceil(MEASURED_LIST * 1.015);
 /** No single tool's input schema goes past this. */

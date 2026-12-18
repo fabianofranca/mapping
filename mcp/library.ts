@@ -4,6 +4,8 @@ import { readFile, readdir, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { NOTES_LIBRARY } from '../libraries/notes';
 import {
+  approximateMeasurer,
+  buildCatalog,
   getSpecialization,
   libraryReadiness,
   parseSpecText,
@@ -13,6 +15,7 @@ import {
   type Project,
   type Spec,
 } from '../src/model';
+import { auditLibrary } from '../src/model/design/audit';
 import { resolvePath } from '../src/model/components/library';
 import { isImagePath } from '../src/model/components/imagePath';
 import { MAX_IMAGE_BYTES } from '../src/model/libraryImages';
@@ -174,6 +177,8 @@ const MAX_CACHED_PACKAGES = 4;
 
 const packageCache = new Lru<ReadPackage>(MAX_CACHED_PACKAGES);
 const reportCache = new Lru<LibraryReport>(MAX_CACHED_PACKAGES);
+/** The design audit of a cached package (stage #5441, C2), by the package key: it only depends on the files. */
+const designCache = new Lru<Json>(MAX_CACHED_PACKAGES);
 /** The key a cached package was stored under: the report cache builds on it (a package built by hand has none and is never cached). */
 const packageKeys = new WeakMap<ReadPackage, string>();
 
@@ -303,6 +308,7 @@ export async function steppedPackageReport(
 export function clearPackageCache(): void {
   packageCache.clear();
   reportCache.clear();
+  designCache.clear();
 }
 
 /** The package read from disk, ready for `validateLibrary`. */
@@ -667,6 +673,29 @@ function readinessOf(pkg: ReadPackage, spec: Spec): Json {
   return libraryReadiness(spec, specPath, (path) => texts.get(path)) as unknown as Json;
 }
 
+/**
+ * The library's design audit (decision 28 of #5441): at level 3 only (the default) and only while the library has no
+ * error (a library that cannot be used has no drawings worth auditing), over the package already read, with the same
+ * approximate text measure the drawing proof uses. It informs: it never touches `valid`, `errors` or `warnings`.
+ */
+function designOf(
+  pkg: ReadPackage,
+  level: 1 | 2 | 3 | undefined,
+  report: LibraryReport,
+): { design: Json } | Record<string, never> {
+  if ((level ?? 3) < 3 || report.spec === undefined || !report.ok) return {};
+  const key = packageKeys.get(pkg);
+  const hit = key === undefined ? undefined : designCache.get(key);
+  if (hit !== undefined) return { design: hit };
+  const catalog = buildCatalog(pkg.files, { proofs: false });
+  const design = auditLibrary({
+    catalog,
+    measure: approximateMeasurer,
+  }) as unknown as Json;
+  if (key !== undefined) designCache.set(key, design);
+  return { design };
+}
+
 /** `validate_library`: the three levels over the folder, in the format of the other validation tools. */
 export async function validateLibraryTool(
   roots: Roots,
@@ -724,6 +753,7 @@ export async function validateLibraryTool(
       : { spec: { ...summarize(report.spec), ...libraryCounts(report.spec) } }),
     summary: report.summary,
     ...(report.spec === undefined ? {} : { readiness: readinessOf(pkg, report.spec) }),
+    ...designOf(pkg, args.level, report),
     errors: errors.slice(0, MAX_ISSUES),
     ...(errors.length > MAX_ISSUES ? { moreErrors: errors.length - MAX_ISSUES } : {}),
     warnings: warnings.slice(0, MAX_ISSUES),

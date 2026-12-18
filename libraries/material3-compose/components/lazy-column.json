@@ -32,7 +32,9 @@
       "default": "fill"
     }
   },
-  "weight": { "$field": "weight" },
+  "weight": {
+    "$field": "weight"
+  },
   "preview": {
     "horizontalAlignment": "Start",
     "spacing": 8,
@@ -192,7 +194,8 @@
               },
               "default": "start"
             }
-          }
+          },
+          "scroll": true
         },
         "clip": true
       }

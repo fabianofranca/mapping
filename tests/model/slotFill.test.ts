@@ -166,13 +166,17 @@ describe('a hug parent measures a fill child by its content (decision 3)', () =>
 });
 
 describe('a row slot: the main axis is the size, not the room (decision 2)', () => {
-  it('two bars in a row: each 120 wide (the size), the row 264 × 56', () => {
+  // Decision 18 of #5441 changed this (was: each 120 wide, the row 264 × 56): a `fill` main axis is a weight of 1, and
+  // a `hug` row counts a weighted child at its floor, so the bars sit at their floors in the hugging row.
+  it('two bars in a row: each at its floor (a weight of 1 in a hug row)', () => {
     let p = addFill(std, std.base, 'R', 'row', r(10, 10, 40, 40));
     p = bars(std, 'R', 2, p);
     const laid = layout(std, p);
-    expect(rectOf(laid, 'B1')).toMatchObject({ x: 18, width: 120, height: 40 });
-    expect(rectOf(laid, 'B2')).toMatchObject({ x: 146, width: 120 });
-    expect(rectOf(laid, 'R')).toMatchObject({ width: 264, height: 56 });
+    const [b1, b2, row] = [rectOf(laid, 'B1'), rectOf(laid, 'B2'), rectOf(laid, 'R')];
+    expect(b1).toMatchObject({ x: 18, width: 8, height: 40 });
+    expect(b2.x).toBe(b1.x + b1.width + 8);
+    expect(b2.width).toBe(b1.width);
+    expect(row.width).toBe(8 + b1.width + 8 + b2.width + 8);
   });
 });
 

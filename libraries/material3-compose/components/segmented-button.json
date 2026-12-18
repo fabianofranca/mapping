@@ -6,15 +6,15 @@
   "description": "Row of 40 segments with outline and full shape, one per row of Options; the selected one takes secondary container and a check before the label.",
   "size": {
     "width": 328,
-    "height": 40
+    "height": 48
   },
   "minSize": {
     "width": 58,
-    "height": 40
+    "height": 48
   },
   "sizing": {
     "width": "hug",
-    "height": 40
+    "height": 48
   },
   "preview": {
     "options": [
@@ -48,248 +48,264 @@
     },
     "children": [
       {
-        "type": "repeat",
-        "name": "segments",
-        "field": "options",
-        "anchors": {
-          "left": -1,
-          "top": 0
+        "type": "frame",
+        "name": "visible",
+        "clip": false,
+        "layout": {
+          "type": "none"
         },
         "width": "fill",
-        "height": "fill",
-        "template": {
-          "type": "frame",
-          "name": "segment",
-          "width": "fill",
-          "height": 40,
-          "minWidth": 58,
-          "fill": {
-            "$if": {
-              "$field": "selected"
+        "height": 40,
+        "anchors": {
+          "left": 0,
+          "centerY": true
+        },
+        "children": [
+          {
+            "type": "repeat",
+            "name": "segments",
+            "field": "options",
+            "anchors": {
+              "left": -1,
+              "top": 0
             },
-            "then": {
-              "$token": "secondary-container"
-            },
-            "else": "none"
-          },
-          "layout": {
-            "type": "none"
-          },
-          "children": [
-            {
-              "type": "rect",
-              "name": "state",
-              "anchors": {
-                "left": 0,
-                "right": 0,
-                "top": 0,
-                "bottom": 0
-              },
-              "fill": {
-                "$token": "on-secondary-container"
-              },
-              "opacity": {
-                "$switch": "interaction",
-                "cases": {
-                  "hovered": {
-                    "$token": "state-hover"
-                  },
-                  "focused": {
-                    "$token": "state-focus"
-                  },
-                  "pressed": {
-                    "$token": "state-pressed"
-                  }
-                },
-                "default": 0
-              },
-              "visible": {
-                "$and": [
-                  {
-                    "$field": "selected"
-                  },
-                  {
-                    "$not": {
-                      "$eq": ["enabled", "false"]
-                    }
-                  },
-                  {
-                    "$not": {
-                      "$eq": ["interaction", "none"]
-                    }
-                  }
-                ]
-              }
-            },
-            {
+            "width": "fill",
+            "height": "fill",
+            "template": {
               "type": "frame",
-              "name": "content",
+              "name": "segment",
               "width": "fill",
-              "height": "fill",
+              "height": 40,
+              "minWidth": 58,
+              "fill": {
+                "$if": {
+                  "$field": "selected"
+                },
+                "then": {
+                  "$token": "secondary-container"
+                },
+                "else": "none"
+              },
               "layout": {
-                "type": "row",
-                "gap": 8,
-                "padding": [8, 12],
-                "align": "center",
-                "justify": "center"
+                "type": "none"
               },
               "children": [
                 {
-                  "type": "icon",
-                  "name": {
-                    "$if": {
-                      "$field": "selected"
-                    },
-                    "then": "check",
-                    "else": {
-                      "$field": "icon"
-                    }
+                  "type": "rect",
+                  "name": "state",
+                  "anchors": {
+                    "left": 0,
+                    "right": 0,
+                    "top": 0,
+                    "bottom": 0
                   },
-                  "width": 18,
-                  "height": 18,
-                  "color": {
-                    "$if": {
-                      "$eq": ["enabled", "false"]
-                    },
-                    "then": {
-                      "$token": "on-surface"
-                    },
-                    "else": {
-                      "$if": {
-                        "$field": "selected"
-                      },
-                      "then": {
-                        "$token": "on-secondary-container"
-                      },
-                      "else": {
-                        "$token": "on-surface"
-                      }
-                    }
+                  "fill": {
+                    "$token": "on-secondary-container"
                   },
                   "opacity": {
-                    "$if": {
-                      "$eq": ["enabled", "false"]
+                    "$switch": "interaction",
+                    "cases": {
+                      "hovered": {
+                        "$token": "state-hover"
+                      },
+                      "focused": {
+                        "$token": "state-focus"
+                      },
+                      "pressed": {
+                        "$token": "state-pressed"
+                      }
                     },
-                    "then": {
-                      "$token": "state-disabled-content"
-                    },
-                    "else": 1
+                    "default": 0
                   },
                   "visible": {
-                    "$or": [
+                    "$and": [
                       {
                         "$field": "selected"
                       },
                       {
-                        "$has": "icon"
+                        "$not": {
+                          "$eq": ["enabled", "false"]
+                        }
+                      },
+                      {
+                        "$not": {
+                          "$eq": ["interaction", "none"]
+                        }
                       }
                     ]
                   }
                 },
                 {
-                  "type": "text",
-                  "name": "label",
-                  "text": {
-                    "$field": "label"
+                  "type": "frame",
+                  "name": "content",
+                  "width": "fill",
+                  "height": "fill",
+                  "layout": {
+                    "type": "row",
+                    "gap": 8,
+                    "padding": [8, 12],
+                    "align": "center",
+                    "justify": "center"
                   },
-                  "font": {
-                    "$token": "label-large",
-                    "verticalAlign": "cap-middle",
-                    "wrap": "none",
-                    "maxLines": 1,
-                    "ellipsis": true
-                  },
-                  "color": {
-                    "$if": {
-                      "$eq": ["enabled", "false"]
-                    },
-                    "then": {
-                      "$token": "on-surface"
-                    },
-                    "else": {
-                      "$if": {
-                        "$field": "selected"
+                  "children": [
+                    {
+                      "type": "icon",
+                      "name": {
+                        "$if": {
+                          "$field": "selected"
+                        },
+                        "then": "check",
+                        "else": {
+                          "$field": "icon"
+                        }
                       },
-                      "then": {
-                        "$token": "on-secondary-container"
+                      "width": 18,
+                      "height": 18,
+                      "color": {
+                        "$if": {
+                          "$eq": ["enabled", "false"]
+                        },
+                        "then": {
+                          "$token": "on-surface"
+                        },
+                        "else": {
+                          "$if": {
+                            "$field": "selected"
+                          },
+                          "then": {
+                            "$token": "on-secondary-container"
+                          },
+                          "else": {
+                            "$token": "on-surface"
+                          }
+                        }
                       },
-                      "else": {
-                        "$token": "on-surface"
+                      "opacity": {
+                        "$if": {
+                          "$eq": ["enabled", "false"]
+                        },
+                        "then": {
+                          "$token": "state-disabled-content"
+                        },
+                        "else": 1
+                      },
+                      "visible": {
+                        "$or": [
+                          {
+                            "$field": "selected"
+                          },
+                          {
+                            "$has": "icon"
+                          }
+                        ]
                       }
+                    },
+                    {
+                      "type": "text",
+                      "name": "label",
+                      "text": {
+                        "$field": "label"
+                      },
+                      "font": {
+                        "$token": "label-large",
+                        "verticalAlign": "cap-middle",
+                        "wrap": "none",
+                        "maxLines": 1,
+                        "ellipsis": true
+                      },
+                      "color": {
+                        "$if": {
+                          "$eq": ["enabled", "false"]
+                        },
+                        "then": {
+                          "$token": "on-surface"
+                        },
+                        "else": {
+                          "$if": {
+                            "$field": "selected"
+                          },
+                          "then": {
+                            "$token": "on-secondary-container"
+                          },
+                          "else": {
+                            "$token": "on-surface"
+                          }
+                        }
+                      },
+                      "opacity": {
+                        "$if": {
+                          "$eq": ["enabled", "false"]
+                        },
+                        "then": {
+                          "$token": "state-disabled-content"
+                        },
+                        "else": 1
+                      },
+                      "visible": {
+                        "$has": "label"
+                      },
+                      "height": "fill"
                     }
+                  ]
+                },
+                {
+                  "type": "rect",
+                  "name": "divider",
+                  "width": 1,
+                  "height": "fill",
+                  "anchors": {
+                    "left": 0,
+                    "top": 0
+                  },
+                  "fill": {
+                    "$token": "outline"
                   },
                   "opacity": {
                     "$if": {
                       "$eq": ["enabled", "false"]
                     },
                     "then": {
-                      "$token": "state-disabled-content"
+                      "$token": "state-disabled-container"
                     },
                     "else": 1
-                  },
-                  "visible": {
-                    "$has": "label"
-                  },
-                  "height": "fill"
+                  }
                 }
               ]
             },
-            {
-              "type": "rect",
-              "name": "divider",
-              "width": 1,
-              "height": "fill",
-              "anchors": {
-                "left": 0,
-                "top": 0
-              },
-              "fill": {
-                "$token": "outline"
-              },
-              "opacity": {
-                "$if": {
-                  "$eq": ["enabled", "false"]
-                },
-                "then": {
-                  "$token": "state-disabled-container"
-                },
-                "else": 1
+            "layout": {
+              "type": "grid",
+              "columns": {
+                "$rows": "options"
               }
             }
-          ]
-        },
-        "layout": {
-          "type": "grid",
-          "columns": {
-            "$rows": "options"
+          },
+          {
+            "type": "frame",
+            "name": "outline",
+            "width": "fill",
+            "height": "fill",
+            "cornerRadius": {
+              "$token": "corner-full"
+            },
+            "fill": "none",
+            "stroke": {
+              "color": {
+                "$token": "outline"
+              },
+              "width": 1,
+              "align": "inside"
+            },
+            "opacity": {
+              "$if": {
+                "$eq": ["enabled", "false"]
+              },
+              "then": {
+                "$token": "state-disabled-container"
+              },
+              "else": 1
+            }
           }
-        }
-      },
-      {
-        "type": "frame",
-        "name": "outline",
-        "width": "fill",
-        "height": "fill",
-        "cornerRadius": {
-          "$token": "corner-full"
-        },
-        "fill": "none",
-        "stroke": {
-          "color": {
-            "$token": "outline"
-          },
-          "width": 1,
-          "align": "inside"
-        },
-        "opacity": {
-          "$if": {
-            "$eq": ["enabled", "false"]
-          },
-          "then": {
-            "$token": "state-disabled-container"
-          },
-          "else": 1
-        }
+        ]
       }
     ]
   }

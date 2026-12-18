@@ -6,11 +6,11 @@
   "description": "Switch: 52 × 32 track, 24 handle (on, or with icon) or 16 (off) and optional label beside it.",
   "size": {
     "width": 200,
-    "height": 32
+    "height": 48
   },
   "sizing": {
     "width": "fill",
-    "height": 32
+    "height": 48
   },
   "preview": {
     "label": "Notifications",

@@ -259,8 +259,9 @@ describe('the package cache of a batch', () => {
     const args = (level: number) => ({ path: `libs/levels/material3`, level });
     const one = ok(await call('validate_library', args(1)));
     const three = ok(await call('validate_library', args(3)));
-    expect(validations.levels).toEqual([1, 3]);
-    // Each one is cached on its own.
+    // Level 3 also audits the design (stage #5441, C2), which builds the catalog: one more structural check, level 2.
+    expect(validations.levels).toEqual([1, 3, 2]);
+    // Each one is cached on its own, the design audit with the level 3 one.
     validations.levels.length = 0;
     expect(ok(await call('validate_library', args(1)))).toEqual(one);
     expect(ok(await call('validate_library', args(3)))).toEqual(three);

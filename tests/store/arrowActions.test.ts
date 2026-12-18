@@ -231,3 +231,27 @@ describe('store: route and head gesture', () => {
     expect(store.canUndo.value).toBe(false);
   });
 });
+
+describe('store: route preview with sides', () => {
+  it('previews the points and the sides in one operation, so both survive the commit', () => {
+    const { store, actions } = setup();
+    const { from, to } = arrow(store, 'r1')!;
+    actions.beginGesture();
+    const sides = { from: 'top', to: 'bottom' } as const;
+    expect(actions.previewArrowRoute('r1', [{ x: 300, y: 20 }], sides).ok).toBe(true);
+    actions.commitGesture();
+    expect(arrow(store, 'r1')).toMatchObject({
+      from,
+      to,
+      fromSide: 'top',
+      toSide: 'bottom',
+      points: [{ x: 300, y: 20 }],
+    });
+    expect(store.undo()).toBe(true);
+    expect(arrow(store, 'r1')).toMatchObject({
+      fromSide: null,
+      toSide: null,
+      points: [],
+    });
+  });
+});

@@ -79,9 +79,9 @@ describe('R12.12a: Buttons added to a fixed Box', () => {
     }
     expect(born[3]!.rect).toEqual({
       x: boxRect.x + 88,
-      y: boxRect.y + 48,
+      y: boxRect.y + 56,
       width: 80,
-      height: 40,
+      height: 48,
     });
     // The 5th has no free spot: it still lands in the Box and says so.
     expect(within(born[4]!.rect, boxRect)).toBe(true);

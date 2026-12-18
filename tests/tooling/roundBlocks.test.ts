@@ -104,7 +104,7 @@ const { automatedMark } = (await import('../../scripts/testing/round-guide.mjs')
 /** The steps with the `**Automated:**` mark (stage #4525, decision 6): the Steps column does not count them. */
 const automatedSteps = new Set<string>();
 
-/** The steps of the main test scripts (R0 to R135), in the order of the guide, outside the on-demand test scripts. */
+/** The steps of the main test scripts (R0 to R136), in the order of the guide, outside the on-demand test scripts. */
 function guideSteps(): string[] {
   const lines = GUIDE.split('\n');
   const start = lines.findIndex((l) => /^## 8\. Test scripts/.test(l));
@@ -197,7 +197,7 @@ const blockOf = (step: string): number[] =>
   blocks.filter((b) => b.steps.includes(step)).map((b) => b.n);
 
 describe('split of the full round into blocks (stages #424, #841, #2024 and #2625)', () => {
-  it('the guide has the steps from R0 to R135 and the table has 8 blocks numbered 1 to 8', () => {
+  it('the guide has the steps from R0 to R136 and the table has 8 blocks numbered 1 to 8', () => {
     expect(steps.length).toBeGreaterThan(200);
     expect(steps.some((s) => s.startsWith('R17.'))).toBe(true);
     expect(steps.some((s) => s.startsWith('R26.'))).toBe(true);
@@ -276,9 +276,13 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R135.'))).toHaveLength(14);
     expect(blockOf('R135.1')).toEqual([8]);
     expect(blockOf('R135.14')).toEqual([8]);
+    // R136 (reference fidelity, #5441 INT): 19 steps in five parts, in block 6, the lightest in steps (258 -> 277).
+    expect(steps.filter((s) => s.startsWith('R136.'))).toHaveLength(19);
+    expect(blockOf('R136.1')).toEqual([6]);
+    expect(blockOf('R136.19')).toEqual([6]);
   });
 
-  it('every step from R0 to R135 is in exactly one block, and R0 in all of them', () => {
+  it('every step from R0 to R136 is in exactly one block, and R0 in all of them', () => {
     for (const s of steps) {
       const where = blockOf(s);
       if (scriptOf(s) === 'R0') expect(where, s).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);

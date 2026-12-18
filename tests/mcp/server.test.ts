@@ -68,7 +68,7 @@ describe('MCP server (in memory)', () => {
     const resources = instructions.match(/mapping-docs:\/\/[A-Za-z-]+\.md/g) ?? [];
     expect([...new Set(resources)]).toEqual(['mapping-docs://MODEL.md']);
     expect(instructions).toContain(
-      'read_doc({ doc: "AGENT-GUIDE.md", section: "Typical flow" })',
+      'read_doc({ doc: "AGENT-GUIDE.md", section: "The tools at a glance" })',
     );
     await client.close();
   });

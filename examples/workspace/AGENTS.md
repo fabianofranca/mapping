@@ -30,7 +30,7 @@ The tools appear as `mcp__mapping__…` (or `mapping/…`, depending on the clie
 node tools/mapping-mcp.js --root projects --root specializations --scratch scratch
 ```
 
-Start with `list_projects`. Read the resource `mapping-docs://MODEL.md` first: the whole model on one page, with where each detail is. The server describes its usage in its own instructions and in the `mapping-docs://AGENT-GUIDE.md` guide, which is large: read it by section with `read_doc` (`read_doc({ doc: "AGENT-GUIDE.md" })` lists the headings; start with "Typical flow"), after the model page, before the first change. Items are cited by reference `mapping://<project>/<m|i|a|p>/<code>`, URL only (no readable path and with the project encoded: `My%20Project`); a reference in the old format gives `invalid-ref` and must be copied again from the app.
+Start with `list_projects`. Read the resource `mapping-docs://MODEL.md` first: the whole model on one page, with where each detail is. The server describes its usage in its own instructions and in the `mapping-docs://AGENT-GUIDE.md` guide, which is large: read it by section with `read_doc` (`read_doc({ doc: "AGENT-GUIDE.md" })` lists the headings; "The tools at a glance" says what each tool gives), after the model page, before the first change. Items are cited by reference `mapping://<project>/<m|i|a|p>/<code>`, URL only (no readable path and with the project encoded: `My%20Project`); a reference in the old format gives `invalid-ref` and must be copied again from the app.
 
 **Scratch folder.** Temporary batches (`operationsFile`) and exported images go in `scratch/`, never in `projects/` or `specializations/`; the server only reads it; delete what you no longer need. If `list_projects` returns `scratch: []`, ask the person to add `--scratch scratch` to the client configuration and `scratch/` to the `.gitignore`.
 
@@ -52,13 +52,13 @@ To write, review or update a specialization, use the `spec-author` skill (`.agen
 
 To build a screen from a written request or a reference image, to convert a screen to the project's library or to change an existing screen, use the `screen-builder` skill (`.agents/skills/screen-builder/SKILL.md`): it brings the flow from the request to the proposal, the design checklist and what to do when the library lacks something; the request only needs to state the project, the library and what the screen is for.
 
-## Typical flow
+## The tools at a glance
 
-1. `list_projects` → `get_project` → `get_specialization` of the types you will use.
-2. Read the containers and markings that matter (`list_markings`, `get_marking`, `get_marking_image`). If your client does not show images in the chat (like Cursor), paste the `markdown` that `get_marking_image`/`get_container_file` return (local URL of the server).
-3. Build the batch, check it with `plan_changes` (read the response's `membership`, which lists who changes parent or space; do not compute intersections), send it with `propose_changes`, notify the person.
-4. When the review is done, read `get_proposal_review` and, if needed, fix the same proposal with `revise_proposal` (while nothing has been applied; afterwards, send another one with `supersedes`).
-5. To build or convert a screen, follow the `screen-builder` skill before step 3: it fills the batch and checks it, and the proposal still goes out through `propose_changes`.
+- `list_projects`, `get_project` and `get_specialization` give the projects, a project's containers and layers, and the full JSON of the types you will use.
+- `list_markings`, `get_marking` and `get_marking_image` give the containers and markings that matter and what they look like. If your client does not show images in the chat (like Cursor), paste the `markdown` that `get_marking_image`/`get_container_file` return (local URL of the server).
+- `plan_changes` checks a batch and gives a preview, with `membership` listing who changes parent or space (it is read, not computed from intersections); `propose_changes` sends it as a proposal and the person is notified.
+- `get_proposal_review` gives the result of the person's review; `revise_proposal` fixes the same proposal while nothing has been applied, and afterwards another proposal goes out with `supersedes`.
+- The `screen-builder` skill gives the resources and checks for building or converting a screen; the batch it fills still goes out through `propose_changes`.
 
 ## Conversations
 
