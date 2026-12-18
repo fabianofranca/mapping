@@ -3,6 +3,7 @@ import {
   slotsOfScene,
   type ResolvedGrid,
   type ResolvedSlotLayout,
+  slotScrollAxis,
 } from './components/arrange';
 import {
   assignSlots,
@@ -619,6 +620,8 @@ function hugRoom(slot: SlotBox, outer: Rect): Rect {
 
 /** The main axis of an `itemSize` slot (`x` of a `row`, `y` of a `column`); `undefined` without one. */
 function pagerAxisOf(layout: ResolvedSlotLayout): 'x' | 'y' | undefined {
+  const scrolled = slotScrollAxis(layout);
+  if (scrolled !== undefined) return scrolled;
   if (layout.itemSize === undefined) return undefined;
   if (layout.type === 'row') return 'x';
   return layout.type === 'column' ? 'y' : undefined;

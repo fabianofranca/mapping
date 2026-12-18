@@ -1239,6 +1239,30 @@ A pager (a carousel, a swipeable page list) gives every child the same size on t
 - In a `formatVersion` from 1 to 3, `itemSize` is `only allowed with formatVersion 4`, at `layout.itemSize`.
 - It works in the app, in the MCP and in the screen layout (`layoutScreen`): all three give each child the same size.
 
+#### Scrolling slot: `scroll`
+
+A lazy list (Compose's `LazyRow`, `LazyColumn`, `LazyVerticalGrid`) has no free space to share along its scroll axis: its items are as big as their content. `layout.scroll` on a **slot** whose layout is `row`, `column` or `grid` (`formatVersion` 4, no version raise) says that the slot scrolls along its main axis (a `row` its width, a `column` its height, a `grid` the lines' axis: the height of a vertical grid, the width of a horizontal one). A literal boolean; `false` is the same as no key.
+
+```json
+{
+  "type": "slot",
+  "id": "items",
+  "clip": true,
+  "layout": { "type": "column", "gap": 8, "scroll": true }
+}
+```
+
+On the scroll axis only:
+
+- **A `fill` child is its content size**, as `hug` (Compose's unbounded constraint: `fillMaxWidth()` in a `LazyRow` item does nothing). A grid's `fill` there is the child's own content, not the height of its line.
+- **A root `weight` shares nothing**: a lazy list has no free space, so a weighted child is its content too.
+- **The overflow is intended.** The content may pass the slot's box with no `content is larger than the container` warning and no `component-overflow` on that axis; `clip` cuts it.
+- **`itemSize` still sets each page's size**: a pager can scroll too.
+- The cross axis behaves as without the key.
+- **Ignored** with `wrap` (a wrapped line has no scroll axis) and when a `type` given by an expression resolves to `none`.
+
+`scroll` changes only the sizing and the warning: there is no scroll position, and `clip` still only hides. It works in the app, in the MCP and in the screen layout (`layoutScreen`). An older app or MCP refuses the key (`unknown key: scroll`).
+
 ### Anchors (`layout: none`)
 
 In a `none` frame the children are not stacked: each one starts from the top-left corner (or from where the frame's `align`/`justify` puts it, see "Aligned overlay"), unless it has `anchors`, a fixed distance from the edge, like a design tool's constraints.
@@ -2734,6 +2758,7 @@ Whoever reads a warning ending in **`(approximate)`** (the library validator's d
 - **Grid track list (`formatVersion` 4):** `columns` and `rows` that are not an integer greater than or equal to 1 nor a list are `expected an integer greater than or equal to 1 or a list of tracks` (at the key); a list of fewer than 1 or more than 24 items is `expected 1 to 24 tracks` (at the key); an item outside the set is `expected a number ≥ 0, "<n>fr" or "hug"` (at the item's path, `layout.columns[2]`: `"0fr"`, a negative px and `"auto"` are each one). A list in a `formatVersion` 1 to 3 is `only allowed with formatVersion 4`, at the key's path. From an expression, a value outside the set is not an error but the engine warning `invalid value in layout.columns: <value>` (a single track applies).
 - **Percent tracking, `padding` items and `$token` in `sizing` (`formatVersion` 4):** `font.letterSpacing: expected a number or a percentage ("2%")`; a `padding` list item is checked as a non-negative number (`layout.padding[1]: expected a number greater than or equal to 0`); in a version lower than 4, an expression item of a `padding` list and a percent text of `font.letterSpacing` are `only allowed with formatVersion 4`. A value that resolves to something invalid at draw time warns `invalid value in font.letterSpacing: <value>` and draws 0.
 - **Variables (`let` and `$var`, `formatVersion` 4):** `parseComponent` replaces the `$var`s before checking (see "Variables: `let` and `$var`"); the new problems are the name outside the pattern (`expected a variable name ([a-z][a-zA-Z0-9]*)`), `undefined variable: <name>`, `variable cycle: a → b → a`, `variable expansion too large (more than 100000 nodes)` and `only allowed with formatVersion 4` on a `let` or `$var` of an earlier version. The paths of a variable's content carry `$var(<name>)`.
+- **Scrolling slot (`layout.scroll`, `formatVersion` 4):** a literal boolean on a `row`, `column` or `grid` slot. On a frame it is `scroll is only valid on a slot`, on a `none` layout `scroll needs a row, column or grid layout` (`false` is accepted anywhere a slot is, as no key), a value that is not a literal boolean (an expression included) `expected true or false`, all at `layout.scroll`; in a `formatVersion` from 1 to 3 it is `only allowed with formatVersion 4`, at `layout.scroll`.
 - **Intended overflow (`overflow` and `childOverflow`, `formatVersion` 4):** in a version lower than 4 each is `only allowed with formatVersion 4`, at the key's path. A value other than `"intended"` (or an expression) is `expected one of: intended`; `overflow` on the template root is `not valid on the root` and on a `repeat` it is `unknown key: overflow`; `childOverflow` on a node that is not a `slot` is `unknown key: childOverflow`.
 - **Absolute children (`position`, `formatVersion` 4):** in a version lower than 4 it is `only allowed with formatVersion 4`, at the key's path. A value other than `"absolute"` (or an expression) is `expected one of: absolute`; `position` on the template root or on the root of a `repeat`'s `template` is `not valid on the root`. It is valid on every other node type, `repeat` and `component` included.
 - **Links (`action`, `formatVersion` 4):** in a version lower than 4 it is `only allowed with formatVersion 4`, at the key's path. `action` that is not an object is `expected an object with `open``; a key other than `open` is `unknown key: <key>`; a missing `open` is `required field`; a literal `open` that is not text is `expected text` and one that is neither empty nor a live address (an absolute `http(s)://` one or `mapping://`) is `not a link: expected an absolute http(s):// address or mapping://`, at `…action.open`. On a `repeat` the key is `unknown key: action` (put it in the `template`).
