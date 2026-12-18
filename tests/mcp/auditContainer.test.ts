@@ -187,7 +187,7 @@ describe.each(SCREEN_LIBRARIES)('audit_container on the Team screen of $id', (li
   it(
     rich
       ? 'gives no finding of the nine checks, reading both modes of the library'
-      : 'gives the pinned list of findings of its small gray copy and its crowded edges',
+      : 'gives the pinned list of findings of its crowded edges',
     async () => {
       const { name, containers } = await teamProject(lib);
       const a = await audit({ ref: containers[0], project: name });
@@ -199,25 +199,24 @@ describe.each(SCREEN_LIBRARIES)('audit_container on the Team screen of $id', (li
         expect(a.library.basis['spacing.scale']).toBe('declared');
         return;
       }
+      // The small gray copy the library's own component draws is also drawn alone: it is the library's.
       expect(countByCheck(a.findings)).toEqual({
         'contrast-low': 4,
-        'text-too-small': 3,
         'spacing-proximity': 1,
         'edge-crowded': 7,
       });
       // `must` before `should`, then the order of the checks.
       expect(a.findings.map((f) => f.severity)).toEqual([
         ...Array(4).fill('must'),
-        ...Array(11).fill('should'),
+        ...Array(8).fill('should'),
       ]);
       expect(a.counts).toEqual({
         must: 4,
-        should: 11,
+        should: 8,
         checks: {
           'spacing-proximity': 1,
           'edge-crowded': 7,
           'contrast-low': 4,
-          'text-too-small': 3,
         },
       });
       expect(a.drawingModes).toEqual([{}]);
