@@ -4,6 +4,7 @@ import { auditContainer } from '../../../../src/model/design/audit';
 import { valuesWithoutColors } from '../../../../src/model/design/audit/stock';
 import { SCREEN_LIBRARIES } from '../../../support/screenLibraries';
 import { drawingOf, sceneScreen, solid, text, type SceneSpec } from './scenes';
+import type { Rect } from '../../../../src/model';
 
 // A finding the same instance drawn alone also has is the library's (stage #5441, decision 24): it leaves the
 // project's answers. What the agent typed (a free color) and what the screen puts behind it stay.
@@ -138,6 +139,58 @@ describe('the instance drawn alone', () => {
       ['#cccccc'],
     );
     expect(audit.findings.map((f) => f.markings)).toEqual([[built.ids.a]]);
+  });
+
+  it('drops a finding the instance drawn alone also has in another drawing mode', () => {
+    // The library draws this text pale in `dark` only: the screen and the copy alone both fail there, so it is the library's.
+    const pale = (id: string, rect: Rect) =>
+      drawingOf(
+        id,
+        [text('t', 'fixed', { style: { fontSize: 14 }, fills: [solid('#938f99')] })],
+        rect,
+      );
+    const built = sceneScreen(UI, [
+      {
+        key: 'a',
+        children: [
+          text('t', 'fixed', { style: { fontSize: 14 }, fills: [solid('#000000')] }),
+        ],
+      },
+    ]);
+    const rectOf = (p: Project, id: string) => p.markings.find((m) => m.id === id)!.rect;
+    const darkOf = (p: Project) =>
+      new Map(
+        p.markings
+          .filter((m) => m.id === built.ids.a || m.id.startsWith('stock:'))
+          .map((m) => [m.id, pale(m.id, rectOf(p, m.id))]),
+      );
+    const audit = auditContainer(built.project, built.containerId, {
+      drawings: built.drawings,
+      catalog: built.catalog,
+      checks: ['contrast-low'],
+      modes: [{ mode: { theme: 'dark' }, drawings: darkOf(built.project) }],
+      drawStock: (p, mode) => {
+        const out = new Map<string, ReturnType<typeof drawingOf>>();
+        for (const m of p.markings.filter((x) => x.id.startsWith('stock:')))
+          out.set(
+            m.id,
+            mode?.theme === 'dark'
+              ? pale(m.id, m.rect)
+              : drawingOf(
+                  m.id,
+                  [
+                    text('t', 'fixed', {
+                      style: { fontSize: 14 },
+                      fills: [solid('#000000')],
+                    }),
+                  ],
+                  m.rect,
+                ),
+          );
+        return out;
+      },
+    });
+    expect(audit.findings).toEqual([]);
   });
 
   it('keeps a contrast the screen background causes', () => {

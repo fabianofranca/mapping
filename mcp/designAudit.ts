@@ -23,6 +23,7 @@ import {
   type ModeDrawings,
   type Project,
 } from '../src/model';
+import { STOCK_PREFIX } from '../src/model/design/audit/stock';
 import { MUST_SHOULD_SENTENCE } from '../src/model/design/guideText';
 import { checkpoint } from './cancel';
 import {
@@ -219,8 +220,16 @@ async function otherDrawings(
 }
 
 /** Draws a stock project (`stockProject`) as the loaded project it belongs to would: its catalog, fonts and modes. */
-function stockDrawerOf(loaded: LoadedProject): (stock: Project) => ComponentDrawings {
-  return (stock) => projectDrawings({ ...loaded, project: stock });
+function stockDrawerOf(
+  loaded: LoadedProject,
+  containerId: string,
+): (stock: Project, mode?: DrawingModeMap) => ComponentDrawings {
+  return (stock, mode) => {
+    const drawn = { ...loaded, project: stock };
+    if (mode === undefined) return projectDrawings(drawn);
+    // The copy lives in its own container (`stock:<id>`): the other mode is set on that one.
+    return projectDrawings(loadedIn(drawn, `${STOCK_PREFIX}${containerId}`, mode));
+  };
 }
 
 function remember(key: string | undefined, entry: MemoEntry): void {
@@ -254,7 +263,7 @@ async function runAudit(
   const audit = auditContainer(main.project, containerId, {
     drawings: projectDrawings(main),
     catalog: loaded.catalog,
-    drawStock: stockDrawerOf(main),
+    drawStock: stockDrawerOf(main, containerId),
     ...(modes.length === 0 ? {} : { modes }),
     ...(args.checks === undefined ? {} : { checks: args.checks }),
   });
@@ -395,7 +404,7 @@ function planAudit(
     drawings,
     catalog: loaded.catalog,
     checks: PLAN_DESIGN_CHECKS,
-    drawStock: stockDrawerOf({ ...loaded, project }),
+    drawStock: stockDrawerOf({ ...loaded, project }, containerId),
     ...(modes.length === 0 ? {} : { modes }),
   });
   byContainer.set(containerId, audit);
