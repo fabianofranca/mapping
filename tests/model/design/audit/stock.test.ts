@@ -4,8 +4,8 @@ import { auditContainer } from '../../../../src/model/design/audit';
 import { SCREEN_LIBRARIES } from '../../../support/screenLibraries';
 import { drawingOf, sceneScreen, solid, text, type SceneSpec } from './scenes';
 
-// The library's own drawing apart (stage #4002, phase D3, decisions 5 and 30): a finding an instance shares with its
-// type's default drawing is reported once per type in `library`, not once per screen.
+// The instance drawn alone (stage #5441, decision 24; the findings' cases are in `aloneCopy.test.ts`): without a
+// drawer nothing is set apart, and the text sizes the copy draws do not count for `typography.max-sizes`.
 
 const UI = SCREEN_LIBRARIES.find((l) => l.id === 'ui')!;
 const FAINT = { fills: [solid('#f0f0f0')] };
@@ -44,45 +44,13 @@ function run(
   return { built, audit };
 }
 
-describe('the library apart', () => {
-  it('reports a finding of the default drawing once per type, with the instance count', () => {
-    const { audit } = run(
-      [
-        { key: 'a', children: [], rootPaint: FAINT },
-        { key: 'b', children: [], rootPaint: FAINT },
-      ],
-      ['contrast-parts-low'],
-      drawer(FAINT),
-    );
-    expect(audit.findings).toEqual([]);
-    const entries = audit.library.entries ?? [];
-    expect(entries).toHaveLength(1);
-    expect(entries[0]!.instances).toBe(2);
-    expect(entries[0]!.findings).toHaveLength(1);
-    expect(entries[0]!.findings[0]!.check).toBe('contrast-parts-low');
-    expect(entries[0]!.findings[0]!.severity).toBe('must');
-  });
-
-  it('keeps in findings an instance that changed what causes it', () => {
-    const { built, audit } = run(
-      [
-        { key: 'a', children: [], rootPaint: FAINT },
-        { key: 'b', children: [], rootPaint: { fills: [solid('#eaeaea')] } },
-      ],
-      ['contrast-parts-low'],
-      drawer(FAINT),
-    );
-    expect(audit.findings.map((f) => f.markings)).toEqual([[built.ids.b]]);
-    expect(audit.library.entries?.[0]?.instances).toBe(1);
-  });
-
+describe('the sizes of the copy', () => {
   it('does not separate anything without a drawer', () => {
     const { audit } = run(
       [{ key: 'a', children: [], rootPaint: FAINT }],
       ['contrast-parts-low'],
     );
     expect(audit.findings).toHaveLength(1);
-    expect(audit.library.entries ?? []).toEqual([]);
   });
 
   it('does not count in typography.max-sizes the sizes that only the default drawing brings', () => {
@@ -96,6 +64,5 @@ describe('the library apart', () => {
     expect(max(run(specs, ['type-scale']).audit)).toHaveLength(1);
     const { audit } = run(specs, ['type-scale'], drawer({}, [20]));
     expect(max(audit)).toEqual([]);
-    expect(audit.library.entries?.[0]?.sizes).toEqual([20]);
   });
 });

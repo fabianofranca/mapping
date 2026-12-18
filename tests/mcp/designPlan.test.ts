@@ -141,7 +141,7 @@ describe.each(SCREEN_LIBRARIES)(
       const design = planned.design!;
       expect(design).toBeDefined();
       expect(design.must).toBe(1);
-      expect(design.should).toBe(rich ? 6 : 7);
+      expect(design.should).toBe(6);
       expect(design.checks).toEqual({
         'spacing-off-scale': 1,
         'spacing-inconsistent': 1,
@@ -150,7 +150,6 @@ describe.each(SCREEN_LIBRARIES)(
         'alignment-near-miss': 1,
         'primary-action-count': 1,
         'contrast-low': 1,
-        ...(rich ? {} : { 'text-too-small': 1 }),
       });
       // The first five in the order of decision 6: the `must`, then the `should` in the order of the checks.
       expect(design.items.map((i) => i.check)).toEqual([
@@ -184,7 +183,8 @@ describe.each(SCREEN_LIBRARIES)(
     it('a batch over two containers lists both, and counts what the library skipped', async () => {
       const { name } = await newProject();
       const design = (await plan(name, batchOf(lib, lib.screens.design))).design!;
-      expect(design.containers).toHaveLength(rich ? 2 : 3);
+      // The small text the bare library's own component draws is the library's: the instance alone has it too.
+      expect(design.containers).toHaveLength(2);
       for (const ref of design.containers)
         expect(ref).toMatch(/^mapping:\/\/[^/]+\/i\/[0-9a-f]+$/);
       // A bare library does not declare its type roles: the role part of `type-scale` is skipped in each container.
@@ -218,23 +218,19 @@ describe.each(SCREEN_LIBRARIES)(
       // below the contrast and the size the guide asks for. Read and judged right in `designAuditFixtures.test.ts`.
       const design = planned.design!;
       expect(design.must).toBe(6);
-      expect(design.should).toBe(27);
+      expect(design.should).toBe(24);
       expect(design.checks).toEqual({
         'edge-crowded': 23,
         'spacing-proximity': 1,
         'contrast-low': 6,
-        'text-too-small': 3,
       });
       expect(design.items).toHaveLength(5);
       expect(design.items.every((i) => i.severity === 'must')).toBe(true);
       // `more` counts items: the equal findings of a container are one item (decision 28 of #4002).
-      expect(design.more).toBe(13);
+      expect(design.more).toBe(10);
       expect(design.containers).toHaveLength(4);
-      // The stock findings of a type's default drawing go apart, once per type in each container.
-      for (const group of design.library ?? []) {
-        const keys = (group.entries ?? []).map((e) => `${e.spec}/${e.type}`);
-        expect(new Set(keys).size).toBe(keys.length);
-      }
+      // What the instance drawn alone also has is the library's: the key never lists it.
+      expect(design).not.toHaveProperty('library');
     });
 
     it('a second batch over a project that already has the findings gives no key, and one that adds a finding gives only that one', async () => {

@@ -1964,8 +1964,6 @@ export const enUS = {
   'shortcuts.key.rightButton': 'right button',
   'shortcuts.contextMenu': 'Open the canvas context menu',
   'container.design.none': 'No design finding',
-  'design.library.title': 'From the library ({count})',
-  'design.library.type': '{name} · {count} on this screen',
 };
 
 /** Every dictionary has exactly the keys of the en-US one. */

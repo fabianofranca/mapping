@@ -1971,6 +1971,4 @@ export const ptBR: Dictionary = {
   'shortcuts.key.rightButton': 'botão direito',
   'shortcuts.contextMenu': 'Abrir o menu de contexto do canvas',
   'container.design.none': 'Nenhum achado de design nesta tela',
-  'design.library.title': 'Da biblioteca ({count})',
-  'design.library.type': '{name} · {count} nesta tela',
 };

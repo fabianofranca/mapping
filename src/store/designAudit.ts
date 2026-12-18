@@ -119,8 +119,7 @@ export function createDesignAudit(sources: DesignAuditSources): DesignAuditStore
         planAudit(after, dAfter, catalog, containerId),
         () => planAudit(before, dBefore, catalog, containerId),
       );
-      if (news.fresh.length > 0 || news.library.length > 0)
-        entries.push({ containerId, ...news });
+      if (news.fresh.length > 0) entries.push({ containerId, ...news });
     }
     return entries.length === 0 ? NO_DESIGN : { entries };
   }

@@ -4,7 +4,7 @@ import { designRule } from '../rules';
 import {
   stockProject,
   stockDrawingProject,
-  splitLibrary,
+  withoutAloneFindings,
   stockSizesByInstance,
 } from './stock';
 import { ACCESSIBILITY_CHECKS, accessibilityFindings } from './accessibility';
@@ -31,7 +31,6 @@ import {
   type DesignAuditContext,
   type DesignFinding,
   type DesignSkip,
-  type LibraryEntry,
   skipTexts,
 } from './types';
 
@@ -237,23 +236,48 @@ function sizesThatMattered(
   return counted(context) && !counted(context, sizes) ? sizes : new Map();
 }
 
-/** The library's own findings of a screen set apart from it (decisions 5 and 30 of #4002); none without a drawer. */
+/** The marking ids a single-instance finding names, among the audited ones. */
+function namedBy(
+  findings: readonly DesignFinding[],
+  subjects: ReturnType<typeof auditedMarkings>,
+): ReturnType<typeof auditedMarkings> {
+  const ids = new Set(
+    findings.flatMap((f) => (f.markings.length === 1 ? f.markings : [])),
+  );
+  return subjects.filter((m) => ids.has(m.id));
+}
+
+/**
+ * The instances to draw alone (decision 25 of #5441): those a single-instance finding names; with the max-sizes
+ * rule firing, every one, since their drawn sizes decide whether it still does.
+ */
+function toDrawAlone(
+  first: readonly DesignFinding[],
+  subjects: ReturnType<typeof auditedMarkings>,
+): ReturnType<typeof auditedMarkings> {
+  return first.some((f) => f.rule === MAX_SIZES_RULE)
+    ? subjects
+    : namedBy(first, subjects);
+}
+
+/** What the instance drawn alone also has is the library's (decision 24 of #5441); none without a drawer. */
 function withLibrary(
   project: Project,
   containerId: string,
   context: DesignAuditContext,
   library: DesignLibrary | null,
   subjects: ReturnType<typeof auditedMarkings>,
-): { found: DesignFinding[]; skipped: DesignSkip[]; entries: LibraryEntry[] } {
+): { found: DesignFinding[]; skipped: DesignSkip[] } {
+  const first = runAll(project, containerId, context, library, subjects);
   const setup =
-    context.drawStock === undefined ? null : stockProject(project, containerId, subjects);
+    context.drawStock === undefined
+      ? null
+      : stockProject(project, containerId, toDrawAlone(first.findings, subjects));
   if (setup === null || context.drawStock === undefined) {
-    const own = runAll(project, containerId, context, library, subjects);
-    return { found: own.findings, skipped: own.skipped, entries: [] };
+    return { found: first.findings, skipped: first.skipped };
   }
   const drawings = context.drawStock(stockDrawingProject(setup));
   const sizes = stockSizesByInstance(setup, drawings);
-  const screen = runAll(project, containerId, context, library, subjects, sizes);
   const reported = sizesThatMattered(
     project,
     containerId,
@@ -262,24 +286,30 @@ function withLibrary(
     subjects,
     sizes,
   );
-  const stockSubjects = auditedMarkings(setup.project, setup.containerId, drawings);
-  const stock = runAll(
+  const screen =
+    reported.size === 0
+      ? first
+      : runAll(project, containerId, context, library, subjects, reported);
+  const aloneSubjects = auditedMarkings(setup.project, setup.containerId, drawings);
+  const alone = runAll(
     setup.project,
     setup.containerId,
     { ...context, drawings },
     library,
-    stockSubjects,
+    aloneSubjects,
   );
-  const split = splitLibrary(setup, screen.findings, stock.findings, reported);
-  return { found: split.findings, skipped: screen.skipped, entries: split.entries };
+  return {
+    found: withoutAloneFindings(setup, screen.findings, alone.findings),
+    skipped: screen.skipped,
+  };
 }
 
 /**
  * The design audit of one container (decision 1): the library it reads (`library.spec`, `null` with none), one
  * `skipped` entry per check that did not run (no instance, or the library turned its rule off or asked not to check it)
  * and the findings of the others, `must` before `should`, then in the order of the checks and of the drawing, each
- * key once. With `context.drawStock`, what an instance shares with its type's default drawing is not a finding but an
- * entry of `library.entries`, once per type. A container with no audited marking has no finding.
+ * key once. With `context.drawStock`, a finding the same instance drawn alone also has is not reported (it is the
+ * library's). A container with no audited marking has no finding.
  */
 export function auditContainer(
   project: Project,
@@ -300,7 +330,7 @@ export function auditContainer(
   return {
     findings: withoutRepeats(orderFindings(ran.found, context.drawings)),
     skipped: inCheckOrder(ran.skipped),
-    library: { spec, ...(ran.entries.length === 0 ? {} : { entries: ran.entries }) },
+    library: { spec },
   };
 }
 
