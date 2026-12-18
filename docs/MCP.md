@@ -617,7 +617,7 @@ A marking can be **decorative**: a child like any marking that is never a parent
 
 ### Change in 0.135.0 — layer icons (stage #5127, LM1)
 
-Schema v33 and specialization `formatVersion` 44 add an optional layer `icon`: a free layer's `{ spec, name }` or `{ pack, name }`, a specialization layer's icon name from its own set. `propose_changes` and `plan_changes` take an `icon` field on a `layer` change (`null` removes it; a proposal that carries one is written at `formatVersion` 22), and the new model error `invalid-icon` reports a malformed reference. The invariant `layer-icon-on-spec` and the repair action `icon-cleared` cover a stored icon on a specialization layer. `validate_library` reports a layer `icon` the specialization's set does not have.
+Schema v33 and specialization `formatVersion` 44 add an optional layer `icon`: a free layer's `{ spec, name }` or `{ pack, name }`, a specialization layer's icon name from its own set. The proposal format and the review carry an `icon` field on a `layer` change (`null` removes it; a proposal that carries one is written at `formatVersion` 22); the MCP operations that set it (`create_layer`, `update_layer`) come in a later phase of the epic. The new model error `invalid-icon` reports a malformed reference. The invariant `layer-icon-on-spec` and the repair action `icon-cleared` cover a stored icon on a specialization layer. `validate_library` reports a layer `icon` the specialization's set does not have.
 
 ### Change in 0.133.0 — arrows around the screens, two tools out (delivery #5409)
 

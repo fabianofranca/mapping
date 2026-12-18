@@ -5,6 +5,7 @@ import {
   addLayer,
   addPerspective,
   applyAccepted,
+  PROPOSAL_LAYER_ICONS_FORMAT_VERSION,
   buildMergeProposal,
   changeImageFile,
   applyStyle,
@@ -1162,5 +1163,18 @@ describe('mergeProjects: the layer icon (stage #5127, LM1)', () => {
         (c) => c.entity === 'layer' && c.entityId === 'L1' && c.field === 'icon',
       ),
     ).toBe(true);
+  });
+
+  it('the merge proposal of an icon conflict is written at 22 and parses', () => {
+    const b = withLayers();
+    const ours = setLayerIcon(b, 'L1', { pack: 'brand', name: 'star' });
+    const theirs = setLayerIcon(b, 'L1', { pack: 'brand', name: 'bolt' });
+    const r = merge(b, ours, theirs);
+    const proposal = buildMergeProposal(r, {
+      id: 'merge-icon',
+      createdAt: '2026-10-01T00:00:00.000Z',
+    });
+    expect(proposal.formatVersion).toBe(PROPOSAL_LAYER_ICONS_FORMAT_VERSION);
+    expect(parseProposal(JSON.parse(JSON.stringify(proposal))).ok).toBe(true);
   });
 });

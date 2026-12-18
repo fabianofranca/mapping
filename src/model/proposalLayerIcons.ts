@@ -1,7 +1,7 @@
 import { isRecord } from './isRecord';
 import type { Change } from './proposal';
 import { layerIconSchema } from './schema';
-import type { Layer } from './types';
+import type { Layer, LayerSpecRef } from './types';
 
 // The layer icon in a proposal (stage #5127, LM1, decision 18; formatVersion 22, `PROPOSAL_LAYER_ICONS_FORMAT_VERSION`):
 // the `icon` field of a `layer` change (`{ spec | pack, name }`, `null` removes it) and the `icon` in the whole value of
@@ -30,4 +30,12 @@ export function layerWithIcon(layer: Layer, to: unknown): Layer | null {
   if (layer.spec !== null) return null;
   const parsed = layerIconSchema.safeParse(to);
   return parsed.success ? { ...rest, icon: parsed.data } : null;
+}
+
+/** The layer with a new `spec`: a layer that becomes a specialization layer drops its stored icon (`layer-icon-on-spec`). */
+export function layerWithSpec(layer: Layer, spec: LayerSpecRef | null): Layer {
+  if (spec === null || layer.icon === undefined) return { ...layer, spec };
+  const { icon: _icon, ...rest } = layer;
+  void _icon;
+  return { ...rest, spec };
 }
