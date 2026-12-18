@@ -84,6 +84,26 @@ Every tool that receives an item (`ref`) accepts: the full reference (the one th
 
 **Name of an unnamed instance.** A marking with no `name` that draws a component reads `Type "label" code` in a batch summary, a proposal and every list of references (`Button "Sign in" f24a22b5`): the label is the filled `labelField` of its type, cut to 40 characters with `…`. With no label (the field is empty or the type declares none) it reads `Type code`, and a named marking keeps its name. The app's lists show the same instance as `Button · Sign in`. Nothing is written: to rename an instance, `update_marking { name }`.
 
+### Choosing what a read returns (`select`)
+
+The read tools accept an optional `select`: a JSON object shaped like the answer, in the spirit of GraphQL, that says which parts you want. It is data, not a query text: there is nothing to parse. Without it the answer is exactly what it is today.
+
+- A key with `true` keeps that key whole: `{ "tree": true }`.
+- A key with an object keeps only the keys named inside it, and when the value is a list it applies to each item: `{ "tree": { "annotations": { "type": true, "args": true } } }`.
+- `"*"` selects inside every entry of an object keyed by id: `{ "types": { "*": { "symbol": true, "params": true } } }` is each type's `symbol` and `params` and nothing else.
+- A named entry beats `"*"` (`{ "types": { "ds/button": { "symbol": true }, "*": true } }`).
+- The keys that say an answer is incomplete (`truncated`, `nextOffset`, `more`, `omitted`) always stay, at every level, so a cut answer never looks whole.
+- A top-level key the tool's answer does not document, an empty selection (`{}` or a nested `{}`) or a value that is neither `true` nor an object is `invalid-arguments`, and `known` lists the tool's top-level keys. A nested key the data lacks is simply absent: it is not an error.
+
+The tools that take it, with their top-level keys:
+
+| Tool             | Top-level keys of the answer                                                                                                                                                                                                                                                                                                           |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `get_code_hints` | `marking`, `platform`, `repos`, `direction`, `anchor`, `types`, `unmappedTypes`, `hint`, `tree`                                                                                                                                                                                                                                        |
+| `get_component`  | `spec`, `type`, `name`, `layer`, `layerName`, `description`, `usage`, `hasComponent`, `componentPath`, `component`, `size`, `minSize`, `problem`, `docPath`, `doc`, `docRef`, `docExternal`, `notesPath`, `notes`, `notesTooLarge`, `fields`, `optionSets`, `slots`, `accessibility`, `examples`, `code`, `sources`, `omitted`, `hint` |
+
+`get_code_hints` builds `types` and `repos` only when you select them, so `{ "tree": true }` does not pay for the type sheets (measured on the example project: a `list-item` 881 of 23,294 bytes, a `switch` 523 of 37,473). A marking whose type has `variants` carries each annotation's resolved code inside the tree, so there the tree is most of the answer and `select` saves the rest. The proposing and reviewing tools take no `select`.
+
 ## Typical flow
 
 1. **`list_projects`** — projects in the roots (name, `path`, counts, specializations). If two projects have the same name, use the `path` (or the `dir`) in the `project` parameter.
@@ -1456,7 +1476,7 @@ When the project applies a specialization with **platforms** (see `platforms` in
 ### Flow: writing the solution from a screen
 
 1. **Receive the reference** `mapping://…/m/…` (the dev pastes it from the app) and call **`get_marking(ref, { platform })`** and **`get_marking_image(ref)`**: the first gives the annotations and the `code` of each type; the second, what the screen looks like.
-2. **`get_code_hints(ref, platform)`** returns the **calls to write**, in several parts:
+2. **`get_code_hints(ref, platform, { select? })`** returns the **calls to write**, in several parts (with `select`, only the parts you name: `{ "tree": true }` is the calls without the type sheets you already read; see "Choosing what a read returns (`select`)"):
    - `types`: the instantiation code of each type used in the tree, **only once**, by `specId/typeId`: `name`, `symbol`, `definition`, `params`, `values`, `rows` (specialization 42, when the type says what creates the rows of a `table` field: each constructor row has its `symbol` and `definition`, a map row its `map`) and `notes`. `symbol: null` does not appear here: the type **has no `code`** on that platform and goes to `unmappedTypes`;
    - `notices` (inside each type of `types`, 0.32.0; only when the type has a warning): the specialization warnings of the **type** (of the type, the fields and the columns), by severity, with `kind`, `message`, `since?`, `ref?` and the place (`key?`, `column?`). Read them before writing the call (see "Specialization warnings"). A type in `unmappedTypes` **brings no warnings**: if you need them, read `get_specialization`; The accessibility audit (`touch-target-small`) is **not** a `notice`: it is `audit` in `get_marking`, `get_annotation` and `list_markings`, and `warnings` in `plan_changes`;
    - `accessibility` (0.43.0; in each annotation of the `tree`, only when its type declares one and has something to say): `{ role?, label?, missing?, parts? }`, the role and the accessible name to put in the code. See "Accessibility on the screen and in the code" (a `touch-target-small` with `spacing` there is a failed spacing: move the targets apart or enlarge them when the design allows; otherwise report it, naming the neighbor);

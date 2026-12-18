@@ -250,6 +250,14 @@ const formatArg = z
     'Format of the returned image. Default: jpeg if the original file is JPEG, otherwise png (lossless, good for screens and text).',
   );
 
+/** `select` of the read tools (stage #5441, decision 30): what the answer keeps, shaped like the answer. */
+const selectArg = z
+  .record(z.string(), z.unknown())
+  .optional()
+  .describe(
+    'Optional: which parts of the answer to keep, an object shaped like the answer (`true` keeps a key whole; an object keeps only the keys named inside it, for each item of a list; `"*"` selects inside every entry of an object keyed by id). `truncated`, `nextOffset`, `more` and `omitted` always stay. An unknown top-level key or an empty selection is `invalid-arguments` with `known`. See the guide, "Choosing what a read returns".',
+  );
+
 const platformArg = z
   .string()
   .describe(
@@ -727,13 +735,18 @@ export function registerTools(
         "Specialization 9: `types` carries the base's raw `code` (it may have `variants`) and, on annotations of types with `variants`, the `tree` carries `code` with the variant's resolved code (`symbol`, `definition`, `params`, `values`, `notes`, without `variants`; the `symbol` of an `outlined` Button is that of the `outlined` case): when the annotation has `code`, use it in place of the one in `types`. " +
         'On each type in `types`, `notices` (only when there are any) carries the fidelity notices of the specialization, the type, the fields and the columns, by severity: `kind`, `message`, `since?`, `ref?` (the origin) and the place (`key?`, `column?`). Read them before writing and tell the user about the `diverges` ones; ignore those whose `message` starts with the id of another platform (there is no per-platform filter). ' +
         'Types in `unmappedTypes` have no instantiation code on this platform and carry no notices (see `get_specialization`).',
-      inputSchema: { ref: refArg, platform: platformArg, project: optionalProjectArg },
+      inputSchema: {
+        ref: refArg,
+        platform: platformArg,
+        project: optionalProjectArg,
+        select: selectArg,
+      },
       annotations: READ_ONLY,
     },
-    ({ ref, platform, project }) =>
+    ({ ref, platform, project, select }) =>
       respond(async () => {
         const item = await resolveItem(roots, ref, project, 'm');
-        return codeHintsView(codeContext(roots, item.refs), item.id, platform);
+        return codeHintsView(codeContext(roots, item.refs), item.id, platform, select);
       }),
   );
 
@@ -1891,6 +1904,7 @@ export function registerTools(
           .describe(
             'The parts the compact default leaves out: `component` (the component JSON), `code` (the instantiation code per platform) and `examples` (the JSON of the external examples). Each at most once; absent or empty, none of them (see `omitted` in the response).',
           ),
+        select: selectArg,
       },
       annotations: READ_ONLY,
     },

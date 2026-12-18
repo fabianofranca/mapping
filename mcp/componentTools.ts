@@ -28,6 +28,7 @@ import { packageCodeView } from './codeViews';
 import { packageSignatureReader } from './signatureFiles';
 import { Refs } from './items';
 import { typeSlotsView } from './slotViews';
+import { applySelect, parseSelect } from './select';
 import { findProject, loadProject, type LoadedProject } from './projects';
 import type { Roots } from './paths';
 
@@ -719,12 +720,60 @@ function componentHint(parts: HintParts): string | undefined {
  * out and how many bytes it would add), and a long option list that several fields share comes once
  * in `optionSets` (decisions 21 to 23 of #4074).
  */
+/** The top-level keys of the answer of `get_component`: what `select` may name (stage #5441, decision 31). */
+export const COMPONENT_KEYS: readonly string[] = [
+  'spec',
+  'type',
+  'name',
+  'layer',
+  'layerName',
+  'description',
+  'usage',
+  'hasComponent',
+  'componentPath',
+  'component',
+  'size',
+  'minSize',
+  'problem',
+  'docPath',
+  'doc',
+  'docRef',
+  'docExternal',
+  'notesPath',
+  'notes',
+  'notesTooLarge',
+  'fields',
+  'optionSets',
+  'slots',
+  'accessibility',
+  'examples',
+  'code',
+  'sources',
+  'omitted',
+  'hint',
+];
+
 export async function getComponent(
   roots: Roots,
   args: ComponentArgs & {
     type: string;
     include?: readonly string[] | undefined;
     /** `false` leaves the document out (it is listed in `omitted`). */
+    doc?: boolean | undefined;
+    /** What the answer keeps, shaped like the answer (`mcp/select.ts`). */
+    select?: unknown;
+  },
+): Promise<Json> {
+  // A bad selection is refused before any file is read.
+  if (args.select !== undefined) parseSelect(args.select, COMPONENT_KEYS);
+  return applySelect(await componentAnswer(roots, args), args.select, COMPONENT_KEYS);
+}
+
+async function componentAnswer(
+  roots: Roots,
+  args: ComponentArgs & {
+    type: string;
+    include?: readonly string[] | undefined;
     doc?: boolean | undefined;
   },
 ): Promise<Json> {
