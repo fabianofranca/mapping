@@ -674,15 +674,16 @@ function readinessOf(pkg: ReadPackage, spec: Spec): Json {
 }
 
 /**
- * The library's design audit (decision 28 of #5441): at level 3 only (the default), over the package already read, with
- * the same approximate text measure the drawing proof uses. It informs: it never touches `valid`, `errors` or `warnings`.
+ * The library's design audit (decision 28 of #5441): at level 3 only (the default) and only while the library has no
+ * error (a library that cannot be used has no drawings worth auditing), over the package already read, with the same
+ * approximate text measure the drawing proof uses. It informs: it never touches `valid`, `errors` or `warnings`.
  */
 function designOf(
   pkg: ReadPackage,
   level: 1 | 2 | 3 | undefined,
-  spec: Spec | undefined,
+  report: LibraryReport,
 ): { design: Json } | Record<string, never> {
-  if ((level ?? 3) < 3 || spec === undefined) return {};
+  if ((level ?? 3) < 3 || report.spec === undefined || !report.ok) return {};
   const key = packageKeys.get(pkg);
   const hit = key === undefined ? undefined : designCache.get(key);
   if (hit !== undefined) return { design: hit };
@@ -752,7 +753,7 @@ export async function validateLibraryTool(
       : { spec: { ...summarize(report.spec), ...libraryCounts(report.spec) } }),
     summary: report.summary,
     ...(report.spec === undefined ? {} : { readiness: readinessOf(pkg, report.spec) }),
-    ...designOf(pkg, args.level, report.spec),
+    ...designOf(pkg, args.level, report),
     errors: errors.slice(0, MAX_ISSUES),
     ...(errors.length > MAX_ISSUES ? { moreErrors: errors.length - MAX_ISSUES } : {}),
     warnings: warnings.slice(0, MAX_ISSUES),

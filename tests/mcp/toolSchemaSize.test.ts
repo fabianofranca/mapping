@@ -14,10 +14,10 @@ import { createServer } from '../../mcp/server';
  * the measures + 1.5%. Measured again in stage #5409, phase C1 (decision 29), with `translate_roles` and the
  * `query` of `list_patterns` gone (59 tools): 87,543 and 196,894. And in phase C2 (decision 29), with
  * `search_components` gone (58 tools): 85,747 and 192,200. And in stage #5441, phase C2 (decision 28), with the `design`
- * sentence of `validate_library` (58 tools): 85,747 and 192,712.
+ * sentence of `validate_library` (58 tools): 85,747 and 192,745.
  */
 const MEASURED_TOTAL = 85_747;
-const MEASURED_LIST = 192_712;
+const MEASURED_LIST = 192_745;
 const TOTAL_CEILING = Math.ceil(MEASURED_TOTAL * 1.015);
 const LIST_CEILING = Math.ceil(MEASURED_LIST * 1.015);
 /** No single tool's input schema goes past this. */

@@ -1,14 +1,25 @@
 import type { Catalog, CatalogEntry } from '../../catalog';
-import { catalogSurface, fittedSize } from '../../catalog';
+import {
+  catalogSurface,
+  clampPlaygroundSize,
+  entryHugAxes,
+  fittedSize,
+} from '../../catalog';
 import type { ComponentCatalog } from '../../componentCatalog';
 import { createDrawingCache } from '../../componentDrawings';
 import type { ComponentFile } from '../../components/componentFormat';
 import type { TextMeasurer } from '../../components/instantiate';
-import { MODE_AXIS, tokenAxes, type TokenSelection } from '../../components/tokens';
+import {
+  MODE_AXIS,
+  tokenAxes,
+  tokenKind,
+  type TokenSelection,
+} from '../../components/tokens';
 import { setProjectDrawingMode } from '../../drawingMode';
 import { createProject } from '../../project';
 import type { Spec } from '../../spec';
 import { applySpecialization } from '../../specializations';
+import type { Size } from '../../geometry';
 import type { Annotation, Marking, Project, ProjectContainer } from '../../types';
 import { auditContainer } from './index';
 import { STOCK_BACKGROUND } from './stock';
@@ -67,7 +78,8 @@ export interface LibraryAuditArgs {
 }
 
 interface DrawCase {
-  readonly name: string;
+  /** Every case that draws these values (one drawing stands for all of them). */
+  readonly names: readonly string[];
   readonly values: Readonly<Record<string, unknown>>;
 }
 
@@ -77,27 +89,45 @@ interface Pass {
   readonly selection: TokenSelection | null;
 }
 
-/** The cases of a type, one per name: its preview, its named examples and the options of its code `variants` field. */
+/**
+ * The cases of a type, one drawing per distinct values: its preview, its named examples and the options of its code
+ * `variants` field (`preview` values otherwise). Cases with the same values are drawn once and keep every name.
+ */
 function casesOf(entry: CatalogEntry): DrawCase[] {
+  const byValues = new Map<string, { names: string[]; values: DrawCase['values'] }>();
+  const seen = new Set<string>();
+  for (const { name, values } of namedCases(entry)) {
+    if (seen.has(name)) continue;
+    seen.add(name);
+    const key = JSON.stringify(values);
+    const known = byValues.get(key);
+    if (known === undefined) byValues.set(key, { names: [name], values });
+    else known.names.push(name);
+  }
+  return [...byValues.values()];
+}
+
+interface NamedCase {
+  readonly name: string;
+  readonly values: DrawCase['values'];
+}
+
+/** The named cases of a type, in order: the preview, each example with values and each option of a `variants` field. */
+function namedCases(entry: CatalogEntry): NamedCase[] {
   const preview = entry.previewValues ?? {};
-  const cases = new Map<string, DrawCase>([
-    ['preview', { name: 'preview', values: preview }],
-  ]);
+  const found: NamedCase[] = [{ name: 'preview', values: preview }];
   for (const example of entry.examples) {
-    if (example.mode !== 'values' || example.values === undefined) continue;
-    const name = `example:${example.name}`;
-    if (!cases.has(name)) cases.set(name, { name, values: example.values });
+    if (example.mode === 'values' && example.values !== undefined)
+      found.push({ name: `example:${example.name}`, values: example.values });
   }
-  for (const code of entry.code) {
-    const variants = code.variants;
-    if (variants === undefined) continue;
-    for (const option of variants.cases) {
-      const name = `variant:${option.value}`;
-      if (!cases.has(name))
-        cases.set(name, { name, values: { ...preview, [variants.field]: option.value } });
-    }
+  for (const { variants } of entry.code) {
+    for (const option of variants?.cases ?? [])
+      found.push({
+        name: `variant:${option.value}`,
+        values: { ...preview, [variants!.field]: option.value },
+      });
   }
-  return [...cases.values()];
+  return found;
 }
 
 /** One pass per entry of each token axis (the other axes at their default); a single pass without axes. */
@@ -164,6 +194,21 @@ function passBase(catalog: Catalog, spec: Spec, pass: Pass): PassBase {
   };
 }
 
+/**
+ * What a hugging size can depend on in the pass's tokens: every token that is not a color (a color never moves a box), so
+ * the light and the dark mode of a library share one fit.
+ */
+function sizeTokensKey(
+  component: ComponentFile,
+  selection: TokenSelection | null,
+): string {
+  const table = selection === null ? undefined : component.tokenTables?.get(selection);
+  if (table === undefined) return '';
+  return JSON.stringify(
+    Object.entries(table).filter(([, v]) => tokenKind(v) !== 'color'),
+  );
+}
+
 /** The pass's project with, per case of the entry, a container of the audit size holding one instance. */
 function entryProject(
   base: PassBase,
@@ -172,6 +217,7 @@ function entryProject(
   cases: readonly DrawCase[],
   pass: Pass,
   measure: TextMeasurer,
+  fits: Map<string, Size>,
 ): { project: Project; drawn: Drawn[] } {
   const preset = spec.containers?.[0];
   const size = preset === undefined ? DEFAULT_SIZE : preset;
@@ -181,9 +227,20 @@ function entryProject(
   const drawn: Drawn[] = [];
   cases.forEach((drawCase, i) => {
     const containerId = `audit-c${i}`;
-    const fitted = fittedSize(entry, drawCase.values as never, measure, {
-      ...(pass.selection === null ? {} : { mode: pass.selection }),
-    });
+    const mode = pass.selection === null ? {} : { mode: pass.selection };
+    const values = drawCase.values as never;
+    // Only a component that hugs its content needs the (costly) fit; the others take their own size.
+    const hugs = entryHugAxes(entry, values, pass.selection ?? undefined);
+    const component = entry.component as ComponentFile;
+    const fitKey = `${entry.type.id}|${JSON.stringify(drawCase.values)}|${sizeTokensKey(component, pass.selection)}`;
+    let fitted = fits.get(fitKey);
+    if (fitted === undefined) {
+      fitted =
+        hugs.width || hugs.height
+          ? fittedSize(entry, values, measure, mode)
+          : clampPlaygroundSize(component, component.size);
+      fits.set(fitKey, fitted);
+    }
     const rect = {
       x: 0,
       y: 0,
@@ -297,6 +354,7 @@ export function libraryDesignSteps(args: LibraryAuditArgs): LibraryDesignSteps {
   const steps = passes.flatMap((pass) => entries.map((entry) => ({ pass, entry })));
   const components = spec === null ? new Map() : componentCatalogOf(spec, entries);
   const bases = new Map<Pass, PassBase>();
+  const fits = new Map<string, Size>();
   const causes = new Map<string, Cause>();
   const audited = new Set<string>();
   let done = 0;
@@ -304,7 +362,7 @@ export function libraryDesignSteps(args: LibraryAuditArgs): LibraryDesignSteps {
     if (spec === null) return;
     let base = bases.get(pass);
     if (base === undefined) bases.set(pass, (base = passBase(catalog, spec, pass)));
-    const built = entryProject(base, spec, entry, casesOf(entry), pass, measure);
+    const built = entryProject(base, spec, entry, casesOf(entry), pass, measure, fits);
     const drawings = createDrawingCache()(built.project, components, measure, 0);
     for (const item of built.drawn) {
       if (!drawings.has(item.markingId)) continue;
@@ -322,7 +380,7 @@ export function libraryDesignSteps(args: LibraryAuditArgs): LibraryDesignSteps {
           cases: new Set<string>(),
           modes: new Set<string>(),
         };
-        known.cases.add(item.case.name);
+        for (const name of item.case.names) known.cases.add(name);
         if (pass.label !== '') known.modes.add(pass.label);
         causes.set(key, known);
       }

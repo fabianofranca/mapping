@@ -88,6 +88,18 @@ describe('validate_library: design (decision 28)', () => {
     expect((await validate('pale', 1)).design).toBeUndefined();
   });
 
+  it('is absent while the library has errors', async () => {
+    const broken = join(base, 'broken');
+    cpSync(join(base, 'pale'), broken, { recursive: true });
+    const specPath = join(broken, 'ui.spec.json');
+    const spec = JSON.parse(readFileSync(specPath, 'utf8'));
+    spec.layers[0].annotationTypes[0].component = 'components/missing.json';
+    writeFileSync(specPath, JSON.stringify(spec));
+    const result = await validate('broken');
+    expect(result.valid).toBe(false);
+    expect(result.design).toBeUndefined();
+  });
+
   it('is present at an explicit level 3', async () => {
     expect((await validate('pale', 3)).design).toBeDefined();
   });
