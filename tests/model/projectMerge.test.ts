@@ -1158,7 +1158,9 @@ describe('mergeProjects: the layer icon (stage #5127, LM1)', () => {
     const theirs = setLayerIcon(b, 'L1', { pack: 'brand', name: 'bolt' });
     const r = merge(b, ours, theirs);
     expect(
-      r.conflicts.some((c) => c.entity === 'layer' && c.entityId === 'L1' && c.field === 'icon'),
+      r.conflicts.some(
+        (c) => c.entity === 'layer' && c.entityId === 'L1' && c.field === 'icon',
+      ),
     ).toBe(true);
   });
 });

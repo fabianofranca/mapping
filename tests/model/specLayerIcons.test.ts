@@ -19,7 +19,10 @@ const DIR = 'tests/fixtures/layer-markers';
 const read = (path: string): string => readFileSync(join(DIR, path), 'utf8');
 const fixture = (): Json => JSON.parse(read('layer-markers.spec.json')) as Json;
 
-const files = (spec: Json, icons: string | null = read('icons/icons.json')): LibraryFile[] => [
+const files = (
+  spec: Json,
+  icons: string | null = read('icons/icons.json'),
+): LibraryFile[] => [
   { path: 'layer-markers.spec.json', text: JSON.stringify(spec) },
   ...(icons === null ? [] : [{ path: 'icons/icons.json', text: icons }]),
 ];
@@ -82,9 +85,9 @@ describe('level 2: the layer icon in the set', () => {
     const spec = fixture();
     spec.layers[1].icon = 'nowhere';
     const report = validateLibrary({ files: files(spec) });
-    expect(
-      report.errors.map((e) => `${e.path}: ${e.message}`),
-    ).toContain('layers[1].icon: the icon "nowhere" does not exist in the icon set (icons/icons.json)');
+    expect(report.errors.map((e) => `${e.path}: ${e.message}`)).toContain(
+      'layers[1].icon: the icon "nowhere" does not exist in the icon set (icons/icons.json)',
+    );
   });
 
   it('a specialization with no icons cannot be checked', () => {

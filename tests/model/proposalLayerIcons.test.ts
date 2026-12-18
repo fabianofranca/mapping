@@ -56,7 +56,10 @@ describe('proposal formatVersion with a layer icon', () => {
   });
 
   it('such a proposal is written at the new version, and only then', () => {
-    const plain = propose(base(), addLayer(base(), { id: 'F2', name: 'x', color: '#000000' }));
+    const plain = propose(
+      base(),
+      addLayer(base(), { id: 'F2', name: 'x', color: '#000000' }),
+    );
     expect(plain.formatVersion).toBeLessThan(V);
     const after = setLayerIcon(base(), 'F1', { pack: 'brand', name: 'star' });
     expect(propose(base(), after).formatVersion).toBe(V);
@@ -70,7 +73,9 @@ describe('proposal formatVersion with a layer icon', () => {
     const old = serializeProposal({ ...p, formatVersion: V - 1 } as never);
     const result = parseProposal(JSON.parse(old));
     expect(result.ok).toBe(false);
-    expect(JSON.stringify(result)).toContain(`layer icons only exist in formatVersion ${V} or later`);
+    expect(JSON.stringify(result)).toContain(
+      `layer icons only exist in formatVersion ${V} or later`,
+    );
   });
 
   it('applying sets the key, and null removes it', () => {

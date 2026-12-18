@@ -14,9 +14,7 @@
         {
           "id": "button",
           "name": "Button",
-          "allowedChildren": [
-            "event"
-          ],
+          "allowedChildren": ["event"],
           "childRoles": [
             {
               "id": "click",

@@ -552,6 +552,20 @@ function keepsOrUsesColumnsTags(changes: readonly Change[], current: number): bo
   );
 }
 
+/** 21 (merge edit, only kept), 20 (columns and tags) and 19 (reviewers, only kept), in that order. */
+function keptOrColumnsVersion(
+  changes: readonly Change[],
+  current: number,
+): (typeof PROPOSAL_FORMAT_VERSIONS)[number] | undefined {
+  if (current === PROPOSAL_MERGE_EDIT_FORMAT_VERSION)
+    return PROPOSAL_MERGE_EDIT_FORMAT_VERSION;
+  if (keepsOrUsesColumnsTags(changes, current))
+    return PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION;
+  return current === PROPOSAL_REVIEWERS_FORMAT_VERSION
+    ? PROPOSAL_REVIEWERS_FORMAT_VERSION
+    : undefined;
+}
+
 /** 21 (merge edit, only kept), 19 (reviewers, only kept), 18 (styles), 17 (perspectives) or 16 (the merge marker, never written by a creation or revision): the versions above the loop. */
 function newestVersionFor(
   changes: readonly Change[],
@@ -560,15 +574,8 @@ function newestVersionFor(
   if (current === PROPOSAL_LAYER_ICONS_FORMAT_VERSION || usesLayerIcons(changes)) {
     return PROPOSAL_LAYER_ICONS_FORMAT_VERSION;
   }
-  if (current === PROPOSAL_MERGE_EDIT_FORMAT_VERSION) {
-    return PROPOSAL_MERGE_EDIT_FORMAT_VERSION;
-  }
-  if (keepsOrUsesColumnsTags(changes, current)) {
-    return PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION;
-  }
-  if (current === PROPOSAL_REVIEWERS_FORMAT_VERSION) {
-    return PROPOSAL_REVIEWERS_FORMAT_VERSION;
-  }
+  const kept = keptOrColumnsVersion(changes, current);
+  if (kept !== undefined) return kept;
   if (current === PROPOSAL_STYLES_FORMAT_VERSION || usesStyles(changes)) {
     return PROPOSAL_STYLES_FORMAT_VERSION;
   }

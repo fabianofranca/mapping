@@ -16,7 +16,10 @@ const SET = JSON.stringify({
   format: 'mapping-icons',
   formatVersion: 4,
   viewBox: [24, 24],
-  icons: { bolt: { paths: [{ d: 'M0 0h24v24H0z' }] }, star: { paths: [{ d: 'M1 1h2' }] } },
+  icons: {
+    bolt: { paths: [{ d: 'M0 0h24v24H0z' }] },
+    star: { paths: [{ d: 'M1 1h2' }] },
+  },
 });
 
 const SPEC = {
@@ -59,10 +62,20 @@ function base(): Project {
     ...p,
     layers: [
       ...p.layers,
-      { id: 'SL', name: 'Events', color: '#FB8C00', spec: { specId: 'marks', layerId: 'events' } },
+      {
+        id: 'SL',
+        name: 'Events',
+        color: '#FB8C00',
+        spec: { specId: 'marks', layerId: 'events' },
+      },
     ],
     specializations: [
-      { id: 'marks', version: 1, file: 'specs/marks/marks.spec.json', spec: SPEC as never },
+      {
+        id: 'marks',
+        version: 1,
+        file: 'specs/marks/marks.spec.json',
+        spec: SPEC as never,
+      },
     ],
     iconPacks: [
       {
@@ -75,7 +88,8 @@ function base(): Project {
   } as unknown as Project;
 }
 
-const layer = (p: Project, id: string): Layer => p.layers.find((l) => l.id === id) as Layer;
+const layer = (p: Project, id: string): Layer =>
+  p.layers.find((l) => l.id === id) as Layer;
 
 describe('layerIconRef', () => {
   it('a free layer resolves from an applied specialization set and from a pack', () => {
@@ -119,10 +133,9 @@ describe('layerIconSources', () => {
   it('lists the applied specializations with a usable set, then the usable packs', () => {
     const p = base();
     const sources = layerIconSources(p, catalogOf(SET));
-    expect(sources.map((s) => ('spec' in s ? `spec:${s.spec}` : `pack:${s.pack}`))).toEqual([
-      'spec:marks',
-      'pack:brand',
-    ]);
+    expect(
+      sources.map((s) => ('spec' in s ? `spec:${s.spec}` : `pack:${s.pack}`)),
+    ).toEqual(['spec:marks', 'pack:brand']);
     expect(Object.keys(sources[0]?.set.icons ?? {})).toEqual(['bolt', 'star']);
   });
 

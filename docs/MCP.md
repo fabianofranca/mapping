@@ -615,6 +615,10 @@ A marking can be **decorative**: a child like any marking that is never a parent
 - **Proposals.** A proposal that creates or changes a decorative marking is written at proposal `formatVersion` 13 (only then; a proposal that never touches the flag keeps its version).
 - **Compatibility.** A server earlier than 0.62.0 does not know schema v25: it opens a project that holds the flag as read-only (`read-only`).
 
+### Change in 0.134.0 — layer icons (stage #5127, LM1)
+
+Schema v33 and specialization `formatVersion` 44 add an optional layer `icon`: a free layer's `{ spec, name }` or `{ pack, name }`, a specialization layer's icon name from its own set. `propose_changes` and `plan_changes` take an `icon` field on a `layer` change (`null` removes it; a proposal that carries one is written at `formatVersion` 22), and the new model error `invalid-icon` reports a malformed reference. The invariant `layer-icon-on-spec` and the repair action `icon-cleared` cover a stored icon on a specialization layer. `validate_library` reports a layer `icon` the specialization's set does not have.
+
 ### Change in 0.133.0 — arrows around the screens, two tools out (delivery #5409)
 
 - **`render_page` draws the route around the screens (A1).** An arrow with no route of the person's (`points` empty, in the drawn view) that would cross another container of its page is drawn around it, in `elbow`, `curve` and `straight`, as the canvas draws it. The route is derived and never stored: `points` stay the person's only, and `create_arrow` and `update_arrow` still refuse them. An arrow inside one container, one with nothing in its way and one with a route of the person's draw as before; a side chosen by the person is kept and the route still goes around.
@@ -1700,7 +1704,7 @@ The table below covers what usually shows up during installation and use; the fu
 
 ## Publishing a version (maintainers)
 
-The server's version is **one per epic**: `SERVER_VERSION` in `mcp/version.ts` (today `0.133.0`) is the only `x.y.z` in the code, and the channels below only add a suffix to the build (`MCP_BUILD_SUFFIX`, which `mcp/build.mjs` validates). The workflow `.github/workflows/mcp-prerelease.yml` takes care of the first two; `mcp-release.yml`, of the third.
+The server's version is **one per epic**: `SERVER_VERSION` in `mcp/version.ts` (today `0.134.0`, provisional until the closing of `epic/layer-markers`) is the only `x.y.z` in the code, and the channels below only add a suffix to the build (`MCP_BUILD_SUFFIX`, which `mcp/build.mjs` validates). The workflow `.github/workflows/mcp-prerelease.yml` takes care of the first two; `mcp-release.yml`, of the third.
 
 **Files of each release.** The snapshot, the rc and the stable publish the same files, assembled by `scripts/release/workspaceAssets.mjs` (a single script, one pass per job that compiles; it exits with an error if `examples/workspace/AGENTS.md` does not have exactly one managed block, with the `mapping:begin` and `mapping:end` markers in order). Each has a `.sha256` in the `sha256sum` format (also checked by `shasum -a 256 -c`):
 

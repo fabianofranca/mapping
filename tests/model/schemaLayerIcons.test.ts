@@ -70,7 +70,11 @@ describe('schema v33', () => {
     raw.layers[1].icon = { spec: 'marks', pack: 'brand', name: 'bolt' };
     const result = deserialize(JSON.stringify(raw), migrations, specFiles(p));
     expect(result.ok).toBe(false);
-    const details = result.ok ? [] : (JSON.parse(String(result.error.details)) as Raw[]);
+    const error = result.ok ? null : result.error;
+    expect(error?.code).toBe('invalid-schema');
+    const details = JSON.parse(
+      error?.code === 'invalid-schema' ? error.details : '[]',
+    ) as Raw[];
     expect(details.map((d) => d.path)).toEqual([['layers', 1, 'icon']]);
     raw.layers[1].icon = { name: 'bolt' };
     expect(deserialize(JSON.stringify(raw), migrations, specFiles(p)).ok).toBe(false);
@@ -112,7 +116,10 @@ describe('schema v33', () => {
 
   it('a newer version (v34) opens read-only', () => {
     const p = withIcons();
-    const raw = { ...(JSON.parse(serialize(p)) as Raw), schemaVersion: SCHEMA_VERSION + 1 };
+    const raw = {
+      ...(JSON.parse(serialize(p)) as Raw),
+      schemaVersion: SCHEMA_VERSION + 1,
+    };
     expect(open(JSON.stringify(raw), p).readOnly).toBe(true);
   });
 });

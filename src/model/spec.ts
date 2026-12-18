@@ -3129,14 +3129,18 @@ interface RawNoticeHolder {
 
 /** A layer `icon` is a name of the specialization's own set (no `<pack>:` prefix). */
 const LAYER_ICON_NAME_RE = /^[a-z0-9][a-z0-9-_]*$/;
-const LAYER_ICON_NAME_PROBLEM = 'must be an icon name of the specialization (a-z, 0-9, - and _)';
+const LAYER_ICON_NAME_PROBLEM =
+  'must be an icon name of the specialization (a-z, 0-9, - and _)';
 
 const layerShape = z
   .object({
     id: nonEmpty,
     name: nonEmpty,
     color,
-    icon: z.string().regex(LAYER_ICON_NAME_RE, { error: LAYER_ICON_NAME_PROBLEM }).optional(),
+    icon: z
+      .string()
+      .regex(LAYER_ICON_NAME_RE, { error: LAYER_ICON_NAME_PROBLEM })
+      .optional(),
     groups: z.array(layerGroupShape).optional(),
     annotationTypes: z.array(annotationTypeShape),
   })
