@@ -77,7 +77,7 @@ The resources are whole documents; to read only the part a topic needs, call the
 
 | Topic                                        | Resource and section                                                   |
 | -------------------------------------------- | ---------------------------------------------------------------------- |
-| The flow of a task, and what each tool does  | `mapping-docs://AGENT-GUIDE.md` "The tools at a glance"                |
+| What each tool gives                         | `mapping-docs://AGENT-GUIDE.md` "The tools at a glance"                |
 | Building a screen from a request or an image | `mapping-docs://AGENT-GUIDE.md` "Building a screen"                    |
 | Writing a library                            | `mapping-docs://AGENT-GUIDE.md` "Writing a library"                    |
 | Importing tokens from DTCG                   | `mapping-docs://AGENT-GUIDE.md` "Importing design tokens (DTCG)"       |
