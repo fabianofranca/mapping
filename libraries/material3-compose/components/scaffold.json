@@ -43,7 +43,7 @@
     "name": "scaffold",
     "clip": false,
     "layout": {
-      "type": "none"
+      "type": "column"
     },
     "fill": {
       "$switch": "containerColor",
@@ -166,78 +166,11 @@
         "type": "slot",
         "id": "topBar",
         "name": "top bar",
-        "height": 64,
-        "anchors": {
-          "left": 0,
-          "right": 0,
-          "top": 0
-        },
         "layout": {
-          "type": "none"
-        }
-      },
-      {
-        "type": "slot",
-        "id": "bottomBar",
-        "name": "bottom bar",
-        "height": 80,
-        "anchors": {
-          "left": 0,
-          "right": 0,
-          "bottom": 0
+          "type": "column"
         },
-        "layout": {
-          "type": "none"
-        }
-      },
-      {
-        "type": "slot",
-        "id": "floatingActionButton",
-        "name": "floating action button",
-        "width": 56,
-        "height": 56,
-        "anchors": {
-          "left": {
-            "$switch": "floatingActionButtonPosition",
-            "cases": {
-              "Start": 16
-            }
-          },
-          "right": {
-            "$switch": "floatingActionButtonPosition",
-            "cases": {
-              "End": 16,
-              "EndOverlay": 16
-            }
-          },
-          "centerX": {
-            "$eq": ["floatingActionButtonPosition", "Center"]
-          },
-          "bottom": {
-            "$switch": "floatingActionButtonPosition",
-            "cases": {
-              "EndOverlay": 16
-            },
-            "default": 96
-          }
-        },
-        "layout": {
-          "type": "none"
-        }
-      },
-      {
-        "type": "slot",
-        "id": "snackbarHost",
-        "name": "snackbar host",
-        "height": 48,
-        "anchors": {
-          "left": 0,
-          "right": 0,
-          "bottom": 96
-        },
-        "layout": {
-          "type": "none"
-        }
+        "width": "fill",
+        "height": "hug"
       },
       {
         "type": "slot",
@@ -261,14 +194,8 @@
             }
           ]
         },
-        "anchors": {
-          "left": 0,
-          "right": 0,
-          "top": 0,
-          "bottom": 0
-        },
         "layout": {
-          "type": "none"
+          "type": "column"
         },
         "provide": {
           "content-color": {
@@ -439,7 +366,70 @@
             }
           }
         },
-        "id": "content"
+        "id": "content",
+        "width": "fill",
+        "height": "fill"
+      },
+      {
+        "type": "slot",
+        "id": "bottomBar",
+        "name": "bottom bar",
+        "layout": {
+          "type": "column"
+        },
+        "width": "fill",
+        "height": "hug"
+      },
+      {
+        "type": "slot",
+        "id": "floatingActionButton",
+        "name": "floating action button",
+        "width": 56,
+        "height": 56,
+        "anchors": {
+          "left": {
+            "$switch": "floatingActionButtonPosition",
+            "cases": {
+              "Start": 16
+            }
+          },
+          "right": {
+            "$switch": "floatingActionButtonPosition",
+            "cases": {
+              "End": 16,
+              "EndOverlay": 16
+            }
+          },
+          "centerX": {
+            "$eq": ["floatingActionButtonPosition", "Center"]
+          },
+          "bottom": {
+            "$switch": "floatingActionButtonPosition",
+            "cases": {
+              "EndOverlay": 16
+            },
+            "default": 96
+          }
+        },
+        "layout": {
+          "type": "none"
+        },
+        "position": "absolute"
+      },
+      {
+        "type": "slot",
+        "id": "snackbarHost",
+        "name": "snackbar host",
+        "height": 48,
+        "anchors": {
+          "left": 0,
+          "right": 0,
+          "bottom": 96
+        },
+        "layout": {
+          "type": "none"
+        },
+        "position": "absolute"
       }
     ]
   }
