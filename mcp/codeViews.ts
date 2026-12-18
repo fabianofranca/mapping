@@ -32,7 +32,7 @@ import type { LocalFile, LocalFileChecker } from './codeFiles';
 import { ToolError } from './errors';
 import { projectDrawings } from './drawings';
 import type { Refs } from './items';
-import { applySelect, parseSelect, wantedKeys } from './select';
+import { parseSelect, pickSelected, wantedKeys } from './select';
 import type { SignatureReader } from './signatureFiles';
 
 // JSON views of the specializations' instantiation code (stage 3b.4; stage 9; stage
@@ -520,11 +520,7 @@ function lastSlotParam(signature: Signature | null): string | undefined {
   return last?.role === 'slot' ? last.name : undefined;
 }
 
-/**
- * `get_code_hints`: the calls to write on the platform, from the marking and its
- * descendants. `types` carries, per `specId/typeId`, the type's instantiation code (only
- * once); the tree carries, per annotation, only what belongs to the instance (`args`, `values`, `linked`).
- */
+/** The top-level keys of the answer of `get_code_hints`: what `select` may name (stage #5441, decision 31). */
 export const CODE_HINTS_KEYS: readonly string[] = [
   'marking',
   'platform',
@@ -537,6 +533,11 @@ export const CODE_HINTS_KEYS: readonly string[] = [
   'tree',
 ];
 
+/**
+ * `get_code_hints`: the calls to write on the platform, from the marking and its
+ * descendants. `types` carries, per `specId/typeId`, the type's instantiation code (only
+ * once); the tree carries, per annotation, only what belongs to the instance (`args`, `values`, `linked`).
+ */
 export async function codeHintsView(
   ctx: CodeContext,
   markingId: string,
@@ -547,6 +548,8 @@ export async function codeHintsView(
   const selection =
     select === undefined ? undefined : parseSelect(select, CODE_HINTS_KEYS);
   const wanted = wantedKeys(selection);
+  // The loop below feeds `types` and the tree's per-annotation code: with neither selected, nothing is read.
+  const needsLoop = wanted('types') || wanted('tree');
   const { refs } = ctx;
   assertPlatform(refs, platformId);
   const drawings = projectDrawings(refs.loaded);
@@ -578,8 +581,7 @@ export async function codeHintsView(
   const codes = new Map<string, Json>();
   // The last parameter of the signature sheet of each annotation that has slot arguments (`trailing`).
   const lastParam = new Map<string, string>();
-  // The loop feeds `types` and the tree's per-annotation code: with neither selected, nothing is read.
-  for (const a of wanted('types') || wanted('tree') ? annotations : []) {
+  for (const a of needsLoop ? annotations : []) {
     if (a.symbol === null) continue;
     const key = `${a.specId}/${a.typeId}`;
     const resolvedType = findSpecType(refs.project, {
@@ -650,5 +652,5 @@ export async function codeHintsView(
       : {}),
     tree: wanted('tree') ? hintNode(blueprint.root, refs, { codes, lastParam }) : {},
   };
-  return applySelect(answer, select, CODE_HINTS_KEYS);
+  return pickSelected(answer, selection);
 }

@@ -92,7 +92,7 @@ The read tools accept an optional `select`: a JSON object shaped like the answer
 - A key with an object keeps only the keys named inside it, and when the value is a list it applies to each item: `{ "tree": { "annotations": { "type": true, "args": true } } }`.
 - `"*"` selects inside every entry of an object keyed by id: `{ "types": { "*": { "symbol": true, "params": true } } }` is each type's `symbol` and `params` and nothing else.
 - A named entry beats `"*"` (`{ "types": { "ds/button": { "symbol": true }, "*": true } }`).
-- The keys that say an answer is incomplete (`truncated`, `nextOffset`, `more`, `omitted`) always stay, at every level, so a cut answer never looks whole.
+- The keys that say an answer is incomplete (`truncated`, `nextOffset`, `more`, `omitted`) always stay at the top of the answer, so a cut answer never looks whole; inside the data (a field of an annotation called `more`, say) a key is just data and follows the selection.
 - A top-level key the tool's answer does not document, an empty selection (`{}` or a nested `{}`) or a value that is neither `true` nor an object is `invalid-arguments`, and `known` lists the tool's top-level keys. A nested key the data lacks is simply absent: it is not an error.
 
 The tools that take it, with their top-level keys:

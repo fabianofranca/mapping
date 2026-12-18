@@ -7,7 +7,8 @@ import { ToolError } from './errors';
  * - a key with `true` keeps that key whole;
  * - a key with an object keeps only the keys selected inside it, applied to each item when the value is a list;
  * - `"*"` selects inside every entry of an object keyed by id (`{ "types": { "*": { "symbol": true } } }`);
- * - the keys that say an answer is incomplete (`truncated`, `nextOffset`, `more`, `omitted`) always stay;
+ * - the keys that say an answer is incomplete (`truncated`, `nextOffset`, `more`, `omitted`) always stay at the top of
+ *   the answer (never inside the data, where a field of a project may have such a name);
  * - without `select` the answer is unchanged.
  *
  * A top-level key the tool's answer does not document, or an empty selection, is `invalid-arguments` with `known`
@@ -54,7 +55,11 @@ function checkSelection(
         : `select${path} is empty: use \`true\` to keep it whole`,
       known,
     );
-  const checked: Record<string, Selection> = {};
+  // Without a prototype: a `__proto__` key of the caller's JSON is an ordinary key, never the object's prototype.
+  const checked: Record<string, Selection> = Object.create(null) as Record<
+    string,
+    Selection
+  >;
   for (const [key, sub] of entries)
     checked[key] = checkSelection(sub, `${path}.${key}`, known);
   return checked;
@@ -80,11 +85,11 @@ function pick(value: unknown, selection: Selection): unknown {
   if (Array.isArray(value)) return value.map((item) => pick(item, selection));
   if (!isRecord(value)) return value;
   const wildcard = selection[WILDCARD];
-  const result: Json = {};
+  // Without a prototype, like the selection: a `__proto__` key of the data is kept as the key it is.
+  const result: Json = Object.create(null) as Json;
   for (const [key, entry] of Object.entries(value)) {
     const sub = Object.hasOwn(selection, key) ? selection[key] : wildcard;
     if (sub !== undefined) result[key] = pick(entry, sub);
-    else if (COMPLETENESS_KEYS.includes(key)) result[key] = entry;
   }
   return result;
 }
@@ -99,14 +104,25 @@ export function wantedKeys(selection: Selection | undefined): (key: string) => b
 }
 
 /**
- * The answer the agent asked for: `select` validated against `known` and applied to `answer`. `undefined` returns
- * the answer as it is.
+ * The answer the agent asked for: the parsed `selection` applied to `answer`, with the completeness keys of the top
+ * level kept. `undefined` returns the answer as it is.
  */
+export function pickSelected(answer: Json, selection: Selection | undefined): Json {
+  if (selection === undefined) return answer;
+  const result = pick(answer, selection) as Json;
+  for (const key of COMPLETENESS_KEYS)
+    if (Object.hasOwn(answer, key)) result[key] = answer[key];
+  return result;
+}
+
+/** `select` validated against `known` and applied to `answer` (for a tool that builds the whole answer first). */
 export function applySelect(
   answer: Json,
   select: unknown,
   known: readonly string[],
 ): Json {
-  if (select === undefined) return answer;
-  return pick(answer, parseSelect(select, known)) as Json;
+  return pickSelected(
+    answer,
+    select === undefined ? undefined : parseSelect(select, known),
+  );
 }

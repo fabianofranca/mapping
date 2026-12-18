@@ -28,7 +28,7 @@ import { packageCodeView } from './codeViews';
 import { packageSignatureReader } from './signatureFiles';
 import { Refs } from './items';
 import { typeSlotsView } from './slotViews';
-import { applySelect, parseSelect } from './select';
+import { parseSelect, pickSelected } from './select';
 import { findProject, loadProject, type LoadedProject } from './projects';
 import type { Roots } from './paths';
 
@@ -714,12 +714,6 @@ function componentHint(parts: HintParts): string | undefined {
   return notesHint(parts);
 }
 
-/**
- * `get_component`: everything about a library type. It is compact by default: the component JSON,
- * the `code` view and the external examples' JSON come with `include` (`omitted` says what was left
- * out and how many bytes it would add), and a long option list that several fields share comes once
- * in `optionSets` (decisions 21 to 23 of #4074).
- */
 /** The top-level keys of the answer of `get_component`: what `select` may name (stage #5441, decision 31). */
 export const COMPONENT_KEYS: readonly string[] = [
   'spec',
@@ -753,6 +747,12 @@ export const COMPONENT_KEYS: readonly string[] = [
   'hint',
 ];
 
+/**
+ * `get_component`: everything about a library type. It is compact by default: the component JSON,
+ * the `code` view and the external examples' JSON come with `include` (`omitted` says what was left
+ * out and how many bytes it would add), and a long option list that several fields share comes once
+ * in `optionSets` (decisions 21 to 23 of #4074).
+ */
 export async function getComponent(
   roots: Roots,
   args: ComponentArgs & {
@@ -765,8 +765,9 @@ export async function getComponent(
   },
 ): Promise<Json> {
   // A bad selection is refused before any file is read.
-  if (args.select !== undefined) parseSelect(args.select, COMPONENT_KEYS);
-  return applySelect(await componentAnswer(roots, args), args.select, COMPONENT_KEYS);
+  const selection =
+    args.select === undefined ? undefined : parseSelect(args.select, COMPONENT_KEYS);
+  return pickSelected(await componentAnswer(roots, args), selection);
 }
 
 async function componentAnswer(

@@ -88,14 +88,14 @@ describe('select', () => {
     });
   });
 
-  it('keeps the keys that say the answer is incomplete, at every level', () => {
+  it('keeps the keys that say the answer is incomplete, at the top of the answer only', () => {
     const answer = {
-      items: [{ id: 'a', label: 'A' }],
+      items: [{ id: 'a', label: 'A', more: 'a field named like a completeness key' }],
       truncated: true,
       nextOffset: 50,
       more: true,
       omitted: [{ part: 'doc', bytes: 9 }],
-      types: { x: { name: 'X', truncated: true, more: 2 } },
+      types: { x: { name: 'X', truncated: 'data', omitted: 'data' } },
     };
     expect(applySelect(answer, { items: { id: true } }, KNOWN)).toEqual({
       items: [{ id: 'a' }],
@@ -104,9 +104,31 @@ describe('select', () => {
       more: true,
       omitted: [{ part: 'doc', bytes: 9 }],
     });
+    // Data inside a selected object is data: a field called `omitted` is not a completeness key.
     expect(applySelect(answer, { types: { '*': { name: true } } }, KNOWN)).toMatchObject({
-      types: { x: { name: 'X', truncated: true, more: 2 } },
+      types: { x: { name: 'X' } },
     });
+    expect(
+      (
+        applySelect(answer, { types: { '*': { name: true } } }, KNOWN).types as Record<
+          string,
+          object
+        >
+      ).x,
+    ).toEqual({ name: 'X' });
+  });
+
+  it('a `__proto__` key is an ordinary key: never a wildcard, never lost', () => {
+    const select = JSON.parse('{"types":{"__proto__":{"*":true}}}') as object;
+    const answer = { types: { a: { name: 'A' } } };
+    expect(applySelect(answer, select, KNOWN)).toEqual({ types: {} });
+    const data = JSON.parse(
+      '{"types":{"__proto__":{"name":"P"},"b":{"name":"B"}}}',
+    ) as object;
+    const kept = applySelect(data as never, { types: true }, KNOWN);
+    expect(Object.keys(kept.types as object)).toEqual(['__proto__', 'b']);
+    const picked = applySelect(data as never, { types: { '*': { name: true } } }, KNOWN);
+    expect(Object.keys(picked.types as object)).toEqual(['__proto__', 'b']);
   });
 
   it('an unknown top-level key is `invalid-arguments` with `known`', () => {
