@@ -137,6 +137,7 @@ Mapping is a web app to mark rectangular areas on images, organize them into lay
 | 125 | R133 — The agent build loop through the MCP | `REPO` with the MCP built (`npm run build:mcp`), `REPO/examples/proposal-components.zip`, `REPO/libraries/material3-compose`, `REPO/examples/libraries/analytics`, `REPO/examples/libraries/type-styles` and `REPO/tests/mcp/fixtures/flow24.json` (the shell unzips or copies them and edits the copies with `jq`), the shell with `jq`, `unzip` and Node, the MCP over stdio (no section 6); no app, with a visual pass of the images it saves | 45 min |
 | 126 | R134 — Material 3 v23: icons, free colors, slots, hints, Transition arrows, usage and design | `REPO` built (`npm run build` and `npm run build:mcp`) with its git history (the version 22 package comes from `git archive`), `REPO/libraries/material3-compose` (the shell copies it and applies it to a project), the shell with `git`, `jq`, `tar`, `sha256sum` and ImageMagick, the MCP over stdio (no section 6), Playwright over CDP and the app (`select_folder`, `accept_permission_prompt`); with its own visual pass | 60 min |
 | 127 | R135 — Arrows around the screens, and the leaner screen-building texts | `REPO` built (`npm run build` and `npm run build:mcp`), `REPO/tests/fixtures/screen-libraries/ui` (the shell copies it and applies it to a project), the shell with `jq`, `sha256sum` and ImageMagick, the MCP over stdio (no section 6), Playwright over CDP and the app (`select_folder`, `accept_permission_prompt`); with its own visual pass | 25 min |
+| 128 | R136 — Reference fidelity: Material 3 sizes, the scrolling slot, the library's design audit, `select` and the agent texts | `REPO` built (`npm run build` and `npm run build:mcp`), `REPO/libraries/material3-compose` and `REPO/examples/full-example` (the shell copies them and applies the library to two projects), the shell with `jq`, `sha256sum` and `git`, the MCP over stdio (no section 6), Playwright over CDP and the app (`select_folder`, `accept_permission_prompt`); with its own visual pass | 25 min |
 | on demand | RP — Installed app (PWA), in the **on-demand scripts (manual)** | main version or preview (`https:`) and the installable app; only when the owner asks | 15 min |
 | on demand | RF — `index.html` over `file://` (formerly R0.5), in the **on-demand scripts (manual)** | shell with access to GitHub Pages and the computer's Chrome; only when the owner asks | 10 min |
 | on demand | RA — Close the tab in the middle of a save (formerly R6.2), in the **on-demand scripts (manual)** | the `principal` folder and a `tela2.png`; only when the owner asks | 10 min |
@@ -144,7 +145,7 @@ Mapping is a web app to mark rectangular areas on images, organize them into lay
 | on demand | RT — Folder on an Android tablet, in the **on-demand scripts (manual)** | an Android tablet with Chrome and a real project folder; only when the owner asks | 15 min |
 | on demand | RQ — Concept question in a clean Claude Code session (formerly R3.6a), in the **on-demand scripts (manual)** | section 6, the `principal` from R1 moved into the test repository and a new Claude Code session; only when the owner asks | 5 min |
 
-The times are approximate (by number of steps); record the real time in the report. Without the MCP, do only step 2 of section 6 from row 4 (the test repository and the folders, without the `mapping-mcp.js`), run R3.1 to R3.5 and skip R3.6, R3.21, R3.23 and R5, marking them "not executed (no MCP)". The main scripts (R0 to R135) are made for the cloud agent to run **alone**. The **on-demand scripts (manual)**, today RP, RF, RA, RB, RT and RQ, are not part of the full round or the directed one: they run apart, in an on-demand session, only when the owner asks (end of section 8). The dependencies between the scripts are at the start of section 8. Section 9 (advanced manual testing) is a script of its own, after a full round without high or medium findings.
+The times are approximate (by number of steps); record the real time in the report. Without the MCP, do only step 2 of section 6 from row 4 (the test repository and the folders, without the `mapping-mcp.js`), run R3.1 to R3.5 and skip R3.6, R3.21, R3.23 and R5, marking them "not executed (no MCP)". The main scripts (R0 to R136) are made for the cloud agent to run **alone**. The **on-demand scripts (manual)**, today RP, RF, RA, RB, RT and RQ, are not part of the full round or the directed one: they run apart, in an on-demand session, only when the owner asks (end of section 8). The dependencies between the scripts are at the start of section 8. Section 9 (advanced manual testing) is a script of its own, after a full round without high or medium findings.
 
 What this guide **does not** test: whether a panel is easy to find or whether a text is clear to someone who has not read the documentation. That is left to people, in real use.
 
@@ -365,7 +366,7 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 - **[person]** marks the steps the cloud agent does not do alone (appendix A); whoever tests by hand can ignore the mark. The "or `action`" names the recipe that replaces the person in native dialogs (`select_folder`, `save_file`, `open_file`, `accept_permission_prompt`, `cancel_dialog`; each name is a recipe in appendix A, "Native dialogs in the cloud (Xvfb)") and the MCP client over stdio in the requests to Claude Code. In the main scripts no step is left without a substitute (a test checks).
 - **Who changes the guide: marked passages.** `round-guide.mjs` generates the guide with only the requested scripts (also by step range, `R6.3-R6.7`). A passage of this introduction or of appendix A that only certain scripts use goes between `<!-- roteiros: R12 R22 -->` and `<!-- /roteiros -->`, on their own lines; it only enters the guide if one of them is requested. Without a mark, it goes in all of them (when in doubt, do not mark).
 - **A project opens in View.** Before the first step that draws, moves, resizes, deletes or adds images, containers or components, choose **Edit** in the main bar (`edit(page)`, appendix A); reopening the project or reloading the page goes back to View. A step that fails only because **Edit** was forgotten is a script defect (cause `roteiro`). R62 tests the two modes.
-- **Rule for whoever changes the scripts (agents and people).** The main scripts (R0 to R135) are made for the cloud agent to run **alone**: every new or changed step needs a way for the cloud agent to do it (cloud recipe from appendix A, Playwright over CDP, shell or MCP client over stdio) and must say so in the Action.
+- **Rule for whoever changes the scripts (agents and people).** The main scripts (R0 to R136) are made for the cloud agent to run **alone**: every new or changed step needs a way for the cloud agent to do it (cloud recipe from appendix A, Playwright over CDP, shell or MCP client over stdio) and must say so in the Action.
 - **A step a test already covers: the `**Automated:**` mark.** In a main script's step row (never R0 or an on-demand script) the **Expected** cell, the last one, starts with ``**Automated:** `<test file>` › "<title>".`` and then the original text; several tests are separated by `; `, and a mark anywhere else is not a mark. `tests/tooling/testingAutomatedMarks.test.ts` fails on a missing file, a file CI does not run or an absent title.
 - **What the mark does.** `round-guide.mjs` skips a marked step (guide, `--grupos`, `--faixas` and `cloud.mjs passo`, which prints one line; `--include-automated` keeps it) and a script whose steps are all marked; numbering and cross-references stay.
 - **When a step gets the mark.** The test, read in its body, asserts **every** check of the Expected on the same surface (Screen: an e2e or a component test with the same text; Disk: a test that reads what is saved; Response: the same tool or function with the step's input; pixel: a probe of the same point) and CI runs it. A step whose state a later unmarked step needs stays unmarked, so what is left of a script runs alone. Whoever adds such a test may mark the step.
@@ -970,6 +971,12 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 <!-- roteiros: R135 -->
 
 - R135 uses a work folder `W135` with a workspace of its own (`W135/ws/projects`: `flow`, an empty project whose page R135.4 proposes and R135.5 accepts in the app, and `uip`, a copy of `REPO/tests/fixtures/screen-libraries/ui` applied to a project), the shell with `jq` and ImageMagick, the MCP over stdio (no section 6), Playwright over CDP and the app. Parts A, B and C run alone after R135.1: A needs the proposal of R135.4 for its steps in the app (R135.5 to R135.8), B reads the served guide and the workspace skill, C reads `tools/list` and `uip`. It depends on no other script.
+
+<!-- /roteiros -->
+
+<!-- roteiros: R136 -->
+
+- R136 uses a work folder `W136` with a workspace of its own (`W136/ws/projects`: `m3` and `scaf`, the Material 3 library applied to a project each; `m3lib` and `m3bad`, two copies of it; `full`, a copy of `REPO/examples/full-example`), the shell with `jq`, `sha256sum` and `git`, the MCP over stdio (no section 6), Playwright over CDP and the app (only R136.11 and R136.12). Parts A to E run alone after R136.1. It depends on no other script.
 
 <!-- /roteiros -->
 <!-- roteiros: R81 -->
@@ -9893,9 +9900,157 @@ c_texts() { jq -c '[.[]|select(.name=="render_catalog" or .name=="list_component
 
 R135 leaves `W135` (the projects `flow` and `uip`, the library copy `ui` and the helpers); no other script uses them.
 
+### R136 — Reference fidelity: Material 3 sizes, the scrolling slot, the library's design audit, `select` and the agent texts
+
+**What it covers:** the delivery "Reference fidelity" (#5441, epic `epic/reference-fidelity`; MCP 0.134.0 minor, schema 32 and formats unchanged, Material 3 library version 24), in five parts. **A** (R136.2 to R136.5), the Material 3 sizes: a `scaffold` is a column, so its content lies between the bars (64..720 with a small top bar and the navigation bar, 112..720 with a medium one, 64..800 with no bottom bar, whatever the creation order), and the eight controls (`button`, `icon-button`, `icon-toggle-button`, `checkbox`, `switch`, `radio-button`, `chip`, `segmented-button`) occupy 48 on the axes of Compose's `minimumInteractiveComponentSize`. **B** (R136.6 to R136.8), the fill and the scroll: a `fill` child on the main axis of a `row` takes the remaining space (a `button` `fill` in a 328 `row` is 328 wide), a `lazy-row` is a scrolling slot (`"scroll": true`: five `fill` cards take their content size, with no overflow warning) and a library that puts `scroll` anywhere else is refused. **C** (R136.9 to R136.12), the design audit: `audit_container` has no `library.entries`, and `validate_library` at level 3 answers `design`, shown in the Catalog opened from the home screen (a **Design** section on each component page that has findings) and nowhere in the project's Catalog window. **D** (R136.13 to R136.15), `select`: a read tool answers only the keys named, and an unknown or empty `select` is `invalid-arguments` with `known`. **E** (R136.16 to R136.19), the agent texts: the instructions and the guide prescribe no step, order or number of rounds ("The tools at a glance" replaces "Typical flow"), and the guide says what Reject on the canvas does and how to compare a build with its reference. **Rule to check at the end:** the previews and the reads write nothing; the only writes of the shell are the proposals of the previews (`scaf/proposals`) and the two invalid copies of the library (`m3bad`).
+
+**Setup.** The shell with `jq`, `sha256sum` and `git`, Node, the MCP over stdio (appendix A; no section 6), Playwright over CDP and the app (`select_folder`), in **English (US)** at 1280×720, light theme. `REPO` is the Mapping clone at the commit under test, built (`npm run build` and `npm run build:mcp`), and `W136` a work folder of its own, **outside any git work tree**. Everything is in `W136/ws/projects`, the server's root: `m3` and `scaf` (the Material 3 library `REPO/libraries/material3-compose` applied to a project each: `m3` stays untouched and is the project of the Catalog window, `scaf` receives the previews), `m3lib` (a copy of the library, valid), `m3bad` (a copy that R136.8 breaks) and `full` (a copy of `REPO/examples/full-example` with its `specs/`). The helpers: `mcp` runs one MCP call and prints the response as JSON, `mcpi` does the same for a tool that returns an image (saved in `W136/shots`), `instr` prints the server instructions. A screen is 360 × 800.
+
+Common block (every part needs it; `setup_check` is R136.1's check):
+
+```bash
+export W136=<work folder>/r136 && rm -rf "$W136" && mkdir -p "$W136/ws/projects" "$W136/ws/scratch" "$W136/shots"
+export PRJ="$W136/ws/projects"
+(cd "$REPO" && npm run build:mcp > /dev/null)
+export MAPPING_MCP_ARGS="[\"$REPO/dist-mcp/mapping-mcp.js\",\"--root\",\"projects\",\"--scratch\",\"scratch\"]"
+call() { (cd "$W136/ws" && WS="$W136/ws" IMGDIR="$W136/shots" node "$REPO/scripts/testing/mcp-stdio-client.mjs" "$W136/call.json" 2> "$W136/err.txt"); }
+mcp() { printf '[{"name":"%s","args":%s}]' "$1" "$2" > "$W136/call.json"; call | sed "1,/^=== $1\$/d" | jq -r '.[0]' | jq -c .; }
+mcpi() { printf '[{"name":"%s","args":%s,"save":"%s"}]' "$1" "$2" "$3" > "$W136/call.json"; call | sed "1,/^=== $1\$/d" | jq -r '.[0]' | jq -c .; }
+instr() { (printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"r136","version":"1"}}}'; sleep 2) | (cd "$W136/ws" && node "$REPO/dist-mcp/mapping-mcp.js" --root projects --scratch scratch 2>/dev/null) | jq -r '.result.instructions'; }
+for p in m3 scaf; do node "$REPO/scripts/testing/applied-project.mjs" --library "$REPO/libraries/material3-compose" --spec material3-compose.spec.json --out "$PRJ/$p" > /dev/null; done
+cp -r "$REPO/libraries/material3-compose" "$PRJ/m3lib"; cp -r "$REPO/libraries/material3-compose" "$PRJ/m3bad"
+cp -r "$REPO/examples/full-example" "$PRJ/full" && (cd "$REPO" && node -e "import('./scripts/exampleProject.mjs').then(m=>m.materializeSpecs(process.argv[1]))" "$PRJ/full" > /dev/null)
+(cd "$PRJ" && find m3 scaf full -type f | sort | xargs sha256sum) > "$W136/base.txt"
+setup_check() { # R136.1
+  mcp list_projects '{}' | jq -c '[.projects[].path]|sort'; jq -c '[.schemaVersion,.revision,(.containers|length)]' "$PRJ/scaf/mapping.json"
+  jq -c '[.specializations[]|[.id,.version]]' "$PRJ/scaf/mapping.json"; jq -c '[.version,.formatVersion]' "$PRJ/m3lib/material3-compose.spec.json"
+  mcp list_markings '{"project":"full","limit":200}' | jq -c '[.total]'; wc -l < "$W136/base.txt"; }
+```
+
+Part A block (`a_rects <top small|medium|none> <bottom yes|no> <order bars|content>` plans a Scaffold screen and prints the rects of its markings; `plan_rects <ops file>` is also used by part B):
+
+```bash
+plan_rects() { # [valid, component-overflow count], then the rects [x,y,width,height] of the proposal's markings, in order
+  mcp plan_changes "$(jq -c '{project:"scaf",operations:.}' "$1")" | jq -c '[.valid,([.issues.new[]?|select(.kind=="component-overflow" or .code=="component-overflow")]|length)]'
+  mcp propose_changes "$(jq -c '{project:"scaf",title:"R136",operations:.}' "$1")" > /dev/null
+  jq -c '[.changes[]|select(.entity=="marking")|.to.rect|[.x,.y,.width,.height]]' "$(ls -t "$PRJ"/scaf/proposals/*/proposal.json | head -1)"; }
+a_ops() {
+  local TB NB LC
+  TB="{\"type\":\"material3-compose/top-app-bar\",\"slot\":\"topBar\",\"values\":{\"style\":\"$1\",\"title\":\"Title\"}}"
+  NB='{"type":"material3-compose/navigation-bar","slot":"bottomBar"}'
+  LC='{"type":"material3-compose/lazy-column","slot":"content","values":{"width":"fill","height":"fill"}}'
+  [ "$1" = none ] && TB=; [ "$2" = no ] && NB=
+  if [ "$3" = bars ]; then set -- $TB $NB $LC; else set -- $LC $TB $NB; fi
+  jq -n -c --argjson k "$(printf '%s\n' "$@" | jq -s -c .)" '[{"op":"add_container","as":"$s","name":"Screen","width":360,"height":800,"background":"#FFFFFF"},{"op":"create_tree","container":"$s","tree":{"type":"material3-compose/scaffold","values":{"width":"fill","height":"fill"},"children":$k}}]'; }
+a_rects() { a_ops "$@" > "$W136/ops-a.json"; plan_rects "$W136/ops-a.json"; }
+a_png() { a_ops small yes bars > "$W136/ops-a.json"; mcpi render_container "$(jq -c '{project:"scaf",ref:"$s",zoom:1,operations:.}' "$W136/ops-a.json")" scaffold.png | jq -c '[.format,.width,.height]'; }
+a_controls() { for t in button icon-button icon-toggle-button checkbox switch radio-button chip segmented-button; do echo -n "$t "
+  mcp measure_component "{\"project\":\"scaf\",\"specId\":\"material3-compose\",\"type\":\"$t\"}" | jq -c '[.units.width,.units.height]'; done
+  mcp measure_component '{"project":"scaf","specId":"material3-compose","type":"button","values":{"label":"Save"}}' | jq -c '[.units.width,.units.height]'; }
+```
+
+Part B block (the two screens of the fill and the scroll, and the library that puts `scroll` where it does not belong):
+
+```bash
+cat > "$W136/ops-b1.json" <<'JSON'
+[{"op":"add_container","as":"$s","name":"Row screen","width":360,"height":800,"background":"#FFFFFF"},
+ {"op":"create_tree","container":"$s","tree":{"type":"material3-compose/row","values":{"width":"fixed","fixedWidth":328},"children":[{"type":"material3-compose/button","values":{"label":"Save","width":"fill"}}]}}]
+JSON
+cat > "$W136/ops-b2.json" <<'JSON'
+[{"op":"add_container","as":"$s","name":"Cards","width":360,"height":800,"background":"#FFFFFF"},
+ {"op":"create_tree","container":"$s","tree":{"type":"material3-compose/lazy-row","values":{"width":"fixed","fixedWidth":360,"height":"fixed","fixedHeight":120},"children":[
+  {"type":"material3-compose/card","values":{"title":"One","width":"fill"}},
+  {"type":"material3-compose/card","values":{"title":"Two","width":"fill"}},
+  {"type":"material3-compose/card","values":{"title":"Three","width":"fill"}},
+  {"type":"material3-compose/card","values":{"title":"Four","width":"fill"}},
+  {"type":"material3-compose/card","values":{"title":"Five","width":"fill"}}]}}]
+JSON
+b_scroll() { # divider.json with `scroll` on a row layout of the template, then on a none layout; the library errors each time
+  for l in '{"type":"row","scroll":true}' '{"type":"none","scroll":true}'; do
+    jq --argjson l "$l" '.template.layout=$l' "$REPO/libraries/material3-compose/components/divider.json" > "$PRJ/m3bad/components/divider.json"
+    mcp validate_library '{"path":"m3bad"}' | jq -c '[.valid,[.errors[]|[.file,.path,.message]],has("design")]'; done; }
+```
+
+Part C block (the audit of a screen, and the library's design):
+
+```bash
+cat > "$W136/ops-c.json" <<'JSON'
+[{"op":"add_container","as":"$s","name":"Dialog","width":360,"height":800,"background":{"$token":"background"}},
+ {"op":"create_tree","container":"$s","tree":{"type":"material3-compose/column","values":{"width":"fill"},"children":[
+  {"type":"material3-compose/button","values":{"label":"Cancel","style":"outlined"}},
+  {"type":"material3-compose/list-item","values":{"headlineContent":"Ana","supportingContent":"Owner","trailingContent":"12 min"}}]}}]
+JSON
+sed 's/{"\$token":"background"}/"#FEF7FF"/' "$W136/ops-c.json" > "$W136/ops-c2.json"
+c_audit() { for f in ops-c ops-c2; do mcp audit_container "$(jq -c '{project:"m3",ref:"$s",operations:.}' "$W136/$f.json")" > "$W136/audit-$f.json"
+  jq -c '[(.findings|length),.counts,(.library|keys)]' "$W136/audit-$f.json"; done
+  jq -c '.findings[]|[.check,.rule,.severity,.measured.sample,.measured.ratio,.measured.text,.measured.background,[.drawingModes[].mode]]' "$W136/audit-ops-c2.json"; }
+c_library() { mcp validate_library '{"path":"m3lib","level":3}' > "$W136/vl.json"
+  jq -c '[.valid,(.design|keys),(.design.findings|length),(.design.types|length)]' "$W136/vl.json"
+  jq -c '[.design.findings[].type]|unique' "$W136/vl.json"
+  jq -c '[.design.findings[]|select(.type=="list-item" or .type=="chip" or .type=="button")|[.type,.check,.rule,.severity,.modes]]' "$W136/vl.json"
+  jq -c '.design.findings[0]|keys' "$W136/vl.json"
+  mcp validate_library '{"path":"m3bad"}' | jq -c '[.valid,has("design")]'; }
+```
+
+Part D block (what a read returns; `Item 1` is the item of the screen "Order details"):
+
+```bash
+d_ref() { mcp list_markings '{"project":"full","limit":200}' | jq -r '[.markings[]|select(.name=="Item 1")|.ref][0]'; }
+d_bytes() { local R; R=$(d_ref); echo "$R"
+  mcp get_code_hints "{\"project\":\"full\",\"ref\":\"$R\",\"platform\":\"compose\"}" > "$W136/h-all.json"
+  mcp get_code_hints "{\"project\":\"full\",\"ref\":\"$R\",\"platform\":\"compose\",\"select\":{\"tree\":true}}" > "$W136/h-tree.json"
+  jq -c 'keys' "$W136/h-all.json" "$W136/h-tree.json"; echo "$(wc -c < "$W136/h-all.json") $(wc -c < "$W136/h-tree.json")"
+  echo "tree-only is under 10%: $([ $(( $(wc -c < "$W136/h-tree.json") * 10 )) -lt $(wc -c < "$W136/h-all.json") ] && echo yes || echo no)"; }
+d_tree() { mcp get_tree '{"project":"full","ref":"mapping://full/i/1c281db4","select":{"trees":{"root":true,"nodes":true}}}' | jq -c '[(.|keys),(.trees|length),.trees[0]]'
+  mcp get_tree '{"project":"full","ref":"mapping://full/i/1c281db4"}' | jq -c '[(.|keys),(.trees|length),(.trees[0]|keys)]'; }
+d_errors() { mcp get_tree '{"project":"full","ref":"mapping://full/i/1c281db4","select":{"nope":true}}' | jq -c '[.error.code,.error.known]'
+  mcp get_tree '{"project":"full","ref":"mapping://full/i/1c281db4","select":{}}' | jq -c '[.error.code,.error.message]'; }
+```
+
+Part E block (the instructions, the guide and the texts an agent reads):
+
+```bash
+e_instr() { instr > "$W136/instr.txt"; wc -m < "$W136/instr.txt"; grep -c "Typical flow" "$W136/instr.txt"
+  grep -o "The tools at a glance\|get_design_guidance\|audit_container\|Building a screen" "$W136/instr.txt" | sort -u; }
+e_guide() { mcp read_doc '{"doc":"AGENT-GUIDE.md"}' | jq -c '[.sections[]|select(.slug|test("^(choosing-what-a-read-returns-select|the-tools-at-a-glance|building-a-screen|comparing-what-was-built-with-the-reference|typical-flow)$"))|[.slug,.level]]'
+  for s in choosing-what-a-read-returns-select the-tools-at-a-glance building-a-screen comparing-what-was-built-with-the-reference what-the-user-reviews linking-a-proposal-to-the-conversation; do
+    mcp read_doc "{\"doc\":\"AGENT-GUIDE.md\",\"section\":\"$s\"}" | jq -r .text > "$W136/sec-$s.txt"; done
+  cd "$W136" && echo "rounds/questions: $(cat sec-*.txt | grep -ciE 'at most three (questions|rounds)')  typical-flow: $(cat sec-*.txt | grep -ci 'typical flow')  fill-alone: $(cat sec-*.txt | grep -ci 'fill alone does not grow')"
+  grep -c "Reject on the quick review\|Rejecting on the canvas writes no decision" sec-what-the-user-reviews.txt sec-linking-a-proposal-to-the-conversation.txt
+  grep -c "render_container. with .compare\|about 2 px" sec-comparing-what-was-built-with-the-reference.txt; }
+e_texts() { (cd "$REPO" && git grep -n "Typical flow\|fill alone does not grow\|at most three questions\|at most three rounds" -- . ':!changelog' ':!docs/design-system' ':!docs/MCP.md' ':!tests' ':!docs/TESTING.md' ':!scripts/testing/screen-bench' | wc -l); }
+e_same() { (cd "$PRJ" && find m3 full scaf/mapping.json -type f | sort | xargs sha256sum) | diff - <(grep -E ' (m3/|full/|scaf/mapping\.json)' "$W136/base.txt") && echo same; ls "$PRJ/scaf/proposals" | wc -l; }
+```
+
+| Step | Action | Expected |
+| --- | --- | --- |
+| R136.1 | **Setup (shell).** Run the whole common block, then the Part A block (the `plan_rects` function is used by part B too) and the blocks of parts B to E. Then `setup_check`. | **Disk:** `["full","m3","scaf"]`; `[32,0,0]` (`scaf` is at revision 0, with no container); `[["material3-compose",24]]` (the library applied at version 24); `[24,43]` (`m3lib` is version 24, `formatVersion` 43); `[31]` (the markings of `full`) and `686` (the files of `m3`, `scaf` and `full`, in `base.txt`, that R136.19 compares). |
+| R136.2 | **A: the content lies between the bars, in the two creation orders (MCP).** `a_rects small yes bars`; `a_rects small yes content`; `a_png`; open `scaffold.png`. | **Response:** each call prints `[true,0]` (valid, no `component-overflow`) and the rects of the markings of the proposal as `[x,y,width,height]`. `bars`: `[[0,0,360,800],[0,0,360,64],[0,720,360,80],[0,64,360,656]]` (the screen, the small top bar 0..64, the navigation bar 720..800, the content 64..720); `content` (the content created first): `[[0,0,360,800],[0,64,360,656],[0,0,360,64],[0,720,360,80]]`: the same three rects, the content always 64..720; then `["png",360,800]`. **Image:** `scaffold.png` shows the title **Title** at the top and the navigation bar as a tinted band at the bottom (720..800); nothing between them. |
+| R136.3 | **A: a medium top bar pushes the content (MCP).** `a_rects medium yes bars`. | **Response:** `[true,0]` (no `component-overflow` although the content is shorter) and `[[0,0,360,800],[0,0,360,112],[0,720,360,80],[0,112,360,608]]`: the medium bar is 112 high and the content 112..720. |
+| R136.4 | **A: without a bottom bar, and without a top bar (MCP).** `a_rects small no bars`; `a_rects none yes bars`. | **Response:** `[true,0]` and `[[0,0,360,800],[0,0,360,64],[0,64,360,736]]` (no bottom bar: the content goes down to 800), then `[true,0]` and `[[0,0,360,800],[0,720,360,80],[0,0,360,720]]` (no top bar: the content starts at 0 and stops at the bar). |
+| R136.5 | **A: the controls occupy 48 (MCP).** `a_controls`. | **Response:** one line per type with `[width,height]` of the `units` of `measure_component`: `button [83,48]`, `icon-button [48,48]`, `icon-toggle-button [48,48]`, `checkbox [200,48]`, `switch [200,48]`, `radio-button [200,48]`, `chip [67,48]`, `segmented-button [58,48]` (the height is 48 in all eight); then `[79,48]` for the `button` with `values.label` `Save` (the width follows the label, the height stays 48). The widths may differ by a unit or two if the fonts differ; the height is exactly 48. |
+| R136.6 | **B: a `fill` button in a fixed row takes the whole row (MCP).** `plan_rects "$W136/ops-b1.json"`. | **Response:** `[true,0]` and `[[0,0,328,48],[0,0,328,48]]`: the `row` is 328 wide and its `button` (`width` `fill`) is 328 × 48 (it used to be 136). |
+| R136.7 | **B: five `fill` cards in a lazy row take their content (MCP).** `plan_rects "$W136/ops-b2.json"`. | **Response:** `[true,0]` (no overflow although the cards pass the 360 of the row) and `[[0,0,360,120],[0,0,62,56],[62,0,63,56],[125,0,75,56],[200,0,66,56],[266,0,63,56]]`: the row is 360 × 120 and each card has the width of its title, side by side from x 0 to 329, none shrunk to fit. |
+| R136.8 | **B: `scroll` only on a slot with a row, column or grid layout (MCP).** `b_scroll`. | **Response:** `[false,[["components/divider.json","template.layout.scroll","scroll is only valid on a slot"]],false]` (`scroll` on a layout that is not a slot of the component) and `[false,[["components/divider.json","template.layout.scroll","scroll needs a row, column or grid layout"]],false]` (on a `none` layout): the library is not valid and has no `design` key. |
+| R136.9 | **C: the audit has no library group (MCP).** `c_audit`. | **Response:** `[0,{"must":0,"should":0,"checks":{}},["basis","spec"]]` for the screen with the `background` token (no finding; the `library` key has only `basis` and `spec`, no `entries`); `[1,{"must":1,"should":0,"checks":{"contrast-low":1}},["basis","spec"]]` for the same screen with the literal `#FEF7FF`; and the finding `["contrast-low","color.text-contrast","must","Cancel",1.62,"#cac4d0","#fef7ff",["dark"]]`: only in the dark drawing (the literal background does not follow the mode, the button's label does), never in the light one; no finding for the outlined border or the small trailing text of the list item. |
+| R136.10 | **C: `validate_library` answers the design of the library (MCP).** `c_library` (about 6 s). | **Response:** `[true,["findings","types"],30,50]` (valid; `design` has `findings` and `types`: 30 findings, 50 types); the 13 types with a finding: `["badge","bottom-app-bar","chip","extended-fab","fab","icon-button","list-item","radio-button","search-bar","segmented-button","spacer","time-picker","top-app-bar"]` (no `button`); `["chip","contrast-parts-low","color.non-text-contrast","must",["light"]]`, `["list-item","text-too-small","typography.min-size","should",["light","dark"]]` and `["chip","contrast-parts-low","color.non-text-contrast","must",["dark"]]`; the keys of a finding `["cases","check","expected","hint","measured","modes","rule","severity","type"]`; and `[false,false]` for `m3bad` (invalid, so no `design`). |
+| R136.11 | **C: the Catalog opened from the home screen shows a Design section (app).** On the home screen, **Open library** with `$PRJ/m3lib` (`select_folder`); wait until the validation line at the top stops saying **Validating**; read it. Open **List item** in **Components**, read `.catalog-design-findings` and `.catalog-design-finding`; then **Chip** and **Button**. Capture the **List item** page as `c-design.png` ("Visual: Design section"). | **Screen:** the validation line ends with **30 design finding(s) in the library drawings.** **List item**: a **Design** heading and one `.catalog-design-finding` (`data-severity` `should`) with `typography.min-size`, **Should fix**, **Measured**, **Expected**, **Cases** and **Modes** `light, dark`, and the hint as a muted paragraph. **Chip**: two `.catalog-design-finding` (`must`, **Must fix**, `color.non-text-contrast`; one with **Modes** `light` and one with `dark`). **Button**: no **Design** heading. |
+| R136.12 | **C: the project's Catalog window shows none (app).** Close the library (back to the home screen), **Open folder** `$PRJ/m3` (`select_folder`; `accept_permission_prompt` if it asks), **Edit** if offered, open the **Catalog** window (`Ctrl+Shift+9`), **Components** and **List item**; read `.catalog-design-findings`. Capture the window as `c-window.png`. | **Screen:** the page of **List item** has its fields and examples and **no** **Design** heading and no `.catalog-design-finding` (count `0`) and the same for **Chip**. |
+| R136.13 | **D: `select` gives the part of a read that was asked for (MCP).** `d_bytes`. | **Response:** the ref of **Item 1**, `["direction","marking","platform","repos","tree","types"]` (the keys of `get_code_hints` without `select`) and `["tree"]` (with `"select":{"tree":true}`); `23275 868` (bytes printed, new line included; the exact numbers may change with the example project, but the second is a small fraction of the first); `tree-only is under 10%: yes`. |
+| R136.14 | **D: `select` on a read tool with nested keys (MCP).** `d_tree`. | **Response:** `[["trees"],6,{"root":"mapping://full/m/4daee06e","nodes":1}]` (only `trees`; six trees, each with only `root` and `nodes`) and `[["container","trees"],6,["at","container","nodes","omitted","root","tree"]]` (the same call with no `select`: `container` too and the whole item). |
+| R136.15 | **D: an unknown or an empty `select` is refused with the keys it could have (MCP).** `d_errors`. | **Response:** `["invalid-arguments",["container","trees","alias","provisional","preview","warning"]]` (the `error.known` list: the keys of the answer) and `["invalid-arguments","select is empty: name at least one key of the answer"]`. Nothing is returned for the read. |
+| R136.16 | **E: the instructions describe what the tools give, with no "Typical flow" (MCP).** `e_instr`. | **Response:** `4009` (characters of the server instructions), `0` (no "Typical flow") and the four names `Building a screen`, `The tools at a glance`, `audit_container`, `get_design_guidance`. |
+| R136.17 | **E: the guide sections, with no prescribed number of rounds (MCP).** `e_guide`. | **Response:** the sections `[["choosing-what-a-read-returns-select",3],["the-tools-at-a-glance",2],["building-a-screen",3],["comparing-what-was-built-with-the-reference",3]]` (no `typical-flow`); `rounds/questions: 0  typical-flow: 0  fill-alone: 0` (the six sections read cite none of "at most three questions", "at most three rounds", "Typical flow", "fill alone does not grow"); `1` for each of the two sections of the review and the conversation (the sentence that Reject on the canvas writes no decision and leaves the proposal open); and `2` for the comparison section (`render_container` with `compare`, the limit of about 2 px). |
+| R136.18 | **E: no text of an agent cites what left (shell).** `e_texts`. | **Shell:** `0` (outside the records of the changelog, the design-system records, the "Change in" history of `docs/MCP.md`, the screen-bench history and the tests, no file cites "Typical flow", "fill alone does not grow", "at most three questions" or "at most three rounds"; `mappings-workspace/AGENTS.md` and `examples/workspace/AGENTS.md` name "The tools at a glance"). |
+| R136.19 | **The reads write nothing (shell).** `e_same`. | **Shell:** `same` (the project `m3`, the project `full` and the `mapping.json` of `scaf` are byte for byte what `base.txt` recorded) and `7` (the proposals of the previews of R136.2 to R136.7 in `scaf/proposals`: two, one, two, one and one). |
+
+**Visual pass, 1280 × 720 and 900 × 720** (`page.setViewportSize`), in the light and then the dark theme (**Settings** › **Theme**). Capture ("Visual: <name>"): `scaffold.png` of R136.2 (the title and the bottom band with the content between them); the **List item** page of R136.11 (`c-design.png`: the finding with its severity, its facts and its hint readable, no text cut or overlapping, **Must fix** and **Should fix** distinct from each other and from the page text); the Catalog window of R136.12 (`c-window.png`: no **Design** heading). Check that in the dark theme the finding keeps its contrast and its severity color.
+
+R136 leaves `W136` (the projects `m3`, `scaf` and `full`, the library copies `m3lib` and `m3bad` and the helpers); no other script uses them.
+
 ### On-demand scripts (manual)
 
-**Entry criterion.** The main test scripts (R0 to R135) are made for the cloud agent to run on its own. A test goes here when it needs the owner's interaction and is **not very relevant** (the rule is in the conventions at the start of this section). These test scripts **only run when the owner asks**, in an on-demand session: they never enter the full round or the directed one, and outside the requested session they do not even appear in the report. The codes and the content do not change. R0.5, R6.2 and R3.6a have already moved here (RF, RA and RQ), by the owner's decision, after not working on their own in a round without interaction.
+**Entry criterion.** The main test scripts (R0 to R136) are made for the cloud agent to run on its own. A test goes here when it needs the owner's interaction and is **not very relevant** (the rule is in the conventions at the start of this section). These test scripts **only run when the owner asks**, in an on-demand session: they never enter the full round or the directed one, and outside the requested session they do not even appear in the report. The codes and the content do not change. R0.5, R6.2 and R3.6a have already moved here (RF, RA and RQ), by the owner's decision, after not working on their own in a round without interaction.
 
 #### RP — Installed app (PWA)
 
