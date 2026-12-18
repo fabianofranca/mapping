@@ -5,7 +5,7 @@ import { files } from '../support/material3Library';
 
 // Finding R9.22 of #1355 (fix CL1): the script said "1 warning" and `children[1]`, but the
 // Material 3 package already brings the `parâmetro fora da ficha` warnings and the `label` node is
-// `children[4].children[2]`. The test assembles the real package with the invalid `family` and ties
+// `children[0].children[4].children[2]`. The test assembles the real package with the invalid `family` and ties
 // the script text to the result.
 
 const BUTTON = 'components/button.json';
@@ -16,12 +16,14 @@ const withFamily = (): typeof files =>
     if (f.path !== BUTTON || f.text === undefined) return f;
     const json = JSON.parse(f.text) as {
       template: {
-        children: { children: { name: string; font: Record<string, unknown> }[] }[];
+        children: {
+          children: { children: { name: string; font: Record<string, unknown> }[] }[];
+        }[];
       };
     };
-    const label = json.template.children[4]?.children[2];
+    const label = json.template.children[0]?.children[4]?.children[2];
     if (label?.name !== 'label')
-      throw new Error('label node is not at children[4].children[2]');
+      throw new Error('label node is not at children[0].children[4].children[2]');
     label.font.family = FAMILY;
     return { ...f, text: JSON.stringify(json, null, 2) };
   });
@@ -40,7 +42,7 @@ describe('R9.22 of the script matches the Material 3 package validator', () => {
   it('the new warning is the only one in button.json and cites the path and the value', () => {
     expect(altered.errors).toEqual([]);
     expect(added.map((w) => w.path)).toEqual([
-      'template.children[4].children[2].font.family',
+      'template.children[0].children[4].children[2].font.family',
     ]);
     expect(added[0]?.message).toContain(FAMILY);
     expect(altered.warnings.length).toBe(base.warnings.length + 1);
@@ -51,7 +53,7 @@ describe('R9.22 of the script matches the Material 3 package validator', () => {
     expect(row).toContain('exactly 1 warning');
     expect(base.warnings).toEqual([]);
     expect(row).not.toMatch(/one item in `warnings`/);
-    expect(row).toContain('template.children[4].children[2]');
+    expect(row).toContain('template.children[0].children[4].children[2]');
     expect(row).not.toContain('`children[1]` of the frame');
     expect(row).not.toContain('parameter outside the signature');
     expect(row).not.toMatch(/usual warnings|plus 1/);

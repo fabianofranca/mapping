@@ -414,7 +414,7 @@
         "x": 16,
         "y": 88,
         "width": 300,
-        "height": 32
+        "height": 48
       },
       "needsReview": false,
       "locked": false,
@@ -431,7 +431,7 @@
         "x": 16,
         "y": 88,
         "width": 83,
-        "height": 32
+        "height": 48
       },
       "needsReview": false,
       "locked": false,
@@ -448,7 +448,7 @@
         "x": 107,
         "y": 88,
         "width": 94,
-        "height": 32
+        "height": 48
       },
       "needsReview": false,
       "locked": false,
@@ -465,7 +465,7 @@
         "x": 209,
         "y": 88,
         "width": 107,
-        "height": 32
+        "height": 48
       },
       "needsReview": false,
       "locked": false,
@@ -499,7 +499,7 @@
         "x": 16,
         "y": 248,
         "width": 219,
-        "height": 120
+        "height": 160
       },
       "needsReview": false,
       "locked": false,
@@ -516,7 +516,7 @@
         "x": 16,
         "y": 248,
         "width": 219,
-        "height": 32
+        "height": 48
       },
       "needsReview": false,
       "locked": false,
@@ -531,9 +531,9 @@
       "name": "Dark mode",
       "rect": {
         "x": 16,
-        "y": 288,
+        "y": 304,
         "width": 219,
-        "height": 32
+        "height": 48
       },
       "needsReview": false,
       "locked": false,
@@ -548,9 +548,9 @@
       "name": "Email news",
       "rect": {
         "x": 16,
-        "y": 328,
+        "y": 360,
         "width": 219,
-        "height": 40
+        "height": 48
       },
       "needsReview": false,
       "locked": false,
@@ -566,7 +566,7 @@
       "rect": {
         "x": 16,
         "y": 392,
-        "width": 330,
+        "width": 321,
         "height": 104
       },
       "needsReview": false,
@@ -584,7 +584,7 @@
         "x": 16,
         "y": 504,
         "width": 100,
-        "height": 40
+        "height": 48
       },
       "needsReview": false,
       "locked": false,
@@ -601,7 +601,7 @@
         "x": 120,
         "y": 620,
         "width": 79,
-        "height": 40
+        "height": 48
       },
       "needsReview": false,
       "locked": false,
@@ -703,7 +703,7 @@
         "x": 16,
         "y": 480,
         "width": 122,
-        "height": 40
+        "height": 48
       },
       "needsReview": false,
       "locked": false,

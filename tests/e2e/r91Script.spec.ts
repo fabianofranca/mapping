@@ -225,12 +225,12 @@ test('R91.2 — a component container exports its drawing', async () => {
   await openRowMenu('Save');
   await runExport();
   const d = await decodeExport(2, [
-    [40, 20],
+    [40, 24],
     [1, 1],
   ]);
-  expect([d.width, d.height]).toEqual([79, 40]);
+  expect([d.width, d.height]).toEqual([79, 48]);
   expect((await saves())[1]).toBe('Settings-e5a1a106.png');
-  const centre = pixelOf(d, 40, 20);
+  const centre = pixelOf(d, 40, 24);
   expect(centre[3]).toBeGreaterThan(0);
   expect(centre).not.toEqual(pixelOf(d, 1, 1));
 });
@@ -626,7 +626,7 @@ test('R91.9 — View mode keeps exporting', async () => {
   await runExport();
   expect((await saves())[7]).toBe(`Settings-${save.id.slice(0, 8)}.png`);
   const button = await decodeExport(8);
-  expect([button.width, button.height]).toEqual([79, 40]);
+  expect([button.width, button.height]).toEqual([79, 48]);
   expect(sha(await mappingText())).toBe(afterSolta);
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveAttribute(

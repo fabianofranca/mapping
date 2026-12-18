@@ -12,6 +12,7 @@ import {
   maskTextValues,
   v1IconValues,
   v1WithEstados,
+  COMPOSE_MIN_SIZES,
   COMPOSE_SIZES,
 } from '../support/material3Library';
 import v1 from '../fixtures/material3-m2-v1.json';
@@ -80,7 +81,7 @@ describe('M2 — layout and actions in format 4', () => {
       expect(maskTextValues(type.fields, now.preview as Rec)).toEqual(
         maskTextValues(type.fields, previewBefore),
       );
-      expect(now.minSize).toEqual(before.minSize);
+      expect(now.minSize).toEqual(COMPOSE_MIN_SIZES[id] ?? before.minSize);
       expect(now.size).toEqual(COMPOSE_SIZES[id] ?? before.size);
     },
   );

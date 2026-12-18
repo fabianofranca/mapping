@@ -6,11 +6,11 @@
   "description": "20 radio button in a 24 area (RadioButtonPadding 2 on each side), with a label beside it: ring of 2 and, when selected, a 10 dot in the same color.",
   "size": {
     "width": 200,
-    "height": 40
+    "height": 48
   },
   "sizing": {
     "width": "fill",
-    "height": 40
+    "height": 48
   },
   "preview": {
     "label": "Credit card",
@@ -29,7 +29,7 @@
         "type": "frame",
         "name": "area",
         "width": 24,
-        "height": 40,
+        "height": 48,
         "layout": {
           "type": "none"
         },
