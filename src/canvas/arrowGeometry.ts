@@ -443,6 +443,30 @@ export function arrowHandleAt(
   return best;
 }
 
+/**
+ * The through point (bend) under `c`, the closest within reach, ignoring the priority of the ends: for a
+ * double click, a bend that sits at the tip must win over the tip handle, or it could never be removed.
+ */
+export function arrowBendAt(
+  shape: ArrowShape,
+  c: Point,
+  zoom: number,
+  radius = ARROW_HANDLE_HIT_RADIUS,
+): ArrowHandle | null {
+  const reach = radius / zoom;
+  let best: ArrowHandle | null = null;
+  let bestDistance = Infinity;
+  for (const handle of arrowHandles(shape, zoom)) {
+    if (handle.kind !== 'point') continue;
+    const distance = dist(c, handle.at);
+    if (distance <= reach && distance < bestDistance) {
+      best = handle;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
 /** Center of the marking's link handle (canvas): outside the right edge, at the middle of the side. */
 export function linkHandlePoint(rect: Rect, zoom: number): Point {
   return {
