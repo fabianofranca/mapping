@@ -372,11 +372,11 @@ describe('Material 3 (Compose) library', () => {
     expect(report.warnings).toEqual([]);
   }, 30_000);
 
-  it('is formatVersion 43, version 23, with tokens in light and dark modes and the compose platform in androidx pinned at the commit', () => {
+  it('is formatVersion 43, version 24, with tokens in light and dark modes and the compose platform in androidx pinned at the commit', () => {
     expect(spec).toMatchObject({
       formatVersion: 43,
       id: 'material3-compose',
-      version: 23,
+      version: 24,
       icons: 'icons/material-icons.json',
     });
     expect(spec.tokens?.modes).toEqual(['light', 'dark']);
@@ -1072,7 +1072,7 @@ describe('Material 3 (Compose) library update with the numeric slider', () => {
       [3, 22],
       [4, 22],
       [5, 22],
-      [22, spec.version],
+      [22, 23], // version 24 (the Scaffold column) has no migration step
     ]);
     const report = validateLibrary({ files, specPath: SPEC_FILE, previous });
     expect(report.errors).toEqual([]);

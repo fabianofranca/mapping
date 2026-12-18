@@ -17,7 +17,7 @@
   },
   "checkbox": {
     "width": "fill",
-    "height": 40
+    "height": 48
   },
   "chip": {
     "width": "hug",
@@ -50,12 +50,12 @@
     "height": 56
   },
   "icon-button": {
-    "width": 40,
-    "height": 40
+    "width": 48,
+    "height": 48
   },
   "icon-toggle-button": {
-    "width": 40,
-    "height": 40
+    "width": 48,
+    "height": 48
   },
   "icon": {
     "width": 24,
@@ -83,11 +83,11 @@
   },
   "radio-button": {
     "width": "fill",
-    "height": 40
+    "height": 48
   },
   "segmented-button": {
     "width": "hug",
-    "height": 40
+    "height": 48
   },
   "short-navigation-bar": {
     "width": "fill",
@@ -99,7 +99,7 @@
   },
   "switch": {
     "width": "fill",
-    "height": 32
+    "height": 48
   },
   "tabs": {
     "width": "fill",

@@ -86,21 +86,21 @@ const firstIcon = (d: Drawing) =>
 describe('MC5 group C — button, the height follows the label lines (Button.kt 144 to 150)', () => {
   const STYLES = ['filled', 'tonal', 'outlined', 'text', 'elevated'];
 
-  it('sizing.height is hug, the root keeps the minimum of 40 and the content and the label hug the height', () => {
+  it('sizing.height is hug, the root keeps the minimum of 48 and the content and the label hug the height', () => {
     const comp = entryOf('button').component!;
     expect(resolveSizing(comp, { height: 'wrap' }).height.spec).toBe('hug');
-    expect(comp.size.height).toBe(40);
-    expect(comp.template.minHeight).toBe(40);
+    expect(comp.size.height).toBe(48);
+    expect(comp.template.minHeight).toBe(48);
     expect(templateNodes('button', 'content')[0]!.height).toBe('hug');
     expect(templateNodes('button', 'label')[0]!.height).toBe('hug');
   });
 
   it.each(MODES)(
-    'the 136-wide marking: 1 line measures 40 and 2 lines measure 56 (8 + 40 + 8) (%s)',
+    'the 136-wide marking: 1 line measures 48 (the minimum) and 2 lines measure 56 (8 + 40 + 8) (%s)',
     (mode) => {
-      expect(arrange('button', { label: 'Save' }, 136, 40, mode)).toEqual({
+      expect(arrange('button', { label: 'Save' }, 136, 48, mode)).toEqual({
         width: 136,
-        height: 40,
+        height: 48,
       });
       expect(arrange('button', { label: 'Save and continue' }, 136, 40, mode)).toEqual({
         width: 136,
@@ -143,13 +143,13 @@ describe('MC5 group C — button, the height follows the label lines (Button.kt 
     },
   );
 
-  it('the one-line label stays centered by the capital letter in the 40 box', () => {
+  it('the one-line label stays centered by the capital letter in the 48 box', () => {
     const { drawing } = drawFitted('button', { label: 'Save' }, 'light', {
       width: 136,
-      height: 40,
+      height: 48,
     });
     const text = boxOf(drawing, textOf(drawing, 'label'));
-    near(text.y + text.height / 2, 20, 0);
+    near(text.y + text.height / 2, 24, 0);
     expect(textOf(drawing, 'label').style.verticalAlign).toBe('cap-middle');
   });
 });
@@ -206,27 +206,27 @@ describe('MC5 group C — extended-fab, the height follows the label lines (Floa
 describe('MC5 group C — chip, the height follows the label lines (Chip.kt 2059)', () => {
   const long = 'Add meeting to the shared calendar';
 
-  it('sizing.height is hug, the root keeps the minimum of 32 and the content and the label hug the height', () => {
+  it('sizing.height is hug, the root keeps the minimum of 48 and the content and the label hug the height', () => {
     const comp = entryOf('chip').component!;
     expect(comp.sizing?.height).toBe('hug');
-    expect(comp.size.height).toBe(32);
-    expect(comp.template.minHeight).toBe(32);
+    expect(comp.size.height).toBe(48);
+    expect(comp.template.minHeight).toBe(48);
     expect(templateNodes('chip', 'content')[0]!.height).toBe('hug');
     expect(templateNodes('chip', 'label')[0]!.height).toBe('hug');
   });
 
   it.each(MODES)(
-    'one line measures 32 and two lines measure 40 (Compose adds no vertical padding) (%s)',
+    'one line and two lines both measure 48 (the two-line content, 40, is under the minimum) (%s)',
     (mode) => {
-      expect(arrange('chip', { label: 'Open now' }, 232, 32, mode)).toEqual({
+      expect(arrange('chip', { label: 'Open now' }, 232, 48, mode)).toEqual({
         width: 232,
-        height: 32,
+        height: 48,
       });
       const values = { label: long, style: 'assist' };
-      const fit = arrange('chip', values, 232, 32, mode);
+      const fit = arrange('chip', values, 232, 48, mode);
       const { drawing } = drawFitted('chip', values, mode, fit);
       expect(linesOf(drawing, 'label')).toBe(2);
-      expect(fit).toEqual({ width: 232, height: 40 });
+      expect(fit).toEqual({ width: 232, height: 48 });
       expect(drawing.warnings).toEqual([]);
     },
   );
@@ -258,13 +258,13 @@ describe('MC5 group C — chip, the height follows the label lines (Chip.kt 2059
     'the long label breaks in the width that is left: the content takes the marking width, without warnings ($style $name, $mode)',
     ({ style, icons, mode }) => {
       const values = { label: long, style, ...icons };
-      const fit = arrange('chip', values, 200, 32, mode);
+      const fit = arrange('chip', values, 200, 48, mode);
       const { drawing } = drawFitted('chip', values, mode, fit);
       const content = boxOf(drawing, visible(drawing, 'content')[0]!);
       near(content.x, 0);
       near(content.width, fit.width);
       expect(drawing.warnings).toEqual([]);
-      expect(fit.height).toBe(Math.max(32, 20 * linesOf(drawing, 'label')));
+      expect(fit.height).toBe(Math.max(48, 20 * linesOf(drawing, 'label')));
     },
   );
 });

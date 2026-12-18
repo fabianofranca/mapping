@@ -2,7 +2,6 @@ import { t } from '../../i18n';
 import { projectIndex, type DesignFinding, type Project } from '../../model';
 import type { ProposalDesignEntry } from '../../store/designAudit';
 import { DesignFindingRow } from '../DesignFindingRow';
-import { DesignLibraryEntries } from '../DesignLibraryEntries';
 import { citesRule, findingMessage } from '../designFindingText';
 import { Section } from '../DetailsSection';
 import { useEditor } from '../EditorContext';
@@ -63,7 +62,6 @@ function ContainerEntry({
           <FindingRow key={i} finding={f} after={after} description={description} />
         ))}
       </ul>
-      <DesignLibraryEntries entries={entry.library} />
       <p class="muted review-design-counts">
         {t('review.design.counts', { existing: entry.existing, skipped: entry.skipped })}
       </p>

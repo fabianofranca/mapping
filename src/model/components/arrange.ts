@@ -103,12 +103,30 @@ export interface ResolvedSlotLayout {
    * a number of px or `"fill"` (the slot's content extent); absent when the key is absent or invalid.
    */
   readonly itemSize?: 'fill' | number | undefined;
+  /** `layout.scroll` (decision 21 of #5441): the slot scrolls along its main axis (`row`, `column`, `grid`). */
+  readonly scroll?: boolean | undefined;
   /**
    * The step the placed boxes are rounded to, in the slot's units (default 1). A marking drawn at a density above 1
    * works in component units: a layout that rounds to whole units would be off by up to `density` pixels, so the
    * caller asks for `1 / density`, a whole image pixel (stage #3350).
    */
   readonly grain?: number | undefined;
+}
+
+/** `scroll: true` of the slot's layout (absent otherwise, so a layout without the key resolves as before). */
+const scrollOf = (layout: LayoutSpec): { scroll?: true } =>
+  layout.scroll === true ? { scroll: true } : {};
+
+/**
+ * The axis a scrolling slot scrolls along (decision 21 of #5441; `x` of a `row`, `y` of a `column` and of a vertical
+ * grid, `x` of a horizontal one); `undefined` without `scroll` or in a `none` layout.
+ */
+export function slotScrollAxis(layout: ResolvedSlotLayout): 'x' | 'y' | undefined {
+  if (layout.scroll !== true) return undefined;
+  if (layout.type === 'grid')
+    return layout.grid?.orientation === 'horizontal' ? 'x' : 'y';
+  if (layout.type === 'row') return 'x';
+  return layout.type === 'column' ? 'y' : undefined;
 }
 
 const NO_LAYOUT: ResolvedSlotLayout = {
@@ -292,6 +310,7 @@ export function resolveSlotLayout(
         0,
         toNumber(evaluate<unknown>(layout.lineGap as Expr<unknown>, values, 0), 0),
       ),
+      ...scrollOf(layout),
     };
   }
   // `baseline` only applies in a `row`: in a `column` it falls back to `start`, as in the engine.
@@ -308,14 +327,14 @@ export function resolveSlotLayout(
   };
 }
 
-/** The `wrap` fields of a `row`/`column`, plus its `itemSize` (a wrapped line has no page size). */
+/** The `wrap` fields of a `row`/`column`, plus its `itemSize` and `scroll` (a wrapped line has no page size and no scroll axis). */
 function resolveWrapAndItemSize(
   layout: NonNullable<SlotTemplate['layout']>,
   values: FieldValues,
 ) {
   const wrapped = resolveWrap(layout, values);
   return wrapped.wrap === 'none'
-    ? { ...wrapped, itemSize: resolveItemSize(layout, values) }
+    ? { ...wrapped, itemSize: resolveItemSize(layout, values), ...scrollOf(layout) }
     : wrapped;
 }
 

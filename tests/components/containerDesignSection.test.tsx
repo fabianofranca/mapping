@@ -198,35 +198,4 @@ describe('ContainerDesignSection', () => {
     await user.click(screen.getByRole('button', { name: /Select/ }));
     expect(harness.project()).toBe(before);
   });
-
-  it('shows the library findings under a collapsed "From the library" line', async () => {
-    const entry = {
-      spec: 'ui',
-      type: 'button',
-      name: 'Button',
-      instances: 3,
-      findings: [finding('must', [])],
-      sizes: [],
-    };
-    audits.answer = {
-      findings: [],
-      skipped: [],
-      library: { spec: 'ui', entries: [entry] },
-    } satisfies DesignAudit;
-    const { user } = setup();
-    await user.click(toggle());
-    const line = screen.getByRole('button', {
-      name: t('design.library.title', { count: 1 }),
-    });
-    expect(line.getAttribute('aria-expanded')).toBe('false');
-    expect(
-      screen.queryByText(t('design.library.type', { name: 'Button', count: 3 })),
-    ).toBeNull();
-    await user.click(line);
-    expect(line.getAttribute('aria-expanded')).toBe('true');
-    expect(
-      screen.getByText(t('design.library.type', { name: 'Button', count: 3 })),
-    ).toBeTruthy();
-    expect(screen.getByText('must')).toBeTruthy();
-  });
 });

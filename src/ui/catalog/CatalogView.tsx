@@ -13,6 +13,8 @@ import {
   rankPatterns,
   searchCatalog,
 } from '../../model';
+import type { LibraryDesign } from '../../model/design/audit';
+import { designCountOf, designFindingsOf } from './LibraryDesignFindings';
 import type { LibraryReport } from '../../model/library';
 import type { TokenSelection } from '../../model/components/tokens';
 import type { AppLibraryIssue } from '../../storage/specPackage';
@@ -75,6 +77,11 @@ export interface CatalogViewProps {
   readonly validating?: boolean;
   /** The drawing proofs stopped on an error: the package is not reported as valid. */
   readonly proofsFailed?: boolean;
+  /**
+   * The library's design audit (stage #5441, C2): counted on the validation line and shown as a "Design" section on
+   * the page of each type that has findings. Only the Catalog opened from the home screen gives it.
+   */
+  readonly design?: LibraryDesign | null;
   /**
    * The effective classes (set id → class id) of the container in view, in the editor's window: the screen
    * patterns that do not apply in them are listed apart, under "For other classes". Absent or empty = one group.
@@ -242,12 +249,29 @@ function whyLine(match: CatalogSearchMatch): string {
   });
 }
 
+/** The line's sentence: the counts while checking or with problems, else "valid" (never after a failed proof). */
+function validationText(args: {
+  readonly errors: number;
+  readonly warnings: number;
+  readonly issueCount: number;
+  readonly validating: boolean;
+  readonly proofsFailed: boolean;
+}): string {
+  if (args.validating || args.issueCount > 0)
+    return args.issueCount > 0
+      ? t('catalog.view.summary', { errors: args.errors, warnings: args.warnings })
+      : '';
+  return args.proofsFailed ? t('catalog.view.proofsFailed') : t('catalog.view.valid');
+}
+
 interface ValidationLineProps {
   readonly errors: number;
   readonly warnings: number;
   readonly issueCount: number;
   readonly validating: boolean;
   readonly proofsFailed: boolean;
+  /** How many design findings the library audit found; `0` says nothing. */
+  readonly designCount: number;
   readonly issuesShown: boolean;
   readonly toggle: () => void;
 }
@@ -259,20 +283,16 @@ function ValidationLine({
   issueCount,
   validating,
   proofsFailed,
+  designCount,
   issuesShown,
   toggle,
 }: ValidationLineProps) {
-  const summary = issueCount > 0 ? t('catalog.view.summary', { errors, warnings }) : '';
   return (
     <p
       class={errors > 0 ? 'catalog-validation-bad' : 'muted'}
       role={errors > 0 ? 'alert' : undefined}
     >
-      {validating || issueCount > 0
-        ? summary
-        : proofsFailed
-          ? t('catalog.view.proofsFailed')
-          : t('catalog.view.valid')}
+      {validationText({ errors, warnings, issueCount, validating, proofsFailed })}
       {issueCount > 0 && (
         <>
           {' '}
@@ -281,6 +301,7 @@ function ValidationLine({
           </Button>
         </>
       )}
+      {designCount > 0 && <> {t('catalog.view.designCount', { count: designCount })}</>}
       {validating && (
         <>
           {' '}
@@ -311,6 +332,7 @@ export function CatalogView({
   report = catalog.report,
   validating = false,
   proofsFailed = false,
+  design,
   containerClasses,
 }: CatalogViewProps) {
   const engine = renderer ?? defaultCatalogRenderer();
@@ -578,6 +600,7 @@ export function CatalogView({
         onModeChange={setMode}
         index={layout === 'list' && maximized}
         project={project}
+        designFindings={designFindingsOf(design, selected.type.id)}
         onLink={onLink}
         {...(onAddToScreen === undefined ? {} : { onAddToScreen })}
         {...(addDisabledReason === undefined ? {} : { addDisabledReason })}
@@ -598,6 +621,7 @@ export function CatalogView({
           issueCount={issueCount}
           validating={validating}
           proofsFailed={proofsFailed}
+          designCount={designCountOf(design)}
           issuesShown={issuesShown}
           toggle={() => setIssuesOpen(!issuesShown)}
         />

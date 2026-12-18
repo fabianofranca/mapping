@@ -153,56 +153,6 @@ describe('containerNews', () => {
     expect(news.existing).toBe(1);
   });
 
-  it('a library entry whose sizes are not new keeps neither the sizes nor their text', () => {
-    const entry = (extra: DesignFinding[]) => ({
-      spec: 'ui',
-      type: 'button',
-      name: 'Button',
-      instances: 1,
-      findings: extra,
-      sizes: [12, 14],
-      sizesText: { code: 'design.library.sizes', params: {}, text: 's' },
-    });
-    const withEntries = (entries: unknown[]): DesignAudit =>
-      ({
-        findings: [],
-        skipped: [],
-        library: { spec: null, entries },
-      }) as unknown as DesignAudit;
-    const news = containerNews(base(), A, withEntries([entry([old])]), () =>
-      withEntries([entry([])]),
-    );
-    expect(news.library).toHaveLength(1);
-    expect(news.library[0]!.sizes).toEqual([]);
-    expect(news.library[0]!.sizesText).toBeUndefined();
-  });
-
-  it('a library entry whose sizes appear only after the batch reports them as new', () => {
-    const entry = (extra: DesignFinding[], sizes: number[]) => ({
-      spec: 'ui',
-      type: 'button',
-      name: 'Button',
-      instances: 1,
-      findings: extra,
-      sizes,
-      ...(sizes.length > 0
-        ? { sizesText: { code: 'design.library.sizes', params: {}, text: 's' } }
-        : {}),
-    });
-    const withEntries = (entries: unknown[]): DesignAudit =>
-      ({
-        findings: [],
-        skipped: [],
-        library: { spec: null, entries },
-      }) as unknown as DesignAudit;
-    const news = containerNews(base(), A, withEntries([entry([old], [12, 14])]), () =>
-      withEntries([entry([old], [])]),
-    );
-    expect(news.library).toHaveLength(1);
-    expect(news.library[0]!.sizes).toEqual([12, 14]);
-    expect(news.library[0]!.sizesText).toBeDefined();
-  });
-
   it('a container that did not exist before has everything new and never runs the before audit', () => {
     const before = vi.fn(() => auditOf([old]));
     const news = containerNews(base(), 'zzzzzzzz', auditOf([old]), before);
@@ -214,7 +164,6 @@ describe('containerNews', () => {
     const before = vi.fn(() => auditOf([old]));
     expect(containerNews(base(), A, auditOf([]), before)).toEqual({
       fresh: [],
-      library: [],
       existing: 0,
       skipped: 0,
     });

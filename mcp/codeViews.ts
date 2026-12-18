@@ -32,6 +32,7 @@ import type { LocalFile, LocalFileChecker } from './codeFiles';
 import { ToolError } from './errors';
 import { projectDrawings } from './drawings';
 import type { Refs } from './items';
+import { parseSelect, pickSelected, wantedKeys } from './select';
 import type { SignatureReader } from './signatureFiles';
 
 // JSON views of the specializations' instantiation code (stage 3b.4; stage 9; stage
@@ -519,6 +520,19 @@ function lastSlotParam(signature: Signature | null): string | undefined {
   return last?.role === 'slot' ? last.name : undefined;
 }
 
+/** The top-level keys of the answer of `get_code_hints`: what `select` may name (stage #5441, decision 31). */
+export const CODE_HINTS_KEYS: readonly string[] = [
+  'marking',
+  'platform',
+  'repos',
+  'direction',
+  'anchor',
+  'types',
+  'unmappedTypes',
+  'hint',
+  'tree',
+];
+
 /**
  * `get_code_hints`: the calls to write on the platform, from the marking and its
  * descendants. `types` carries, per `specId/typeId`, the type's instantiation code (only
@@ -528,7 +542,14 @@ export async function codeHintsView(
   ctx: CodeContext,
   markingId: string,
   platformId: string,
+  select?: unknown,
 ): Promise<Json> {
+  // A bad selection is refused before the blueprint is built; `types` and `repos` are built only when selected.
+  const selection =
+    select === undefined ? undefined : parseSelect(select, CODE_HINTS_KEYS);
+  const wanted = wantedKeys(selection);
+  // The loop below feeds `types` and the tree's per-annotation code: with neither selected, nothing is read.
+  const needsLoop = wanted('types') || wanted('tree');
   const { refs } = ctx;
   assertPlatform(refs, platformId);
   const drawings = projectDrawings(refs.loaded);
@@ -560,7 +581,7 @@ export async function codeHintsView(
   const codes = new Map<string, Json>();
   // The last parameter of the signature sheet of each annotation that has slot arguments (`trailing`).
   const lastParam = new Map<string, string>();
-  for (const a of annotations) {
+  for (const a of needsLoop ? annotations : []) {
     if (a.symbol === null) continue;
     const key = `${a.specId}/${a.typeId}`;
     const resolvedType = findSpecType(refs.project, {
@@ -571,7 +592,7 @@ export async function codeHintsView(
     const entry = type?.code?.[platformId];
     if (!resolvedType || !type || !entry) continue;
     const caseSheets = caseSheetsOf(sheets, resolvedType.spec, platformId);
-    if (!Object.hasOwn(types, key)) {
+    if (wanted('types') && !Object.hasOwn(types, key)) {
       types[key] = {
         name: a.type,
         ...codeEntryJson(
@@ -607,14 +628,15 @@ export async function codeHintsView(
     }
   }
   const rootAnchor = hintAnchor(refs, markingId);
-  return {
+  const answer = {
     marking: refs.ref('m', markingId),
     platform: {
       id: blueprint.platform.id,
       name: blueprint.platform.name,
       language: blueprint.platform.language,
     },
-    repos: blueprint.repo === null ? {} : { [platformId]: blueprint.repo },
+    repos:
+      !wanted('repos') || blueprint.repo === null ? {} : { [platformId]: blueprint.repo },
     // The requested marking's effective reading direction: the platform applies it in the wrapper.
     direction: effectiveDirection(
       refs.project,
@@ -628,6 +650,7 @@ export async function codeHintsView(
           hint: 'types in `unmappedTypes` have no `code` on this platform in the specialization: there is no instantiation code mapped for them',
         }
       : {}),
-    tree: hintNode(blueprint.root, refs, { codes, lastParam }),
+    tree: wanted('tree') ? hintNode(blueprint.root, refs, { codes, lastParam }) : {},
   };
+  return pickSelected(answer, selection);
 }

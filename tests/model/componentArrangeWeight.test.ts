@@ -89,7 +89,7 @@ const COMPONENTS: Record<string, Json> = {
   ),
   'expand-item': item('expand-item', { weight: { $field: 'weight' } }),
   'plain-item': item('plain-item'),
-  // `fill` alone does not grow in Arrange (Material 3 Text, sdui): no `weight`.
+  // `fill` without a `weight` counts as weight 1 on the main axis (decision 18 of #5441).
   'fill-item': item('fill-item', { sizing: { width: 'fill', height: 40 } }),
   'capped-item': item('capped-item', { weight: 1 }, { maxWidth: 60 }),
   // The child's own `hug` must not remeasure the weighted axis.
@@ -324,14 +324,15 @@ describe('arrangeMarking: weight on the main axis', () => {
     expect(warnings.map((w) => w.text)).toContain('invalid value in weight: 0');
   });
 
-  it('fill without weight does not grow: the row arranges as before', () => {
+  // Decision 18 of #5441 (was: `fill` alone does not grow): a `fill` main axis counts as weight 1.
+  it('fill without weight takes the remaining space: 300 - 16 padding - 8 gap - 40 = 236', () => {
     const p = expandRow([
       ['plain-item', undefined],
       ['fill-item', undefined],
     ]);
     const { project } = arrange(p);
     expect(rectOf(project, 'T1')).toEqual(box(108, 108, 40, 40));
-    expect(rectOf(project, 'T2')).toEqual(box(156, 108, 40, 40));
+    expect(rectOf(project, 'T2')).toEqual(box(156, 108, 236, 40));
   });
 });
 

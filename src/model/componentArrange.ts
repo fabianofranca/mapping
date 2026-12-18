@@ -9,6 +9,7 @@ import {
   type FillLimits,
   type LayoutChild,
   type ResolvedSlotLayout,
+  slotScrollAxis,
 } from './components/arrange';
 import { assignSlots, componentSlots, slotKey } from './components/slots';
 import { slotInputsOf } from './componentSlotInputs';
@@ -293,9 +294,24 @@ function mainAxisOf(layout: ResolvedSlotLayout): 'width' | 'height' | undefined 
 }
 
 /**
+ * The axis a child's `weight` (and `fill` share) is read on: the main axis of a `row`/`column`; none in a scrolling slot,
+ * which has no free space to share (decision 22 of #5441).
+ */
+function weightAxisOf(layout: ResolvedSlotLayout): 'width' | 'height' | undefined {
+  return layout.scroll === true ? undefined : mainAxisOf(layout);
+}
+
+/** The component's `sizing` (or `size`) on this axis is `fill` or an expression that may evaluate to it. */
+function mayFill(component: ComponentFile, axis: AxisName): boolean {
+  const raw = component.sizing?.[axis] ?? component.size[axis];
+  return raw === 'fill' || (typeof raw === 'object' && raw !== null);
+}
+
+/**
  * What a child marking asks of its `row`/`column` slot through the root `weight` of its component (decision 10
  * of #2829): the weight and its main-axis floor and ceiling, or the warning of an invalid result. A child
- * without a `weight`, or with an empty one, is not weighted (no warning).
+ * without a `weight`, or with an empty one, is not weighted (no warning), unless its `sizing` on the main axis
+ * is `fill`: that counts as a weight of 1 (decision 18 of #5441).
  */
 interface KidWeight {
   readonly weight?: number;
@@ -318,9 +334,11 @@ function kidWeight(
   /** The names the drawing reads (`drawingValues`). */
   people?: PeopleLookup,
 ): KidWeight {
-  const main = mainAxisOf(layout);
+  const main = weightAxisOf(layout);
   const mc = markingComponent(p, catalog, kid.id);
-  if (main === undefined || mc === null || mc.component.weight === undefined)
+  if (main === undefined || mc === null) return { messages: [] };
+  // Cheap exit: no root `weight` and a main axis that is neither `fill` nor an expression can never count.
+  if (mc.component.weight === undefined && !mayFill(mc.component, main))
     return { messages: [] };
   const values = drawingValues(
     p,
@@ -334,10 +352,17 @@ function kidWeight(
     anchor,
   };
   const resolved = resolveWeight(mc.component, values, drawn.tokens, drawn);
-  if (resolved.weight === undefined) return { messages: resolved.messages };
+  // Decision 18 of #5441: with no root `weight`, a `fill` main axis counts as the template node's default of 1.
+  const share =
+    resolved.weight ??
+    (resolved.messages.length === 0 &&
+    resolveSizing(mc.component, values, drawn.tokens, drawn)[main].spec === 'fill'
+      ? 1
+      : undefined);
+  if (share === undefined) return { messages: resolved.messages };
   const limits = resolveWeightLimits(mc.component, values, main, drawn.tokens, drawn);
   return {
-    weight: resolved.weight,
+    weight: share,
     minMain: Math.max(limits.min, MIN_STORED_MARKING_SIZE),
     ...(Number.isFinite(limits.max) ? { maxMain: limits.max } : {}),
     messages: [],
@@ -374,6 +399,8 @@ function stretchedBy(
   if (layout === undefined) return false;
   // Grid: `justify` stretches on the tracks' axis and `align` on the lines' axis (in the cell).
   if (layout.type === 'grid') {
+    // The lines' axis of a scrolling grid is its scroll axis: a `fill` or `hug` there is the child's content.
+    if (axis === scrollAxisOf(layout)) return false;
     const onTracks = alongTracks(layout) === (axis === 'width');
     return (onTracks ? layout.justify : layout.align) === 'stretch';
   }
@@ -392,10 +419,17 @@ function slotSizesAxis(layout: ResolvedSlotLayout | undefined, axis: AxisName): 
   if (layout === undefined) return false;
   if (layout.type === 'row') return axis === 'height';
   if (layout.type === 'column') return axis === 'width';
-  return true;
+  // A scrolling grid gives no extent on its scroll axis (the lines' axis): a `fill` there is its content.
+  return axis !== scrollAxisOf(layout);
 }
 
 type AxisName = 'width' | 'height';
+
+/** The axis a scrolling slot scrolls along, as `width`/`height` (`slotScrollAxis`). */
+function scrollAxisOf(layout: ResolvedSlotLayout): AxisName | undefined {
+  const axis = slotScrollAxis(layout);
+  return axis === undefined ? undefined : axis === 'x' ? 'width' : 'height';
+}
 
 function sameRect(a: Rect, b: Rect): boolean {
   return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
@@ -673,6 +707,17 @@ function arrangeOnce(
     return !hugsAxis(parentId as string, axis);
   };
 
+  /** The parent's slot scrolls on this axis and the marking is `fill` there: its size is its content (decision 22). */
+  const scrollFills = (id: string, axis: AxisName): boolean => {
+    const layout = slotLayoutOf(id);
+    return (
+      layout?.scroll === true &&
+      scrollAxisOf(layout) === axis &&
+      !slotImposes(id, axis) &&
+      fillsAxis(id, axis)
+    );
+  };
+
   /** The marking's `sizing` is `hug` on this axis (as its own component and values read it). */
   const hugsAxis = (id: string, axis: AxisName): boolean => {
     const info = containerAt(id);
@@ -824,8 +869,10 @@ function arrangeOnce(
       width: slotFills(kid.id, 'width'),
       height: slotFills(kid.id, 'height'),
     };
+    // On a scrolling slot's scroll axis a `fill` child is its content (decision 22 of #5441), as `hug`.
+    const scrolled = (axis: AxisName): boolean => scrollFills(kid.id, axis);
     const measured = (axis: AxisName): number =>
-      shared[axis] || stretchedBy(parent, kid.id, axis)
+      shared[axis] || scrolled(axis) || stretchedBy(parent, kid.id, axis)
         ? contentMeasure(kid.id, axis)
         : rect[axis];
     const fill = {
@@ -837,11 +884,13 @@ function arrangeOnce(
     const floored = (axis: AxisName): number =>
       fill[axis] !== undefined
         ? fill[axis].min
-        : stretchedBy(parent, kid.id, axis)
-          ? MIN_STORED_MARKING_SIZE / density
-          : axis === 'width'
-            ? Math.min(rect.width, leastWidths.get(kid.id) ?? rect.width)
-            : rect[axis];
+        : scrolled(axis)
+          ? measured(axis)
+          : stretchedBy(parent, kid.id, axis)
+            ? MIN_STORED_MARKING_SIZE / density
+            : axis === 'width'
+              ? Math.min(rect.width, leastWidths.get(kid.id) ?? rect.width)
+              : rect[axis];
     return {
       box: { ...rect, width: measured('width'), height: measured('height') },
       floor: { ...rect, width: floored('width'), height: floored('height') },
@@ -1057,10 +1106,15 @@ function arrangeOnce(
       const hugFill = itemSize === 'fill' && mainHug;
       if (hugFill)
         warn(templateMessage('engine.itemSizeFillInHug', { path: info.label }));
+      // A scrolling slot passes its box on the scroll axis on purpose (decision 22 of #5441).
+      const scrollAxis =
+        w.slot.layout.scroll === true ? scrollAxisOf(w.slot.layout) : undefined;
       const overflowW =
-        w.slot.layout.type === 'row' && itemSize !== undefined && !hugFill;
+        scrollAxis === 'width' ||
+        (w.slot.layout.type === 'row' && itemSize !== undefined && !hugFill);
       const overflowH =
-        w.slot.layout.type === 'column' && itemSize !== undefined && !hugFill;
+        scrollAxis === 'height' ||
+        (w.slot.layout.type === 'column' && itemSize !== undefined && !hugFill);
       if (
         (!sized.hugW && !overflowW && held.width > box.width + 0.5) ||
         (!sized.hugH && !overflowH && held.height > box.height + 0.5)

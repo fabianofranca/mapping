@@ -25,7 +25,7 @@ const icon = (name: string, x: number, label: string) => ({
   container: 'Screen',
   name,
   annotation: { type: `${M3}/icon-button`, values: { contentDescription: label } },
-  rect: { x, y: 100, width: 40, height: 40 },
+  rect: { x, y: 100, width: 48, height: 48 },
 });
 
 let base: string;
@@ -79,7 +79,7 @@ describe('R56.4: a Text field above the Icon buttons', () => {
         container: 'Screen',
         name: 'Field',
         annotation: { type: `${M3}/text-field`, values: { label: 'Name' } },
-        rect: { x: 24, y: 44, width: 280, height: 56 },
+        rect: { x: 24, y: 48, width: 280, height: 56 },
       },
     ]);
     expect(reply.valid).toBe(true);
@@ -102,7 +102,7 @@ describe('R56.8: plan_changes next to Icon B', () => {
           op: 'create_marking',
           container: 'Screen',
           annotation: { type: `${M3}/icon-button`, values: { contentDescription: 'c' } },
-          rect: { x, y: 100, width: 40, height: 40 },
+          rect: { x, y: 100, width: 48, height: 48 },
         },
       ]);
     const near = await at(196);

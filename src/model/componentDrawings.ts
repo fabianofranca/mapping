@@ -4,6 +4,7 @@ import {
   slotsOfScene,
   tokenizedComponent,
   type ResolvedSlotLayout,
+  slotScrollAxis,
 } from './components/arrange';
 import { intersectClips } from './components/box';
 import type {
@@ -791,10 +792,12 @@ function pagerAxesOf(
 ): ReadonlyMap<string, 'x' | 'y'> {
   const axes = new Map<string, 'x' | 'y'>();
   for (const slot of componentSlots(component)) {
-    if (slot.layout?.itemSize === undefined) continue;
+    if (slot.layout?.itemSize === undefined && slot.layout?.scroll !== true) continue;
     const layout = resolveSlotLayout(slot, values, component.formatVersion);
-    if (layout.itemSize === undefined) continue;
-    if (layout.type === 'row') axes.set(slotKey(slot), 'x');
+    const scrolled = slotScrollAxis(layout);
+    if (scrolled !== undefined) axes.set(slotKey(slot), scrolled);
+    else if (layout.itemSize === undefined) continue;
+    else if (layout.type === 'row') axes.set(slotKey(slot), 'x');
     else if (layout.type === 'column') axes.set(slotKey(slot), 'y');
   }
   return axes;

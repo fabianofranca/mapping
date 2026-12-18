@@ -12,6 +12,7 @@ import {
   maskTextValues,
   v1IconValues,
   v1WithEstados,
+  COMPOSE_MIN_SIZES,
   COMPOSE_SIZES,
 } from '../support/material3Library';
 import v1 from '../fixtures/material3-m3-v1.json';
@@ -71,7 +72,7 @@ describe('M3 — selection and input in format 4', () => {
           ),
         ),
       );
-      expect(now.minSize).toEqual(before.minSize);
+      expect(now.minSize).toEqual(COMPOSE_MIN_SIZES[id] ?? before.minSize);
       // #863: text-field and secure-text-field go from 76 (v1) to 84, which fits the outlined style with supporting text.
       const heightFixed = id === 'text-field' || id === 'secure-text-field';
       expect(now.size).toEqual(

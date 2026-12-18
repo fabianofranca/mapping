@@ -1,16 +1,16 @@
 import type { ComponentDrawings } from '../../componentDrawings';
 import { projectIndex } from '../../projectIndex';
 import { typeOfAnnotation } from '../../specLookup';
-import type { Annotation, Marking, Project } from '../../types';
+import type { SpecField } from '../../spec';
+import type { Annotation, Marking, Project, TypedValues } from '../../types';
 import { TOLERANCE, round1 } from './scope';
 import { drawnTexts } from './texts';
-import { templateMessage } from '../../messages';
-import type { DesignFinding, LibraryEntry } from './types';
+import type { DesignFinding } from './types';
 
-// The library's own drawing apart (stage #4002, phase D3, decisions 5 and 30): each audited type is drawn once per
-// audit with its default values, on a copy of the container, and the same checks run on it. What an instance shares
-// with its type's default drawing is the library's, not the screen's. Pure, no browser API: the caller draws the
-// project this builds (`DesignAuditContext.drawStock`).
+// The instance drawn alone (stage #5441, phase C1, decision 24): an instance a finding names is drawn again, alone
+// at top level on a neutral surface, with its own values except the `color` fields, and the same checks run on it.
+// What the copy also has is the library's, not the screen's. Pure, no browser API: the caller draws the project
+// this builds (`DesignAuditContext.drawStock`).
 
 /** The id prefix of the stock markings (a real id never has it). */
 export const STOCK_PREFIX = 'stock:';
@@ -40,7 +40,7 @@ const GAP = 1000;
  * The surface a type is drawn on: neutral white, not the screen's. A finding that the container's own background causes
  * (text of the background's color) is the screen's, so the stock copy must not inherit it.
  */
-const STOCK_BACKGROUND = '#ffffff';
+export const STOCK_BACKGROUND = '#ffffff';
 
 /** The first typed annotation of a marking, which is the one that makes it a component. */
 function typedOf(project: Project, marking: Marking): Annotation | undefined {
@@ -49,22 +49,60 @@ function typedOf(project: Project, marking: Marking): Annotation | undefined {
   );
 }
 
-/** The audited instances grouped by type, in the order the types first appear. */
-function groupByType(
-  project: Project,
-  subjects: readonly Marking[],
-): Map<string, { first: Marking; annotation: Annotation; ids: string[] }> {
-  const byKey = new Map<
-    string,
-    { first: Marking; annotation: Annotation; ids: string[] }
-  >();
+type Fielded = {
+  readonly key: string;
+  readonly type: string;
+  readonly columns?: readonly Fielded[];
+  readonly fields?: readonly Fielded[];
+};
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+function stripField(field: Fielded, value: unknown): unknown {
+  if (field.type === 'table' && Array.isArray(value))
+    return value.map((row) =>
+      isRecord(row) ? valuesWithoutColors(field.columns ?? [], row) : row,
+    );
+  if (field.type === 'object' && isRecord(value))
+    return valuesWithoutColors(field.fields ?? [], value);
+  return value;
+}
+
+/** The values with every `color` field (top level, table columns, object fields) left out: the type's default shows. */
+export function valuesWithoutColors(
+  fields: readonly SpecField[] | readonly Fielded[],
+  values: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  const declared = fields as readonly Fielded[];
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(values)) {
+    const field = declared.find((f) => f.key === key);
+    if (field?.type === 'color') continue;
+    out[key] = field === undefined ? value : stripField(field, value);
+  }
+  return out;
+}
+
+interface Group {
+  first: Marking;
+  annotation: Annotation;
+  values: TypedValues;
+  ids: string[];
+}
+
+/** The named instances grouped by (type, values without color), in the order they first appear. */
+function groupAlone(project: Project, subjects: readonly Marking[]): Map<string, Group> {
+  const byKey = new Map<string, Group>();
   for (const marking of subjects) {
     const annotation = typedOf(project, marking);
     if (annotation?.type == null) continue;
-    const key = `${annotation.type.specId}/${annotation.type.typeId}`;
+    const fields = typeOfAnnotation(project, annotation)?.type.fields ?? [];
+    const values = valuesWithoutColors(fields, annotation.values ?? {}) as TypedValues;
+    const key = `${annotation.type.specId}/${annotation.type.typeId}#${JSON.stringify(values, (k, v) => (k === '_id' ? undefined : v))}`;
     const known = byKey.get(key);
     if (known === undefined)
-      byKey.set(key, { first: marking, annotation, ids: [marking.id] });
+      byKey.set(key, { first: marking, annotation, values, ids: [marking.id] });
     else known.ids.push(marking.id);
   }
   return byKey;
@@ -88,9 +126,10 @@ function stockMarking(first: Marking, id: string, container: string, y: number):
   };
 }
 
-/** The annotation of a stock marking: the instance's type and layer, and no values (the type's defaults). */
+/** The annotation of a copy: the instance's type, layer and values, with the color fields left to the type's default. */
 function stockAnnotation(
   annotation: Annotation,
+  values: TypedValues,
   key: string,
   markingId: string,
 ): Annotation {
@@ -101,13 +140,13 @@ function stockAnnotation(
     name: null,
     parentAnnotationId: null,
     parentRole: null,
-    values: {},
+    values,
   };
 }
 
 /**
- * The stock project of a container: a copy of it (same size, classes, density and mode, on a neutral white surface) holding one top
- * level marking per audited type, with the size of the type's first instance and no values. `null` when no subject
+ * The alone project of a container: a copy of it (same size, classes, density and mode, on a neutral white surface)
+ * holding one top level marking per (type, values without color), with the size of the first instance. `null` when no subject
  * is a typed instance.
  */
 export function stockProject(
@@ -116,17 +155,17 @@ export function stockProject(
   subjects: readonly Marking[],
 ): StockSetup | null {
   const container = projectIndex(project).containers.get(containerId);
-  const byKey = groupByType(project, subjects);
+  const byKey = groupAlone(project, subjects);
   if (container === undefined || byKey.size === 0) return null;
   const stockContainer = `${STOCK_PREFIX}${containerId}`;
   const markings: Marking[] = [];
   const annotations: Annotation[] = [];
   const types: StockType[] = [];
   let y = 0;
-  for (const [key, { first, annotation, ids }] of byKey) {
+  for (const [key, { first, annotation, values, ids }] of byKey) {
     const stockId = `${STOCK_PREFIX}${key}`;
     markings.push(stockMarking(first, stockId, stockContainer, y));
-    annotations.push(stockAnnotation(annotation, key, stockId));
+    annotations.push(stockAnnotation(annotation, values, key, stockId));
     y += first.rect.height + GAP;
     const { specId, typeId } = annotation.type!;
     types.push({
@@ -215,91 +254,30 @@ function causeOf(f: DesignFinding): string {
   return JSON.stringify([f.check, f.rule, measured]);
 }
 
-/** The findings of the default drawings by stock marking and cause (the first of each cause stays). */
-function ownCauses(
-  stock: readonly DesignFinding[],
-): Map<string, Map<string, DesignFinding>> {
-  const own = new Map<string, Map<string, DesignFinding>>();
-  for (const f of stock) {
+/** The causes the alone copies have, by copy marking. */
+function aloneCauses(alone: readonly DesignFinding[]): Map<string, Set<string>> {
+  const own = new Map<string, Set<string>>();
+  for (const f of alone) {
     if (f.markings.length !== 1) continue;
-    const byCause = own.get(f.markings[0]!) ?? new Map<string, DesignFinding>();
-    if (!byCause.has(causeOf(f))) byCause.set(causeOf(f), f);
-    own.set(f.markings[0]!, byCause);
+    const causes = own.get(f.markings[0]!) ?? new Set<string>();
+    causes.add(causeOf(f));
+    own.set(f.markings[0]!, causes);
   }
   return own;
 }
 
-/** What the screen's instances hold of a type's default drawing: the finding, and the instances that have it. */
-type Held = Map<string, Map<string, { finding: DesignFinding; ids: Set<string> }>>;
-
-/** The finding the default drawing of the finding's marking's type shares with it, and the type; else `undefined`. */
-function sharedWith(
-  setup: StockSetup,
-  own: ReturnType<typeof ownCauses>,
-  f: DesignFinding,
-): { type: StockType; match: DesignFinding } | undefined {
-  const type = f.markings.length === 1 ? setup.typeOf.get(f.markings[0]!) : undefined;
-  const match = type === undefined ? undefined : own.get(type.stockId)?.get(causeOf(f));
-  return type === undefined || match === undefined ? undefined : { type, match };
-}
-
-/** The entry of a type, or `undefined` when it brings nothing. */
-function entryOf(
-  type: StockType,
-  held: Held,
-  sizes: ReadonlyMap<string, readonly number[]>,
-): LibraryEntry | undefined {
-  const mine = [...(held.get(type.key)?.values() ?? [])];
-  const typeSizes = sizes.get(type.instances.find((id) => sizes.has(id)) ?? '') ?? [];
-  if (mine.length === 0 && typeSizes.length === 0) return undefined;
-  const ids = new Set(mine.flatMap((m) => [...m.ids]));
-  return {
-    spec: type.spec,
-    type: type.type,
-    name: type.name,
-    instances: ids.size > 0 ? ids.size : type.instances.length,
-    findings: mine.map((m) => ({ ...m.finding, markings: [] })),
-    sizes: [...typeSizes],
-    ...(typeSizes.length === 0
-      ? {}
-      : {
-          sizesText: templateMessage('design.library.sizes', {
-            name: type.name,
-            sizes: typeSizes.join(', '),
-          }),
-        }),
-  };
-}
-
 /**
- * Splits the findings of the screen: one that is about a single instance and has the same check, rule and measure as
- * a finding of its type's default drawing goes to that type's entry (once, with the number of instances it holds);
- * the rest stay. `sizes` are the stock text sizes the type-scale count left out.
+ * Drops from the screen's findings the ones about a single instance that the same instance drawn alone also has
+ * (same check, rule and measure, the quoted text aside): they are the library's. The rest stay.
  */
-export function splitLibrary(
+export function withoutAloneFindings(
   setup: StockSetup,
   screen: readonly DesignFinding[],
-  stock: readonly DesignFinding[],
-  sizes: ReadonlyMap<string, readonly number[]>,
-): { findings: DesignFinding[]; entries: LibraryEntry[] } {
-  const own = ownCauses(stock);
-  const held: Held = new Map();
-  const findings: DesignFinding[] = [];
-  for (const f of screen) {
-    const shared = sharedWith(setup, own, f);
-    if (shared === undefined) {
-      findings.push(f);
-      continue;
-    }
-    const byCause = held.get(shared.type.key) ?? new Map();
-    const hit = byCause.get(causeOf(f)) ?? {
-      finding: shared.match,
-      ids: new Set<string>(),
-    };
-    hit.ids.add(f.markings[0]!);
-    byCause.set(causeOf(f), hit);
-    held.set(shared.type.key, byCause);
-  }
-  const entries = setup.types.flatMap((type) => entryOf(type, held, sizes) ?? []);
-  return { findings, entries };
+  alone: readonly DesignFinding[],
+): DesignFinding[] {
+  const own = aloneCauses(alone);
+  return screen.filter((f) => {
+    const type = f.markings.length === 1 ? setup.typeOf.get(f.markings[0]!) : undefined;
+    return type === undefined || own.get(type.stockId)?.has(causeOf(f)) !== true;
+  });
 }

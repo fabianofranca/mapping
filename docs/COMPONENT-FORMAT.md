@@ -979,7 +979,7 @@ The Material 3 top bar measures 64, 112 or 152 depending on the style: in a scre
 **`fill` in a slot (materialized markings).** A materialized child whose `sizing` axis is `fill` takes what its parent's slot gives it, as the same node does in a template (the table of "A template node: `width` and `height`"):
 
 - **`row`/`column` cross axis** (the width in a column, the height in a row): the slot's content, that is the slot box minus the padding, at the start of the content whatever the slot's `align` (`start`, `center` or `end`), like Compose's `fillMaxWidth()` in a `Column` and CSS's `width: 100%`. With `wrap` it takes its line's extent, as `align: stretch` does.
-- **`row`/`column` main axis**: without a root `weight`, a `fill` axis is the component's `size` on it (the free space is shared only by the root `weight`, see "The root `weight` and the slot's Arrange"); it does not keep whatever width the marking was stored with.
+- **`row`/`column` main axis**: without a root `weight`, a `fill` axis counts as a weight of 1 and shares the free space like a weighted child (see "The root `weight` and the slot's Arrange"); it does not keep whatever width the marking was stored with.
 - **`grid`**: on the tracks' axis the cell (the track's extent); on the lines' axis its line's extent, which is the largest contribution among the line's children (a `fill` child counts by its content). `justify` and `align` do not move a `fill` axis. A child marking occupies one cell, so there is no `span` to add.
 - **`none`**: in an aligned `none` (with `align`/`justify`), the slot box on that axis, at its start; in a plain `none`, the room from the child's offset to the slot box's far edge (the rule of a `fill` marking over an observation parent), so Material 3's Scaffold slots give a `fill` Top app bar the scaffold's width.
 - **Limits.** The floors (`minSize`, the root's `minWidth`/`minHeight`, one image pixel) and the cap (`maxWidth`/`maxHeight`) apply after the share, and a capped axis stays at the start. A fixed, `$field`, `hug` or weighted axis does not change, and a child of a slot that is not drawn (hidden by `visible`) keeps its rectangle.
@@ -1209,7 +1209,7 @@ A child of `row` or `column` (also of a `wrap` line) gets `weight` (a number gre
 A component's root `weight` (a number greater than 0, literal or expression with the instance's values; `$size` and `$lines` are not valid in it, as in `sizing`) tells Arrange and `layoutScreen` that the instance grows on the main axis of the `row`/`column` slot it sits in, like Compose's `Modifier.weight(w)` and CSS's `flex-grow: w`:
 
 - The free main-axis space (the slot's content minus the fixed children and the `gap`s) is split among the children that have a `weight` in proportion to the weights, with the same freezing as above at the child's `minSize` and the root `minWidth`/`maxWidth` (and the height ones) in Arrange; `layoutScreen` freezes only at the `minSize`. A child without a `weight` keeps its own size. In a `wrap` slot the weights split each line, and the line breaks use the floors.
-- `sizing` `fill` alone **does not grow** a child in Arrange: only a root `weight` does (a `fill` without a `weight` is the component's `size` on the main axis; on the cross axis it takes the slot's share, see "`fill` in a slot"). In `layoutScreen` a valid `weight` counts as `fill` on the main axis.
+- `sizing` `fill` on the **main axis** of a `row`/`column` slot counts as a root `weight` of 1 when the component has no `weight`: the child shares the free main-axis space with the other `fill` and weighted children in proportion to the weights, with the floors and ceiling of a weighted child (`minSize`, the root's `minWidth`/`maxWidth` or the height ones); in a `wrap` slot each line shares its own space. The value is a function of the tree, never the stored size. It does not apply to `itemSize` (which still beats the child's size), to `grid` and `none` slots, nor to `fit_marking` and Fit, which leave the shared axis alone. A `hug` parent counts the child like a weighted one, at its floor (next bullets). On the cross axis it takes the slot's share, see "`fill` in a slot". In `layoutScreen` a valid `weight` counts as `fill` on the main axis.
 - An empty or invalid result (`0`, a negative number, text) means no weight: the child keeps its size, and the engine warns `invalid value in weight: <value>` for a value that is not a number greater than 0.
 - A `hug` parent counts the weighted children's floors (their `minSize`) as the content, so it never gets smaller than they need; a weighted child that is itself `hug` (or a container that hugs its content) takes the width the weight gives, not its own measured size.
 - `fit_marking` and the app's fit leave the weighted axis alone: the weight, not the content, owns it, so only the other axis follows the content.
@@ -1238,6 +1238,30 @@ A pager (a carousel, a swipeable page list) gives every child the same size on t
 - **Refused:** with `wrap` (`itemSize is not allowed with wrap`), on `grid` or `none` (`itemSize needs a row or column layout`), on a frame (`itemSize is only valid on a slot`), a value that is not `"fill"` or a number greater than or equal to 0 (`expected "fill" or a number greater than or equal to 0`), all at `layout.itemSize`.
 - In a `formatVersion` from 1 to 3, `itemSize` is `only allowed with formatVersion 4`, at `layout.itemSize`.
 - It works in the app, in the MCP and in the screen layout (`layoutScreen`): all three give each child the same size.
+
+#### Scrolling slot: `scroll`
+
+A lazy list (Compose's `LazyRow`, `LazyColumn`, `LazyVerticalGrid`) has no free space to share along its scroll axis: its items are as big as their content. `layout.scroll` on a **slot** whose layout is `row`, `column` or `grid` (`formatVersion` 4, no version raise) says that the slot scrolls along its main axis (a `row` its width, a `column` its height, a `grid` the lines' axis: the height of a vertical grid, the width of a horizontal one). A literal boolean; `false` is the same as no key.
+
+```json
+{
+  "type": "slot",
+  "id": "items",
+  "clip": true,
+  "layout": { "type": "column", "gap": 8, "scroll": true }
+}
+```
+
+On the scroll axis only:
+
+- **A `fill` child is its content size**, as `hug` (Compose's unbounded constraint: `fillMaxWidth()` in a `LazyRow` item does nothing). A grid's `fill` there is the child's own content, not the height of its line.
+- **A root `weight` shares nothing**: a lazy list has no free space, so a weighted child is its content too.
+- **The overflow is intended.** The content may pass the slot's box with no `content is larger than the container` warning and no `component-overflow` on that axis; `clip` cuts it.
+- **`itemSize` still sets each page's size**: a pager can scroll too.
+- The cross axis behaves as without the key.
+- **Ignored** with `wrap` (a wrapped line has no scroll axis) and when a `type` given by an expression resolves to `none`.
+
+`scroll` changes only the sizing and the warning: there is no scroll position, and `clip` still only hides. It works in the app, in the MCP and in the screen layout (`layoutScreen`). An older app or MCP refuses the key (`unknown key: scroll`).
 
 ### Anchors (`layout: none`)
 
@@ -2734,6 +2758,7 @@ Whoever reads a warning ending in **`(approximate)`** (the library validator's d
 - **Grid track list (`formatVersion` 4):** `columns` and `rows` that are not an integer greater than or equal to 1 nor a list are `expected an integer greater than or equal to 1 or a list of tracks` (at the key); a list of fewer than 1 or more than 24 items is `expected 1 to 24 tracks` (at the key); an item outside the set is `expected a number ≥ 0, "<n>fr" or "hug"` (at the item's path, `layout.columns[2]`: `"0fr"`, a negative px and `"auto"` are each one). A list in a `formatVersion` 1 to 3 is `only allowed with formatVersion 4`, at the key's path. From an expression, a value outside the set is not an error but the engine warning `invalid value in layout.columns: <value>` (a single track applies).
 - **Percent tracking, `padding` items and `$token` in `sizing` (`formatVersion` 4):** `font.letterSpacing: expected a number or a percentage ("2%")`; a `padding` list item is checked as a non-negative number (`layout.padding[1]: expected a number greater than or equal to 0`); in a version lower than 4, an expression item of a `padding` list and a percent text of `font.letterSpacing` are `only allowed with formatVersion 4`. A value that resolves to something invalid at draw time warns `invalid value in font.letterSpacing: <value>` and draws 0.
 - **Variables (`let` and `$var`, `formatVersion` 4):** `parseComponent` replaces the `$var`s before checking (see "Variables: `let` and `$var`"); the new problems are the name outside the pattern (`expected a variable name ([a-z][a-zA-Z0-9]*)`), `undefined variable: <name>`, `variable cycle: a → b → a`, `variable expansion too large (more than 100000 nodes)` and `only allowed with formatVersion 4` on a `let` or `$var` of an earlier version. The paths of a variable's content carry `$var(<name>)`.
+- **Scrolling slot (`layout.scroll`, `formatVersion` 4):** a literal boolean on a `row`, `column` or `grid` slot. On a frame it is `scroll is only valid on a slot`, on a `none` layout `scroll needs a row, column or grid layout` (`false` is accepted anywhere a slot is, as no key), a value that is not a literal boolean (an expression included) `expected true or false`, all at `layout.scroll`; in a `formatVersion` from 1 to 3 it is `only allowed with formatVersion 4`, at `layout.scroll`.
 - **Intended overflow (`overflow` and `childOverflow`, `formatVersion` 4):** in a version lower than 4 each is `only allowed with formatVersion 4`, at the key's path. A value other than `"intended"` (or an expression) is `expected one of: intended`; `overflow` on the template root is `not valid on the root` and on a `repeat` it is `unknown key: overflow`; `childOverflow` on a node that is not a `slot` is `unknown key: childOverflow`.
 - **Absolute children (`position`, `formatVersion` 4):** in a version lower than 4 it is `only allowed with formatVersion 4`, at the key's path. A value other than `"absolute"` (or an expression) is `expected one of: absolute`; `position` on the template root or on the root of a `repeat`'s `template` is `not valid on the root`. It is valid on every other node type, `repeat` and `component` included.
 - **Links (`action`, `formatVersion` 4):** in a version lower than 4 it is `only allowed with formatVersion 4`, at the key's path. `action` that is not an object is `expected an object with `open``; a key other than `open` is `unknown key: <key>`; a missing `open` is `required field`; a literal `open` that is not text is `expected text` and one that is neither empty nor a live address (an absolute `http(s)://` one or `mapping://`) is `not a link: expected an absolute http(s):// address or mapping://`, at `…action.open`. On a `repeat` the key is `unknown key: action` (put it in the `template`).

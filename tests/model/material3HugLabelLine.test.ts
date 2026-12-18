@@ -6,8 +6,8 @@ import { fittedSize } from './../support/material3Fitted';
 
 describe('an ordinary label with hug on the width is born on one line', () => {
   it.each([
-    ['button', { label: 'Confirm purchase' }, 40],
-    ['chip', { label: 'Long category filter' }, 32],
+    ['button', { label: 'Confirm purchase' }, 48],
+    ['chip', { label: 'Long category filter' }, 48],
     ['extended-fab', { label: 'Create new message' }, 56],
   ])('%s', (id, values, height) => {
     const size = fittedSize(id, values);
