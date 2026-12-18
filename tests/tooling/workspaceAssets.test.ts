@@ -67,10 +67,10 @@ describe('the examples/workspace/AGENTS.md skeleton', () => {
     expect(purpose).toBeLessThan(text.indexOf(BEGIN));
   });
 
-  it('the block goes from the introduction to the end of "Typical flow"', () => {
+  it('the block goes from the introduction to the end of "The tools at a glance"', () => {
     const block = text.slice(text.indexOf(BEGIN), text.indexOf(END) + END.length);
     expect(block).toContain('This folder centralizes');
-    expect(block).toContain('## Typical flow');
+    expect(block).toContain('## The tools at a glance');
     expect(block).not.toContain('What these mappings are for');
     expect(text.slice(text.indexOf(END) + END.length).trim()).toBe('');
   });

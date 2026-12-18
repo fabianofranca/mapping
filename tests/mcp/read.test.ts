@@ -1182,7 +1182,7 @@ describe('resources and instructions', () => {
       ]),
     );
     expect(mcp.client.getInstructions()).toContain(
-      'read_doc({ doc: "AGENT-GUIDE.md", section: "Typical flow" })',
+      'read_doc({ doc: "AGENT-GUIDE.md", section: "The tools at a glance" }) says what each tool gives.',
     );
     // Stage #3088, FD4 (decision 25): the core model page comes first, right after list_projects.
     expect(mcp.client.getInstructions()).toContain(
@@ -1190,11 +1190,11 @@ describe('resources and instructions', () => {
     );
     // Stage #3585, DG5 (decision 21): read the design guidance before building or reviewing a screen.
     expect(mcp.client.getInstructions()).toContain(
-      'Before building or reviewing a screen, read get_design_guidance',
+      'get_design_guidance gives the design rules with their ids',
     );
     // Stage #3587, DA5 (decision 18): read the audit after building or changing a screen.
     expect(mcp.client.getInstructions()).toContain(
-      'After building or changing a screen, read audit_container on it',
+      'audit_container on a screen (also on a batch or an open proposal) gives the measured findings',
     );
     // Stage #5409, C2 (decision 26): there is no search_components and the instructions do not cite it.
     expect(mcp.client.getInstructions()).not.toContain('search_components');
@@ -1209,7 +1209,20 @@ describe('resources and instructions', () => {
     expect(tools.map((t) => t.name)).not.toContain('translate_roles');
     // Stage #3584, SB4: building a screen points to its section of the guide.
     expect(mcp.client.getInstructions()).toContain(
-      'To build a screen from a written request or a reference image, follow "Building a screen" in the guide.',
+      '"Building a screen" in the guide gives the resources for a screen from a written request or a reference image.',
+    );
+    // Stage #5441, E1 (decision 34): the instructions say what a tool gives, they prescribe no step.
+    for (const prescribed of [
+      'Before building or reviewing a screen',
+      'After building or changing a screen',
+      'follow "Building a screen"',
+      'carry on with the rest; reply',
+      'Typical flow',
+    ]) {
+      expect(mcp.client.getInstructions()).not.toContain(prescribed);
+    }
+    expect(mcp.client.getInstructions()).toContain(
+      'open_thread on an item gives an ambiguity that the specialization does not settle to the people in a conversation',
     );
   });
 });
