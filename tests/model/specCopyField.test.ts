@@ -88,8 +88,8 @@ function expectIssue(spec: Json, path: string, message: string): void {
 }
 
 describe('formatVersion 19: the version number', () => {
-  it('43 is the current version and 19 is still accepted', () => {
-    expect(SPEC_FORMAT_VERSION).toBe(N + 24);
+  it('44 is the current version and 19 is still accepted', () => {
+    expect(SPEC_FORMAT_VERSION).toBe(N + 25);
     expect(SPEC_FORMAT_VERSIONS).toContain(N);
   });
 });

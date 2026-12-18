@@ -104,8 +104,8 @@ describe('proposal format', () => {
     ],
     [
       'wrong formatVersion',
-      (p) => (p.formatVersion = 22),
-      'formatVersion: must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20 or 21',
+      (p) => (p.formatVersion = 23),
+      'formatVersion: must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21 or 22',
     ],
     ['id with a slash', (p) => (p.id = '../outside'), 'id: invalid id'],
     ['empty title', (p) => (p.title = '  '), 'title: cannot be empty'],
