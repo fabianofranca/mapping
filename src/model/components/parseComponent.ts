@@ -1485,6 +1485,19 @@ function checkItemSize(value: Rec, path: string, out: Ctx, onSlot: boolean): voi
   checkExpr(value.itemSize, at, checkItemSizeValue, out);
 }
 
+/**
+ * `layout.scroll` (v4, decision 23 of #5441): a literal boolean, only on a `row`/`column`/`grid` slot; elsewhere it is
+ * refused at its own path with the reason.
+ */
+function checkScroll(value: Rec, path: string, out: Ctx, onSlot: boolean): void {
+  if (!('scroll' in value)) return;
+  const at = join(path, 'scroll');
+  if (!onSlot) return add(out, at, 'scroll is only valid on a slot');
+  if (value.type === 'none')
+    return add(out, at, 'scroll needs a row, column or grid layout');
+  if (typeof value.scroll !== 'boolean') add(out, at, 'expected true or false');
+}
+
 /** The keys of a `row`/`column` layout (or of `type` by expression), in v4 also by expression. */
 function checkLayoutFlow(value: Rec, path: string, out: Ctx): void {
   checkKeys(
@@ -1497,6 +1510,7 @@ function checkLayoutFlow(value: Rec, path: string, out: Ctx): void {
       'justify',
       'reverse',
       'itemSize',
+      'scroll',
       ...WRAP_KEYS,
       ...GRID_TRACK_KEYS,
     ],
@@ -1525,8 +1539,15 @@ function checkLayoutFlow(value: Rec, path: string, out: Ctx): void {
 
 /** A `none` layout: only `type`, `align` and `justify` (start, center, end or stretch; v4). */
 function checkNoneLayout(value: Rec, path: string, out: Ctx): void {
-  checkKeys(value, ['type', 'align', 'justify', 'itemSize'], path, out, 'layout');
+  checkKeys(
+    value,
+    ['type', 'align', 'justify', 'itemSize', 'scroll'],
+    path,
+    out,
+    'layout',
+  );
   checkItemSize(value, path, out, true);
+  checkScroll(value, path, out, true);
   checkLayoutChoice(value, 'align', NONE_ALIGNS, path, out);
   checkLayoutChoice(value, 'justify', NONE_JUSTIFIES, path, out);
 }
@@ -1591,6 +1612,7 @@ function checkGridLayout(value: Rec, path: string, out: Ctx): void {
       'reverse',
       'lineGap',
       'itemSize',
+      'scroll',
       ...GRID_TRACK_KEYS,
       ...GRID_REJECTED_WRAP_KEYS,
     ],
@@ -1599,6 +1621,7 @@ function checkGridLayout(value: Rec, path: string, out: Ctx): void {
     'layout',
   );
   checkItemSize(value, path, out, true);
+  checkScroll(value, path, out, true);
   for (const key of GRID_REJECTED_WRAP_KEYS)
     if (key in value) add(out, join(path, key), 'not valid in a grid layout');
   if (!trackKeysAreValid(value)) add(out, path, GRID_TRACKS_MESSAGE);
@@ -1626,6 +1649,7 @@ function checkLayout(value: unknown, path: string, out: Ctx, onSlot = false): vo
     );
   checkLayoutFlow(value, path, out);
   checkItemSize(value, path, out, onSlot);
+  checkScroll(value, path, out, onSlot);
 }
 
 function checkViewBox(value: unknown, path: string, out: Ctx): void {
@@ -2615,6 +2639,7 @@ const V4_NODE_KEYS: readonly (readonly string[])[] = [
   ['shadow', 'spread'],
   ['layout', 'reverse'],
   ['layout', 'itemSize'],
+  ['layout', 'scroll'],
   ...GRID_TRACK_KEYS.map((key): readonly string[] => ['layout', key]),
   ['span'],
   ['weight'],

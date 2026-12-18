@@ -788,7 +788,9 @@ export function layoutScreen(
       typeof spec === 'number'
         ? withMin(kid, 'height', spec)
         : intrinsicHeight(kid, w.w, w.hug);
-    const fFill = spec === 'fill' || (layout.align === 'stretch' && spec === 'hug');
+    const fFill =
+      layout.scroll !== true &&
+      (spec === 'fill' || (layout.align === 'stretch' && spec === 'hug'));
     return { t: w.w, f: h, fFill, hugT: w.hug, hugF: typeof spec !== 'number' };
   };
 
@@ -809,7 +811,9 @@ export function layoutScreen(
     return {
       t: fill ? withMin(kid, 'height', size) : natural,
       f: w.w,
-      fFill: wSpec === 'fill' || (layout.align === 'stretch' && wSpec === 'hug'),
+      fFill:
+        layout.scroll !== true &&
+        (wSpec === 'fill' || (layout.align === 'stretch' && wSpec === 'hug')),
       hugT: tSpec === 'hug' && !fill,
       hugF: w.hug,
     };
@@ -920,6 +924,20 @@ export function layoutScreen(
     return content ?? undefined;
   };
 
+  /** A scrolling slot has no extent to share on its scroll axis (decision 22 of #5441): a `fill` child is its content. */
+  const sharesExtent = (layout: ResolvedSlotLayout, content: number | null): boolean =>
+    content !== null && layout.scroll !== true;
+
+  /** The column's main extent: whether a child cannot take a share of it, and whether a `fill` there is warned. */
+  const scrollRules = (
+    layout: ResolvedSlotLayout,
+    content: number | null,
+    emit: boolean,
+  ): { noExtent: boolean; warns: boolean } => ({
+    noExtent: !sharesExtent(layout, content),
+    warns: emit && layout.scroll !== true,
+  });
+
   /** Arranges the children in a `cw` × `ch` content (null = the parent is `hug` on that axis). */
   function arrangeKids(
     kids: readonly Prepared[],
@@ -969,13 +987,15 @@ export function layoutScreen(
         widthOf(kid, cw, stretch && specOf(kid, 'width') === 'hug'),
       );
       const imposed = imposedItemSize(layout, ch, owner, emit);
+      // A scrolling slot has no extent to share on its scroll axis: a `fill` child is its content (decision 22 of #5441).
+      const { noExtent, warns } = scrollRules(layout, ch, emit);
       const fixed = kids.map((kid, i) => {
         if (imposed !== undefined) return { h: imposed, hug: false };
         const spec = mainSpecOf(kid, 'height');
         if (typeof spec === 'number')
           return { h: withMin(kid, 'height', spec), hug: false };
-        if (spec === 'hug' || isIntrinsicSize(spec) || ch === null) {
-          if (specOf(kid, 'height') === 'fill' && emit)
+        if (spec === 'hug' || isIntrinsicSize(spec) || noExtent) {
+          if (specOf(kid, 'height') === 'fill' && warns)
             warn('engine.fillInHugUsing', { path: kid.node.id });
           const { w, hug } = widths[i] ?? { w: 0, hug: false };
           return { h: intrinsicHeight(kid, w, hug), hug: true };
@@ -1020,7 +1040,7 @@ export function layoutScreen(
       const fixed = kids.map((kid) => {
         if (imposed !== undefined) return { w: imposed, hug: false };
         const spec = mainSpecOf(kid, 'width');
-        if (spec === 'fill' && cw !== null) return undefined;
+        if (spec === 'fill' && sharesExtent(layout, cw)) return undefined;
         return widthOf(kid, null, false);
       });
       const fills = fixed.filter((f) => f === undefined).length;
