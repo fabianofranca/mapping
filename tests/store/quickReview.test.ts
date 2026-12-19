@@ -193,7 +193,7 @@ describe('QuickReviewState.current: where it shows (decision 3)', () => {
     h.reviewOpen.value = 'P1';
     expect(h.quick.current.value).toBeNull();
     h.reviewOpen.value = null;
-    setCanvasFilter(h.ui, { outline: false, arrows: false });
+    setCanvasFilter(h.ui, { markings: false, arrows: false });
     expect(h.quick.current.value).not.toBeNull();
     const project = h.session.store.committed.peek();
     if (!project) throw new Error('no project');

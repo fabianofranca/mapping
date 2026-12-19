@@ -6,6 +6,7 @@ import {
 } from '../../src/canvas/CanvasController';
 import type { MentionRingRenderer } from '../../src/canvas/renderers/mentionRings';
 import { approximateMeasurer, type PersonColor } from '../../src/model';
+import { setCanvasFilter } from '../../src/store/canvasFilter';
 import { createDisplayImages } from '../../src/store/displayImages';
 import { textMeasurer } from '../../src/store/textMeasure';
 import { canvasProject, editorFor, installFakeCanvas, TOKENS } from './harness';
@@ -77,6 +78,19 @@ describe('CanvasController: mention rings', () => {
     flush();
     expect(internals.mentionLayer.size).toBe(0);
     expect(container.dataset.mentionRings).toBe('0');
+    controller.destroy();
+  });
+
+  it('the Markings item of the filter takes the rings with it', () => {
+    const { controller, internals, ui, container } = setup();
+    expect(internals.mentionLayer.size).toBe(1);
+    setCanvasFilter(ui, { markings: false });
+    flush();
+    expect(internals.mentionLayer.size).toBe(0);
+    expect(container.dataset.mentionRings).toBe('0');
+    setCanvasFilter(ui, { markings: true });
+    flush();
+    expect(internals.mentionLayer.size).toBe(1);
     controller.destroy();
   });
 

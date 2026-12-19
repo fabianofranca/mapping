@@ -241,7 +241,7 @@ describe('conversations and pages', () => {
     const { session, editor } = await setup();
     const onOther = sampleThread({ anchor: { kind: 'marking', id: 'M5' } });
     const ui = createEditorUi();
-    ui.commentPins.value = true;
+    ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: true };
     const derived = createThreadDerived(editor.review.derived.shownProject, ui, {
       threads: signal([onOther]),
       copyId: null,

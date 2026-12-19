@@ -12,7 +12,7 @@ export function derivedFor(threads: readonly Thread[], page: ReadonlySignal<stri
   const store = createProjectStore();
   store.load(pagesProject(), { readOnly: false });
   const ui = createEditorUi();
-  ui.commentPins.value = true;
+  ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: true };
   const shown = computed(() =>
     projectInPerspective(store.committed.value, null, page.value),
   );

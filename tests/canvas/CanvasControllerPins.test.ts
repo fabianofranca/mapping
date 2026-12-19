@@ -85,21 +85,22 @@ describe('CanvasController: conversation pins', () => {
     return { ...base, derived, controller, internals, container };
   }
 
-  it('they start hidden and appear through the Conversations button', () => {
+  it('they start shown and follow the Comments item of the filter', () => {
     const { controller, ui, internals } = setup();
-    expect(internals.pinLayer.size).toBe(0);
-    ui.commentPins.value = true;
     flush();
     expect(internals.pinLayer.size).toBe(1);
-    ui.commentPins.value = false;
+    ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: false };
     flush();
     expect(internals.pinLayer.size).toBe(0);
+    ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: true };
+    flush();
+    expect(internals.pinLayer.size).toBe(1);
     controller.destroy();
   });
 
   it('the pin sits at the top right corner of the marking, with the state label', () => {
     const { controller, ui, internals } = setup();
-    ui.commentPins.value = true;
+    ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: true };
     flush();
     const node = internals.pinLayer.node('marking:M1');
     // M1 is at (100,100,600,500): the top right corner is (700, 100).
@@ -113,6 +114,7 @@ describe('CanvasController: conversation pins', () => {
   it('the selected conversation shows only its own pin, even with the pins turned off', () => {
     const other = sampleThread({ id: 't2', anchor: { kind: 'marking', id: 'M2' } });
     const { controller, ui, internals } = setup([OPEN, other]);
+    ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: false };
     ui.conversation.value = { kind: 'thread', id: 't2' };
     flush();
     expect(internals.pinLayer.size).toBe(1);
@@ -122,7 +124,7 @@ describe('CanvasController: conversation pins', () => {
 
   it('they show in View and in Edit, and the canvas filter does not hide them', () => {
     const { controller, ui, internals } = setup();
-    ui.commentPins.value = true;
+    ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: true };
     flush();
     setEditing(ui, false);
     flush();
@@ -149,7 +151,7 @@ describe('CanvasController: conversation pins', () => {
 
   it('pan and zoom do not recompute the groups and do not ask for a second frame', () => {
     const { controller, ui, derived, internals } = setup();
-    ui.commentPins.value = true;
+    ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: true };
     flush();
     const groups = derived.threads.pins.value;
     const pins = internals.frame.peek().pins;
@@ -165,7 +167,7 @@ describe('CanvasController: conversation pins', () => {
   it('turning on the pins asks for a single frame', () => {
     const { controller, ui } = setup();
     rafCalls = 0;
-    ui.commentPins.value = true;
+    ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: true };
     expect(rafCalls).toBe(1);
     flush();
     controller.destroy();
@@ -173,7 +175,7 @@ describe('CanvasController: conversation pins', () => {
 
   it('each pin has a glyph of the most urgent state, in cv-pin-text; the draft has none', () => {
     const { controller, ui, store, internals } = setup();
-    ui.commentPins.value = true;
+    ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: true };
     flush();
     const node = internals.pinLayer.node('marking:M1');
     const glyphs = node?.glyph.getChildren() ?? [];
@@ -207,8 +209,10 @@ describe('CanvasController: conversation pins', () => {
       messages: [message('d', T0, HUMAN, 'ok')],
     });
     const { controller, ui, internals, container } = setup([OPEN, agentLast, resolved]);
+    ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: false };
+    flush();
     expect(container.dataset.pinStates).toBe('');
-    ui.commentPins.value = true;
+    ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: true };
     flush();
     const states = (container.dataset.pinStates ?? '').split(',');
     expect(states).toHaveLength(Number(container.dataset.pins));
@@ -282,7 +286,7 @@ describe('CanvasController: conversation pins', () => {
     it('a pin whose opener has a photo draws it, with the count; the state color stays', async () => {
       const { source } = fakePeople([MARINA]);
       const { controller, ui, internals, container } = setup([OPEN], source);
-      ui.commentPins.value = true;
+      ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: true };
       flush();
       await settle();
       const node = internals.pinLayer.node('marking:M1');
@@ -298,7 +302,7 @@ describe('CanvasController: conversation pins', () => {
     it('without a photo, or without a profile, the initials stay and data-pin-faces is 0', async () => {
       const { source } = fakePeople([NO_PHOTO]);
       const { controller, ui, internals, container } = setup([OPEN], source);
-      ui.commentPins.value = true;
+      ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: true };
       flush();
       await settle();
       const node = internals.pinLayer.node('marking:M1');
@@ -307,7 +311,7 @@ describe('CanvasController: conversation pins', () => {
       expect(container.dataset.pinFaces).toBe('0');
       controller.destroy();
       const bare = setup([OPEN]);
-      bare.ui.commentPins.value = true;
+      bare.ui.canvasFilter.value = { ...bare.ui.canvasFilter.value, comments: true };
       flush();
       expect(bare.container.dataset.pinFaces).toBe('0');
       bare.controller.destroy();
@@ -321,7 +325,7 @@ describe('CanvasController: conversation pins', () => {
       });
       const { source } = fakePeople([MARINA]);
       const { controller, ui, internals, container } = setup([OPEN, second], source);
-      ui.commentPins.value = true;
+      ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: true };
       flush();
       await settle();
       const node = internals.pinLayer.node('marking:M1');
@@ -334,7 +338,7 @@ describe('CanvasController: conversation pins', () => {
     it('decodes once per photo: pan and zoom do not decode, a new photo closes the older bitmap', async () => {
       const { source, photos } = fakePeople([MARINA]);
       const { controller, ui, internals } = setup([OPEN], source);
-      ui.commentPins.value = true;
+      ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: true };
       flush();
       await settle();
       expect(decode).toHaveBeenCalledTimes(1);
@@ -358,7 +362,7 @@ describe('CanvasController: conversation pins', () => {
     it('a photo that arrives later widens the pin in one more frame', async () => {
       const { source, people, photos } = fakePeople([NO_PHOTO]);
       const { controller, ui, internals, container } = setup([OPEN], source);
-      ui.commentPins.value = true;
+      ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: true };
       flush();
       expect(internals.pinLayer.node('marking:M1')?.face.visible()).toBe(false);
       photos.value = new Map([['p1', new Blob(['p1'])]]);

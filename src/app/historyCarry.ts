@@ -124,11 +124,12 @@ function sameFilter(a: CanvasFilter, b: CanvasFilter): boolean {
   return (
     a === b ||
     (a.containers === b.containers &&
-      a.images === b.images &&
-      a.outline === b.outline &&
-      a.names === b.names &&
+      a.markings === b.markings &&
       a.arrows === b.arrows &&
-      sameSet(a.hiddenDrawings, b.hiddenDrawings))
+      a.comments === b.comments &&
+      a.notices === b.notices &&
+      sameSet(a.hiddenDrawings, b.hiddenDrawings) &&
+      sameSet(a.hiddenMarkers, b.hiddenMarkers))
   );
 }
 

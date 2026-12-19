@@ -229,7 +229,7 @@ describe('canvas rendering with the large project', () => {
       flush();
       const round = (i: number): { choice: number; pan: number; zoom: number } => {
         // One choice per round: outline and name alternate, and so do the arrows and the containers.
-        setCanvasFilter(ui, { outline: i % 2 === 0, names: i % 3 !== 0 });
+        setCanvasFilter(ui, { markings: i % 2 === 0 });
         const choice = flush();
         setCanvasFilter(ui, { arrows: i % 2 === 0, containers: i % 4 !== 0 });
         const arrows = flush();

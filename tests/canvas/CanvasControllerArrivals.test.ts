@@ -16,7 +16,7 @@ import { textMeasurer } from '../../src/store/textMeasure';
 import { createEditorUi, setEditing } from '../../src/store/ui';
 import { viewOf } from '../store/perspectiveHarness';
 import { openHarness } from '../store/proposalHarness';
-import { canvasProject, installFakeCanvas, setOnlyScreens } from './harness';
+import { canvasProject, installFakeCanvas, setFilter, setOnlyScreens } from './harness';
 
 // The arrival marks in `CanvasController` (PE3, decision 8): only on the Main one, while there is a mark,
 // in the usual frame, recomputing nothing on pan and zoom.
@@ -130,6 +130,19 @@ describe('CanvasController: arrival marks', () => {
     setEditing(ui, true);
     flush();
     expect(internals.arrivalLayer.badgeCount).toBe(1);
+    controller.destroy();
+  });
+
+  it('the Notices item of the filter hides the seal and the strip; checking it brings them back', async () => {
+    const { controller, ui, internals } = await setup();
+    setFilter(ui, { notices: false });
+    flush();
+    expect(internals.arrivalLayer.badgeCount).toBe(0);
+    expect(internals.arrivalLayer.bandVisible).toBe(false);
+    setFilter(ui, { notices: true });
+    flush();
+    expect(internals.arrivalLayer.badgeCount).toBe(1);
+    expect(internals.arrivalLayer.bandVisible).toBe(true);
     controller.destroy();
   });
 

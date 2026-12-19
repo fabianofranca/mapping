@@ -127,19 +127,17 @@ export function createInteractionState(): InteractionState {
  */
 export interface CanvasFilterFrame {
   readonly containers: boolean;
-  readonly images: boolean;
-  readonly outline: boolean;
-  readonly names: boolean;
+  readonly markings: boolean;
   readonly arrows: boolean;
+  readonly notices: boolean;
 }
 
 /** Everything checked: the start of the filter, and what the reference preview shows. */
 export const FILTER_ALL: CanvasFilterFrame = {
   containers: true,
-  images: true,
-  outline: true,
-  names: true,
+  markings: true,
   arrows: true,
+  notices: true,
 };
 
 /** The quick review on the canvas (stage #1932): the ghost, the project as it would be and how it shows. */

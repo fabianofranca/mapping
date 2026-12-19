@@ -51,30 +51,35 @@ beforeEach(() => localStorage.clear());
 afterEach(() => localStorage.clear());
 
 describe('pin visibility', () => {
-  it('is born off, without arming anything, and is never saved', () => {
+  it('is born on (decision 16 of #5127), without arming anything', () => {
     const { ui, derived } = setup([OPEN, OTHER]);
-    expect(ui.commentPins.value).toBe(false);
+    expect(ui.canvasFilter.value.comments).toBe(true);
     expect(ui.commentArm.value).toBeNull();
+    expect(derived.threads.pins.value.map((g) => g.hostKey).sort()).toEqual([
+      'marking:M1',
+      'marking:M2',
+    ]);
+    ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: false };
     expect(derived.threads.pins.value).toEqual([]);
-    ui.commentPins.value = true;
-    expect(localStorage.length).toBe(0);
   });
 
   it('on, shows the pin of each item with an open conversation; the resolved one stays out', () => {
     const { ui, derived } = setup([OPEN, OTHER, DONE]);
-    ui.commentPins.value = true;
+    ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: true };
     const hosts = derived.threads.pins.value.map((g) => g.hostKey).sort();
     expect(hosts).toEqual(['marking:M1', 'marking:M2']);
   });
 
   it('off, the selected conversation shows only its own pin', () => {
     const { ui, project, derived } = setup([OPEN, OTHER]);
+    ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: false };
     selectThread(ui, project, OPEN);
     expect(derived.threads.pins.value.map((g) => g.hostKey)).toEqual(['marking:M1']);
   });
 
   it('the selected resolved one has a pin, even with the pins off', () => {
     const { ui, project, derived } = setup([OPEN, DONE]);
+    ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: false };
     selectThread(ui, project, DONE);
     expect(derived.threads.pins.value.map((g) => g.hostKey)).toEqual(['marking:M4']);
     expect(derived.threads.pins.value[0]?.color).toBe('resolved');
@@ -82,6 +87,7 @@ describe('pin visibility', () => {
 
   it('the selected pin follows ui.conversation, not the selection', () => {
     const { ui, derived } = setup([OPEN, OTHER]);
+    ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: false };
     ui.conversation.value = { kind: 'thread', id: OTHER.id };
     expect(derived.threads.pins.value.map((g) => g.hostKey)).toEqual(['marking:M2']);
     ui.selection.value = { kind: 'marking', id: 'M1' };
@@ -104,24 +110,26 @@ describe('pin visibility', () => {
       copyId: 'copy',
       identity: signal({ name: 'Marina', email: 'marina@example.com' }),
     });
-    ui.commentPins.value = true;
+    ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: true };
     // The last message is from the agent and was never read on this device.
     expect(derived.threads.pins.value[0]?.hasUnread).toBe(true);
   });
 
   it('New conversation (draft) turns on the visibility', () => {
     const { ui, project } = setup([]);
+    ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: false };
     startComposing(ui, project, { kind: 'marking', id: 'M1' });
-    expect(ui.commentPins.value).toBe(true);
+    expect(ui.canvasFilter.value.comments).toBe(true);
   });
 });
 
 describe('Comment button: arm, place and cancel', () => {
   it('arming turns on the visibility, keeps the previous tool and goes back to Navigate', () => {
     const { ui } = setup([]);
+    ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: false };
     ui.mode.value = 'draw';
     armComment(ui);
-    expect(ui.commentPins.value).toBe(true);
+    expect(ui.canvasFilter.value.comments).toBe(true);
     expect(ui.commentArm.value).toEqual({ mode: 'draw' });
     expect(ui.mode.value).toBe('navigate');
   });

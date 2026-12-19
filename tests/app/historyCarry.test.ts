@@ -74,7 +74,7 @@ describe('captureViewState', () => {
       { kind: 'marking', id: 'M5' },
       { kind: 'image', id: 'I3' },
     ]);
-    setCanvasFilter(ui, { names: false });
+    setCanvasFilter(ui, { markings: false });
     const captured = captureViewState(source);
     expect(captured).toEqual({
       page: { id: 'PG2', name: 'Page 2' },
@@ -118,7 +118,7 @@ describe('captureViewState', () => {
     session.page.open('PG2');
     session.perspective.open('V');
     selectItems(ui, [{ kind: 'marking', id: 'M5' }]);
-    setCanvasFilter(ui, { names: false });
+    setCanvasFilter(ui, { markings: false });
     view.viewport.value = { x: 1, y: 2, scale: 3 };
     view.size.value = SIZE;
     expect(runs).toBe(1);
@@ -129,7 +129,7 @@ describe('captureViewState', () => {
 describe('applyViewState', () => {
   it('applies everything that exists: perspective, page, filter, selection and the viewport start', async () => {
     const { target, ui, session } = await setup();
-    const filter = { ...FILTER_START, names: false };
+    const filter = { ...FILTER_START, markings: false };
     const result = applyViewState(
       target,
       state({
@@ -395,7 +395,7 @@ describe('nextWanted', () => {
   });
 
   it('a changed piece replaces the wanted one', () => {
-    const filter = { ...FILTER_START, outline: false };
+    const filter = { ...FILTER_START, markings: false };
     const current: HistoryViewState = {
       ...fellBack,
       selection: [{ kind: 'marking', id: 'M1' }],

@@ -161,7 +161,9 @@ export function createThreadDerived(
     if (!p) return NO_PINS;
     const selected = selectedThreadId(ui);
     const all = sources.threads.value;
-    const threads = ui.commentPins.value ? all : all.filter((t) => t.id === selected);
+    const threads = ui.canvasFilter.value.comments
+      ? all
+      : all.filter((t) => t.id === selected);
     if (threads.length === 0) return NO_PINS;
     const unread = unreadIds.value;
     const groups = pinGroups(p, threads, {

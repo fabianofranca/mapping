@@ -159,11 +159,6 @@ export interface EditorUi {
    */
   readonly commentsCiteSelection: Signal<boolean>;
   /**
-   * Thread pins on the canvas (decision 24): born off on each editor open and never
-   * saved. Only the Threads button turns it off; Comment, Comment here and New thread turn it on.
-   */
-  readonly commentPins: Signal<boolean>;
-  /**
    * Comment button armed (decision 25): the next click on the canvas opens the draft. It keeps the
    * previous tool, to return to it after the click or Esc.
    */
@@ -233,7 +228,6 @@ function buildEditorUi(): EditorUi {
     commentsUser: signal<string>(''),
     commentsText: signal<string>(''),
     commentsCiteSelection: signal<boolean>(false),
-    commentPins: signal<boolean>(false),
     commentArm: signal<ArmedComment | null>(null),
   };
 }

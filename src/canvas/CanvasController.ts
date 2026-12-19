@@ -656,23 +656,22 @@ export class CanvasController {
   });
 
   /**
-   * What the canvas filter shows. The same object while the five items do not change: unchecking a
+   * What the canvas filter shows. The same object while the four items do not change: unchecking a
    * specialization's drawings does not redo images, markings or arrows.
    */
   private lastFilter: CanvasFilterFrame = FILTER_ALL;
   private readonly filterFrame = computed((): CanvasFilterFrame => {
-    const { containers, images, outline, names, arrows } = this.ui.canvasFilter.value;
+    const { containers, markings, arrows, notices } = this.ui.canvasFilter.value;
     const last = this.lastFilter;
     if (
       last.containers === containers &&
-      last.images === images &&
-      last.outline === outline &&
-      last.names === names &&
-      last.arrows === arrows
+      last.markings === markings &&
+      last.arrows === arrows &&
+      last.notices === notices
     ) {
       return last;
     }
-    this.lastFilter = { containers, images, outline, names, arrows };
+    this.lastFilter = { containers, markings, arrows, notices };
     return this.lastFilter;
   });
 
@@ -734,7 +733,7 @@ export class CanvasController {
   private lastRings: MentionRingFrame | null = null;
   private readonly mentionRings = computed((): MentionRingFrame | null => {
     const source = this.mentions;
-    if (!source) return null;
+    if (!source || !this.filterFrame.value.markings) return null;
     const markings = mentionRingMarkings(
       this.drawnProject.value,
       source.ringMarkings.value,
@@ -754,6 +753,7 @@ export class CanvasController {
    * enter here).
    */
   private readonly arrivalMarks = computed(() => {
+    if (!this.filterFrame.value.notices) return null;
     if (this.review?.proposalId.value != null) return null;
     if ((this.perspective?.id.value ?? null) !== null) return null;
     return arrivalMarks(this.drawnProject.value);

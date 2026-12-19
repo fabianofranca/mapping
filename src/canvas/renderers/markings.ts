@@ -322,7 +322,7 @@ export class MarkingRenderer implements ReviewLabelSource {
       // The marking is only drawn if the outline or the name are on (or it is one of the above).
       const onScreen =
         visibility !== 'hidden' &&
-        (filter.outline || filter.names || always) &&
+        (filter.markings || always) &&
         level !== 'hidden' &&
         intersectRects(markingRect, area) !== null;
       // Node on demand (decision 8): only born on the first frame in which the marking is drawn and
@@ -368,7 +368,7 @@ export class MarkingRenderer implements ReviewLabelSource {
       // drawing in view; the selected, the hovered and the one with a proposal review line keep it.
       const withDrawing = drawn.has(marking.id);
       const showBorder =
-        (filter.outline && !withDrawing) ||
+        (filter.markings && !withDrawing) ||
         selected ||
         hover ||
         (reviewMark?.line ?? null) !== null;
@@ -407,7 +407,7 @@ export class MarkingRenderer implements ReviewLabelSource {
       }
       // The drawing takes the place of the name of markings with a component in view.
       const wantedMode =
-        !withDrawing && filter.names
+        !withDrawing && filter.markings
           ? semanticMode({
               screenWidth: marking.rect.width * pxPerUnit,
               screenHeight: marking.rect.height * pxPerUnit,
