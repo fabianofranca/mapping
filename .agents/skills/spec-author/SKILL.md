@@ -55,7 +55,7 @@ Before writing JSON, list the candidates for annotation types with the **evidenc
 
 ### 2. Layers
 
-One layer per nature, not per code module. `id` in `[a-z0-9-]+` and unique; `name` displayed; `color` in `#RRGGBB`, distinct between layers (the color is how the person tells the layers apart on the canvas). Linked children (`allowedChildren`) must be in **another layer** than the owner's, so whoever has component events has at least two layers.
+One layer per nature, not per code module. `id` in `[a-z0-9-]+` and unique; `name` displayed; `color` in `#RRGGBB`, distinct between layers (the color is how the person tells the layers apart on the canvas). Linked children (`allowedChildren`) must be in **another layer** than the owner's, so whoever has component events has at least two layers. A layer may have an optional `icon` (needs `formatVersion` 44 and the specialization's `icons`): the name of one of its own icons. Having `icon` gives the layer a **marker** on the canvas: a pill with that icon (in the layer color) and a count on every marking that holds annotations of the layer. Give it to a layer whose items the person wants to see at a glance on the component (for example a layer of events tied to components by role); a layer without `icon` shows no marker. A name that is not in `icons` is an error at `layers[i].icon`.
 
 ### 3. Annotation types
 

@@ -137,6 +137,7 @@ import {
   snapPlacement,
   setImageSource,
   setLayerColor,
+  setLayerIcon,
   setMarkingSource,
   setPlatformRepo,
   specializationRemovalImpact,
@@ -168,6 +169,7 @@ import { applyVariantLink, applyVariantUnlink } from './containerVariantOps';
 import { backgroundText, checkBackgroundInput } from './backgroundInput';
 import { drawingModeMap } from './drawingModeInput';
 import { ToolError, type ToolErrorCode } from './errors';
+import { checkLayerIcon, iconText } from './layerIconOps';
 import {
   checkUpdate,
   packageFileEntries,
@@ -1726,6 +1728,9 @@ class Batch {
           id,
           name: op.name,
           color: op.color ?? nextLayerColor(p),
+          ...(op.icon === undefined
+            ? {}
+            : { icon: checkLayerIcon(p, this.catalog, op.icon) }),
         });
         return {
           project,
@@ -1744,6 +1749,15 @@ class Batch {
         if (op.color !== undefined) {
           project = setLayerColor(project, layer.id, op.color);
           changes.push(`color ${op.color.toUpperCase()}`);
+        }
+        if (op.icon !== undefined) {
+          // A specialization layer fails with `spec-layer` before the icon is looked up.
+          const icon =
+            op.icon === null || layer.spec !== null
+              ? op.icon
+              : checkLayerIcon(project, this.catalog, op.icon);
+          project = setLayerIcon(project, layer.id, icon);
+          changes.push(icon === null ? 'icon removed' : `icon ${iconText(icon)}`);
         }
         return {
           project,
