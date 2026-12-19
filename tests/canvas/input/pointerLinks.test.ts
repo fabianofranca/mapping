@@ -227,7 +227,7 @@ describe('the click on a link', () => {
   it('a conversation pin over the link keeps its own click', () => {
     const s = (current = setup({ pin: true }));
     s.ui.selection.value = { kind: 'marking', id: 'M1' };
-    s.ui.commentPins.value = true;
+    s.ui.canvasFilter.value = { ...s.ui.canvasFilter.value, comments: true };
     s.placePins();
     s.move(715, 90);
     expect(s.container.style.cursor).toBe('pointer');

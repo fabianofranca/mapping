@@ -214,7 +214,7 @@ describe('CanvasController: pages', () => {
 
   it('pins of a point appear only on the page of the point (and never those of other pages)', async () => {
     const { controller, page, ui, internals } = await setup([POINT_PG1, POINT_PG2]);
-    ui.commentPins.value = true;
+    ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: true };
     flush();
     expect(internals.pinLayer.size).toBe(1);
     const first = internals.frame.peek().pins[0] as { group: { hostKey: string } };
@@ -233,7 +233,7 @@ describe('CanvasController: pages', () => {
 
   it('a pin of a marking on another page does not draw; on its page it does', async () => {
     const { controller, page, ui, internals } = await setup([ON_M5]);
-    ui.commentPins.value = true;
+    ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: true };
     flush();
     expect(internals.pinLayer.size).toBe(0);
     page.open('PG2');
@@ -248,7 +248,7 @@ describe('CanvasController: pages', () => {
       POINT_PG2,
       POINT_CANVAS,
     ]);
-    ui.commentPins.value = true;
+    ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: true };
     perspective.open('V');
     flush();
     // V shows I1 on PG1: the pin of the container's point follows it; the canvas point does not.
@@ -265,7 +265,7 @@ describe('CanvasController: pages', () => {
 
   it('pan and zoom recompute nothing of the page and ask for a single frame', async () => {
     const { controller, page, derived, ui, internals } = await setup([POINT_PG2]);
-    ui.commentPins.value = true;
+    ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: true };
     page.open('PG2');
     flush();
     const drawn = internals.drawnProject.peek();

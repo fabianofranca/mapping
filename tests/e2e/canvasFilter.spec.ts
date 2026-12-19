@@ -110,7 +110,7 @@ const box = (page: Page, name: string) =>
 const eye = (page: Page) =>
   page.locator('.canvas-bar').getByRole('button', { name: 'Show on canvas' });
 
-test('the eye filters the canvas: outline, a specialization and arrows, with the accent dot and the choice kept', async ({
+test('the eye filters the canvas: markings, a specialization and arrows, with the accent dot and the choice kept', async ({
   page,
 }) => {
   await createProject(page, 'Filter');
@@ -140,13 +140,16 @@ test('the eye filters the canvas: outline, a specialization and arrows, with the
   await eye(page).click();
   await expect(panel(page)).toBeVisible();
   await expect(panel(page).getByRole('button')).toHaveCount(0);
-  await expect(box(page, 'Marking outlines')).toBeChecked();
+  await expect(box(page, 'Markings')).toBeChecked();
+  await expect(
+    page.locator('.canvas-bar').getByRole('button', { name: 'Conversations' }),
+  ).toHaveCount(0);
 
-  // Outline unchecked: the outlines go away and the eye gets the accent dot.
-  await box(page, 'Marking outlines').uncheck();
+  // Markings unchecked: the markings go away and the eye gets the accent dot.
+  await box(page, 'Markings').uncheck();
   await expect(eye(page).locator('.icon-button-marked')).toHaveCount(1);
   await expect(host).toHaveAttribute('data-arrows', '1');
-  await box(page, 'Marking outlines').check();
+  await box(page, 'Markings').check();
   await expect(eye(page).locator('.icon-button-marked')).toHaveCount(0);
 
   // The specialization's drawings unchecked: the drawing disappears.

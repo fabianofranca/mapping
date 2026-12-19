@@ -120,42 +120,6 @@ export function CommentButton() {
   );
 }
 
-/**
- * Threads (decision 24), in the canvas bar next to the eye: turns the pins on and off. When off,
- * it shows the count of the threads awaiting a human and a dot if there is an unread message.
- */
-function usePinsState() {
-  const { ui, derived } = useEditor();
-  const on = ui.commentPins.value;
-  const waiting = derived.threads.awaitingHumanCount.value;
-  return {
-    on,
-    waiting,
-    showCount: !on && waiting > 0,
-    alert: !on && derived.threads.unreadIds.value.size > 0,
-  };
-}
-
-export function PinsButton() {
-  const { ui } = useEditor();
-  const { on, waiting, showCount, alert } = usePinsState();
-  return (
-    <IconButton
-      icon="chat"
-      label={t('comments.pins')}
-      tooltip={
-        showCount
-          ? `${t('comments.pinsTip')} · ${t('comments.pinsAwaiting', { count: String(waiting) })}`
-          : t('comments.pinsTip')
-      }
-      pressed={on}
-      {...(showCount ? { badge: String(waiting) } : {})}
-      alert={alert}
-      onClick={() => (ui.commentPins.value = !ui.commentPins.peek())}
-    />
-  );
-}
-
 /** Desfazer e refazer. */
 export function HistoryButtons() {
   const { store, ui } = useEditor();
@@ -226,13 +190,7 @@ export function FitSelectionButton() {
 export function OverflowMenu() {
   const { ui, canvas, review } = useEditor();
   const shown = review.derived.shownProject.value;
-  const { on: pins, showCount, waiting, alert } = usePinsState();
   const items: ActionMenuItem[] = [
-    {
-      label: t('comments.pins'),
-      checked: pins,
-      onSelect: () => (ui.commentPins.value = !ui.commentPins.peek()),
-    },
     {
       label: t('view.panelOpen'),
       onSelect: () => (ui.viewPanel.value = true),
@@ -256,8 +214,6 @@ export function OverflowMenu() {
       label={t('editor.moreControls')}
       items={items}
       triggerRef={overflowButton}
-      {...(showCount ? { badge: String(waiting) } : {})}
-      alert={alert}
     />
   );
 }

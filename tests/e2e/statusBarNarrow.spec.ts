@@ -451,11 +451,10 @@ test.describe('the review "⋯" at 900×720 (BC2)', () => {
     await more.focus();
     await page.keyboard.press('Enter');
     const menu = page.getByRole('menu', { name: MORE });
-    await expect(menu.locator('[role^="menuitem"]')).toHaveCount(4);
+    await expect(menu.locator('[role^="menuitem"]')).toHaveCount(3);
     const names = await menu.locator('[role^="menuitem"]').allInnerTexts();
-    expect(names[0]).toContain('Conversations');
-    expect(names[1]).toContain('Show on canvas');
-    expect(names[2]).toContain('Fit all');
+    expect(names[0]).toContain('Show on canvas');
+    expect(names[1]).toContain('Fit all');
     expect(names.some((n) => /^View\b/.test(n))).toBe(false);
 
     // Fit all through the menu changes the zoom.
@@ -491,10 +490,10 @@ test.describe('the review "⋯" at 900×720 (BC2)', () => {
 test.describe('without the "⋯" outside the review and in the wide bar (BC2)', () => {
   test.use({ viewport: { width: 900, height: 720 } });
 
-  test('outside the review at 900×720: the three buttons in view', async ({ page }) => {
+  test('outside the review at 900×720: the two buttons in view', async ({ page }) => {
     await createProject(page, 'Bar');
     await expect(page.getByRole('button', { name: MORE })).toBeHidden();
-    for (const name of ['Conversations', 'Show on canvas', 'Fit all'])
+    for (const name of ['Show on canvas', 'Fit all'])
       await expect(
         page.locator('.canvas-bar').getByRole('button', { name }),
       ).toBeVisible();
@@ -507,7 +506,7 @@ test.describe('without the "⋯" at 1440×900 (BC2)', () => {
   test('in the review and outside it the buttons stay in view', async ({ page }) => {
     await openReview(page);
     await expect(page.getByRole('button', { name: MORE })).toBeHidden();
-    for (const name of ['Conversations', 'Show on canvas', 'Fit all'])
+    for (const name of ['Show on canvas', 'Fit all'])
       await expect(
         page.locator('.canvas-bar').getByRole('button', { name }),
       ).toBeVisible();

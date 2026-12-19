@@ -167,7 +167,7 @@ describe('CanvasController: open perspective', () => {
       CONTAINER_POINT,
       OTHER_CONTAINER_POINT,
     ]);
-    ui.commentPins.value = true;
+    ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: true };
     flush();
     expect(internals.pinLayer.size).toBe(3);
 
@@ -188,7 +188,7 @@ describe('CanvasController: open perspective', () => {
     const { controller, perspective, derived, ui, internals, container } = await setup([
       CONTAINER_POINT,
     ]);
-    ui.commentPins.value = true;
+    ui.canvasFilter.value = { ...ui.canvasFilter.value, comments: true };
     perspective.open('V');
     flush();
     const drawn = internals.drawnProject.peek();

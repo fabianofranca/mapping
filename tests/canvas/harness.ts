@@ -295,7 +295,7 @@ export function componentEditor() {
 export function setFilter(
   ui: EditorUi,
   patch: Partial<
-    Pick<CanvasFilter, 'containers' | 'images' | 'outline' | 'names' | 'arrows'>
+    Pick<CanvasFilter, 'containers' | 'markings' | 'arrows' | 'comments' | 'notices'>
   >,
 ): void {
   setCanvasFilter(ui, patch);
@@ -306,7 +306,7 @@ export function setFilter(
  * outline, names and arrows go (on); everything checked again (off).
  */
 export function setOnlyScreens(ui: EditorUi, on: boolean): void {
-  if (on) setCanvasFilter(ui, { outline: false, names: false, arrows: false });
+  if (on) setCanvasFilter(ui, { markings: false, arrows: false });
   else ui.canvasFilter.value = FILTER_START;
 }
 

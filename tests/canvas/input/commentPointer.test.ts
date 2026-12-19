@@ -102,7 +102,7 @@ describe('Comment button armed: the next click opens the draft', () => {
     expect(composingAnchor(s.ui)).toEqual({ kind: 'marking', id: 'M2' });
     expect(s.ui.commentArm.value).toBeNull();
     expect(s.ui.mode.value).toBe('draw');
-    expect(s.ui.commentPins.value).toBe(true);
+    expect(s.ui.canvasFilter.value.comments).toBe(true);
   });
 
   it('on an empty spot of the container, opens the draft at a point (container pixels)', () => {
@@ -148,7 +148,7 @@ describe('Comment button armed: the next click opens the draft', () => {
 describe('click on the pin', () => {
   it('one thread: selects the item and the thread, and wins over the marking underneath', () => {
     const s = (current = setup([thread('t1', { kind: 'marking', id: 'M1' })]));
-    s.ui.commentPins.value = true;
+    s.ui.canvasFilter.value = { ...s.ui.canvasFilter.value, comments: true };
     const [pin] = s.place();
     // The pin of M1 sits at the corner (700,100) above it; the click at (710, 90) touches no marking, so
     // we force the case of the pin over another marking: pin of M1, click inside it.
@@ -163,7 +163,7 @@ describe('click on the pin', () => {
       thread('t1', { kind: 'marking', id: 'M1' }),
       thread('t2', { kind: 'field', annotationId: 'A1', key: 'tipo' }),
     ]));
-    s.ui.commentPins.value = true;
+    s.ui.canvasFilter.value = { ...s.ui.canvasFilter.value, comments: true };
     const [pin] = s.place();
     s.click(pin!.origin.x + 5, pin!.origin.y - 5);
     expect(s.ui.selection.value).toEqual({ kind: 'marking', id: 'M1' });
@@ -174,7 +174,7 @@ describe('click on the pin', () => {
     const s = (current = setup([
       thread('t1', { kind: 'point', containerId: null, x: 1050, y: 900 }),
     ]));
-    s.ui.commentPins.value = true;
+    s.ui.canvasFilter.value = { ...s.ui.canvasFilter.value, comments: true };
     s.place();
     s.click(1050 + 1, 900 - 1);
     expect(s.ui.selection.value).toBeNull();
@@ -186,7 +186,7 @@ describe('click on the pin', () => {
     const s = (current = setup([
       thread('t1', { kind: 'point', containerId: 'I1', x: 250, y: 250 }),
     ]));
-    s.ui.commentPins.value = true;
+    s.ui.canvasFilter.value = { ...s.ui.canvasFilter.value, comments: true };
     s.place();
     s.click(251, 249);
     expect(selectedThreadId(s.ui)).toBe('t1');

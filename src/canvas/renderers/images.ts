@@ -274,21 +274,20 @@ function updateNode(
   const rect = imageCanvasRect(image, placement);
   node.group.position({ x: rect.x, y: rect.y });
   const box = { width: rect.width, height: rect.height };
-  // Canvas filter: Containers turns on the container name and outline; Images, the bitmap.
+  // Canvas filter: Containers turns on the whole container (bitmap or background, name and outline).
   const { containers } = filter;
   if (isBackgroundContainer(image)) {
     updateBackground(node, background, box, tokens, zoom, containers);
   } else {
-    updatePhoto(node, image, box, state, tokens, zoom, filter.images);
+    updatePhoto(node, image, box, state, tokens, zoom, containers);
   }
   updateTitle(node, image, rect.width, tokens, zoom, containers);
 }
 
 /**
  * Container without a file: a filled rectangle with the background color, always ready. Never the
- * "loading" placeholder: there is no bitmap to wait for. Without Containers the outline
- * goes away
- * and the background stays: it is the screen.
+ * "loading" placeholder: there is no bitmap to wait for. Without Containers nothing of it is drawn
+ * (decision 26 of #5127: the whole container).
  */
 function updateBackground(
   node: ImageNode,
@@ -301,7 +300,7 @@ function updateBackground(
   node.bitmap.setAttrs({ ...box, visible: false, image: undefined });
   node.placeholder.setAttrs({
     ...box,
-    visible: true,
+    visible: outline,
     fill: background ?? tokens.surface,
     stroke: tokens.border,
     strokeEnabled: outline,

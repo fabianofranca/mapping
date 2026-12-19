@@ -138,7 +138,7 @@ describe('EditorContext carries the History view state', () => {
     },
     selection: [{ kind: 'marking', id: 'M5' }],
     reviewView: 'before',
-    canvasFilter: { ...FILTER_START, names: false },
+    canvasFilter: { ...FILTER_START, markings: false },
     viewDrawingMode: { mode: { theme: 'dark' }, lastAxis: 'theme' },
     // `FILTER_START` fields not listed above are kept.
   };
@@ -177,7 +177,7 @@ describe('EditorContext carries the History view state', () => {
     expect(context.session.page.id.value).toBe('PG2');
     expect(context.session.perspective.id.value).toBe('V');
     expect(peekSelectedItems(context.ui)).toEqual([{ kind: 'marking', id: 'M5' }]);
-    expect(context.ui.canvasFilter.value.names).toBe(false);
+    expect(context.ui.canvasFilter.value.markings).toBe(false);
     expect(context.ui.viewDrawingMode.value).toBe(WANTED.viewDrawingMode);
     expect(context.view.start).toEqual(WANTED.viewport);
     expect(context.ui.toast.value).toBeNull();

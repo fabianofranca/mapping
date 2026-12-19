@@ -1958,7 +1958,7 @@ describe('PointerInput: arrows (ME4)', () => {
 
     it('a marking with neither outline nor name is still clicked by its area', () => {
       const s = setup();
-      setFilter(s.ui, { outline: false, names: false });
+      setFilter(s.ui, { markings: false });
       s.click(250, 250);
       expect(s.ui.selection.value).toEqual({ kind: 'marking', id: 'M2' });
       s.cleanup();

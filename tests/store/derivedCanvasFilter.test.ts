@@ -166,10 +166,10 @@ describe('derived: unchecked specializations leave `drawn`', () => {
     const drawnBefore = derived.drawnMarkings.value;
     const project = store.project.value;
     const cache = derived.drawingsOf(project);
-    setCanvasFilter(ui, { outline: false });
-    setCanvasFilter(ui, { names: false });
+    setCanvasFilter(ui, { markings: false });
+    setCanvasFilter(ui, { markings: false });
     setCanvasFilter(ui, { arrows: false });
-    setCanvasFilter(ui, { images: false, containers: false });
+    setCanvasFilter(ui, { containers: false });
     expect(derived.drawnMarkings.value).toBe(drawnBefore);
     expect(derived.drawingsOf(project)).toBe(cache);
     toggleDrawings(ui, VIEW_SPEC_ID);
@@ -197,7 +197,7 @@ describe('derived: visibility is the normal marking visibility', () => {
     const project = withArrow(viewProject(), 'R1', 'TA', 'TB');
     const { ui, derived } = setup(project);
     const before = derived.markingVisibility.value;
-    setCanvasFilter(ui, { outline: false, names: false, arrows: false });
+    setCanvasFilter(ui, { markings: false, arrows: false });
     expect(derived.markingVisibility.value).toBe(before);
     expect(before.get('TA')).toBe('full');
     expect('canvasVisibility' in derived).toBe(false);
