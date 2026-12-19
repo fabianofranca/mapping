@@ -1094,11 +1094,12 @@ export class PointerInput {
     return 'pointer';
   }
 
-  /** The hint and cursor of a layer marker pill under `p`; a handle of the selection under it keeps its own cursor. */
+  /** The hint and cursor of a layer marker pill under `p`; a handle of the selection under it keeps its own. */
   private pillCursor(p: Point | null): string | null {
-    const title = p ? this.o.layerMarkerTitleAt?.(this.o.viewport.toCanvas(p)) : null;
+    const free = p !== null && this.markerUnder(p)?.handle === null;
+    const title = free ? this.o.layerMarkerTitleAt?.(this.o.viewport.toCanvas(p)) : null;
     this.o.container.title = title ?? '';
-    return p && title && this.markerUnder(p)?.handle === null ? 'pointer' : null;
+    return free ? 'pointer' : null;
   }
 
   /** The click at `c` (canvas) on the armed Comment or on a pin; `true` if it consumed it. */

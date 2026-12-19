@@ -111,7 +111,13 @@ export function LayerMarkerPopover() {
   const close = () => {
     ui.layerMarkerPopover.value = null;
   };
-  const gone = state !== null && !project?.markings.some((m) => m.id === state.markingId);
+  // The marking left the drawn project, or the layers listed have no item on it any more (undo, delete, MCP).
+  const gone =
+    state !== null &&
+    (project === null ||
+      !state.layerIds.some(
+        (id) => annotationsOf(project, state.markingId, id).length > 0,
+      ));
 
   // A change of mode closes it (not the mount: the first run has nothing to compare with); so does the marking
   // leaving the drawn project.
@@ -151,9 +157,12 @@ export function LayerMarkerPopover() {
     };
     document.addEventListener('pointerdown', onDown);
     document.addEventListener('keydown', onKey, true);
+    // A resize leaves the popover off its marking: it closes, as the context menu does.
+    globalThis.addEventListener('resize', close);
     return () => {
       document.removeEventListener('pointerdown', onDown);
       document.removeEventListener('keydown', onKey, true);
+      globalThis.removeEventListener('resize', close);
     };
     // `close` only writes to a stable signal.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -173,7 +182,11 @@ export function LayerMarkerPopover() {
   const add = (layer: Layer) => {
     close();
     ui.selection.value = { kind: 'marking', id: state.markingId };
-    ui.pendingLayerAdd.value = { markingId: state.markingId, layerId: layer.id };
+    ui.pendingLayerAdd.value = {
+      markingId: state.markingId,
+      layerId: layer.id,
+      at: performance.now(),
+    };
   };
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;

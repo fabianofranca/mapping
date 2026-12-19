@@ -5,6 +5,7 @@ import { t } from '../../src/i18n';
 import { signal } from '@preact/signals';
 import { annotationsOf, roleLabelOf, typeName } from '../../src/model';
 import { locale } from '../../src/store/settings';
+import { LAYER_ADD_REQUEST_TTL } from '../../src/store/ui';
 import { AnnotationsPanel } from '../../src/ui/AnnotationsPanel';
 import { EditorContext } from '../../src/ui/EditorContext';
 import { LayerMarkerPopover } from '../../src/ui/LayerMarkerPopover';
@@ -89,7 +90,11 @@ describe('LayerMarkerPopover', () => {
       }),
     );
     expect(harness.ui.selection.value).toEqual({ kind: 'marking', id: 'M1' });
-    expect(harness.ui.pendingLayerAdd.value).toEqual({ markingId: 'M1', layerId });
+    expect(harness.ui.pendingLayerAdd.value).toEqual({
+      markingId: 'M1',
+      layerId,
+      at: expect.any(Number),
+    });
     expect(harness.ui.layerMarkerPopover.value).toBeNull();
   });
 
@@ -140,12 +145,30 @@ describe('LayerMarkerPopover', () => {
   });
 
   it('closes on a click outside and on a change of mode', async () => {
-    const { harness, user } = setup();
+    const { harness, layerId, user } = setup();
     harness.ui.editing.value = false;
     await waitFor(() => expect(harness.ui.layerMarkerPopover.value).toBeNull());
-    harness.ui.layerMarkerPopover.value = { markingId: 'M1', layerIds: [], box: BOX };
+    harness.ui.layerMarkerPopover.value = {
+      markingId: 'M1',
+      layerIds: [layerId],
+      box: BOX,
+    };
+    await screen.findByRole('dialog');
     await user.click(document.body);
     expect(harness.ui.layerMarkerPopover.value).toBeNull();
+  });
+
+  it('closes when the layers listed have no item on the marking any more', async () => {
+    const { harness } = setup();
+    harness.actions.removeAnnotation('C1');
+    harness.actions.removeAnnotation('C2');
+    await waitFor(() => expect(harness.ui.layerMarkerPopover.value).toBeNull());
+  });
+
+  it('closes on a window resize', async () => {
+    const { harness } = setup();
+    globalThis.dispatchEvent(new Event('resize'));
+    await waitFor(() => expect(harness.ui.layerMarkerPopover.value).toBeNull());
   });
 
   it('closes when the marking leaves the drawn project', async () => {
@@ -161,11 +184,12 @@ describe('LayerMarkerPopover', () => {
     expect(panel.dataset.side).toBe('right');
     expect(parseFloat(panel.style.left)).toBeGreaterThanOrEqual(BOX.x + BOX.width);
     cleanup();
-    const h = createHarness(roleProject(withRoles));
+    const owners = roleProject(withRoles);
+    const h = createHarness(owners);
     const wide = globalThis.innerWidth;
     h.ui.layerMarkerPopover.value = {
       markingId: 'M1',
-      layerIds: [],
+      layerIds: [layerOf(owners, 's', 'componentes')],
       box: { x: wide - 150, y: 10, width: 140, height: 40 },
     };
     const again = render(
@@ -183,7 +207,11 @@ describe('the add flow of Details with a layer chosen', () => {
     const p = roleProject(withRoles);
     const harness = createHarness(p);
     const layerId = layerOf(p, 's', 'eventos');
-    harness.ui.pendingLayerAdd.value = { markingId: 'M1', layerId };
+    harness.ui.pendingLayerAdd.value = {
+      markingId: 'M1',
+      layerId,
+      at: performance.now(),
+    };
     render(
       <EditorContext.Provider value={harness.context}>
         <AnnotationsPanel
@@ -200,12 +228,40 @@ describe('the add flow of Details with a layer chosen', () => {
     expect(harness.ui.pendingLayerAdd.value).toBeNull();
   });
 
+  it('ignores a request nobody acted on in time', async () => {
+    const p = roleProject(withRoles);
+    const harness = createHarness(p);
+    harness.ui.pendingLayerAdd.value = {
+      markingId: 'M1',
+      layerId: layerOf(p, 's', 'eventos'),
+      at: performance.now() - LAYER_ADD_REQUEST_TTL - 1,
+    };
+    render(
+      <EditorContext.Provider value={harness.context}>
+        <AnnotationsPanel
+          project={p}
+          marking={p.markings.find((m) => m.id === 'M1')!}
+          readOnly={false}
+          onGoToAnnotation={vi.fn()}
+          focusAnnotation={null}
+          onFocusDone={vi.fn()}
+        />
+      </EditorContext.Provider>,
+    );
+    await waitFor(() => expect(harness.ui.pendingLayerAdd.value).toBeNull());
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('creates the annotation of a free layer', async () => {
     const p = roleProject(withRoles);
     const harness = createHarness(p);
     const free = harness.project().layers.find((l) => !l.spec);
     if (!free) return;
-    harness.ui.pendingLayerAdd.value = { markingId: 'M1', layerId: free.id };
+    harness.ui.pendingLayerAdd.value = {
+      markingId: 'M1',
+      layerId: free.id,
+      at: performance.now(),
+    };
     const before = annotationsOf(p, 'M1', free.id).length;
     render(
       <EditorContext.Provider value={harness.context}>

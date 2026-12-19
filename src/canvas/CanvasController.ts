@@ -411,6 +411,8 @@ export class CanvasController {
   private readonly pinLayer: CommentPinRenderer;
   private readonly mentionLayer: MentionRingRenderer;
   private readonly markerLayer: LayerMarkerRenderer;
+  /** The viewport the layer marker popover was last checked against: it closes on a real pan or zoom. */
+  private popoverViewport: Viewport | null = null;
   private readonly arrivalLayer: ArrivalRenderer;
   /** The minimap changed size: the arrival stamp is redone in the next frame. */
   private arrivalsStale = false;
@@ -781,10 +783,6 @@ export class CanvasController {
   });
 
   /**
-   * The layer marker pills' data (stage #5127, LM5): the derived markers with the layers' names and colors and the icon sets
-   * they read. Redone with the project or the checks, never with pan and zoom.
-   */
-  /**
    * The pill under the canvas point `c` and what its click lists (stage #5127, LM6): the marking, the layers (the
    * clicked icon's, or those past the third for "+N") and the marking's box in window px, for the popover to sit
    * beside it.
@@ -809,6 +807,10 @@ export class CanvasController {
     };
   }
 
+  /**
+   * The layer marker pills' data (stage #5127, LM5): the derived markers with the layers' names and colors and the icon sets
+   * they read. Redone with the project or the checks, never with pan and zoom.
+   */
   private readonly layerMarkerFrame = computed((): LayerMarkerFrame | null => {
     const byMarking = this.derived.layerMarkers.value;
     const project = this.store.project.value;
@@ -1121,11 +1123,16 @@ export class CanvasController {
         void this.store.gestureActive.value;
         this.requestRender();
       }),
-      // A pan or a zoom closes the layer marker's popover (stage #5127, LM6, decision 34).
+      // A pan or a zoom closes the layer marker's popover (stage #5127, LM6, decision 34); a write that leaves the
+      // viewport as it was does not.
       effect(() => {
-        void this.view.viewport.value;
-        if (this.ui.layerMarkerPopover.peek() !== null)
+        const v = this.view.viewport.value;
+        const last = this.popoverViewport;
+        this.popoverViewport = v;
+        const same = last && last.x === v.x && last.y === v.y && last.scale === v.scale;
+        if (!same && this.ui.layerMarkerPopover.peek() !== null) {
           this.ui.layerMarkerPopover.value = null;
+        }
       }),
       // Mirrors the viewport to the interface (status bar, minimap, zoom field).
       effect(() => {

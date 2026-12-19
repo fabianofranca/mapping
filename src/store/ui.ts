@@ -199,7 +199,12 @@ export interface LayerMarkerPopoverState {
 export interface LayerAddRequest {
   readonly markingId: string;
   readonly layerId: string;
+  /** `performance.now()` of the click: Details ignores a request that nobody acted on in time (it is stale). */
+  readonly at: number;
 }
+
+/** How long (ms) a `LayerAddRequest` stays valid for Details to act on. */
+export const LAYER_ADD_REQUEST_TTL = 2000;
 
 export interface CanvasMenu {
   /** Cursor position in the window (`clientX`/`clientY`). */

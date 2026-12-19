@@ -20,6 +20,7 @@ import { isTableField, rowLocation } from '../store/tableWindow';
 import {
   goToAnnotation,
   isSectionCollapsed,
+  LAYER_ADD_REQUEST_TTL,
   toggleSection,
   type AnnotationLocation,
 } from '../store/ui';
@@ -284,6 +285,8 @@ export function AnnotationsPanel({
   useEffect(() => {
     if (request === null || request.markingId !== marking.id || readOnly) return;
     ui.pendingLayerAdd.value = null;
+    // A request nobody acted on in time (Details was closed) must not fire later.
+    if (performance.now() - request.at > LAYER_ADD_REQUEST_TTL) return;
     const layer = layers.find((l) => l.id === request.layerId);
     if (layer) add(layer);
     // `add` is a closure of this render; the request is what the effect reacts to.
