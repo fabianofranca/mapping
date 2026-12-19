@@ -118,6 +118,10 @@ export interface EditorUi {
   readonly toast: Signal<string | null>;
   /** Canvas context menu (right click): where to open (screen) and the item under the cursor. */
   readonly canvasMenu: Signal<CanvasMenu | null>;
+  /** The layer marker's popover (stage #5127, LM6); `null` when closed. Never saved. */
+  readonly layerMarkerPopover: Signal<LayerMarkerPopoverState | null>;
+  /** The popover's add button asks Details to add to a layer; Details clears it when it acts (LM6). */
+  readonly pendingLayerAdd: Signal<LayerAddRequest | null>;
   /** Proposal review: legend of the canvas marks open (shortcut L). */
   readonly reviewLegend: Signal<boolean>;
   /** "Only changed" of the Details in review (stage #5229, RV4, D5): hides the unchanged fields of a changed item. */
@@ -175,6 +179,33 @@ export type ConversationTarget =
   | { readonly kind: 'thread'; readonly id: string }
   | { readonly kind: 'new'; readonly anchor: ThreadAnchor };
 
+/**
+ * The layer marker's popover (stage #5127, LM6, decision 34): which marking's items of which layers it lists, and the
+ * marking's box in window px (`clientX`/`clientY` space) it sits beside, never over.
+ */
+export interface LayerMarkerPopoverState {
+  readonly markingId: string;
+  /** The layers listed, one section each: the clicked icon's, or the ones past the third for "+N". */
+  readonly layerIds: readonly string[];
+  readonly box: {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+  };
+}
+
+/** A request to Details to run its add flow with a layer already chosen (the popover's add button). */
+export interface LayerAddRequest {
+  readonly markingId: string;
+  readonly layerId: string;
+  /** `performance.now()` of the click: Details ignores a request that nobody acted on in time (it is stale). */
+  readonly at: number;
+}
+
+/** How long (ms) a `LayerAddRequest` stays valid for Details to act on. */
+export const LAYER_ADD_REQUEST_TTL = 2000;
+
 export interface CanvasMenu {
   /** Cursor position in the window (`clientX`/`clientY`). */
   readonly x: number;
@@ -216,6 +247,8 @@ function buildEditorUi(): EditorUi {
     ),
     toast: signal<string | null>(null),
     canvasMenu: signal<CanvasMenu | null>(null),
+    layerMarkerPopover: signal<LayerMarkerPopoverState | null>(null),
+    pendingLayerAdd: signal<LayerAddRequest | null>(null),
     reviewLegend: signal<boolean>(false),
     reviewChangedOnly: signal<boolean>(false),
     compareImage: signal<string | null>(null),

@@ -98,6 +98,7 @@ import { imageAt, imagesBounds } from './imageGeometry';
 import { watchSpaceKey } from './input/keyboard';
 import { PointerInput } from './input/pointer';
 import { hitChain, type RemovedHit } from './input/intents';
+import type { LayerMarkerTarget } from './input/layerMarkerPointer';
 import { canvasToImagePixel, markingCanvasRect } from './markingGeometry';
 import { ArrowRenderer, type ArrowChanges } from './renderers/arrows';
 import { ImageRenderer } from './renderers/images';
@@ -410,6 +411,8 @@ export class CanvasController {
   private readonly pinLayer: CommentPinRenderer;
   private readonly mentionLayer: MentionRingRenderer;
   private readonly markerLayer: LayerMarkerRenderer;
+  /** The viewport the layer marker popover was last checked against: it closes on a real pan or zoom. */
+  private popoverViewport: Viewport | null = null;
   private readonly arrivalLayer: ArrivalRenderer;
   /** The minimap changed size: the arrival stamp is redone in the next frame. */
   private arrivalsStale = false;
@@ -780,6 +783,31 @@ export class CanvasController {
   });
 
   /**
+   * The pill under the canvas point `c` and what its click lists (stage #5127, LM6): the marking, the layers (the
+   * clicked icon's, or those past the third for "+N") and the marking's box in window px, for the popover to sit
+   * beside it.
+   */
+  private layerMarkerTargetAt(c: Point): LayerMarkerTarget | null {
+    const found = layerMarkerAt(this.markerLayer.places, c, this.view.scale);
+    const { project } = this.frame.peek();
+    if (!found || !project) return null;
+    const { markingId } = found.place;
+    const box = selectionScreenBox(
+      project,
+      { kind: 'marking', id: markingId },
+      this.placements,
+      this.view.viewport.peek(),
+    );
+    if (!box) return null;
+    const host = this.stage.container().getBoundingClientRect();
+    return {
+      markingId,
+      layerIds: found.hit.kind === 'layer' ? [found.hit.layerId] : found.hit.layerIds,
+      box: { ...box, x: box.x + host.left, y: box.y + host.top },
+    };
+  }
+
+  /**
    * The layer marker pills' data (stage #5127, LM5): the derived markers with the layers' names and colors and the icon sets
    * they read. Redone with the project or the checks, never with pan and zoom.
    */
@@ -1034,6 +1062,7 @@ export class CanvasController {
           ? layerMarkerTitle(found.place, found.hit, layerMarkers, project)
           : null;
       },
+      layerMarkerAt: (c) => this.layerMarkerTargetAt(c),
       pinAt: (c) => {
         const { pins, tokens } = this.frame.peek();
         return pinHit(pins, c, this.view.scale, tokens.pin);
@@ -1093,6 +1122,17 @@ export class CanvasController {
       effect(() => {
         void this.store.gestureActive.value;
         this.requestRender();
+      }),
+      // A pan or a zoom closes the layer marker's popover (stage #5127, LM6, decision 34); a write that leaves the
+      // viewport as it was does not.
+      effect(() => {
+        const v = this.view.viewport.value;
+        const last = this.popoverViewport;
+        this.popoverViewport = v;
+        const same = last && last.x === v.x && last.y === v.y && last.scale === v.scale;
+        if (!same && this.ui.layerMarkerPopover.peek() !== null) {
+          this.ui.layerMarkerPopover.value = null;
+        }
       }),
       // Mirrors the viewport to the interface (status bar, minimap, zoom field).
       effect(() => {

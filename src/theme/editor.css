@@ -1446,3 +1446,33 @@
   cursor: default;
   opacity: var(--opacity-disabled);
 }
+
+/* The layer marker's popover (stage #5127, LM6, decision 34): beside the marking, one section per layer. */
+.layer-marker-popover {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: min(480px, calc(100vw - 2 * var(--space-2)));
+  max-height: calc(100vh - 2 * var(--space-2));
+  overflow-y: auto;
+}
+
+.layer-marker-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  font: var(--t-text-title);
+}
+
+.layer-marker-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layer-marker-count {
+  margin-left: auto;
+  white-space: nowrap;
+}

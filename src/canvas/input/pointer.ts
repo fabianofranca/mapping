@@ -78,6 +78,7 @@ import {
   type StoreGesture,
 } from './gestures';
 import { canvasMenuAt, pinTitle, tapComment } from './commentPointer';
+import { tapLayerMarker, type LayerMarkerFinder } from './layerMarkerPointer';
 import { marqueeItems, rectFromCorners } from './marquee';
 import {
   cursorFor,
@@ -127,6 +128,8 @@ export interface PointerInputOptions {
   readonly pinAt?: (c: Point) => PinPlace | null;
   /** The hover text of the layer marker pill under `c` (canvas); `null` if none (stage #5127, LM5). */
   readonly layerMarkerTitleAt?: (c: Point) => string | null;
+  /** The layer marker pill under the canvas point and what its click lists (stage #5127, LM6); `null` if none. */
+  readonly layerMarkerAt?: LayerMarkerFinder;
   /** The open page: a canvas point comment is created on it (stage #883, PG4). */
   readonly openPageId?: () => string | undefined;
   /**
@@ -422,6 +425,9 @@ export class PointerInput {
     // The pin wins over the marking below, and the Comment click does not start a gesture:
     // dragging pans.
     if (this.o.ui.commentArm.peek() !== null || this.pinUnder(p)) return { kind: 'pan' };
+    // The layer marker pill wins over the marking below and loses to a handle of the selection (decision 33).
+    const marker = this.markerUnder(p);
+    if (marker) return marker.handle ?? { kind: 'pan' };
     // A finger moves the selected item and pans anywhere else (decisions 1 and 8 of #4733);
     // the mouse and the pen keep their behavior (decision 9).
     return this.intentAt(p, this.wantsRectSelect(e), e.pointerType === 'touch');
@@ -469,10 +475,12 @@ export class PointerInput {
     if (touch && e.button === 0 && this.holdAllowed(p)) this.longPress.arm(p);
   }
 
-  /** A long press counts outside review, with no pin under the finger and with Comment not armed. */
+  /** A long press counts outside review, with no pin or pill under the finger and with Comment not armed. */
   private holdAllowed(p: Point): boolean {
     if (this.o.reviewing?.() ?? false) return false;
-    return this.o.ui.commentArm.peek() === null && !this.pinUnder(p);
+    return (
+      this.o.ui.commentArm.peek() === null && !this.pinUnder(p) && !this.markerUnder(p)
+    );
   }
 
   /** The timer fired: the press becomes a held one (decision 12 of #4733). */
@@ -1067,14 +1075,31 @@ export class PointerInput {
     return this.o.pinAt?.(this.o.viewport.toCanvas(p)) ?? null;
   }
 
+  /**
+   * The layer marker pill under `p` (screen), unless a handle of the selection is there too (it wins): `handle` is
+   * that handle's intent, and a click on it does not open the popover.
+   */
+  private markerUnder(p: Point): { readonly handle: Intent | null } | null {
+    if (!this.o.layerMarkerAt?.(this.o.viewport.toCanvas(p))) return null;
+    const intent = this.intentAt(p);
+    return { handle: KEEPS_SELECTION.has(intent.kind) ? intent : null };
+  }
+
   /** The cursor and hint of the pins and of the armed Comment; `null` if none applies to `p`. */
   private commentCursor(p: Point | null): string | null {
     if (this.o.ui.commentArm.peek() !== null) return 'crosshair';
     const pin = p && this.pinUnder(p);
-    const marker =
-      p && !pin ? this.o.layerMarkerTitleAt?.(this.o.viewport.toCanvas(p)) : null;
-    this.o.container.title = pin ? pinTitle(this.o.derived, pin) : (marker ?? '');
-    return pin || marker ? 'pointer' : null;
+    if (!pin) return this.pillCursor(p);
+    this.o.container.title = pinTitle(this.o.derived, pin);
+    return 'pointer';
+  }
+
+  /** The hint and cursor of a layer marker pill under `p`; a handle of the selection under it keeps its own. */
+  private pillCursor(p: Point | null): string | null {
+    const free = p !== null && this.markerUnder(p)?.handle === null;
+    const title = free ? this.o.layerMarkerTitleAt?.(this.o.viewport.toCanvas(p)) : null;
+    this.o.container.title = title ?? '';
+    return free ? 'pointer' : null;
   }
 
   /** The click at `c` (canvas) on the armed Comment or on a pin; `true` if it consumed it. */
@@ -1135,6 +1160,13 @@ export class PointerInput {
     const c = viewport.toCanvas(p);
     this.selectionBeforeTap = ui.selection.peek();
     if (this.tapComment(c)) return true;
+    if (
+      this.markerUnder(p)?.handle === null &&
+      tapLayerMarker(ui, this.o.layerMarkerAt, c)
+    ) {
+      this.lastTap = null;
+      return true;
+    }
     // A link of the selected marking opens and leaves the selection as it is (the first click on an unselected
     // marking has no link yet, so it selects as before); Shift is the multi-select click.
     const href = shift ? null : this.linkUnder(p);
