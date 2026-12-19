@@ -9,6 +9,7 @@ import {
   imageCanvasRect,
   isMarkingGeometryLocked,
   humanUserKey,
+  layerIconSources,
   peopleDirectory,
   type Person,
   type PersonColor,
@@ -18,6 +19,7 @@ import {
   type Rect,
   type Thread,
 } from '../model';
+import type { IconSet } from '../model/components/icons';
 import { reviewSide, type EditorDerived } from '../store/derived';
 import type { DisplayImages } from '../store/displayImages';
 import type { ProjectStore } from '../store/history';
@@ -41,6 +43,7 @@ import {
 import {
   formatArrowHandles,
   formatContainerBoxes,
+  formatLayerMarkerBoxes,
   formatQuickReview,
   formatSelection,
 } from './hostAttributes';
@@ -101,6 +104,13 @@ import { ImageRenderer } from './renderers/images';
 import { MarkingRenderer } from './renderers/markings';
 import { OverlayRenderer } from './renderers/overlay';
 import { CommentPinRenderer } from './renderers/commentPins';
+import { LayerMarkerRenderer } from './renderers/layerMarkers';
+import {
+  iconSetKey,
+  layerMarkerAt,
+  layerMarkerTitle,
+  type LayerMarkerFrame,
+} from './layerMarkers';
 import { MentionRingRenderer } from './renderers/mentionRings';
 import { mentionRingMarkings } from './mentionRings';
 import { ArrivalRenderer } from './renderers/arrivals';
@@ -272,6 +282,15 @@ const REVIEW_KEYS = ['review', 'project', 'tokens', 'locale'] as const;
 const PIN_KEYS = ['pins', 'pinSelected', 'draftPin', 'tokens', 'locale'] as const;
 const ARRIVAL_KEYS = ['arrivals', 'tokens', 'locale'] as const;
 const MENTION_KEYS = ['mentionRings', 'project', 'tokens'] as const;
+const MARKER_KEYS = [
+  'layerMarkers',
+  'project',
+  'tokens',
+  'viewport',
+  'size',
+  'items',
+  'hoverMarking',
+] as const;
 
 /** Puts in `into` the containers' files (the background one, without a file, has no bitmap). */
 function addFiles(
@@ -390,6 +409,7 @@ export class CanvasController {
   private readonly removedRenderer: RemovedGhostRenderer;
   private readonly pinLayer: CommentPinRenderer;
   private readonly mentionLayer: MentionRingRenderer;
+  private readonly markerLayer: LayerMarkerRenderer;
   private readonly arrivalLayer: ArrivalRenderer;
   /** The minimap changed size: the arrival stamp is redone in the next frame. */
   private arrivalsStale = false;
@@ -759,6 +779,22 @@ export class CanvasController {
     return arrivalMarks(this.drawnProject.value);
   });
 
+  /**
+   * The layer marker pills' data (stage #5127, LM5): the derived markers with the layers' names and colors and the icon sets
+   * they read. Redone with the project or the checks, never with pan and zoom.
+   */
+  private readonly layerMarkerFrame = computed((): LayerMarkerFrame | null => {
+    const byMarking = this.derived.layerMarkers.value;
+    const project = this.store.project.value;
+    if (byMarking.size === 0 || !project) return null;
+    const sets = new Map<string, IconSet>();
+    for (const source of layerIconSources(project, this.derived.catalog.value)) {
+      sets.set(iconSetKey(source), source.set);
+    }
+    const layers = new Map(project.layers.map((l) => [l.id, l]));
+    return { byMarking, layers, sets };
+  });
+
   /** The dashed pin of the draft of a new thread at a point. */
   private readonly draftPin = computed((): Point | null => {
     const anchor = composingAnchor(this.ui);
@@ -830,6 +866,7 @@ export class CanvasController {
       draftPin: over.draftPin,
       arrivals: over.arrivals,
       mentionRings: over.mentionRings,
+      layerMarkers: this.layerMarkerFrame.value,
       quickGhost: this.quickFrame.value,
       removedGhost: this.removedGhost.value,
       removedSelection: this.removedSelection.value,
@@ -930,6 +967,11 @@ export class CanvasController {
     const pinGroup = new Konva.Group({ listening: false });
     overlayLayer.add(pinGroup);
     this.pinLayer = new CommentPinRenderer(pinGroup);
+    // The layer markers sit above the markings and their drawings, below the handles and the pins.
+    const markerGroup = new Konva.Group({ listening: false });
+    overlayLayer.add(markerGroup);
+    markerGroup.moveToBottom();
+    this.markerLayer = new LayerMarkerRenderer(markerGroup);
     const mentionGroup = new Konva.Group({ listening: false });
     overlayLayer.add(mentionGroup);
     this.mentionLayer = new MentionRingRenderer(mentionGroup);
@@ -985,6 +1027,13 @@ export class CanvasController {
       project: () => this.hitProject.peek(),
       reviewing: () => this.review?.proposalId.peek() != null,
       perspectiveOpen: () => this.perspective?.openId() != null,
+      layerMarkerTitleAt: (c) => {
+        const { layerMarkers, project } = this.frame.peek();
+        const found = layerMarkerAt(this.markerLayer.places, c, this.view.scale);
+        return found && layerMarkers && project
+          ? layerMarkerTitle(found.place, found.hit, layerMarkers, project)
+          : null;
+      },
       pinAt: (c) => {
         const { pins, tokens } = this.frame.peek();
         return pinHit(pins, c, this.view.scale, tokens.pin);
@@ -1588,6 +1637,8 @@ export class CanvasController {
       ['pinStates', pinStates],
       ['pinFaces', String(pinFaces)],
       ['mentionRings', String(this.mentionLayer.size)],
+      ['layerMarkers', String(this.markerLayer.size)],
+      ['layerMarkerBoxes', formatLayerMarkerBoxes(this.markerLayer.places, v)],
       ['quickReview', quickReviewText(frame)],
       // The removed ones drawn faded in view (Both); absent outside the review.
       ['reviewRemoved', frame.review ? String(this.reviewLayer.removedShown) : null],
@@ -1673,6 +1724,10 @@ export class CanvasController {
     }
     if (redo(MENTION_KEYS)) {
       this.mentionLayer.render(frame, this.placements);
+      this.dirty.add(this.layers.overlay);
+    }
+    if (redo(MARKER_KEYS)) {
+      this.markerLayer.render(frame, this.placements);
       this.dirty.add(this.layers.overlay);
     }
     if (redo(PIN_KEYS)) {

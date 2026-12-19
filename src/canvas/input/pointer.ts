@@ -125,6 +125,8 @@ export interface PointerInputOptions {
   readonly removedHits?: () => readonly RemovedHit[];
   /** The thread pin under the canvas point (wins over the marking below); `null` if none. */
   readonly pinAt?: (c: Point) => PinPlace | null;
+  /** The hover text of the layer marker pill under `c` (canvas); `null` if none (stage #5127, LM5). */
+  readonly layerMarkerTitleAt?: (c: Point) => string | null;
   /** The open page: a canvas point comment is created on it (stage #883, PG4). */
   readonly openPageId?: () => string | undefined;
   /**
@@ -1069,8 +1071,10 @@ export class PointerInput {
   private commentCursor(p: Point | null): string | null {
     if (this.o.ui.commentArm.peek() !== null) return 'crosshair';
     const pin = p && this.pinUnder(p);
-    this.o.container.title = pin ? pinTitle(this.o.derived, pin) : '';
-    return pin ? 'pointer' : null;
+    const marker =
+      p && !pin ? this.o.layerMarkerTitleAt?.(this.o.viewport.toCanvas(p)) : null;
+    this.o.container.title = pin ? pinTitle(this.o.derived, pin) : (marker ?? '');
+    return pin || marker ? 'pointer' : null;
   }
 
   /** The click at `c` (canvas) on the armed Comment or on a pin; `true` if it consumed it. */
