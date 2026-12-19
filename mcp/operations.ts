@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ANCHOR_ALIGNS, ANCHOR_SIDES, READING_DIRECTIONS } from '../src/model';
+import { layerIconSchema } from '../src/model/schema';
 import { MAX_BASE64_TEXT } from './image/formats';
 
 // Operations of `plan_changes` (stage 3a.5). Each one becomes one or more pure operations of
@@ -66,6 +67,9 @@ const styleRef = z
 const annotationStyle = styleRef.describe(
   'Type style the new annotation uses: its id or the alias `$name` of a `create_style` earlier in the batch. It applies after the annotation has its values: a linked field the style sets starts empty and follows the style (so it wins over the same field in `values`), a copied field the style sets is written unless `values` gives it. A style of another type fails with `style-type-mismatch`, an unknown one with `unknown-style`.',
 );
+
+const LAYER_ICON_DESCRIPTION =
+  "Icon of the free layer, which gives its marks on the canvas a marker (a white pill with this icon in the layer color): `{ spec, name }` (an icon of an applied or loaded specialization's icon set) or `{ pack, name }` (an icon of a project icon pack, see `iconPacks` in get_project). A source that is not applied or loaded, or a name it does not have, fails with `unknown-icon`.";
 
 const layer = z
   .string()
@@ -497,12 +501,19 @@ export const operationSchema = z.discriminatedUnion('op', [
       .string()
       .optional()
       .describe('#RRGGBB; default: the next free color of the palette.'),
+    icon: layerIconSchema.optional().describe(LAYER_ICON_DESCRIPTION),
   }),
   z.object({
     op: z.literal('update_layer'),
     layer,
     name: z.string().optional().describe('Only free-form layers can be renamed.'),
     color: z.string().optional().describe('#RRGGBB'),
+    icon: layerIconSchema
+      .nullable()
+      .optional()
+      .describe(
+        `${LAYER_ICON_DESCRIPTION} \`null\` removes it (and the marker). A specialization layer takes none here (\`spec-layer\`): its icon comes from the library.`,
+      ),
   }),
   z.object({
     op: z.literal('move_layer'),

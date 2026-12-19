@@ -101,6 +101,7 @@ export const MCP_ERROR_CODES = [
   'type-not-found',
   'unknown-alias',
   'unknown-field',
+  'unknown-icon',
   'unknown-platform',
   'unknown-root',
   'unknown-style',
