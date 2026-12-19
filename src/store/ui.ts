@@ -199,9 +199,11 @@ export interface LayerMarkerPopoverState {
 }
 
 /** A notice pill's dismissal asked on the canvas: the dialog confirms it and runs `dismiss` (stage #5127, LM7). */
+export type NoticeActions = Pick<PerspectiveActions, 'dismissArrival'>;
+
 export interface NoticeRequest {
   readonly key: string;
-  readonly dismiss: (actions: Pick<PerspectiveActions, 'dismissArrival'>) => void;
+  readonly dismiss: (actions: NoticeActions) => ActionResult;
 }
 
 /** A request to Details to run its add flow with a layer already chosen (the popover's add button). */
