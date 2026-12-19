@@ -1,42 +1,26 @@
-// Arrival marks (stage #659, PE3, decision 8): the "Came from <name>" badge over each root that arrived
-// in Main and the dashed "Arrival area" band with its title and subtitle. Following the model of
-// `CommentPinRenderer`: a pool of nodes per root, size in screen px (inverse of the zoom scale) and the
-// leftover nodes destroyed. Colors and font only from the tokens; the drawing belongs to the usual frame.
-// The badge pill is inverted, like the hint: `text` box and `surface` label (dark in the light theme,
-// light in the dark one), so it shows over the canvas background in both themes (TE1).
+// Arrival strip (stage #659, PE3, decision 8): the dashed "Arrival area" band with its title and subtitle. The
+// "Came from <name>" pill is a notice now (stage #5127, LM7): `renderers/notices.ts` draws it, in the place this
+// renderer's `render` hands back (visible area, minimap and the strip's label). Size in screen px (inverse of the zoom
+// scale). Colors and font only from the tokens; the drawing belongs to the usual frame.
 import Konva from 'konva/lib/Core';
 import { Rect as KonvaRect } from 'konva/lib/shapes/Rect';
 import { Text as KonvaText } from 'konva/lib/shapes/Text';
 import { t } from '../../i18n';
 import type { Rect } from '../../model';
-import {
-  arrivalBadgeSpot,
-  arrivalBadgeWidth,
-  arrivalBandLabelFit,
-  arrivalBandLabelSpot,
-  type ArrivalBadge,
-  type ArrivalRoot,
-} from '../arrivals';
+import { arrivalBandLabelFit, arrivalBandLabelSpot } from '../arrivals';
 import { visibleArea, type Frame } from '../frame';
 import type { CanvasTokens } from '../theme';
-import { HALO_WIDTH, fontStyle } from './metrics';
+import { fontStyle } from './metrics';
 
 /** Band dashing and gap between the band and the title (screen px). */
 const BAND_DASH = [6, 4];
 const BAND_STROKE = 1.5;
 const TITLE_GAP = 4;
-const BADGE_RADIUS = 4;
 
 export type ArrivalFrame = Pick<
   Frame,
   'arrivals' | 'tokens' | 'viewport' | 'locale' | 'size'
 >;
-
-export interface ArrivalBadgeNode {
-  readonly group: Konva.Group;
-  readonly box: KonvaRect;
-  readonly label: KonvaText;
-}
 
 export interface ArrivalBandNode {
   readonly group: Konva.Group;
@@ -69,9 +53,15 @@ function screenToCanvasRect(
   };
 }
 
+/** What the notice pills need to find their place: the visible area, the minimap and the strip's label. */
+export interface ArrivalContext {
+  readonly view: Rect;
+  readonly avoid: Rect | undefined;
+  readonly label: Rect | null;
+}
+
 export class ArrivalRenderer {
   private readonly layer: Konva.Container;
-  private readonly badges = new Map<string, ArrivalBadgeNode>();
   readonly band: ArrivalBandNode;
   /**
    * Minimap rectangle (HTML over the canvas) in screen px, relative to the canvas: kept and
@@ -99,37 +89,19 @@ export class ArrivalRenderer {
     layer.add(this.band.group);
   }
 
-  /** How many badges are drawn (the tests wait on it). */
-  get badgeCount(): number {
-    return this.badges.size;
-  }
-
   get bandVisible(): boolean {
     return this.band.group.visible();
   }
 
-  badge(root: string): ArrivalBadgeNode | undefined {
-    return this.badges.get(root);
-  }
-
-  /** Draws the frame's band and badges; the leftover badges are destroyed. */
-  render(frame: ArrivalFrame): void {
-    const { arrivals, tokens } = frame;
+  /** Draws the frame's band and returns where the notice pills may go. */
+  render(frame: ArrivalFrame): ArrivalContext {
+    const { arrivals } = frame;
     const zoom = frame.viewport.scale;
     const view = visibleArea(frame.size, frame.viewport);
     const avoid = this.minimapArea(frame);
     // The band first: its title (which changes side with the view) is a place to avoid.
-    const label = this.drawBand(arrivals?.band ?? null, zoom, tokens, view);
-    const seen = new Set<string>();
-    for (const badge of arrivals?.badges ?? []) {
-      seen.add(badge.root);
-      this.drawBadge(badge, zoom, tokens, view, avoid, arrivals?.roots, label);
-    }
-    for (const [root, node] of this.badges) {
-      if (seen.has(root)) continue;
-      node.group.destroy();
-      this.badges.delete(root);
-    }
+    const label = this.drawBand(arrivals?.band ?? null, zoom, frame.tokens, view);
+    return { view, avoid, label };
   }
 
   /** The minimap (HTML over the canvas) in canvas units, or `undefined` without it. */
@@ -182,73 +154,6 @@ export class ArrivalRenderer {
     this.watcher?.disconnect();
     this.watcher = null;
     this.watched = null;
-  }
-
-  private badgeFor(root: string): ArrivalBadgeNode {
-    let node = this.badges.get(root);
-    if (!node) {
-      const group = new Konva.Group({ listening: false });
-      const box = new KonvaRect({ listening: false });
-      const label = new KonvaText({
-        listening: false,
-        align: 'center',
-        verticalAlign: 'middle',
-      });
-      group.add(box, label);
-      this.layer.add(group);
-      node = { group, box, label };
-      this.badges.set(root, node);
-    }
-    return node;
-  }
-
-  private drawBadge(
-    badge: ArrivalBadge,
-    zoom: number,
-    tokens: CanvasTokens,
-    view: Rect,
-    avoid: Rect | undefined,
-    roots: readonly ArrivalRoot[] | undefined,
-    label: Rect | null,
-  ): void {
-    const node = this.badgeFor(badge.root);
-    const text = t('perspective.canvas.cameFrom', { name: badge.name });
-    // The token's font is loaded before measuring: the first drawing would measure with the default font.
-    node.label.setAttrs({
-      ...textAttrs(tokens, tokens.surface, tokens.type.name.weight),
-      text,
-    });
-    // The measured text can exceed the estimate (wide letters): the badge grows with it.
-    const width = Math.max(
-      arrivalBadgeWidth(text, tokens.arrival),
-      node.label.getTextWidth() + 2 * tokens.arrival.pad,
-    );
-    const at = arrivalBadgeSpot(
-      badge.rect,
-      zoom,
-      width,
-      tokens.arrival,
-      view,
-      avoid,
-      roots,
-      badge.root,
-      label ? [label] : [],
-    );
-    node.group.setAttrs({ x: at.x, y: at.y, scaleX: 1 / zoom, scaleY: 1 / zoom });
-    node.box.setAttrs({
-      width,
-      height: tokens.arrival.height,
-      cornerRadius: BADGE_RADIUS,
-      fill: tokens.text,
-      stroke: tokens.halo,
-      strokeWidth: HALO_WIDTH,
-    });
-    node.label.setAttrs({
-      ...textAttrs(tokens, tokens.surface, tokens.type.name.weight),
-      width,
-      height: tokens.arrival.height,
-      text,
-    });
   }
 
   /** Draws the band and returns the rectangle of its title (canvas), or `null` without a band. */

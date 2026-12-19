@@ -877,6 +877,12 @@ export const ptBR: Dictionary = {
   'canvas.layerMarker.hoverPlain': '{layer}: {count} nesta marcação',
   'canvas.layerMarker.itemsMore': '{items} e outros…',
   'canvas.layerMarker.more': 'Mais camadas: {layers}',
+  'notice.hint.dismiss': 'Clique para dispensar',
+  'notice.dismiss.title': 'Dispensar este aviso?',
+  'notice.dismiss.body': 'Você não vai vê-lo de novo.',
+  'notice.dismiss.confirm': 'Dispensar',
+  'notice.dismiss.failed':
+    'Não foi possível dispensar o aviso. Verifique se o projeto pode ser editado.',
   'layerMarker.popover.label': 'Itens das camadas nesta marcação',
   'layerMarker.popover.count': '{count} nesta marcação',
   'layerMarker.popover.add': 'Adicionar em {layer}…',

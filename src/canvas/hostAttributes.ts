@@ -13,6 +13,7 @@ import { arrowHandles, type ArrowHandle, type ArrowShape } from './arrowGeometry
 
 export { formatArrowMarkers } from './arrowGeometry';
 import type { LayerMarkerPlace } from './layerMarkers';
+import type { NoticePlace } from './renderers/notices';
 import { round2 } from './selectionBox';
 import type { Viewport } from './viewport';
 
@@ -116,3 +117,26 @@ let boxCache: {
   scale: number;
   text: string;
 } | null = null;
+
+/**
+ * `"<kind> <target id> <x> <y> <width> <height>"` per drawn notice pill, in CSS px relative to the host and separated
+ * by `;` (`data-notices`; stage #5127, LM7, decision 37). `null` without a pill.
+ */
+export function formatNotices(
+  places: readonly NoticePlace[],
+  view: Viewport,
+): string | null {
+  if (places.length === 0) return null;
+  return places
+    .map(({ notice, box }) =>
+      [
+        notice.kind,
+        notice.targetId,
+        round2(box.x * view.scale + view.x),
+        round2(box.y * view.scale + view.y),
+        round2(box.width * view.scale),
+        round2(box.height * view.scale),
+      ].join(' '),
+    )
+    .join(';');
+}

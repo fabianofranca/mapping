@@ -1,4 +1,5 @@
 import { batch, signal, type Signal } from '@preact/signals';
+import type { ActionResult } from './history';
 import {
   projectIndex,
   spaceOf,
@@ -13,6 +14,7 @@ import {
   type ThreadStatusFilter,
 } from '../model';
 import { FILTER_START, type CanvasFilter } from './canvasFilter';
+import type { PerspectiveActions } from './perspectiveActions';
 import { VIEW_DRAWING_START, type ViewDrawingMode } from './viewDrawingMode';
 
 /**
@@ -120,6 +122,8 @@ export interface EditorUi {
   readonly canvasMenu: Signal<CanvasMenu | null>;
   /** The layer marker's popover (stage #5127, LM6); `null` when closed. Never saved. */
   readonly layerMarkerPopover: Signal<LayerMarkerPopoverState | null>;
+  /** The notice whose dismissal waits for confirmation (stage #5127, LM7); `null` when none. Never saved. */
+  readonly pendingNotice: Signal<NoticeRequest | null>;
   /** The popover's add button asks Details to add to a layer; Details clears it when it acts (LM6). */
   readonly pendingLayerAdd: Signal<LayerAddRequest | null>;
   /** Proposal review: legend of the canvas marks open (shortcut L). */
@@ -195,6 +199,14 @@ export interface LayerMarkerPopoverState {
   };
 }
 
+/** A notice pill's dismissal asked on the canvas: the dialog confirms it and runs `dismiss` (stage #5127, LM7). */
+export type NoticeActions = Pick<PerspectiveActions, 'dismissArrival'>;
+
+export interface NoticeRequest {
+  readonly key: string;
+  readonly dismiss: (actions: NoticeActions) => ActionResult;
+}
+
 /** A request to Details to run its add flow with a layer already chosen (the popover's add button). */
 export interface LayerAddRequest {
   readonly markingId: string;
@@ -249,6 +261,7 @@ function buildEditorUi(): EditorUi {
     canvasMenu: signal<CanvasMenu | null>(null),
     layerMarkerPopover: signal<LayerMarkerPopoverState | null>(null),
     pendingLayerAdd: signal<LayerAddRequest | null>(null),
+    pendingNotice: signal<NoticeRequest | null>(null),
     reviewLegend: signal<boolean>(false),
     reviewChangedOnly: signal<boolean>(false),
     compareImage: signal<string | null>(null),

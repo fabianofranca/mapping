@@ -79,6 +79,7 @@ import {
 } from './gestures';
 import { canvasMenuAt, pinTitle, tapComment } from './commentPointer';
 import { tapLayerMarker, type LayerMarkerFinder } from './layerMarkerPointer';
+import { noticeHint, tapNotice, type NoticeFinder } from './noticePointer';
 import { marqueeItems, rectFromCorners } from './marquee';
 import {
   cursorFor,
@@ -130,6 +131,8 @@ export interface PointerInputOptions {
   readonly layerMarkerTitleAt?: (c: Point) => string | null;
   /** The layer marker pill under the canvas point and what its click lists (stage #5127, LM6); `null` if none. */
   readonly layerMarkerAt?: LayerMarkerFinder;
+  /** The notice pill under the canvas point (stage #5127, LM7); `null` if none. */
+  readonly noticeAt?: NoticeFinder;
   /** The open page: a canvas point comment is created on it (stage #883, PG4). */
   readonly openPageId?: () => string | undefined;
   /**
@@ -1080,7 +1083,8 @@ export class PointerInput {
    * that handle's intent, and a click on it does not open the popover.
    */
   private markerUnder(p: Point): { readonly handle: Intent | null } | null {
-    if (!this.o.layerMarkerAt?.(this.o.viewport.toCanvas(p))) return null;
+    const c = this.o.viewport.toCanvas(p);
+    if (!this.o.layerMarkerAt?.(c) && !this.o.noticeAt?.(c)) return null;
     const intent = this.intentAt(p);
     return { handle: KEEPS_SELECTION.has(intent.kind) ? intent : null };
   }
@@ -1097,9 +1101,17 @@ export class PointerInput {
   /** The hint and cursor of a layer marker pill under `p`; a handle of the selection under it keeps its own. */
   private pillCursor(p: Point | null): string | null {
     const free = p !== null && this.markerUnder(p)?.handle === null;
-    const title = free ? this.o.layerMarkerTitleAt?.(this.o.viewport.toCanvas(p)) : null;
+    const title = free ? this.pillTitle(this.o.viewport.toCanvas(p)) : null;
     this.o.container.title = title ?? '';
     return free ? 'pointer' : null;
+  }
+
+  /** The hover text of the pill at `c`: a layer marker's, or a notice's (its message, and how to dismiss it). */
+  private pillTitle(c: Point): string | null {
+    const marker = this.o.layerMarkerTitleAt?.(c);
+    if (marker) return marker;
+    const notice = this.o.noticeAt?.(c);
+    return notice ? noticeHint(notice, !this.o.store.locked.peek()) : null;
   }
 
   /** The click at `c` (canvas) on the armed Comment or on a pin; `true` if it consumed it. */
@@ -1162,7 +1174,8 @@ export class PointerInput {
     if (this.tapComment(c)) return true;
     if (
       this.markerUnder(p)?.handle === null &&
-      tapLayerMarker(ui, this.o.layerMarkerAt, c)
+      (tapLayerMarker(ui, this.o.layerMarkerAt, c) ||
+        tapNotice(ui, this.o.noticeAt, c, !this.o.store.locked.peek()))
     ) {
       this.lastTap = null;
       return true;
