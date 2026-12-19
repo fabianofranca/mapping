@@ -1,11 +1,11 @@
 // Layer marker pills (stage #5127, LM5, decision 31): a white pill at a marking's bottom edge with the layer icons (Konva
-// paths of the icon's `d`, all in the layer color) and their counts. In the mold of `CommentPinRenderer`: a pool of nodes
-// per marking, the size in screen px (inverse scale of the zoom), the leftover nodes destroyed. Drawn in the overlay pass
-// of the usual frame (no `requestAnimationFrame` of its own); it never listens, the pointer reads `places`.
+// paths of the icon's `d`, all in the layer color) and their counts. In the mold of `CommentPinRenderer`: one Konva
+// `Shape` whose `sceneFunc` paints every visible pill (hundreds fit in a frame, so a node tree per pill was the cost), the
+// size in screen px (inverse scale of the zoom). Drawn in the overlay pass of the usual frame (no `requestAnimationFrame`
+// of its own); it never listens, the pointer reads `places`.
 import Konva from 'konva/lib/Core';
+import type { Context } from 'konva/lib/Context';
 import { Path as KonvaPath } from 'konva/lib/shapes/Path';
-import { Rect as KonvaRect } from 'konva/lib/shapes/Rect';
-import { Text as KonvaText } from 'konva/lib/shapes/Text';
 import type { Placement } from '../../model';
 import type { IconDef, IconSet } from '../../model/components/icons';
 import type { Frame } from '../frame';
@@ -13,7 +13,6 @@ import {
   iconSetKey,
   layerMarkerPlaces,
   type LayerMarkerPlace,
-  type MarkerContent,
   type MarkerIcon,
   type LayerMarkerFrame,
 } from '../layerMarkers';
@@ -26,112 +25,87 @@ export type LayerMarkerDrawFrame = Pick<
   'project' | 'layerMarkers' | 'tokens' | 'viewport' | 'size' | 'items' | 'hoverMarking'
 >;
 
-interface SlotNode {
-  readonly group: Konva.Group;
-  readonly glyph: Konva.Group;
-  readonly count: KonvaText;
-  /** What `glyph` was last built for; the paths are only rebuilt when it changes. */
-  glyphKey: string;
-}
-
-interface PillNode {
-  /** What the node was last painted for: nothing repaints while it is the same (pan only moves the visible set). */
-  painted: PaintKey | null;
-  readonly group: Konva.Group;
-  readonly box: KonvaRect;
-  /** Grown on demand: a pill with one layer holds one slot. */
-  readonly slots: SlotNode[];
-  /** Created with the first "+N". */
-  more: KonvaText | null;
-}
-
-interface PaintKey {
+/** An icon's paths, built once per icon and size (and color); `place` scales its `viewBox` to the glyph square. */
+interface Glyph {
+  readonly paths: readonly KonvaPath[];
+  readonly scale: number;
   readonly x: number;
   readonly y: number;
-  readonly zoom: number;
-  readonly content: MarkerContent;
-  readonly frame: LayerMarkerFrame | null | undefined;
-  readonly tokens: CanvasTokens;
 }
-
-/** Nodes kept for reuse: enough for the pills a pan swaps, few enough to stay cheap. */
-const MAX_SPARE = 1024;
 
 const NO_ALWAYS: ReadonlySet<string> = new Set();
-
-function createSlot(): SlotNode {
-  const group = new Konva.Group({ visible: false });
-  const glyph = new Konva.Group();
-  const count = new KonvaText({ wrap: 'none', verticalAlign: 'middle', visible: false });
-  group.add(glyph, count);
-  return { group, glyph, count, glyphKey: '' };
-}
-
-function createNode(): PillNode {
-  const group = new Konva.Group({ listening: false });
-  const box = new KonvaRect();
-  group.add(box);
-  return { painted: null, group, box, slots: [], more: null };
-}
 
 function sizeOf(def: IconDef, set: IconSet): readonly [number, number] {
   return def.viewBox ?? set.viewBox;
 }
 
-/** Rebuilds the glyph's paths from the icon definition, scaled from its `viewBox` to `glyph` screen px. */
 function buildGlyph(
-  node: SlotNode,
   def: IconDef,
   set: IconSet,
   glyph: number,
   height: number,
-): void {
-  node.glyph.destroyChildren();
+  color: string,
+): Glyph {
   const [w, h] = sizeOf(def, set);
   const scale = glyph / Math.max(w, h);
-  node.glyph.setAttrs({
-    scaleX: scale,
-    scaleY: scale,
-    x: (glyph - w * scale) / 2,
-    y: (height - h * scale) / 2,
-  });
-  for (const p of def.paths) {
+  const paths = def.paths.map((p) => {
     const stroked = p.stroke !== undefined && p.stroke !== false;
     const filled = p.fill === true || typeof p.fill === 'string' || !stroked;
-    node.glyph.add(
-      new KonvaPath({
-        data: p.d,
-        fillEnabled: filled,
-        strokeEnabled: stroked,
-        ...(p.width === undefined ? {} : { strokeWidth: p.width }),
-        ...(p.cap === undefined ? {} : { lineCap: p.cap }),
-        ...(p.join === undefined ? {} : { lineJoin: p.join }),
-        ...(p.fillRule === undefined ? {} : { fillRule: p.fillRule }),
-      }),
-    );
-  }
+    return new KonvaPath({
+      data: p.d,
+      fill: color,
+      stroke: color,
+      fillEnabled: filled,
+      strokeEnabled: stroked,
+      perfectDrawEnabled: false,
+      ...(p.width === undefined ? {} : { strokeWidth: p.width }),
+      ...(p.cap === undefined ? {} : { lineCap: p.cap }),
+      ...(p.join === undefined ? {} : { lineJoin: p.join }),
+      ...(p.fillRule === undefined ? {} : { fillRule: p.fillRule }),
+    });
+  });
+  return { paths, scale, x: (glyph - w * scale) / 2, y: (height - h * scale) / 2 };
 }
 
-function paintGlyph(node: SlotNode, color: string): void {
-  for (const path of node.glyph.getChildren()) {
-    path.setAttrs({ fill: color, stroke: color });
-  }
+function roundedRect(ctx: Context, w: number, h: number, r: number): void {
+  ctx.beginPath();
+  ctx.moveTo(r, 0);
+  ctx.lineTo(w - r, 0);
+  ctx.arcTo(w, 0, w, r, r);
+  ctx.lineTo(w, h - r);
+  ctx.arcTo(w, h, w - r, h, r);
+  ctx.lineTo(r, h);
+  ctx.arcTo(0, h, 0, h - r, r);
+  ctx.lineTo(0, r);
+  ctx.arcTo(0, 0, r, 0, r);
+  ctx.closePath();
 }
 
 export class LayerMarkerRenderer {
-  private readonly layer: Konva.Container;
-  private readonly nodes = new Map<string, PillNode>();
-  /** Nodes of pills that left the view, kept to be reused (panning swaps hundreds of pills at a time); the surplus is destroyed. */
-  private readonly spare: PillNode[] = [];
+  private readonly shape: Konva.Shape;
   private drawn: readonly LayerMarkerPlace[] = [];
+  private current: LayerMarkerDrawFrame | null = null;
+  private zoom = 1;
+  private readonly glyphs = new Map<string, Glyph>();
+  private glyphsOf: LayerMarkerFrame | null | undefined = undefined;
+  private glyphTokens: CanvasTokens | null = null;
 
   constructor(layer: Konva.Container) {
-    this.layer = layer;
+    this.shape = new Konva.Shape({
+      listening: false,
+      sceneFunc: (ctx) => this.paint(ctx),
+    });
+    layer.add(this.shape);
+  }
+
+  /** The Konva node that holds the drawing (its z-order is the pills' level). */
+  get node(): Konva.Shape {
+    return this.shape;
   }
 
   /** How many pills are drawn (`data-layer-markers`). */
   get size(): number {
-    return this.nodes.size;
+    return this.drawn.length;
   }
 
   /** The drawn pills, in draw order (the pointer's hit test reads them). */
@@ -139,14 +113,10 @@ export class LayerMarkerRenderer {
     return this.drawn;
   }
 
-  node(markingId: string): PillNode | undefined {
-    return this.nodes.get(markingId);
-  }
-
   render(frame: LayerMarkerDrawFrame, placements: ReadonlyMap<string, Placement>): void {
     const { layerMarkers, tokens } = frame;
     const zoom = frame.viewport.scale;
-    const places = layerMarkers
+    this.drawn = layerMarkers
       ? layerMarkerPlaces({
           project: frame.project,
           markers: layerMarkers.byMarking,
@@ -157,127 +127,84 @@ export class LayerMarkerRenderer {
           always: alwaysOf(frame),
         })
       : [];
-    const seen = new Set<string>();
-    for (const place of places) {
-      seen.add(place.markingId);
-      this.draw(place, frame, zoom, tokens);
-    }
-    for (const [id, node] of this.nodes) {
-      if (seen.has(id)) continue;
-      this.release(node);
-      this.nodes.delete(id);
-    }
-    this.drawn = places;
-  }
-
-  /** Takes the node out of the layer; it waits for reuse unless there are already too many waiting. */
-  private release(node: PillNode): void {
-    if (this.spare.length < MAX_SPARE) {
-      node.group.remove();
-      this.spare.push(node);
-    } else {
-      node.group.destroy();
+    this.current = frame;
+    this.zoom = zoom;
+    if (this.glyphsOf !== layerMarkers || this.glyphTokens !== tokens) {
+      this.glyphs.clear();
+      this.glyphsOf = layerMarkers;
+      this.glyphTokens = tokens;
     }
   }
 
-  private draw(
-    place: LayerMarkerPlace,
-    frame: LayerMarkerDrawFrame,
-    zoom: number,
-    tokens: CanvasTokens,
-  ): void {
-    let node = this.nodes.get(place.markingId);
-    if (!node) {
-      node = this.spare.pop() ?? createNode();
-      node.painted = null;
-      this.layer.add(node.group);
-      this.nodes.set(place.markingId, node);
-    }
-    const m = tokens.marker;
-    const { box, content } = place;
-    const last = node.painted;
-    if (
-      last !== null &&
-      last.x === box.x &&
-      last.y === box.y &&
-      last.zoom === zoom &&
-      last.content === content &&
-      last.frame === frame.layerMarkers &&
-      last.tokens === tokens
-    ) {
-      return;
-    }
-    node.painted = {
-      x: box.x,
-      y: box.y,
-      zoom,
-      content,
-      frame: frame.layerMarkers,
-      tokens,
-    };
-    node.group.setAttrs({ x: box.x, y: box.y, scaleX: 1 / zoom, scaleY: 1 / zoom });
-    node.box.setAttrs({
-      width: content.width,
-      height: m.height,
-      fill: m.fill,
-      stroke: m.halo,
-      strokeWidth: HALO_WIDTH,
-      cornerRadius: m.height / 2,
-    });
-    const text = {
-      fontSize: tokens.type.name.size,
-      fontFamily: tokens.fontFamily,
-      fontStyle: fontStyle(tokens.type.name.weight),
-      fill: m.text,
-      height: m.height,
-    };
-    while (node.slots.length < content.icons.length) {
-      const slot = createSlot();
-      node.slots.push(slot);
-      node.group.add(slot.group);
-    }
-    node.slots.forEach((slot, i) => {
-      const icon = content.icons[i];
-      slot.group.visible(icon !== undefined);
-      if (icon) this.drawSlot(slot, icon, frame, text, m.glyph, m.gap, m.height);
-    });
-    const more = content.more;
-    if (more && node.more === null) {
-      node.more = new KonvaText({ wrap: 'none', verticalAlign: 'middle' });
-      node.group.add(node.more);
-    }
-    node.more?.visible(more !== null);
-    if (more) {
-      node.more?.setAttrs({ ...text, x: more.x, y: 0, text: `+${more.count}` });
+  /** Paints every pill (the shape's `sceneFunc`; a test calls it with a recording context). */
+  paint(ctx: Context): void {
+    const frame = this.current;
+    if (!frame || this.drawn.length === 0) return;
+    const m = frame.tokens.marker;
+    const font = `${fontStyle(frame.tokens.type.name.weight)} ${frame.tokens.type.name.size}px ${frame.tokens.fontFamily}`;
+    const inv = 1 / this.zoom;
+    ctx.setAttr('font', font);
+    ctx.setAttr('textBaseline', 'middle');
+    ctx.setAttr('lineWidth', HALO_WIDTH);
+    for (const { box, content } of this.drawn) {
+      ctx.save();
+      ctx.translate(box.x, box.y);
+      ctx.scale(inv, inv);
+      roundedRect(ctx, content.width, m.height, m.height / 2);
+      ctx.setAttr('fillStyle', m.fill);
+      ctx.fill();
+      ctx.setAttr('strokeStyle', m.halo);
+      ctx.stroke();
+      ctx.setAttr('fillStyle', m.text);
+      for (const icon of content.icons)
+        this.paintIcon(ctx, icon, frame, m.glyph, m.gap, m.height);
+      if (content.more)
+        ctx.fillText(`+${content.more.count}`, content.more.x, m.height / 2);
+      ctx.restore();
     }
   }
 
-  private drawSlot(
-    slot: SlotNode,
+  private paintIcon(
+    ctx: Context,
     icon: MarkerIcon,
     frame: LayerMarkerDrawFrame,
-    text: Record<string, unknown>,
     glyph: number,
     gap: number,
     height: number,
   ): void {
-    const info = frame.layerMarkers?.layers.get(icon.layerId);
-    const set = frame.layerMarkers?.sets.get(iconSetKey(icon.entry.icon));
-    const def =
-      set && Object.hasOwn(set.icons, icon.entry.icon.name)
-        ? set.icons[icon.entry.icon.name]
-        : undefined;
-    slot.group.setAttrs({ x: icon.x, y: 0 });
-    const key = `${iconSetKey(icon.entry.icon)}:${icon.entry.icon.name}:${glyph}:${height}`;
-    if (def && set && slot.glyphKey !== key) {
-      buildGlyph(slot, def, set, glyph, height);
-      slot.glyphKey = key;
+    const g = this.glyphOf(icon, frame, glyph, height);
+    if (g) {
+      ctx.save();
+      ctx.translate(icon.x + g.x, g.y);
+      ctx.scale(g.scale, g.scale);
+      for (const path of g.paths) path.sceneFunc().call(path, ctx, path);
+      ctx.restore();
     }
-    paintGlyph(slot, info?.color ?? '');
-    slot.count.visible(icon.digits > 0);
     if (icon.digits > 0) {
-      slot.count.setAttrs({ ...text, x: glyph + gap, y: 0, text: String(icon.count) });
+      ctx.setAttr('fillStyle', frame.tokens.marker.text);
+      ctx.fillText(String(icon.count), icon.x + glyph + gap, height / 2);
     }
+  }
+
+  private glyphOf(
+    icon: MarkerIcon,
+    frame: LayerMarkerDrawFrame,
+    glyph: number,
+    height: number,
+  ): Glyph | null {
+    const markers = frame.layerMarkers;
+    const color = markers?.layers.get(icon.layerId)?.color ?? '';
+    const setKey = iconSetKey(icon.entry.icon);
+    const key = `${setKey}:${icon.entry.icon.name}:${color}`;
+    const cached = this.glyphs.get(key);
+    if (cached) return cached;
+    const set = markers?.sets.get(setKey);
+    if (!set || !Object.hasOwn(set.icons, icon.entry.icon.name)) return null;
+    const def = set.icons[icon.entry.icon.name];
+    if (!def) return null;
+    const built = buildGlyph(def, set, glyph, height, color);
+    this.glyphs.set(key, built);
+    return built;
   }
 }
 

@@ -157,7 +157,7 @@ describe('CanvasController: layer markers', () => {
 
   it('sits above the arrival band and below the pins in the overlay layer', () => {
     const { controller, internals } = setup();
-    const group = internals.markerLayer.node('M1')?.group.getParent();
+    const group = internals.markerLayer.node.getParent();
     const inner = controller as unknown as {
       pinLayer: { layer: Konva.Container };
       arrivalLayer: { layer: Konva.Container };
