@@ -44,6 +44,7 @@ import {
   formatArrowHandles,
   formatContainerBoxes,
   formatLayerMarkerBoxes,
+  formatNotices,
   formatQuickReview,
   formatSelection,
 } from './hostAttributes';
@@ -115,6 +116,9 @@ import {
 import { MentionRingRenderer } from './renderers/mentionRings';
 import { mentionRingMarkings } from './mentionRings';
 import { ArrivalRenderer } from './renderers/arrivals';
+import { NoticeRenderer } from './renderers/notices';
+import { canvasNotices } from './notices';
+import type { NoticeTarget } from './input/noticePointer';
 import { arrivalMarks } from './arrivals';
 import { QuickGhostRenderer } from './renderers/quickGhost';
 import { RemovedGhostRenderer } from './renderers/removedGhost';
@@ -414,6 +418,8 @@ export class CanvasController {
   /** The viewport the layer marker popover was last checked against: it closes on a real pan or zoom. */
   private popoverViewport: Viewport | null = null;
   private readonly arrivalLayer: ArrivalRenderer;
+  /** The notice pills (stage #5127, LM7): the arrival badge became the first kind. */
+  private readonly noticeLayer: NoticeRenderer;
   /** The minimap changed size: the arrival stamp is redone in the next frame. */
   private arrivalsStale = false;
 
@@ -807,6 +813,20 @@ export class CanvasController {
     };
   }
 
+  /** The notice pill under the canvas point `c` (stage #5127, LM7): what its hover says and its click asks. */
+  private noticeTargetAt(c: Point): NoticeTarget | null {
+    const hit = this.noticeLayer.places.find(
+      ({ box }) =>
+        c.x >= box.x &&
+        c.x <= box.x + box.width &&
+        c.y >= box.y &&
+        c.y <= box.y + box.height,
+    );
+    if (!hit) return null;
+    const { key, message, dismiss } = hit.notice;
+    return { key, message, dismiss };
+  }
+
   /**
    * The layer marker pills' data (stage #5127, LM5): the derived markers with the layers' names and colors and the icon sets
    * they read. Redone with the project or the checks, never with pan and zoom.
@@ -1011,6 +1031,7 @@ export class CanvasController {
       this.arrivalsStale = true;
       this.requestRender();
     });
+    this.noticeLayer = new NoticeRenderer(arrivalGroup);
     // The drag group sits below everything in the layer (arrival band, review marks,
     // pins and handles); on release, the nodes go back to the layers they came from.
     this.dragRoot = new Konva.Group({ listening: false, name: 'drag' });
@@ -1063,6 +1084,7 @@ export class CanvasController {
           : null;
       },
       layerMarkerAt: (c) => this.layerMarkerTargetAt(c),
+      noticeAt: (c) => this.noticeTargetAt(c),
       pinAt: (c) => {
         const { pins, tokens } = this.frame.peek();
         return pinHit(pins, c, this.view.scale, tokens.pin);
@@ -1677,6 +1699,7 @@ export class CanvasController {
       ['pinStates', pinStates],
       ['pinFaces', String(pinFaces)],
       ['mentionRings', String(this.mentionLayer.size)],
+      ['notices', formatNotices(this.noticeLayer.places, v)],
       ['layerMarkers', String(this.markerLayer.size)],
       ['layerMarkerBoxes', formatLayerMarkerBoxes(this.markerLayer.places, v)],
       ['quickReview', quickReviewText(frame)],
@@ -1779,7 +1802,8 @@ export class CanvasController {
     this.personPhotos?.flushRetired();
     if (redo(ARRIVAL_KEYS) || this.arrivalsStale) {
       this.arrivalsStale = false;
-      this.arrivalLayer.render(frame);
+      const context = this.arrivalLayer.render(frame);
+      this.noticeLayer.render(frame, canvasNotices(frame.arrivals ?? null), context);
       this.dirty.add(this.layers.overlay);
     }
   }

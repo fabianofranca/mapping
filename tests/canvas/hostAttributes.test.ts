@@ -6,6 +6,7 @@ import {
   formatArrowMarkers,
   formatContainerBoxes,
   formatLayerMarkerBoxes,
+  formatNotices,
   formatQuickReview,
   formatSelection,
 } from '../../src/canvas/hostAttributes';
@@ -158,5 +159,22 @@ describe('formatLayerMarkerBoxes', () => {
 
   it('is null without a pill', () => {
     expect(formatLayerMarkerBoxes([], { x: 0, y: 0, scale: 1 })).toBeNull();
+  });
+});
+
+describe('formatNotices', () => {
+  const place = {
+    notice: { kind: 'arrival', targetId: 'I2' },
+    box: { x: 10, y: 20, width: 30, height: 4 },
+  } as unknown as Parameters<typeof formatNotices>[0][number];
+
+  it('lists kind, target and the box in CSS px relative to the host', () => {
+    expect(formatNotices([place, place], { x: 5, y: 7, scale: 2 })).toBe(
+      'arrival I2 25 47 60 8;arrival I2 25 47 60 8',
+    );
+  });
+
+  it('is null without a pill', () => {
+    expect(formatNotices([], { x: 0, y: 0, scale: 1 })).toBeNull();
   });
 });

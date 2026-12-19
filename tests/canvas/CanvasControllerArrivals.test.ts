@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { CanvasController } from '../../src/canvas/CanvasController';
 import { createCanvasViewState } from '../../src/canvas/viewState';
 import type { ArrivalRenderer } from '../../src/canvas/renderers/arrivals';
+import type { NoticeRenderer } from '../../src/canvas/renderers/notices';
 import {
   addPerspective,
   approximateMeasurer,
@@ -86,14 +87,15 @@ describe('CanvasController: arrival marks', () => {
     flush();
     const internals = controller as unknown as {
       arrivalLayer: ArrivalRenderer;
+      noticeLayer: NoticeRenderer;
       frame: ReadonlySignal<{ arrivals?: unknown }>;
     };
-    return { ui, perspective, perspectiveActions, controller, internals };
+    return { ui, perspective, perspectiveActions, controller, internals, container };
   }
 
   it('on the Main one, with a mark: the seal on the root and the strip', async () => {
     const { controller, internals } = await setup();
-    expect(internals.arrivalLayer.badgeCount).toBe(1);
+    expect(internals.noticeLayer.count).toBe(1);
     expect(internals.arrivalLayer.bandVisible).toBe(true);
     controller.destroy();
   });
@@ -102,11 +104,11 @@ describe('CanvasController: arrival marks', () => {
     const { controller, perspective, internals } = await setup();
     perspective.open('V');
     flush();
-    expect(internals.arrivalLayer.badgeCount).toBe(0);
+    expect(internals.noticeLayer.count).toBe(0);
     expect(internals.arrivalLayer.bandVisible).toBe(false);
     perspective.open(null);
     flush();
-    expect(internals.arrivalLayer.badgeCount).toBe(1);
+    expect(internals.noticeLayer.count).toBe(1);
     controller.destroy();
   });
 
@@ -114,7 +116,7 @@ describe('CanvasController: arrival marks', () => {
     const { controller, perspectiveActions, internals } = await setup();
     expect(perspectiveActions.dismissArrival('I2').ok).toBe(true);
     flush();
-    expect(internals.arrivalLayer.badgeCount).toBe(0);
+    expect(internals.noticeLayer.count).toBe(0);
     expect(internals.arrivalLayer.bandVisible).toBe(false);
     controller.destroy();
   });
@@ -123,25 +125,27 @@ describe('CanvasController: arrival marks', () => {
     const { controller, ui, internals } = await setup();
     setEditing(ui, false);
     flush();
-    expect(internals.arrivalLayer.badgeCount).toBe(1);
+    expect(internals.noticeLayer.count).toBe(1);
     setOnlyScreens(ui, true);
     flush();
-    expect(internals.arrivalLayer.badgeCount).toBe(1);
+    expect(internals.noticeLayer.count).toBe(1);
     setEditing(ui, true);
     flush();
-    expect(internals.arrivalLayer.badgeCount).toBe(1);
+    expect(internals.noticeLayer.count).toBe(1);
     controller.destroy();
   });
 
   it('the Notices item of the filter hides the seal and the strip; checking it brings them back', async () => {
-    const { controller, ui, internals } = await setup();
+    const { controller, ui, internals, container } = await setup();
+    expect(container.dataset.notices).toMatch(/^arrival I2 [\d.]+ [\d.]+ [\d.]+ [\d.]+$/);
     setFilter(ui, { notices: false });
     flush();
-    expect(internals.arrivalLayer.badgeCount).toBe(0);
+    expect(container.dataset.notices).toBeUndefined();
+    expect(internals.noticeLayer.count).toBe(0);
     expect(internals.arrivalLayer.bandVisible).toBe(false);
     setFilter(ui, { notices: true });
     flush();
-    expect(internals.arrivalLayer.badgeCount).toBe(1);
+    expect(internals.noticeLayer.count).toBe(1);
     expect(internals.arrivalLayer.bandVisible).toBe(true);
     controller.destroy();
   });
@@ -150,7 +154,7 @@ describe('CanvasController: arrival marks', () => {
     const { controller, internals } = await setup();
     const marks = internals.frame.peek().arrivals;
     expect(marks).toBeTruthy();
-    const badge = internals.arrivalLayer.badge('I2');
+    const badge = internals.noticeLayer.node('arrival:I2');
     const before = badge?.group.scaleX() ?? 0;
     rafCalls = 0;
     controller.zoomBy(2);

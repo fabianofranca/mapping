@@ -3,6 +3,7 @@
 // The on-screen size comes from the CSS (`--control-icon`: 16px).
 import type { JSX } from 'preact';
 import { LOCK_PATHS, UNLOCK_PATHS } from '../utils/lockGlyph';
+import { PERSPECTIVE_PATHS } from '../utils/perspectiveGlyph';
 import {
   AWAITING_AGENT_PATHS,
   AWAITING_HUMAN_PATHS,
@@ -134,7 +135,7 @@ const SHAPES = {
       'M9.5 10h4v3.5h-4Z',
     ],
   },
-  perspective: { d: ['M3 3h4v10H3Z', 'M9.5 3H13v6H9.5Z', 'M9.5 12H13'] },
+  perspective: { d: PERSPECTIVE_PATHS },
   layers: { d: ['m8 2.5 6 3-6 3-6-3Z', 'm2 8.5 6 3 6-3', 'm2 11 6 3 6-3'] },
   list: {
     d: ['M6 4h7.5', 'M6 8h7.5', 'M6 12h7.5'],
