@@ -286,9 +286,8 @@ function updateNode(
 
 /**
  * Container without a file: a filled rectangle with the background color, always ready. Never the
- * "loading" placeholder: there is no bitmap to wait for. Without Containers the outline
- * goes away
- * and the background stays: it is the screen.
+ * "loading" placeholder: there is no bitmap to wait for. Without Containers nothing of it is drawn
+ * (decision 26 of #5127: the whole container).
  */
 function updateBackground(
   node: ImageNode,
@@ -301,7 +300,7 @@ function updateBackground(
   node.bitmap.setAttrs({ ...box, visible: false, image: undefined });
   node.placeholder.setAttrs({
     ...box,
-    visible: true,
+    visible: outline,
     fill: background ?? tokens.surface,
     stroke: tokens.border,
     strokeEnabled: outline,

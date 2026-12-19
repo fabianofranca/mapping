@@ -213,7 +213,7 @@ describe.each([
     controller.destroy();
   });
 
-  it('Containers: the name above and the outline of the container without a file; the background stays', () => {
+  it('Containers: the name, the outline and the background of the container without a file', () => {
     const { controller, ui, image } = setup();
     expect(image('B1')?.title.visible()).toBe(true);
     expect(image('B1')?.placeholder.stroke()).toBeTruthy();
@@ -221,13 +221,12 @@ describe.each([
     setFilter(ui, { containers: false });
     flush();
     expect(image('B1')?.title.visible()).toBe(false);
-    expect(image('B1')?.placeholder.visible()).toBe(true);
-    expect(image('B1')?.placeholder.fill()).toBe('#FFFFFF');
-    expect(image('B1')?.placeholder.strokeEnabled()).toBe(false);
+    expect(image('B1')?.placeholder.visible()).toBe(false);
     // The photo name also follows Containers.
     expect(image('I1')?.title.visible()).toBe(false);
     setFilter(ui, { containers: true });
     flush();
+    expect(image('B1')?.placeholder.visible()).toBe(true);
     expect(image('B1')?.placeholder.strokeEnabled()).toBe(true);
     expect(image('I1')?.title.visible()).toBe(true);
     controller.destroy();
@@ -242,7 +241,8 @@ describe.each([
     expect(image('I1')?.bitmap.visible()).toBe(false);
     expect(image('I1')?.placeholder.visible()).toBe(false);
     expect(image('I1')?.title.visible()).toBe(false);
-    // The whole container goes: the one without a file keeps its background but loses its outline and name.
+    // The whole container goes (decision 26): the one without a file loses its background, outline and name too.
+    expect(image('B1')?.placeholder.visible()).toBe(false);
     expect(image('B1')?.title.visible()).toBe(false);
     controller.destroy();
   });
