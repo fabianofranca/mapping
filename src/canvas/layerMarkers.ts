@@ -3,6 +3,7 @@
 // `size-cv-marker-*` tokens, in screen px (the pill keeps its size at any zoom).
 import {
   projectIndex,
+  roleLabelOf,
   type LayerIconRef,
   type LayerMarkerEntry,
   type LayerMarkerMap,
@@ -251,8 +252,13 @@ export function layerMarkerTitle(
   const entry = place.entries.find((e) => e.layerId === hit.layerId);
   if (!entry) return '';
   const { annotations } = projectIndex(project);
+  // The same label the popover rows lead with: the name, else the role ("Click") of an Event annotation.
   const names = entry.annotationIds
-    .map((id) => annotations.get(id)?.name ?? '')
+    .map((id) => {
+      const annotation = annotations.get(id);
+      if (!annotation) return '';
+      return annotation.name ? annotation.name : (roleLabelOf(project, annotation) ?? '');
+    })
     .filter((name) => name !== '');
   const layer = nameOf(entry.layerId);
   if (names.length === 0) {

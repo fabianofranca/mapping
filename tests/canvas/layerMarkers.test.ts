@@ -6,7 +6,10 @@ import {
   layerMarkerBox,
   layerMarkerContent,
   layerMarkerHit,
+  layerMarkerTitle,
+  type LayerMarkerPlace,
 } from '../../src/canvas/layerMarkers';
+import { addChild, roleProject } from '../model/roleFixtures';
 import { TOKENS } from './harness';
 
 const M = TOKENS.marker;
@@ -99,5 +102,41 @@ describe('layerMarkerHit', () => {
     expect(layerMarkerHit(content, -1)).toBeNull();
     expect(layerMarkerHit(content, content.width + 1)).toBeNull();
     expect(layerMarkerHit(content, 1)).toEqual({ kind: 'layer', layerId: 'A' });
+  });
+});
+
+type Json = Parameters<NonNullable<Parameters<typeof roleProject>[0]>>[0];
+const withEnglishRoles = (s: Json): void => {
+  s.layers[0].annotationTypes[0].childRoles = [
+    { id: 'click', name: 'Click' },
+    { id: 'hold', name: 'Press' },
+  ];
+};
+
+describe('layerMarkerTitle', () => {
+  it('names the items by their role when the annotation has no name (Event annotations)', () => {
+    const project = addChild(
+      addChild(roleProject(withEnglishRoles), 'E1', 'A1', 'click'),
+      'E2',
+      'A1',
+      'hold',
+    );
+    const first = project.annotations.find((a) => a.id === 'E1');
+    expect(first?.name ?? null).toBeNull();
+    const content = layerMarkerContent([entry('L', 2)], 1, M);
+    const place: LayerMarkerPlace = {
+      markingId: 'M1',
+      entries: [{ ...entry('L', 2), annotationIds: ['E1', 'E2'] }],
+      content,
+      box: { x: 0, y: 0, width: content.width, height: 10 },
+    };
+    const frame = {
+      byMarking: new Map(),
+      layers: new Map([['L', { name: 'Events', color: '#000' }]]),
+      sets: new Map(),
+    };
+    expect(layerMarkerTitle(place, { kind: 'layer', layerId: 'L' }, frame, project)).toBe(
+      'Events: 2 on this marking (Click, Press)',
+    );
   });
 });
