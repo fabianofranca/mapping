@@ -109,6 +109,7 @@ export const perspectivesEnUS = {
 
   // Canvas
   'perspective.canvas.cameFrom': 'Came from {name}',
+  'perspective.notice.arrival': 'Notice · Came from the perspective “{name}”',
   'perspective.canvas.arrivalArea': 'Arrival area',
   'perspective.canvas.arrivalAreaHint':
     'what came from other perspectives with no reference',
@@ -217,6 +218,7 @@ export const perspectivesPtBR: Record<keyof typeof perspectivesEnUS, string> = {
   'perspective.arrow.outside': 'fora desta perspectiva',
 
   'perspective.canvas.cameFrom': 'Veio de {name}',
+  'perspective.notice.arrival': 'Aviso · Veio da perspectiva “{name}”',
   'perspective.canvas.arrivalArea': 'Área de chegada',
   'perspective.canvas.arrivalAreaHint':
     'o que veio de outras perspectivas sem referência',

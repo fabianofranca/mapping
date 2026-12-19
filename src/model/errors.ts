@@ -123,6 +123,8 @@ export type ModelErrorCode =
   | 'unknown-column'
   | 'column-name-empty'
   | 'column-name-taken'
+  // Layer icon (v33, stage #5127)
+  | 'invalid-icon'
   | 'fixed-column'
   | 'last-column'
   | 'not-sections-table'

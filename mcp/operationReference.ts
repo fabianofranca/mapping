@@ -16,8 +16,9 @@ const SUMMARIES: Record<OperationName, string> = {
   remove_platform_repo: 'Removes the repository declared for a code platform.',
   set_doc_repo: 'Sets where the documentation of a specialization lives.',
   remove_doc_repo: 'Removes the documentation repository of a specialization.',
-  create_layer: 'Creates a free layer (it lives only while it has annotations).',
-  update_layer: 'Renames or recolors a layer.',
+  create_layer:
+    'Creates a free layer (it lives only while it has annotations), optionally with an `icon` (a marker on the canvas).',
+  update_layer: 'Renames, recolors or sets (`null` removes) the `icon` of a layer.',
   move_layer: 'Accepted and changes nothing: the layer order follows the creation order.',
   delete_layer: 'Deletes a layer and its annotations.',
   add_page: 'Adds a page to the project.',

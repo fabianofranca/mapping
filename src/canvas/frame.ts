@@ -16,6 +16,7 @@ import type { EditorMode, Selection, SelectionItem } from '../store/ui';
 import type { ArrowShape } from './arrowGeometry';
 import type { ArrivalMarks } from './arrivals';
 import type { PinPlace } from './commentPins';
+import type { LayerMarkerFrame } from './layerMarkers';
 import type { QuickGhost } from './quickGhost';
 import type { DropLine, StructuralTarget } from './structuralDrop';
 import type { ReviewCanvas } from './reviewMarks';
@@ -127,19 +128,17 @@ export function createInteractionState(): InteractionState {
  */
 export interface CanvasFilterFrame {
   readonly containers: boolean;
-  readonly images: boolean;
-  readonly outline: boolean;
-  readonly names: boolean;
+  readonly markings: boolean;
   readonly arrows: boolean;
+  readonly notices: boolean;
 }
 
 /** Everything checked: the start of the filter, and what the reference preview shows. */
 export const FILTER_ALL: CanvasFilterFrame = {
   containers: true,
-  images: true,
-  outline: true,
-  names: true,
+  markings: true,
   arrows: true,
+  notices: true,
 };
 
 /** The quick review on the canvas (stage #1932): the ghost, the project as it would be and how it shows. */
@@ -255,6 +254,8 @@ export interface Frame {
    * Derived only from the project, the inbox and the view, so pan and zoom do not change it.
    */
   readonly mentionRings?: MentionRingFrame | null;
+  /** The layer marker pills' data (stage #5127, LM5); `null` without a marker. */
+  readonly layerMarkers?: LayerMarkerFrame | null;
   /**
    * Quick review (stage #1932, QR2); `null` or absent without one. Derived only from the quick
    * review and the committed project, so pan and zoom do not change it.

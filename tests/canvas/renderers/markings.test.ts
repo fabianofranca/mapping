@@ -165,27 +165,26 @@ describe('MarkingRenderer', () => {
   describe('canvas filter', () => {
     const ALL = {
       containers: true,
-      images: true,
-      outline: true,
-      names: true,
+      markings: true,
       arrows: true,
+      notices: true,
     };
 
-    it('a "to review" marking keeps the badge under any filter (it is not a View-only hiding)', () => {
+    it('a "to review" marking is not drawn at rest with Markings off (badge included)', () => {
       const { renderer, render } = setup();
       render({
         project: withReview(canvasProject(), 'M1'),
-        filter: { ...ALL, names: false },
+        filter: { ...ALL, markings: false },
       });
-      expect(node(renderer, 'M1').badge?.visible()).toBe(true);
+      expect(renderer.node('M1')?.group.visible() ?? false).toBe(false);
     });
 
-    it('outline off: no border nor halo at rest; the selected and the hovered keep them', () => {
+    it('markings off: no border nor halo at rest; the selected and the hovered keep them', () => {
       const { renderer, render } = setup();
-      const filter = { ...ALL, outline: false };
+      const filter = { ...ALL, markings: false };
       render({ filter });
-      expect(node(renderer, 'M2').border.visible()).toBe(false);
-      expect(node(renderer, 'M2').halo?.visible() ?? false).toBe(false);
+      expect(renderer.node('M2')?.border.visible() ?? false).toBe(false);
+      expect(renderer.node('M2')?.halo?.visible() ?? false).toBe(false);
       render({ filter, hoverMarking: 'M2' });
       expect(node(renderer, 'M2').border.visible()).toBe(true);
       expect(node(renderer, 'M2').halo?.visible()).toBe(true);
@@ -193,10 +192,10 @@ describe('MarkingRenderer', () => {
       expect(node(renderer, 'M2').border.visible()).toBe(true);
     });
 
-    it('outline off: the marking with a review line keeps the border', () => {
+    it('markings off: the marking with a review line keeps the border', () => {
       const { renderer, render } = setup();
       render({
-        filter: { ...ALL, outline: false },
+        filter: { ...ALL, markings: false },
         review: {
           view: 'both',
           markings: new Map([['M2', { line: 'created', badges: [] }]]),
@@ -208,18 +207,9 @@ describe('MarkingRenderer', () => {
       expect(node(renderer, 'M2').border.visible()).toBe(true);
     });
 
-    it('names off: no header', () => {
+    it('markings off: no node at rest; the selected and the hovered one are drawn', () => {
       const { renderer, render } = setup();
-      render();
-      expect(textOf(renderer, 'M1').group.visible()).toBe(true);
-      render({ filter: { ...ALL, names: false } });
-      expect(node(renderer, 'M1').text?.group.visible() ?? false).toBe(false);
-      expect(node(renderer, 'M1').border.visible()).toBe(true);
-    });
-
-    it('neither outline nor name: no node at rest; the selected and the hovered one are drawn', () => {
-      const { renderer, render } = setup();
-      const filter = { ...ALL, outline: false, names: false };
+      const filter = { ...ALL, markings: false };
       render({ filter });
       expect(renderer.node('M2')?.group.visible() ?? false).toBe(false);
       render({ filter, hoverMarking: 'M2' });

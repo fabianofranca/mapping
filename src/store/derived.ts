@@ -90,6 +90,10 @@ import {
   type ReplacementWarning,
   type ReviewTree,
   latestRevisionSummary,
+  layerIconRef,
+  layerMarkers as modelLayerMarkers,
+  type LayerMarkerEntry,
+  type LayerMarkerMap,
   visibleRevisedChanges,
 } from '../model';
 import type { SceneNode } from '../model/components/scene';
@@ -229,6 +233,17 @@ export interface EditorDerived {
    * drawing layer; `color` is that layer's color. The eye panel's list. The same array while they do not change.
    */
   readonly drawingSpecs: ReadonlySignal<readonly DrawingSpec[]>;
+  /**
+   * The layers with a resolved icon (`layerIconRef`), in the project's layer order: the "Layer markers" group of the
+   * "Show on canvas" panel (stage #5127, decision 26). The same array while they do not change.
+   */
+  readonly markerLayers: ReadonlySignal<readonly Layer[]>;
+  /**
+   * The layer markers to draw (stage #5127, LM5, decision 30): by marking id, the layers with an icon that have items
+   * on it, without the layers unchecked in "Layer markers" (`hiddenMarkers`) and without the markings that are not
+   * shown (visibility). Pan and zoom never recompute it.
+   */
+  readonly layerMarkers: ReadonlySignal<LayerMarkerMap>;
   /**
    * The axes of each marking that draws a component that are resized by a number field (stage #3136, decision 19):
    * only those have handles, and dragging one writes the field. A marking with no field axis has an entry with both
@@ -1115,6 +1130,34 @@ export function createEditorDerived(
     return lastDrawingSpecs;
   });
 
+  let lastMarkerLayers = NO_LAYERS;
+  const markerLayers = computed((): readonly Layer[] => {
+    const p = project.value;
+    const catalog = components.catalog.value;
+    const next = p ? p.layers.filter((l) => layerIconRef(p, catalog, l) !== null) : [];
+    if (sameItems(next, lastMarkerLayers)) return lastMarkerLayers;
+    lastMarkerLayers = next.length === 0 ? NO_LAYERS : next;
+    return lastMarkerLayers;
+  });
+
+  const NO_MARKERS: LayerMarkerMap = new Map();
+  const layerMarkers = computed((): LayerMarkerMap => {
+    const p = project.value;
+    if (!p) return NO_MARKERS;
+    const all = modelLayerMarkers(p, components.catalog.value);
+    if (all.size === 0) return NO_MARKERS;
+    const hidden = ui.canvasFilter.value.hiddenMarkers;
+    const seen = visibility.value;
+    const out = new Map<string, readonly LayerMarkerEntry[]>();
+    for (const [id, entries] of all) {
+      if (seen.get(id) === 'hidden') continue;
+      const kept =
+        hidden.size === 0 ? entries : entries.filter((e) => !hidden.has(e.layerId));
+      if (kept.length > 0) out.set(id, kept);
+    }
+    return out.size === 0 ? NO_MARKERS : out;
+  });
+
   // The two lists in their own computeds: an edit that changes neither of them (most) does not
   // recompute anything. The previous table comes back while the suggestions are the same: the
   // Details panel does not redraw on every edit that does not touch the containers.
@@ -1182,6 +1225,8 @@ export function createEditorDerived(
     drawnMarkings,
     drawingLayers,
     drawingSpecs,
+    markerLayers,
+    layerMarkers,
     resizableAxes,
     remoteImageOrigins,
     pendingImageOrigins,

@@ -173,7 +173,8 @@ export default defineConfig({
           exclude: perfMcpFiles,
           // Generates dist-mcp/mapping-mcp.js once: the integration tests start that file over stdio.
           globalSetup: ['tests/mcp/globalSetup.ts'],
-          testTimeout: 30_000,
+          // Library validations of ~9 s go over 30 s on a loaded CI runner with coverage.
+          testTimeout: perfBudgets === 'off' ? 90_000 : 30_000,
         },
       },
       {

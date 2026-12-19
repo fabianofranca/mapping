@@ -1,5 +1,5 @@
 import { Fragment, type ComponentChildren } from 'preact';
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { t, type TranslationKey } from '../i18n';
 import {
   annotationsOf,
@@ -20,6 +20,7 @@ import { isTableField, rowLocation } from '../store/tableWindow';
 import {
   goToAnnotation,
   isSectionCollapsed,
+  LAYER_ADD_REQUEST_TTL,
   toggleSection,
   type AnnotationLocation,
 } from '../store/ui';
@@ -31,6 +32,8 @@ import { DialogSlotContext, useDialogSlot } from './focus';
 import { Section } from './DetailsSection';
 import { useEditor, type EditorContextValue } from './EditorContext';
 import { Icon } from './icons';
+import { LayerIcon } from './LayerIcon';
+import { LayerIconPicker } from './LayerIconPicker';
 import { LayerPalette } from './LayerPalette';
 import { openTableAt } from './table/tableFocus';
 import { Popover } from './Popover';
@@ -277,6 +280,19 @@ export function AnnotationsPanel({
     created(layer.id, actions.addAnnotation(marking.id, layer.id));
   };
 
+  // The layer marker popover's add button (stage #5127, LM6): the same flow as the layer menu's choice.
+  const request = ui.pendingLayerAdd.value;
+  useEffect(() => {
+    if (request === null || request.markingId !== marking.id || readOnly) return;
+    ui.pendingLayerAdd.value = null;
+    // A request nobody acted on in time (Details was closed) must not fire later.
+    if (performance.now() - request.at > LAYER_ADD_REQUEST_TTL) return;
+    const layer = layers.find((l) => l.id === request.layerId);
+    if (layer) add(layer);
+    // `add` is a closure of this render; the request is what the effect reacts to.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [request, marking.id]);
+
   return (
     <div class="annotations" ref={root} tabIndex={-1}>
       <IssuesNotice project={project} groups={byLayer} />
@@ -461,6 +477,7 @@ function LayerGroup({
   const { ui, actions, store } = useEditor();
   const [renaming, setRenaming] = useState(false);
   const [coloring, setColoring] = useState(false);
+  const [picking, setPicking] = useState(false);
   const issues = useIssues();
   const ext = useDetailsExtension();
   const section = { kind: 'layer', id: layer.id } as const;
@@ -482,7 +499,7 @@ function LayerGroup({
 
   const heading = (
     <>
-      <span class="layer-dot" aria-hidden="true" />
+      <LayerIcon project={project} layer={layer} />
       {renaming ? (
         <CommitInput
           class="input input-sm layer-group-rename"
@@ -554,6 +571,7 @@ function LayerGroup({
             canComment={!readOnly && !store.reviewing.value}
             onRename={() => setRenaming(true)}
             onColor={() => setColoring(true)}
+            onIcon={() => setPicking(true)}
             onComment={() => startComposing(ui, project, { kind: 'layer', id: layer.id })}
           />
         )}
@@ -566,18 +584,26 @@ function LayerGroup({
           onDone={() => setColoring(false)}
         />
       )}
+      {picking && (
+        <LayerIconPicker
+          project={project}
+          layer={layer}
+          onDone={() => setPicking(false)}
+        />
+      )}
       {hasBody && !collapsed && <div class="layer-group-body">{children}</div>}
     </div>
   );
 }
 
-/** The ⋮ of a free layer's card: Rename, Color… and Comment (a specialization layer's card has none). */
+/** The ⋮ of a free layer's card: Rename, Color…, Icon… and Comment (a specialization layer's card has none). */
 function FreeLayerMenu({
   layer,
   readOnly,
   canComment,
   onRename,
   onColor,
+  onIcon,
   onComment,
 }: {
   readonly layer: Layer;
@@ -585,6 +611,7 @@ function FreeLayerMenu({
   readonly canComment: boolean;
   readonly onRename: () => void;
   readonly onColor: () => void;
+  readonly onIcon: () => void;
   readonly onComment: () => void;
 }) {
   const item = (label: string, disabled: boolean, run: () => void, close: () => void) => (
@@ -619,6 +646,7 @@ function FreeLayerMenu({
         <div class="menu-items">
           {item(t('layer.rename'), readOnly, onRename, close)}
           {item(t('layer.colorMenu'), readOnly, onColor, close)}
+          {item(t('layer.iconMenu'), readOnly, onIcon, close)}
           {item(t('comments.layer'), !canComment, onComment, close)}
         </div>
       )}

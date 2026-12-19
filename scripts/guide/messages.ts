@@ -208,7 +208,7 @@ const enUS: GuideMessages = {
     },
     {
       t: 'Conversations with agents',
-      p: 'When a question does not fit in an annotation, open a <b>conversation</b> anchored on the item: people and agents exchange messages there, and it stays open until a person resolves it. The <b>{ui:comments.title}</b> window (<kbd>Ctrl+Shift+0</kbd>) lists them all; the <b>{ui:comments.pins}</b> and <b>{ui:comments.add}</b> buttons show the pins on the canvas. The example project has three, in the <code>comments/</code> folder: one waiting for you, one waiting for the agent and one resolved. This guide does not draw the pins.',
+      p: 'When a question does not fit in an annotation, open a <b>conversation</b> anchored on the item: people and agents exchange messages there, and it stays open until a person resolves it. The <b>{ui:comments.title}</b> window (<kbd>Ctrl+Shift+0</kbd>) lists them all; the <b>{ui:comments.add}</b> button places a conversation on the canvas, and the <b>{ui:view.comments}</b> item of the panel of the eye shows or hides the pins. The example project has three, in the <code>comments/</code> folder: one waiting for you, one waiting for the agent and one resolved. This guide does not draw the pins.',
       try: 'Open the example zip in the app and look at the {ui:comments.title} window.',
     },
     {
@@ -337,7 +337,7 @@ const ptBR: GuideMessages = {
     },
     {
       t: 'Conversas com os agentes',
-      p: 'Quando uma dúvida não cabe numa anotação, abra uma <b>conversa</b> ancorada no item: pessoas e agentes trocam mensagens ali, e ela fica aberta até uma pessoa resolver. A janela <b>{ui:comments.title}</b> (<kbd>Ctrl+Shift+0</kbd>) lista todas; os botões <b>{ui:comments.pins}</b> e <b>{ui:comments.add}</b> mostram os pinos no canvas. O projeto de exemplo traz três, na pasta <code>comments/</code>: uma que aguarda você, uma que aguarda o agente e uma resolvida. Este guia não desenha os pinos.',
+      p: 'Quando uma dúvida não cabe numa anotação, abra uma <b>conversa</b> ancorada no item: pessoas e agentes trocam mensagens ali, e ela fica aberta até uma pessoa resolver. A janela <b>{ui:comments.title}</b> (<kbd>Ctrl+Shift+0</kbd>) lista todas; o botão <b>{ui:comments.add}</b> põe uma conversa no canvas, e o item <b>{ui:view.comments}</b> do painel do olho mostra ou esconde os pinos. O projeto de exemplo traz três, na pasta <code>comments/</code>: uma que aguarda você, uma que aguarda o agente e uma resolvida. Este guia não desenha os pinos.',
       try: 'Abra o zip do exemplo na app e veja a janela {ui:comments.title}.',
     },
     {

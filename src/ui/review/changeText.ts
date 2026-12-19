@@ -384,6 +384,7 @@ const FIELD_KEYS: Readonly<Record<string, TranslationKey>> = {
   'annotation.type': 'review.field.type',
   'layer.name': 'review.field.name',
   'layer.color': 'review.field.color',
+  'layer.icon': 'review.field.icon',
   'layer.spec': 'review.field.spec',
   'layer.position': 'review.field.position',
 };

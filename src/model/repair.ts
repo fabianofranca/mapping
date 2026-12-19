@@ -50,6 +50,7 @@ export type RepairAction =
   | 'decorative-cleared'
   | 'slot-cleared'
   | 'style-cleared'
+  | 'icon-cleared'
   | 'fixed';
 
 export interface RepairRecord {
@@ -111,6 +112,7 @@ const REPAIRABLE: ReadonlySet<InvariantCode> = new Set<InvariantCode>([
   'page-required',
   'page-parent-mismatch',
   'arrow-cross-page',
+  'layer-icon-on-spec',
 ]);
 
 /**
@@ -166,6 +168,7 @@ export function repairProject(
   let current = issues;
   for (let round = 0; round < MAX_ROUNDS; round++) {
     if (!current.some(isRepairable)) break;
+    p = repairLayerIcons(p, current, repaired);
     p = repairStyles(p, current, newId, repaired);
     p = repairRound(p, current, newId, repaired, pageName);
     current = validateProject(p);
@@ -186,6 +189,28 @@ function record(
 ): void {
   const name = item.name ?? item.file ?? null;
   out.push({ action, code, entity, id: item.id, ...(name === null ? {} : { name }) });
+}
+
+/** A specialization layer stores no icon (v33): the stray `icon` is dropped. */
+function repairLayerIcons(
+  p: Project,
+  issues: readonly InvariantIssue[],
+  out: RepairRecord[],
+): Project {
+  const bad = new Set(
+    issues.filter((i) => i.code === 'layer-icon-on-spec').map((i) => i.id),
+  );
+  if (bad.size === 0) return p;
+  return {
+    ...p,
+    layers: p.layers.map((l) => {
+      if (!bad.has(l.id) || l.icon === undefined) return l;
+      const { icon: _icon, ...rest } = l;
+      void _icon;
+      record(out, 'icon-cleared', 'layer-icon-on-spec', 'layer', l);
+      return rest;
+    }),
+  };
 }
 
 /** Clipping of `rect` to the image bounds; `null` if no area is left. */

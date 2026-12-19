@@ -29,6 +29,7 @@ import {
   refsOf,
   resolveRef,
   specLayerOf,
+  layerIconRef,
   typeOfAnnotation,
   type ResolvedType,
   ancestorsOf,
@@ -55,6 +56,7 @@ import {
   styleState,
 } from '../src/model/styleResolve';
 import { findSpecType } from '../src/model/specLookup';
+import type { ComponentCatalog } from '../src/model/componentCatalog';
 import type { SpecAnnotationType } from '../src/model/spec';
 import { annotationCode, assertPlatform, CODE_HINT, type CodeContext } from './codeViews';
 import { auditView } from './auditViews';
@@ -86,12 +88,15 @@ function rectOf(m: Marking): Json {
   return { x, y, width, height };
 }
 
-function layerView(project: Project, layer: Layer): Json {
+function layerView(project: Project, layer: Layer, catalog: ComponentCatalog): Json {
   const specLayer = specLayerOf(project, layer);
   return {
     id: layer.id,
     name: layer.name,
     color: layer.color,
+    // The effective icon (stage #5127, decision 23): a free layer's `{ spec | pack, name }`, a specialization layer's
+    // as `{ spec, name }`, `null` when there is none or its source is gone.
+    icon: layerIconRef(project, catalog, layer),
     spec: layer.spec
       ? {
           specId: layer.spec.specId,
@@ -1001,7 +1006,7 @@ export function projectDetail(refs: Refs, pageQuery?: string): Json {
       markings: markingsByContainer.get(image.id) ?? 0,
     })),
     layers: p.layers.map((layer) => ({
-      ...layerView(p, layer),
+      ...layerView(p, layer, loaded.catalog),
       annotations: annotationsByLayer.get(layer.id) ?? 0,
     })),
     specializations: p.specializations.map((s) => {

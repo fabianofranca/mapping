@@ -33,7 +33,7 @@ import { ZoomField } from '../ui/ZoomField';
 import { HELP_PROPOSALS } from '../ui/HelpDialog';
 import { ProposalsHeaderActions, ProposalsWindow } from '../ui/review/ProposalsWindow';
 import { ReviewCanvasControls } from '../ui/review/ReviewCanvasControls';
-import { FitButton, FitSelectionButton, OverflowMenu, PinsButton } from './EditorTools';
+import { FitButton, FitSelectionButton, OverflowMenu } from './EditorTools';
 import { CanvasFilterPanel } from '../ui/CanvasFilterPanel';
 import { EditorPanel, type EditorPanelProps } from './EditorPanel';
 import { HistoryPane } from './HistoryPane';
@@ -216,9 +216,6 @@ export function EditorWindows({ panel, onSelect, canvas }: EditorWindowsProps) {
             <Breadcrumbs onSelect={onSelect} />
             <div class="canvas-bar-end">
               <ReviewCanvasControls />
-              <span class="canvas-bar-low">
-                <PinsButton />
-              </span>
               <CanvasFilterPanel />
               <span class="canvas-bar-low">
                 <FitButton />

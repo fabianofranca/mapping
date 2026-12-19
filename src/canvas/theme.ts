@@ -123,6 +123,19 @@ export interface CanvasTokens {
     readonly glyphGap: number;
     readonly charWidth: number;
   };
+  /** Layer marker pill (`cv-marker-*`, `size-cv-marker-*`; stage #5127): colors and measures (screen px). */
+  readonly marker: {
+    readonly fill: string;
+    readonly text: string;
+    readonly halo: string;
+    readonly height: number;
+    readonly pad: number;
+    readonly glyph: number;
+    readonly gap: number;
+    readonly digit: number;
+    /** `size-handle`: the pill's right end stays this far (plus `gap`) from the marking's right edge. */
+    readonly handle: number;
+  };
   /** Ring of a recognized long press: `color-accent` and the finger target `size-touch` (screen px). */
   readonly pressRing: { readonly color: string; readonly size: number };
   /**
@@ -235,6 +248,17 @@ export function canvasTokensFrom(read: TokenReader): CanvasTokens {
       glyph: number(read, '--size-cv-pin-glyph'),
       glyphGap: number(read, '--size-cv-pin-glyph-gap'),
       charWidth: number(read, '--size-cv-pin-char'),
+    },
+    marker: {
+      fill: read('--cv-marker-bg'),
+      text: read('--cv-marker-text'),
+      halo: read('--cv-marker-halo'),
+      height: number(read, '--size-cv-marker-height'),
+      pad: number(read, '--size-cv-marker-pad'),
+      glyph: number(read, '--size-cv-marker-glyph'),
+      gap: number(read, '--size-cv-marker-gap'),
+      digit: number(read, '--size-cv-marker-digit'),
+      handle: number(read, '--size-handle'),
     },
     pressRing: { color: read('--color-accent'), size: number(read, '--size-touch') },
     mentionRing: {

@@ -12,7 +12,7 @@ import {
   type Point,
 } from './helpers';
 
-// Comments stage, CM4: the conversation pins (hidden by default), the Conversations button, the
+// Comments stage, CM4: the conversation pins (shown by default, the filter's Comments item), the
 // Comment button and the click on the pin. The canvas publishes `data-pins` (how many pins it drew).
 
 async function setIdentity(page: Page): Promise<void> {
@@ -29,7 +29,7 @@ async function pins(host: Locator): Promise<number> {
   return Number((await host.getAttribute('data-pins')) ?? 0);
 }
 
-test('the pins are born hidden, Comment opens the draft and the click on the pin opens the conversation', async ({
+test('the pins are born shown, Comment opens the draft and the click on the pin opens the conversation', async ({
   page,
 }) => {
   await createProject(page, 'Comments');
@@ -39,17 +39,31 @@ test('the pins are born hidden, Comment opens the draft and the click on the pin
   const center = await canvasPoint(page);
   await drawMarking(page, center);
   await setMode(page, 'Navigate');
-  const conversations = page.getByRole('button', { name: 'Conversations', exact: true });
+  const eye = page.locator('.canvas-bar').getByRole('button', { name: 'Show on canvas' });
+  const commentsBox = page
+    .getByRole('dialog', { name: 'Show on canvas' })
+    .getByRole('checkbox', { name: 'Comments' });
+  // "Comments" lives in the eye's panel; the bubble button left the canvas bar.
+  const setComments = async (on: boolean) => {
+    await eye.click();
+    await (on ? commentsBox.check() : commentsBox.uncheck());
+    await page.keyboard.press('Escape');
+  };
   const conversationWindow = page.getByRole('region', {
     name: 'Conversation',
     exact: true,
   });
-  await expect(conversations).toHaveAttribute('aria-pressed', 'false');
+  await expect(
+    page.locator('.canvas-bar').getByRole('button', { name: 'Conversations' }),
+  ).toHaveCount(0);
   expect(await pins(host)).toBe(0);
+  await setComments(false);
 
-  // Comment: arms the click, turns the pins on and, over the marking, opens the draft anchored to it.
+  // Comment: arms the click, checks Comments and, over the marking, opens the draft anchored to it.
   await page.getByRole('button', { name: 'Comment', exact: true }).first().click();
-  await expect(conversations).toHaveAttribute('aria-pressed', 'true');
+  await eye.click();
+  await expect(commentsBox).toBeChecked();
+  await page.keyboard.press('Escape');
   await page.mouse.click(center.x, center.y);
   const composer = page.getByRole('textbox', { name: /Comment as Marina Alves/ });
   await expect(composer).toBeVisible();
@@ -57,17 +71,15 @@ test('the pins are born hidden, Comment opens the draft and the click on the pin
   await composer.press('Control+Enter');
   await expect.poll(() => pins(host)).toBe(1);
 
-  // Turning Conversations off hides the pins, but the conversation in the Conversation window
+  // Unchecking Comments hides the pins, but the conversation in the Conversation window
   // keeps its own pin (it does not follow the selection: stage #1881, decision 6).
   const elsewhere = await canvasPoint(page, 0.9);
   await page.mouse.click(elsewhere.x, elsewhere.y);
-  await conversations.click();
-  await expect(conversations).toHaveAttribute('aria-pressed', 'false');
+  await setComments(false);
   await expect(conversationWindow.getByText('What is the variant?')).toBeVisible();
   await expect.poll(() => pins(host)).toBe(1);
-  // Turning it on again keeps the pin.
-  await conversations.click();
-  await expect(conversations).toHaveAttribute('aria-pressed', 'true');
+  // Checking it again keeps the pin.
+  await setComments(true);
   await expect.poll(() => pins(host)).toBe(1);
 
   // The click on the pin (top right corner of the marking, outside) opens the conversation in the Conversation window.

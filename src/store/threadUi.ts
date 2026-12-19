@@ -2,6 +2,7 @@ import { batch } from '@preact/signals';
 import { hostOf, type Project, type Thread, type ThreadAnchor } from '../model';
 import { isTableField, revealTableRow, rowLocation } from './tableWindow';
 import { showToolWindow } from './toolWindows';
+import { setCanvasFilter } from './canvasFilter';
 import { expandSections, type EditorUi, type Selection } from './ui';
 
 // Thread selection and drafts (Comments stage, decisions 19 and 20): UI-only state.
@@ -99,10 +100,15 @@ export function startComposing(
     ui.selection.value = target;
     ui.conversation.value = { kind: 'new', anchor };
     showToolWindow('conversation');
-    // A new thread turns the pins on (decision 24): the draft at the point shows the dashed pin.
-    ui.commentPins.value = true;
+    // A new thread checks "Comments" (decisions 24 and 28 of #5127): the draft at the point shows the dashed pin.
+    showCommentPins(ui);
     expandSections(ui, [{ kind: 'comments' }]);
   });
+}
+
+/** Checks the filter's "Comments" item (the pins show), keeping the rest of the filter. */
+function showCommentPins(ui: EditorUi): void {
+  if (!ui.canvasFilter.peek().comments) setCanvasFilter(ui, { comments: true });
 }
 
 /**
@@ -115,7 +121,7 @@ export function armComment(ui: EditorUi): void {
       ui.commentArm.value = { mode: ui.mode.peek() };
     }
     ui.mode.value = 'navigate';
-    ui.commentPins.value = true;
+    showCommentPins(ui);
   });
 }
 

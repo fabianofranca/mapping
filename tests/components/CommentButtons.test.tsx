@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { CommentButton, FitSelectionButton, PinsButton } from '../../src/app/EditorTools';
+import { CommentButton, FitSelectionButton } from '../../src/app/EditorTools';
 import { t } from '../../src/i18n';
 import type { Thread } from '../../src/model';
 import { clearIdentity, setIdentity } from '../../src/store/identity';
@@ -12,16 +12,9 @@ import { CanvasContextMenu } from '../../src/ui/CanvasContextMenu';
 import { EditorContext } from '../../src/ui/EditorContext';
 import { sampleProject } from '../model/fixtures';
 import { pagesProject } from '../store/pageHarness';
-import { AGENT, HUMAN, T0, T1, message, sampleThread } from '../model/threadFixtures';
 import { createHarness, type Harness } from './harness';
 
 // Threads and Comment buttons and the Comment / Comment here menu items (CM4, decisions 24 and 25).
-
-const WAITING_HUMAN: Thread = sampleThread({
-  id: 'h',
-  anchor: { kind: 'marking', id: 'M1' },
-  messages: [message('h1', T0, HUMAN, 'hi'), message('h2', T1, AGENT, 'and then?')],
-});
 
 async function setup(threads: readonly Thread[] = [], readOnly = false) {
   const h = createHarness(sampleProject(), readOnly);
@@ -41,44 +34,21 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('Threads button', () => {
-  it('turns the pins on and off, with aria-pressed', async () => {
+describe('Canvas bar', () => {
+  it('has no conversations (bubble) button: "Comments" lives in the filter', async () => {
     const h = await setup();
-    mount(h, <PinsButton />);
-    const button = screen.getByRole('button', { name: t('comments.pins') });
-    expect(button.getAttribute('aria-pressed')).toBe('false');
-    fireEvent.click(button);
-    expect(h.ui.commentPins.value).toBe(true);
-    expect(button.getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(button);
-    expect(h.ui.commentPins.value).toBe(false);
-  });
-
-  it('when off, shows the count of threads awaiting a human', async () => {
-    const h = await setup([WAITING_HUMAN]);
-    const { container } = mount(h, <PinsButton />);
-    expect(container.querySelector('.icon-button-badge')?.textContent).toBe('1');
-    // When on, the count disappears (the pins already show it).
-    act(() => {
-      h.ui.commentPins.value = true;
-    });
-    expect(container.querySelector('.icon-button-badge')).toBeNull();
-  });
-
-  it('with no thread waiting, shows no count', async () => {
-    const h = await setup();
-    const { container } = mount(h, <PinsButton />);
-    expect(container.querySelector('.icon-button-badge')).toBeNull();
+    mount(h, <CommentButton />);
+    expect(screen.queryByRole('button', { name: 'Conversations' })).toBeNull();
   });
 });
 
 describe('Comment button', () => {
-  it('turns the pins on and arms the click; again, disarms', async () => {
+  it('checks Comments and arms the click; again, disarms', async () => {
     const h = await setup();
     mount(h, <CommentButton />);
     const button = screen.getByRole('button', { name: t('comments.add') });
     fireEvent.click(button);
-    expect(h.ui.commentPins.value).toBe(true);
+    expect(h.ui.canvasFilter.value.comments).toBe(true);
     expect(h.ui.commentArm.value).not.toBeNull();
     expect(button.getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(button);
@@ -125,7 +95,7 @@ describe('canvas context menu', () => {
     mount(h, <CanvasContextMenu />);
     fireEvent.click(screen.getByRole('menuitem', { name: t('comments.here') }));
     expect(composingAnchor(h.ui)).toEqual(here);
-    expect(h.ui.commentPins.value).toBe(true);
+    expect(h.ui.canvasFilter.value.comments).toBe(true);
     expect(h.ui.canvasMenu.value).toBeNull();
     expect(h.context.session.threads.list.peek()).toHaveLength(0);
   });

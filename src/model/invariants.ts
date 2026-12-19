@@ -26,6 +26,7 @@ export type InvariantCode =
   | 'missing-parent'
   | 'missing-marking'
   | 'missing-layer'
+  | 'layer-icon-on-spec'
   | 'rect-not-integer'
   | 'rect-too-small'
   | 'rect-out-of-image'
@@ -507,6 +508,11 @@ export function validateProject(p: Project): InvariantIssue[] {
   });
   validateTableColumns(p, { style: issue('style'), annotation });
   validateTags(p, issue('tag'));
+
+  // v33: a specialization layer stores no icon (it is read from the applied specialization).
+  for (const l of p.layers) {
+    if (l.spec !== null && l.icon !== undefined) layer('layer-icon-on-spec', l);
+  }
 
   const lists = [
     [p.specializations, spec],

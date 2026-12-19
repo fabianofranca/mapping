@@ -193,15 +193,37 @@ describe('Details — New layer…', () => {
 });
 
 describe('Details — the free card ⋮', () => {
-  it('has Rename, Color… and Comment', async () => {
+  it('has Rename, Color…, Icon… and Comment, in that order', async () => {
     const { user } = render('M1', sampleProject());
     await user.click(
       screen.getByRole('button', { name: t('layer.more', { name: 'Lataria' }) }),
     );
-    const menu = screen.getByRole('menu');
-    for (const key of ['layer.rename', 'layer.colorMenu', 'comments.layer'] as const) {
-      expect(within(menu).getByRole('menuitem', { name: t(key) })).toBeTruthy();
-    }
+    const items = within(screen.getByRole('menu')).getAllByRole('menuitem');
+    expect(items.map((i) => i.textContent)).toEqual([
+      t('layer.rename'),
+      t('layer.colorMenu'),
+      t('layer.iconMenu'),
+      t('comments.layer'),
+    ]);
+  });
+
+  it('Icon… opens the picker below the header; Icon… is disabled in a read-only project', async () => {
+    const { user } = render('M1', sampleProject());
+    await user.click(
+      screen.getByRole('button', { name: t('layer.more', { name: 'Lataria' }) }),
+    );
+    await user.click(screen.getByRole('menuitem', { name: t('layer.iconMenu') }));
+    expect(screen.getByRole('listbox', { name: t('typed.iconList') })).toBeTruthy();
+    cleanup();
+    const ro = render('M1', sampleProject(), true);
+    await ro.user.click(
+      screen.getByRole('button', { name: t('layer.more', { name: 'Lataria' }) }),
+    );
+    expect(
+      screen
+        .getByRole('menuitem', { name: t('layer.iconMenu') })
+        .hasAttribute('disabled'),
+    ).toBe(true);
   });
 
   it('Rename turns the name into a field; Enter renames', async () => {

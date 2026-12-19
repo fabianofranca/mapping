@@ -100,15 +100,13 @@ describe.each([
     };
   }
 
-  it('Marking outlines off: the border goes at rest, the selected and the hovered marking keep it', () => {
+  it('Markings off: the outline and the name go at rest, the selected and the hovered marking keep it', () => {
     const { controller, ui, internals, marking } = setup();
     expect(marking('P')?.border.visible()).toBe(true);
-    setFilter(ui, { outline: false });
+    setFilter(ui, { markings: false });
     flush();
-    // The name keeps the marking drawn; the border and the halo are gone at rest.
-    expect(marking('P')?.group.visible()).toBe(true);
-    expect(marking('P')?.border.visible()).toBe(false);
-    expect(marking('P')?.halo?.visible() ?? false).toBe(false);
+    // Outline and name go together: nothing of the marking at rest.
+    expect(marking('P')?.group.visible()).toBe(false);
     ui.selection.value = { kind: 'marking', id: 'P' };
     flush();
     expect(marking('P')?.border.visible()).toBe(true);
@@ -119,29 +117,41 @@ describe.each([
     expect(marking('P')?.border.visible()).toBe(true);
     internals.state.hoverMarking.value = null;
     flush();
-    expect(marking('P')?.border.visible()).toBe(false);
+    expect(marking('P')?.group.visible()).toBe(false);
     controller.destroy();
   });
 
-  it('Marking names off: the header goes, the border stays', () => {
-    const { controller, ui, marking } = setup();
-    controller.zoomTo(1);
-    controller.centerOnPoint({ x: 1600, y: 300 });
+  it('every item unchecked leaves an empty canvas; each item brings back only its part', () => {
+    const { controller, ui, container, marking, image } = setup();
+    const none = {
+      containers: false,
+      markings: false,
+      arrows: false,
+      comments: false,
+      notices: false,
+    };
+    setFilter(ui, none);
     flush();
-    expect(marking('P')?.text?.group.visible()).toBe(true);
-    setFilter(ui, { names: false });
+    expect(image('I1')?.title.visible()).toBe(false);
+    expect(image('I1')?.placeholder.visible()).toBe(false);
+    expect(marking('P')?.group.visible() ?? false).toBe(false);
+    expect(container.dataset.arrows).toBe('0');
+    expect(container.dataset.pins).toBe('0');
+    setFilter(ui, { arrows: true });
     flush();
-    expect(marking('P')?.text?.group.visible() ?? false).toBe(false);
-    expect(marking('P')?.border.visible()).toBe(true);
-    setFilter(ui, { names: true });
+    expect(container.dataset.arrows).toBe('1');
+    expect(marking('P')?.group.visible() ?? false).toBe(false);
+    expect(image('I1')?.title.visible()).toBe(false);
+    setFilter(ui, { containers: true });
     flush();
-    expect(marking('P')?.text?.group.visible()).toBe(true);
+    expect(image('I1')?.title.visible()).toBe(true);
+    expect(marking('P')?.group.visible() ?? false).toBe(false);
     controller.destroy();
   });
 
-  it('neither outline nor name: the marking is not drawn at rest, but the selected and the hovered one are', () => {
+  it('Markings off: the marking is not drawn at rest, but the selected and the hovered one are', () => {
     const { controller, ui, internals, marking } = setup();
-    setFilter(ui, { outline: false, names: false });
+    setFilter(ui, { markings: false });
     flush();
     expect(marking('P')?.group.visible()).toBe(false);
     expect(marking('TA')?.group.visible()).toBe(false);
@@ -203,7 +213,7 @@ describe.each([
     controller.destroy();
   });
 
-  it('Containers: the name above and the outline of the container without a file; the background stays', () => {
+  it('Containers: the name, the outline and the background of the container without a file', () => {
     const { controller, ui, image } = setup();
     expect(image('B1')?.title.visible()).toBe(true);
     expect(image('B1')?.placeholder.stroke()).toBeTruthy();
@@ -211,29 +221,29 @@ describe.each([
     setFilter(ui, { containers: false });
     flush();
     expect(image('B1')?.title.visible()).toBe(false);
-    expect(image('B1')?.placeholder.visible()).toBe(true);
-    expect(image('B1')?.placeholder.fill()).toBe('#FFFFFF');
-    expect(image('B1')?.placeholder.strokeEnabled()).toBe(false);
+    expect(image('B1')?.placeholder.visible()).toBe(false);
     // The photo name also follows Containers.
     expect(image('I1')?.title.visible()).toBe(false);
     setFilter(ui, { containers: true });
     flush();
+    expect(image('B1')?.placeholder.visible()).toBe(true);
     expect(image('B1')?.placeholder.strokeEnabled()).toBe(true);
     expect(image('I1')?.title.visible()).toBe(true);
     controller.destroy();
   });
 
-  it('Images: the bitmap of the photos (without Images the photo does not appear, the name follows Containers)', () => {
+  it('Containers off: the whole container goes (photo, name; the background keeps no outline)', () => {
     const { controller, ui, image } = setup();
     // Without a ready bitmap the placeholder appears.
     expect(image('I1')?.placeholder.visible()).toBe(true);
-    setFilter(ui, { images: false });
+    setFilter(ui, { containers: false });
     flush();
     expect(image('I1')?.bitmap.visible()).toBe(false);
     expect(image('I1')?.placeholder.visible()).toBe(false);
-    expect(image('I1')?.title.visible()).toBe(true);
-    // The container without a file is not a photo: it stays up.
-    expect(image('B1')?.placeholder.visible()).toBe(true);
+    expect(image('I1')?.title.visible()).toBe(false);
+    // The whole container goes (decision 26): the one without a file loses its background, outline and name too.
+    expect(image('B1')?.placeholder.visible()).toBe(false);
+    expect(image('B1')?.title.visible()).toBe(false);
     controller.destroy();
   });
 
@@ -262,7 +272,7 @@ describe.each([
 
   it('Outline and names off with Arrows on: the arrows appear and the markings do not', () => {
     const { controller, ui, container, marking } = setup();
-    setFilter(ui, { outline: false, names: false, arrows: true });
+    setFilter(ui, { markings: false, arrows: true });
     flush();
     expect(marking('TA')?.group.visible()).toBe(false);
     expect(marking('P')?.group.visible()).toBe(false);
@@ -329,7 +339,7 @@ describe.each([
     expect(imagesRender).not.toHaveBeenCalled();
     expect(arrowsRender).not.toHaveBeenCalled();
     // Another choice: the drawings are the same objects.
-    setFilter(ui, { outline: false, names: false });
+    setFilter(ui, { markings: false });
     flush();
     expect(derived.drawingsOf(store.project.value)).toBe(scenes);
     controller.destroy();
@@ -340,18 +350,17 @@ describe.each([
     const filter = internals.frame.peek().filter;
     expect(filter).toEqual({
       containers: true,
-      images: true,
-      outline: true,
-      names: true,
+      markings: true,
       arrows: true,
+      notices: true,
     });
     toggleDrawings(ui, VIEW_SPEC_ID);
     flush();
     expect(internals.frame.peek().filter).toBe(filter);
-    setFilter(ui, { names: false });
+    setFilter(ui, { markings: false });
     flush();
     expect(internals.frame.peek().filter).not.toBe(filter);
-    expect(internals.frame.peek().filter.names).toBe(false);
+    expect(internals.frame.peek().filter.markings).toBe(false);
     controller.destroy();
   });
 });

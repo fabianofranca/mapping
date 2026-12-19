@@ -454,6 +454,22 @@ export function markupFormatIssues(
 }
 
 /**
+ * Level 2 (stage #5127, decision 18): a layer's `icon` is a name of the specialization's own set. A name missing from
+ * the set, or a specialization with no `icons` declared, is an error at `layers[i].icon`.
+ */
+export function layerIconIssues(
+  specPath: string,
+  layers: readonly { readonly icon?: string | undefined }[],
+  set: IconSet | undefined,
+  iconsPath: string | undefined,
+): LibraryIssue[] {
+  const nodes: IconNodeRef[] = layers.flatMap((layer, i): IconNodeRef[] =>
+    layer.icon === undefined ? [] : [{ path: `layers[${i}].icon`, name: layer.icon }],
+  );
+  return iconLiteralIssues(specPath, nodes, set, iconsPath);
+}
+
+/**
  * Level 2 (#4558, decision 17): the literal `icon` of a tag of an inline format exists in the icon set, like an `icon`
  * node's name. The error sits at `inlineFormats[i].tags.<name>.icon.icon`.
  */

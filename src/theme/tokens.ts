@@ -172,6 +172,13 @@ const COLORS: Readonly<Record<string, TokenValue>> = {
   'cv-pin-selected': 'var(--cv-select)',
   'cv-pin-unread': 'var(--cv-invalid)',
   /**
+   * Layer marker pill (stage #5127, LM5): a white pill at a marking's bottom edge, with the layer icon (in the layer
+   * color) and the count. White in both themes, over the photo; the halo is the one of the other canvas overlays.
+   */
+  'cv-marker-bg': '#ffffff',
+  'cv-marker-text': '#0b1220',
+  'cv-marker-halo': 'var(--cv-halo)',
+  /**
    * Component drawing (B3): image placeholder and its outline (neutral gray, legible over
    * light and dark backgrounds) and the box of a node the drawing does not know. They sit over the blank
    * canvas or the photo: the same in both themes.
@@ -308,6 +315,12 @@ const SCALES: Readonly<Record<string, TokenValue>> = {
   'size-cv-pin-glyph': '12px',
   'size-cv-pin-glyph-gap': '2px',
   'size-cv-pin-char': '7px',
+  /** Layer marker pill on the canvas (screen px, stage #5127): height, side padding, icon, gap between the icon, the count and the next icon, and estimated width per digit. */
+  'size-cv-marker-height': '20px',
+  'size-cv-marker-pad': '6px',
+  'size-cv-marker-glyph': '14px',
+  'size-cv-marker-gap': '4px',
+  'size-cv-marker-digit': '7px',
   /** Ring around a marking that mentions or assigns the current person (screen px, stage #4149): its width. */
   'size-cv-mention-ring': '3px',
   /** "Came from <name>" badge on the canvas (screen px): height, side padding, gap to the root corner (and, below a small root, `gap-below`), band of the container name that the badge avoids and estimated width per letter. */

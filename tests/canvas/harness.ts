@@ -37,6 +37,17 @@ export { fakeContext, installFakeCanvas } from './fakeCanvas';
 /** Test values distinct from one another, so the assertions know which token a color came from. */
 export const TOKENS: CanvasTokens = {
   pressRing: { color: '#1a63cc', size: 44 },
+  marker: {
+    fill: '#ffffff',
+    text: '#0b1220',
+    halo: 'rgba(1, 2, 3, 0.7)',
+    height: 20,
+    pad: 6,
+    glyph: 14,
+    gap: 4,
+    digit: 7,
+    handle: 10,
+  },
   line: '#fefefe',
   halo: 'rgba(1, 2, 3, 0.7)',
   select: '#0057b8',
@@ -295,7 +306,7 @@ export function componentEditor() {
 export function setFilter(
   ui: EditorUi,
   patch: Partial<
-    Pick<CanvasFilter, 'containers' | 'images' | 'outline' | 'names' | 'arrows'>
+    Pick<CanvasFilter, 'containers' | 'markings' | 'arrows' | 'comments' | 'notices'>
   >,
 ): void {
   setCanvasFilter(ui, patch);
@@ -306,7 +317,7 @@ export function setFilter(
  * outline, names and arrows go (on); everything checked again (off).
  */
 export function setOnlyScreens(ui: EditorUi, on: boolean): void {
-  if (on) setCanvasFilter(ui, { outline: false, names: false, arrows: false });
+  if (on) setCanvasFilter(ui, { markings: false, arrows: false });
   else ui.canvasFilter.value = FILTER_START;
 }
 

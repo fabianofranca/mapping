@@ -9,6 +9,7 @@ import {
   imageCanvasRect,
   isMarkingGeometryLocked,
   humanUserKey,
+  layerIconSources,
   peopleDirectory,
   type Person,
   type PersonColor,
@@ -18,6 +19,7 @@ import {
   type Rect,
   type Thread,
 } from '../model';
+import type { IconSet } from '../model/components/icons';
 import { reviewSide, type EditorDerived } from '../store/derived';
 import type { DisplayImages } from '../store/displayImages';
 import type { ProjectStore } from '../store/history';
@@ -41,6 +43,8 @@ import {
 import {
   formatArrowHandles,
   formatContainerBoxes,
+  formatLayerMarkerBoxes,
+  formatNotices,
   formatQuickReview,
   formatSelection,
 } from './hostAttributes';
@@ -95,15 +99,26 @@ import { imageAt, imagesBounds } from './imageGeometry';
 import { watchSpaceKey } from './input/keyboard';
 import { PointerInput } from './input/pointer';
 import { hitChain, type RemovedHit } from './input/intents';
+import type { LayerMarkerTarget } from './input/layerMarkerPointer';
 import { canvasToImagePixel, markingCanvasRect } from './markingGeometry';
 import { ArrowRenderer, type ArrowChanges } from './renderers/arrows';
 import { ImageRenderer } from './renderers/images';
 import { MarkingRenderer } from './renderers/markings';
 import { OverlayRenderer } from './renderers/overlay';
 import { CommentPinRenderer } from './renderers/commentPins';
+import { LayerMarkerRenderer } from './renderers/layerMarkers';
+import {
+  iconSetKey,
+  layerMarkerAt,
+  layerMarkerTitle,
+  type LayerMarkerFrame,
+} from './layerMarkers';
 import { MentionRingRenderer } from './renderers/mentionRings';
 import { mentionRingMarkings } from './mentionRings';
 import { ArrivalRenderer } from './renderers/arrivals';
+import { NoticeRenderer } from './renderers/notices';
+import { canvasNotices } from './notices';
+import type { NoticeTarget } from './input/noticePointer';
 import { arrivalMarks } from './arrivals';
 import { QuickGhostRenderer } from './renderers/quickGhost';
 import { RemovedGhostRenderer } from './renderers/removedGhost';
@@ -272,6 +287,15 @@ const REVIEW_KEYS = ['review', 'project', 'tokens', 'locale'] as const;
 const PIN_KEYS = ['pins', 'pinSelected', 'draftPin', 'tokens', 'locale'] as const;
 const ARRIVAL_KEYS = ['arrivals', 'tokens', 'locale'] as const;
 const MENTION_KEYS = ['mentionRings', 'project', 'tokens'] as const;
+const MARKER_KEYS = [
+  'layerMarkers',
+  'project',
+  'tokens',
+  'viewport',
+  'size',
+  'items',
+  'hoverMarking',
+] as const;
 
 /** Puts in `into` the containers' files (the background one, without a file, has no bitmap). */
 function addFiles(
@@ -390,7 +414,12 @@ export class CanvasController {
   private readonly removedRenderer: RemovedGhostRenderer;
   private readonly pinLayer: CommentPinRenderer;
   private readonly mentionLayer: MentionRingRenderer;
+  private readonly markerLayer: LayerMarkerRenderer;
+  /** The viewport the layer marker popover was last checked against: it closes on a real pan or zoom. */
+  private popoverViewport: Viewport | null = null;
   private readonly arrivalLayer: ArrivalRenderer;
+  /** The notice pills (stage #5127, LM7): the arrival badge became the first kind. */
+  private readonly noticeLayer: NoticeRenderer;
   /** The minimap changed size: the arrival stamp is redone in the next frame. */
   private arrivalsStale = false;
 
@@ -656,23 +685,22 @@ export class CanvasController {
   });
 
   /**
-   * What the canvas filter shows. The same object while the five items do not change: unchecking a
+   * What the canvas filter shows. The same object while the four items do not change: unchecking a
    * specialization's drawings does not redo images, markings or arrows.
    */
   private lastFilter: CanvasFilterFrame = FILTER_ALL;
   private readonly filterFrame = computed((): CanvasFilterFrame => {
-    const { containers, images, outline, names, arrows } = this.ui.canvasFilter.value;
+    const { containers, markings, arrows, notices } = this.ui.canvasFilter.value;
     const last = this.lastFilter;
     if (
       last.containers === containers &&
-      last.images === images &&
-      last.outline === outline &&
-      last.names === names &&
-      last.arrows === arrows
+      last.markings === markings &&
+      last.arrows === arrows &&
+      last.notices === notices
     ) {
       return last;
     }
-    this.lastFilter = { containers, images, outline, names, arrows };
+    this.lastFilter = { containers, markings, arrows, notices };
     return this.lastFilter;
   });
 
@@ -734,7 +762,7 @@ export class CanvasController {
   private lastRings: MentionRingFrame | null = null;
   private readonly mentionRings = computed((): MentionRingFrame | null => {
     const source = this.mentions;
-    if (!source) return null;
+    if (!source || !this.filterFrame.value.markings) return null;
     const markings = mentionRingMarkings(
       this.drawnProject.value,
       source.ringMarkings.value,
@@ -754,9 +782,65 @@ export class CanvasController {
    * enter here).
    */
   private readonly arrivalMarks = computed(() => {
+    if (!this.filterFrame.value.notices) return null;
     if (this.review?.proposalId.value != null) return null;
     if ((this.perspective?.id.value ?? null) !== null) return null;
     return arrivalMarks(this.drawnProject.value);
+  });
+
+  /**
+   * The pill under the canvas point `c` and what its click lists (stage #5127, LM6): the marking, the layers (the
+   * clicked icon's, or those past the third for "+N") and the marking's box in window px, for the popover to sit
+   * beside it.
+   */
+  private layerMarkerTargetAt(c: Point): LayerMarkerTarget | null {
+    const found = layerMarkerAt(this.markerLayer.places, c, this.view.scale);
+    const { project } = this.frame.peek();
+    if (!found || !project) return null;
+    const { markingId } = found.place;
+    const box = selectionScreenBox(
+      project,
+      { kind: 'marking', id: markingId },
+      this.placements,
+      this.view.viewport.peek(),
+    );
+    if (!box) return null;
+    const host = this.stage.container().getBoundingClientRect();
+    return {
+      markingId,
+      layerIds: found.hit.kind === 'layer' ? [found.hit.layerId] : found.hit.layerIds,
+      box: { ...box, x: box.x + host.left, y: box.y + host.top },
+    };
+  }
+
+  /** The notice pill under the canvas point `c` (stage #5127, LM7): what its hover says and its click asks. */
+  private noticeTargetAt(c: Point): NoticeTarget | null {
+    const hit = this.noticeLayer.places.find(
+      ({ box }) =>
+        c.x >= box.x &&
+        c.x <= box.x + box.width &&
+        c.y >= box.y &&
+        c.y <= box.y + box.height,
+    );
+    if (!hit) return null;
+    const { key, message, dismiss } = hit.notice;
+    return { key, message, dismiss };
+  }
+
+  /**
+   * The layer marker pills' data (stage #5127, LM5): the derived markers with the layers' names and colors and the icon sets
+   * they read. Redone with the project or the checks, never with pan and zoom.
+   */
+  private readonly layerMarkerFrame = computed((): LayerMarkerFrame | null => {
+    const byMarking = this.derived.layerMarkers.value;
+    const project = this.store.project.value;
+    if (byMarking.size === 0 || !project) return null;
+    const sets = new Map<string, IconSet>();
+    for (const source of layerIconSources(project, this.derived.catalog.value)) {
+      sets.set(iconSetKey(source), source.set);
+    }
+    const layers = new Map(project.layers.map((l) => [l.id, l]));
+    return { byMarking, layers, sets };
   });
 
   /** The dashed pin of the draft of a new thread at a point. */
@@ -830,6 +914,7 @@ export class CanvasController {
       draftPin: over.draftPin,
       arrivals: over.arrivals,
       mentionRings: over.mentionRings,
+      layerMarkers: this.layerMarkerFrame.value,
       quickGhost: this.quickFrame.value,
       removedGhost: this.removedGhost.value,
       removedSelection: this.removedSelection.value,
@@ -930,6 +1015,11 @@ export class CanvasController {
     const pinGroup = new Konva.Group({ listening: false });
     overlayLayer.add(pinGroup);
     this.pinLayer = new CommentPinRenderer(pinGroup);
+    // The layer markers sit above the markings and their drawings, below the handles and the pins.
+    const markerGroup = new Konva.Group({ listening: false });
+    overlayLayer.add(markerGroup);
+    markerGroup.moveToBottom();
+    this.markerLayer = new LayerMarkerRenderer(markerGroup);
     const mentionGroup = new Konva.Group({ listening: false });
     overlayLayer.add(mentionGroup);
     this.mentionLayer = new MentionRingRenderer(mentionGroup);
@@ -941,6 +1031,7 @@ export class CanvasController {
       this.arrivalsStale = true;
       this.requestRender();
     });
+    this.noticeLayer = new NoticeRenderer(arrivalGroup);
     // The drag group sits below everything in the layer (arrival band, review marks,
     // pins and handles); on release, the nodes go back to the layers they came from.
     this.dragRoot = new Konva.Group({ listening: false, name: 'drag' });
@@ -985,6 +1076,15 @@ export class CanvasController {
       project: () => this.hitProject.peek(),
       reviewing: () => this.review?.proposalId.peek() != null,
       perspectiveOpen: () => this.perspective?.openId() != null,
+      layerMarkerTitleAt: (c) => {
+        const { layerMarkers, project } = this.frame.peek();
+        const found = layerMarkerAt(this.markerLayer.places, c, this.view.scale);
+        return found && layerMarkers && project
+          ? layerMarkerTitle(found.place, found.hit, layerMarkers, project)
+          : null;
+      },
+      layerMarkerAt: (c) => this.layerMarkerTargetAt(c),
+      noticeAt: (c) => this.noticeTargetAt(c),
       pinAt: (c) => {
         const { pins, tokens } = this.frame.peek();
         return pinHit(pins, c, this.view.scale, tokens.pin);
@@ -1044,6 +1144,17 @@ export class CanvasController {
       effect(() => {
         void this.store.gestureActive.value;
         this.requestRender();
+      }),
+      // A pan or a zoom closes the layer marker's popover (stage #5127, LM6, decision 34); a write that leaves the
+      // viewport as it was does not.
+      effect(() => {
+        const v = this.view.viewport.value;
+        const last = this.popoverViewport;
+        this.popoverViewport = v;
+        const same = last && last.x === v.x && last.y === v.y && last.scale === v.scale;
+        if (!same && this.ui.layerMarkerPopover.peek() !== null) {
+          this.ui.layerMarkerPopover.value = null;
+        }
       }),
       // Mirrors the viewport to the interface (status bar, minimap, zoom field).
       effect(() => {
@@ -1588,6 +1699,9 @@ export class CanvasController {
       ['pinStates', pinStates],
       ['pinFaces', String(pinFaces)],
       ['mentionRings', String(this.mentionLayer.size)],
+      ['notices', formatNotices(this.noticeLayer.places, v)],
+      ['layerMarkers', String(this.markerLayer.size)],
+      ['layerMarkerBoxes', formatLayerMarkerBoxes(this.markerLayer.places, v)],
       ['quickReview', quickReviewText(frame)],
       // The removed ones drawn faded in view (Both); absent outside the review.
       ['reviewRemoved', frame.review ? String(this.reviewLayer.removedShown) : null],
@@ -1675,6 +1789,10 @@ export class CanvasController {
       this.mentionLayer.render(frame, this.placements);
       this.dirty.add(this.layers.overlay);
     }
+    if (redo(MARKER_KEYS)) {
+      this.markerLayer.render(frame, this.placements);
+      this.dirty.add(this.layers.overlay);
+    }
     if (redo(PIN_KEYS)) {
       this.pinLayer.render(frame);
       this.dirty.add(this.layers.overlay);
@@ -1684,7 +1802,8 @@ export class CanvasController {
     this.personPhotos?.flushRetired();
     if (redo(ARRIVAL_KEYS) || this.arrivalsStale) {
       this.arrivalsStale = false;
-      this.arrivalLayer.render(frame);
+      const context = this.arrivalLayer.render(frame);
+      this.noticeLayer.render(frame, canvasNotices(frame.arrivals ?? null), context);
       this.dirty.add(this.layers.overlay);
     }
   }

@@ -181,7 +181,12 @@ function withLayers(p: Project, snapshot: CopySnapshot): Project {
   for (const layer of snapshot.layers) {
     if (live.has(layer.id)) continue;
     if (layer.spec !== null) fail('spec-missing', layer.id);
-    next = addLayer(next, { id: layer.id, name: layer.name, color: layer.color });
+    next = addLayer(next, {
+      id: layer.id,
+      name: layer.name,
+      color: layer.color,
+      ...(layer.icon === undefined ? {} : { icon: layer.icon }),
+    });
     live.add(layer.id);
   }
   return next;

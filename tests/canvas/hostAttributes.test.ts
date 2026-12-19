@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { arrowHandles, arrowShape } from '../../src/canvas/arrowGeometry';
+import type { LayerMarkerPlace } from '../../src/canvas/layerMarkers';
 import {
   formatArrowHandles,
   formatArrowMarkers,
   formatContainerBoxes,
+  formatLayerMarkerBoxes,
+  formatNotices,
   formatQuickReview,
   formatSelection,
 } from '../../src/canvas/hostAttributes';
@@ -138,5 +141,40 @@ describe('formatQuickReview', () => {
   it('"<proposalId>:<mode>:<items>"', () => {
     expect(formatQuickReview('P1', 'ghost', 3)).toBe('P1:ghost:3');
     expect(formatQuickReview('P7', 'peek', 0)).toBe('P7:peek:0');
+  });
+});
+
+describe('formatLayerMarkerBoxes', () => {
+  const place = {
+    markingId: 'M1',
+    entries: [{ layerId: 'A' }, { layerId: 'B' }],
+    box: { x: 10, y: 20, width: 30, height: 4 },
+  } as unknown as LayerMarkerPlace;
+
+  it('lists marking, layer ids and the box in CSS px relative to the host', () => {
+    expect(formatLayerMarkerBoxes([place], { x: 5, y: 7, scale: 2 })).toBe(
+      'M1 A+B 25 47 60 8',
+    );
+  });
+
+  it('is null without a pill', () => {
+    expect(formatLayerMarkerBoxes([], { x: 0, y: 0, scale: 1 })).toBeNull();
+  });
+});
+
+describe('formatNotices', () => {
+  const place = {
+    notice: { kind: 'arrival', targetId: 'I2' },
+    box: { x: 10, y: 20, width: 30, height: 4 },
+  } as unknown as Parameters<typeof formatNotices>[0][number];
+
+  it('lists kind, target and the box in CSS px relative to the host', () => {
+    expect(formatNotices([place, place], { x: 5, y: 7, scale: 2 })).toBe(
+      'arrival I2 25 47 60 8;arrival I2 25 47 60 8',
+    );
+  });
+
+  it('is null without a pill', () => {
+    expect(formatNotices([], { x: 0, y: 0, scale: 1 })).toBeNull();
   });
 });

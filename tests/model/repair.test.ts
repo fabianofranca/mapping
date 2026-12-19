@@ -909,3 +909,26 @@ describe('repairProject: type styles and icon packs', () => {
     expect(repeated.project.iconPacks).toHaveLength(2);
   });
 });
+
+describe('repairProject: layer icon on a specialization layer (v33)', () => {
+  it('clears the stray icon, records it and leaves a free layer icon alone', () => {
+    const p0 = libProject(libSpec(1), [
+      { id: 'B1', type: 'button', values: { label: 'x' } },
+    ]);
+    const specLayer = p0.layers.find((l) => l.spec !== null);
+    if (!specLayer) throw new Error('no specialization layer');
+    const bad: Project = {
+      ...p0,
+      layers: p0.layers.map((l) =>
+        l.id === specLayer.id ? { ...l, icon: { pack: 'pk', name: 'flag' } } : l,
+      ),
+    };
+    expect(validateProject(bad).map((i) => i.code)).toContain('layer-icon-on-spec');
+    const result = repairProject(bad, validateProject(bad), idGen('R'));
+    expect(result.unrepaired).toEqual([]);
+    expect(result.repaired.map((r) => r.action)).toContain('icon-cleared');
+    expect(
+      result.project.layers.find((l) => l.id === specLayer.id)?.icon,
+    ).toBeUndefined();
+  });
+});

@@ -7,6 +7,7 @@ import {
   containerSchema,
   drawingModeMapSchema,
   jsonValue,
+  layerIconSchema,
   layerSchema,
   pageSchema,
   anchorSchema,
@@ -37,6 +38,7 @@ import {
   styleWholeSchema,
   usesStyles,
 } from './proposalStyles';
+import { usesLayerIcons } from './proposalLayerIcons';
 import {
   checkTagsHeader,
   tagFieldSchema,
@@ -94,7 +96,7 @@ export const PROPOSAL_FORMAT_VERSION = 4;
  * mode).
  */
 export const PROPOSAL_FORMAT_VERSIONS = [
-  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
 ] as const;
 
 /**
@@ -391,6 +393,16 @@ export const PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION = 20;
  */
 export const PROPOSAL_MERGE_EDIT_FORMAT_VERSION = 21;
 
+/**
+ * Proposal version that carries the layer icon (stage #5127, LM1; 21 was taken by the merge edit, so the number is 22
+ * and provisional until the closing): the `icon` field of a `layer` change (`null` removes it) and the `icon` in the
+ * value of a created or removed layer. An earlier reader would drop a created layer's `icon` without a trace, so only
+ * 22 represents it ("layer icons only exist in formatVersion 22 or later"); creation and revision write it only when
+ * a change carries one. 22 includes what 21 and the earlier ones have, and never goes down. Gate of every reader:
+ * this constant.
+ */
+export const PROPOSAL_LAYER_ICONS_FORMAT_VERSION = 22;
+
 /** Can the merge review edit this change's value (D29)? A name, `values.<key>` or `entries.<id>` update of a marking or annotation. */
 export function isMergeEditable(c: Change): boolean {
   if (c.kind !== 'update' || (c.entity !== 'marking' && c.entity !== 'annotation')) {
@@ -540,20 +552,30 @@ function keepsOrUsesColumnsTags(changes: readonly Change[], current: number): bo
   );
 }
 
+/** 21 (merge edit, only kept), 20 (columns and tags) and 19 (reviewers, only kept), in that order. */
+function keptOrColumnsVersion(
+  changes: readonly Change[],
+  current: number,
+): (typeof PROPOSAL_FORMAT_VERSIONS)[number] | undefined {
+  if (current === PROPOSAL_MERGE_EDIT_FORMAT_VERSION)
+    return PROPOSAL_MERGE_EDIT_FORMAT_VERSION;
+  if (keepsOrUsesColumnsTags(changes, current))
+    return PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION;
+  return current === PROPOSAL_REVIEWERS_FORMAT_VERSION
+    ? PROPOSAL_REVIEWERS_FORMAT_VERSION
+    : undefined;
+}
+
 /** 21 (merge edit, only kept), 19 (reviewers, only kept), 18 (styles), 17 (perspectives) or 16 (the merge marker, never written by a creation or revision): the versions above the loop. */
 function newestVersionFor(
   changes: readonly Change[],
   current: number,
 ): (typeof PROPOSAL_FORMAT_VERSIONS)[number] | undefined {
-  if (current === PROPOSAL_MERGE_EDIT_FORMAT_VERSION) {
-    return PROPOSAL_MERGE_EDIT_FORMAT_VERSION;
+  if (current === PROPOSAL_LAYER_ICONS_FORMAT_VERSION || usesLayerIcons(changes)) {
+    return PROPOSAL_LAYER_ICONS_FORMAT_VERSION;
   }
-  if (keepsOrUsesColumnsTags(changes, current)) {
-    return PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION;
-  }
-  if (current === PROPOSAL_REVIEWERS_FORMAT_VERSION) {
-    return PROPOSAL_REVIEWERS_FORMAT_VERSION;
-  }
+  const kept = keptOrColumnsVersion(changes, current);
+  if (kept !== undefined) return kept;
   if (current === PROPOSAL_STYLES_FORMAT_VERSION || usesStyles(changes)) {
     return PROPOSAL_STYLES_FORMAT_VERSION;
   }
@@ -763,7 +785,7 @@ export const ANNOTATION_FIELDS = [
   'style',
 ] as const;
 /** `position` is the index in the layer list (only when the relative order changes). */
-export const LAYER_FIELDS = ['name', 'color', 'spec', 'position'] as const;
+export const LAYER_FIELDS = ['name', 'color', 'icon', 'spec', 'position'] as const;
 /** `position` is the index in the page list (only when the relative order changes). */
 export const PAGE_FIELDS = ['name', 'position'] as const;
 
@@ -1142,6 +1164,7 @@ const annotationFieldSchemas: Record<(typeof ANNOTATION_FIELDS)[number], z.ZodTy
 const layerFieldSchemas: Record<(typeof LAYER_FIELDS)[number], z.ZodType> = {
   name: z.string().trim().min(1),
   color: hexColor,
+  icon: layerIconSchema.nullable(),
   spec: z.object({ specId: id, layerId: id }).nullable(),
   position: z.number().int().min(0),
 };
@@ -1608,6 +1631,22 @@ function checkColumnsVersion(
   });
 }
 
+/** Layer icons exist from formatVersion 22: an earlier file with a layer `icon` change or value is refused. */
+function checkLayerIconsVersion(
+  p: { readonly formatVersion: number; readonly changes: readonly Change[] },
+  add: AddIssue,
+): void {
+  if (p.formatVersion >= PROPOSAL_LAYER_ICONS_FORMAT_VERSION) return;
+  p.changes.forEach((c, i) => {
+    if (usesLayerIcons([c])) {
+      add(
+        ['changes', i, 'entity'],
+        `layer icons only exist in formatVersion ${PROPOSAL_LAYER_ICONS_FORMAT_VERSION} or later`,
+      );
+    }
+  });
+}
+
 /** Tags exist from formatVersion 20: an earlier file with the `tag` entity is refused. */
 function checkTagsVersion(
   p: { readonly formatVersion: number; readonly changes: readonly Change[] },
@@ -1693,10 +1732,11 @@ export const proposalSchema = z
         z.literal(19),
         z.literal(20),
         z.literal(21),
+        z.literal(22),
       ],
       {
         error:
-          'must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20 or 21',
+          'must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21 or 22',
       },
     ),
     id: proposalId,
@@ -1792,6 +1832,7 @@ export const proposalSchema = z
     checkMergeEditValues(p, add);
     checkColumnsVersion(p, add);
     checkTagsVersion(p, add);
+    checkLayerIconsVersion(p, add);
     const noteIds = new Set<string>();
     p.notes.forEach((n, i) => {
       if (noteIds.has(n.id)) add(['notes', i, 'id'], `duplicate id "${n.id}"`);

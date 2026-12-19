@@ -155,3 +155,26 @@ describe('store: addLayerWithAnnotation', () => {
     );
   });
 });
+
+describe('store: free layer icon', () => {
+  it('setLayerIcon is one undo entry; undo and redo move the icon', () => {
+    const { store, actions } = setup((p) =>
+      addLayer(p, { id: 'LI', name: 'Icon', color: '#43A047' }),
+    );
+    const icon = { pack: 'pk', name: 'flag' };
+    expect(actions.setLayerIcon('LI', icon).ok).toBe(true);
+    expect(project(store).layers.find((l) => l.id === 'LI')?.icon).toEqual(icon);
+    store.undo();
+    expect(project(store).layers.find((l) => l.id === 'LI')?.icon).toBeUndefined();
+    store.redo();
+    expect(project(store).layers.find((l) => l.id === 'LI')?.icon).toEqual(icon);
+    expect(actions.setLayerIcon('LI', null).ok).toBe(true);
+    expect(project(store).layers.find((l) => l.id === 'LI')?.icon).toBeUndefined();
+  });
+
+  it('an unknown layer refuses an icon and makes no entry', () => {
+    const { store, actions } = setup();
+    expect(actions.setLayerIcon('nope', { pack: 'pk', name: 'flag' }).ok).toBe(false);
+    expect(store.canUndo.value).toBe(false);
+  });
+});

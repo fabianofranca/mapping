@@ -12,6 +12,8 @@ import { resolveSelection, type Selection } from '../store/ui';
 import { arrowHandles, type ArrowHandle, type ArrowShape } from './arrowGeometry';
 
 export { formatArrowMarkers } from './arrowGeometry';
+import type { LayerMarkerPlace } from './layerMarkers';
+import type { NoticePlace } from './renderers/notices';
 import { round2 } from './selectionBox';
 import type { Viewport } from './viewport';
 
@@ -70,4 +72,71 @@ export function formatQuickReview(
   items: number,
 ): string {
   return `${proposalId}:${mode}:${items}`;
+}
+
+/**
+ * `"<marking id> <layer ids joined by +> <x> <y> <width> <height>"` per drawn layer marker pill, in CSS px relative to
+ * the host and separated by `;` (`data-layer-marker-boxes`). `null` without a pill.
+ */
+export function formatLayerMarkerBoxes(
+  places: readonly LayerMarkerPlace[],
+  view: Viewport,
+): string | null {
+  if (places.length === 0) return null;
+  const last = boxCache;
+  if (
+    last &&
+    last.places === places &&
+    last.x === view.x &&
+    last.y === view.y &&
+    last.scale === view.scale
+  ) {
+    return last.text;
+  }
+  const text = places
+    .map(({ markingId, entries, box }) =>
+      [
+        markingId,
+        entries.map((e) => e.layerId).join('+'),
+        round2(box.x * view.scale + view.x),
+        round2(box.y * view.scale + view.y),
+        round2(box.width * view.scale),
+        round2(box.height * view.scale),
+      ].join(' '),
+    )
+    .join(';');
+  boxCache = { places, x: view.x, y: view.y, scale: view.scale, text };
+  return text;
+}
+
+/** The last string built: a frame that changes neither the pills nor the viewport (hover, selection) reuses it. */
+let boxCache: {
+  places: readonly LayerMarkerPlace[];
+  x: number;
+  y: number;
+  scale: number;
+  text: string;
+} | null = null;
+
+/**
+ * `"<kind> <target id> <x> <y> <width> <height>"` per drawn notice pill, in CSS px relative to the host and separated
+ * by `;` (`data-notices`; stage #5127, LM7, decision 37). `null` without a pill.
+ */
+export function formatNotices(
+  places: readonly NoticePlace[],
+  view: Viewport,
+): string | null {
+  if (places.length === 0) return null;
+  return places
+    .map(({ notice, box }) =>
+      [
+        notice.kind,
+        notice.targetId,
+        round2(box.x * view.scale + view.x),
+        round2(box.y * view.scale + view.y),
+        round2(box.width * view.scale),
+        round2(box.height * view.scale),
+      ].join(' '),
+    )
+    .join(';');
 }

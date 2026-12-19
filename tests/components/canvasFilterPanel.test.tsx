@@ -65,9 +65,9 @@ describe('Show on canvas: the eye', () => {
     const { h } = setup(true);
     const marked = () => eye().querySelector('.icon-button-marked');
     expect(marked()).toBeNull();
-    act(() => setCanvasFilter(h.ui, { names: false }));
+    act(() => setCanvasFilter(h.ui, { markings: false }));
     expect(marked()).toBeTruthy();
-    act(() => setCanvasFilter(h.ui, { names: true }));
+    act(() => setCanvasFilter(h.ui, { markings: true }));
     expect(marked()).toBeNull();
     act(() => toggleDrawings(h.ui, VIEW_SPEC_ID));
     expect(marked()).toBeTruthy();
@@ -85,7 +85,7 @@ describe('Show on canvas: layout reads', () => {
     try {
       const { h } = setup(true);
       expect(noDialog()).toBeNull();
-      act(() => setCanvasFilter(h.ui, { names: false }));
+      act(() => setCanvasFilter(h.ui, { markings: false }));
       expect(spy).not.toHaveBeenCalled();
       // Opening reads it (the bar may hide the eye), and the panel opens and closes as before.
       fireEvent.click(eye());
@@ -99,32 +99,47 @@ describe('Show on canvas: layout reads', () => {
 });
 
 describe('Show on canvas: the panel', () => {
-  it('brings the five elements, all checked, and no footer nor hint sentence', () => {
+  it('brings the five elements in order, all checked, with no hint and no footer', () => {
     setup(true);
     fireEvent.click(eye());
     expect(within(dialog()).getByText(t('view.groupElements'))).toBeTruthy();
-    for (const key of [
+    const keys = [
       'view.containers',
-      'view.images',
-      'view.outline',
-      'view.names',
+      'view.markings',
       'view.panelArrows',
-    ] as const) {
+      'view.comments',
+      'view.notices',
+    ] as const;
+    const labels = [...dialog().querySelectorAll('input[type="checkbox"]')]
+      .slice(0, keys.length)
+      .map((el) => el.closest('label')?.textContent?.trim());
+    expect(labels).toEqual(keys.map((k) => t(k)));
+    for (const key of keys) {
       expect((box(t(key)) as HTMLInputElement).checked, key).toBe(true);
     }
-    expect(within(dialog()).getByText(t('view.panelArrowsHint'))).toBeTruthy();
+    expect(dialog().querySelector('.choice-hint, .control-hint')).toBeNull();
     expect(within(dialog()).queryByRole('button')).toBeNull();
   });
 
-  it('checking and unchecking an element changes the filter', () => {
+  it('each element box toggles its own field', () => {
     const { h } = setup(true);
     fireEvent.click(eye());
-    fireEvent.click(box(t('view.outline')));
-    expect(h.ui.canvasFilter.value.outline).toBe(false);
-    fireEvent.click(box(t('view.panelArrows')));
-    expect(h.ui.canvasFilter.value.arrows).toBe(false);
-    fireEvent.click(box(t('view.outline')));
-    expect(h.ui.canvasFilter.value.outline).toBe(true);
+    const pairs = [
+      ['view.containers', 'containers'],
+      ['view.markings', 'markings'],
+      ['view.panelArrows', 'arrows'],
+      ['view.comments', 'comments'],
+      ['view.notices', 'notices'],
+    ] as const;
+    for (const [key, field] of pairs) {
+      fireEvent.click(box(t(key)));
+      expect(h.ui.canvasFilter.value[field], field).toBe(false);
+      for (const [, other] of pairs) {
+        if (other !== field) expect(h.ui.canvasFilter.value[other], other).toBe(true);
+      }
+      fireEvent.click(box(t(key)));
+      expect(h.ui.canvasFilter.value[field], field).toBe(true);
+    }
   });
 
   it('lists one row per specialization with a drawing; unchecking it stores the spec id', () => {

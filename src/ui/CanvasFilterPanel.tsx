@@ -1,52 +1,58 @@
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { t } from '../i18n';
-import { isFiltered, setCanvasFilter, toggleDrawings } from '../store/canvasFilter';
+import {
+  isFiltered,
+  setCanvasFilter,
+  toggleDrawings,
+  toggleMarkers,
+} from '../store/canvasFilter';
 import { Choice, IconButton } from './controls';
 import { useEditor } from './EditorContext';
 import { FOCUSABLE } from './focus';
+import { LayerIcon } from './LayerIcon';
 import { Popover } from './Popover';
 
 // The canvas filter (stage #3181): the eye of the canvas bar and the "Show on canvas" popover it
 // opens, the same in View and in Edit, with the elements and the specializations with drawings.
 
-type Flag = 'containers' | 'images' | 'outline' | 'names' | 'arrows';
+type Flag = 'containers' | 'markings' | 'arrows' | 'comments' | 'notices';
 
 const ELEMENTS: readonly {
   readonly flag: Flag;
   readonly label:
     | 'view.containers'
-    | 'view.images'
-    | 'view.outline'
-    | 'view.names'
-    | 'view.panelArrows';
-  readonly hint?: 'view.panelArrowsHint';
+    | 'view.markings'
+    | 'view.panelArrows'
+    | 'view.comments'
+    | 'view.notices';
 }[] = [
   { flag: 'containers', label: 'view.containers' },
-  { flag: 'images', label: 'view.images' },
-  { flag: 'outline', label: 'view.outline' },
-  { flag: 'names', label: 'view.names' },
-  { flag: 'arrows', label: 'view.panelArrows', hint: 'view.panelArrowsHint' },
+  { flag: 'markings', label: 'view.markings' },
+  { flag: 'arrows', label: 'view.panelArrows' },
+  { flag: 'comments', label: 'view.comments' },
+  { flag: 'notices', label: 'view.notices' },
 ];
 
 /** The panel content; on mount, takes focus to the first control. */
 function PanelBody() {
-  const { ui, derived } = useEditor();
+  const { ui, derived, review } = useEditor();
+  const project = review.derived.shownProject.value;
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     root.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
   }, []);
   const filter = ui.canvasFilter.value;
   const specs = derived.drawingSpecs.value;
+  const markers = derived.markerLayers.value;
   return (
     <div class="view-panel" ref={root}>
       <h2 class="view-panel-title">{t('view.panelTitle')}</h2>
       <div class="view-panel-group" role="group" aria-label={t('view.groupElements')}>
         <h3 class="view-panel-heading">{t('view.groupElements')}</h3>
-        {ELEMENTS.map(({ flag, label, hint }) => (
+        {ELEMENTS.map(({ flag, label }) => (
           <Choice
             key={flag}
             label={t(label)}
-            hint={hint ? t(hint) : undefined}
             checked={filter[flag]}
             onChange={(e) => setCanvasFilter(ui, { [flag]: e.currentTarget.checked })}
           />
@@ -70,6 +76,24 @@ function PanelBody() {
               }
               checked={!filter.hiddenDrawings.has(spec.specId)}
               onChange={() => toggleDrawings(ui, spec.specId)}
+            />
+          ))}
+        </div>
+      )}
+      {markers.length > 0 && project !== null && (
+        <div class="view-panel-group" role="group" aria-label={t('view.groupMarkers')}>
+          <h3 class="view-panel-heading">{t('view.groupMarkers')}</h3>
+          {markers.map((layer) => (
+            <Choice
+              key={layer.id}
+              label={
+                <span class="view-panel-layer" style={{ '--layer-color': layer.color }}>
+                  <LayerIcon project={project} layer={layer} />
+                  {layer.name}
+                </span>
+              }
+              checked={!filter.hiddenMarkers.has(layer.id)}
+              onChange={() => toggleMarkers(ui, layer.id)}
             />
           ))}
         </div>

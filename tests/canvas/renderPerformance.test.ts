@@ -65,6 +65,7 @@ import { propose } from '../model/proposalFixtures';
 import { fakeQuick } from './quickReviewFixture';
 import { openHarness } from '../store/proposalHarness';
 import { buildLargeTypedProject } from '../model/largeTypedProject';
+import { buildLargeProject } from '../model/largeProject';
 import { material3Spec } from '../storage/packageFixture';
 import { componentSources, installFakeCanvas } from './harness';
 import { openWholeProject, wholeProject } from './wholeProjectScenario';
@@ -229,7 +230,7 @@ describe('canvas rendering with the large project', () => {
       flush();
       const round = (i: number): { choice: number; pan: number; zoom: number } => {
         // One choice per round: outline and name alternate, and so do the arrows and the containers.
-        setCanvasFilter(ui, { outline: i % 2 === 0, names: i % 3 !== 0 });
+        setCanvasFilter(ui, { markings: i % 2 === 0 });
         const choice = flush();
         setCanvasFilter(ui, { arrows: i % 2 === 0, containers: i % 4 !== 0 });
         const arrows = flush();
@@ -575,6 +576,125 @@ describe('component drawing (Material 3)', () => {
 // on the same machine. Computation (decision 7 of #1698): largest 1st measurement on CI × 1.25 = 4.469 × 1.25 = 5.59,
 // rounded up to 0.5 ms = 6 ms. Source: 90 `build` jobs of CI and Deploy, from
 // 2026-11-12T17:44Z to 2026-11-13T09:00Z (largest value between this one and the plan's, 4.446 ms).
+describe('layer markers with the large project', () => {
+  const frames: FrameRequestCallback[] = [];
+  const flush = (): number => {
+    const pending = frames.splice(0);
+    const start = performance.now();
+    for (const frame of pending) frame(start);
+    return pending.length === 0 ? Number.NaN : performance.now() - start;
+  };
+
+  beforeAll(() => {
+    installFakeCanvas();
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      frames.push(cb);
+      return frames.length;
+    });
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+  });
+  afterAll(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  /** Every marking of the large project gets an item of a free layer with an icon: one pill each (2,000 or more). */
+  function setup() {
+    const base = buildLargeProject({ images: 40, markingsPerImage: 50 });
+    const icons = {
+      format: 'mapping-icons',
+      formatVersion: 4,
+      viewBox: [24, 24],
+      icons: { bolt: { paths: [{ d: 'M0 0h24v24H0z' }] } },
+    };
+    const layer = {
+      id: 'MK',
+      name: 'Marks',
+      color: '#FB8C00',
+      spec: null,
+      icon: { pack: 'brand', name: 'bolt' },
+    };
+    const project = {
+      ...base,
+      iconPacks: [{ id: 'brand', name: 'Brand', file: 'icons/brand.json', icons }],
+      layers: [...base.layers, layer],
+      annotations: [
+        ...base.annotations,
+        ...base.markings.map((m) => ({
+          id: `MKA-${m.id}`,
+          markingId: m.id,
+          layerId: 'MK',
+          name: 'Item',
+          parentAnnotationId: null,
+          parentRole: null,
+          type: null,
+          values: null,
+          entries: [],
+        })),
+      ],
+    } as unknown as Project;
+    const store = createProjectStore({ now: () => '2026-10-02T12:00:00.000Z' });
+    store.load(project, { readOnly: false });
+    const actions = createProjectActions(store);
+    const ui = createEditorUi();
+    const derived = createEditorDerived(store, ui);
+    const container = document.createElement('div');
+    Object.defineProperty(container, 'clientWidth', { value: 1200 });
+    Object.defineProperty(container, 'clientHeight', { value: 900 });
+    document.body.append(container);
+    const controller = new CanvasController({
+      container,
+      store,
+      actions,
+      display: createDisplayImages<ImageBitmap>(() => new Promise(() => undefined)),
+      ui,
+      derived,
+      view: createCanvasViewState(),
+    });
+    projectIndex(project);
+    return { project, ui, derived, controller, container };
+  }
+
+  it('has one pill per marking in the data', () => {
+    const { project, derived, controller } = setup();
+    flush();
+    expect(derived.layerMarkers.peek().size).toBe(project.markings.length);
+    expect(project.markings.length).toBeGreaterThanOrEqual(2000);
+    controller.destroy();
+  });
+
+  budgetIt(
+    `${'2,000'} markings with a pill each: pan and zoom draw in under ${RENDER_BUDGET_MS} ms and do not recompute the markers`,
+    BUDGET_OPTIONS,
+    () => {
+      const { derived, controller, container } = setup();
+      flush();
+      const data = derived.layerMarkers.peek();
+      const round = (i: number): { pan: number; zoom: number } => {
+        controller.centerOnPoint({ x: 400 + 50 * (i % 5), y: 300 });
+        const pan = flush();
+        container.dispatchEvent(
+          new WheelEvent('wheel', {
+            deltaY: i % 2 ? 40 : -40,
+            ctrlKey: true,
+            clientX: 600,
+            clientY: 450,
+          }),
+        );
+        return { pan, zoom: flush() };
+      };
+      for (let i = 0; i < 3; i++) round(i);
+      const samples = Array.from({ length: 15 }, (_, i) => round(i));
+      const median = (xs: number[]) =>
+        [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? Number.NaN;
+      expectBelow(median(samples.map((r) => r.pan)), RENDER_BUDGET_MS, 'pan');
+      expectBelow(median(samples.map((r) => r.zoom)), RENDER_BUDGET_MS, 'zoom');
+      expect(derived.layerMarkers.peek()).toBe(data);
+      controller.destroy();
+    },
+  );
+});
+
 describe('grid with text', () => {
   const GRID_BUDGET_MS = 6;
   const BOX = { x: 0, y: 0, width: 400, height: 300 };
