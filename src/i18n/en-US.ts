@@ -875,6 +875,8 @@ export const enUS = {
   'notice.dismiss.title': 'Dismiss this notice?',
   'notice.dismiss.body': 'You will not see it again.',
   'notice.dismiss.confirm': 'Dismiss',
+  'notice.dismiss.failed':
+    'Could not dismiss the notice. Check that the project can be edited.',
   'layerMarker.popover.label': 'Items of the layers on this marking',
   'layerMarker.popover.count': '{count} on this marking',
   'layerMarker.popover.add': 'Add to {layer}…',

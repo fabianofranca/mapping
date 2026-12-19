@@ -5,12 +5,10 @@
 // here. The renderer draws, the pointer reads where the pills are, the dialog runs `dismiss`.
 import { t } from '../i18n';
 import { locale } from '../store/settings';
-import type { PerspectiveActions } from '../store/perspectiveActions';
+import type { ActionResult } from '../store/history';
+import type { NoticeActions } from '../store/ui';
 import { PERSPECTIVE_PATHS } from '../utils/perspectiveGlyph';
 import type { ArrivalMarks } from './arrivals';
-
-/** The part of the perspective actions a notice may run. */
-export type NoticeActions = Pick<PerspectiveActions, 'dismissArrival'>;
 
 export interface CanvasNotice {
   /** Unique among the notices (`<kind>:<target id>`). */
@@ -25,7 +23,7 @@ export interface CanvasNotice {
   /** The hover text, written by whoever created the notice. */
   readonly message: string;
   /** Dismisses the notice (one undo entry). */
-  readonly dismiss: (actions: NoticeActions) => void;
+  readonly dismiss: (actions: NoticeActions) => ActionResult;
 }
 
 const NONE: readonly CanvasNotice[] = [];
@@ -42,9 +40,7 @@ function compute(marks: ArrivalMarks): readonly CanvasNotice[] {
     glyph: PERSPECTIVE_PATHS,
     label: t('perspective.canvas.cameFrom', { name }),
     message: t('perspective.notice.arrival', { name }),
-    dismiss: (actions) => {
-      actions.dismissArrival(root);
-    },
+    dismiss: (actions) => actions.dismissArrival(root),
   }));
 }
 

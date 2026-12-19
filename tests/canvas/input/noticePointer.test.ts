@@ -11,7 +11,7 @@ import { canvasProject, editorFor } from '../harness';
 const TARGET: NoticeTarget = {
   key: 'arrival:I2',
   message: 'Aviso · Veio da perspectiva “Data”',
-  dismiss: () => undefined,
+  dismiss: () => ({ ok: true, value: undefined }),
 };
 
 function setup(locked = false) {
@@ -52,7 +52,7 @@ afterEach(() => {
 });
 
 describe('noticeHint', () => {
-  it('the message and, below it, "Clique para dispensar"', () => {
+  it('the message and, below it, the dismiss hint', () => {
     expect(noticeHint(TARGET, true)).toBe(
       `${TARGET.message}\n${t('notice.hint.dismiss')}`,
     );

@@ -1,3 +1,4 @@
+import { useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { Button } from './controls';
 import { Dialog } from './Dialog';
@@ -10,13 +11,15 @@ import { useEditor } from './EditorContext';
 export function DismissNoticeDialog() {
   const { ui, session } = useEditor();
   const pending = ui.pendingNotice.value;
+  const [failed, setFailed] = useState(false);
   if (!pending) return null;
   const close = () => {
+    setFailed(false);
     ui.pendingNotice.value = null;
   };
   const confirm = () => {
-    pending.dismiss(session.perspectiveActions);
-    close();
+    if (pending.dismiss(session.perspectiveActions).ok) close();
+    else setFailed(true);
   };
   return (
     <Dialog
@@ -35,6 +38,11 @@ export function DismissNoticeDialog() {
       }
     >
       <p>{t('notice.dismiss.body')}</p>
+      {failed && (
+        <p class="field-error" role="alert">
+          {t('notice.dismiss.failed')}
+        </p>
+      )}
     </Dialog>
   );
 }

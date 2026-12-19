@@ -1,4 +1,5 @@
 import { batch, signal, type Signal } from '@preact/signals';
+import type { ActionResult } from './history';
 import {
   projectIndex,
   spaceOf,

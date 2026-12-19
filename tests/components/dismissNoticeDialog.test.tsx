@@ -26,9 +26,7 @@ function setup() {
   const harness = createHarness(project, false, { editing: true });
   harness.ui.pendingNotice.value = {
     key: `arrival:${root}`,
-    dismiss: (actions) => {
-      actions.dismissArrival(root);
-    },
+    dismiss: (actions) => actions.dismissArrival(root),
   };
   render(
     <EditorContext.Provider value={harness.context}>
@@ -69,6 +67,17 @@ describe('DismissNoticeDialog', () => {
     expect(harness.project().arrivals).toHaveLength(1);
   });
 
+  it('stays open with an alert when the dismissal is refused', async () => {
+    const { harness, user } = setup();
+    harness.ui.pendingNotice.value = {
+      key: 'x',
+      dismiss: () => ({ ok: false, error: 'read-only' }),
+    };
+    await user.click(screen.getByRole('button', { name: t('notice.dismiss.confirm') }));
+    expect(screen.getByRole('alert').textContent).toBe(t('notice.dismiss.failed'));
+    expect(harness.ui.pendingNotice.value).not.toBeNull();
+  });
+
   it('"Cancel" and Esc change nothing', async () => {
     const { harness, user } = setup();
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -77,7 +86,7 @@ describe('DismissNoticeDialog', () => {
     cleanup();
     harness.ui.pendingNotice.value = {
       key: 'x',
-      dismiss: () => undefined,
+      dismiss: () => ({ ok: true, value: undefined }),
     };
     render(
       <EditorContext.Provider value={harness.context}>

@@ -881,6 +881,8 @@ export const ptBR: Dictionary = {
   'notice.dismiss.title': 'Dispensar este aviso?',
   'notice.dismiss.body': 'Você não vai vê-lo de novo.',
   'notice.dismiss.confirm': 'Dispensar',
+  'notice.dismiss.failed':
+    'Não foi possível dispensar o aviso. Verifique se o projeto pode ser editado.',
   'layerMarker.popover.label': 'Itens das camadas nesta marcação',
   'layerMarker.popover.count': '{count} nesta marcação',
   'layerMarker.popover.add': 'Adicionar em {layer}…',

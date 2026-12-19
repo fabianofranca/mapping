@@ -62,10 +62,11 @@ export class NoticeRenderer {
     context: ArrivalContext,
   ): void {
     const zoom = frame.viewport.scale;
+    const rects = new Map(frame.arrivals?.badges.map((b) => [b.root, b.rect]));
     const places: NoticePlace[] = [];
     const seen = new Set<string>();
     for (const notice of notices) {
-      const rect = frame.arrivals?.badges.find((b) => b.root === notice.targetId)?.rect;
+      const rect = rects.get(notice.targetId);
       if (!rect) continue;
       seen.add(notice.key);
       places.push({

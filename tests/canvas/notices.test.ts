@@ -34,7 +34,7 @@ describe('canvasNotices', () => {
 
   it('dismiss removes the arrival through the perspective actions', () => {
     const [n] = canvasNotices(arrivalMarks(mark(canvasProject(), 'I2')));
-    const dismissArrival = vi.fn();
+    const dismissArrival = vi.fn(() => ({ ok: true as const, value: undefined }));
     n?.dismiss({ dismissArrival });
     expect(dismissArrival).toHaveBeenCalledWith('I2');
   });
