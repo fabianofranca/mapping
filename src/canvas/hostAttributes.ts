@@ -12,6 +12,7 @@ import { resolveSelection, type Selection } from '../store/ui';
 import { arrowHandles, type ArrowHandle, type ArrowShape } from './arrowGeometry';
 
 export { formatArrowMarkers } from './arrowGeometry';
+import type { LayerMarkerPlace } from './layerMarkers';
 import { round2 } from './selectionBox';
 import type { Viewport } from './viewport';
 
@@ -70,4 +71,27 @@ export function formatQuickReview(
   items: number,
 ): string {
   return `${proposalId}:${mode}:${items}`;
+}
+
+/**
+ * `"<marking id> <layer ids joined by +> <x> <y> <width> <height>"` per drawn layer marker pill, in CSS px relative to
+ * the host and separated by `;` (`data-layer-marker-boxes`). `null` without a pill.
+ */
+export function formatLayerMarkerBoxes(
+  places: readonly LayerMarkerPlace[],
+  view: Viewport,
+): string | null {
+  if (places.length === 0) return null;
+  return places
+    .map(({ markingId, entries, box }) =>
+      [
+        markingId,
+        entries.map((e) => e.layerId).join('+'),
+        round2(box.x * view.scale + view.x),
+        round2(box.y * view.scale + view.y),
+        round2(box.width * view.scale),
+        round2(box.height * view.scale),
+      ].join(' '),
+    )
+    .join(';');
 }

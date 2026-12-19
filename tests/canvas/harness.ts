@@ -37,6 +37,17 @@ export { fakeContext, installFakeCanvas } from './fakeCanvas';
 /** Test values distinct from one another, so the assertions know which token a color came from. */
 export const TOKENS: CanvasTokens = {
   pressRing: { color: '#1a63cc', size: 44 },
+  marker: {
+    fill: '#ffffff',
+    text: '#0b1220',
+    halo: 'rgba(1, 2, 3, 0.7)',
+    height: 20,
+    pad: 6,
+    glyph: 14,
+    gap: 4,
+    digit: 7,
+    handle: 10,
+  },
   line: '#fefefe',
   halo: 'rgba(1, 2, 3, 0.7)',
   select: '#0057b8',
