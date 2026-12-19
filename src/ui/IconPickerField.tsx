@@ -30,13 +30,26 @@ function paintOf(value: IconPath['fill'] | IconPath['stroke']): string {
   return typeof value === 'string' ? value : 'currentColor';
 }
 
-/** One icon of the set drawn as an inline SVG (an unknown name draws nothing). */
-function IconGlyph({ set, name }: { readonly set: IconSet; readonly name: string }) {
+/**
+ * One icon of the set drawn as an inline SVG (an unknown name draws nothing). `mono` draws it in `currentColor` only,
+ * ignoring the icon's own colors (the layer icon takes the layer color, stage #5127, decision 24).
+ */
+export function IconGlyph({
+  set,
+  name,
+  mono = false,
+  class: className = 'icon-glyph',
+}: {
+  readonly set: IconSet;
+  readonly name: string;
+  readonly mono?: boolean;
+  readonly class?: string;
+}) {
   const def = Object.hasOwn(set.icons, name) ? set.icons[name] : undefined;
-  if (def === undefined) return <span class="icon-glyph" aria-hidden="true" />;
+  if (def === undefined) return <span class={className} aria-hidden="true" />;
   const [w, h] = def.viewBox ?? set.viewBox;
   return (
-    <svg class="icon-glyph" viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
+    <svg class={className} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
       {def.paths.map((p, i) => {
         const stroked = p.stroke !== undefined && p.stroke !== false;
         const filled = p.fill === true || typeof p.fill === 'string' || !stroked;
@@ -44,8 +57,8 @@ function IconGlyph({ set, name }: { readonly set: IconSet; readonly name: string
           <path
             key={i}
             d={p.d}
-            fill={filled ? paintOf(p.fill) : 'none'}
-            stroke={stroked ? paintOf(p.stroke) : 'none'}
+            fill={filled ? (mono ? 'currentColor' : paintOf(p.fill)) : 'none'}
+            stroke={stroked ? (mono ? 'currentColor' : paintOf(p.stroke)) : 'none'}
             stroke-width={p.width}
             stroke-linecap={p.cap}
             stroke-linejoin={p.join}
@@ -70,12 +83,14 @@ export function useIconSetOf(specId: string | undefined): IconSet | undefined {
 }
 
 /** A block of the grid: the library's set or one pack, with the prefix its values carry (`<pack>:`). */
-interface IconSection {
+export interface IconSection {
   readonly key: string;
   /** The section heading; `null` when the library's set is the only one (the grid stays flat). */
   readonly title: string | null;
   readonly set: IconSet;
   readonly prefix: string;
+  /** What an option shows and the search reads in place of `prefix` (a section whose values carry a longer encoding). */
+  readonly shown?: string;
 }
 
 /** The packs that can be picked from: a pack whose file is missing or invalid, or has no icons, is left out. */
@@ -115,10 +130,11 @@ function sectionsOf(
 /** The values (`name` or `<pack>:<name>`) of a section that match the search, sorted. */
 function sectionNames(section: IconSection, query: string): readonly string[] {
   const needle = query.trim().toLowerCase();
+  const shown = section.shown ?? section.prefix;
   return Object.keys(section.set.icons)
-    .map((name) => section.prefix + name)
-    .filter((value) => value.includes(needle))
-    .sort();
+    .filter((name) => (shown + name).includes(needle))
+    .sort()
+    .map((name) => section.prefix + name);
 }
 
 /** The set and the icon name a value draws: a `<pack>:<name>` value reads the pack, the rest the library's set. */
@@ -138,6 +154,8 @@ interface GridProps {
   readonly value: string | null;
   readonly required: boolean;
   readonly onPick: (name: string | null) => void;
+  /** The line shown when no option is left (the search found none, or there is no source). */
+  readonly emptyText?: string;
 }
 
 function IconOption({
@@ -157,9 +175,9 @@ function IconOption({
       size="sm"
       role="option"
       class="icon-picker-option"
-      aria-label={value}
+      aria-label={(section.shown ?? section.prefix) + value.slice(section.prefix.length)}
       aria-selected={chosen}
-      title={value}
+      title={(section.shown ?? section.prefix) + value.slice(section.prefix.length)}
       onClick={() => onPick(value)}
     >
       <IconGlyph set={section.set} name={value.slice(section.prefix.length)} />
@@ -168,7 +186,7 @@ function IconOption({
 }
 
 /** The panel: search box and the grid of options (arrows move, Enter picks). */
-function IconGrid({ sections, value, required, onPick }: GridProps) {
+export function IconGrid({ sections, value, required, onPick, emptyText }: GridProps) {
   const [query, setQuery] = useState('');
   const search = useRef<HTMLInputElement>(null);
   const grid = useRef<HTMLDivElement>(null);
@@ -258,7 +276,9 @@ function IconGrid({ sections, value, required, onPick }: GridProps) {
             </div>
           );
         })}
-        {empty && <p class="muted icon-picker-empty">{t('typed.iconEmpty')}</p>}
+        {empty && (
+          <p class="muted icon-picker-empty">{emptyText ?? t('typed.iconEmpty')}</p>
+        )}
       </div>
     </div>
   );

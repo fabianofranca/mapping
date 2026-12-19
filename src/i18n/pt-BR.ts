@@ -242,6 +242,10 @@ export const ptBR: Dictionary = {
   'layer.newColor': 'Cor da nova camada',
   'layer.rename': 'Renomear',
   'layer.colorMenu': 'Cor…',
+  'layer.iconMenu': 'Ícone…',
+  'layer.iconNoSources':
+    'Nenhum conjunto de ícones: aplique uma especialização com ícones ou adicione um pacote de ícones.',
+  'layer.iconNotFound': '{name} (não encontrado)',
   'annotation.heading': 'Anotações',
   'annotation.name': 'Nome da anotação',
   'annotation.unnamed': 'Anotação sem nome',
