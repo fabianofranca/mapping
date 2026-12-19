@@ -52,6 +52,14 @@ describe('Show on canvas: the Layer markers group', () => {
     expect(within(dialog).queryByRole('checkbox', { name: /Plain/ })).toBeNull();
   });
 
+  it('each row sets --layer-color so the icon takes the layer color', () => {
+    const { dialog } = setup(true);
+    const rows = [...dialog.querySelectorAll('.view-panel-layer')] as HTMLElement[];
+    expect(rows).toHaveLength(2);
+    for (const row of rows)
+      expect(row.style.getPropertyValue('--layer-color')).not.toBe('');
+  });
+
   it('with no layer with an icon, the group is absent', () => {
     const { dialog } = setup(false);
     expect(within(dialog).queryByText(t('view.groupMarkers'))).toBeNull();

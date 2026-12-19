@@ -1,4 +1,4 @@
-# Layer markers on the canvas — [Não lançado] (épico `epic/layer-markers`, PR #5475, MCP 0.135.0, schema v33)
+# Layer markers on the canvas — 2026-12-19 (épico `epic/layer-markers`, PR #5475, MCP 0.135.0, schema v33)
 
 ## Adicionado
 

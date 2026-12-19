@@ -87,7 +87,7 @@ function PanelBody() {
             <Choice
               key={layer.id}
               label={
-                <span class="view-panel-layer">
+                <span class="view-panel-layer" style={{ '--layer-color': layer.color }}>
                   <LayerIcon project={project} layer={layer} />
                   {layer.name}
                 </span>
