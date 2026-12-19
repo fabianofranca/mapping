@@ -82,7 +82,17 @@ export function formatLayerMarkerBoxes(
   view: Viewport,
 ): string | null {
   if (places.length === 0) return null;
-  return places
+  const last = boxCache;
+  if (
+    last &&
+    last.places === places &&
+    last.x === view.x &&
+    last.y === view.y &&
+    last.scale === view.scale
+  ) {
+    return last.text;
+  }
+  const text = places
     .map(({ markingId, entries, box }) =>
       [
         markingId,
@@ -94,4 +104,15 @@ export function formatLayerMarkerBoxes(
       ].join(' '),
     )
     .join(';');
+  boxCache = { places, x: view.x, y: view.y, scale: view.scale, text };
+  return text;
 }
+
+/** The last string built: a frame that changes neither the pills nor the viewport (hover, selection) reuses it. */
+let boxCache: {
+  places: readonly LayerMarkerPlace[];
+  x: number;
+  y: number;
+  scale: number;
+  text: string;
+} | null = null;

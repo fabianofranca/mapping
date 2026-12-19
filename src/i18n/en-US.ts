@@ -869,6 +869,7 @@ export const enUS = {
   'comments.pin.many': '{count} conversations',
   'canvas.layerMarker.hover': '{layer}: {count} on this marking ({items})',
   'canvas.layerMarker.hoverPlain': '{layer}: {count} on this marking',
+  'canvas.layerMarker.itemsMore': '{items}, …',
   'canvas.layerMarker.more': 'More layers: {layers}',
   'comments.windowMore': 'Comments window actions',
   'comments.bulk.open': 'Delete conversations…',

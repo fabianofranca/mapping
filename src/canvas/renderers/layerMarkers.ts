@@ -58,7 +58,7 @@ function buildGlyph(
       fillEnabled: filled,
       strokeEnabled: stroked,
       perfectDrawEnabled: false,
-      ...(p.width === undefined ? {} : { strokeWidth: p.width }),
+      strokeWidth: p.width ?? 1,
       ...(p.cap === undefined ? {} : { lineCap: p.cap }),
       ...(p.join === undefined ? {} : { lineJoin: p.join }),
       ...(p.fillRule === undefined ? {} : { fillRule: p.fillRule }),

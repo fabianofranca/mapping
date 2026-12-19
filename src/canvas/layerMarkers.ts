@@ -259,6 +259,9 @@ export function layerMarkerTitle(
     return t('canvas.layerMarker.hoverPlain', { layer, count: entry.count });
   }
   const shown = names.slice(0, TITLE_ITEMS).join(', ');
-  const items = names.length > TITLE_ITEMS ? `${shown}, …` : shown;
+  const items =
+    names.length > TITLE_ITEMS
+      ? t('canvas.layerMarker.itemsMore', { items: shown })
+      : shown;
   return t('canvas.layerMarker.hover', { layer, count: entry.count, items });
 }

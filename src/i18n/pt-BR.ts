@@ -875,6 +875,7 @@ export const ptBR: Dictionary = {
   'comments.pin.many': '{count} conversas',
   'canvas.layerMarker.hover': '{layer}: {count} nesta marcação ({items})',
   'canvas.layerMarker.hoverPlain': '{layer}: {count} nesta marcação',
+  'canvas.layerMarker.itemsMore': '{items} e outros…',
   'canvas.layerMarker.more': 'Mais camadas: {layers}',
   'comments.windowMore': 'Ações da janela Comentários',
   'comments.bulk.open': 'Apagar conversas…',
