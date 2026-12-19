@@ -1,5 +1,5 @@
 import { Fragment, type ComponentChildren } from 'preact';
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { t, type TranslationKey } from '../i18n';
 import {
   annotationsOf,
@@ -278,6 +278,17 @@ export function AnnotationsPanel({
     }
     created(layer.id, actions.addAnnotation(marking.id, layer.id));
   };
+
+  // The layer marker popover's add button (stage #5127, LM6): the same flow as the layer menu's choice.
+  const request = ui.pendingLayerAdd.value;
+  useEffect(() => {
+    if (request === null || request.markingId !== marking.id || readOnly) return;
+    ui.pendingLayerAdd.value = null;
+    const layer = layers.find((l) => l.id === request.layerId);
+    if (layer) add(layer);
+    // `add` is a closure of this render; the request is what the effect reacts to.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [request, marking.id]);
 
   return (
     <div class="annotations" ref={root} tabIndex={-1}>

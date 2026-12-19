@@ -8,6 +8,7 @@ import type { Selection } from '../store/ui';
 import type { AnnotationLocation } from '../store/ui';
 import { EditorProvider, useEditor } from '../ui/EditorContext';
 import { CanvasContextMenu } from '../ui/CanvasContextMenu';
+import { LayerMarkerPopover } from '../ui/LayerMarkerPopover';
 import { Minimap } from '../ui/Minimap';
 import { PerspectiveNotices } from '../ui/PerspectiveNotices';
 import { StatusBar } from '../ui/StatusBar';
@@ -193,6 +194,7 @@ export function EditorScreen({ hidden = false }: { readonly hidden?: boolean } =
               <CanvasContextMenu
                 onReplaceFromClipboard={(id) => void intake.replaceFromClipboard(id)}
               />
+              <LayerMarkerPopover />
               <Minimap />
               {/* After the notices and the minimap (same z-index): the bar is above them, so nothing ever covers its buttons (CL2.1). */}
               <QuickReviewBar />

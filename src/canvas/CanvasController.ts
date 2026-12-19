@@ -98,6 +98,7 @@ import { imageAt, imagesBounds } from './imageGeometry';
 import { watchSpaceKey } from './input/keyboard';
 import { PointerInput } from './input/pointer';
 import { hitChain, type RemovedHit } from './input/intents';
+import type { LayerMarkerTarget } from './input/layerMarkerPointer';
 import { canvasToImagePixel, markingCanvasRect } from './markingGeometry';
 import { ArrowRenderer, type ArrowChanges } from './renderers/arrows';
 import { ImageRenderer } from './renderers/images';
@@ -783,6 +784,31 @@ export class CanvasController {
    * The layer marker pills' data (stage #5127, LM5): the derived markers with the layers' names and colors and the icon sets
    * they read. Redone with the project or the checks, never with pan and zoom.
    */
+  /**
+   * The pill under the canvas point `c` and what its click lists (stage #5127, LM6): the marking, the layers (the
+   * clicked icon's, or those past the third for "+N") and the marking's box in window px, for the popover to sit
+   * beside it.
+   */
+  private layerMarkerTargetAt(c: Point): LayerMarkerTarget | null {
+    const found = layerMarkerAt(this.markerLayer.places, c, this.view.scale);
+    const { project } = this.frame.peek();
+    if (!found || !project) return null;
+    const { markingId } = found.place;
+    const box = selectionScreenBox(
+      project,
+      { kind: 'marking', id: markingId },
+      this.placements,
+      this.view.viewport.peek(),
+    );
+    if (!box) return null;
+    const host = this.stage.container().getBoundingClientRect();
+    return {
+      markingId,
+      layerIds: found.hit.kind === 'layer' ? [found.hit.layerId] : found.hit.layerIds,
+      box: { ...box, x: box.x + host.left, y: box.y + host.top },
+    };
+  }
+
   private readonly layerMarkerFrame = computed((): LayerMarkerFrame | null => {
     const byMarking = this.derived.layerMarkers.value;
     const project = this.store.project.value;
@@ -1034,6 +1060,7 @@ export class CanvasController {
           ? layerMarkerTitle(found.place, found.hit, layerMarkers, project)
           : null;
       },
+      layerMarkerAt: (c) => this.layerMarkerTargetAt(c),
       pinAt: (c) => {
         const { pins, tokens } = this.frame.peek();
         return pinHit(pins, c, this.view.scale, tokens.pin);
@@ -1093,6 +1120,12 @@ export class CanvasController {
       effect(() => {
         void this.store.gestureActive.value;
         this.requestRender();
+      }),
+      // A pan or a zoom closes the layer marker's popover (stage #5127, LM6, decision 34).
+      effect(() => {
+        void this.view.viewport.value;
+        if (this.ui.layerMarkerPopover.peek() !== null)
+          this.ui.layerMarkerPopover.value = null;
       }),
       // Mirrors the viewport to the interface (status bar, minimap, zoom field).
       effect(() => {
