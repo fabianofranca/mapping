@@ -241,6 +241,10 @@ export const enUS = {
   'layer.newColor': 'Color of the new layer',
   'layer.rename': 'Rename',
   'layer.colorMenu': 'Color…',
+  'layer.iconMenu': 'Icon…',
+  'layer.iconNoSources':
+    'No icon set: apply a specialization with icons or add an icon pack.',
+  'layer.iconNotFound': '{name} (not found)',
   'annotation.heading': 'Annotations',
   'annotation.name': 'Annotation name',
   'annotation.unnamed': 'Unnamed annotation',
