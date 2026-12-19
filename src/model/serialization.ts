@@ -26,6 +26,7 @@ import {
   type ProjectContainer,
   type ProjectFile,
   type ProjectSpecialization,
+  type LayerIconRef,
   type Tag,
   type TableColumns,
 } from './types';
@@ -150,6 +151,13 @@ function canonicalAnnotation(a: Annotation): Annotation {
   };
 }
 
+/** A layer icon as written (v33): the source key first, then `name`. */
+function canonicalLayerIcon(icon: LayerIconRef): LayerIconRef {
+  return 'spec' in icon
+    ? { spec: icon.spec, name: icon.name }
+    : { pack: icon.pack, name: icon.name };
+}
+
 /** A tag as written (v32): `id`, `set`, `name`, `color`, then `icon` and `description` only when set. */
 function canonicalTag(t: Tag): Tag {
   return {
@@ -244,6 +252,8 @@ function fileWith(p: Project, large: LargeArrays): ProjectFile {
       id: l.id,
       name: l.name,
       color: l.color,
+      // v33: only a free layer's icon, only when present (`null` is never written).
+      ...(l.icon === undefined ? {} : { icon: canonicalLayerIcon(l.icon) }),
       spec: l.spec && { specId: l.spec.specId, layerId: l.spec.layerId },
     })),
     containers: large.containers,

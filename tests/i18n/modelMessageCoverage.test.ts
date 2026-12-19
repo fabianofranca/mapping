@@ -91,8 +91,8 @@ describe('guard: every model problem and warning has a code', () => {
     }
     expect(checked).toBeGreaterThan(500);
     expect(problems).toEqual([]);
-    // 120 s like the neighboring tests: takes ~24 s (the same on the epic without CL2) and exceeded 60 s on the overloaded CI shard.
-  }, 120_000);
+    // 300 s: takes ~24-40 s locally (the same on the epic without LM1) and went over 120 s on a loaded CI shard under coverage.
+  }, 300_000);
 
   it('the component (parseComponent)', () => {
     for (const doc of [

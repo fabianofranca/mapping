@@ -4,7 +4,8 @@ import { annotationWithLinked } from './links';
 import { findById, updateById } from './project';
 import { countBrokenRefs } from './refs';
 import { applyNatureChanges } from './structure';
-import type { Layer, Project } from './types';
+import { layerIconSchema } from './schema';
+import type { Layer, LayerIconRef, Project } from './types';
 
 /** Color of the first layer of a new project. */
 export const DEFAULT_LAYER_COLOR = '#D32F2F';
@@ -48,6 +49,12 @@ function checkColor(color: string): string {
   return color.toUpperCase();
 }
 
+function checkIcon(icon: LayerIconRef): LayerIconRef {
+  const parsed = layerIconSchema.safeParse(icon);
+  if (!parsed.success) fail('invalid-icon');
+  return icon;
+}
+
 /** Creates a free layer. Specialization layers come from `applySpecialization`. */
 export function addLayer(p: Project, layer: Omit<Layer, 'spec'>): Project {
   if (p.layers.some((l) => l.id === layer.id)) fail('duplicate-id', layer.id);
@@ -55,6 +62,7 @@ export function addLayer(p: Project, layer: Omit<Layer, 'spec'>): Project {
     id: layer.id,
     name: checkName(layer.name),
     color: checkColor(layer.color),
+    ...(layer.icon === undefined ? {} : { icon: checkIcon(layer.icon) }),
     spec: null,
   };
   return { ...p, layers: [...p.layers, created] };
@@ -79,6 +87,28 @@ export function setLayerColor(p: Project, layerId: string, color: string): Proje
   return {
     ...p,
     layers: updateById(p.layers, layerId, (l) => ({ ...l, color: checked })),
+  };
+}
+
+/**
+ * Sets (or, with `null`, removes) the icon of a free layer (v33, stage #5127, decision 22). A specialization layer
+ * fails with `spec-layer` (its icon comes from the specialization); a reference that does not fit the shape fails
+ * with `invalid-icon`. It does not check that the source exists: a missing one only resolves to no marker.
+ */
+export function setLayerIcon(
+  p: Project,
+  layerId: string,
+  icon: LayerIconRef | null,
+): Project {
+  checkFreeLayer(p, layerId);
+  const checked = icon === null ? null : checkIcon(icon);
+  return {
+    ...p,
+    layers: updateById(p.layers, layerId, (l) => {
+      const { icon: _old, ...rest } = l;
+      void _old;
+      return checked === null ? rest : { ...rest, icon: checked };
+    }),
   };
 }
 

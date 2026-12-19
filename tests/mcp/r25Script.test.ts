@@ -249,7 +249,8 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
     expect(
       paths.filter((p) => p.startsWith('template.children[0].children[1].fill.cases.')),
     ).toHaveLength(36);
-  });
+    // Two library builds and validations: under CI coverage it nears the project's 30 s.
+  }, 90_000);
 
   it('R25.44 — the structural type in validation', async () => {
     const tela = buildR25Library(root, 'm3-tela');

@@ -220,6 +220,9 @@ const PLAIN_SOURCES_VERSION = 22;
 // closing; every gate reads `SPEC_VALUE_MAPPING_FORMAT_VERSION`): a `map-values` step into a field that became `icon`,
 // a `null` translation in `code.<platform>.values`, one argument per `params` parameter and `{hex}` in a `formats`
 // template of a `color` field (see `specMigrationChecks.ts`, `specVersions.ts`, `codeArgs.ts` and `specSignature.ts`).
+// version 44 is 43 plus the layer `icon` of the stage #5127, LM1 (the number is provisional until the closing; every
+// gate reads `SPEC_LAYER_ICON_FORMAT_VERSION`): an optional `icon` on a layer, a name of the specialization's own
+// icon set; it makes the layer a marker, is drawing only and sits outside the version contract (see `libraryIcons.ts`).
 // The zod here is the source of truth; `docs/spec.schema.json` mirrors it for those who do not
 // use TypeScript. No browser APIs: reusable by the MCP server.
 //
@@ -232,11 +235,11 @@ export const SPEC_FORMAT = 'mapping-spec';
 /** Value used before the product rename: import still accepts it. */
 export const LEGACY_SPEC_FORMAT = 'mapeador-spec';
 /** Current format version (the one that the documentation and new examples use). */
-export const SPEC_FORMAT_VERSION = 43;
+export const SPEC_FORMAT_VERSION = 44;
 /** Versions accepted on import. */
 export const SPEC_FORMAT_VERSIONS = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-  25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43,
+  25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44,
 ] as const;
 /**
  * First `formatVersion` of the field resources of stage #5100 (provisional until the closing renumbers it): `placeholder`,
@@ -257,6 +260,12 @@ export const SPEC_ROWS_ICONS_FORMAT_VERSION = 42;
  * never a bare number.
  */
 export const SPEC_VALUE_MAPPING_FORMAT_VERSION = 43;
+/**
+ * First `formatVersion` of the layer `icon` (stage #5127, LM1; provisional until the closing renumbers it): the name
+ * of an icon of the specialization's own set, which makes the layer a marker. Every gate reads this constant, never a
+ * bare number.
+ */
+export const SPEC_LAYER_ICON_FORMAT_VERSION = 44;
 export type SpecFormatVersion = (typeof SPEC_FORMAT_VERSIONS)[number];
 
 export type SimpleFieldType =
@@ -863,6 +872,8 @@ export interface SpecLayer {
   id: string;
   name: string;
   color: string;
+  /** Name of an icon of the specialization's own `icons` set; having it makes the layer a marker (`formatVersion` 44 only). */
+  icon?: string;
   /** Groups of types of the layer, in the order of the headings (`formatVersion` 11 only). */
   groups?: SpecLayerGroup[];
   annotationTypes: SpecAnnotationType[];
@@ -3059,6 +3070,17 @@ function checkNoObjects(
   });
 }
 
+/** Before v44, `icon` on a layer is `only allowed with formatVersion 44` at the exact path. */
+function checkNoLayerIcon(
+  layers: readonly { icon?: unknown }[],
+  ctx: z.RefinementCtx,
+): void {
+  layers.forEach((layer, li) => {
+    if (layer.icon === undefined) return;
+    addSpecIssue(ctx, ['layers', li, 'icon'], onlyFormat(SPEC_LAYER_ICON_FORMAT_VERSION));
+  });
+}
+
 /** Before v38, `notes` on a type is `only allowed with formatVersion 38` at the exact path. */
 function checkNoNotes(
   layers: readonly { annotationTypes: readonly { notes?: unknown }[] }[],
@@ -3105,11 +3127,20 @@ interface RawNoticeHolder {
   fields: readonly { notices?: unknown; columns?: readonly unknown[] }[];
 }
 
+/** A layer `icon` is a name of the specialization's own set (no `<pack>:` prefix). */
+const LAYER_ICON_NAME_RE = /^[a-z0-9][a-z0-9-_]*$/;
+const LAYER_ICON_NAME_PROBLEM =
+  'must be an icon name of the specialization (a-z, 0-9, - and _)';
+
 const layerShape = z
   .object({
     id: nonEmpty,
     name: nonEmpty,
     color,
+    icon: z
+      .string()
+      .regex(LAYER_ICON_NAME_RE, { error: LAYER_ICON_NAME_PROBLEM })
+      .optional(),
     groups: z.array(layerGroupShape).optional(),
     annotationTypes: z.array(annotationTypeShape),
   })
@@ -4494,6 +4525,10 @@ export const specSchema = z
     // v43: a `null` translation in `code.<platform>.values`. Before it, an error at the exact path.
     if (spec.formatVersion < SPEC_VALUE_MAPPING_FORMAT_VERSION) {
       checkNoNullTranslations(spec.layers, ctx);
+    }
+    // v44: `icon` on a layer. Before it, an error at the exact path.
+    if (spec.formatVersion < SPEC_LAYER_ICON_FORMAT_VERSION) {
+      checkNoLayerIcon(spec.layers, ctx);
     }
     // v11: clauses, `groups`, roles and external document. Before it, an error at the exact path.
     if (spec.formatVersion < 11) checkNoV11Keys(spec, ctx);

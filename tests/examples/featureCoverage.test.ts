@@ -113,6 +113,9 @@ const MISSING_TODAY: string[] = [
   // its fields only. Covered by tests/model/specFieldTuning.test.ts and tests/model/specMapValuesColor.test.ts.
   'spec:layers[].annotationTypes[].fields[].columns[].placeholder',
   'spec:layers[].annotationTypes[].fields[].columns[].swatches',
+  // `icon` on a layer (formatVersion 44, stage #5127, LM1): no distributed library or example adopts it in this phase.
+  // Covered by tests/model/specLayerIcons.test.ts.
+  'spec:layers[].icon',
   // `fixed` and the nested forms of `customColumns` and `sections` (formatVersion 41, stage #5100, A1): the notes library
   // adopts `customColumns` and `sections` on its top-level `rows` only. Covered by tests/model/tableColumns.test.ts.
   'spec:layers[].annotationTypes[].fields[].columns[].customColumns',

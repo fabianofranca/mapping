@@ -104,13 +104,14 @@ function acceptAll(base: Project, proposal: Proposal): Proposal {
 }
 
 describe('format version of a proposal with styles', () => {
-  it('18 is listed and only 19 (the reviewers), 20 (the columns) and 21 (the merge edit) come after it', () => {
+  it('18 is listed and only 19 (the reviewers), 20 (the columns), 21 (the merge edit) and 22 (the layer icon) come after it', () => {
     expect(PROPOSAL_STYLES_FORMAT_VERSION).toBe(18);
     expect(PROPOSAL_FORMAT_VERSIONS).toContain(18);
-    expect(PROPOSAL_FORMAT_VERSIONS.slice(-3)).toEqual([
+    expect(PROPOSAL_FORMAT_VERSIONS.slice(-4)).toEqual([
       PROPOSAL_REVIEWERS_FORMAT_VERSION,
       20,
       21,
+      22,
     ]);
     expect(PROPOSAL_PERSPECTIVES_FORMAT_VERSION).toBe(17);
   });

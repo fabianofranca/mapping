@@ -766,6 +766,8 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
       store.apply((p) => model.renameLayer(p, layerId, name)),
     setLayerColor: (layerId: string, color: string) =>
       store.apply((p) => model.setLayerColor(p, layerId, color)),
+    setLayerIcon: (layerId: string, icon: model.LayerIconRef | null) =>
+      store.apply((p) => model.setLayerIcon(p, layerId, icon)),
 
     // Imagens
     addContainer: (

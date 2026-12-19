@@ -93,12 +93,27 @@ export const sourceSchema = z.object({
   url: z.string().nullable(),
 });
 
-export const layerSchema = z.object({
-  id,
-  name: z.string().trim().min(1),
-  color: hexColor,
-  spec: z.object({ specId: id, layerId: id }).nullable(),
+/** The icon name of a layer (the icon name pattern of `mapping-icons`). */
+const layerIconName = z.string().regex(/^[a-z0-9][a-z0-9-_]*$/, {
+  error: 'must be an icon name (a-z, 0-9, - and _)',
 });
+
+/** The icon of a free layer (v33): `{ spec, name }` or `{ pack, name }`, never both. */
+export const layerIconSchema = z.union([
+  z.object({ spec: id, name: layerIconName }).strict(),
+  z.object({ pack: id, name: layerIconName }).strict(),
+]);
+
+export const layerSchema = z
+  .object({
+    id,
+    name: z.string().trim().min(1),
+    color: hexColor,
+    icon: layerIconSchema.nullish(),
+    spec: z.object({ specId: id, layerId: id }).nullable(),
+  })
+  // v33: a `null` icon reads as absent (it is never written), and the key is not kept with `undefined`.
+  .transform(({ icon, ...rest }) => (icon == null ? rest : { ...rest, icon }));
 
 /** Page of the project (v21). Name uniqueness is an invariant (`page-duplicate-name`). */
 export const pageSchema = z.object({ id, name: z.string().trim().min(1) });

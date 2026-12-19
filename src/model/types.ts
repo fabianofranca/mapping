@@ -6,7 +6,7 @@ import type { AuthorStamp } from './authorship';
 // Types of the `mapping.json` (schema v32). See docs/FORMAT.md. Everything is `readonly`: the model is immutable and
 // the operations always return a new project.
 
-export const SCHEMA_VERSION = 32;
+export const SCHEMA_VERSION = 33;
 /** Drawing mode (v24): axis → entry of the specializations' `tokens` (the same shape as a token selection). */
 export type DrawingModeMap = TokenSelection;
 
@@ -69,10 +69,24 @@ export interface LayerSpecRef {
   readonly layerId: string;
 }
 
+/**
+ * The icon of a free layer (v33): a name of the icon set of an applied specialization (`{ spec, name }`, `spec` is the
+ * specialization id) or of a project icon pack (`{ pack, name }`, `pack` is the pack id).
+ */
+export type LayerIconRef =
+  | { readonly spec: string; readonly name: string }
+  | { readonly pack: string; readonly name: string };
+
 export interface Layer {
   readonly id: string;
   readonly name: string;
   readonly color: string;
+  /**
+   * Icon of a free layer (v33); absent when none (`null` is never written). Having an icon means having a marker. A
+   * specialization layer stores none (its icon is read from the applied specialization); one that does is an
+   * inconsistent file (`layer-icon-on-spec`).
+   */
+  readonly icon?: LayerIconRef;
   /** `null` = free layer; otherwise, the specialization layer it came from. */
   readonly spec: LayerSpecRef | null;
 }
