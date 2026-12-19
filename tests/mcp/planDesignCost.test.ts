@@ -21,12 +21,17 @@ const drawn = vi.hoisted(() => ({
   compare: false,
   compared: 0,
   mismatches: [] as string[],
+  /** The instances drawn alone for the library apart (decision 25 of #5441). */
+  alone: 0,
 }));
 
 vi.mock('../../mcp/drawings', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../mcp/drawings')>();
   // A drawing of a project with a pinned container is a drawing made for another mode: the fixture pins none.
   const record = (loaded: { project: Project }, out: ComponentDrawings) => {
+    drawn.alone += loaded.project.markings.filter((m) =>
+      m.id.startsWith('stock:'),
+    ).length;
     if (loaded.project.containers.some((c) => c.drawingMode !== undefined)) {
       drawn.sizes.push(out.size);
     }
@@ -94,6 +99,7 @@ beforeEach(() => {
   drawn.sizes.length = 0;
   drawn.compared = 0;
   drawn.mismatches.length = 0;
+  drawn.alone = 0;
 });
 
 const total = () => drawn.sizes.reduce((a, b) => a + b, 0);
@@ -163,6 +169,17 @@ describe('the design audit draws only what it audits', () => {
     expect(audit.isError).toBe(false);
     expect(total()).toBeGreaterThan(0);
     expect(total()).toBeLessThan(40);
+  });
+
+  it('draws an instance alone only when a finding names it, one per type and values', async () => {
+    const { isError } = await mcp.call<Doc>('plan_changes', {
+      project: 'flow',
+      operations: FLOW,
+    });
+    expect(isError).toBe(false);
+    // Recorded on the 24-screen fixture (decision 25 of #5441): no instance has a finding of its own to compare, so
+    // no copy is drawn (the default drawing of every type used to be: one per type per container).
+    expect(drawn.alone).toBe(0);
   });
 
   it('a container drawn alone equals its entries in the whole-project drawing', async () => {

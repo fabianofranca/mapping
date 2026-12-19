@@ -3,18 +3,18 @@
   "formatVersion": 4,
   "id": "icon-toggle-button",
   "name": "Icon toggle button",
-  "description": "Icon button that toggles on and off, 40 container and full shape: when on it takes the selection color of the style (primary, secondary or inverse surface).",
+  "description": "Icon button that toggles on and off, 40 container in a 48 touch target and full shape: when on it takes the selection color of the style (primary, secondary or inverse surface).",
   "size": {
-    "width": 40,
-    "height": 40
+    "width": 48,
+    "height": 48
   },
   "minSize": {
-    "width": 40,
-    "height": 40
+    "width": 48,
+    "height": 48
   },
   "sizing": {
-    "width": 40,
-    "height": 40
+    "width": 48,
+    "height": 48
   },
   "preview": {
     "icon": "favorite",
@@ -32,287 +32,303 @@
     },
     "children": [
       {
-        "type": "rect",
-        "name": "container",
-        "fill": {
-          "$if": {
-            "$eq": ["enabled", "false"]
-          },
-          "then": {
-            "$switch": "style",
-            "cases": {
-              "filled": {
-                "$token": "on-surface"
-              },
-              "tonal": {
-                "$token": "on-surface"
-              }
-            },
-            "default": "none"
-          },
-          "else": {
-            "$switch": "style",
-            "cases": {
-              "filled": {
-                "$if": {
-                  "$eq": ["checked", "true"]
-                },
-                "then": {
-                  "$token": "primary"
-                },
-                "else": {
-                  "$token": "surface-container"
-                }
-              },
-              "tonal": {
-                "$if": {
-                  "$eq": ["checked", "true"]
-                },
-                "then": {
-                  "$token": "secondary"
-                },
-                "else": {
-                  "$token": "secondary-container"
-                }
-              },
-              "outlined": {
-                "$if": {
-                  "$eq": ["checked", "true"]
-                },
-                "then": {
-                  "$token": "inverse-surface"
-                },
-                "else": "none"
-              }
-            },
-            "default": "none"
-          }
+        "type": "frame",
+        "name": "visible",
+        "clip": false,
+        "layout": {
+          "type": "none"
         },
-        "opacity": {
-          "$if": {
-            "$eq": ["enabled", "false"]
-          },
-          "then": {
-            "$token": "state-disabled-container-filled"
-          },
-          "else": 1
-        },
-        "cornerRadius": {
-          "$token": "corner-full"
-        }
-      },
-      {
-        "type": "rect",
-        "name": "outline",
-        "fill": "none",
-        "cornerRadius": {
-          "$token": "corner-full"
-        },
-        "visible": {
-          "$and": [
-            {
-              "$eq": ["style", "outlined"]
-            },
-            {
-              "$not": {
-                "$eq": ["checked", "true"]
-              }
-            }
-          ]
-        },
-        "opacity": {
-          "$if": {
-            "$eq": ["enabled", "false"]
-          },
-          "then": {
-            "$token": "state-disabled-content"
-          },
-          "else": 1
-        },
-        "stroke": {
-          "color": {
-            "$token": "on-surface"
-          },
-          "width": 1
-        }
-      },
-      {
-        "type": "rect",
-        "name": "state",
-        "fill": {
-          "$switch": "style",
-          "cases": {
-            "standard": {
-              "$if": {
-                "$eq": ["checked", "true"]
-              },
-              "then": {
-                "$token": "primary"
-              },
-              "else": {
-                "$token": "on-surface-variant"
-              }
-            },
-            "filled": {
-              "$if": {
-                "$eq": ["checked", "true"]
-              },
-              "then": {
-                "$token": "on-primary"
-              },
-              "else": {
-                "$token": "on-surface-variant"
-              }
-            },
-            "tonal": {
-              "$if": {
-                "$eq": ["checked", "true"]
-              },
-              "then": {
-                "$token": "on-secondary"
-              },
-              "else": {
-                "$token": "on-secondary-container"
-              }
-            },
-            "outlined": {
-              "$if": {
-                "$eq": ["checked", "true"]
-              },
-              "then": {
-                "$token": "inverse-on-surface"
-              },
-              "else": {
-                "$token": "on-surface-variant"
-              }
-            }
-          },
-          "default": {
-            "$token": "on-surface-variant"
-          }
-        },
-        "opacity": {
-          "$switch": "interaction",
-          "cases": {
-            "hovered": {
-              "$token": "state-hover"
-            },
-            "focused": {
-              "$token": "state-focus"
-            },
-            "pressed": {
-              "$token": "state-pressed"
-            }
-          },
-          "default": 0
-        },
-        "cornerRadius": {
-          "$token": "corner-full"
-        },
-        "visible": {
-          "$and": [
-            {
-              "$not": {
-                "$eq": ["enabled", "false"]
-              }
-            },
-            {
-              "$not": {
-                "$eq": ["interaction", "none"]
-              }
-            }
-          ]
-        }
-      },
-      {
-        "type": "icon",
-        "name": {
-          "$field": "icon"
-        },
-        "width": 24,
-        "height": 24,
-        "color": {
-          "$if": {
-            "$eq": ["enabled", "false"]
-          },
-          "then": {
-            "$token": "on-surface"
-          },
-          "else": {
-            "$switch": "style",
-            "cases": {
-              "standard": {
-                "$if": {
-                  "$eq": ["checked", "true"]
-                },
-                "then": {
-                  "$token": "primary"
-                },
-                "else": {
-                  "$provided": "content-color",
-                  "default": {
-                    "$token": "on-surface"
-                  }
-                }
-              },
-              "filled": {
-                "$if": {
-                  "$eq": ["checked", "true"]
-                },
-                "then": {
-                  "$token": "on-primary"
-                },
-                "else": {
-                  "$token": "on-surface-variant"
-                }
-              },
-              "tonal": {
-                "$if": {
-                  "$eq": ["checked", "true"]
-                },
-                "then": {
-                  "$token": "on-secondary"
-                },
-                "else": {
-                  "$token": "on-secondary-container"
-                }
-              },
-              "outlined": {
-                "$if": {
-                  "$eq": ["checked", "true"]
-                },
-                "then": {
-                  "$token": "inverse-on-surface"
-                },
-                "else": {
-                  "$provided": "content-color",
-                  "default": {
-                    "$token": "on-surface"
-                  }
-                }
-              }
-            },
-            "default": {
-              "$provided": "content-color",
-              "default": {
-                "$token": "on-surface"
-              }
-            }
-          }
-        },
-        "opacity": {
-          "$if": {
-            "$eq": ["enabled", "false"]
-          },
-          "then": {
-            "$token": "state-disabled-content"
-          },
-          "else": 1
-        },
+        "width": 40,
+        "height": 40,
         "anchors": {
           "centerX": true,
           "centerY": true
-        }
+        },
+        "children": [
+          {
+            "type": "rect",
+            "name": "container",
+            "fill": {
+              "$if": {
+                "$eq": ["enabled", "false"]
+              },
+              "then": {
+                "$switch": "style",
+                "cases": {
+                  "filled": {
+                    "$token": "on-surface"
+                  },
+                  "tonal": {
+                    "$token": "on-surface"
+                  }
+                },
+                "default": "none"
+              },
+              "else": {
+                "$switch": "style",
+                "cases": {
+                  "filled": {
+                    "$if": {
+                      "$eq": ["checked", "true"]
+                    },
+                    "then": {
+                      "$token": "primary"
+                    },
+                    "else": {
+                      "$token": "surface-container"
+                    }
+                  },
+                  "tonal": {
+                    "$if": {
+                      "$eq": ["checked", "true"]
+                    },
+                    "then": {
+                      "$token": "secondary"
+                    },
+                    "else": {
+                      "$token": "secondary-container"
+                    }
+                  },
+                  "outlined": {
+                    "$if": {
+                      "$eq": ["checked", "true"]
+                    },
+                    "then": {
+                      "$token": "inverse-surface"
+                    },
+                    "else": "none"
+                  }
+                },
+                "default": "none"
+              }
+            },
+            "opacity": {
+              "$if": {
+                "$eq": ["enabled", "false"]
+              },
+              "then": {
+                "$token": "state-disabled-container-filled"
+              },
+              "else": 1
+            },
+            "cornerRadius": {
+              "$token": "corner-full"
+            }
+          },
+          {
+            "type": "rect",
+            "name": "outline",
+            "fill": "none",
+            "cornerRadius": {
+              "$token": "corner-full"
+            },
+            "visible": {
+              "$and": [
+                {
+                  "$eq": ["style", "outlined"]
+                },
+                {
+                  "$not": {
+                    "$eq": ["checked", "true"]
+                  }
+                }
+              ]
+            },
+            "opacity": {
+              "$if": {
+                "$eq": ["enabled", "false"]
+              },
+              "then": {
+                "$token": "state-disabled-content"
+              },
+              "else": 1
+            },
+            "stroke": {
+              "color": {
+                "$token": "on-surface"
+              },
+              "width": 1
+            }
+          },
+          {
+            "type": "rect",
+            "name": "state",
+            "fill": {
+              "$switch": "style",
+              "cases": {
+                "standard": {
+                  "$if": {
+                    "$eq": ["checked", "true"]
+                  },
+                  "then": {
+                    "$token": "primary"
+                  },
+                  "else": {
+                    "$token": "on-surface-variant"
+                  }
+                },
+                "filled": {
+                  "$if": {
+                    "$eq": ["checked", "true"]
+                  },
+                  "then": {
+                    "$token": "on-primary"
+                  },
+                  "else": {
+                    "$token": "on-surface-variant"
+                  }
+                },
+                "tonal": {
+                  "$if": {
+                    "$eq": ["checked", "true"]
+                  },
+                  "then": {
+                    "$token": "on-secondary"
+                  },
+                  "else": {
+                    "$token": "on-secondary-container"
+                  }
+                },
+                "outlined": {
+                  "$if": {
+                    "$eq": ["checked", "true"]
+                  },
+                  "then": {
+                    "$token": "inverse-on-surface"
+                  },
+                  "else": {
+                    "$token": "on-surface-variant"
+                  }
+                }
+              },
+              "default": {
+                "$token": "on-surface-variant"
+              }
+            },
+            "opacity": {
+              "$switch": "interaction",
+              "cases": {
+                "hovered": {
+                  "$token": "state-hover"
+                },
+                "focused": {
+                  "$token": "state-focus"
+                },
+                "pressed": {
+                  "$token": "state-pressed"
+                }
+              },
+              "default": 0
+            },
+            "cornerRadius": {
+              "$token": "corner-full"
+            },
+            "visible": {
+              "$and": [
+                {
+                  "$not": {
+                    "$eq": ["enabled", "false"]
+                  }
+                },
+                {
+                  "$not": {
+                    "$eq": ["interaction", "none"]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "type": "icon",
+            "name": {
+              "$field": "icon"
+            },
+            "width": 24,
+            "height": 24,
+            "color": {
+              "$if": {
+                "$eq": ["enabled", "false"]
+              },
+              "then": {
+                "$token": "on-surface"
+              },
+              "else": {
+                "$switch": "style",
+                "cases": {
+                  "standard": {
+                    "$if": {
+                      "$eq": ["checked", "true"]
+                    },
+                    "then": {
+                      "$token": "primary"
+                    },
+                    "else": {
+                      "$provided": "content-color",
+                      "default": {
+                        "$token": "on-surface"
+                      }
+                    }
+                  },
+                  "filled": {
+                    "$if": {
+                      "$eq": ["checked", "true"]
+                    },
+                    "then": {
+                      "$token": "on-primary"
+                    },
+                    "else": {
+                      "$token": "on-surface-variant"
+                    }
+                  },
+                  "tonal": {
+                    "$if": {
+                      "$eq": ["checked", "true"]
+                    },
+                    "then": {
+                      "$token": "on-secondary"
+                    },
+                    "else": {
+                      "$token": "on-secondary-container"
+                    }
+                  },
+                  "outlined": {
+                    "$if": {
+                      "$eq": ["checked", "true"]
+                    },
+                    "then": {
+                      "$token": "inverse-on-surface"
+                    },
+                    "else": {
+                      "$provided": "content-color",
+                      "default": {
+                        "$token": "on-surface"
+                      }
+                    }
+                  }
+                },
+                "default": {
+                  "$provided": "content-color",
+                  "default": {
+                    "$token": "on-surface"
+                  }
+                }
+              }
+            },
+            "opacity": {
+              "$if": {
+                "$eq": ["enabled", "false"]
+              },
+              "then": {
+                "$token": "state-disabled-content"
+              },
+              "else": 1
+            },
+            "anchors": {
+              "centerX": true,
+              "centerY": true
+            }
+          }
+        ]
       }
     ]
   }

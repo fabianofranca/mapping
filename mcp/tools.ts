@@ -37,6 +37,15 @@ import {
 } from './renderImage';
 import { findByCodeResult } from './findByCode';
 import { Refs, resolveItem } from './items';
+import {
+  ANNOTATION_KEYS,
+  CONTAINER_KEYS,
+  MARKING_KEYS,
+  MARKING_LIST_KEYS,
+  TREE_KEYS,
+  selectArg,
+  selecting,
+} from './select';
 import { listMarkings } from './markingList';
 import { modelToolError } from './modelErrors';
 import { previewedPerspective } from './perspectivePreview';
@@ -582,20 +591,23 @@ export function registerTools(
             "Writes `ref` (the marking reference) on every node of `tree`: the tree with `nodeRefs` is `update_tree`'s input, and without it `create_tree`'s. Default false.",
           ),
         ...previewArgs,
+        select: selectArg,
       },
       annotations: READ_ONLY,
     },
-    ({ ref, project, refs, nodeRefs, proposal, operations, operationsFile }) =>
+    ({ ref, project, refs, nodeRefs, proposal, operations, operationsFile, select }) =>
       respond(() =>
-        treeResponse(roots, Date.now, {
-          ref,
-          project,
-          refs,
-          nodeRefs,
-          proposal,
-          operations,
-          operationsFile,
-        }),
+        selecting(select, TREE_KEYS, () =>
+          treeResponse(roots, Date.now, {
+            ref,
+            project,
+            refs,
+            nodeRefs,
+            proposal,
+            operations,
+            operationsFile,
+          }),
+        ),
       ),
   );
 
@@ -680,14 +692,17 @@ export function registerTools(
           .min(0)
           .optional()
           .describe('How many rows to skip (pagination).'),
+        select: selectArg,
       },
       annotations: READ_ONLY,
     },
-    ({ project, ...filters }) =>
-      respond(async () => {
-        const loaded = await loadProject(roots, await findProject(roots, project));
-        return listMarkings(new Refs(loaded), filters);
-      }),
+    ({ project, select, ...filters }) =>
+      respond(() =>
+        selecting(select, MARKING_LIST_KEYS, async () => {
+          const loaded = await loadProject(roots, await findProject(roots, project));
+          return listMarkings(new Refs(loaded), filters);
+        }),
+      ),
   );
 
   server.registerTool(
@@ -705,18 +720,21 @@ export function registerTools(
           .describe(
             'Only the `code` of this platform (e.g. the one you will write the solution in).',
           ),
+        select: selectArg,
       },
       annotations: READ_ONLY,
     },
-    ({ ref, project, platform }) =>
-      respond(async () => {
-        const item = await resolveItem(roots, ref, project, 'm');
-        const arrow = projectIndex(item.refs.project).arrows.get(item.id);
-        if (arrow) return arrowView(codeContext(roots, item.refs), arrow, platform);
-        const marking = projectIndex(item.refs.project).markings.get(item.id);
-        if (!marking) throw new ToolError('not-found', `marking not found: ${ref}`);
-        return markingView(codeContext(roots, item.refs), marking, platform);
-      }),
+    ({ ref, project, platform, select }) =>
+      respond(() =>
+        selecting(select, MARKING_KEYS, async () => {
+          const item = await resolveItem(roots, ref, project, 'm');
+          const arrow = projectIndex(item.refs.project).arrows.get(item.id);
+          if (arrow) return arrowView(codeContext(roots, item.refs), arrow, platform);
+          const marking = projectIndex(item.refs.project).markings.get(item.id);
+          if (!marking) throw new ToolError('not-found', `marking not found: ${ref}`);
+          return markingView(codeContext(roots, item.refs), marking, platform);
+        }),
+      ),
   );
 
   server.registerTool(
@@ -727,13 +745,18 @@ export function registerTools(
         "Specialization 9: `types` carries the base's raw `code` (it may have `variants`) and, on annotations of types with `variants`, the `tree` carries `code` with the variant's resolved code (`symbol`, `definition`, `params`, `values`, `notes`, without `variants`; the `symbol` of an `outlined` Button is that of the `outlined` case): when the annotation has `code`, use it in place of the one in `types`. " +
         'On each type in `types`, `notices` (only when there are any) carries the fidelity notices of the specialization, the type, the fields and the columns, by severity: `kind`, `message`, `since?`, `ref?` (the origin) and the place (`key?`, `column?`). Read them before writing and tell the user about the `diverges` ones; ignore those whose `message` starts with the id of another platform (there is no per-platform filter). ' +
         'Types in `unmappedTypes` have no instantiation code on this platform and carry no notices (see `get_specialization`).',
-      inputSchema: { ref: refArg, platform: platformArg, project: optionalProjectArg },
+      inputSchema: {
+        ref: refArg,
+        platform: platformArg,
+        project: optionalProjectArg,
+        select: selectArg,
+      },
       annotations: READ_ONLY,
     },
-    ({ ref, platform, project }) =>
+    ({ ref, platform, project, select }) =>
       respond(async () => {
         const item = await resolveItem(roots, ref, project, 'm');
-        return codeHintsView(codeContext(roots, item.refs), item.id, platform);
+        return codeHintsView(codeContext(roots, item.refs), item.id, platform, select);
       }),
   );
 
@@ -768,16 +791,19 @@ export function registerTools(
       description:
         "An annotation (free-form or typed): content, layer, marking, owner and linked ones, resolved outgoing references (`refs`, with a 0-based `row` and the `column`), backlinks (one entry per source, with `fields`) and pending items. A linked annotation carries the role it holds in the owner (`parentRole` and `roleName`); an owner whose type declares roles carries `linkedByRole` (`label`, `roles` with the children of each role in the type's order and `unassigned`: those without a role or with a role the owner does not offer, which are `missing-role` / `unknown-role` pending items). To find an owner's children read `linkedByRole` (or `linked`), not the raw `allowedChildren` list. " +
         "`style` is the type style the annotation uses (`{ id, name }`, `null` without one); `resolved` (typed annotations only) gives each field's meaning as `{ <key>: { value, from } }`, where `from` is `style` for a linked field the annotation stores empty and `marking` for what it stores; `overrides` lists the linked fields the annotation stores itself over its style (`[]` without a style). `tags` (typed, when a `tagSet` field has a value) names the tags each field holds, in order: `{ <key>: [{ id, name, color, icon? }] }`, `{ id, unknown: true }` for a stored id that is no tag (`values` keeps the ids).",
-      inputSchema: { ref: refArg, project: optionalProjectArg },
+      inputSchema: { ref: refArg, project: optionalProjectArg, select: selectArg },
       annotations: READ_ONLY,
     },
-    ({ ref, project }) =>
-      respond(async () => {
-        const item = await resolveItem(roots, ref, project, 'a');
-        const annotation = projectIndex(item.refs.project).annotations.get(item.id);
-        if (!annotation) throw new ToolError('not-found', `annotation not found: ${ref}`);
-        return annotationDetail(codeContext(roots, item.refs), annotation);
-      }),
+    ({ ref, project, select }) =>
+      respond(() =>
+        selecting(select, ANNOTATION_KEYS, async () => {
+          const item = await resolveItem(roots, ref, project, 'a');
+          const annotation = projectIndex(item.refs.project).annotations.get(item.id);
+          if (!annotation)
+            throw new ToolError('not-found', `annotation not found: ${ref}`);
+          return annotationDetail(codeContext(roots, item.refs), annotation);
+        }),
+      ),
   );
 
   const containerOf = async (ref: string, project: string | undefined) => {
@@ -792,14 +818,16 @@ export function registerTools(
     {
       description:
         'A container of the project (the reference `mapping://<project>/i/<code>`: the letter `i` is the container): `file` (image file, or `null`), `background` (when there is no file: the color `#RRGGBB` or `{ "$token": "<name>" }` as stored, `null` with a file) and `resolvedBackground` (the `#RRGGBB` it resolves to in the effective drawing mode of the container, `null` with a file), absolute path of the file (if it exists), dimensions, position, lock, `drawingMode` (the drawing mode the container pins, a map axis → entry; `null` = follows the project), `effectiveDrawingMode` (the one that applies to it: a map with every declared axis), `direction` (the reading direction the container pins, `ltr` or `rtl`; `null` = follows the project), `effectiveDirection` (the one that applies to it), `classes` (the chosen container classes, a map `set id → class id`, `null` when none) and `effectiveClasses` (every class that applies: the chosen ones an applied specialization declares and the computed ones, from the size ÷ density; a stored choice nobody declares stays in `classes` only), `parent` (the canvas marking that contains the container, or `null`), `variants` (the other containers that are the same screen in another size, `[{ ref, name, page: { id, name }, effectiveClasses }]`, empty without a link; set with `variantOf` in `add_container` and `update_container`), `missingTypes` (the annotation types the variants map and this container does not, `[{ type, name, variants }]`: a hint, not a pending item) and the first-level markings.',
-      inputSchema: { ref: refArg, project: optionalProjectArg },
+      inputSchema: { ref: refArg, project: optionalProjectArg, select: selectArg },
       annotations: READ_ONLY,
     },
-    ({ ref, project }) =>
-      respond(async () => {
-        const { item, container } = await containerOf(ref, project);
-        return containerView(roots, item.refs, container);
-      }),
+    ({ ref, project, select }) =>
+      respond(() =>
+        selecting(select, CONTAINER_KEYS, async () => {
+          const { item, container } = await containerOf(ref, project);
+          return containerView(roots, item.refs, container);
+        }),
+      ),
   );
 
   server.registerTool(
@@ -1557,7 +1585,7 @@ export function registerTools(
     'validate_library',
     {
       description:
-        'Validates the PACKAGE of a library (formatVersion 4 specialization with `components/`, `docs/`, `examples/` and `fonts/`) with the same three levels as the app and the skill: (1) each file (including the icon set pointed to by `icons`, formatVersion 15, the screen pattern files that `patterns` cites, formatVersion 32, checked node by node against the types, fields and slots of the library itself, and the PNG, JPEG or WebP images that the `image` nodes cite by package path: the file must exist, its content must match the extension, at most 1 MB and 2048 px each and 8 MB in all), (2) the coherence between them (component, slot, fields, examples, fonts, origins, literal icon name outside the set and, with `previous`, the version contract) and (3) the drawing proof (instantiates each component and runs the external-system examples through the declaration; warns about an `enum` field read by the `name` of an `icon` node with an option outside the icon set). `path` is the package folder or the specialization file inside it, inside the roots. Returns `valid`, `errors` and `warnings` (each with `file`, `path`, `message`, `severity`) and a `summary` of counts (`types`, `components`, `docs`, `examples`, `fonts`, `images`: the distinct cited package images) and a `spec` block with the counts of the specialization, among them `usage`, the number of types with a `component` that declare `usage` (formatVersion 30; a type without it is never an error or a warning) and `patterns`, the number of screen patterns the library lists (formatVersion 32; a library without patterns is never an error or a warning): an error prevents use, a warning allows it. Read-only: it applies nothing to any project (to apply or update, use apply_specialization/update_specialization in propose_changes; beforehand, plan_library_update shows the impact). The document of a type in an external repository (`doc` object) is outside the package: with `docClones` (`{ repository: folder inside the roots }`) each document is checked in the clone and a missing one is a WARNING; without the clone of a repository, one warning per repository counts the unchecked documents. A `doc` whose `repo` is not in `docRepos` is a level 1 error. It is the generate, validate, fix cycle.',
+        'Validates the PACKAGE of a library (formatVersion 4 specialization with `components/`, `docs/`, `examples/` and `fonts/`) with the same three levels as the app and the skill: (1) each file (including the icon set pointed to by `icons`, formatVersion 15, the screen pattern files that `patterns` cites, formatVersion 32, checked node by node against the types, fields and slots of the library itself, and the PNG, JPEG or WebP images that the `image` nodes cite by package path: the file must exist, its content must match the extension, at most 1 MB and 2048 px each and 8 MB in all), (2) the coherence between them (component, slot, fields, examples, fonts, origins, literal icon name outside the set and, with `previous`, the version contract) and (3) the drawing proof (instantiates each component and runs the external-system examples through the declaration; warns about an `enum` field read by the `name` of an `icon` node with an option outside the icon set). `path` is the package folder or the specialization file inside it, inside the roots. Returns `valid`, `errors` and `warnings` (each with `file`, `path`, `message`, `severity`) and a `summary` of counts (`types`, `components`, `docs`, `examples`, `fonts`, `images`: the distinct cited package images) and a `spec` block with the counts of the specialization, among them `usage`, the number of types with a `component` that declare `usage` (formatVersion 30; a type without it is never an error or a warning) and `patterns`, the number of screen patterns the library lists (formatVersion 32; a library without patterns is never an error or a warning): an error prevents use, a warning allows it. At level 3 it also returns `design` (`{ types, findings }`), apart from `errors` and `warnings`: each type with a component drawn alone on the surface of the library, in each drawing mode it declares, in its `preview` values, each named example and each option of its code `variants` field, one finding per cause with `type`, `cases` (`preview`, `example:<name>`, `variant:<option>`), `modes`, `check`, `rule`, `severity`, `measured`, `expected` and `hint`; it never changes `valid` and is absent below level 3 and while the library has errors. Read-only: it applies nothing to any project (to apply or update, use apply_specialization/update_specialization in propose_changes; beforehand, plan_library_update shows the impact). The document of a type in an external repository (`doc` object) is outside the package: with `docClones` (`{ repository: folder inside the roots }`) each document is checked in the clone and a missing one is a WARNING; without the clone of a repository, one warning per repository counts the unchecked documents. A `doc` whose `repo` is not in `docRepos` is a level 1 error. It is the generate, validate, fix cycle.',
       inputSchema: {
         path: z
           .string()
@@ -1891,6 +1919,7 @@ export function registerTools(
           .describe(
             'The parts the compact default leaves out: `component` (the component JSON), `code` (the instantiation code per platform) and `examples` (the JSON of the external examples). Each at most once; absent or empty, none of them (see `omitted` in the response).',
           ),
+        select: selectArg,
       },
       annotations: READ_ONLY,
     },

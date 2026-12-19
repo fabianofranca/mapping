@@ -34,7 +34,7 @@ export const DOC_RESOURCES: readonly DocResource[] = [
     uri: 'mapping-docs://AGENT-GUIDE.md',
     title: 'Agent guide',
     description:
-      'How to use the Mapping tools: typical flow, mapping:// references, cropping best practices.',
+      'How to use the Mapping tools: what each tool gives, mapping:// references, cropping best practices.',
     text: agentGuide,
   },
   {

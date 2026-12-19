@@ -928,3 +928,51 @@
   margin: var(--space-1) 0 0;
   padding-inline-start: var(--space-4);
 }
+
+/* The "Design" section of a component page opened from the home screen (stage #5441, C2): the library's own findings. */
+.catalog-design-findings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.catalog-design-finding {
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.catalog-design-finding[data-severity='must'] {
+  background: var(--color-danger-bg);
+}
+
+.catalog-design-finding[data-severity='should'] {
+  background: var(--color-warning-bg);
+}
+
+.catalog-design-finding p {
+  margin: 0;
+}
+
+.catalog-design-severity {
+  font: var(--t-body-strong);
+}
+
+.catalog-design-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-2) 0;
+}
+
+.catalog-design-facts dt {
+  color: var(--color-text-muted);
+}
+
+.catalog-design-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

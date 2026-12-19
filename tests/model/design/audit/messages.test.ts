@@ -64,13 +64,6 @@ function expectAudit(audit: DesignAudit): void {
     expectMessage(f.hint, f.hintText);
   }
   for (const s of audit.skipped) expectMessage(s.message, s.messageText);
-  for (const e of audit.library.entries ?? []) {
-    for (const f of e.findings) {
-      expectMessage(f.message, f.messageText);
-      expectMessage(f.hint, f.hintText);
-    }
-    if (e.sizesText !== undefined) expectMessage(e.sizesText.text, e.sizesText);
-  }
 }
 
 // Scenarios -----------------------------------------------------------------------------------------------------
@@ -776,10 +769,6 @@ function withoutActions(project: Project): Project {
 const codesOf = (a: DesignAudit): string[] => [
   ...a.findings.flatMap((f) => [f.messageText.code, f.hintText.code]),
   ...a.skipped.map((s) => s.messageText.code),
-  ...(a.library.entries ?? []).flatMap((e) => [
-    ...e.findings.flatMap((f) => [f.messageText.code, f.hintText.code]),
-    ...(e.sizesText === undefined ? [] : [e.sizesText.code]),
-  ]),
 ];
 
 describe('the audit messages at model level', () => {

@@ -254,6 +254,16 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
   /** A perspectiva aberta em `p` (`null` = a Principal). */
   const viewFor = (p: Project): Perspective | null =>
     openPerspectiveIn(p, deps.perspective?.() ?? null);
+  /** One endpoint of an arrow moved (to a marking and a side), in the open view or in Full. */
+  const withEnd = (
+    p: Project,
+    arrowId: string,
+    end: ArrowEnd,
+    markingId: string,
+    side: ArrowSide | null,
+  ): Project =>
+    view.arrowEndpointInView(p, viewFor(p), arrowId, end, markingId, side) ??
+    model.setArrowEndpoint(p, arrowId, end, markingId, side);
   /** Returns `principal-only` when the operation is refused outside Main. */
   const guarded = <T>(run: () => ActionResult<T>): ActionResult<T> => {
     try {
@@ -1228,12 +1238,30 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
     setArrowLocked: (arrowId: string, locked: boolean) =>
       store.apply((p) => model.setArrowLocked(p, arrowId, locked)),
     /** Preview of the waypoint drag gesture; if it fails, it stays at the last valid preview. */
-    previewArrowRoute: (arrowId: string, points: readonly ArrowPoint[]) =>
-      store.updateGesture(
-        (p) =>
-          view.arrowRouteInView(p, viewFor(p), arrowId, points) ??
-          model.setArrowRoute(p, arrowId, points),
-      ),
+    previewArrowRoute: (
+      arrowId: string,
+      points: readonly ArrowPoint[],
+      sides?: { readonly from: ArrowSide | null; readonly to: ArrowSide | null },
+    ) =>
+      // One operation: every preview runs from the gesture's base, so the sides and the points
+      // of a route around the screens go together or the last call drops the others.
+      store.updateGesture((p) => {
+        const arrow = sides ? model.projectIndex(p).arrows.get(arrowId) : undefined;
+        const withSides =
+          sides && arrow
+            ? withEnd(
+                withEnd(p, arrowId, 'from', arrow.from, sides.from),
+                arrowId,
+                'to',
+                arrow.to,
+                sides.to,
+              )
+            : p;
+        return (
+          view.arrowRouteInView(withSides, viewFor(withSides), arrowId, points) ??
+          model.setArrowRoute(withSides, arrowId, points)
+        );
+      }),
     /** Preview of the gesture of dragging a tip to another marking or another side. */
     previewArrowEndpoint: (
       arrowId: string,

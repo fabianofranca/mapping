@@ -97,8 +97,12 @@ describe('structure preview of empty layout containers', () => {
     }
   });
 
+  it('scaffold draws sample blocks in its column slots (library version 24), none in the absolute ones', () => {
+    const { root } = draw('scaffold');
+    expect(samples(root).length).toBeGreaterThan(0);
+  });
+
   it.each([
-    'scaffold',
     'top-app-bar',
     'bottom-sheet',
     'bottom-app-bar',

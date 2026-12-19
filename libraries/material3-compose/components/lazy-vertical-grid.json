@@ -32,7 +32,9 @@
       "default": "hug"
     }
   },
-  "weight": { "$field": "weight" },
+  "weight": {
+    "$field": "weight"
+  },
   "preview": {
     "columns": 2,
     "minColumnWidth": null,
@@ -111,7 +113,8 @@
           "padding": {
             "$field": "contentPadding",
             "default": 0
-          }
+          },
+          "scroll": true
         },
         "anchors": {
           "left": 0,

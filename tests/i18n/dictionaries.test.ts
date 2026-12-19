@@ -104,6 +104,8 @@ describe('dictionaries', () => {
       'page.count.itemsOne',
       'page.move.refusedArrow',
       'language.en-US',
+      // "Design" is the same word in both languages (the Catalog page's section of the library audit).
+      'catalog.libraryDesign.title',
       // An instance's name, "{type} · {label}": only parameters and a separator.
       'marking.instanceLabel',
       // "Tag" is the same word in both languages.

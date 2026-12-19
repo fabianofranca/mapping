@@ -26,7 +26,7 @@ The Scaffold has fixed slots, and each child marking goes to the slot its **type
 | `fab`, `extended-fab` | `floatingActionButton`            |
 | any other             | `content = { innerPadding -> … }` |
 
-Apply `Modifier.padding(innerPadding)` to the first child of `content`. A `standard` `bottom-sheet` is not a child of the Scaffold: it is the `BottomSheetScaffold` itself, with the screen in `content`.
+The Scaffold lays its slots out as a column: `topBar` (`hug`), then `content` (`fill`), then `bottomBar` (`hug`); `floatingActionButton` and `snackbarHost` are absolute (anchored to the screen, outside the column). The content therefore lies **between** the bars, whatever the order the children were created in and the bar's height: on a 360 × 800 screen a small top bar and a navigation bar leave the content at 64..720, a medium top bar at 112..720 and no bottom bar at 64..800. A `fill` child of the content takes that space, and several children in the content stack one below the other, as in a `Column(Modifier.padding(innerPadding))`. `Modifier.padding(innerPadding)` goes on that `Column` (or on the first child of `content`). A `standard` `bottom-sheet` is not a child of the Scaffold: it is the `BottomSheetScaffold` itself, with the screen in `content`.
 
 ## Compose
 

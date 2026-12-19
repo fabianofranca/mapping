@@ -120,13 +120,13 @@ describe('M2 group D — fab, extended-fab and chip', () => {
     expect(iconOf(closed.light, 'edit').node).toBeDefined();
   });
 
-  it('chip: height 32, corner-small, colors by style in light and dark, label-large label and 18 icons', () => {
+  it('chip: height 48 (the touch target, the 32 look inside), corner-small, colors by style in light and dark, label-large label and 18 icons', () => {
     const assist = both('chip', {
       label: 'Adicionar',
       style: 'assist',
       leadingIcon: 'date_range',
     });
-    expect(assist.light.root.height).toBe(32);
+    expect(assist.light.root.height).toBe(48);
     expect(assist.light.root.type === 'frame' && assist.light.root.cornerRadius).toBe(8);
     expect(assist.light.root.fills).toEqual([]);
     expect(solid(assist.light.root.stroke?.paints ?? [])).toBe('#CAC4D0');

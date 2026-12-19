@@ -32,6 +32,45 @@ const SLOT_WRAPPERS: Record<string, readonly string[]> = {
 const withoutSlotWrappers = (id: string, nodes: readonly string[]): string[] =>
   nodes.filter((line) => !(SLOT_WRAPPERS[id] ?? []).includes(line.split('|')[1] ?? ''));
 
+/** A2 (#5441): the old height of each control that now lays out at 48, with the old root's width kept for the others. */
+const TOUCH_HEIGHT: Record<string, number> = {
+  button: 40,
+  chip: 32,
+  'icon-button': 40,
+  'icon-toggle-button': 40,
+  switch: 32,
+  checkbox: 40,
+  'radio-button': 40,
+  'segmented-button': 40,
+};
+
+/** The scene as the control drew it before it laid out at 48: no `visible` wrapper, the old root height, what was centered in the 48 moved back. */
+function undoTouchTarget(id: string, nodes: readonly string[]): string[] {
+  const old = TOUCH_HEIGHT[id];
+  if (old === undefined) return [...nodes];
+  const dy = (48 - old) / 2;
+  const touchesWidth = id === 'icon-button' || id === 'icon-toggle-button';
+  return nodes
+    .filter((line) => !line.startsWith('frame|visible|'))
+    .map((line, i) => {
+      const parts = line.split('|');
+      const [x, y, w, h] = (parts[2] ?? '').split(',').map(Number) as [
+        number,
+        number,
+        number,
+        number,
+      ];
+      const rect =
+        i === 0
+          ? [x, y, touchesWidth ? old : w, old]
+          : parts[1] === 'area'
+            ? [x, y, w, old]
+            : [touchesWidth ? x - dy : x, y - dy, w, h];
+      parts[2] = rect.join(',');
+      return parts.join('|');
+    });
+}
+
 const SCALE_FIELDS: Record<string, string> = {
   size: 'size',
   'line-height': 'lineHeight',
@@ -60,9 +99,10 @@ describe('Material 3 named values — parity with the loose tokens', () => {
     const now = allScenes();
     expect(Object.keys(now)).toEqual(Object.keys(before.scenes));
     for (const [key, recorded] of Object.entries(before.scenes)) {
-      expect(withoutSlotWrappers(now[key]!.id, now[key]!.nodes), key).toEqual(
-        recorded.nodes,
-      );
+      expect(
+        withoutSlotWrappers(now[key]!.id, undoTouchTarget(now[key]!.id, now[key]!.nodes)),
+        key,
+      ).toEqual(recorded.nodes);
     }
   });
 

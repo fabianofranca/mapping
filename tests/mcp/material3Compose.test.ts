@@ -413,7 +413,8 @@ describe('Top app bar without rect: born with the style height (TB1, decision 1 
     const rect = { x: 0, y: 700, width: 360, height: 90 };
     const m = await created(topAppBar({ rect }));
     // The layout of a materialized marking overwrites the size (small style: 64 high, `fill` width of the 360
-    // screen); the given top-left corner stays.
-    expect(m.rect).toEqual({ x: 0, y: 700, width: 360, height: 64 });
+    // screen). The `topBar` slot is a column (library version 24), so the bar goes where the column puts it, below
+    // the screen's own bar (0..64), not at the given corner.
+    expect(m.rect).toEqual({ x: 0, y: 64, width: 360, height: 64 });
   });
 });
