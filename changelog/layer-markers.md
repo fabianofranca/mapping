@@ -14,3 +14,7 @@
 
 - **LM4 — "Show on canvas":** the eye's panel is now **Elements** (Containers and images, Markings, Arrows, Comments, Notices), **Drawings** and **Layer markers** (one row per layer with a resolved icon, with its icon; the group only shows with at least one). Everything unchecked leaves an empty canvas and each item brings back only its part; the selected and the hovered marking keep their outline and name. The state is `mapping.viewShow` version 3 (`containers`, `markings`, `arrows`, `comments`, `notices`, `hiddenDrawings`, `hiddenMarkers`): a version 2 copy is read once (`containers = containers || images`, `markings = outline || names`) and the pins now start checked. The bubble (Conversations) button left the canvas bar and the narrow bar's ⋯; Comment, Comment here and New thread check **Comments**.
 - **LM7 — arrival chip:** the "Came from …" chip became a notice pill (white, with the perspective icon); the "Arrival area" strip stays and both are hidden by **Notices**. The Details "Dismiss" stays.
+
+## Corrigido
+
+- **CL1 — marker hover:** the hover of a layer's icon names the items by their role ("Events: 2 on this marking (Click, Press)") when the annotation has no name, the same label the popover rows lead with (`layerMarkerTitle`).
