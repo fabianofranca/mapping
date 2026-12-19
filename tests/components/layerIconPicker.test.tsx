@@ -14,7 +14,7 @@ import {
   iconProject,
 } from './layerIconFixture';
 
-// "Ícone…" of a free layer (stage #5127, LM3, decision 25).
+// "Icon…" of a free layer (stage #5127, LM3, decision 25).
 
 beforeEach(() => {
   locale.value = 'pt-BR';
@@ -40,7 +40,7 @@ function open(
 }
 
 describe('LayerIconPicker', () => {
-  it('has Nenhum and a section per source, the specialization and the pack', () => {
+  it('has None and a section per source, the specialization and the pack', () => {
     open();
     expect(screen.getByRole('option', { name: t('typed.iconNone') })).toBeTruthy();
     const spec = screen.getByRole('group', { name: 'Marcadores' });
@@ -78,7 +78,7 @@ describe('LayerIconPicker', () => {
     expect(freeLayer(harness.project()).icon).toEqual({ spec: 'marks', name: 'bolt' });
   });
 
-  it('Nenhum clears the icon', async () => {
+  it('None clears the icon', async () => {
     const { harness, user } = open({}, { spec: 'marks', name: 'bolt' });
     await user.click(screen.getByRole('option', { name: t('typed.iconNone') }));
     expect(freeLayer(harness.project()).icon).toBeUndefined();
@@ -91,7 +91,7 @@ describe('LayerIconPicker', () => {
     expect(freeLayer(harness.project()).icon).toBeUndefined();
   });
 
-  it('with no source shows only Nenhum and the empty line', () => {
+  it('with no source shows only None and the empty line', () => {
     open({ specs: false, packs: false });
     expect(screen.getAllByRole('option')).toHaveLength(1);
     expect(screen.getByText(t('layer.iconNoSources'))).toBeTruthy();

@@ -17,7 +17,7 @@ interface LayerIconPickerProps {
 }
 
 /**
- * "Ícone…" of a free layer (stage #5127, decision 25): the grid of `IconPickerField` over one section per source
+ * "Icon…" of a free layer (stage #5127, decision 25): the grid of `IconPickerField` over one section per source
  * (each applied specialization's set, then each project pack), with "None" first. It opens where the color palette
  * opens. Picking sets the icon in one undo entry and closes; Esc closes without change.
  */
