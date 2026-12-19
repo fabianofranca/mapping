@@ -18,3 +18,4 @@
 ## Corrigido
 
 - **CL1 — marker hover:** the hover of a layer's icon names the items by their role ("Events: 2 on this marking (Click, Press)") when the annotation has no name, the same label the popover rows lead with (`layerMarkerTitle`).
+- **Closing — Show on canvas:** the icon of each **Layer markers** row now takes the layer color (the row sets `--layer-color`, as the Details header does).
