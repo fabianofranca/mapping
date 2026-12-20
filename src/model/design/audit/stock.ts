@@ -2,8 +2,16 @@ import type { ComponentDrawings } from '../../componentDrawings';
 import { projectIndex } from '../../projectIndex';
 import { typeOfAnnotation } from '../../specLookup';
 import type { SpecField } from '../../spec';
-import type { Annotation, Marking, Project, TypedValues } from '../../types';
-import { TOLERANCE, round1 } from './scope';
+import type {
+  Annotation,
+  ContainerBackground,
+  Marking,
+  Project,
+  TypedValues,
+} from '../../types';
+import { tokenKind } from '../../components/tokens';
+import { tokenTablesOf } from '../../projectTokens';
+import { TOLERANCE, round1, type DesignLibrary } from './scope';
 import { drawnTexts } from './texts';
 import type { DesignFinding } from './types';
 
@@ -37,10 +45,29 @@ export interface StockSetup {
 const GAP = 1000;
 
 /**
- * The surface a type is drawn on: neutral white, not the screen's. A finding that the container's own background causes
- * (text of the background's color) is the screen's, so the stock copy must not inherit it.
+ * The surface a type is drawn on when the library has none: neutral white, not the screen's. A finding that the
+ * container's own background causes (text of the background's color) is the screen's, so the copy must not inherit it.
  */
 export const STOCK_BACKGROUND = '#ffffff';
+
+/** The tokens the library paints its surface with, the first that is a color wins (as `catalogSurface` reads them). */
+const SURFACE_TOKENS = ['surface', 'background'] as const;
+
+/**
+ * The background of the alone copy (stage #5492, decision 20): the library's `surface` token, else `background`, as a
+ * token reference, so each drawing mode resolves it to its own color (Material 3: `#FEF7FF` light, `#141218` dark);
+ * white when the library declares neither as a color or the container has no library.
+ */
+export function copyBackground(library: DesignLibrary | null): ContainerBackground {
+  const table = tokenTablesOf(library?.spec.tokens)?.get(undefined);
+  if (table === undefined) return STOCK_BACKGROUND;
+  for (const name of SURFACE_TOKENS) {
+    const value = table[name];
+    if (typeof value === 'string' && tokenKind(value) === 'color')
+      return { $token: name };
+  }
+  return STOCK_BACKGROUND;
+}
 
 /** The first typed annotation of a marking, which is the one that makes it a component. */
 function typedOf(project: Project, marking: Marking): Annotation | undefined {
@@ -59,6 +86,14 @@ type Fielded = {
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
+/**
+ * Is the field a color the agent picks? A `color` field, or the enum named `color` (Material 3's: `primary`, `scrim`, …
+ * and `custom`, token names that are not the library's own spelling): both leave the type's default drawing out of the copy.
+ */
+function isColorField(field: Fielded): boolean {
+  return field.type === 'color' || (field.type === 'enum' && field.key === 'color');
+}
+
 function stripField(field: Fielded, value: unknown): unknown {
   if (field.type === 'table' && Array.isArray(value))
     return value.map((row) =>
@@ -69,7 +104,7 @@ function stripField(field: Fielded, value: unknown): unknown {
   return value;
 }
 
-/** The values with every `color` field (top level, table columns, object fields) left out: the type's default shows. */
+/** The values with every color field (top level, table columns, object fields) left out: the type's default shows. */
 export function valuesWithoutColors(
   fields: readonly SpecField[] | readonly Fielded[],
   values: Readonly<Record<string, unknown>>,
@@ -78,7 +113,7 @@ export function valuesWithoutColors(
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(values)) {
     const field = declared.find((f) => f.key === key);
-    if (field?.type === 'color') continue;
+    if (field !== undefined && isColorField(field)) continue;
     out[key] = field === undefined ? value : stripField(field, value);
   }
   return out;
@@ -145,7 +180,7 @@ function stockAnnotation(
 }
 
 /**
- * The alone project of a container: a copy of it (same size, classes, density and mode, on a neutral white surface)
+ * The alone project of a container: a copy of it (same size, classes, density and mode, on the library's surface: `background`, white by default)
  * holding one top level marking per (type, values without color), with the size of the first instance. `null` when no subject
  * is a typed instance.
  */
@@ -153,6 +188,7 @@ export function stockProject(
   project: Project,
   containerId: string,
   subjects: readonly Marking[],
+  background: ContainerBackground = STOCK_BACKGROUND,
 ): StockSetup | null {
   const container = projectIndex(project).containers.get(containerId);
   const byKey = groupAlone(project, subjects);
@@ -184,7 +220,7 @@ export function stockProject(
       ...project,
       containers: [
         ...project.containers,
-        { ...container, id: stockContainer, background: STOCK_BACKGROUND },
+        { ...container, id: stockContainer, background },
       ],
       markings: [...project.markings, ...markings],
       annotations: [...project.annotations, ...annotations],
