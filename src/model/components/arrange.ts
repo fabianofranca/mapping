@@ -535,6 +535,12 @@ export interface LayoutChild {
    */
   readonly contentMain?: number | undefined;
   /**
+   * The child's main axis is `fill-max` and it has no `weight` (decision 28 of #5491): in `row`/`column` order it is
+   * passed the whole space left, takes it and leaves nothing for the next one. `box` carries its content measure on the
+   * main axis (what a `hug` slot counts), never the share.
+   */
+  readonly fillMax?: true | undefined;
+  /**
    * The axes the slot sizes because the child's `sizing` is `fill` there (stage #3350, decisions 4 to 6): the
    * slot's content (the cross axis of a `row`/`column`, or the line's extent with `wrap`), the cell and the line of
    * a `grid`, the slot box of an aligned `none`. The axis has the floor and the cap of the child's component
@@ -811,7 +817,11 @@ function spacesOf(
         ? left
         : undefined;
     const main = mainOpen || room === undefined ? undefined : Math.max(least, room);
-    if (c.weight === undefined) left -= Math.min(mainOf(c, row), Math.max(0, left));
+    if (c.weight === undefined)
+      left -=
+        c.fillMax === true
+          ? Math.max(0, left)
+          : Math.min(mainOf(c, row), Math.max(0, left));
     left -= layout.gap;
     const cross =
       crossOpen || fillsCross(c, row)
@@ -836,12 +846,18 @@ function cutInOrder(
   children: readonly LayoutChild[],
   limited: LimitedAxes,
 ): readonly LayoutChild[] {
+  const { row } = geometry;
   return spacesOf(layout, geometry, children, limited).map((space, i) => {
     const c = children[i] as LayoutChild;
+    // A `fill-max` child takes the whole space it is passed on its main axis (no space passed: its content measure).
+    const along = (axis: 'width' | 'height', spaceOnAxis: number | undefined): number =>
+      c.fillMax === true && (axis === 'width') === row && spaceOnAxis !== undefined
+        ? spaceOnAxis
+        : cutTo(c.box[axis], spaceOnAxis);
     const box = {
       ...c.box,
-      width: cutTo(c.box.width, space.width),
-      height: cutTo(c.box.height, space.height),
+      width: along('width', space.width),
+      height: along('height', space.height),
     };
     return { ...c, box };
   });
