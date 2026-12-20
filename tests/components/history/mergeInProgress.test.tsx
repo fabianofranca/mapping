@@ -42,7 +42,7 @@ afterEach(() => {
 function openWithProposals(ids: readonly string[]): void {
   openProject.value = {
     session: {
-      store: { readOnly: signal(false) },
+      store: { readOnly: signal(false), reviewing: signal(false) },
       who: { effective: signal(null) },
       proposals: { list: signal(ids.map((id) => ({ id }))) },
     },
