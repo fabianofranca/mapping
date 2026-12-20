@@ -67,7 +67,12 @@ import {
   slotTrackGeometry,
   validTrack,
 } from './gridPlan';
-import { breakLines, stackLines, stackLinesAligned } from './wrapLines';
+import {
+  breakLines,
+  stackLines,
+  stackLinesAligned,
+  type StackedLines,
+} from './wrapLines';
 import { flowExtent, shareByWeight } from './flexShare';
 
 /**
@@ -104,7 +109,7 @@ export interface ResolvedSlotLayout {
   readonly lineGap: number;
   readonly maxPerLine?: number | undefined;
   readonly maxLines?: number | undefined;
-  /** `layout.alignLines` (v5; with `wrap` or in a `grid`): the cross leftover between and around the lines. */
+  /** `layout.alignLines` (v5; only with `wrap`): the cross leftover between and around the lines. */
   readonly alignLines?: LayoutJustify | undefined;
   /**
    * `layout.itemSize` (`row`/`column`, without `wrap`; decision 26 of #5128): the size each child gets on the main axis,
@@ -1124,22 +1129,9 @@ function gridTrackGeometry(
   );
 }
 
-/** Where each flow line starts on the line axis (`reverseLines` and the `alignLines` spread in `extent`). */
-function gridLineTops(
-  layout: ResolvedSlotLayout,
-  plan: GridPlan,
-  extent: number,
-): ReturnType<typeof stackLinesAligned> {
-  const { padding } = layout;
-  const pads = plan.vertical
-    ? padding.top + padding.bottom
-    : padding.left + padding.right;
-  return stackLinesAligned(
-    plan.extents,
-    layout.lineGap,
-    layout.grid?.reverseLines === true,
-    { align: layout.alignLines, content: extent - pads },
-  );
+/** Where each flow line starts on the line axis (`reverseLines` flips their order). */
+function gridLineTops(layout: ResolvedSlotLayout, plan: GridPlan): StackedLines {
+  return stackLines(plan.extents, layout.lineGap, layout.grid?.reverseLines === true);
 }
 
 /** The (rounded) rectangles of the children in the grid cells: `justify` on the tracks, `align` on the lines. */
@@ -1157,7 +1149,7 @@ function layoutGrid(
   const fStart = vertical ? slot.y + padding.top : slot.x + padding.left;
   const plan = planGrid(layout, children, tContent);
   const tracks = gridTrackGeometry(layout, children, plan, tContent);
-  const stacked = gridLineTops(layout, plan, vertical ? slot.height : slot.width);
+  const stacked = gridLineTops(layout, plan);
   const out: Box[] = children.map((c) => c.box);
   for (const cell of plan.cells) {
     const index = plan.order[cell.index] as number;

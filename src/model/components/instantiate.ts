@@ -732,7 +732,7 @@ interface FrameLayout {
   readonly lineGap: number;
   readonly maxPerLine?: number | undefined;
   readonly maxLines?: number | undefined;
-  /** `layout.alignLines` (v5; with `wrap` or in a `grid`): the cross leftover between and around the lines. */
+  /** `layout.alignLines` (v5; only with `wrap`): the cross leftover between and around the lines. */
   readonly alignLines?: LayoutJustify | undefined;
   /** The grid tracks (`kind: 'grid'`); `lineGap` is the space between flow lines. */
   readonly grid?: GridTracks | undefined;
@@ -3880,10 +3880,7 @@ function createEngine(
     const extents = lineExtents(cells, space.lines, natural);
     const content = gridContent(space, axis);
     const reversed = layout.grid?.reverseLines === true;
-    const stacked = stackLinesAligned(extents, layout.lineGap, reversed, {
-      align: layout.alignLines,
-      content,
-    });
+    const stacked = stackLines(extents, layout.lineGap, reversed);
     if (content !== null) {
       const kept = kids.some(isIntended)
         ? stackLines(

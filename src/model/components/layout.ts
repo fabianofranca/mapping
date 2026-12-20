@@ -74,7 +74,12 @@ import {
 } from './sibling';
 import type { Instance, Screen } from './screen';
 import { componentSlots, slotForPlacement, slotKey } from './slots';
-import { breakLines, stackLinesAligned } from './wrapLines';
+import {
+  breakLines,
+  stackLines,
+  stackLinesAligned,
+  type StackedLines,
+} from './wrapLines';
 
 /** Node of the tree without geometry. */
 export interface LayoutNode {
@@ -313,16 +318,9 @@ function gridOrder(count: number, reverse: boolean): number[] {
   return reverse ? order.reverse() : order;
 }
 
-/** The flow lines of a grid on the line axis: `reverseLines` and the `alignLines` spread in `content`. */
-function gridLines(
-  layout: ResolvedSlotLayout,
-  extents: readonly number[],
-  content: number | null,
-): ReturnType<typeof stackLinesAligned> {
-  return stackLinesAligned(extents, layout.lineGap, layout.grid?.reverseLines === true, {
-    align: layout.alignLines,
-    content,
-  });
+/** The flow lines of a grid on the line axis: `reverseLines` flips their order. */
+function gridLines(layout: ResolvedSlotLayout, extents: readonly number[]): StackedLines {
+  return stackLines(extents, layout.lineGap, layout.grid?.reverseLines === true);
 }
 
 /** The cells of a grid with `fs` (the extent of each child on the flow line) and the extent of each line. */
@@ -968,7 +966,7 @@ export function layoutScreen(
       sized.map((info) => info.f),
       count,
     );
-    const stacked = gridLines(layout, extents, vertical ? ch : cw);
+    const stacked = gridLines(layout, extents);
     const rects: KidRect[] = kids.map(() =>
       gridKidRect(true, ZERO_POS, ZERO_POS, EMPTY_KID),
     );

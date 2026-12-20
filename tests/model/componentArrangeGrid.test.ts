@@ -4,6 +4,7 @@ import {
   addComponentMarking,
   approximateMeasurer,
   arrangeMarking,
+  componentPlacement,
   setContainerDensity,
   setChildLayout,
   setFieldValue,
@@ -270,6 +271,44 @@ describe('arrangeMarking: grid slot with a track list (DX6, decisions 21 to 24 o
     // 1x: the second track starts at 100 + 8; 2x: everything doubles, the px track included.
     expect(marking(one, 'T2').rect.x).toBe(40 + 108);
     expect(marking(two, 'T2').rect.x).toBe(80 + 216);
+  });
+
+  it('columnWidth scales with the container density: the same tracks at 2x', () => {
+    const catalog = gridCatalog('row', { columnWidth: 100 }, { width: 328, height: 100 });
+    const build = (density: number, k: number): Project => {
+      const base = setContainerDensity(componentProject(), 'I1', density);
+      return withKidsOn(base, catalog, box(40 * k, 40 * k, 328 * k, 100 * k), [
+        box(40 * k, 40 * k, 100 * k, 40 * k),
+        box(160 * k, 40 * k, 100 * k, 40 * k),
+        box(280 * k, 40 * k, 100 * k, 40 * k),
+        box(300 * k, 90 * k, 100 * k, 40 * k),
+      ]);
+    };
+    const xs = (p: Project) =>
+      ['T1', 'T2', 'T3', 'T4'].map((id) => marking(p, id).rect.x);
+    const one = arrangeMarking(build(1, 1), catalog, 'C', approximateMeasurer).project;
+    const two = arrangeMarking(build(2, 2), catalog, 'C', approximateMeasurer).project;
+    expect(xs(one)).toEqual([40, 148, 256, 40]);
+    expect(xs(two)).toEqual([80, 296, 512, 80]);
+  });
+
+  it('a new child goes to the next flow line when columnWidth tracks fill the line, at density 2 too', () => {
+    const catalog = gridCatalog('row', { columnWidth: 100 }, { width: 328, height: 200 });
+    const base = setContainerDensity(componentProject(), 'I1', 2);
+    const p = withKidsOn(base, catalog, box(80, 80, 656, 400), [
+      box(80, 80, 200, 80),
+      box(296, 80, 200, 80),
+      box(512, 80, 200, 80),
+    ]);
+    const next = componentPlacement(
+      p,
+      catalog,
+      { containerId: 'I1', parentId: 'C', specId: SPEC_ID, typeId: 'text' },
+      approximateMeasurer,
+    );
+    // 3 tracks of 200 px fill the 656 px line: the fourth child starts the second line.
+    expect(next.x).toBe(80);
+    expect(next.y).toBeGreaterThanOrEqual(80 + 80);
   });
 });
 

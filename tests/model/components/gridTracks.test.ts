@@ -491,6 +491,27 @@ describe('engine: fixed-size tracks and justifyTracks (v5)', () => {
     expect(at('k3')).toMatchObject({ x: 30, y: 0 });
   });
 
+  it('a hug grid of fixed-size tracks is as wide as the tracks that fit, in every pass', () => {
+    const { at, warnings } = build5(
+      {
+        type: 'frame',
+        name: 'host',
+        width: 'fill',
+        height: 'fill',
+        layout: { type: 'row' },
+        children: [
+          grid({ columnWidth: 100, gap: 8 }, fills(4), { width: 'hug', height: 'hug' }),
+        ],
+      },
+      wide,
+    );
+    // floor((328 + 8) ÷ 108) = 3 tracks: 3 × 100 + 2 × 8 = 316, the fourth child on the second line.
+    expect(at('g').width).toBe(316);
+    expect([0, 1, 2, 3].map((i) => at(`k${i}`).x)).toEqual([0, 108, 216, 0]);
+    expect(at('g').height).toBe(40);
+    expect(warnings).toEqual([]);
+  });
+
   it('a track narrower than the box is one track: columnWidth 500 in 328 still has one of 500', () => {
     const { at } = build5(grid({ columnWidth: 500 }, fills(2)), wide);
     expect(at('k0')).toMatchObject({ x: 0, width: 500 });
