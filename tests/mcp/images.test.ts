@@ -439,7 +439,7 @@ describe('problematic files', () => {
 });
 
 describe('container (no file)', () => {
-  it('get_container_file refuses with container-without-file and says to use get_marking_image', async () => {
+  it('get_container_file refuses with container-without-file and says to use render_container', async () => {
     const r = await call<{ error: { code: string; message: string } }>(
       'get_container_file',
       {
@@ -448,7 +448,7 @@ describe('container (no file)', () => {
     );
     expect(errorCode(r)).toBe('container-without-file');
     expect(r.data.error.message).toBe(
-      'The container has no image file (background color only): use get_marking_image to see the drawing.',
+      'The container has no image file (background color only): use render_container to draw the screen, or get_marking_image for one marking.',
     );
   });
 

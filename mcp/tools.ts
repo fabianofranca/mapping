@@ -1022,7 +1022,7 @@ export function registerTools(
     'get_container_file',
     {
       description:
-        'Returns the whole image of a container that has a file, scaled down if the longest side exceeds `maxSize`. On a container with only a background (no file) it fails with `container-without-file`: use get_marking_image. To see just one marking, use get_marking_image. The response carries `url` (local HTTP, only on this computer, valid while this server runs) and `markdown`: paste the `markdown` in the reply when the client does not show the `image` content in the chat (e.g. Cursor).',
+        'Returns the whole image of a container that has a file, scaled down if the longest side exceeds `maxSize`. On a container with only a background (no file) it fails with `container-without-file`: render_container draws such a screen. To see just one marking, use get_marking_image. The response carries `url` (local HTTP, only on this computer, valid while this server runs) and `markdown`: paste the `markdown` in the reply when the client does not show the `image` content in the chat (e.g. Cursor).',
       inputSchema: {
         ref: refArg,
         project: optionalProjectArg,

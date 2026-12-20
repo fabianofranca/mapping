@@ -411,7 +411,7 @@ export async function imageFile(
   if (isBackgroundContainer(image)) {
     throw new ToolError(
       'container-without-file',
-      'The container has no image file (background color only): use get_marking_image to see the drawing.',
+      'The container has no image file (background color only): use render_container to draw the screen, or get_marking_image for one marking.',
       { container: refs.ref('i', image.id) },
     );
   }
