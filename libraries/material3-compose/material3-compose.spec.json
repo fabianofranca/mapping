@@ -7345,8 +7345,7 @@
               "key": "disabledElevation",
               "label": "Disabled: elevation (dp)",
               "type": "number",
-              "description": "Elevation of the disabled button, in dp.",
-              "default": 0
+              "description": "Elevation of the disabled button, in dp."
             },
             {
               "key": "borderWidth",
@@ -7422,11 +7421,6 @@
                 "contentColor": "colors.contentColor",
                 "disabledContainerColor": "colors.disabledContainerColor",
                 "disabledContentColor": "colors.disabledContentColor",
-                "defaultElevation": "elevation.defaultElevation",
-                "pressedElevation": "elevation.pressedElevation",
-                "focusedElevation": "elevation.focusedElevation",
-                "hoveredElevation": "elevation.hoveredElevation",
-                "disabledElevation": "elevation.disabledElevation",
                 "borderWidth": "border.width",
                 "color": "border.color",
                 "horizontal": "contentPadding.horizontal",
@@ -7443,11 +7437,18 @@
                     "calls": {
                       "colors": "androidx.compose.material3.ButtonDefaults.filledTonalButtonColors",
                       "elevation": "androidx.compose.material3.ButtonDefaults.filledTonalButtonElevation"
+                    },
+                    "params": {
+                      "defaultElevation": "elevation.defaultElevation",
+                      "pressedElevation": "elevation.pressedElevation",
+                      "focusedElevation": "elevation.focusedElevation",
+                      "hoveredElevation": "elevation.hoveredElevation",
+                      "disabledElevation": "elevation.disabledElevation"
                     }
                   },
                   "outlined": {
                     "symbol": "androidx.compose.material3.OutlinedButton",
-                    "ignore": ["modifier", "interactionSource"],
+                    "ignore": ["modifier", "interactionSource", "elevation"],
                     "signature": "signatures/button.outlined.compose.json",
                     "calls": {
                       "colors": "androidx.compose.material3.ButtonDefaults.outlinedButtonColors"
@@ -7455,7 +7456,7 @@
                   },
                   "text": {
                     "symbol": "androidx.compose.material3.TextButton",
-                    "ignore": ["modifier", "interactionSource"],
+                    "ignore": ["modifier", "interactionSource", "elevation"],
                     "signature": "signatures/button.text.compose.json",
                     "calls": {
                       "colors": "androidx.compose.material3.ButtonDefaults.textButtonColors"
@@ -7468,11 +7469,33 @@
                     "calls": {
                       "colors": "androidx.compose.material3.ButtonDefaults.elevatedButtonColors",
                       "elevation": "androidx.compose.material3.ButtonDefaults.elevatedButtonElevation"
+                    },
+                    "params": {
+                      "defaultElevation": "elevation.defaultElevation",
+                      "pressedElevation": "elevation.pressedElevation",
+                      "focusedElevation": "elevation.focusedElevation",
+                      "hoveredElevation": "elevation.hoveredElevation",
+                      "disabledElevation": "elevation.disabledElevation"
+                    }
+                  },
+                  "filled": {
+                    "symbol": "androidx.compose.material3.Button",
+                    "ignore": ["modifier", "interactionSource"],
+                    "signature": "signatures/button.filled.compose.json",
+                    "calls": {
+                      "elevation": "androidx.compose.material3.ButtonDefaults.buttonElevation"
+                    },
+                    "params": {
+                      "defaultElevation": "elevation.defaultElevation",
+                      "pressedElevation": "elevation.pressedElevation",
+                      "focusedElevation": "elevation.focusedElevation",
+                      "hoveredElevation": "elevation.hoveredElevation",
+                      "disabledElevation": "elevation.disabledElevation"
                     }
                   }
                 }
               },
-              "ignore": ["modifier", "interactionSource"],
+              "ignore": ["modifier", "interactionSource", "elevation"],
               "signature": "signatures/button.compose.json",
               "values": {
                 "shape": {
@@ -7676,7 +7699,6 @@
               },
               "calls": {
                 "colors": "androidx.compose.material3.ButtonDefaults.buttonColors",
-                "elevation": "androidx.compose.material3.ButtonDefaults.buttonElevation",
                 "border": "BorderStroke",
                 "contentPadding": "PaddingValues"
               },
@@ -7748,16 +7770,6 @@
             }
           ],
           "notices": [
-            {
-              "kind": "pending",
-              "message": "compose: case `outlined`: the parameter `elevation` (ButtonElevation?) is not a field yet",
-              "ref": "signatures/button.outlined.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `text`: the parameter `elevation` (ButtonElevation?) is not a field yet",
-              "ref": "signatures/button.text.compose.json"
-            },
             {
               "kind": "diverges",
               "message": "compose: a label wider than the marking wraps in the drawing, Compose widens the button; mark the button as wide as its label",
@@ -24314,7 +24326,8 @@
                 "placeholder": "placeholder",
                 "prefix": "prefix",
                 "suffix": "suffix",
-                "supportingText": "supportingText"
+                "supportingText": "supportingText",
+                "label": "label"
               },
               "notes": "Stable, no opt-in. Instead of `value`/`onValueChange`, the field takes `state = rememberTextFieldState()` (`androidx.compose.foundation.text.input.TextFieldState`), which holds the text; `hasText` only affects the drawing and is not a parameter. Filled `label`, `placeholder` and `supportingText` become `{ Text(<field>) }`; `leadingIcon` and `trailingIcon` become `{ Icon(Icons.Filled.<name>, contentDescription = <leadingIconDescription or trailingIconDescription>) }` (`null` when the description is empty) (to show and hide the password, connect the icon to a `textObfuscationMode` that toggles `TextObfuscationMode.Visible` and `TextObfuscationMode.RevealLastTyped`). Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). The trailing icon is the action (clear, show the password): its description is required by the accessibility audit; the leading one is decorative when it has no description. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
               "variants": {
@@ -24359,6 +24372,7 @@
                 "contentPadding": "PaddingValues"
               },
               "formats": {
+                "label": "{ Text(\"{value}\") }",
                 "horizontal": "{value}.dp",
                 "vertical": "{value}.dp",
                 "placeholder": "{ Text(\"{value}\") }",
