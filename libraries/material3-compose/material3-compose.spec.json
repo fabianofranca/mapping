@@ -1243,14 +1243,7 @@
               "key": "tonalElevation",
               "label": "Tonal elevation (dp)",
               "type": "number",
-              "description": "Tonal elevation in dp (tonalElevation). Empty = 0.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the tonal overlay is tabled for whole dp 1 to 12 (others draw as 0.14; Compose draws none at 0); use a whole dp 1 to 12, or empty for none",
-                  "ref": "docs/surface.md"
-                }
-              ]
+              "description": "Tonal elevation in dp (tonalElevation). Empty = 0."
             },
             {
               "key": "width",
@@ -22328,7 +22321,7 @@
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: `BadgedBox` is not drawn; the position is the marking's anchor: for the `large` counter declare offset main -12 and cross -2 (default -6 is the dot's)",
+              "message": "compose: `BadgedBox` is not drawn; the position is the marking's anchor",
               "ref": "docs/badge.md"
             }
           ]

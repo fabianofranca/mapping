@@ -9,6 +9,7 @@ import {
   compareNotices,
   repoLink,
   resolveCode,
+  chosenValue,
   resolvedPlain,
   specPlatformRepo,
   projectIndex,
@@ -29,7 +30,13 @@ import type { LocalFile, LocalFileChecker } from './codeFiles';
 import { ToolError } from './errors';
 import { projectDrawings } from './drawings';
 import type { Refs } from './items';
-import { parseSelect, pickSelected, wantedKeys } from './select';
+import {
+  type Selection,
+  parseSelect,
+  pickNodeTree,
+  pickSelected,
+  wantedKeys,
+} from './select';
 
 // JSON views of the specializations' instantiation code (stage 3b.4; stage 9; stage
 // Instantiation code): the `code` of each type's platforms (`symbol`, what you call, and
@@ -285,9 +292,9 @@ export async function packageCodeView(
 // ---------------------------------------------------------------------------
 // get_code_hints
 
-/** What the tree needs besides the blueprint: the annotation's resolved `code` (type with `variants`). */
+/** What the tree needs besides the blueprint: the key in `codes` of each annotation (type with `variants`). */
 interface HintData {
-  readonly codes: ReadonlyMap<string, Json>;
+  readonly codeKeys: ReadonlyMap<string, string>;
 }
 
 /** Target of a `ref` for the whole annotation: the position, the label and the expanded target. */
@@ -340,12 +347,12 @@ function hintAnnotation(
   refs: Refs,
   data: HintData,
 ): Json {
-  const { codes } = data;
+  const { codeKeys } = data;
   const linked = annotation.linked.map((a) => hintAnnotation(a, refs, data));
   const targets = annotation.targets.map((t) => hintTarget(t, refs, data));
   const slotArgs = (annotation.slotArgs ?? []).map((arg) => slotArgJson(arg, refs, data));
   const args = [...annotation.params.map((param) => argJson(param)), ...slotArgs];
-  const code = codes.get(annotation.annotationId);
+  const code = codeKeys.get(annotation.annotationId);
   const parentRole = projectIndex(refs.project).annotations.get(
     annotation.annotationId,
   )?.parentRole;
@@ -448,6 +455,7 @@ export const CODE_HINTS_KEYS: readonly string[] = [
   'direction',
   'anchor',
   'types',
+  'codes',
   'unmappedTypes',
   'hint',
   'tree',
@@ -456,7 +464,8 @@ export const CODE_HINTS_KEYS: readonly string[] = [
 /**
  * `get_code_hints`: the calls to write on the platform, from the marking and its
  * descendants. `types` carries, per `specId/typeId`, the type's instantiation code (only
- * once); the tree carries, per annotation, only what belongs to the instance (`args`, `values`, `linked`).
+ * once); `codes` carries the block of each (type, case) of a type with `variants`, once, and the tree names it in
+ * each annotation's `code`, with only what belongs to the instance (`args`, `values`, `linked`).
  */
 export async function codeHintsView(
   ctx: CodeContext,
@@ -468,8 +477,8 @@ export async function codeHintsView(
   const selection =
     select === undefined ? undefined : parseSelect(select, CODE_HINTS_KEYS);
   const wanted = wantedKeys(selection);
-  // The loop below feeds `types` and the tree's per-annotation code: with neither selected, nothing is read.
-  const needsLoop = wanted('types') || wanted('tree');
+  // The loop below feeds `types`, `codes` and the tree's per-annotation `code`: with none of them selected, nothing is read.
+  const needsLoop = wanted('types') || wanted('codes') || wanted('tree');
   const { refs } = ctx;
   assertPlatform(refs, platformId);
   const drawings = projectDrawings(refs.loaded);
@@ -481,9 +490,10 @@ export async function codeHintsView(
     ),
   ];
   const types: Record<string, Json> = {};
-  // Type with `variants`: each annotation's resolved code goes in the tree (`code`), because
-  // the `symbol`, `path`, `params` and `notes` in `types` are the base's.
-  const codes = new Map<string, Json>();
+  // Type with `variants`: the block of each (type, case) goes once in `codes`, and each annotation names it
+  // (`code`), because the `symbol`, `path`, `params` and `notes` in `types` are the base's.
+  const codes: Record<string, Json> = {};
+  const codeKeys = new Map<string, string>();
   for (const a of needsLoop ? annotations : []) {
     if (a.symbol === null) continue;
     const key = `${a.specId}/${a.typeId}`;
@@ -506,15 +516,20 @@ export async function codeHintsView(
       };
     }
     if (entry.variants !== undefined) {
-      const resolved = resolveCode(entry, a.values, type.fields);
-      codes.set(
-        a.annotationId,
-        codeEntryJson(
+      const chosen = chosenValue(entry.variants, a.values, type.fields);
+      const caseKey =
+        chosen !== undefined && Object.hasOwn(entry.variants.cases, chosen)
+          ? `${key}#${chosen}`
+          : key;
+      codeKeys.set(a.annotationId, caseKey);
+      if (wanted('codes') && !Object.hasOwn(codes, caseKey)) {
+        const resolved = resolveCode(entry, a.values, type.fields);
+        codes[caseKey] = codeEntryJson(
           resolved,
           await resolveDefinition(ctx, a.specId, platformId, resolved.path),
           await projectRows(ctx, a.specId, platformId, resolved),
-        ),
-      );
+        );
+      }
     }
   }
   const rootAnchor = hintAnchor(refs, markingId);
@@ -534,13 +549,36 @@ export async function codeHintsView(
     ),
     ...(rootAnchor === null ? {} : { anchor: rootAnchor }),
     types,
+    codes,
     ...(unmapped.length > 0
       ? {
           unmappedTypes: unmapped,
           hint: 'types in `unmappedTypes` have no `code` on this platform in the specialization: there is no instantiation code mapped for them',
         }
       : {}),
-    tree: wanted('tree') ? hintNode(blueprint.root, refs, { codes }) : {},
+    tree: wanted('tree') ? hintNode(blueprint.root, refs, { codeKeys }) : {},
   };
-  return pickSelected(answer, selection);
+  return selectTree(answer, selection);
+}
+
+/**
+ * `select` of `get_code_hints`: the selection under `tree` is a node selection that reaches every node (decision 26),
+ * and the nodes it drops are counted in `omitted` (decision 27); the other keys follow the generic `select`.
+ */
+function selectTree(
+  answer: Json & { tree: Json },
+  selection: Selection | undefined,
+): Json {
+  if (selection === undefined || selection === true)
+    return pickSelected(answer, selection);
+  const treeSelection = selection.tree;
+  if (treeSelection === undefined || treeSelection === true)
+    return pickSelected(answer, selection);
+  const { tree, omittedNodes } = pickNodeTree(answer.tree, treeSelection);
+  const picked = pickSelected(answer, { ...selection, tree: true });
+  return {
+    ...picked,
+    tree,
+    ...(omittedNodes > 0 ? { omitted: { nodes: omittedNodes } } : {}),
+  };
 }

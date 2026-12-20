@@ -237,22 +237,24 @@ describe('a variants case that removes a base param with null', () => {
     annotations?: {
       args?: Arg[];
       values?: Record<string, unknown>;
-      code?: { symbol: string; params?: Record<string, string> };
+      code?: string;
     }[];
   }
 
   it('get_code_hints: the center case has no arg or code.params entry for the subtitle; the value stays in values', async () => {
-    const { data, isError } = await mcp.call<{ tree: Node }>('get_code_hints', {
+    const { data, isError } = await mcp.call<{
+      tree: Node;
+      codes: Record<string, { symbol: string; params?: Record<string, string> }>;
+    }>('get_code_hints', {
       ref: centerRef,
       platform: 'compose',
     });
     expect(isError).toBe(false);
     const annotation = data.tree.annotations?.[0];
     expect(annotation?.args).toEqual([{ field: 'title', name: 'title', value: 'Home' }]);
-    expect(annotation?.code?.symbol).toBe(
-      'androidx.compose.material3.CenterAlignedTopAppBar',
-    );
-    expect(annotation?.code?.params).toEqual({ title: 'title' });
+    const block = data.codes[annotation!.code!];
+    expect(block?.symbol).toBe('androidx.compose.material3.CenterAlignedTopAppBar');
+    expect(block?.params).toEqual({ title: 'title' });
     expect(annotation?.values).toMatchObject({ subtitle: 'Sub' });
   });
 
