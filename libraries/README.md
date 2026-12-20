@@ -24,7 +24,12 @@ The properties of each declaration (each row of **Properties**) are reference ta
 
 ## Material 3 (Compose)
 
-Specialization `formatVersion` 43, library `version` 24 (`id` `material3-compose`) that maps the Material Design 3 components (baseline, light **and dark** theme) to Jetpack Compose: each type carries the composable in `code` (`symbol` and `path`), the variants in `variants` (an `outlined` button becomes `OutlinedButton`) and, in `notes`, how to build the slots. It is the ready-to-use library; a frozen copy of an old package, in `tests/fixtures/material3/`, is the fixed base of some tests.
+Specialization `formatVersion` 45, library `version` 25 (`id` `material3-compose`) that maps the Material Design 3 components (baseline, light **and dark** theme) to Jetpack Compose: each type carries the composable in `code` (`symbol` and `path`), the variants in `variants` (an `outlined` button becomes `OutlinedButton`) and, in `notes`, how to build the slots. It is the ready-to-use library; a frozen copy of an old package, in `tests/fixtures/material3/`, is the fixed base of some tests.
+
+**Version 25 (delivery #5492, D3).** What the version changes, with no `migrations` entry (nothing in a project's data moves):
+
+- **No signature sheets.** The 98 `signatures/*.compose.json` files, every `signature` and `ignore` key and `fieldModels` leave the package, and so do the 56 notices whose `ref` was a sheet (48 `pending` "the parameter is not a field yet" and 8 `diverges`, 7 of them "required in the code"): no field is created for those parameters here. The specialization is `formatVersion` 45.
+- **The resolved code stays the same.** A `variants` case used to drop, through its own sheet, the base `params` and `slots` that sheet lacked (`subtitle` in the centered, medium and large `TopAppBar`, the ten `AlertDialog` parameters in `BasicAlertDialog`, the `ModalBottomSheet` ones in `BottomSheetScaffold`, the wide rail colors…). Each one is now a `null` in the case (59 `params` entries and 1 `slots` entry, in 20 cases), so `get_code_hints` and `get_component` give the same `code.compose` for every type and case.
 
 **Version 24 (delivery #5441).** What the version changes, with no `migrations` entry (a project updating from 23 is relaid out on the update):
 

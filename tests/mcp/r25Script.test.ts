@@ -96,7 +96,7 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     expect(data['warnings']).toEqual([]);
     expect(data['summary']).toMatchObject({ types: 51, components: 50 });
     const spec = readJson(join(dir, 'material3-compose.spec.json'));
-    expect(spec['formatVersion']).toBe(43);
+    expect(spec['formatVersion']).toBe(45);
     expect(spec['tokens'].modes).toEqual(['light', 'dark']);
     expect(spec['tokens'].values.primary).toMatchObject({
       light: '#6750A4',
@@ -150,7 +150,8 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     // the 71 of A3's `icon` fields and the 44 of A4's free colors (the `color` fields, the `null` values and the `{hex}` formats).
     expect(old.errors.length + (old.data['moreErrors'] as number)).toBe(
       // B4 (#5347): one more `usage` error (the Transition type) and one for its `arrows` look.
-      362 + 3 + 50 + 6 + 71 + 44 + 4 + 1 + 1,
+      // D3 (#5527): the library has no sheet (98 `signature` and 98 `ignore` keys fewer) and carries 60 `null`s (45).
+      362 + 3 + 50 + 6 + 71 + 44 + 4 + 1 + 1 - 196 + 60,
     );
     expect(snapshot(dir)).toEqual(before);
   });
@@ -308,7 +309,8 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
     // the 71 of A3's `icon` fields and the 44 of A4's free colors.
     expect(old.errors.length + (old.data['moreErrors'] as number)).toBe(
       // B4 (#5347): one more `usage` error (the Transition type) and one for its `arrows` look.
-      363 + 3 + 50 + 8 + 71 + 44 + 4 + 1 + 1,
+      // D3 (#5527): 196 sheet keys fewer and 60 `null`s (45).
+      363 + 3 + 50 + 8 + 71 + 44 + 4 + 1 + 1 - 196 + 60,
     );
     expect(snapshot(tela)).toEqual(beforeTela);
   });

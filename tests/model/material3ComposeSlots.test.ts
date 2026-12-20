@@ -1,6 +1,6 @@
 // SL7 of #1080 (decisions 17 and 18): the six Material 3 (Compose) types that adopt the named slots
 // (`bottom-app-bar`, `top-app-bar`, `scaffold`, `switch`, `swipe-to-dismiss` and `bottom-sheet`): the slots of the
-// type (ids, `accepts` resolved, `max`), each one bound to a `role: slot` parameter of the signature sheet, the
+// type (ids, `accepts` resolved, `max`), each one bound to its Compose parameter, the
 // child put in each slot by the geometry (and the type), the `fallback` that goes away with a child and the examples.
 // The drawing without children is the previous version's: `tests/mcp/material3SlotsReference.test.ts`.
 import { readFileSync } from 'node:fs';
@@ -91,18 +91,11 @@ describe('the six types declare their named slots (decision 17)', () => {
   });
 
   it.each(SIX)(
-    '%s: each slot is bound to a `role: slot` parameter of the signature sheet',
+    '%s: each slot is bound to the Compose parameter of the same name (the sheets that said `role: slot` left in D3)',
     (id) => {
-      const sheetFile = typeOf(id).code?.compose?.signature;
-      expect(sheetFile, `${id} signature`).toBeTruthy();
-      const sheet = JSON.parse(readFileSync(join(ROOT, sheetFile as string), 'utf8')) as {
-        params: { name: string; role: string }[];
-      };
       const map = (typeOf(id).code?.compose?.slots ?? {}) as Record<string, string>;
       for (const slot of EXPECTED[id]!) {
-        const parameter = map[slot.id] ?? slot.id;
-        const found = sheet.params.find((p) => p.name === parameter);
-        expect(found?.role, `${id}.${slot.id} → ${parameter}`).toBe('slot');
+        expect(map[slot.id] ?? slot.id, `${id}.${slot.id}`).toBe(slot.id);
       }
     },
   );
@@ -538,20 +531,12 @@ describe('the four content-slot types declare their slots (decision 16 of #5319)
     for (const slot of typeOf(id).slots ?? []) expect(slot.name, slot.id).toBeTruthy();
   });
 
-  it.each(FOUR)(
-    '%s: each slot maps to a `role: slot` parameter of the signature',
-    (id) => {
-      const sheetFile = typeOf(id).code?.compose?.signature;
-      const sheet = JSON.parse(readFileSync(join(ROOT, sheetFile as string), 'utf8')) as {
-        params: { name: string; role: string }[];
-      };
-      const map = (typeOf(id).code?.compose?.slots ?? {}) as Record<string, string>;
-      for (const want of CONTENT[id]!) {
-        expect(map[want.id], `${id}.${want.id}`).toBe(want.parameter);
-        expect(sheet.params.find((p) => p.name === want.parameter)?.role).toBe('slot');
-      }
-    },
-  );
+  it.each(FOUR)('%s: each slot maps to its Compose parameter', (id) => {
+    const map = (typeOf(id).code?.compose?.slots ?? {}) as Record<string, string>;
+    for (const want of CONTENT[id]!) {
+      expect(map[want.id], `${id}.${want.id}`).toBe(want.parameter);
+    }
+  });
 
   it.each(FOUR)(
     '%s: the slot node has a fallback only where the field drew before',
