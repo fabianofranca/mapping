@@ -990,7 +990,7 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 <!-- /roteiros -->
 <!-- roteiros: R138 -->
 
-- R138 uses a work folder `W138` with a workspace of its own (`W138/ws/projects`: `m3` and `scaf`, the Material 3 library applied to a project each; `m3lib`, a copy of it; `full`, a copy of `REPO/examples/full-example`; `explib` and `exp`, `codelib`, `sig44`, `sig45`, `null44`, `null45` and `nullbad`, the fixtures that the common block writes; `hints`, a copy of `scaf` with markings written by `jq`), the shell with `jq`, `python3` and ImageMagick and the MCP over stdio (no section 6); no app and no Playwright. R138.1 runs the common block and every part block, and each other step runs alone after it (R138.11 and R138.12 read the two halves of `d_spec`). It depends on no other script.
+- R138 uses a work folder `W138` with a workspace of its own (`W138/ws/projects`: `m3` and `scaf`, `m3lib`, `full`, `exp` and `hints`, the fixture libraries and the specialization files that the common block writes), the shell with `jq`, `python3` and ImageMagick and the MCP over stdio (no section 6); no app. R138.1 runs the common block and every part block; each other step runs alone after it. It depends on no other script.
 
 <!-- /roteiros -->
 <!-- roteiros: R139 -->
