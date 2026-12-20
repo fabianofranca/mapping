@@ -802,7 +802,9 @@ function offenders(id: 'slider') {
     const cases = obj['cases'];
     if ('$switch' in obj && typeof cases === 'object' && cases !== null) {
       const total = Object.keys(cases).length;
-      if (total > 12) found.push(`${path}: $switch of ${total} cases`);
+      // the 36-role tables of the color fields (F3, decision 45) are not enumerated value tables
+      if (total > 12 && !/Color$/.test(String(obj['$switch'])))
+        found.push(`${path}: $switch of ${total} cases`);
     }
     const eq = obj['$eq'];
     if (Array.isArray(eq) && typeof eq[0] === 'string' && numberFields.has(eq[0]))
@@ -823,7 +825,8 @@ describe('EX6 slider — without enumerated tables', () => {
     const switches = [
       ...text('components/slider.json').matchAll(/"\$switch":\s*"([^"]+)"/g),
     ].map((m) => m[1]);
-    expect(switches).toEqual(['width']);
+    // F3 (decision 45) added the role `$switch` of the color fields (`thumbColor`, `activeTrackColor`, ...).
+    expect(switches.filter((f) => !/Color$/.test(f ?? ''))).toEqual(['width']);
     const fields = typeOf('slider').fields;
     for (const key of ['value', 'valueStart', 'valueEnd'])
       expect(fields.find((f) => f.key === key)?.type, key).toBe('number');
@@ -835,7 +838,8 @@ describe('EX6 slider — without enumerated tables', () => {
     // value, which is not stored in a variable): ~25 kB, a quarter of the one from before. L2 (#1078) took the
     // handles out of the `antes do início` and `depois do fim` frames (which can measure 0 and do not hold the handle) and
     // put them at the root, with the position computed once each (the end's and the start's): ceiling of 34 kB (now 32,789). VL3 (#1506) added the `let` and the three step strips: ceiling of 40 kB (now ~38,000).
-    expect(text('components/slider.json').length).toBeLessThan(40_000);
+    // F3 (decision 45): the ten color fields each add a 36-role table in a `let` variable (prettier format): ceiling of 110 kB (now ~98,000).
+    expect(text('components/slider.json').length).toBeLessThan(110_000);
   });
 
   it('the preview and the description talk about a number, not about tenths nor 9 steps', () => {

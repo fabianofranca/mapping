@@ -66,6 +66,9 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 - A 40 by 40 container in the `corner-full` shape, with the 24 icon centered, drawn by the `icon` node (the set's name, as in `icon`).
 - Standard: no background and an `on-surface` icon. Filled: `primary` / `on-primary`. Tonal: `secondary-container` / `on-secondary-container`. Outlined: no background, icon and 1 outline in `on-surface` (the commit's `outlinedIconButtonBorder` uses the content color, not the `outline-variant` token).
 - Disabled: filled and tonal become `on-surface` at 0.1 on the container; the icon and the outline go to 0.38 (`state-disabled-content`) over `on-surface`.
+- **Fields that change the drawing (an empty field draws exactly what the icon button drew before):**
+  - `shape` (`none`, `extraSmall`, `small`, `medium`, `large`, `extraLarge`) sets the corner radius (tokens `corner-none` to `corner-extra-large`) of the `container`, the `outline` and the `state` layer; empty is `corner-full`.
+  - `width` (dp) is the border width of the **outlined** style (`BorderStroke(width, color)` of `OutlinedIconButton`); empty is 1. `color` (a role, no `custom`) is that border's color; empty is `on-surface`. Both change only the outline node, which only the outlined style draws; the disabled outline keeps its `state-disabled-content` opacity.
 
 **Interaction state (`interaction` field)**
 
@@ -81,6 +84,6 @@ The field chooses the resting appearance of a state, as `enabled` chooses the di
 - The state layer of standard and outlined uses `on-surface-variant`, the color the tokens give to the state; the resting icon and outline stay in `on-surface` (the divergence above), so the layer does not have the same color as the icon in these two styles.
 - The content of `standard` and `outlined` is the `LocalContentColor` (`IconButtonDefaults.kt`, lines 44 and 515): the drawing reads the inherited content color (`on-surface` with no parent) when the button is enabled. `filled` and `tonal` have their own content (`on-primary`, `on-secondary-container`) and the disabled one follows `on-surface`: these do not inherit.
 - The disabled 0.1 on the container is literal in the component (the `state-disabled-container` token is 0.12).
-- `shape` is a field and code, and `width` and `color` are the `outlined` style's `border = BorderStroke(width, color)` (`OutlinedIconButton`, `IconButton.kt` line 612), but the drawing does not use them: it keeps the `corner-full` shape and a 1 outline in `on-surface`. `IconButton` has no container width parameter at the pinned commit (`smallContainerSize()` is 40 by 40), so the `Narrow` and `Wide` widths have no field.
+- `IconButton` has no container width parameter at the pinned commit (`smallContainerSize()` is 40 by 40), so the `Narrow` and `Wide` widths have no field.
 
 **Accessibility** (stage #1081; the unit is the dp, 1 dp = 1 component unit): the type has `accessibility.role` `button` and reads the accessible name from the `contentDescription` field. It declares `touchTarget` `expanded` (48 × 48, inherited from the root): Compose enlarges the touch area to the minimum with `minimumInteractiveComponentSize`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/IconButton.kt` (line 178); the role is `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/IconButton.kt` (line 185: `Role.Button`). The overlap of the expanded touch areas between neighbors is audited (`touch-target-overlap`).

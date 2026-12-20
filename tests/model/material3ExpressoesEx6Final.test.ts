@@ -40,6 +40,7 @@ function offenders(id: (typeof SEVEN)[number]): string[] {
       obj['$switch'] !== 'icon' &&
       obj['$switch'] !== 'trackColor' &&
       obj['$switch'] !== 'color' &&
+      !/Color$/.test(String(obj['$switch'])) && // role tables of the color fields (F3, decision 45)
       typeof cases === 'object' &&
       cases !== null
     ) {

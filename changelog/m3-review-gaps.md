@@ -28,6 +28,8 @@
 
 - **`get_code_hints`: the resolved code once per variation (C1, stage #5492).** The answer gains the top-level key `codes`: the resolved block (`symbol`, `definition`, `params`, `values`, `rows`, `notes`, without `variants`) of each variation of a type with `variants`, once, keyed `<specId>/<typeId>#<case>` (the case the annotation's value chooses) or `<specId>/<typeId>` (no case chosen: the base). Each tree annotation of such a type carries `code: "<key>"` in place of the block, so five chips of one case share one block. `codes` is built only when selected (or without `select`) and `select` names it. The guide, `docs/MCP.md` and the tool's description say it.
 
+- **Material 3 draws the visual fields of its action and selection types (F3, #5531, stage #5492).** `button`, `fab`, `extended-fab`, `icon-button`, `icon-toggle-button`, `chip`, `switch`, `checkbox`, `slider` and `segmented-button` change the drawing when a visual field is filled (colors, shape, per-state elevation as the shadow of its level, outlined border width and color, the segments' `space`) and draw as before when it is empty. `segmented-button` `selection` becomes `codeOnly`, and the notices of `icon-button` and `icon-toggle-button` `shape` and the `checkbox` custom colors leave. The `slider` file size ceiling in its test rises to 110,000 bytes (ten 36-role tables).
+
 ## Removido
 
 - **Material 3's signature sheets and their notices (D3, #5527).** The 98 `libraries/material3-compose/signatures/*.compose.json` files, every `signature` and `ignore` key, `fieldModels` and the 56 notices whose `ref` was a sheet (48 `pending`, 8 `diverges`) leave the library; no field is created for the 48 parameters those `pending` notices named (the list is on #5494).

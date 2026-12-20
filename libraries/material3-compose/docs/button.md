@@ -84,6 +84,11 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 - Colors (the same in both modes, with each mode's values): filled `primary` / `on-primary`; tonal `secondary-container` / `on-secondary-container`; elevated `surface-container-low` / `primary`, with the two level 1 shadows (point: `y` 1, `blur` 2; ambient: `y` 1, `blur` 3, `spread` 1; tokens `elevation-1-point` and `elevation-1-ambient`); outlined with no background, content `on-surface-variant` and a 1 outline in `outline-variant`; text with no background and content `primary` (the commit's `defaultTextButtonColors` uses `Primary`, not the `OnSurfaceVariant` token).
 - Disabled: the container becomes `on-surface` at 0.1 (`state-disabled-container-filled`; 0.12 on the tonal, `state-disabled-container`) and the content at 0.38 (`state-disabled-content`), in `on-surface-variant` (in `on-surface` on the tonal); the outlined has the outline at 0.1; the elevated loses the shadow.
 
+- **Fields that change the drawing (an empty field draws exactly what the button drew before):**
+  - `shape` (`none`, `extraSmall`, `small`, `medium`, `large`, `extraLarge`) sets the corner radius (tokens `corner-none` to `corner-extra-large`) of the container, the outline, the state layer and every shadow node; empty is `corner-full`.
+  - `defaultElevation`, `pressedElevation`, `focusedElevation` and `hoveredElevation` (dp): the field of the current `interaction` (`none` reads `defaultElevation`) and, with `enabled` `false`, `disabledElevation` (which then wins over the interaction), when filled, replaces the style's built-in elevation with the shadow of its level: above 0 and below 2 dp level 1, from 2 to below 4 level 2, from 4 to below 7 level 3, from 7 to below 10 level 4, 10 or more level 5 (the `state shadow level N` nodes, with the `elevation-N-point` and `elevation-N-ambient` tokens, drawn like the `surface`'s `shadowElevation`); 0 draws no shadow. The field of another state does not apply, and while the current state's field is empty the built-in elevations of this document stay.
+  - `borderWidth` (dp) replaces the 1 dp stroke of the outlined style and, in any style, draws a border of that width; `color` (a role) is its color, `outline-variant` by default. Only `color`, on an outlined button, recolors the 1 dp stroke; on the other styles it needs `borderWidth`. The border follows `shape`.
+
 **Interaction state (`interaction` field)**
 
 The field chooses the still appearance of a state, as `enabled` chooses the disabled one; it does not enter the `code` or the `variants`. The options are `none` and the states that the commit's `*ButtonTokens.kt` define for the button: `hovered`, `focused` and `pressed` (there is no `Dragged*` in the button tokens, so there is no `dragged`).
@@ -94,6 +99,8 @@ The field chooses the still appearance of a state, as `enabled` chooses the disa
 - **Outline color** (outlined): `OutlineVariant` in the three states, the same as the default.
 
 **What still differs from Compose**
+
+- An elevation shadow needs a container fill to cast from: where the container has no fill (disabled, and the outlined and text styles of the button), the level shadow nodes carry that same empty fill and the shadow may not show in the drawing, while the code still gets the elevation.
 
 - No Material expressive `pressed` shape, no animated ripple and no transition between states (the drawing is a still frame). Compose defines no focus ring for this type in the pinned commit (none of its `*Tokens.kt` carries `FocusIndicatorColor`): none is drawn.
 - The shadow reads the elevation tokens (`$token` in `shadow`: `elevation-1-point` and `elevation-1-ambient` on the root and, at level 2 of the elevated on hover, `elevation-2-point` and `elevation-2-ambient`). A shadow does not accept an expression, so the level 2 shadow is a separate node (`elevated shadow`), visible only on the hovered elevated.
