@@ -7,6 +7,8 @@ import {
   approximateMeasurer,
   fitToMaterialization,
   layoutTrees,
+  moveItems,
+  nudgeItems,
   repairProject,
   replaceContainer,
   sizeDifferences,
@@ -160,5 +162,17 @@ describe('a laid-out child lies outside its container (D1)', () => {
     expect(listed.has('K0')).toBe(false);
     const fitted = fitToMaterialization(pushed, lib.catalog, 'K19', approximateMeasurer);
     expect(rectOf(fitted.project, 'K19').y).toBe(1520);
+  });
+
+  it('moves and nudges the tree whose child lies outside', () => {
+    const p = laid();
+    const root = [{ kind: 'marking' as const, id: 'B' }];
+    const nudged = nudgeItems(p, root, 1, 1);
+    expect(rectOf(nudged, 'K19').y).toBe(1521);
+    const moved = moveItems(p, root, 5, 5);
+    expect(rectOf(moved, 'K19').x).toBe(5);
+    expect(validateProject(nudged).filter((i) => i.code === 'rect-out-of-image')).toEqual(
+      [],
+    );
   });
 });

@@ -650,7 +650,11 @@ export function setBackgroundContainer(
     requireUnlocked(canEditImagePlacement(p, containerId));
     const bounds = imagePixelRect({ width, height });
     for (const m of p.markings) {
-      if (m.containerId === containerId && !containsRect(bounds, m.rect)) {
+      if (
+        m.containerId === containerId &&
+        !containsRect(bounds, m.rect) &&
+        !mayLieOutside(p, m)
+      ) {
         fail('rect-out-of-image', m.id);
       }
     }
