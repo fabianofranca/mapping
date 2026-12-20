@@ -1,5 +1,5 @@
 import type { FieldValues } from './componentFormat';
-import { SIBLING_FIELDS } from './expressions';
+import { SIBLING_FIELDS, SIBLING_PREFIX } from './expressions';
 
 // The position among siblings in the component engine (stage #5491, A4, decision 22): the `$sibling.*` pseudo-fields
 // that an instance receives, like `$style.name` and `$container.*`. Pure functions, no DOM.
@@ -68,4 +68,26 @@ export function siblingPositionsOfList(
   kids: readonly Child[],
 ): ReadonlyMap<string, InstanceSibling> {
   return positionsOfChildren(kids);
+}
+
+const usesCache = new WeakMap<object, boolean>();
+
+function mentionsSibling(node: unknown): boolean {
+  if (typeof node === 'string') return node.includes(SIBLING_PREFIX);
+  if (node === null || typeof node !== 'object') return false;
+  const items: unknown[] = Array.isArray(node) ? node : Object.values(node);
+  return items.some(mentionsSibling);
+}
+
+/**
+ * Does the component cite a `$sibling.*` pseudo-field anywhere (template, sizing, weight)? Memoized by the component, so
+ * the drawing only hands the position to a component that reads it: the others keep their values (and their cache)
+ * when a sibling comes or goes.
+ */
+export function usesSibling(component: object): boolean {
+  const known = usesCache.get(component);
+  if (known !== undefined) return known;
+  const uses = mentionsSibling(component);
+  usesCache.set(component, uses);
+  return uses;
 }

@@ -35,13 +35,9 @@ export function sizeFieldsOf(
     mc.specId,
     mc.annotation,
   );
-  const values = drawingValues(
-    p,
-    mc.annotation,
-    mc.type,
-    DEFAULT_LABEL_TEXTS,
-    people,
-  ).values;
+  const values = drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people, {
+    component: mc.component,
+  }).values;
   const found = resolveSizingFields(drawn.component, values, drawn.tokens, {
     anchor: measuringAnchor(p, marking, mc.component),
     direction: drawn.direction,
@@ -117,7 +113,9 @@ function emptyAxes(
   );
   const resolved = resolveSizing(
     drawn.component,
-    drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people).values,
+    drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people, {
+      component: mc.component,
+    }).values,
     drawn.tokens,
     {
       anchor: measuringAnchor(p, marking, mc.component),
@@ -151,13 +149,9 @@ export function sizeFieldWarnings(
   const mc = markingComponent(p, catalog, id);
   if (mc === null || (fields.width === undefined && fields.height === undefined))
     return [];
-  const values = drawingValues(
-    p,
-    mc.annotation,
-    mc.type,
-    DEFAULT_LABEL_TEXTS,
-    people,
-  ).values;
+  const values = drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people, {
+    component: mc.component,
+  }).values;
   const out: ModelMessage[] = [];
   for (const axis of ['width', 'height'] as const) {
     const key = fields[axis];

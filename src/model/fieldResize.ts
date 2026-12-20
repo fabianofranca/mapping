@@ -65,6 +65,7 @@ function ceilingUnits(
     mc.type,
     DEFAULT_LABEL_TEXTS,
     people,
+    { component: mc.component },
   );
   return resolveWeightLimits(mc.component, values, axis, drawn.tokens, {
     anchor: measuringAnchor(p, marking, mc.component),
@@ -272,6 +273,7 @@ export function placedByLayout(
     parent.type,
     DEFAULT_LABEL_TEXTS,
     people,
+    { component: parent.component },
   );
   const layout = resolveSlotLayout(slot, values, parent.component.formatVersion);
   return !isPlainNone(layout);
