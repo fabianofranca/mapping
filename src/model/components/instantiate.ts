@@ -175,7 +175,7 @@ import { applyGaps } from './strokeGaps';
 import { approximateExtents, lineBaseline, type CapMetrics } from './baseline';
 import { withMeasureMemo } from './measureCache';
 import { WRAP_SLACK } from './textWrap';
-import { TEXT_MIN_TOLERANCE, textTolerance } from './textTolerance';
+import { textTolerance } from './textTolerance';
 import {
   applyTokens,
   defaultFontFamily,
@@ -2879,9 +2879,40 @@ function createEngine(
    */
   const cutBySpace = (kid: Kid, axis: Axis): boolean => {
     const spec = specOf(kid.node, axis);
-    // A `hug` text already wrapped at its space: a word wider than it keeps its width.
-    if (spec === 'hug') return !(kid.node.type === 'text' && axis === 'w');
+    // A `hug` text already wrapped at its space: a word wider than it keeps its width, unless the
+    // `…` cuts it (an `ellipsis` text never goes past its space).
+    if (spec === 'hug')
+      return !(
+        kid.node.type === 'text' &&
+        axis === 'w' &&
+        textFont(kid.node as TextTemplate).ellipsis !== true
+      );
     return typeof spec === 'number';
+  };
+
+  /** What is left of the space for a child after `taken` (null: no known space, or not a flow). */
+  const spaceLeft = (space: AxisSpace, flows: boolean, taken: number): number | null => {
+    const avail = space.content ?? space.bound;
+    return avail === null || !flows ? null : Math.max(0, avail - taken);
+  };
+
+  /** Is the node a text that an `…` cuts on purpose? */
+  const isEllipsisText = (node: TemplateNode): boolean =>
+    node.type === 'text' && textFont(node as TextTemplate).ellipsis === true;
+
+  /** The size of a child cut to the space it gets, if the rule cuts it on `w`. */
+  const cutTo = (kid: Kid, size: number, left: number): number =>
+    cutBySpace(kid, 'w') ? Math.min(size, left) : size;
+
+  /** A child's size after the cut (`cut`) and what the warning follows (`ask`: the cut informs, it never hides the overflow, except an `…` text). */
+  const settleKid = (
+    kid: Kid,
+    size: number,
+    axis: Axis,
+    left: number | null,
+  ): { cut: number; ask: number } => {
+    const cut = left !== null && axis === 'w' ? cutTo(kid, size, left) : size;
+    return { cut, ask: isEllipsisText(kid.node) ? cut : size };
   };
 
   /**
@@ -2906,24 +2937,20 @@ function createEngine(
     const asked: (number | 'fill')[] = [];
     const sizes = kids.map((kid, i): number | 'fill' => {
       const kidSpace = bledSpace(space, bleeds?.[i], kid.node, axis);
-      const avail = kidSpace.content ?? kidSpace.bound;
-      const left =
-        avail === null || !flows
-          ? null
-          : Math.max(0, ordered ? avail - used - layout.gap * i : avail);
+      const left = spaceLeft(kidSpace, flows, ordered ? used + layout.gap * i : 0);
       const given = left === null ? kidSpace : { ...kidSpace, limit: left };
       const size = kidSize(kid, axis, given, others?.[i], layout);
       if (size === 'fill') {
         asked.push(size);
         return size;
       }
-      const clamped = clampTo(limits[i] ?? NO_SIZE_LIMIT, size);
-      // The warning follows what the child asked for (the cut informs, it never hides the overflow).
-      asked.push(clamped);
-      const cut =
-        left !== null && axis === 'w' && cutBySpace(kid, axis)
-          ? Math.min(clamped, left)
-          : clamped;
+      const { cut, ask } = settleKid(
+        kid,
+        clampTo(limits[i] ?? NO_SIZE_LIMIT, size),
+        axis,
+        left,
+      );
+      asked.push(ask);
       if (ordered) used += cut;
       return cut;
     });

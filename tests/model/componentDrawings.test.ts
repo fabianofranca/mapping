@@ -636,7 +636,7 @@ describe('none warning: the app and the drawing proof give the same (#1093)', ()
       ],
     },
   });
-  const TOO_BIG = 'content larger than the box: chip';
+  const TOO_BIG = 'content larger than the box: core';
 
   it('the same instance through the app (componentDrawings) and through the proof (libraryDrawing) warns the same', () => {
     const cat = testCatalog({ ...COMPONENTS, text: chip('text') } as never);

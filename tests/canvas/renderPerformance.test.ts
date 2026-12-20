@@ -448,7 +448,7 @@ describe('component drawing (Material 3)', () => {
     }
   });
 
-  it('each distinct (text, font, limit) is measured once: 26 calls across the 17 components and 40 on the screen', () => {
+  it('each distinct (text, font, limit) is measured once: 40 calls across the 17 components and 58 on the screen', () => {
     const counted = (): { measure: typeof approximateMeasurer; calls: string[] } => {
       const calls: string[] = [];
       const measure: typeof approximateMeasurer = (text, font, maxWidth) => {
@@ -471,7 +471,7 @@ describe('component drawing (Material 3)', () => {
       expect(calls.length, component.id).toBe(new Set(calls).size);
       total += calls.length;
     }
-    expect(total).toBe(26);
+    expect(total).toBe(40);
     const screen = counted();
     for (const instance of M3_SCREEN.instances) {
       const component = typeOf.get(instance.typeId)?.component;
@@ -481,7 +481,7 @@ describe('component drawing (Material 3)', () => {
         idPrefix: instance.id,
       });
     }
-    expect(screen.calls).toHaveLength(40);
+    expect(screen.calls).toHaveLength(58);
   });
 
   budgetIt(
