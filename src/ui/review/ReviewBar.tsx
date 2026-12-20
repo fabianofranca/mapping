@@ -260,8 +260,11 @@ function mergeToConclude(
   // The proposal the app's own merge in progress names is its own, whatever its origin says.
   if (progress !== null && progress.ownMerge && progress.proposalId === p.id)
     return { id: p.id, own: true };
-  const merge = reviewOrigin(p) === 'merge' && p.id !== INCOMING_REVIEW_ID;
-  return merge ? { id: p.id, own: false } : null;
+  // A restore ends like a merge with no line (stage #5290, decisions 7 and 13): the folder goes unless committed.
+  const origin = reviewOrigin(p);
+  const ends =
+    (origin === 'merge' || origin === 'restore') && p.id !== INCOMING_REVIEW_ID;
+  return ends ? { id: p.id, own: false } : null;
 }
 
 /** What the bar of the in-memory merge review offers: Discard merge and Conclude merge… (the commit dialog). */
