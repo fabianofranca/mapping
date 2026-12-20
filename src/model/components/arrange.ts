@@ -560,12 +560,14 @@ function mainOf(child: LayoutChild, row: boolean): number {
   return row ? child.box.width : child.box.height;
 }
 
-/** What a slot asks for the child on its main axis: a `fill` child counts by its content measure, never below its floor. */
+/**
+ * What a slot asks for the child on its main axis: a `fill` child with no root `weight` counts by its content measure,
+ * between its floor and its ceiling (the floor wins over a lower ceiling, as `boundedShare`).
+ */
 function askedMain(child: LayoutChild, row: boolean): number {
   const floor = mainOf(child, row);
-  return child.weight !== undefined && child.contentMain !== undefined
-    ? Math.max(floor, child.contentMain)
-    : floor;
+  if (child.weight === undefined || child.contentMain === undefined) return floor;
+  return Math.max(floor, Math.min(child.contentMain, child.maxMain ?? Infinity));
 }
 
 /**
@@ -805,10 +807,12 @@ export function contentExtent(
   // `"fill"` has no extent to give here: the children ask for their own size.
   children = imposedMain(layout, row, children, null);
   const mains = children.map((c) => askedMain(c, row));
+  // The lines break by the floors, as `layoutPhysical` breaks them: what a child asks does not move its line.
+  const floors = children.map((c) => mainOf(c, row));
   const lines =
     layout.wrap === 'none'
       ? [children.map((_, i) => i)]
-      : breakLines(mains, available, {
+      : breakLines(floors, available, {
           gap: layout.gap,
           maxPerLine: layout.maxPerLine,
           maxLines: layout.maxLines,

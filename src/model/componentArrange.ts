@@ -973,6 +973,7 @@ function arrangeOnce(
         fill,
       };
     });
+    // The slot's floor counts the floors, not what the `fill` children ask: `contentMain` is dropped here.
     const floored = children.map((child, i) => ({
       ...child,
       contentMain: undefined,
