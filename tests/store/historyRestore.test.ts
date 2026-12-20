@@ -330,6 +330,15 @@ describe('restoreHistoryVersion: what it refuses', () => {
     await opened.session.close();
   });
 
+  it('reviewing: a proposal under review restores nothing and writes nothing', async () => {
+    const s = await seed();
+    const h = await openLater(s);
+    h.session.store.setReviewing('review-1');
+    const result = await restoreHistoryVersion(h.session, s.repo, s.source, null);
+    expect(result).toEqual({ ok: false, error: 'reviewing' });
+    expect(await h.storage.listProposals()).toEqual([]);
+  });
+
   it('save-failed: what is pending could not be saved first, so nothing is created', async () => {
     const s = await seed();
     const h = await openLater(s);
