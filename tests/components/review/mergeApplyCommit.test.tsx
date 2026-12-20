@@ -144,8 +144,58 @@ describe('Conclude merge… leaves no proposal behind (stage #5229, RV9, D32/D33
     );
   });
 
-  it('a merge proposal with no merge in progress (rebase, cherry-pick) keeps its folder', async () => {
+  it('a merge proposal with no merge in progress (rebase, cherry-pick): an uncommitted folder is concluded with no line (decision 13)', async () => {
     const history = connect(null);
+    const h = await open('accepted', true);
+    fireEvent.click(plainApply() as HTMLButtonElement);
+    await waitFor(() => expect(h.review.derived.proposal.value?.status).toBe('applied'));
+    await waitFor(() =>
+      expect(history.spies.concludeMerge).toHaveBeenCalledWith('P1', false),
+    );
+    expect(history.spies.concludeMerge).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[data-commit-merge]')).toBeNull();
+  });
+
+  it('a committed folder is kept: with no merge in progress it is asked once and not retried (decision 13)', async () => {
+    const history = connect(null);
+    history.spies.concludeMerge.mockResolvedValue({ status: 'kept' });
+    const h = await open('accepted', true);
+    fireEvent.click(plainApply() as HTMLButtonElement);
+    await waitFor(() => expect(h.review.derived.proposal.value?.status).toBe('applied'));
+    await waitFor(() => expect(history.spies.concludeMerge).toHaveBeenCalledTimes(1));
+    await flush();
+    expect(history.spies.concludeMerge).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[data-commit-merge]')).toBeNull();
+  });
+
+  it('during a terminal merge, a committed merge proposal removes nothing and is not retried (the #5290 case)', async () => {
+    const history = connect({ ...MERGE, ownMerge: false, proposalId: null });
+    history.spies.concludeMerge.mockResolvedValue({ status: 'kept' });
+    const h = await open('accepted', true);
+    fireEvent.click(plainApply() as HTMLButtonElement);
+    await waitFor(() => expect(h.review.derived.proposal.value?.status).toBe('applied'));
+    await waitFor(() =>
+      expect(history.spies.concludeMerge).toHaveBeenCalledWith('P1', false),
+    );
+    await flush();
+    expect(history.spies.concludeMerge).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[data-commit-merge]')).toBeNull();
+  });
+
+  it('the app’s own merge with a kept folder still opens the commit dialog', async () => {
+    const history = connect(MERGE);
+    history.spies.concludeMerge.mockResolvedValue({ status: 'kept' });
+    await open('accepted');
+    fireEvent.click(applyCommit() as HTMLButtonElement);
+    await waitFor(() =>
+      expect(document.querySelector('[data-commit-merge]')).not.toBeNull(),
+    );
+    expect(history.spies.concludeMerge).toHaveBeenCalledWith('P1', true);
+  });
+
+  it('concludes nothing while the History is not ready (the connect notice is B2’s)', async () => {
+    const history = connect(null);
+    history.set.connection({ status: 'no-folder' });
     const h = await open('accepted', true);
     fireEvent.click(plainApply() as HTMLButtonElement);
     await waitFor(() => expect(h.review.derived.proposal.value?.status).toBe('applied'));
