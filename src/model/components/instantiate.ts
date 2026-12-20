@@ -758,6 +758,11 @@ interface AxisSpace {
   readonly content: number | null;
   /** Limit available during measuring (null `content`); null = no known limit. */
   readonly bound: number | null;
+  /**
+   * What is left of the parent's content for this child (rule item 1 of #5491): the space a `hug`
+   * child wraps and measures within. Absent = the whole content (or `bound`).
+   */
+  readonly limit?: number;
 }
 
 /** Available limit per axis to measure a `hug` frame (null = unknown). */
@@ -1919,9 +1924,26 @@ function createEngine(
   const textHeight = (node: TextTemplate, otherSize: number | undefined): number => {
     const spec = specOf(node, 'w');
     const hug = spec === 'hug' || spec === 'max-content';
+    // A `hug` text wraps only where its single line does not fit the width it was given.
+    const wraps =
+      otherSize !== undefined &&
+      otherSize < measureText(node).width - WRAP_SLACK &&
+      spec !== 'max-content';
     const wrap =
-      hug && !(otherSize !== undefined && isCutByMax(node)) ? undefined : otherSize;
+      hug && !wraps && !(otherSize !== undefined && isCutByMax(node))
+        ? undefined
+        : otherSize;
     return paddedTextHeight(node, measureText(node, wrap).height, wrap);
+  };
+
+  /**
+   * A text's width within `space` (rule item 2 of #5491, decision 30): its single line when that
+   * fits, else `min(single line, space)` once it wraps; a word wider than the space keeps its width.
+   */
+  const textWidthWithin = (node: TextTemplate, space: number | null): number => {
+    const single = measureText(node).width;
+    if (space === null || single <= space + WRAP_SLACK) return single;
+    return Math.max(space, textIntrinsic(node, 'min-content'));
   };
 
   const frameHug = (
@@ -1953,7 +1975,7 @@ function createEngine(
   ): number => {
     switch (node.type) {
       case 'text':
-        return axis === 'w' ? measureText(node).width : textHeight(node, otherSize);
+        return axis === 'w' ? textWidthWithin(node, bound) : textHeight(node, otherSize);
       case 'frame':
         return frameHug(node, axis, otherSize, bound);
       case 'path':
@@ -1978,7 +2000,7 @@ function createEngine(
   ): number => {
     const natural =
       node.type === 'text' && axis === 'w'
-        ? measureText(node, bound).width
+        ? textWidthWithin(node, bound)
         : hugSize(node, axis, otherSize, bound);
     return Math.min(bound, Math.max(0, natural));
   };
@@ -2517,7 +2539,10 @@ function createEngine(
   ): number => {
     const stretched = stretchesKid(layout, axis, anchors);
     if (stretched && space.content !== null) return space.content;
-    return Math.max(0, hugSize(node, axis, otherSize, space.content ?? space.bound));
+    return Math.max(
+      0,
+      hugSize(node, axis, otherSize, space.limit ?? space.content ?? space.bound),
+    );
   };
 
   const fillKid = (
@@ -2807,15 +2832,20 @@ function createEngine(
     tolerance: number,
     weights: readonly number[] = [],
     intended: readonly boolean[] = [],
+    asked: readonly (number | 'fill')[] = sizes,
   ): number[] => {
     const fixed = sizes.reduce<number>((sum, s) => sum + (s === 'fill' ? 0 : s), 0);
     let free = 0;
     if (content !== null) {
       const remaining = content - fixed - layout.gap * Math.max(0, sizes.length - 1);
+      const wanted =
+        content -
+        asked.reduce<number>((sum, s) => sum + (s === 'fill' ? 0 : s), 0) -
+        layout.gap * Math.max(0, sizes.length - 1);
       const kept = intended.includes(true)
-        ? mainRemaining(sizes, layout.gap, content, intended)
-        : remaining;
-      warnFit(nodeName(frame), -remaining, -kept, tolerance);
+        ? mainRemaining(asked, layout.gap, content, intended)
+        : wanted;
+      warnFit(nodeName(frame), -wanted, -kept, tolerance);
       free = Math.max(0, remaining);
     }
     const shares = distributeFill(
@@ -2844,34 +2874,60 @@ function createEngine(
     }, -Infinity);
 
   /**
-   * The `ellipsis` text that fits by shrinking (like the `min-width: 0` of a flex item with
-   * `text-overflow`): on a line of known width that exceeds the box, it yields the excess in
-   * proportion to its size and the `…` cuts the rest inside the box, instead of the line running
-   * past the neighboring segment. Only `ellipsis` text shrinks; without it (or without an excess)
-   * the sizes stay as they are.
+   * Does the space cut this child (rule item 2 of #5491)? A px or `hug` child takes at most the
+   * space it is passed; the floors yield to it. `fill`, `%` and the intrinsic sizes are not cut here.
    */
-  const shrinkEllipsis = (
-    kids: readonly Kid[],
-    sizes: readonly (number | 'fill')[],
+  const cutBySpace = (kid: Kid, axis: Axis): boolean => {
+    const spec = specOf(kid.node, axis);
+    // A `hug` text already wrapped at its space: a word wider than it keeps its width.
+    if (spec === 'hug') return !(kid.node.type === 'text' && axis === 'w');
+    return typeof spec === 'number';
+  };
+
+  /**
+   * The children's sizes on `axis` in children order (rule item 1 of #5491): on the main axis of a
+   * `row`/`column` without `wrap`, each unweighted child gets what is left of the content after the
+   * earlier ones and the gaps up to it; on the cross axis (and with `wrap`), the whole content. A px
+   * or `hug` child is cut to its space, and a `hug` text wraps within it. The `fill` (weighted)
+   * children are set aside: `resolveMain` shares what is left among them.
+   */
+  const sizesInOrder = (
     layout: FrameLayout,
-    content: number,
-    tolerance: number,
-  ): (number | 'fill')[] => {
-    const shrinkable = kids.map(
-      (kid, i) =>
-        kid.node.type === 'text' &&
-        typeof sizes[i] === 'number' &&
-        textFont(kid.node as TextTemplate).ellipsis === true,
-    );
-    const total = sizes.reduce<number>((sum, s) => sum + (s === 'fill' ? 0 : s), 0);
-    const excess = total + layout.gap * Math.max(0, sizes.length - 1) - content;
-    const pool = sizes.reduce<number>(
-      (sum, s, i) => sum + (shrinkable[i] === true ? (s as number) : 0),
-      0,
-    );
-    if (excess <= tolerance || pool <= 0) return [...sizes];
-    const cut = Math.min(excess, pool) / pool;
-    return sizes.map((s, i) => (shrinkable[i] === true ? (s as number) * (1 - cut) : s));
+    kids: readonly Kid[],
+    axis: Axis,
+    space: AxisSpace,
+    others: readonly number[] | null,
+    bleeds: readonly Bleed[] | undefined,
+    limits: readonly SizeLimit[],
+  ): { sizes: (number | 'fill')[]; asked: (number | 'fill')[] } => {
+    const flows = layout.kind === 'row' || layout.kind === 'column';
+    const ordered = flows && layout.main === axis && layout.wrap === 'none';
+    let used = 0;
+    const asked: (number | 'fill')[] = [];
+    const sizes = kids.map((kid, i): number | 'fill' => {
+      const kidSpace = bledSpace(space, bleeds?.[i], kid.node, axis);
+      const avail = kidSpace.content ?? kidSpace.bound;
+      const left =
+        avail === null || !flows
+          ? null
+          : Math.max(0, ordered ? avail - used - layout.gap * i : avail);
+      const given = left === null ? kidSpace : { ...kidSpace, limit: left };
+      const size = kidSize(kid, axis, given, others?.[i], layout);
+      if (size === 'fill') {
+        asked.push(size);
+        return size;
+      }
+      const clamped = clampTo(limits[i] ?? NO_SIZE_LIMIT, size);
+      // The warning follows what the child asked for (the cut informs, it never hides the overflow).
+      asked.push(clamped);
+      const cut =
+        left !== null && axis === 'w' && cutBySpace(kid, axis)
+          ? Math.min(clamped, left)
+          : clamped;
+      if (ordered) used += cut;
+      return cut;
+    });
+    return { sizes, asked };
   };
 
   /** Are the `fill` shares at `free` each at least what that `fill` asks for? */
@@ -2982,35 +3038,37 @@ function createEngine(
     bleeds?: readonly Bleed[],
   ): number[] => {
     const limits = kids.map((kid) => limitOf(kid.node, axis));
-    const sizes = kids.map((kid, i): number | 'fill' => {
-      const kidSpace = bledSpace(space, bleeds?.[i], kid.node, axis);
-      const size = kidSize(kid, axis, kidSpace, others?.[i], layout);
-      return size === 'fill' ? size : clampTo(limits[i] ?? NO_SIZE_LIMIT, size);
-    });
+    const { sizes, asked } = sizesInOrder(
+      layout,
+      kids,
+      axis,
+      space,
+      others,
+      bleeds,
+      limits,
+    );
     const tolerance = kidsTolerance(kids, space.content);
     if (layout.main === axis && space.content === null)
       return measureMain(layout, kids, axis, space, others, sizes, limits);
     if (layout.main === axis) {
-      const fitted =
-        axis === 'w' && space.content !== null
-          ? shrinkEllipsis(kids, sizes, layout, space.content, TEXT_MIN_TOLERANCE)
-          : sizes;
       return resolveMain(
         frame,
         layout,
-        fitted,
+        sizes,
         limits,
         space.content,
         tolerance,
-        weightsFor(kids, fitted),
+        weightsFor(kids, sizes),
         kids.map(isIntended),
+        asked,
       );
     }
     const numbers = sizes.map((s) => (s === 'fill' ? 0 : s));
+    const askedNumbers = asked.map((s) => (s === 'fill' ? 0 : s));
     if (space.content !== null) {
       const content = space.content;
       // A child that ignores padding is checked against the frame's box on that side.
-      const checked = numbers.map((n, i) => n - bleedTotal(bleeds?.[i]));
+      const checked = askedNumbers.map((n, i) => n - bleedTotal(bleeds?.[i]));
       const keep = (skip: boolean): number =>
         crossWidest(
           layout,

@@ -581,7 +581,8 @@ describe('instantiate: sizes, style and ids', () => {
         { type: 'text', text, width: 'hug', height: 'hug' },
       ],
     };
-    const { root } = run(tpl, {}, { x: 0, y: 0, width: 300, height: 300 });
+    // Wide enough for the single line: a `hug` text only wraps where its line does not fit.
+    const { root } = run(tpl, {}, { x: 0, y: 0, width: 600, height: 300 });
     const wrapped = child(root, 0);
     const single = child(root, 1);
     const font = { ...FONT, weight: 400 };
@@ -1074,8 +1075,9 @@ describe('$lines: the number of measured lines of a text node', () => {
       },
     );
     expect(calls).toBeGreaterThan(single);
-    // One pass measures the text only once (the engine's `textMemo`, #1078); before there were 3 calls.
-    expect(single).toBe(1);
+    // One pass measures the text twice: its single line, and at the space it wraps in (the engine's
+    // `textMemo`, #1078, remembers each; rule of #5491, a `hug` text wraps at its space).
+    expect(single).toBe(2);
   });
 });
 
@@ -1213,17 +1215,19 @@ describe('instantiate: content larger than the box warning on none (#1093)', () 
   });
   const SMALL: Box = { x: 0, y: 0, width: 58, height: 40 };
   const TOO_BIG = 'content larger than the box: root';
+  // The hug `core` is cut to the space (rule of #5491), so the warning is its own, not the root's.
+  const CORE_TOO_BIG = 'content larger than the box: core';
 
   it('row root warns (87 of content in a box of 58)', () => {
     const result = run4(chip('row'), {}, SMALL);
-    expect(result.overflowWarnings).toEqual([TOO_BIG]);
-    expect(result.shortfalls?.[TOO_BIG]).toBe(29);
+    expect(result.overflowWarnings).toEqual([CORE_TOO_BIG]);
+    expect(result.shortfalls?.[CORE_TOO_BIG]).toBe(29);
   });
 
   it('none root ALSO warns, with the same shortfall on the x axis', () => {
     const result = run4(chip('none'), {}, SMALL);
-    expect(result.overflowWarnings).toEqual([TOO_BIG]);
-    expect(result.shortfalls?.[TOO_BIG]).toBe(29);
+    expect(result.overflowWarnings).toEqual([CORE_TOO_BIG]);
+    expect(result.shortfalls?.[CORE_TOO_BIG]).toBe(29);
   });
 
   it('in a box that fits, nothing', () => {

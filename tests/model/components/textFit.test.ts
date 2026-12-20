@@ -121,8 +121,8 @@ describe('RT1: the first size that fits the width wins', () => {
 });
 
 describe('RT1: hug text', () => {
-  it('a `hug` text without `maxWidth` keeps font.size', () => {
-    const { at } = build(host(text('v', VALUE, FIT, { width: 'hug' })), 100);
+  it('a `hug` text without `maxWidth` keeps font.size where its line fits the space', () => {
+    const { at } = build(host(text('v', VALUE, FIT, { width: 'hug' })), 300);
     expect(at('v').style.fontSize).toBe(41);
     expect(at('v').width).toBeCloseTo(225.5, 9);
   });
