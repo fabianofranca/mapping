@@ -96,6 +96,6 @@ test('a click on the canvas past the container edge does not select the child', 
   if (host === null) throw new Error('no canvas host');
   await page.mouse.click(host.x + host.width - 20, host.y + host.height - 20);
   await expect(
-    page.locator('.tree-row[aria-selected="true"]', { hasText: 'K19' }),
+    page.locator('.tree-row[aria-selected="true"]', { hasText: 'Sized' }),
   ).toHaveCount(0);
 });

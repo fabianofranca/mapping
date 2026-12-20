@@ -1416,6 +1416,7 @@ export function createDrawingCache(): DrawingCache {
     }
     if (p === null) {
       entries = new Map();
+      edges.clear();
       last = {
         p,
         catalog,
@@ -1435,6 +1436,7 @@ export function createDrawingCache(): DrawingCache {
       markings: markingsById,
       containers: containersById,
     } = projectIndex(p);
+    for (const id of edges.keys()) if (!containersById.has(id)) edges.delete(id);
     const allSpecTokens = p.specializations.map((s) => s.spec?.tokens);
     // The project's icon packs, merged into the icon set of each instance (`<pack>:<name>`).
     const packSources: readonly IconPackSource[] = p.iconPacks ?? [];

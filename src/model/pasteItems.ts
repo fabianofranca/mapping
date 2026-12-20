@@ -1,5 +1,5 @@
 import type { CopyIds, CopyOptions } from './clipboard';
-import { underLaidOutParent } from './edgeRule';
+import { mayLieOutside } from './edgeRule';
 import {
   boundingBox,
   clamp,
@@ -688,7 +688,7 @@ function placedMarkings(
     if (
       container &&
       !containsRect(imagePixelRect(container), rect) &&
-      !underLaidOutParent(p, m)
+      !(beside !== null && mayLieOutside(p, beside) && !m.floating && !m.decorative)
     )
       fail('rect-out-of-image', m.id);
     return { ...m, rect };
