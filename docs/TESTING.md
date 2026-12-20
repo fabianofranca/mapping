@@ -992,6 +992,7 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 
 - R139 uses a work folder `W139` with a workspace of its own (`W139/ws/projects`: `m3`, `scaf`, `m3lib` and `hints`, built from `REPO/libraries/material3-compose`), the shell with `jq`, `sha256sum` and ImageMagick and the MCP over stdio (no section 6); no app and no Playwright. R139.1 runs the common block and each other step runs alone after it. It depends on no other script.
 
+<!-- /roteiros -->
 <!-- roteiros: R140 -->
 
 - R140 uses a work folder `W140` with a workspace of its own (`W140/ws/projects`: `m3`, the Material 3 library applied to a project; `m3lib`, a copy of it; `full`, a copy of `REPO/examples/full-example`), the shell with `jq`, `python3` and `git`, the MCP over stdio (no section 6), no app. The steps follow in sequence after R140.1. It depends on no other script.
