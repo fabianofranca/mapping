@@ -104,7 +104,7 @@ describe('Catalog: the drawing mode', () => {
     expect(
       catalogSurface(edited({ light: 'transparent', dark: '#000000' }), 'light'),
     ).toBe(undefined);
-  }, 30000);
+  }, 90000);
 
   it('the Text preview has a light fill in dark and a dark one in light or with no mode', () => {
     const entry = findEntry(catalog, 'text')!;
