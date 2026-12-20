@@ -48,12 +48,11 @@ describe('R9.22 of the script matches the Material 3 package validator', () => {
     expect(altered.warnings.length).toBe(base.warnings.length + 1);
   });
 
-  it('the script says 78 warnings (the 77 visual fields only the code uses, and the new one), and the right path', () => {
+  it('the script says 1 warning (the new one: Material 3 has no visual field only the code uses), and the right path', () => {
     expect(row).toBeDefined();
-    expect(row).toContain('78 warnings');
-    // The package's own warnings are the visual fields F5 of #5492 still draws (`material3VisualFields.test.ts`).
-    expect(base.warnings.filter((w) => w.code !== 'library.fieldOnlyInCode')).toEqual([]);
-    expect(base.warnings).toHaveLength(77);
+    expect(row).toContain('1 warning (the new one)');
+    // F5 of #5492 drew every visual field: the package has no warning of its own (`material3VisualFields.test.ts`).
+    expect(base.warnings).toHaveLength(0);
     expect(row).not.toMatch(/one item in `warnings`/);
     expect(row).toContain('template.children[0].children[9].children[2]');
     expect(row).not.toContain('`children[1]` of the frame');

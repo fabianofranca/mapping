@@ -446,8 +446,8 @@ describe('M5 date-picker — sources and limits', () => {
     }
   });
 
-  it('the file shrinks from 120 kB to under 80 kB (the grid uses tokens and one layer per selection)', () => {
-    expect(text('components/date-picker.json').length).toBeLessThan(80_000);
+  it('the file shrinks from 120 kB to under 100 kB, with the 14 color fields of F5 drawn (the grid uses tokens and one layer per selection)', () => {
+    expect(text('components/date-picker.json').length).toBeLessThan(100_000);
   });
 
   it('a headline text that does not fit is cut on the line (maxLines 1), without a warning', () => {

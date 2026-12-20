@@ -42,7 +42,7 @@ const chars = (value: unknown): number => JSON.stringify(value).length;
 // The chip and top-app-bar sizes follow A3 of #5319 (icon fields without `suggestions`); the chip's follows A2 of #5441 (the `visible` frame, +166); F3 of #5492 draws the chip and switch visual fields (chip 114278 to 158195, switch 89047 to 97183).
 const MAIN_SIZE: Record<string, number> = {
   chip: 158_195,
-  'date-picker': 117_445,
+  'date-picker': 142_760,
   switch: 97_183,
   'top-app-bar': 61_688,
 };

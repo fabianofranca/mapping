@@ -98,7 +98,15 @@ const OPACITY_ALLOWED: Record<string, string> = {
   'list-item':
     'tonal elevation formula of Surface.kt (4.5 × ln(dp + 1) + 2) / 100, like surface',
   carousel: '55% veil over the image (no state token in Compose)',
+  tooltip:
+    'tonal elevation formula of Surface.kt (4.5 × ln(dp + 1) + 2) / 100, like surface',
   'search-bar':
+    'tonal elevation formula of Surface.kt (4.5 × ln(dp + 1) + 2) / 100, like surface',
+  'bottom-sheet':
+    'tonal elevation formula of Surface.kt (4.5 × ln(dp + 1) + 2) / 100, like surface',
+  'alert-dialog':
+    'tonal elevation formula of Surface.kt (4.5 × ln(dp + 1) + 2) / 100, like surface',
+  'dropdown-menu':
     'tonal elevation formula of Surface.kt (4.5 × ln(dp + 1) + 2) / 100, like surface',
 };
 const RADIUS_ALLOWED: Record<string, string> = {
