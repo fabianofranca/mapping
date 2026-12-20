@@ -352,3 +352,59 @@ describe('an ended review while the repository cannot be read (stage #5290, B2, 
     expect(history.spies.addPendingConclusion).not.toHaveBeenCalled();
   });
 });
+
+describe('an ended restore review concludes like a merge, with no line (stage #5290, E1, decisions 7, 13 and 15)', () => {
+  const RID = 'restore-abc1234';
+
+  async function openRestore() {
+    const { base, proposal } = richScenario(RID);
+    const decidedProposal = decided(
+      proposal,
+      base,
+      { level: 'proposal', id: null },
+      'accepted',
+    );
+    const h = await openReviewHarness({
+      proposals: [decidedProposal],
+      files: { [`proposals/${RID}/images/nova.webp`]: 'WEBP' },
+    });
+    h.review.open(RID);
+    renderInEditor(h, <ReviewBar onExit={() => {}} />);
+    return h;
+  }
+
+  it('removes the folder when the review ends, asking for no resolved line and no commit dialog', async () => {
+    const history = connect(null);
+    const h = await openRestore();
+    fireEvent.click(plainApply() as HTMLButtonElement);
+    await waitFor(() => expect(h.review.derived.proposal.value?.status).toBe('applied'));
+    await waitFor(() =>
+      expect(history.spies.concludeMerge).toHaveBeenCalledWith(RID, false),
+    );
+    expect(history.spies.concludeMerge).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[data-commit-merge]')).toBeNull();
+  });
+
+  it('a committed folder is kept: asked once and not retried', async () => {
+    const history = connect(null);
+    history.spies.concludeMerge.mockResolvedValue({ status: 'kept' });
+    const h = await openRestore();
+    fireEvent.click(plainApply() as HTMLButtonElement);
+    await waitFor(() => expect(h.review.derived.proposal.value?.status).toBe('applied'));
+    await waitFor(() => expect(history.spies.concludeMerge).toHaveBeenCalledTimes(1));
+    await flush();
+    expect(history.spies.concludeMerge).toHaveBeenCalledTimes(1);
+  });
+
+  it('with the History not ready it goes to the pending list', async () => {
+    const history = connect(null);
+    history.set.connection({ status: 'permission' });
+    const h = await openRestore();
+    fireEvent.click(plainApply() as HTMLButtonElement);
+    await waitFor(() => expect(h.review.derived.proposal.value?.status).toBe('applied'));
+    await waitFor(() =>
+      expect(history.spies.addPendingConclusion).toHaveBeenCalledWith(RID, false),
+    );
+    expect(history.spies.concludeMerge).not.toHaveBeenCalled();
+  });
+});

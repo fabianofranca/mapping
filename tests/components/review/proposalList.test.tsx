@@ -615,3 +615,40 @@ describe('rejected proposals and Conclude review in the list (stage #2085)', () 
     ).toBeNull();
   });
 });
+
+describe('a restore proposal is not listed (stage #5290, E1, decisions 7 and 19)', () => {
+  const restore = (status: 'open' | 'rejected') =>
+    ({
+      ...richScenario('restore-abc1234').proposal,
+      title: 'Restore of abc1234',
+      status,
+    }) as Proposal;
+
+  it.each(['open', 'rejected'] as const)(
+    'a %s restore is not listed, not counted and not fresh; an ordinary one still is',
+    async (status) => {
+      const ordinary = { ...richScenario('P1').proposal, title: 'Checkout' };
+      const h = await openReviewHarness({ proposals: [ordinary, restore(status)] });
+      renderInEditor(
+        h,
+        <>
+          <ProposalList onHelp={noop} onScan={noop} />
+          <StatusBar />
+        </>,
+      );
+      expect(
+        screen.getAllByRole('listitem').filter((r) => r.dataset.proposal),
+      ).toHaveLength(1);
+      expect(screen.queryByText('Restore of abc1234')).toBeNull();
+      expect(h.review.derived.freshIds.value).toEqual(['P1']);
+      expect(h.review.open('restore-abc1234').ok).toBe(true);
+    },
+  );
+
+  it('only a restore: the list shows the empty state', async () => {
+    const h = await openReviewHarness({ proposals: [restore('open')] });
+    renderInEditor(h, <ProposalList onHelp={noop} onScan={noop} />);
+    expect(screen.getByRole('heading', { name: 'No proposals yet' })).toBeTruthy();
+    expect(h.review.derived.freshIds.value).toEqual([]);
+  });
+});
