@@ -693,8 +693,9 @@ export function layoutChildren(
   children: readonly LayoutChild[],
   direction: Direction = 'ltr',
   mainHug = false,
+  inOrder: LimitedAxes | false = false,
 ): Box[] {
-  const boxes = layoutPhysical(slot, layout, children, mainHug);
+  const boxes = layoutPhysical(slot, layout, children, mainHug, inOrder);
   return direction === 'rtl'
     ? mirrorInContent(slot, layout.padding, boxes, layout.grain)
     : boxes;
@@ -724,6 +725,7 @@ function layoutPhysical(
   layout: ResolvedSlotLayout,
   children: readonly LayoutChild[],
   mainHug: boolean,
+  inOrder: LimitedAxes | false,
 ): Box[] {
   if (layout.type === 'grid') return layoutGrid(slot, layout, children);
   if (layout.type === 'none') return layoutOverlaid(slot, layout, children);
@@ -733,6 +735,8 @@ function layoutPhysical(
   // An `itemSize` slot imposes the main size on each child (a pager): nothing is left to share by `weight`. A
   // `"fill"` on a main axis that hugs the children has no extent to give: each child keeps its own size.
   children = imposedMain(layout, row, children, mainHug ? null : geometry.mainContent);
+  if (inOrder && layout.itemSize === undefined)
+    children = cutInOrder(layout, geometry, children, inOrder);
   const mains = children.map((c) => mainOf(c, row));
   const broken = wrapped
     ? breakLines(mains, geometry.mainContent, {
@@ -757,6 +761,113 @@ function layoutPhysical(
     line.forEach((index, i) => (out[index] = place[i] as Box));
   });
   return out;
+}
+
+/** The smallest a laid-out child can get: one image pixel (`grain`), never 0. */
+const leastOf = (layout: ResolvedSlotLayout): number => layout.grain ?? 1;
+
+/**
+ * The axes of the slot's box that are a limit (the marking was sized without the children, `px`, `fill`, or by its own
+ * parent). A `hug` axis is the children's own result, never their limit: that room comes from the marking's own space.
+ */
+export interface LimitedAxes {
+  readonly width: boolean;
+  readonly height: boolean;
+}
+
+/** What a `row`/`column` slot passes each child on its two axes (`undefined`: the layout gives that axis its own size). */
+export interface PassedSpace {
+  readonly width?: number | undefined;
+  readonly height?: number | undefined;
+}
+
+/**
+ * The space each child of a `row`/`column` slot is passed (the rule, item 1 of #5491): the children are measured in
+ * array order, each unweighted one gets what is left of the content after the earlier unweighted ones and the `gap`s up
+ * to it (weighted children are set aside and share the rest), and the cross axis is the content. With `wrap` a child
+ * gets the whole line. A scrolling axis passes no limit.
+ */
+function spacesOf(
+  layout: ResolvedSlotLayout,
+  geometry: SlotGeometry,
+  children: readonly LayoutChild[],
+  limited: LimitedAxes,
+): PassedSpace[] {
+  const { row } = geometry;
+  const scrolled = slotScrollAxis(layout);
+  const mainScrolls = scrolled === (row ? 'x' : 'y');
+  const wrapped = layout.wrap !== 'none';
+  const least = leastOf(layout);
+  const mainOpen = mainScrolls || !(row ? limited.width : limited.height);
+  const crossOpen =
+    wrapped ||
+    (scrolled !== undefined && !mainScrolls) ||
+    !(row ? limited.height : limited.width);
+  let left = geometry.mainContent;
+  return children.map((c) => {
+    const room = wrapped
+      ? geometry.mainContent
+      : c.weight === undefined
+        ? left
+        : undefined;
+    const main = mainOpen || room === undefined ? undefined : Math.max(least, room);
+    if (c.weight === undefined) left -= Math.min(mainOf(c, row), Math.max(0, left));
+    left -= layout.gap;
+    const cross =
+      crossOpen || fillsCross(c, row)
+        ? undefined
+        : Math.max(least, geometry.crossContent);
+    return row ? { width: main, height: cross } : { width: cross, height: main };
+  });
+}
+
+/** The slot sizes the child's cross axis (`fill`), so it is no limit to it. */
+const fillsCross = (c: LayoutChild, row: boolean): boolean =>
+  c.fill?.[row ? 'height' : 'width'] !== undefined;
+
+/** `size` cut to `space` (no cut without one). */
+const cutTo = (size: number, space: number | undefined): number =>
+  space === undefined ? size : Math.min(size, space);
+
+/** The children with each one's main and cross size cut to the space it was passed (px and `hug` alike, floors yield). */
+function cutInOrder(
+  layout: ResolvedSlotLayout,
+  geometry: SlotGeometry,
+  children: readonly LayoutChild[],
+  limited: LimitedAxes,
+): readonly LayoutChild[] {
+  return spacesOf(layout, geometry, children, limited).map((space, i) => {
+    const c = children[i] as LayoutChild;
+    const box = {
+      ...c.box,
+      width: cutTo(c.box.width, space.width),
+      height: cutTo(c.box.height, space.height),
+    };
+    return { ...c, box };
+  });
+}
+
+/** The space each child gets, for the caller to bound the child's own measure (`hug`) in the next pass. */
+export function passedSpaces(
+  slot: Box,
+  layout: ResolvedSlotLayout,
+  children: readonly LayoutChild[],
+  limited: LimitedAxes,
+): readonly PassedSpace[] {
+  if (layout.type === 'none') {
+    const width = slot.width - layout.padding.left - layout.padding.right;
+    const height = slot.height - layout.padding.top - layout.padding.bottom;
+    return children.map(() => ({
+      width: limited.width ? width : undefined,
+      height: limited.height ? height : undefined,
+    }));
+  }
+  if (layout.type === 'grid') return children.map(() => ({}));
+  const geometry = slotGeometry(slot, layout);
+  const imposed = layout.itemSize === undefined;
+  return imposed
+    ? spacesOf(layout, geometry, children, limited)
+    : children.map(() => ({}));
 }
 
 /** The children with the weighted ones of each line grown by their share (the others untouched). */
