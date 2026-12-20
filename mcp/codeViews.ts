@@ -136,6 +136,19 @@ function projectRows(
   return rowsJson(entry.rows, (path) => resolveDefinition(ctx, specId, platform, path));
 }
 
+/** The `variants` of a `code` entry without the sheet keys (`signature`, `ignore`) of its cases. */
+function withoutSheetKeys(variants: NonNullable<SpecCode['variants']>) {
+  const cases = Object.fromEntries(
+    Object.entries(variants.cases).map(([key, kase]) => {
+      const kept: Record<string, unknown> = { ...kase };
+      delete kept['signature'];
+      delete kept['ignore'];
+      return [key, kept];
+    }),
+  );
+  return { ...variants, cases } as NonNullable<SpecCode['variants']>;
+}
+
 /** Single shape of a `code` entry: `symbol`, `definition` (or `null`) and the rest (`params`, `values`, `rows`, `notes`). */
 function codeEntryJson(
   entry: SpecCode,
@@ -148,6 +161,7 @@ function codeEntryJson(
   // A signature sheet is no longer read (`SPEC_NO_SIGNATURES_FORMAT_VERSION`): its keys never reach the agent.
   delete (rest as { signature?: string }).signature;
   delete (rest as { ignore?: string[] }).ignore;
+  if (rest.variants !== undefined) rest.variants = withoutSheetKeys(rest.variants);
   return {
     symbol,
     definition,

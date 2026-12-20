@@ -262,7 +262,7 @@ const MISSING_TODAY: string[] = [
   'spec:origins[].valueSource=literal',
   // `sources[].signature` (formatVersion 16, stage #1079): Material 3 covers `fieldModels`, `signature`, `ignore`, `calls`,
   // `formats` and the importer notices (S5); `sources[].signature` is covered by tests/model/specV16.test.ts and
-  // tests/model/librarySignature.test.ts.
+  // tests/model/specNoSheets.test.ts.
   'spec:layers[].annotationTypes[].sources[].signature',
   // `copy-field` migration step and its `when` (formatVersion 19, stage #2164, CF1): the examples and libraries
   // carry no migrations with it in this stage; covered by tests/model/specCopyField.test.ts.
