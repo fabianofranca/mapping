@@ -2132,7 +2132,7 @@ const enUS: readonly HelpSection[] = [
           },
           {
             term: 'warning',
-            text: 'Allows use: missing font, unused file, a field the drawing does not use (unless it is codeOnly) and a codeOnly field that the drawing uses, content larger than the box, an ignore name the signature sheet does not have, an inherit name that no frame or component node of the library offers.',
+            text: 'Allows use: missing font, unused file, a field the drawing does not use (unless it is codeOnly) and a codeOnly field that the drawing uses, content larger than the box, an inherit name that no frame or component node of the library offers.',
           },
         ],
       },
@@ -3346,7 +3346,7 @@ const ptBR: readonly HelpSection[] = [
           },
           {
             term: 'warning',
-            text: 'Deixa usar: fonte ausente, arquivo sem uso, campo que o desenho não usa (a menos que seja codeOnly) e campo codeOnly que o desenho usa, conteúdo maior que a caixa, nome de ignore que a ficha de assinatura não tem, nome de inherit que nenhum frame ou nó component da biblioteca oferece.',
+            text: 'Deixa usar: fonte ausente, arquivo sem uso, campo que o desenho não usa (a menos que seja codeOnly) e campo codeOnly que o desenho usa, conteúdo maior que a caixa, nome de inherit que nenhum frame ou nó component da biblioteca oferece.',
           },
         ],
       },
