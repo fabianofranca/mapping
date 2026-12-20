@@ -854,14 +854,7 @@ export function passedSpaces(
   children: readonly LayoutChild[],
   limited: LimitedAxes,
 ): readonly PassedSpace[] {
-  if (layout.type === 'none') {
-    const width = slot.width - layout.padding.left - layout.padding.right;
-    const height = slot.height - layout.padding.top - layout.padding.bottom;
-    return children.map(() => ({
-      width: limited.width ? width : undefined,
-      height: limited.height ? height : undefined,
-    }));
-  }
+  if (layout.type === 'none') return children.map(() => ({}));
   if (layout.type === 'grid') return children.map(() => ({}));
   const geometry = slotGeometry(slot, layout);
   const imposed = layout.itemSize === undefined;

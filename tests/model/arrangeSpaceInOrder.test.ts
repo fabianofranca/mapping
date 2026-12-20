@@ -274,6 +274,15 @@ describe('arrangeMarking: the space is passed in children order (decision 21 of 
     expect(rectOf(project, 'C').width).toBe(8);
   });
 
+  it('a child the space ran out before is left one pixel, with a warning that blocks nothing', () => {
+    const { project, warnings } = arrange(
+      withKids('row-100', ['fixed-136', 'fixed-item']),
+    );
+    expect(rectOf(project, 'T1').width).toBe(100);
+    expect(rectOf(project, 'T2').width).toBe(1);
+    expect(warnings.map((w) => w.text)).toContain('no space left for fixed-item');
+  });
+
   it('a second run of the layout on its own output changes nothing', () => {
     const once = arrange(withKids('row-200', ['fixed-136', 'fixed-136', 'weight-1']));
     const twice = arrange(once.project);

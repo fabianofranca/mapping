@@ -1039,6 +1039,24 @@ function arrangeOnce(
     translate(kid.id, target.x - before.x, target.y - before.y);
   };
 
+  /** Decision 7 of #5491: a child the space ran out before gets one image pixel and a warning, never a block. */
+  const warnNoSpace = (
+    kids: readonly Marking[],
+    spaces: readonly PassedSpace[],
+    least: number,
+  ): void => {
+    kids.forEach((kid, i) => {
+      const space = spaces[i];
+      if (space === undefined) return;
+      const none = [space.width, space.height].some(
+        (v) => v !== undefined && v <= least + 1e-6,
+      );
+      if (!none) return;
+      const label = labelOf(kid.id);
+      warn(modelMessage('arrange.noSpace', { label }, `no space left for ${label}`));
+    });
+  };
+
   const arrangeOne = (id: string) => {
     const info = containerAt(id);
     if (info === null) return;
@@ -1214,15 +1232,17 @@ function arrangeOnce(
       }
       // A `hug` axis is its children's result: only the other axes limit them (the marking's own space bounds the hug).
       const limited = { width: !sized.hugW, height: !sized.hugH };
+      const laidOut = { ...w.slot.layout, grain: 1 / density };
       const targets = layoutChildren(
         box,
-        { ...w.slot.layout, grain: 1 / density },
+        laidOut,
         w.children,
         info.direction,
         mainHug,
         limited,
       );
-      const spaces = passedSpaces(box, w.slot.layout, w.children, limited);
+      const spaces = passedSpaces(box, laidOut, w.children, limited);
+      warnNoSpace(w.slot.kids, spaces, 1 / density);
       w.slot.kids.forEach((kid, i) => {
         const space = spaces[i];
         if (space !== undefined) passed.set(kid.id, space);
