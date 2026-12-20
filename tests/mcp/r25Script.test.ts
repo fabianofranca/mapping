@@ -150,7 +150,7 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     // the 71 of A3's `icon` fields and the 44 of A4's free colors (the `color` fields, the `null` values and the `{hex}` formats).
     expect(old.errors.length + (old.data['moreErrors'] as number)).toBe(
       // B4 (#5347): one more `usage` error (the Transition type) and one for its `arrows` look.
-      362 + 3 + 50 + 6 + 71 + 44 + 4 + 1 + 1,
+      362 + 3 + 50 + 6 + 71 + 44 + 4 + 1 + 1 + 3, // B2 (#5511): the button's `filled` case, 3 more
     );
     expect(snapshot(dir)).toEqual(before);
   });
@@ -308,7 +308,7 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
     // the 71 of A3's `icon` fields and the 44 of A4's free colors.
     expect(old.errors.length + (old.data['moreErrors'] as number)).toBe(
       // B4 (#5347): one more `usage` error (the Transition type) and one for its `arrows` look.
-      363 + 3 + 50 + 8 + 71 + 44 + 4 + 1 + 1,
+      363 + 3 + 50 + 8 + 71 + 44 + 4 + 1 + 1 + 3, // B2 (#5511): the button's `filled` case, 3 more
     );
     expect(snapshot(tela)).toEqual(beforeTela);
   });
