@@ -140,14 +140,14 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     expect(by(18)).toBe(0);
     expect(by(21)).toBe(0);
     expect(by(23)).toBe(0);
-    // F1 (#5529): the 34 `codeOnly` fields of Material 3 are errors below `formatVersion` 24.
-    expect(by(24)).toBe(34);
+    // F1 (#5529): the 34 (41 after F2) `codeOnly` fields of Material 3 are errors below `formatVersion` 24.
+    expect(by(24)).toBe(41);
     expect(by(26)).toBe(0);
     expect(by(29)).toBe(0);
     expect(by(30)).toBe(0);
     expect(by(32)).toBe(0);
-    // (the 34 `codeOnly` errors of F1 take 34 of the 100 places: 45 became 11)
-    expect(by(43)).toBe(11);
+    // (the 41 `codeOnly` errors of F1 and F2 take 41 of the 100 places: 45 became 4)
+    expect(by(43)).toBe(4);
     // The list is capped at 100: the rest are the `moreErrors`.
     expect(old.errors).toHaveLength(100);
     // 362 errors before D1 and C1, plus the 3 of D1, one `usage` error for each of the library's 50 types (C1 and C2)
@@ -155,8 +155,8 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     expect(old.errors.length + (old.data['moreErrors'] as number)).toBe(
       // B4 (#5347): one more `usage` error (the Transition type) and one for its `arrows` look.
       // D3 (#5527): the library has no sheet (98 `signature` and 98 `ignore` keys fewer) and carries 60 `null`s (45).
-      // F1 (#5529): the 34 `codeOnly` fields of Material 3 are errors below `formatVersion` 24.
-      362 + 3 + 50 + 6 + 71 + 44 + 4 + 1 + 1 - 196 + 60 + 34 + 1, // B2 (#5511): the button's `filled` case, 1 more (no sheet to absorb it)
+      // F1 (#5529): the 34 (41 after F2) `codeOnly` fields of Material 3 are errors below `formatVersion` 24.
+      362 + 3 + 50 + 6 + 71 + 44 + 4 + 1 + 1 - 196 + 60 + 41 + 1, // B2 (#5511): the button's `filled` case, 1 more (no sheet to absorb it)
     );
     expect(snapshot(dir)).toEqual(before);
   });
@@ -297,8 +297,8 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
     // A3 (#5319): each `icon` field is also an error of its `imageVector` mapping (31) and of 43.
     // A4 (#5319): the `<key>Custom` color fields (31) and the `null` values of the free colors (43) come before them.
     expect(by(31)).toBe(50);
-    // (the 34 `codeOnly` errors of F1 take 34 of the 100 places: 44 became 10)
-    expect(by(43)).toBe(10);
+    // (the 41 `codeOnly` errors of F1 and F2 take 41 of the 100 places: 44 became 3)
+    expect(by(43)).toBe(3);
     // The cap of 100 hides the rest: every visible error is one of the listed versions.
     const known = [15, 17, 18, 21, 23, 24, 26, 29, 30, 31, 32, 41, 43].reduce(
       (sum, v) => sum + by(v),
@@ -316,8 +316,8 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
     expect(old.errors.length + (old.data['moreErrors'] as number)).toBe(
       // B4 (#5347): one more `usage` error (the Transition type) and one for its `arrows` look.
       // D3 (#5527): 196 sheet keys fewer and 60 `null`s (45).
-      // F1 (#5529): the 34 `codeOnly` fields of Material 3 are errors below `formatVersion` 24.
-      363 + 3 + 50 + 8 + 71 + 44 + 4 + 1 + 1 - 196 + 60 + 34 + 1, // B2 (#5511): the button's `filled` case, 1 more (no sheet to absorb it)
+      // F1 (#5529): the 34 (41 after F2) `codeOnly` fields of Material 3 are errors below `formatVersion` 24.
+      363 + 3 + 50 + 8 + 71 + 44 + 4 + 1 + 1 - 196 + 60 + 41 + 1, // B2 (#5511): the button's `filled` case, 1 more (no sheet to absorb it)
     );
     expect(snapshot(tela)).toEqual(beforeTela);
   });

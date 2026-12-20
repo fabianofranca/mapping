@@ -21,7 +21,7 @@ const SEVEN = [
  * Each `$switch` with more than 12 cases and each `$eq` over a `number` field of the type. The exception is the
  * `$switch` over the `icon` field (icon name in Compose → id of the icon set): it is a name
  * translation, not a table of numbers, and the format has no text function for it. The same
- * goes for the `$switch` over `trackColor` (MF5): it picks a ColorScheme role.
+ * goes for the `$switch` over `trackColor` and `color` (MF5, F2): it picks a ColorScheme role.
  */
 function offenders(id: (typeof SEVEN)[number]): string[] {
   const numberFields = new Set(
@@ -39,6 +39,7 @@ function offenders(id: (typeof SEVEN)[number]): string[] {
       '$switch' in obj &&
       obj['$switch'] !== 'icon' &&
       obj['$switch'] !== 'trackColor' &&
+      obj['$switch'] !== 'color' &&
       typeof cases === 'object' &&
       cases !== null
     ) {

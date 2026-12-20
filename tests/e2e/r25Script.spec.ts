@@ -227,7 +227,7 @@ interface Disk {
 
 /**
  * The package window's count line: no error. The warnings are the library's visual fields only the code uses
- * (`library.fieldOnlyInCode`, F1 of #5492: 253 in Material 3 and more in the test libraries' extra fields) plus
+ * (`library.fieldOnlyInCode`, F1 of #5492: 201 in Material 3 after F2 and more in the test libraries' extra fields) plus
  * the step's own, which `tests/mcp/r25Script*.test.ts` count exactly.
  */
 const NO_OWN_WARNING = /0 error\(s\) and \d+ warning\(s\)/;

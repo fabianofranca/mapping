@@ -1669,7 +1669,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     {
       type: 'progress-indicator',
       old: 'compose: `color`, `gapSize` and `strokeWidth` only go into the code; the drawing keeps the default color, gap and thickness, so check them on screen.',
-      neu: 'compose: `color`, `gapSize`, `strokeWidth` and `strokeCap` only go into the code; the drawing keeps the default look (Butt gap too), so check on screen',
     },
     {
       type: 'progress-indicator',
@@ -2255,7 +2254,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       }
     });
 
-    it('progress-indicator: color, strokeWidth and gapSize do not change the drawing', () => {
+    it('progress-indicator: color, strokeWidth and gapSize change the drawing (F2, decisions 45-48)', () => {
       const entry = entryOf('progress-indicator');
       for (const mode of MODES) {
         for (const shape of ['circular', 'linear']) {
@@ -2266,7 +2265,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
             vals({ shape, progress: 0.5, color: 'error', strokeWidth: 8, gapSize: 8 }),
             mode,
           );
-          expect(JSON.stringify(set.root), `${shape} ${mode}`).toBe(
+          expect(JSON.stringify(set.root), `${shape} ${mode}`).not.toBe(
             JSON.stringify(base.root),
           );
         }

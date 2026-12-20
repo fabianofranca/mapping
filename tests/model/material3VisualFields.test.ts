@@ -9,14 +9,6 @@ import { SPEC_FILE, files } from '../support/material3Library';
 
 /** The visual fields of each type that only the code uses, in the order the specialization declares them. */
 const REMAINING: Record<string, string[]> = {
-  scaffold: ['contentColor'],
-  surface: ['contentColor', 'contentColorCustom'],
-  'lazy-column': ['horizontal', 'vertical'],
-  'lazy-row': ['horizontal', 'vertical'],
-  'lazy-vertical-grid': ['horizontal', 'vertical', 'reverseLayout'],
-  'horizontal-pager': ['horizontal', 'vertical'],
-  text: ['fontSize', 'letterSpacing', 'lineHeight', 'softWrap', 'minLines'],
-  image: ['alpha'],
   'top-app-bar': ['expandedHeight', 'scrolledContainerColor', 'collapsedHeight'],
   button: [
     'defaultElevation',
@@ -88,36 +80,6 @@ const REMAINING: Record<string, string[]> = {
     'trailingIconColor',
     'iconContentColor',
     'disabledIconContentColor',
-  ],
-  card: [
-    'shape',
-    'containerColor',
-    'containerColorCustom',
-    'contentColor',
-    'contentColorCustom',
-    'disabledContainerColor',
-    'disabledContentColor',
-    'defaultElevation',
-    'pressedElevation',
-    'focusedElevation',
-    'hoveredElevation',
-    'draggedElevation',
-    'disabledElevation',
-    'borderWidth',
-    'color',
-  ],
-  'list-item': [
-    'containerColor',
-    'headlineColor',
-    'leadingIconColor',
-    'overlineColor',
-    'supportingColor',
-    'trailingIconColor',
-    'disabledHeadlineColor',
-    'disabledLeadingIconColor',
-    'disabledTrailingIconColor',
-    'tonalElevation',
-    'shadowElevation',
   ],
   'navigation-bar': ['containerColor', 'contentColor', 'tonalElevation'],
   'bottom-sheet': [
@@ -197,7 +159,6 @@ const REMAINING: Record<string, string[]> = {
     'timeSelectorSelectedContentColor',
     'timeSelectorUnselectedContentColor',
   ],
-  badge: ['containerColor', 'containerColorCustom', 'contentColor', 'contentColorCustom'],
   snackbar: [
     'shape',
     'containerColor',
@@ -217,7 +178,6 @@ const REMAINING: Record<string, string[]> = {
     'titleContentColor',
     'actionContentColor',
   ],
-  'progress-indicator': ['color', 'colorCustom', 'strokeWidth', 'gapSize'],
   'secure-text-field': ['shape', 'horizontal', 'vertical'],
   'alert-dialog': [
     'style',

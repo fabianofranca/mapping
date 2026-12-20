@@ -42,6 +42,7 @@ const DRAWN = new Set([
   'column.background',
   'divider.color',
   'progress-indicator.trackColor',
+  'progress-indicator.color',
 ]);
 const HEX = '#1E88E5';
 

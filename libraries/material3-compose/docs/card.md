@@ -20,7 +20,7 @@ Annotation type: `card` (Components layer).
 | `fixedHeight`    | Fixed height (dp) | number | no       |                                                    |          | Height in dp when Height is fixed. Dragging the marking's edge writes it.                                                                                                                                                  |
 | `weight`         | Weight            | number | no       |                                                    |          | Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight.                                                                                               |
 
-The color fields `containerColor` and `contentColor` are code-only (the drawing keeps the Material 3 default roles). Each also takes `custom`, with the `<key>Custom`-style sibling field (`containerColorCustom`, `contentColorCustom`): a free `#RRGGBB` written as `Color(0xFFRRGGBB)` in the code, and it replaces the role argument (never both).
+The color fields `containerColor` and `contentColor` each also take `custom`, with the `<key>Custom`-style sibling field (`containerColorCustom`, `contentColorCustom`): a free `#RRGGBB` written as `Color(0xFFRRGGBB)` in the code, and it replaces the role argument (never both). The drawing follows them (see "How the drawing follows Compose").
 
 ## Compose
 
@@ -81,10 +81,17 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 **How the drawing follows Compose**
 
-- The radius is `corner-medium` (12) in the three styles.
+- The radius is `corner-medium` (12) in the three styles, unless `shape` says otherwise.
 - `filled` uses `surface-container-highest`, with no shadow and no outline; `elevated` uses `surface-container-low` with the two level 1 shadows (point: `y` 1, `blur` 2; ambient: `y` 1, `blur` 3, `spread` 1; tokens `elevation-1-point` and `elevation-1-ambient`); `outlined` uses `surface` with a 1 outline in `outline-variant`, on the inside. The values change with the mode (light and dark).
 - The content color is the background's `contentColorFor`, `on-surface`: the title uses it. The subtitle and the supporting text use `on-surface-variant`, like the `bodyMedium` of a Material card.
 - The title is `title-medium` (16/24, weight 500) and the subtitle and the supporting text are `body-medium` (14/20, weight 400), with the letter spacing from the tokens. No `family`: the font is the theme's `font-sans`.
+- **Fields that change the drawing (an empty field draws exactly what the card drew before):**
+  - `shape` (`none`, `extraSmall`, `small`, `medium`, `large`, `extraLarge`) sets the corner radius (tokens `corner-none` to `corner-extra-large`) of the root, the clip frame, the shadow nodes, the state layer and the focus ring; empty is `corner-medium`.
+  - `containerColor` (`custom` reads `containerColorCustom`) replaces the style's fill on the root and on every node that repeats it (the shadow nodes).
+  - `contentColor` (`custom` reads `contentColorCustom`) colors the title, the subtitle and the supporting text and is the `content-color` that the `content` slot provides to its children; empty provides nothing.
+  - `defaultElevation`, `pressedElevation`, `focusedElevation`, `hoveredElevation` and `draggedElevation` (dp): the field of the current `interaction` (`none` reads `defaultElevation`), when filled, replaces the style's built-in elevation with the shadow of its level, drawn like the `surface`'s `shadowElevation`: above 0 and below 2 dp level 1, from 2 to below 4 level 2, from 4 to below 7 level 3, from 7 to below 10 level 4, 10 or more level 5 (the `state shadow level N` nodes, with the `elevation-N-point` and `elevation-N-ambient` tokens); 0 draws no shadow. The field of another state does not apply, and while the current state's field is empty the elevations of the previous section stay.
+  - `borderWidth` (dp) replaces the 1 dp stroke of the outlined style and, in any style, draws a border of that width; `color` (a role, no `custom`) is its color, `outline-variant` by default (`on-surface` when focused, as the outlined card). Only `color`, on an outlined card, recolors the 1 dp stroke; on the other styles it needs `borderWidth`. The border follows `shape` and the shadow nodes repeat it.
+  - `disabledContainerColor`, `disabledContentColor` and `disabledElevation` are not drawn (`codeOnly` candidates: the type has no enabled state, so there is no disabled look to draw); they only reach the code.
 - The `Surface` clips the content to the shape; the drawing root also clips, so the media at the top gets the card's rounded corners.
 - Remote media (the format's `image`) sits on `surface-container-highest` while it does not load; it is the app's image loader (`AsyncImage`) that fetches it, outside androidx.
 
