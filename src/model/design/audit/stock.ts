@@ -9,6 +9,7 @@ import type {
   Project,
   TypedValues,
 } from '../../types';
+import { colorTokenNames } from '../../containerBackground';
 import { tokenKind } from '../../components/tokens';
 import { tokenTablesOf } from '../../projectTokens';
 import { TOLERANCE, round1, type DesignLibrary } from './scope';
@@ -53,18 +54,22 @@ export const STOCK_BACKGROUND = '#ffffff';
 /** The tokens the library paints its surface with, the first that is a color wins (as `catalogSurface` reads them). */
 const SURFACE_TOKENS = ['surface', 'background'] as const;
 
+/** A surface color: a color that paints something (`none` and `transparent` do not, as `catalogSurface` reads it). */
+const isSurfaceColor = (value: string): boolean =>
+  tokenKind(value) === 'color' && !/^(none|transparent)$/i.test(value.trim());
+
 /**
  * The background of the alone copy (stage #5492, decision 20): the library's `surface` token, else `background`, as a
  * token reference, so each drawing mode resolves it to its own color (Material 3: `#FEF7FF` light, `#141218` dark);
- * white when the library declares neither as a color or the container has no library.
+ * white when the library declares neither as a color or the container has no library. Like a screen's own token
+ * background, the token is read in the first applied specialization that declares it (`resolveBackground`).
  */
 export function copyBackground(library: DesignLibrary | null): ContainerBackground {
   const table = tokenTablesOf(library?.spec.tokens)?.get(undefined);
   if (table === undefined) return STOCK_BACKGROUND;
   for (const name of SURFACE_TOKENS) {
     const value = table[name];
-    if (typeof value === 'string' && tokenKind(value) === 'color')
-      return { $token: name };
+    if (typeof value === 'string' && isSurfaceColor(value)) return { $token: name };
   }
   return STOCK_BACKGROUND;
 }
@@ -79,6 +84,7 @@ function typedOf(project: Project, marking: Marking): Annotation | undefined {
 type Fielded = {
   readonly key: string;
   readonly type: string;
+  readonly options?: readonly string[];
   readonly columns?: readonly Fielded[];
   readonly fields?: readonly Fielded[];
 };
@@ -86,35 +92,50 @@ type Fielded = {
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
+/** A token or option name compared by letters only: `on-primary` and `onPrimary` are the same color. */
+const colorName = (name: string): string => name.replace(/[-_]/g, '').toLowerCase();
+
 /**
- * Is the field a color the agent picks? A `color` field, or the enum named `color` (Material 3's: `primary`, `scrim`, …
- * and `custom`, token names that are not the library's own spelling): both leave the type's default drawing out of the copy.
+ * Is the field a color the agent picks? A `color` field, or an enum named `color` whose options (but `custom`) are the
+ * library's color tokens (Material 3's: `primary`, `onPrimary`, `scrim`, …, spelled in camel case where the tokens are
+ * kebab case): both leave the type's default drawing out of the copy. An enum `color` of anything else stays.
  */
-function isColorField(field: Fielded): boolean {
-  return field.type === 'color' || (field.type === 'enum' && field.key === 'color');
+function isColorField(field: Fielded, tokens: ReadonlySet<string>): boolean {
+  if (field.type === 'color') return true;
+  if (field.type !== 'enum' || field.key !== 'color') return false;
+  const options = (field.options ?? []).filter((o) => o !== 'custom');
+  return options.length > 0 && options.every((o) => tokens.has(colorName(o)));
 }
 
-function stripField(field: Fielded, value: unknown): unknown {
+function stripField(
+  field: Fielded,
+  value: unknown,
+  tokens: ReadonlySet<string>,
+): unknown {
   if (field.type === 'table' && Array.isArray(value))
     return value.map((row) =>
-      isRecord(row) ? valuesWithoutColors(field.columns ?? [], row) : row,
+      isRecord(row) ? valuesWithoutColors(field.columns ?? [], row, tokens) : row,
     );
   if (field.type === 'object' && isRecord(value))
-    return valuesWithoutColors(field.fields ?? [], value);
+    return valuesWithoutColors(field.fields ?? [], value, tokens);
   return value;
 }
 
-/** The values with every color field (top level, table columns, object fields) left out: the type's default shows. */
+/**
+ * The values with every color field (top level, table columns, object fields) left out: the type's default shows.
+ * `tokens` are the library's color token names, `colorName`-normalized (see `libraryColorNames`); none = `color` fields only.
+ */
 export function valuesWithoutColors(
   fields: readonly SpecField[] | readonly Fielded[],
   values: Readonly<Record<string, unknown>>,
+  tokens: ReadonlySet<string> = new Set(),
 ): Record<string, unknown> {
   const declared = fields as readonly Fielded[];
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(values)) {
     const field = declared.find((f) => f.key === key);
-    if (field !== undefined && isColorField(field)) continue;
-    out[key] = field === undefined ? value : stripField(field, value);
+    if (field !== undefined && isColorField(field, tokens)) continue;
+    out[key] = field === undefined ? value : stripField(field, value, tokens);
   }
   return out;
 }
@@ -127,13 +148,22 @@ interface Group {
 }
 
 /** The named instances grouped by (type, values without color), in the order they first appear. */
+/** The color token names of the applied libraries, normalized. */
+export const libraryColorNames = (project: Project): ReadonlySet<string> =>
+  new Set(colorTokenNames(project).map(colorName));
+
 function groupAlone(project: Project, subjects: readonly Marking[]): Map<string, Group> {
+  const tokens = libraryColorNames(project);
   const byKey = new Map<string, Group>();
   for (const marking of subjects) {
     const annotation = typedOf(project, marking);
     if (annotation?.type == null) continue;
     const fields = typeOfAnnotation(project, annotation)?.type.fields ?? [];
-    const values = valuesWithoutColors(fields, annotation.values ?? {}) as TypedValues;
+    const values = valuesWithoutColors(
+      fields,
+      annotation.values ?? {},
+      tokens,
+    ) as TypedValues;
     const key = `${annotation.type.specId}/${annotation.type.typeId}#${JSON.stringify(values, (k, v) => (k === '_id' ? undefined : v))}`;
     const known = byKey.get(key);
     if (known === undefined)
@@ -180,7 +210,7 @@ function stockAnnotation(
 }
 
 /**
- * The alone project of a container: a copy of it (same size, classes, density and mode, on the library's surface: `background`, white by default)
+ * The alone project of a container: a copy of it (same size, classes, density and mode, on the given background: the library's surface, white by default)
  * holding one top level marking per (type, values without color), with the size of the first instance. `null` when no subject
  * is a typed instance.
  */

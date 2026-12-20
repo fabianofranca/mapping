@@ -371,15 +371,29 @@ describe('the surface of the library', () => {
 });
 
 describe('the colors the copy leaves out', () => {
+  const tokens = new Set(['primary', 'onprimary', 'scrim']);
   const fields = [
-    { key: 'color', type: 'enum', options: ['primary', 'scrim', 'custom'] },
+    { key: 'color', type: 'enum', options: ['primary', 'onPrimary', 'scrim', 'custom'] },
     { key: 'size', type: 'enum', options: ['small', 'large'] },
     { key: 'free', type: 'color' },
   ] as never;
 
-  it('drops the enum named color as well as a color field, and keeps another enum', () => {
+  it('drops the enum of the library color tokens as well as a color field, and keeps another enum', () => {
     expect(
-      valuesWithoutColors(fields, { color: 'scrim', size: 'large', free: '#cccccc' }),
+      valuesWithoutColors(
+        fields,
+        { color: 'scrim', size: 'large', free: '#cccccc' },
+        tokens,
+      ),
     ).toEqual({ size: 'large' });
+  });
+
+  it('keeps an enum named color that is not made of color tokens', () => {
+    const status = [
+      { key: 'color', type: 'enum', options: ['success', 'danger'] },
+    ] as never;
+    expect(valuesWithoutColors(status, { color: 'danger' }, tokens)).toEqual({
+      color: 'danger',
+    });
   });
 });
