@@ -353,10 +353,12 @@ function shareOf(
 function mainShareOf(
   resolved: ReturnType<typeof resolveWeight>,
   axis: ReturnType<typeof resolveSizing>['width'],
+  wrapped: boolean,
 ): { share: number | undefined; implicit: boolean; bare: KidWeight } {
-  const fillMax = axis.fillMax === true;
+  // Only the ordered rule of a `row`/`column` without `wrap` reads `fill-max`; a wrapped one is a `fill`.
+  const fillMax = axis.fillMax === true && !wrapped;
   const { share, implicit } = shareOf(resolved, () => axis.spec === 'fill' && !fillMax);
-  const maxed = fillMax && resolved.messages.length === 0;
+  const maxed = fillMax;
   return {
     share,
     implicit,
@@ -408,6 +410,7 @@ function kidWeight(
   const { share, implicit, bare } = mainShareOf(
     resolved,
     resolveSizing(mc.component, values, drawn.tokens, drawn)[main],
+    layout.wrap !== 'none',
   );
   if (share === undefined) return bare;
   const limits = resolveWeightLimits(mc.component, values, main, drawn.tokens, drawn);
@@ -1011,6 +1014,25 @@ function arrangeOnce(
     readonly floor: { width: number; height: number };
   }
 
+  /**
+   * Decision 28 of #5491: a `fill-max` main axis asks the slot for its content measure (a `hug` slot counts it so), can
+   * shrink to its floor, and is capped by the root's `max`; the slot passes it the space left in order.
+   */
+  const maxedAsk = (
+    kid: Marking,
+    asked: { box: Rect; floor: Rect },
+    fillMax: boolean,
+    main: AxisName | undefined,
+  ): { box: Rect; floor: Rect; maxMain?: number } => {
+    if (!fillMax || main === undefined) return asked;
+    const limits = limitsOf(kid.id, main);
+    return {
+      box: { ...asked.box, [main]: contentMeasure(kid.id, main) },
+      floor: { ...asked.floor, [main]: limits.min },
+      ...(Number.isFinite(limits.max) ? { maxMain: limits.max } : {}),
+    };
+  };
+
   const workOf = (slot: ContainerSlot): SlotWork => {
     const { layout, kids } = slot;
     const baselines =
@@ -1028,16 +1050,13 @@ function arrangeOnce(
       messages.forEach(warn);
       const asked = askedBy(kid);
       const { fill } = asked;
-      // Decision 28 of #5491: a `fill-max` main axis asks the slot for its content measure (a `hug` slot counts it so)
-      // and can shrink to the least; the slot passes it the space left in order.
       const main = weightAxisOf(layout);
-      const maxed = weighted.fillMax === true && main !== undefined;
-      const box = maxed
-        ? { ...asked.box, [main]: contentMeasure(kid.id, main) }
-        : asked.box;
-      const floor = maxed
-        ? { ...asked.floor, [main]: limitsOf(kid.id, main).min }
-        : asked.floor;
+      const { box, floor, maxMain } = maxedAsk(
+        kid,
+        asked,
+        weighted.fillMax === true,
+        main,
+      );
       floors.push(floor);
       // Decision 12 of #5511: a `fill` main axis with no root `weight` asks the slot for its content measure.
       const contentMain =
@@ -1050,6 +1069,7 @@ function arrangeOnce(
         baseline: kid.align === undefined ? baselines[i] : undefined,
         ...ownLayoutOf(kid),
         ...weighted,
+        ...(maxMain === undefined ? {} : { maxMain }),
         ...(contentMain === undefined ? {} : { contentMain }),
         fill,
       };

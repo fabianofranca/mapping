@@ -53,7 +53,12 @@ function holder(id: string, size: Json, extra: Json = {}, slotLayout: Json = {})
   };
 }
 
-function item(id: string, extra: Json = {}, children: Json[] = []): Json {
+function item(
+  id: string,
+  extra: Json = {},
+  children: Json[] = [],
+  root: Json = {},
+): Json {
   return {
     format: 'mapping-component',
     formatVersion: FORMAT_VERSION,
@@ -62,7 +67,7 @@ function item(id: string, extra: Json = {}, children: Json[] = []): Json {
     size: { width: 40, height: 40 },
     minSize: { width: 24, height: 24 },
     ...extra,
-    template: frame(children, { fill: '#7C3AED' }),
+    template: frame(children, { fill: '#7C3AED', ...root }),
   };
 }
 
@@ -83,6 +88,17 @@ const COMPONENTS: Record<string, Json> = {
   'none-box': holder('none-box', { width: 328, height: 56 }, {}, { type: 'none' }),
   'fill-max': item('fill-max', { sizing: { width: 'fill-max', height: 'fill-max' } }),
   'fill-only': item('fill-only', { sizing: { width: 'fill', height: 'fill' } }),
+  'capped-max': item(
+    'capped-max',
+    { sizing: { width: 'fill-max', height: 'fill-max' } },
+    [],
+    { maxWidth: 100 },
+  ),
+  'wrap-row': holder('wrap-row', { width: 328, height: 120 }, {}, { wrap: 'wrap' }),
+  'bad-weight': item('bad-weight', {
+    sizing: { width: 'fill-max', height: 'fill-max' },
+    weight: { $field: 'nope' },
+  }),
   'fixed-item': item('fixed-item'),
   'sibling-item': item('sibling-item'),
   // `fill-max` wide, `hug` tall: Fit may only touch the height.
@@ -294,5 +310,27 @@ describe('arrangeMarking: a fill-max main axis takes the space in order (decisio
     const fitted = fitMarking(p, catalog, 'T1', approximateMeasurer);
     expect(rectOf(p, 'T1').width).toBe(328);
     expect(rectOf(fitted, 'T1').width).toBe(328);
+  });
+
+  it('the root maxWidth caps it and the sibling gets what the cap leaves', () => {
+    const { project } = arrange(withKids('row-328', ['capped-max', 'sibling-item']));
+    expect(rectOf(project, 'T1').width).toBe(100);
+    expect(rectOf(project, 'T2').width).toBe(40);
+  });
+
+  it('in a wrap slot it equals fill (the ordered rule needs no wrap)', () => {
+    const max = arrange(withKids('wrap-row', ['fill-max', 'fill-max'])).project;
+    const fill = arrange(withKids('wrap-row', ['fill-only', 'fill-only'])).project;
+    expect(rectOf(max, 'T1')).toEqual(rectOf(fill, 'T1'));
+    expect(rectOf(max, 'T2')).toEqual(rectOf(fill, 'T2'));
+  });
+
+  it('an ignored invalid weight leaves it fill-max: the parent owns both axes', () => {
+    const p = arrange(withKids('row-328', ['bad-weight'])).project;
+    expect(rectOf(p, 'T1').width).toBe(328);
+    // Both axes belong to the parent: there is nothing for Fit to change.
+    expect(() => fitMarking(p, catalog, 'T1', approximateMeasurer)).toThrow(
+      /not-fittable/,
+    );
   });
 });

@@ -817,11 +817,7 @@ function spacesOf(
         ? left
         : undefined;
     const main = mainOpen || room === undefined ? undefined : Math.max(least, room);
-    if (c.weight === undefined)
-      left -=
-        c.fillMax === true
-          ? Math.max(0, left)
-          : Math.min(mainOf(c, row), Math.max(0, left));
+    if (c.weight === undefined) left -= takenBy(c, row, left);
     left -= layout.gap;
     const cross =
       crossOpen || fillsCross(c, row)
@@ -830,6 +826,13 @@ function spacesOf(
     return row ? { width: main, height: cross } : { width: cross, height: main };
   });
 }
+
+/** What an unweighted child takes of the `left` main space: a `fill-max` one all of it (up to its cap). */
+const takenBy = (c: LayoutChild, row: boolean, left: number): number =>
+  Math.min(
+    c.fillMax === true ? (c.maxMain ?? Infinity) : mainOf(c, row),
+    Math.max(0, left),
+  );
 
 /** The slot sizes the child's cross axis (`fill`), so it is no limit to it. */
 const fillsCross = (c: LayoutChild, row: boolean): boolean =>
@@ -852,7 +855,7 @@ function cutInOrder(
     // A `fill-max` child takes the whole space it is passed on its main axis (no space passed: its content measure).
     const along = (axis: 'width' | 'height', spaceOnAxis: number | undefined): number =>
       c.fillMax === true && (axis === 'width') === row && spaceOnAxis !== undefined
-        ? spaceOnAxis
+        ? Math.min(spaceOnAxis, c.maxMain ?? Infinity)
         : cutTo(c.box[axis], spaceOnAxis);
     const box = {
       ...c.box,
