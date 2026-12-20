@@ -50,7 +50,18 @@ function undoTouchTarget(id: string, nodes: readonly string[]): string[] {
   if (old === undefined) return [...nodes];
   const dy = (48 - old) / 2;
   const touchesWidth = id === 'icon-button' || id === 'icon-toggle-button';
-  return nodes
+  // A3 (#5511): the chip's 32 `visible` frame paints now; the old root painted, so hand its paint back to the root.
+  const visible =
+    id === 'chip' ? nodes.find((l) => l.startsWith('frame|visible|')) : undefined;
+  const source =
+    visible === undefined
+      ? nodes
+      : nodes.map((line, i) =>
+          i === 0
+            ? [...line.split('|').slice(0, 3), ...visible.split('|').slice(3)].join('|')
+            : line,
+        );
+  return source
     .filter((line) => !line.startsWith('frame|visible|'))
     .map((line, i) => {
       const parts = line.split('|');

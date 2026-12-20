@@ -95,9 +95,14 @@ export function drawIn(
   entry: NonNullable<ReturnType<typeof findEntry>>,
   values: Parameters<typeof instantiate>[1],
   mode: 'light' | 'dark',
+  /** A box other than the component's `size` (a scene recorded before the size changed). */
+  size: { width: number; height: number } = entry.component?.size ?? {
+    width: 0,
+    height: 0,
+  },
 ) {
   if (entry.component === null) throw new Error('sem biblioteca');
-  const box = { x: 0, y: 0, ...entry.component.size };
+  const box = { x: 0, y: 0, ...size };
   return instantiate(
     entry.component,
     { ...defaultValues(entry.type), ...values },
@@ -678,6 +683,9 @@ export const COMPOSE_SIZES: Record<string, { width: number; height: number }> = 
   button: { width: 136, height: 48 },
   chip: { width: 232, height: 48 },
   'icon-button': { width: 48, height: 48 },
+  // Decision 16 of #5511: the progress indicator is 40 high (the linear one is 4 and `fill` wide).
+  'progress-indicator': { width: 240, height: 40 },
+  'search-bar': { width: 360, height: 64 },
   'icon-toggle-button': { width: 48, height: 48 },
   checkbox: { width: 200, height: 48 },
   switch: { width: 200, height: 48 },

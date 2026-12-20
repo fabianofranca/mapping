@@ -430,19 +430,22 @@ describe('M3 group B — secure-text-field', () => {
 });
 
 describe('M3 group B — search-bar', () => {
-  it('height 56, full shape, surface-container-high background and no shadow', () => {
+  it('height 64 with the painted 56 field at y 8 in full shape, surface-container-high and no shadow', () => {
     const { light, dark } = both('search-bar', {
       placeholder: 'Search',
       leadingIcon: 'search',
     });
-    expect(light.root.height).toBe(56);
+    // Decision 17 of #5511: 64 high (8 above and below the 56 field); the field is the painted pill, the root paints nothing.
+    expect(light.root.height).toBe(64);
     expect(light.root.width).toBe(360);
+    const field = named(light.root, 'field') as { height: number; cornerRadius: number };
+    expect(field.height).toBe(56);
+    expect(absoluteBoxes(light.root).get(named(light.root, 'field')!.id)!.y).toBe(8);
     // corner-full (9999) clamped to half the height by the engine
-    expect(light.root.type === 'frame' && light.root.cornerRadius).toBeGreaterThanOrEqual(
-      28,
-    );
-    expect(solid(light.root.fills)).toBe('#ECE6F0');
-    expect(solid(dark.root.fills)).toBe('#2B2930');
+    expect(field.cornerRadius).toBeGreaterThanOrEqual(28);
+    expect(solid(light.root.fills)).toBeUndefined();
+    expect(solid(named(light.root, 'field')!.fills)).toBe('#ECE6F0');
+    expect(solid(named(dark.root, 'field')!.fills)).toBe('#2B2930');
     // SearchBarDefaults.ShadowElevation = Level0
     expect(light.root.effects).toEqual([]);
     expect(light.root.stroke).toBeUndefined();
@@ -465,7 +468,7 @@ describe('M3 group B — search-bar', () => {
     expect(at('close').x).toBe(360 - 16 - 24);
     // text at 52 = 4 + 48 of the icon (SearchBarIconOffsetX 4 and area of 48)
     expect(at('query').x).toBe(52);
-    expect(at('search').y).toBe(16);
+    expect(at('search').y).toBe(24); // 8 above the field + 16
   });
 
   it('query and hint in body-large: onSurface query on a single line, onSurfaceVariant hint', () => {

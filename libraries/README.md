@@ -24,7 +24,17 @@ The properties of each declaration (each row of **Properties**) are reference ta
 
 ## Material 3 (Compose)
 
-Specialization `formatVersion` 43, library `version` 24 (`id` `material3-compose`) that maps the Material Design 3 components (baseline, light **and dark** theme) to Jetpack Compose: each type carries the composable in `code` (`symbol` and `path`), the variants in `variants` (an `outlined` button becomes `OutlinedButton`) and, in `notes`, how to build the slots. It is the ready-to-use library; a frozen copy of an old package, in `tests/fixtures/material3/`, is the fixed base of some tests.
+Specialization `formatVersion` 43, library `version` 25 (`id` `material3-compose`) that maps the Material Design 3 components (baseline, light **and dark** theme) to Jetpack Compose: each type carries the composable in `code` (`symbol` and `path`), the variants in `variants` (an `outlined` button becomes `OutlinedButton`) and, in `notes`, how to build the slots. It is the ready-to-use library; a frozen copy of an old package, in `tests/fixtures/material3/`, is the fixed base of some tests.
+
+**Version 25 (delivery #5511).** What the version changes, with no `migrations` entry (a project updating from 24 is listed as "Size differs from its materialization" where a size changed, and Fit fixes it):
+
+- **The progress indicator has Compose's sizes.** A `linear` one is 4 high and `fill` wide (240 where no parent gives the width); a `circular` one is 40 × 40 (both were 48 high).
+- **The collapsed `bar` search bar is 64 high.** The painted 56 field sits at y 8 (nothing is painted at y 0..8) as `SearchBarLayout` lays it out; `docked` stays 56 and the expanded `bar` keeps the field at y 8 and the divider at 72. Notice 77 now says what Compose adds on top, the status bar.
+- **The segmented button reserves the check icon on every segment.** The label stays centered and the content width is the same selected or not (`SegmentedButtonContentMeasurePolicy`), so the fitted width of a button grows to the widest label plus 50 on each segment.
+- **The chip paints its 32 frame.** `fill`, `stroke`, `shadow` and `cornerRadius` moved from the 48 root to the `visible` frame (32), centered: the chip still lays out 48 high (67 wide with the label `Chip`) but draws 32, as #5441 decision 15 requires.
+- **The controls in a list item's `trailing` slot keep their size.** `docs/list-item.md` states it (`switch` 52 / 115 wide, `checkbox` 48 / 95, `radio-button` 24 / 71, without and with a label). The notice that `leadingContent` and `trailingContent` accept any composable is gone (out of date since the slots).
+- **The button's `elevation` follows the style in the code hints.** `outlined` and `text` write no `elevation`, `filled` writes it only when an elevation field is filled (`disabledElevation` no longer defaults to 0), `tonal` and `elevated` keep their own factories; notices 34 and 35 are gone.
+- **The secure text field writes its `label`.** A filled `label` becomes `label = { Text("<label>") }`, as `text-field` does, in both styles.
 
 **Version 24 (delivery #5441).** What the version changes, with no `migrations` entry (a project updating from 23 is relaid out on the update):
 

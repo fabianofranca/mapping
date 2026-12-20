@@ -59,7 +59,7 @@ const WRAP: Record<string, Partial<Record<SizingAxis, Spec>>> = {
   image: { width: 160, height: 120 },
   carousel: { height: 205 },
   'swipe-to-dismiss': { height: 72 },
-  'search-bar': { height: 56 },
+  'search-bar': { height: 64 },
   // The height by style (outlined 64 / 84 with supporting text, else 56 / 76), here the plain `filled` one.
   'text-field': { height: 56 },
   'secure-text-field': { height: 56 },
