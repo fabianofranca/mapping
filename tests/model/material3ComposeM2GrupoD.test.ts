@@ -26,6 +26,8 @@ const named = (root: SceneNode, name: string): SceneNode | undefined => {
   for (const node of walk(root)) if (node.name === name && node.visible) return node;
   return undefined;
 };
+/** The chip's painted 32 frame (the 48 root only lays out; decision 14 of #5511). */
+const paint = (d: Drawing) => named(d.root, 'visible')!;
 /** Icon of the set drawn by the `icon` node (the group has the icon name), with the color of the first path. */
 const iconOf = (d: Drawing, name: string) => {
   const node = named(d.root, name);
@@ -127,11 +129,14 @@ describe('M2 group D — fab, extended-fab and chip', () => {
       leadingIcon: 'date_range',
     });
     expect(assist.light.root.height).toBe(48);
-    expect(assist.light.root.type === 'frame' && assist.light.root.cornerRadius).toBe(8);
-    expect(assist.light.root.fills).toEqual([]);
-    expect(solid(assist.light.root.stroke?.paints ?? [])).toBe('#CAC4D0');
-    expect(solid(assist.dark.root.stroke?.paints ?? [])).toBe('#49454F');
-    expect(assist.light.root.stroke?.width).toBe(1);
+    expect(
+      paint(assist.light).type === 'frame' &&
+        (paint(assist.light) as { cornerRadius: unknown }).cornerRadius,
+    ).toBe(8);
+    expect(paint(assist.light).fills).toEqual([]);
+    expect(solid(paint(assist.light).stroke?.paints ?? [])).toBe('#CAC4D0');
+    expect(solid(paint(assist.dark).stroke?.paints ?? [])).toBe('#49454F');
+    expect(paint(assist.light).stroke?.width).toBe(1);
     const style = label(assist.light).style;
     expect([
       style.fontSize,
@@ -151,19 +156,19 @@ describe('M2 group D — fab, extended-fab and chip', () => {
 
     // elevated: ElevatedContainerColor = surfaceContainerLow, level 1 elevation, no outline
     const elevated = both('chip', { label: 'Map', style: 'assist-elevated' });
-    expect(solid(elevated.light.root.fills)).toBe('#F7F2FA');
-    expect(solid(elevated.dark.root.fills)).toBe('#1D1B20');
-    expect(shadowsOf(elevated.light.root)).toEqual([
+    expect(solid(paint(elevated.light).fills)).toBe('#F7F2FA');
+    expect(solid(paint(elevated.dark).fills)).toBe('#1D1B20');
+    expect(shadowsOf(paint(elevated.light))).toEqual([
       { color: POINT, y: 1, blur: 2, spread: 0 },
       { color: AMBIENT, y: 1, blur: 3, spread: 1 },
     ]);
-    expect(elevated.light.root.stroke).toBeUndefined();
+    expect(paint(elevated.light).stroke).toBeUndefined();
 
     // selected filter: secondaryContainer, no outline (SelectedOutlineWidth 0), onSecondaryContainer
     const filter = both('chip', { label: 'Open', style: 'filter', selected: 'true' });
-    expect(solid(filter.light.root.fills)).toBe('#E8DEF8');
-    expect(solid(filter.dark.root.fills)).toBe('#4A4458');
-    expect(filter.light.root.stroke).toBeUndefined();
+    expect(solid(paint(filter.light).fills)).toBe('#E8DEF8');
+    expect(solid(paint(filter.dark).fills)).toBe('#4A4458');
+    expect(paint(filter.light).stroke).toBeUndefined();
     expect(solid(label(filter.light).fills)).toBe('#1D192B');
     expect(solid(label(filter.dark).fills)).toBe('#E8DEF8');
     expect(iconOf(filter.light, 'done').color).toBe('#1D192B');

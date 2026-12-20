@@ -111,3 +111,43 @@ describe('the controls with a minimum touch target occupy 48', () => {
     });
   }
 });
+
+// Decision 14 of #5511 (A3): the chip paints its 32 frame (`visible`), not the 48 root that only lays out.
+describe('the chip paints its 32 frame inside its 48', () => {
+  const drawn = (values: Record<string, unknown>) => {
+    const p = put(base(), {
+      markingId: 'M',
+      typeId: 'chip',
+      rect: { x: 0, y: 0, width: 120, height: 120 },
+      values: values as NewComponentArgs['values'],
+    });
+    const laidOut = layoutTrees(p, catalog, approximateMeasurer).project;
+    return createDrawingCache()(laidOut, catalog, approximateMeasurer, 0).get('M')!.root;
+  };
+
+  for (const values of [
+    { label: 'Chip', style: 'filter', selected: 'true' },
+    { label: 'Chip', style: 'assist-elevated' },
+    { label: 'Chip', style: 'assist' },
+  ]) {
+    it(`${String(values.style)}: the node with the fill is 32 high and centered, the root paints nothing`, () => {
+      const root = drawn(values);
+      expect(root.height).toBe(48);
+      expect(root.fills).toEqual([]);
+      expect(root.stroke).toBeUndefined();
+      expect(root.effects).toEqual([]);
+      const visible = find(root, 'visible')!;
+      expect(visible.node.height).toBe(32);
+      // The flat chip paints its outline, the selected and elevated ones their fill: all on this node.
+      expect(visible.node.fills.length > 0 || visible.node.stroke !== undefined).toBe(
+        true,
+      );
+      expect(visible.top).toBe(8);
+    });
+  }
+
+  it('the elevated chip carries its shadow on the 32 frame', () => {
+    const visible = find(drawn({ label: 'Chip', style: 'assist-elevated' }), 'visible')!;
+    expect(visible.node.effects.length).toBeGreaterThan(0);
+  });
+});

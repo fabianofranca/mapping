@@ -41,7 +41,7 @@ const chars = (value: unknown): number => JSON.stringify(value).length;
 // Sizes of the reference library's responses on `main` (the numbers of "What was measured" of #4074).
 // The chip and top-app-bar sizes follow A3 of #5319 (icon fields without `suggestions`); the chip's follows A2 of #5441 (the `visible` frame, +166).
 const MAIN_SIZE: Record<string, number> = {
-  chip: 114_094,
+  chip: 114_493,
   'date-picker': 117_838,
   switch: 89_253,
   'top-app-bar': 61_104,
