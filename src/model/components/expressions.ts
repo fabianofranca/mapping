@@ -306,20 +306,27 @@ export function isAuthorshipFieldName(name: string): boolean {
   return name.startsWith(AUTHOR_PREFIX) || name.startsWith(EDITOR_PREFIX);
 }
 
+const RESERVED_PREFIXES: readonly string[] = [
+  COLUMN_FIELD_PREFIX,
+  COLUMNS_KEY_PREFIX,
+  TAG_FIELD_PREFIX,
+  TAGS_KEY_PREFIX,
+];
+const RESERVED_NAME_TESTS: readonly ((name: string) => boolean)[] = [
+  isAnchorFieldName,
+  isContainerFieldName,
+  isStyleFieldName,
+  isSiblingFieldName,
+  isAuthorshipFieldName,
+];
+
 /** A name that is not a type field: the `repeat` index or a pseudo-field the engine delivers (`$anchor.*`, `$container.*`, `$style.name`, `$sibling.*`, `$author.*`, `$editor.*`). */
 export function isReservedFieldName(name: string): boolean {
   return (
     name === INDEX_FIELD ||
     name === SECTION_FIELD ||
-    name.startsWith(COLUMN_FIELD_PREFIX) ||
-    name.startsWith(COLUMNS_KEY_PREFIX) ||
-    name.startsWith(TAG_FIELD_PREFIX) ||
-    name.startsWith(TAGS_KEY_PREFIX) ||
-    isAnchorFieldName(name) ||
-    isContainerFieldName(name) ||
-    isStyleFieldName(name) ||
-    isSiblingFieldName(name) ||
-    isAuthorshipFieldName(name)
+    RESERVED_PREFIXES.some((prefix) => name.startsWith(prefix)) ||
+    RESERVED_NAME_TESTS.some((test) => test(name))
   );
 }
 
