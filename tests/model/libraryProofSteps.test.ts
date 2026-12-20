@@ -270,6 +270,13 @@ const KITCHEN_SINK_REPORT: readonly Recorded[] = [
   {
     severity: 'warning',
     file: 's.spec.json',
+    path: 'layers[0].annotationTypes[2].examples[0]',
+    code: 'library.draw.example',
+    params: { typeId: 'plain', name: 'Pic', size: '120×40' },
+  },
+  {
+    severity: 'warning',
+    file: 's.spec.json',
     path: 'layers[0].annotationTypes[2].examples[0].values.label',
     code: 'library.imageValueMissing',
     params: { path: 'img/missing.png' },

@@ -526,6 +526,16 @@ export function layoutScreen(
   };
 
   const specOf = (p: Prepared, axis: Axis) => p.sizing[axis].spec;
+  /** Rule item 2 of #5491 (owner's decision 7): the space passed to the child on an axis is 0 and it asks for more. */
+  const noSpaceLeft = (
+    p: Prepared,
+    left: number | null,
+    got: number,
+    asks: number | null,
+  ): void => {
+    if (left !== null && left <= 0 && got <= 0 && asks !== null && asks > 0)
+      warn('engine.noSpaceLeft', { name: p.node.id });
+  };
   /** What a `fill-max` height child gets in a column: the content left after `taken`, or `null` (not `fill-max`, or no known extent). */
   const fillMaxLeft = (
     p: Prepared,
@@ -1041,7 +1051,11 @@ export function layoutScreen(
         if (imposed !== undefined) return { h: imposed, hug: false };
         const spec = mainSpecOf(kid, 'height');
         const left = fillMaxLeft(kid, ch, spentH + layout.gap * i, noExtent);
-        if (left !== null) return { h: left, hug: false };
+        if (left !== null) {
+          // A `fill-max` child asks for the whole space: with none left (and some at the start) it is left 0.
+          noSpaceLeft(kid, left, left, ch);
+          return { h: left, hug: false };
+        }
         if (typeof spec === 'number')
           return { h: withMin(kid, 'height', spec), hug: false };
         if (spec === 'hug' || isIntrinsicSize(spec) || noExtent) {
@@ -1104,12 +1118,14 @@ export function layoutScreen(
             ? null
             : Math.max(0, cw - used - layout.gap * i);
         if (left !== null && fillMaxOf(kid, 'width')) {
+          noSpaceLeft(kid, left, left, cw);
           used += left;
           return { w: left, hug: false };
         }
         if (spec === 'fill' && sharesExtent(layout, cw)) return undefined;
         const wi = widthOf(kid, left, false);
         const cut = left === null || intrinsicModeOf(spec) ? wi : cutWidth(wi, left);
+        noSpaceLeft(kid, left, cut.w, wi.w);
         used += cut.w;
         return cut;
       });

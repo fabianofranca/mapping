@@ -2932,6 +2932,24 @@ function createEngine(
   const isEllipsisText = (node: TemplateNode): boolean =>
     node.type === 'text' && textFont(node as TextTemplate).ellipsis === true;
 
+  /**
+   * Rule item 2 of #5491: no space was left for the child and it asks for more (a `fill-max` one asks for the whole space).
+   */
+  const warnNoSpace = (
+    kid: Kid,
+    axis: Axis,
+    space: AxisSpace,
+    size: number,
+    left: number | null,
+    got: number,
+  ): void => {
+    if (left === null || left > 0 || got > 0) return;
+    const asks = fillMaxNodes.get(kid.node)?.has(axis)
+      ? (space.content ?? space.bound ?? 0)
+      : size;
+    if (asks > 0) warn('engine.noSpaceLeft', { name: nodeName(kid.node) });
+  };
+
   /** The size of a child cut to the space it gets, if the rule cuts it on `w`. */
   const cutTo = (kid: Kid, size: number, left: number): number =>
     cutBySpace(kid, 'w') ? Math.min(size, left) : size;
@@ -2982,6 +3000,7 @@ function createEngine(
         axis,
         left,
       );
+      warnNoSpace(kid, axis, kidSpace, size, ordered ? left : null, cut);
       asked.push(ask);
       if (ordered) used += cut;
       return cut;

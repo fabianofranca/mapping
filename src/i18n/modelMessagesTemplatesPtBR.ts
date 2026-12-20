@@ -1076,6 +1076,7 @@ export const templatePtBR: {
   'model.engine.inheritedMismatch':
     'valor herdado não cabe no campo "{key}" ({kind}) de "{typeId}": {value}',
   'model.engine.contentTooBig': 'conteúdo maior que a caixa: {name}',
+  'model.engine.noSpaceLeft': 'sem espaço para {name}',
   'model.engine.overflowIntended': 'estouro intencional: {name}',
   'model.engine.textTooBig': 'texto maior que a caixa: {name}',
   'model.engine.repeatLimited': 'repeat limitado a {limit} linhas: {name}',
