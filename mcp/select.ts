@@ -127,16 +127,31 @@ function countInAnnotation(annotation: Json): number {
   return total + list(annotation.linked).reduce((n, l) => n + countInAnnotation(l), 0);
 }
 
-/** The nodes a dropped key of a node, annotation, argument or target took with it. */
-function countDropped(key: string, value: unknown, owner: 'node' | 'annotation'): number {
-  if (owner === 'node' && key === 'annotations')
-    return list(value).reduce((n, a) => n + countInAnnotation(a), 0);
-  if (owner === 'annotation' && key === 'args') return countInAnnotation({ args: value });
-  if (owner === 'annotation' && key === 'targets')
-    return countInAnnotation({ targets: value });
-  if (owner === 'annotation' && key === 'linked')
-    return list(value).reduce((n, l) => n + countInAnnotation(l), 0);
-  return 0;
+/** How many nodes a dropped value holds, by the kind of object and the key it was dropped from. */
+const DROPPED: Readonly<
+  Record<string, Readonly<Record<string, (value: unknown) => number>>>
+> = {
+  node: {
+    annotations: (value) => list(value).reduce((n, a) => n + countInAnnotation(a), 0),
+  },
+  annotation: {
+    args: (value) => countInAnnotation({ args: value }),
+    targets: (value) => countInAnnotation({ targets: value }),
+    linked: (value) => list(value).reduce((n, l) => n + countInAnnotation(l), 0),
+  },
+  target: {
+    annotation: (value) => (isRecord(value) ? countInAnnotation(value) : 0),
+  },
+};
+
+/** The nodes a dropped key of a node, annotation or target took with it. */
+function countDropped(
+  key: string,
+  value: unknown,
+  owner: 'node' | 'annotation' | 'target',
+): number {
+  const count = Object.hasOwn(DROPPED[owner]!, key) ? DROPPED[owner]![key] : undefined;
+  return count === undefined ? 0 : count(value);
 }
 
 interface NodeWalk {
@@ -149,7 +164,7 @@ function pickStructured(
   value: Json,
   selection: Selection,
   walk: NodeWalk,
-  owner: 'node' | 'annotation' | 'other',
+  owner: 'node' | 'annotation' | 'target' | 'other',
   structural: Readonly<
     Record<string, (entry: unknown, subselection: Selection) => unknown>
   >,
@@ -176,7 +191,7 @@ function pickArgument(arg: Json, selection: Selection, walk: NodeWalk): Json {
 }
 
 function pickTarget(target: Json, selection: Selection, walk: NodeWalk): Json {
-  return pickStructured(target, selection, walk, 'other', {
+  return pickStructured(target, selection, walk, 'target', {
     annotation: (a, s) => (isRecord(a) ? pickAnnotation(a, s, walk) : a),
   });
 }
@@ -206,7 +221,7 @@ function pickNode(node: Json, walk: NodeWalk): Json {
  * expanded target's `children` (`annotations[].targets[].children`). `children` is structure: wherever a kept object has
  * it the list stays and each node takes the same selection, so a selection written under `children` is not needed and
  * is ignored. `true` keeps the tree whole. `omittedNodes` counts the nodes of the full tree that the selection dropped
- * (its parent's `annotations`, `args`, `targets` or `linked` not selected), with their descendants.
+ * (its parent's `annotations`, `args`, `targets` or `linked`, or a target's `annotation`, not selected), with their descendants.
  */
 export function pickNodeTree(
   tree: Json,

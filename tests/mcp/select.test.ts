@@ -308,4 +308,28 @@ describe('pickNodeTree', () => {
     const result = pickNodeTree(deep, (parsed as { tree: Selection }).tree);
     expect(result.omittedNodes).toBe(2);
   });
+
+  it('counts the nodes of a target annotation the selection dropped', () => {
+    const tree = node('root', {
+      annotations: [
+        annotation('x', {
+          targets: [
+            {
+              field: 'f',
+              annotation: annotation('tgt', {
+                args: [{ name: 'c', slot: 'c', children: [node('s1'), node('s2')] }],
+              }),
+              children: [node('t')],
+            },
+          ],
+        }),
+      ],
+    });
+    const parsed = parseSelect(
+      { tree: { ref: true, annotations: { ref: true, targets: { field: true } } } },
+      ['tree'],
+    );
+    const result = pickNodeTree(tree, (parsed as { tree: Selection }).tree);
+    expect(result.omittedNodes).toBe(2); // `s1` and `s2`; `t` stays (target children are structure)
+  });
 });

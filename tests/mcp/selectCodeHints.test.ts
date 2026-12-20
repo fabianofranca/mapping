@@ -245,6 +245,42 @@ describe('get_code_hints with a node selection under `tree`', () => {
   });
 });
 
+describe("get_code_hints: the guide's example (decision 28)", () => {
+  it('returns every node of the largest Material 3 marking, with no `definition`, in a small part of the bytes', async () => {
+    const ref = await filtersRef();
+    const args = { ref, platform: 'compose' };
+    const full = await text('get_code_hints', args);
+    const example = await text('get_code_hints', {
+      ...args,
+      select: {
+        tree: {
+          ref: true,
+          name: true,
+          rect: true,
+          direction: true,
+          anchor: true,
+          annotations: {
+            type: true,
+            label: true,
+            code: true,
+            args: true,
+            values: true,
+            linked: true,
+            targets: true,
+          },
+        },
+        codes: { '*': { symbol: true, params: true } },
+      },
+    });
+    console.info(
+      `guide example: full ${full.length} bytes, example ${example.length} bytes`,
+    );
+    expect(example).not.toContain('definition');
+    expect(JSON.parse(example).omitted).toBeUndefined();
+    expect(example.length).toBeLessThan(full.length * 0.05);
+  });
+});
+
 describe('get_code_hints: the nodes a selection left out (slot children)', () => {
   let ws: Workspace;
 
