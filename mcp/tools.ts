@@ -13,7 +13,6 @@ import { batchAnswer, detailArg } from './batchAnswer';
 import { planChanges } from './changes';
 import { LocalFileChecker } from './codeFiles';
 import { codeHintsView, type CodeContext } from './codeViews';
-import { projectSignatureReader } from './signatureFiles';
 import { createProjectFolder } from './createProject';
 import { ToolError } from './errors';
 import { DEFAULT_MAX_SIZE, MAX_MAX_SIZE, MIN_MAX_SIZE } from './image/compose';
@@ -268,11 +267,7 @@ const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
 
 /** Views that resolve the `path` of `code`: the client's `workDir` limits the check of local files. */
 function codeContext(roots: Roots, refs: Refs): CodeContext {
-  return {
-    refs,
-    files: new LocalFileChecker(roots.workDir),
-    signatures: projectSignatureReader(roots, refs),
-  };
+  return { refs, files: new LocalFileChecker(roots.workDir) };
 }
 
 /** The checks of `render_container` with `refs`: the count, and nothing that works on a single `ref`. */

@@ -35,23 +35,10 @@ export const templatePtBR: {
     'nenhuma especialização encontrada: o pacote precisa de um arquivo .json com "format": "mapping-spec"',
   'model.library.specAmbiguous':
     'há {count} especializações no pacote ({files}): indique qual validar',
-  'model.library.paramOutsideSignature': 'parâmetro fora da ficha: "{name}"',
-  'model.library.ignoreOutsideSignature': 'nome de ignore fora da ficha: "{name}"',
   'model.library.slotNotInComponent': 'slot não existe no componente: {id}',
   'model.library.slotParameterRepeated':
     'dois slots mapeiam para o mesmo parâmetro "{parameter}": {first} e {second}',
   'model.library.componentNoSlotIds': 'slots: o componente não tem slot com id',
-  'model.library.signatureNotRead': 'arquivo não pôde ser lido: {path}',
-  'model.library.signatureInvalid': '{reason}',
-  'model.library.signatureNotCode': 'a ficha do code precisa ser de código',
-  'model.library.signatureNotDesign':
-    'a ficha precisa ser de design do sistema "{system}"',
-  'model.library.signaturePlatformMismatch':
-    'a ficha é da plataforma "{found}", mas o code é da plataforma "{expected}"',
-  'model.library.signatureSymbolMismatch':
-    'o símbolo da ficha ("{found}") difere do symbol do code ("{expected}")',
-  'model.library.signaturePathMismatch':
-    'o arquivo da ficha ("{found}") difere do path do code ("{expected}")',
   'model.library.componentAlreadyUsed':
     'o arquivo {path} já é o componente do tipo "{typeId}"',
   'model.library.noSlot': 'o componente {path} não tem slot',
@@ -291,7 +278,6 @@ export const templatePtBR: {
   'model.spec.optionsRequired': 'obrigatório e não vazio em enum',
   'model.spec.optionsBlank': 'opções não podem ser vazias',
   'model.spec.optionsRepeated': 'opções repetidas',
-  'model.spec.optionsOnlyEnum': 'só é permitido em enum',
   'model.spec.onlyStringField': 'só é permitido em campo ou coluna string',
   'model.spec.onlyPersonField': 'só é permitido em campo person',
   'model.spec.notTypeField': '"{key}" não é um campo do tipo',
@@ -464,6 +450,7 @@ export const templatePtBR: {
   'model.spec.formatVersionInvalid': 'deve ser {versions} ou {last}',
   'model.spec.onlyFormat': 'só é permitido com formatVersion {version}',
   'model.spec.onlyUpToFormat': 'só é permitido até a formatVersion {version}',
+  'model.spec.nullNeedsBaseKey': 'null só remove uma chave que a base declara',
   'model.spec.sourceNeedsNameOrPath': 'obrigatório quando não há path',
   'model.spec.fileFormatsShape': 'deve ser uma lista de formatos de arquivo',
   'model.spec.fileFormatExamplesShape': 'deve ser uma lista de exemplos',
@@ -590,17 +577,8 @@ export const templatePtBR: {
   'model.spec.fieldPathWildcard':
     'caminho inválido "{path}" ("[*]" só vale em roots[].path de uma origem)',
   'model.spec.ignoreRepeated': '"{prop}" repetido',
-  'model.spec.likeNotField': '"{like}" não é um campo de um tipo da especialização',
   'model.spec.formatNeedsPlaceholder': 'o molde precisa conter {placeholder}',
-  'model.spec.modelTypeInvalid': '"{value}" inválido; use "number", "string" ou "enum"',
-  'model.spec.optionsNotTextList': 'deve ser uma lista de textos não vazios',
-  'model.spec.optionsRequiredInEnum': 'obrigatório em enum',
-  'model.spec.expandParamsRequired':
-    'declare ao menos um parâmetro (nome → tipo na fonte)',
   'model.spec.mustBeNonEmptyText': 'deve ser texto não vazio',
-  'model.spec.modelFormRequired':
-    'declare uma forma: "like", "type", "expand" ou "ignore"',
-  'model.spec.modelFormsConflict': 'use só uma forma: {forms}',
   'model.spec.mustBeTrue': 'deve ser true',
   'model.spec.callNotDeclared': '"{call}" não está em calls',
   'model.spec.exampleSystemUndeclared': 'sistema "{system}" não declarado em origins',

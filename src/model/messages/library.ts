@@ -32,24 +32,10 @@ export const libraryMessages = {
     'no specialization found: the package needs a .json file with "format": "mapping-spec"',
   'library.specAmbiguous':
     'there are {count} specializations in the package ({files}): say which one to validate',
-  'library.paramOutsideSignature': 'parameter outside the signature: "{name}"',
-  'library.ignoreOutsideSignature': 'ignore name not in the sheet: "{name}"',
   'library.slotNotInComponent': 'slot does not exist in the component: {id}',
   'library.slotParameterRepeated':
     'two slots map to the same parameter "{parameter}": {first} and {second}',
   'library.componentNoSlotIds': 'slots: the component has no slot with an id',
-  // `mapping-signature` sheets of the package (`librarySignature.ts`)
-  'library.signatureNotRead': 'file could not be read: {path}',
-  'library.signatureInvalid': '{reason}',
-  'library.signatureNotCode': 'the signature of a code entry must be a code signature',
-  'library.signatureNotDesign':
-    'the signature must be a design signature of the system "{system}"',
-  'library.signaturePlatformMismatch':
-    'the signature is for the platform "{found}", but the code is for the platform "{expected}"',
-  'library.signatureSymbolMismatch':
-    'the signature symbol ("{found}") differs from the code symbol ("{expected}")',
-  'library.signaturePathMismatch':
-    'the signature file ("{found}") differs from the code path ("{expected}")',
   // Component and specialization
   'library.componentAlreadyUsed':
     'the file {path} is already the component of the type "{typeId}"',

@@ -109,8 +109,8 @@ const messageAt = (input: Json, path: string): string[] =>
 
 describe('formatVersion 22', () => {
   it('is the current version and the list ends in it', () => {
-    expect(SPEC_FORMAT_VERSION).toBe(44);
-    expect(SPEC_FORMAT_VERSIONS.at(-1)).toBe(44);
+    expect(SPEC_FORMAT_VERSION).toBe(45);
+    expect(SPEC_FORMAT_VERSIONS.at(-1)).toBe(45);
     expect(SPEC_FORMAT_VERSIONS).toHaveLength(44);
   });
 

@@ -134,7 +134,7 @@ describe('formatVersion 16: version and contract', () => {
         containerColor: 'colors.containerColor',
         width: 'width',
       });
-      expect(result.spec.fieldModels?.compose?.Color).toEqual({ like: 'surface.color' });
+      expect(result.spec.fieldModels).toEqual({ compose: { Color: { like: 'surface.color' } } });
     }
   });
 

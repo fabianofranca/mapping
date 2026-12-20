@@ -2268,11 +2268,9 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
         }
       }
       const t = typeOf('progress-indicator');
-      const sheets = { read: (ref: string) => JSON.parse(text(ref)) };
       const params = (shape: string) =>
         Object.keys(
-          resolveCode(t.code!.compose!, { shape }, t.fields, sheets as never).params ??
-            {},
+          resolveCode(t.code!.compose!, { shape }, t.fields).params ?? {},
         );
       expect(params('circular')).toEqual(
         expect.arrayContaining(['color', 'strokeWidth', 'gapSize']),

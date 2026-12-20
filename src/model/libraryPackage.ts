@@ -61,8 +61,7 @@ export function usesPackageFiles(spec: Spec): boolean {
         type.component !== undefined ||
         typeof type.doc === 'string' ||
         type.notes !== undefined ||
-        (type.examples !== undefined && type.examples.length > 0) ||
-        citesSignature(type),
+        (type.examples !== undefined && type.examples.length > 0),
     ),
   );
 }
@@ -74,17 +73,6 @@ function citesRootFiles(spec: Spec): boolean {
   if (spec.icons !== undefined) return true;
   if (spec.patterns !== undefined && spec.patterns.length > 0) return true;
   return (spec.documents ?? []).some((document) => typeof document.doc === 'string');
-}
-
-/** Does the type cite a signature sheet (in `code`, in a `variants` case or in `sources`)? */
-function citesSignature(type: SpecAnnotationType): boolean {
-  return (
-    Object.values(type.code ?? {}).some(
-      (entry) =>
-        entry.signature !== undefined ||
-        Object.values(entry.variants?.cases ?? {}).some((c) => c.signature !== undefined),
-    ) || (type.sources ?? []).some((source) => source.signature !== undefined)
-  );
 }
 
 /** `.json`, `.md` and `.js` (the format plugin) are text (read by the validator); the rest (fonts) is binary. */
