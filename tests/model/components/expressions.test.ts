@@ -339,6 +339,26 @@ describe('numeric operations', () => {
     expect(num({ $sin: 30 })).toBeCloseTo(0.5, 12);
   });
 
+  it('$ln and $log: natural logarithm and logarithm in a base', () => {
+    expect(num({ $ln: 1 })).toBe(0);
+    expect(num({ $ln: Math.E })).toBe(1);
+    expect(num({ $log: [100, 10] })).toBe(2);
+    expect(num({ $log: [8, 2] })).toBe(3);
+    expect(num({ $ln: { $field: 'x' } }, { x: 1 })).toBe(0);
+  });
+
+  it('$ln and $log give no value for a ≤ 0, base ≤ 0, base = 1 or an empty operand', () => {
+    expect(num({ $ln: 0 })).toBeUndefined();
+    expect(num({ $ln: -3 })).toBeUndefined();
+    expect(num({ $log: [0, 10] })).toBeUndefined();
+    expect(num({ $log: [-1, 10] })).toBeUndefined();
+    expect(num({ $log: [100, 0] })).toBeUndefined();
+    expect(num({ $log: [100, -2] })).toBeUndefined();
+    expect(num({ $log: [100, 1] })).toBeUndefined();
+    expect(num({ $ln: { $field: 'x' } }, { x: null })).toBeUndefined();
+    expect(num({ $log: [{ $field: 'x' }, 10] }, { x: '' })).toBeUndefined();
+  });
+
   it('nested operations and with $field, $if and $switch as operand', () => {
     const values = { p: 0.37, kind: 'b', on: 'yes' };
     expect(num({ $mul: [{ $field: 'p' }, 200] }, values)).toBeCloseTo(74, 10);

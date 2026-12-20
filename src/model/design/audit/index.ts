@@ -2,6 +2,7 @@ import type { ComponentDrawings } from '../../componentDrawings';
 import type { Project } from '../../types';
 import { designRule } from '../rules';
 import {
+  copyBackground,
   stockProject,
   stockDrawingProject,
   withoutAloneFindings,
@@ -272,7 +273,12 @@ function withLibrary(
   const setup =
     context.drawStock === undefined
       ? null
-      : stockProject(project, containerId, toDrawAlone(first.findings, subjects));
+      : stockProject(
+          project,
+          containerId,
+          toDrawAlone(first.findings, subjects),
+          copyBackground(library),
+        );
   if (setup === null || context.drawStock === undefined) {
     return { found: first.findings, skipped: first.skipped };
   }

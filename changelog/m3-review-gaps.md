@@ -2,9 +2,15 @@
 
 ## Adicionado
 
+- **A1 — `$ln`, `$log` and `anchor.offset` by expression** (component `formatVersion` 4, no raise). `{ "$ln": a }` (natural logarithm) and `{ "$log": [a, base] }` are two new numeric operations; `a ≤ 0`, `base ≤ 0` or `base = 1` give no value. `anchor.offset.main` and `.cross` of the component root take a number or a numeric expression, evaluated with the instance's values (an empty result counts as 0), read the same by the drawing, Snap and a new instance (the MCP batch uses the creation's values). An older app or MCP refuses the new keys at their path.
+
 - **`null` removes a base entry in a `variants` case (D2, #5526, stage #5492; specialization `formatVersion` 45).** In a case, a `params` or `slots` entry with the value `null` removes the base's entry of that key from the resolved code, so a case can drop a parameter or slot the base declares. `null` below 45, or for a key the base does not declare, is an error at its path (`spec.nullNeedsBaseKey`).
 
 ## Alterado
+
+- **`spec-author`: a difference from the original is drawn or asked (E1, #5528, stage #5492).** The skill ("11. Notices", "Delivery", "Frequent pitfalls") and `docs/SPEC-FORMAT.md` ("Fidelity notices and notice sources") give the three outcomes: draw what the format allows, with no notice; ask the person (accept, or a limitation of Mapping) when it does not; never write a `diverges` without a cited decision. A visual field the format cannot draw is `codeOnly` plus the question, never a permanent notice. The delivery summary lists the questions asked, the answers and each notice with its decision. Information only: no validator rule.
+
+- `audit_container` and the batch's `design`: the instance drawn alone now sits on the library's surface of each drawing mode (its `surface` token, else `background`; Material 3: `#FEF7FF` light, `#141218` dark) instead of white; white stays only when the library declares neither or the container has no library. A screen on the library's `surface`/`background` keeps none of the default-color contrast findings; a screen on a literal background (for example a `#FFFFFF` Material 3 screen, which does not follow the dark mode) now keeps the ones the white copy hid by accident (R133.23: three default spacers on `#FFFFFF` now show one `contrast-low` item in `dark`). The copy also leaves out an enum field named `color` whose options are the library's color tokens (the Material 3 token enum), so a color the agent picked stays its own finding. A project with no library (the full example) is unchanged. The cost does not change.
 
 - **Specialization `formatVersion` 45 (D2).** `SPEC_FORMAT_VERSION` goes from 44 to 45: from 45, `signature` and `ignore` in a `code` entry and in a `variants` case, `fieldModels` at the root and `signature` in a type's `sources` are the error `only allowed up to formatVersion 44`. Versions 1 to 44 are accepted unchanged, and 16 to 44 accept those keys without reading them. `calls`, `formats` and `params` by path or position stay in `code`. The test fixtures move to 45.
 

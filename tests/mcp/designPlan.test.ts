@@ -350,7 +350,7 @@ describe('the design key and the rest of the library', () => {
           name: 'Probe',
           width: 360,
           height: 800,
-          background: '#FFFFFF',
+          background: { $token: 'background' },
         },
         spacer(16),
         spacer(100),
@@ -359,6 +359,12 @@ describe('the design key and the rest of the library', () => {
       const planned = await plan('m3', operations, m3);
       expect(planned.valid, JSON.stringify(planned.errors)).toBe(true);
       expect(planned.design?.items ?? []).toEqual([]);
+      // A literal `#FFFFFF` is a background the agent chose and does not follow the dark mode: the pale text is its finding (#5492, B1).
+      const literal = operations.map((o) =>
+        o.op === 'add_container' ? { ...o, background: '#FFFFFF' } : o,
+      );
+      const onWhite = await plan('m3', literal, m3);
+      expect(onWhite.design?.items?.map((i) => i.check)).toEqual(['contrast-low']);
       // `audit_container` reads the same container over the proposal: the library's own contrast is not its finding either (3.3).
       const proposed = ok(
         await m3.call<{
