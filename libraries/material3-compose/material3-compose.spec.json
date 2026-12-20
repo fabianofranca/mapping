@@ -7166,8 +7166,7 @@
               "key": "disabledElevation",
               "label": "Disabled: elevation (dp)",
               "type": "number",
-              "description": "Elevation of the disabled button, in dp.",
-              "default": 0
+              "description": "Elevation of the disabled button, in dp."
             },
             {
               "key": "borderWidth",
@@ -7243,11 +7242,6 @@
                 "contentColor": "colors.contentColor",
                 "disabledContainerColor": "colors.disabledContainerColor",
                 "disabledContentColor": "colors.disabledContentColor",
-                "defaultElevation": "elevation.defaultElevation",
-                "pressedElevation": "elevation.pressedElevation",
-                "focusedElevation": "elevation.focusedElevation",
-                "hoveredElevation": "elevation.hoveredElevation",
-                "disabledElevation": "elevation.disabledElevation",
                 "borderWidth": "border.width",
                 "color": "border.color",
                 "horizontal": "contentPadding.horizontal",
@@ -7262,6 +7256,13 @@
                     "calls": {
                       "colors": "androidx.compose.material3.ButtonDefaults.filledTonalButtonColors",
                       "elevation": "androidx.compose.material3.ButtonDefaults.filledTonalButtonElevation"
+                    },
+                    "params": {
+                      "defaultElevation": "elevation.defaultElevation",
+                      "pressedElevation": "elevation.pressedElevation",
+                      "focusedElevation": "elevation.focusedElevation",
+                      "hoveredElevation": "elevation.hoveredElevation",
+                      "disabledElevation": "elevation.disabledElevation"
                     }
                   },
                   "outlined": {
@@ -7281,6 +7282,26 @@
                     "calls": {
                       "colors": "androidx.compose.material3.ButtonDefaults.elevatedButtonColors",
                       "elevation": "androidx.compose.material3.ButtonDefaults.elevatedButtonElevation"
+                    },
+                    "params": {
+                      "defaultElevation": "elevation.defaultElevation",
+                      "pressedElevation": "elevation.pressedElevation",
+                      "focusedElevation": "elevation.focusedElevation",
+                      "hoveredElevation": "elevation.hoveredElevation",
+                      "disabledElevation": "elevation.disabledElevation"
+                    }
+                  },
+                  "filled": {
+                    "symbol": "androidx.compose.material3.Button",
+                    "calls": {
+                      "elevation": "androidx.compose.material3.ButtonDefaults.buttonElevation"
+                    },
+                    "params": {
+                      "defaultElevation": "elevation.defaultElevation",
+                      "pressedElevation": "elevation.pressedElevation",
+                      "focusedElevation": "elevation.focusedElevation",
+                      "hoveredElevation": "elevation.hoveredElevation",
+                      "disabledElevation": "elevation.disabledElevation"
                     }
                   }
                 }
@@ -7487,7 +7508,6 @@
               },
               "calls": {
                 "colors": "androidx.compose.material3.ButtonDefaults.buttonColors",
-                "elevation": "androidx.compose.material3.ButtonDefaults.buttonElevation",
                 "border": "BorderStroke",
                 "contentPadding": "PaddingValues"
               },
@@ -14598,11 +14618,6 @@
               "kind": "diverges",
               "message": "compose: `containerColor`, content colors, `tonalElevation` and `shadowElevation` only go into the code; the drawing keeps the default look, so check on screen.",
               "ref": "docs/list-item.md"
-            },
-            {
-              "kind": "diverges",
-              "message": "compose: leadingContent and trailingContent accept any composable; the type draws only icon, avatar and text through the fields",
-              "ref": "docs/list-item.md"
             }
           ],
           "slots": [
@@ -18388,7 +18403,7 @@
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: the expanded `bar` fills the screen with window insets; the drawing keeps the marking size, 8 top space; the divider is at y=56 or 72 if taller",
+              "message": "compose: `SearchBar` adds the status bar's height above the field's 8, and the expanded `bar` fills the screen; the drawing has no status bar",
               "ref": "docs/search-bar.md"
             },
             {
@@ -23919,7 +23934,8 @@
                 "placeholder": "placeholder",
                 "prefix": "prefix",
                 "suffix": "suffix",
-                "supportingText": "supportingText"
+                "supportingText": "supportingText",
+                "label": "label"
               },
               "notes": "Stable, no opt-in. Instead of `value`/`onValueChange`, the field takes `state = rememberTextFieldState()` (`androidx.compose.foundation.text.input.TextFieldState`), which holds the text; `hasText` only affects the drawing and is not a parameter. Filled `label`, `placeholder` and `supportingText` become `{ Text(<field>) }`; `leadingIcon` and `trailingIcon` become `{ Icon(Icons.Filled.<name>, contentDescription = <leadingIconDescription or trailingIconDescription>) }` (`null` when the description is empty) (to show and hide the password, connect the icon to a `textObfuscationMode` that toggles `TextObfuscationMode.Visible` and `TextObfuscationMode.RevealLastTyped`). Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). The trailing icon is the action (clear, show the password): its description is required by the accessibility audit; the leading one is decorative when it has no description. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
               "variants": {
@@ -23944,6 +23960,7 @@
                 "contentPadding": "PaddingValues"
               },
               "formats": {
+                "label": "{ Text(\"{value}\") }",
                 "horizontal": "{value}.dp",
                 "vertical": "{value}.dp",
                 "placeholder": "{ Text(\"{value}\") }",

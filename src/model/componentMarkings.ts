@@ -583,16 +583,34 @@ function drawnWithSlots(
 
 /**
  * An empty slot that takes its content's size (`hug`) has no extent on that axis (a bar's `actions` without a label):
- * its area runs from where the slot starts to the edge of the component, so the child still goes into the slot.
+ * its area grows to the side the slot grows to, so the child still goes into the slot (decision 13 of #5511). It runs
+ * from the slot to the component's far edge (right, bottom) when at least a pixel is left there; a slot that sits at the
+ * far edge (the Scaffold's `bottomBar` after the content) runs from the component's start edge (left, top) to the slot.
  */
 function hugged(
   box: Rect,
   hug: { readonly x: boolean; readonly y: boolean },
   within: Rect,
 ): Rect {
-  const width = hug.x && box.width < 1 ? right(within) - box.x : box.width;
-  const height = hug.y && box.height < 1 ? bottom(within) - box.y : box.height;
-  return { ...box, width, height };
+  const x = grown(hug.x, box.x, box.width, within.x, right(within));
+  const y = grown(hug.y, box.y, box.height, within.y, bottom(within));
+  return { x: x.start, y: y.start, width: x.size, height: y.size };
+}
+
+/**
+ * One axis of `hugged`: an empty `hug` axis runs to the far edge, or, with less than a pixel left there, from the
+ * start edge; any other axis keeps the box.
+ */
+function grown(
+  hug: boolean,
+  at: number,
+  size: number,
+  near: number,
+  far: number,
+): { start: number; size: number } {
+  if (!hug || size >= 1) return { start: at, size };
+  if (far - at >= 1) return { start: at, size: far - at };
+  return { start: near, size: at + size - near };
 }
 
 /** A box in whole pixels inside `within` (`null` when less than a pixel is left). */

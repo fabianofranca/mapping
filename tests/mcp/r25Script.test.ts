@@ -156,7 +156,7 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
       // B4 (#5347): one more `usage` error (the Transition type) and one for its `arrows` look.
       // D3 (#5527): the library has no sheet (98 `signature` and 98 `ignore` keys fewer) and carries 60 `null`s (45).
       // F1 (#5529): the 34 `codeOnly` fields of Material 3 are errors below `formatVersion` 24.
-      362 + 3 + 50 + 6 + 71 + 44 + 4 + 1 + 1 - 196 + 60 + 34,
+      362 + 3 + 50 + 6 + 71 + 44 + 4 + 1 + 1 - 196 + 60 + 34 + 1, // B2 (#5511): the button's `filled` case, 1 more (no sheet to absorb it)
     );
     expect(snapshot(dir)).toEqual(before);
   });
@@ -317,7 +317,7 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
       // B4 (#5347): one more `usage` error (the Transition type) and one for its `arrows` look.
       // D3 (#5527): 196 sheet keys fewer and 60 `null`s (45).
       // F1 (#5529): the 34 `codeOnly` fields of Material 3 are errors below `formatVersion` 24.
-      363 + 3 + 50 + 8 + 71 + 44 + 4 + 1 + 1 - 196 + 60 + 34,
+      363 + 3 + 50 + 8 + 71 + 44 + 4 + 1 + 1 - 196 + 60 + 34 + 1, // B2 (#5511): the button's `filled` case, 1 more (no sheet to absorb it)
     );
     expect(snapshot(tela)).toEqual(beforeTela);
   });

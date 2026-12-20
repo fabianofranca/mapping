@@ -1,0 +1,109 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { IntentNode } from '../../src/model/intentTree';
+import type { ScreenLibrary } from '../support/screenLibraries';
+import {
+  CONTAINER,
+  applyBatch,
+  libraryWorkspace,
+  type Served,
+} from './createTreeSupport';
+
+// B2 of #5511 (decisions 20 and 21): `get_code_hints` of a `button` writes `elevation` only for `filled` (when a field is
+// filled), `tonal` and `elevated`; `outlined` and `text` never write it. A `secure-text-field` writes its `label`.
+
+const M3: ScreenLibrary = {
+  id: 'material3-compose',
+  dir: 'libraries/material3-compose',
+  specFile: 'material3-compose.spec.json',
+  nature: 'rich',
+  rootType: 'scaffold',
+  screens: { team: '', overflow: '', design: '' },
+};
+const T = (id: string) => `${M3.id}/${id}`;
+
+interface HintArg {
+  name?: string;
+  value?: unknown;
+  call?: { symbol?: string; args?: HintArg[] };
+  [key: string]: unknown;
+}
+interface Hints {
+  tree: { annotations?: { code?: { symbol?: string }; args?: HintArg[] }[] };
+}
+
+let ws: Served;
+beforeAll(async () => {
+  ws = await libraryWorkspace([M3]);
+}, 60_000);
+afterAll(async () => {
+  await ws?.close();
+});
+
+/** The `get_code_hints` text of one marking of `type` with `values`, as one JSON string. */
+async function hintsOf(type: string, values: Record<string, unknown>) {
+  const tree: IntentNode = { type: T(type), values: values as IntentNode['values'] };
+  const { created } = await applyBatch(ws, [
+    { op: 'create_tree', container: CONTAINER, tree },
+  ]);
+  const root = created.find((c) => c.kind === 'marking' && c.node === 'tree');
+  const result = await ws.mcp.call<Hints>('get_code_hints', {
+    ref: root!.ref,
+    platform: 'compose',
+  });
+  expect(result.isError, JSON.stringify(result.data)).not.toBe(true);
+  const args = JSON.stringify(result.data.tree.annotations?.[0]?.args ?? []);
+  return args;
+}
+
+describe('button elevation (decision 20)', () => {
+  it('a filled button with nothing filled writes no elevation', async () => {
+    const out = await hintsOf('button', { label: 'Save', style: 'filled' });
+    expect(out).not.toContain('levation');
+  });
+
+  it('a filled button with defaultElevation 2 writes the buttonElevation factory', async () => {
+    const out = await hintsOf('button', {
+      label: 'Save',
+      style: 'filled',
+      defaultElevation: 2,
+    });
+    expect(out).toContain(
+      '"call":"androidx.compose.material3.ButtonDefaults.buttonElevation"',
+    );
+    expect(out).toContain(
+      '{"field":"defaultElevation","name":"defaultElevation","value":"2.dp"}',
+    );
+    expect(out).not.toContain('disabledElevation');
+  });
+
+  it.each(['outlined', 'text'])('a %s button writes no elevation', async (style) => {
+    expect(await hintsOf('button', { label: 'Save', style })).not.toContain('levation');
+    const filled = await hintsOf('button', {
+      label: 'Save',
+      style,
+      defaultElevation: 2,
+      disabledElevation: 1,
+    });
+    expect(filled).not.toContain('levation');
+  });
+
+  it.each([
+    ['tonal', 'filledTonalButtonElevation'],
+    ['elevated', 'elevatedButtonElevation'],
+  ])('a %s button keeps its own factory', async (style, factory) => {
+    const out = await hintsOf('button', { label: 'Save', style, defaultElevation: 2 });
+    expect(out).toContain(factory);
+  });
+});
+
+describe('secure text field label (decision 21)', () => {
+  it.each(['filled', 'outlined'])(
+    'writes label = { Text("Password") } (%s)',
+    async (style) => {
+      const out = await hintsOf('secure-text-field', { label: 'Password', style });
+      expect(out).toContain(
+        '{"field":"label","name":"label","value":"{ Text(\\"Password\\") }"}',
+      );
+    },
+  );
+});

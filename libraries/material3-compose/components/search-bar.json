@@ -6,7 +6,7 @@
   "description": "56 search bar with full shape: leading icon, query or hint and trailing icon. When expanded, the container grows and gets the results divider (bar takes the screen, docked opens below the field).",
   "size": {
     "width": 360,
-    "height": 56
+    "height": 64
   },
   "minSize": {
     "width": 360,
@@ -39,16 +39,30 @@
     "height": {
       "$switch": "height",
       "cases": {
-        "wrap": 56,
+        "wrap": {
+          "$if": {
+            "$eq": ["style", "docked"]
+          },
+          "then": 56,
+          "else": 64
+        },
         "fill": "fill",
         "fixed": {
           "$field": "fixedHeight"
         }
       },
-      "default": 56
+      "default": {
+        "$if": {
+          "$eq": ["style", "docked"]
+        },
+        "then": 56,
+        "else": 64
+      }
     }
   },
-  "weight": { "$field": "weight" },
+  "weight": {
+    "$field": "weight"
+  },
   "preview": {
     "query": "",
     "placeholder": "Search",
@@ -91,16 +105,65 @@
       }
     },
     "fill": {
-      "$token": "surface-container-high"
+      "$if": {
+        "$and": [
+          {
+            "$eq": ["style", "bar"]
+          },
+          {
+            "$not": {
+              "$eq": ["expanded", "true"]
+            }
+          }
+        ]
+      },
+      "then": "none",
+      "else": {
+        "$token": "surface-container-high"
+      }
     },
     "children": [
+      {
+        "type": "rect",
+        "name": "field",
+        "anchors": {
+          "left": 0,
+          "right": 0,
+          "top": 8
+        },
+        "height": 56,
+        "cornerRadius": {
+          "$token": "corner-full"
+        },
+        "fill": {
+          "$token": "surface-container-high"
+        },
+        "visible": {
+          "$and": [
+            {
+              "$eq": ["style", "bar"]
+            },
+            {
+              "$not": {
+                "$eq": ["expanded", "true"]
+              }
+            }
+          ]
+        }
+      },
       {
         "type": "rect",
         "name": "state",
         "anchors": {
           "left": 0,
           "right": 0,
-          "top": 0
+          "top": {
+            "$if": {
+              "$eq": ["style", "bar"]
+            },
+            "then": 8,
+            "else": 0
+          }
         },
         "height": 56,
         "cornerRadius": {
@@ -159,7 +222,13 @@
         "anchors": {
           "left": 0,
           "right": 0,
-          "top": 0
+          "top": {
+            "$if": {
+              "$eq": ["style", "bar"]
+            },
+            "then": 8,
+            "else": 0
+          }
         },
         "height": 56,
         "cornerRadius": {
@@ -215,14 +284,7 @@
           "type": "column",
           "padding": {
             "$if": {
-              "$and": [
-                {
-                  "$eq": ["expanded", "true"]
-                },
-                {
-                  "$eq": ["style", "bar"]
-                }
-              ]
+              "$eq": ["style", "bar"]
             },
             "then": [8, 0, 0, 0],
             "else": 0

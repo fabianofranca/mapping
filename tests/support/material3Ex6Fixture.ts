@@ -62,8 +62,13 @@ export function oldScenes(prefix: string): OldScene[] {
     }));
 }
 
-export function draw(id: string, values: Values, mode: Mode = 'light'): Drawing {
-  return drawIn(catalog, findEntry(catalog, id)!, values, mode);
+export function draw(
+  id: string,
+  values: Values,
+  mode: Mode = 'light',
+  size?: { width: number; height: number },
+): Drawing {
+  return drawIn(catalog, findEntry(catalog, id)!, values, mode, size);
 }
 
 export interface PathPoint {

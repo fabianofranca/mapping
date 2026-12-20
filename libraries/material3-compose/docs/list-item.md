@@ -85,7 +85,7 @@ The field chooses the resting look of a state; it does not go into the `code` or
 **Slots (named, B1 of #5319)**
 
 - `leading` and `trailing` (`max: 1` each) are the `leadingContent` and `trailingContent` of `ListItem` (`ListItem.kt`, cited above; the compose commit is `5113b82a4ed6416d6344efa50e41db8cb65928ff`). They sit before and after the texts, hug in width.
-- Without a child the slot draws its default content, as before: `leading` draws `leadingImage` (or, without it, `leadingIcon`), `trailing` draws `trailingContent` and `trailingIcon`. A child (a `switch`, a `checkbox`, an `icon`) replaces it, and `get_code_hints` writes it in `leadingContent` or `trailingContent`, leaving the replaced fields out of the arguments.
+- Without a child the slot draws its default content, as before: `leading` draws `leadingImage` (or, without it, `leadingIcon`), `trailing` draws `trailingContent` and `trailingIcon`. A child (a `switch`, a `checkbox`, a `radio-button`, an `icon`) replaces it and keeps its own size in the slot (a `fill` control counts by its content there: a `switch` 52 wide with no label and 115 with the label `Wi-Fi`, a `checkbox` 48 and 95, a `radio-button` 24 and 71, as the layout of #5511 measures), and `get_code_hints` writes it in `leadingContent` or `trailingContent`, leaving the replaced fields out of the arguments.
 - The 16 between the slot and the texts is the slot's padding (its fallback carries it too): it exists only when the slot has a child or a default content, so an item with neither keeps the texts at the start as before.
 
 **What still differs from Compose**

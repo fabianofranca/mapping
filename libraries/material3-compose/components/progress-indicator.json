@@ -4,8 +4,11 @@
   "id": "progress-indicator",
   "name": "Progress indicator",
   "description": "Circular (40, 4 stroke) or linear (4 bar with stop) progress indicator, with the indicator in primary and the track in secondary-container (or in the trackColor role), with a round cap (or Butt/Square, by strokeCap) and a gap of 4. With no progress value it is indeterminate and the drawing shows a frozen frame of the animation (an arc or a partial bar).",
-  "size": { "width": 240, "height": 48 },
-  "sizing": { "width": "fill", "height": 48 },
+  "size": { "width": 240, "height": 40 },
+  "sizing": {
+    "width": { "$if": { "$eq": ["shape", "linear"] }, "then": "fill", "else": 40 },
+    "height": { "$if": { "$eq": ["shape", "linear"] }, "then": 4, "else": 40 }
+  },
   "preview": { "shape": "circular", "progress": 0.6 },
   "template": {
     "type": "frame",
