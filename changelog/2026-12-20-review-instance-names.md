@@ -1,4 +1,4 @@
-# Review names unnamed instances — [Não lançado] (épico `epic/review-instance-names`, PR #5573, MCP unchanged (0.135.0), schema v33)
+# Review names unnamed instances — 2026-12-20 (épico `epic/review-instance-names`, PR #5573, MCP 0.135.0, schema v33)
 
 ## Corrigido
 
