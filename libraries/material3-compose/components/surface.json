@@ -32,9 +32,7 @@
       "default": "hug"
     }
   },
-  "weight": {
-    "$field": "weight"
-  },
+  "weight": { "$field": "weight" },
   "preview": {
     "color": "surface",
     "shape": "medium",
@@ -670,9 +668,7 @@
             "surfaceContainerHighest": {
               "$token": "surface-container-highest"
             },
-            "custom": {
-              "$field": "borderColorCustom"
-            }
+            "custom": { "$field": "borderColorCustom" }
           },
           "default": {
             "$token": "outline"
@@ -798,9 +794,7 @@
           "surfaceContainerHighest": {
             "$token": "surface-container-highest"
           },
-          "custom": {
-            "$field": "colorCustom"
-          }
+          "custom": { "$field": "colorCustom" }
         },
         "default": {
           "$token": "surface"

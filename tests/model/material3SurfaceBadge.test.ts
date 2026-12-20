@@ -3,8 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
 import { componentAnchorDefaults } from '../../src/model/components/anchor';
-import { files, drawIn } from '../support/material3Library';
-import { spec } from '../support/material3Library';
+import { files, drawIn, spec } from '../support/material3Library';
 
 const catalog = buildCatalog(files);
 
