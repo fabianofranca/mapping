@@ -219,9 +219,7 @@ describe('get_code_hints with the slots of a variants case', () => {
 
   it('a center bar names its slot arguments by the case; the base slot it sets to null is not inherited', async () => {
     const doc = await hints('center');
-    expect(doc.tree.annotations[0].symbol ?? doc.tree.annotations[0].code?.symbol).toBe(
-      'demo.CenterBar',
-    );
+    expect(doc.codes[doc.tree.annotations[0].code].symbol).toBe('demo.CenterBar');
     expect(slotArgs(doc).map((a) => [a.name, a.slot])).toEqual([
       ['leading', 'navigationIcon'],
       ['actions', 'actions'],
