@@ -107,6 +107,34 @@ describe('arrangeMarking: the child’s own align, justify, weight and span', ()
     expect(at(arrange(p, catalog).project, 'T1')).toEqual(box(300, 100, 100, 40));
   });
 
+  it('a centered child in a none slot lands on a whole pixel', () => {
+    const catalog = testCatalog();
+    const p = withKids(catalog, 'box', box(100, 100, 301, 200), [{ justify: 'center' }]);
+    expect(Number.isInteger(at(arrange(p, catalog).project, 'T1').x)).toBe(true);
+  });
+
+  it('a child with its own align leaves the baseline alignment', () => {
+    const catalog = testCatalog({
+      ...COMPONENTS,
+      row: {
+        ...COMPONENTS.row,
+        formatVersion: 4,
+        template: JSON.parse(
+          JSON.stringify(COMPONENTS.row.template).replace(
+            '"align":"start"',
+            '"align":"baseline"',
+          ),
+        ),
+      },
+    });
+    const plain = withKids(catalog, 'row', box(100, 100, 300, 100), [{}, {}]);
+    const own = withKids(catalog, 'row', box(100, 100, 300, 100), [{}, { align: 'end' }]);
+    const a = arrange(plain, catalog).project;
+    const b = arrange(own, catalog).project;
+    expect(at(b, 'T1')).toEqual(at(a, 'T1'));
+    expect(at(b, 'T2').y).toBe(160);
+  });
+
   it('weight 2 beside weight 1 shares 2:1', () => {
     const catalog = testCatalog();
     const p = withKids(catalog, 'row', box(100, 100, 300, 100), [

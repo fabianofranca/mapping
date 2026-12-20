@@ -998,7 +998,8 @@ function arrangeOnce(
           : undefined;
       return {
         box,
-        baseline: baselines[i],
+        // A child with its own `align` leaves the slot's baseline alignment.
+        baseline: kid.align === undefined ? baselines[i] : undefined,
         ...ownLayoutOf(kid),
         ...weighted,
         ...(contentMain === undefined ? {} : { contentMain }),
@@ -1234,7 +1235,10 @@ function arrangeOnce(
               size: boundedShare(Math.max(0, extent - start), limitsOf(kid.id, axis)),
             };
           if (own === undefined) return { pos: from, size: rect[axis] };
-          return alignInCell(own, extent, rect[axis]);
+          const placed = alignInCell(own, extent, rect[axis]);
+          // Whole image pixels, as the other layouts' `roundedBox` (a centered child can land on a half).
+          const snap = (v: number): number => Math.round(v * density) / density;
+          return { pos: snap(placed.pos), size: snap(placed.size) };
         };
         const across = along('width', kid.justify, x, box.width);
         const down = along('height', kid.align, y, box.height);
