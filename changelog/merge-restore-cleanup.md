@@ -11,3 +11,5 @@
 ## Alterado
 
 - A "Restore this version" proposal no longer shows in the Proposals window, its counts or the fresh badge, and its folder is removed when its review ends (kept if committed).
+- After a restore review ends applied, a notice over the canvas says "Version <hash> restored. Its changes are not committed yet." with **Commit…**, which opens the commit dialog, and a dismiss button.
+- An open restore proposal that is not under review now shows "Restore of <hash> waiting for review" over the canvas, with **Review** and **Discard** (Discard asks first and removes the proposal's folder).

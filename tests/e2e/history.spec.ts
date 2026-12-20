@@ -411,10 +411,8 @@ test('restoring HEAD from a clean project says it is the same, with no restore r
     .first()
     .click();
   await expect(page.getByText(/change\(s\) applied/).first()).toBeVisible();
-  await page
-    .getByRole('button', { name: /^Exit review/ })
-    .first()
-    .click();
+  // The ended restore review closes by itself (stage #5290, E1) and the restored notice takes over (E2).
+  await expect(page.locator('[data-restored-notice]')).toBeVisible();
 
   await page.locator('[data-strip-window="history"]').click();
   await row(page, 'Add banner').locator('[data-history-key]').click();
