@@ -517,6 +517,12 @@ export interface LayoutChild {
   /** The weighted child's ceiling on the main axis (default none). */
   readonly maxMain?: number | undefined;
   /**
+   * Only on a child that counts as a weight of 1 because its main axis is `fill` (no root `weight`): its own
+   * content measure on the main axis. What the slot asks counts it instead of the floor (decision 12 of #5511),
+   * never below the floor; the layout and the slot's floor leave it alone.
+   */
+  readonly contentMain?: number | undefined;
+  /**
    * The axes the slot sizes because the child's `sizing` is `fill` there (stage #3350, decisions 4 to 6): the
    * slot's content (the cross axis of a `row`/`column`, or the line's extent with `wrap`), the cell and the line of
    * a `grid`, the slot box of an aligned `none`. The axis has the floor and the cap of the child's component
@@ -552,6 +558,16 @@ function sharedAxis(
 function mainOf(child: LayoutChild, row: boolean): number {
   if (child.weight !== undefined) return child.minMain ?? 0;
   return row ? child.box.width : child.box.height;
+}
+
+/**
+ * What a slot asks for the child on its main axis: a `fill` child with no root `weight` counts by its content measure,
+ * between its floor and its ceiling (the floor wins over a lower ceiling, as `boundedShare`).
+ */
+function askedMain(child: LayoutChild, row: boolean): number {
+  const floor = mainOf(child, row);
+  if (child.weight === undefined || child.contentMain === undefined) return floor;
+  return Math.max(floor, Math.min(child.contentMain, child.maxMain ?? Infinity));
 }
 
 /**
@@ -790,11 +806,13 @@ export function contentExtent(
   const row = layout.type === 'row';
   // `"fill"` has no extent to give here: the children ask for their own size.
   children = imposedMain(layout, row, children, null);
-  const mains = children.map((c) => mainOf(c, row));
+  const mains = children.map((c) => askedMain(c, row));
+  // The lines break by the floors, as `layoutPhysical` breaks them: what a child asks does not move its line.
+  const floors = children.map((c) => mainOf(c, row));
   const lines =
     layout.wrap === 'none'
       ? [children.map((_, i) => i)]
-      : breakLines(mains, available, {
+      : breakLines(floors, available, {
           gap: layout.gap,
           maxPerLine: layout.maxPerLine,
           maxLines: layout.maxLines,
