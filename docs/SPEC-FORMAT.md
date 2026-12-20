@@ -347,7 +347,7 @@ From `formatVersion` 23 an item of `suggestions` may be `{ "$tokens": "<group>" 
 ```
 
 - **Expansion when the specialization is parsed:** the item is replaced, in place, by the text values of the group's tokens **in file order**, leaving out the tokens with a `deprecated` or `removed` notice; a text that repeats (inside the expansion or against another item) is dropped and the first one wins; the limit of 200 applies **after** the expansion. In the example the parsed `name` field carries `["page_view", "click", "custom"]`.
-- The parsed specialization carries the plain list of texts, so the autocomplete of the app, the signature import and the MCP read `suggestions` as before; the file on disk (and the copy in `specs/`) keeps the `$tokens` item.
+- The parsed specialization carries the plain list of texts, so the autocomplete of the app and the MCP read `suggestions` as before; the file on disk (and the copy in `specs/`) keeps the `$tokens` item.
 - Only on a `string` field or column, and only from 23 (before that, `only allowed with formatVersion 23`, at the item path). Errors at the item path: `no token in group "x"` and `the token "<name>" of group "x" is not fixed text` (a number, a composite or a value that varies by axis).
 - Still outside the version contract: the `$tokens` item and the tokens it reads never produce a difference (see "Version contract").
 
@@ -1544,10 +1544,10 @@ The four `kind` values have a **fixed severity**, in the order `removed` > `depr
 
 **Two sources of notices**, told apart by the `ref`:
 
-| Source             | `ref`                                                                                                  | Who writes it                                                                                                                                                                        |
-| ------------------ | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Tool-generated** | The input file of the tool that produces the notice (for example, the signature sheet of an importer). | The tool **rewrites all** the notices with that `ref` on every run and does not touch the others.                                                                                    |
-| **Hand-curated**   | Any other `ref`, such as the type's doc.                                                               | The author (or the `spec-author` skill), when writing or reviewing the doc. The tool never deletes it; it only goes away when the author reviews the doc and the difference is gone. |
+| Source             | `ref`                                                                                        | Who writes it                                                                                                                                                                        |
+| ------------------ | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Tool-generated** | The input file of the tool that produces the notice (for example, a tool's signature sheet). | The tool **rewrites all** the notices with that `ref` on every run and does not touch the others.                                                                                    |
+| **Hand-curated**   | Any other `ref`, such as the type's doc.                                                     | The author (or the `spec-author` skill), when writing or reviewing the doc. The tool never deletes it; it only goes away when the author reviews the doc and the difference is gone. |
 
 - Nobody hand-writes a notice with a tool's `ref`: it would disappear on the tool's next run.
 - A fidelity notice does not repeat what a tool-generated `pending` already says.
