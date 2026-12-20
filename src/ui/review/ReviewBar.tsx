@@ -14,6 +14,7 @@ import { INCOMING_REVIEW_ID } from '../../store/mergeIncoming';
 import { BREAKPOINTS } from '../../theme/breakpoints';
 import { Button } from '../controls';
 import { useEditor } from '../EditorContext';
+import { noteRestoreEnded } from '../history/RestoredNotice';
 import { useProjectHistory } from '../history/useMergeInProgress';
 import { useMergeEnd } from './mergeEnd';
 import { Icon } from '../icons';
@@ -267,6 +268,16 @@ function mergeToConclude(
   return ends ? { id: p.id, own: false } : null;
 }
 
+/** A restore review that ends `applied` raises the restored notice (stage #5290, E2, decision 20), once. */
+function useRestoredNoticeWhenApplied(history: GitHistory | null, p: Proposal | null) {
+  const noted = useRef<string | null>(null);
+  useEffect(() => {
+    if (p === null || p.status !== 'applied' || noted.current === p.id) return;
+    noted.current = p.id;
+    noteRestoreEnded(p, history);
+  }, [history, p]);
+}
+
 /** What the bar of the in-memory merge review offers: Discard merge and Conclude merge… (the commit dialog). */
 function IncomingActions({
   history,
@@ -306,6 +317,7 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
     mergeCommitRequested.value = open ? history : null;
   };
   useConcludeWhenEnded(history, p, setCommitting);
+  useRestoredNoticeWhenApplied(history, p);
   const incoming = p?.id === INCOMING_REVIEW_ID;
   useCloseWhenMergeEnds(history, incoming, onExit);
   if (!p) return null;

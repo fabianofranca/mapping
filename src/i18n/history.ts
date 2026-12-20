@@ -491,6 +491,17 @@ export const historyEnUS = {
   'history.delete.undoFail.error': 'Could not bring the branch back.',
   'history.delete.undoFail.taken':
     'A branch named {name} exists now, so it cannot be brought back.',
+  // E2: the restored notice and the waiting restore notice (stage #5290)
+  'history.restoredNotice.text':
+    'Version {hash} restored. Its changes are not committed yet.',
+  'history.restoredNotice.commit': 'Commit…',
+  'history.restoreWaiting.text': 'Restore of {hash} waiting for review',
+  'history.restoreWaiting.review': 'Review',
+  'history.restoreWaiting.discard': 'Discard',
+  'history.restoreWaiting.discardTitle': 'Discard this restore proposal?',
+  'history.restoreWaiting.discardBody': 'Its folder is removed from the project.',
+  'history.restoreWaiting.discardConfirm': 'Discard',
+  'history.restoreWaiting.discardFailed': 'Could not discard the restore proposal.',
 } as const;
 
 // portuguese-guard:begin pt-BR part of the bilingual module (decision 2 of #741)
@@ -977,5 +988,17 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.delete.undoFail.error': 'Não foi possível trazer a branch de volta.',
   'history.delete.undoFail.taken':
     'Já existe uma branch chamada {name}, então não dá para trazê-la de volta.',
+  // E2: o aviso de versão restaurada e o aviso de restauração esperando revisão (etapa #5290)
+  'history.restoredNotice.text':
+    'Versão {hash} restaurada. As alterações dela ainda não foram commitadas.',
+  'history.restoredNotice.commit': 'Commitar…',
+  'history.restoreWaiting.text': 'Restauração de {hash} esperando revisão',
+  'history.restoreWaiting.review': 'Revisar',
+  'history.restoreWaiting.discard': 'Descartar',
+  'history.restoreWaiting.discardTitle': 'Descartar esta proposta de restauração?',
+  'history.restoreWaiting.discardBody': 'A pasta dela é removida do projeto.',
+  'history.restoreWaiting.discardConfirm': 'Descartar',
+  'history.restoreWaiting.discardFailed':
+    'Não foi possível descartar a proposta de restauração.',
 };
 // portuguese-guard:end
