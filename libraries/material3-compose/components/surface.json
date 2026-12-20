@@ -32,7 +32,9 @@
       "default": "hug"
     }
   },
-  "weight": { "$field": "weight" },
+  "weight": {
+    "$field": "weight"
+  },
   "preview": {
     "color": "surface",
     "shape": "medium",
@@ -284,25 +286,38 @@
         },
         "opacity": {
           "$if": {
-            "$has": "tonalElevation"
+            "$gt": [
+              {
+                "$field": "tonalElevation",
+                "default": 0
+              },
+              0
+            ]
           },
           "then": {
-            "$switch": "tonalElevation",
-            "cases": {
-              "1": 0.051,
-              "2": 0.069,
-              "3": 0.082,
-              "4": 0.092,
-              "5": 0.101,
-              "6": 0.108,
-              "7": 0.114,
-              "8": 0.119,
-              "9": 0.124,
-              "10": 0.128,
-              "11": 0.132,
-              "12": 0.135
-            },
-            "default": 0.14
+            "$div": [
+              {
+                "$add": [
+                  {
+                    "$mul": [
+                      4.5,
+                      {
+                        "$ln": {
+                          "$add": [
+                            {
+                              "$field": "tonalElevation"
+                            },
+                            1
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  2
+                ]
+              },
+              100
+            ]
           },
           "else": 0
         },
@@ -655,7 +670,9 @@
             "surfaceContainerHighest": {
               "$token": "surface-container-highest"
             },
-            "custom": { "$field": "borderColorCustom" }
+            "custom": {
+              "$field": "borderColorCustom"
+            }
           },
           "default": {
             "$token": "outline"
@@ -781,7 +798,9 @@
           "surfaceContainerHighest": {
             "$token": "surface-container-highest"
           },
-          "custom": { "$field": "colorCustom" }
+          "custom": {
+            "$field": "colorCustom"
+          }
         },
         "default": {
           "$token": "surface"

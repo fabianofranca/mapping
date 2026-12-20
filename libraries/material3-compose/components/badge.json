@@ -3,7 +3,7 @@
   "formatVersion": 4,
   "id": "badge",
   "name": "Badge",
-  "description": "Notification indicator: a 6 dot (small) or a 16 counter with the text in onError (large), in the error color. Anchored to the corner of an icon by BadgedBox.",
+  "description": "Notification indicator: a 6 dot (small) or a 16 counter with the text in onError (large), in the error color. Anchored to the corner of an icon: the anchor offset follows `style` (the `BadgedBox` offsets).",
   "size": {
     "width": 32,
     "height": 16
@@ -20,8 +20,20 @@
     "side": "end",
     "align": "start",
     "offset": {
-      "main": -6,
-      "cross": 0
+      "main": {
+        "$switch": "style",
+        "cases": {
+          "large": -12
+        },
+        "default": -6
+      },
+      "cross": {
+        "$switch": "style",
+        "cases": {
+          "large": -2
+        },
+        "default": 0
+      }
     }
   },
   "preview": {
