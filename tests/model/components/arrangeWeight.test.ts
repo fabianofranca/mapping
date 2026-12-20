@@ -229,3 +229,40 @@ describe('layoutChildren: fractional shares stay inside the line', () => {
     }
   });
 });
+
+describe('contentExtent: a `fill` child with no root weight asks its content measure (decision 12 of #5511)', () => {
+  const implicit = (contentMain: number, extra: { maxMain?: number } = {}) => ({
+    box: box(0, 0, 40, 40),
+    weight: 1,
+    minMain: 24,
+    contentMain,
+    ...(extra.maxMain === undefined ? {} : { maxMain: extra.maxMain }),
+  });
+
+  it('counts the content measure, never below the floor', () => {
+    const layout = flow('row');
+    expect(contentExtent(layout, [implicit(60), own(40)], null).width).toBe(60 + 8 + 40);
+    expect(contentExtent(layout, [implicit(10)], null).width).toBe(24);
+  });
+
+  it('a root weight keeps counting at its floor', () => {
+    const kid = { box: box(0, 0, 40, 40), weight: 2, minMain: 24 };
+    expect(contentExtent(flow('row'), [kid], null).width).toBe(24);
+  });
+
+  it('never asks for more than the child ceiling (the floor wins over a lower ceiling)', () => {
+    expect(
+      contentExtent(flow('row'), [implicit(160, { maxMain: 100 })], null).width,
+    ).toBe(100);
+    expect(contentExtent(flow('row'), [implicit(160, { maxMain: 10 })], null).width).toBe(
+      24,
+    );
+  });
+
+  it('a wrap slot breaks its lines by the floors, as the layout does', () => {
+    const layout = flow('row', { wrap: 'wrap', lineGap: 4 });
+    const kids = [implicit(60), implicit(60), implicit(60)];
+    // The floors (24 each) fit one line of 120; the line is as wide as the content measures (60 × 3 + 2 gaps).
+    expect(contentExtent(layout, kids, 120)).toEqual({ width: 196, height: 40 });
+  });
+});

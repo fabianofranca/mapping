@@ -317,7 +317,22 @@ interface KidWeight {
   readonly weight?: number;
   readonly minMain?: number;
   readonly maxMain?: number;
+  /** The weight is the implicit 1 of a `fill` main axis (no root `weight`): the slot asks its content measure. */
+  readonly implicit?: true;
   readonly messages: readonly ModelMessage[];
+}
+
+/**
+ * The weight a child counts as: its root `weight`, or (decision 18 of #5441) the template node's default of 1 when
+ * its main axis is `fill` and it has none (`implicit`: the slot then asks for its content measure, decision 12 of #5511).
+ */
+function shareOf(
+  resolved: ReturnType<typeof resolveWeight>,
+  fillsMain: () => boolean,
+): { share: number | undefined; implicit: boolean } {
+  if (resolved.weight !== undefined) return { share: resolved.weight, implicit: false };
+  const fills = resolved.messages.length === 0 && fillsMain();
+  return { share: fills ? 1 : undefined, implicit: fills };
 }
 
 /**
@@ -352,17 +367,15 @@ function kidWeight(
     anchor,
   };
   const resolved = resolveWeight(mc.component, values, drawn.tokens, drawn);
-  // Decision 18 of #5441: with no root `weight`, a `fill` main axis counts as the template node's default of 1.
-  const share =
-    resolved.weight ??
-    (resolved.messages.length === 0 &&
-    resolveSizing(mc.component, values, drawn.tokens, drawn)[main].spec === 'fill'
-      ? 1
-      : undefined);
+  const { share, implicit } = shareOf(
+    resolved,
+    () => resolveSizing(mc.component, values, drawn.tokens, drawn)[main].spec === 'fill',
+  );
   if (share === undefined) return { messages: resolved.messages };
   const limits = resolveWeightLimits(mc.component, values, main, drawn.tokens, drawn);
   return {
     weight: share,
+    ...(implicit ? { implicit: true as const } : {}),
     minMain: Math.max(limits.min, MIN_STORED_MARKING_SIZE),
     ...(Number.isFinite(limits.max) ? { maxMain: limits.max } : {}),
     messages: [],
@@ -935,7 +948,7 @@ function arrangeOnce(
       layout.align === 'baseline' ? kids.map((kid) => baselineOf(kid)) : [];
     const floors: Rect[] = [];
     const children: LayoutChild[] = kids.map((kid, i) => {
-      const { messages, ...weighted } = kidWeight(
+      const { messages, implicit, ...weighted } = kidWeight(
         p,
         catalog,
         kid,
@@ -946,9 +959,26 @@ function arrangeOnce(
       messages.forEach(warn);
       const { box, floor, fill } = askedBy(kid);
       floors.push(floor);
-      return { box, baseline: baselines[i], ...weighted, fill };
+      // Decision 12 of #5511: a `fill` main axis with no root `weight` asks the slot for its content measure.
+      const main = weightAxisOf(layout);
+      const contentMain =
+        implicit === true && main !== undefined
+          ? contentMeasure(kid.id, main)
+          : undefined;
+      return {
+        box,
+        baseline: baselines[i],
+        ...weighted,
+        ...(contentMain === undefined ? {} : { contentMain }),
+        fill,
+      };
     });
-    const floored = children.map((child, i) => ({ ...child, box: floors[i] as Rect }));
+    // The slot's floor counts the floors, not what the `fill` children ask: `contentMain` is dropped here.
+    const floored = children.map((child, i) => ({
+      ...child,
+      contentMain: undefined,
+      box: floors[i] as Rect,
+    }));
     return {
       slot,
       children,
