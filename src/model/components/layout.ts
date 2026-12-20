@@ -500,6 +500,19 @@ export function layoutScreen(
   };
 
   const specOf = (p: Prepared, axis: Axis) => p.sizing[axis].spec;
+  /** What a `fill-max` height child gets in a column: the content left after `taken`, or `null` (not `fill-max`, or no known extent). */
+  const fillMaxLeft = (
+    p: Prepared,
+    content: number | null,
+    taken: number,
+    noExtent: boolean,
+  ): number | null =>
+    content !== null && !noExtent && fillMaxOf(p, 'height')
+      ? Math.max(0, content - taken)
+      : null;
+  /** Is the axis `fill-max` and unweighted: the whole space left in the flow, in children order (B1 of #5491)? */
+  const fillMaxOf = (p: Prepared, axis: Axis): boolean =>
+    p.sizing[axis].fillMax === true && p.weight === undefined;
   /** The size spec on a flow's main axis: a valid root `weight` counts as `fill` there. */
   const mainSpecOf = (p: Prepared, axis: Axis) =>
     p.weight === undefined ? specOf(p, axis) : 'fill';
@@ -996,9 +1009,13 @@ export function layoutScreen(
       const imposed = imposedItemSize(layout, ch, owner, emit);
       // A scrolling slot has no extent to share on its scroll axis: a `fill` child is its content (decision 22 of #5441).
       const { noExtent, warns } = scrollRules(layout, ch, emit);
-      const fixed = kids.map((kid, i) => {
+      // Rule item 1 of #5491: a `fill-max` child takes what is left after the earlier sized children and the gaps.
+      let spentH = 0;
+      const fixedHeight = (kid: Prepared, i: number) => {
         if (imposed !== undefined) return { h: imposed, hug: false };
         const spec = mainSpecOf(kid, 'height');
+        const left = fillMaxLeft(kid, ch, spentH + layout.gap * i, noExtent);
+        if (left !== null) return { h: left, hug: false };
         if (typeof spec === 'number')
           return { h: withMin(kid, 'height', spec), hug: false };
         if (spec === 'hug' || isIntrinsicSize(spec) || noExtent) {
@@ -1008,6 +1025,11 @@ export function layoutScreen(
           return { h: intrinsicHeight(kid, w, hug), hug: true };
         }
         return undefined;
+      };
+      const fixed = kids.map((kid, i) => {
+        const found = fixedHeight(kid, i);
+        if (found) spentH += found.h;
+        return found;
       });
       const fills = fixed.filter((f) => f === undefined).length;
       const taken = sum(fixed.map((f) => f?.h ?? 0));
@@ -1050,12 +1072,16 @@ export function layoutScreen(
       const fixed = kids.map((kid, i) => {
         if (imposed !== undefined) return { w: imposed, hug: false };
         const spec = mainSpecOf(kid, 'width');
-        if (spec === 'fill' && sharesExtent(layout, cw)) return undefined;
         // A scrolling axis passes no limit (decision 22 of #5441).
         const left =
           cw === null || layout.scroll === true
             ? null
             : Math.max(0, cw - used - layout.gap * i);
+        if (left !== null && fillMaxOf(kid, 'width')) {
+          used += left;
+          return { w: left, hug: false };
+        }
+        if (spec === 'fill' && sharesExtent(layout, cw)) return undefined;
         const wi = widthOf(kid, left, false);
         const cut = left === null || intrinsicModeOf(spec) ? wi : cutWidth(wi, left);
         used += cut.w;
