@@ -205,6 +205,16 @@ const centeredChanged = (values: Values): boolean =>
   values['arrangement'] === 'Centered' && (values['items'] as unknown[]).length !== 5;
 
 /**
+ * `EqualWeight` with the icon beside and 4 or more items: the pill (up to 110) is wider than the slice
+ * (412 / n), and before it stuck out of it; now a hug frame is cut to the space it gets (C1), so the
+ * pill stops at the slice.
+ */
+const pillCut = (values: Values): boolean =>
+  values['arrangement'] === 'EqualWeight' &&
+  values['iconPosition'] === 'Start' &&
+  (values['items'] as unknown[]).length >= 4;
+
+/**
  * `Centered` with 5 items and the icon beside: the pill (up to 110) is wider than the 65.9 slice, and
  * before the item stayed in the slice, with the pill sticking out of it; now it grows up to `width / items`
  * (82.4), as in Compose. It is the only difference outside the margins.
@@ -238,7 +248,8 @@ describe('EX6 short-navigation-bar — regression against the scenes from before
     expect(scenes).toHaveLength(32);
     let compared = 0;
     for (const s of scenes) {
-      if (centeredChanged(s.values) || centeredGrows(s.values)) continue;
+      if (centeredChanged(s.values) || centeredGrows(s.values) || pillCut(s.values))
+        continue;
       expect(
         missingNodes(draw(s.id, s.values, s.mode), s.nodes, {
           component: 'short-navigation-bar',
@@ -247,8 +258,9 @@ describe('EX6 short-navigation-bar — regression against the scenes from before
       ).toEqual([]);
       compared++;
     }
-    // 32 scenes minus the Centered with 3, 4 and 6 items (12) and the Centered with 5 and the icon beside (2)
-    expect(compared).toBe(18);
+    // 32 scenes minus the Centered with 3, 4 and 6 items (12), the Centered with 5 and the icon beside (2)
+    // and the cut pill of EqualWeight with the icon beside and 4 or more items (6)
+    expect(compared).toBe(12);
   });
 
   it('in the scenes that changed (Centered with 3, 4 and 6 items with the icon above), the one from before shifted to the new margin', () => {

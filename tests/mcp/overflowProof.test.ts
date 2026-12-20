@@ -526,7 +526,7 @@ describe('plan_changes: warning on the none parent (#1093)', () => {
     expect(items[0]).toMatchObject({
       code: 'component-overflow',
       kind: 'content',
-      node: 'chip',
+      node: 'core',
       missing: 29,
     });
     const fits = await plan(approx, [

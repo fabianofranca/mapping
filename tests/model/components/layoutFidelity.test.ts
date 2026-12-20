@@ -89,7 +89,8 @@ describe.each([4, 1])('B1: hug frame with fill text (formatVersion %i)', (versio
     const { root: scene } = root(HUG_COLUMN(), {}, undefined, measure, version);
     const card = kid(scene, 0);
     const text = kid(card, 0);
-    expect(calls.some((c) => c.maxWidth === 200)).toBe(true);
+    // The text fits its single line in 200, so it is never asked to wrap wider than the limit.
+    expect(calls.every((c) => c.maxWidth === undefined || c.maxWidth <= 200)).toBe(true);
     expect(card.width).toBeGreaterThan(0);
     expect(card.width).toBeLessThanOrEqual(200);
     expect(text.width).toBe(card.width);
@@ -111,7 +112,7 @@ describe('B1: regressions and warning', () => {
     expect(warnings).toEqual([]);
   });
 
-  it('hug text is still measured without wrapping', () => {
+  it('a hug text wraps where its single line does not fit the space (rule of #5491)', () => {
     const { root: scene } = root(
       frame({ layout: { type: 'column' } }, [
         frame({ layout: { type: 'column' }, width: 'hug', height: 'hug' }, [label()]),
@@ -120,8 +121,8 @@ describe('B1: regressions and warning', () => {
       { x: 0, y: 0, width: 100, height: 300 },
     );
     const card = kid(scene, 0);
-    expect(card.width).toBeCloseTo(154, 3);
-    expect(kid(card, 0).height).toBeCloseTo(LINE, 5);
+    expect(card.width).toBeCloseTo(100, 3);
+    expect(kid(card, 0).height).toBeGreaterThan(LINE);
   });
 
   it('text measured with width 0 warns with the node name', () => {

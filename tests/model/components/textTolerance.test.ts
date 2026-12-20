@@ -112,7 +112,7 @@ describe('a frame with text among its children', () => {
 });
 
 describe('the tolerance is for the warnings, not for the layout', () => {
-  it('an ellipsis text 10 px past a 300 px row still shrinks to fit (5% of 300 is 15)', () => {
+  it('an ellipsis text 10 px past a 300 px row: the later child is cut, the text keeps its line (5% of 300 is 15)', () => {
     const row = {
       layout: { type: 'row', gap: 0 },
       children: [
@@ -134,7 +134,10 @@ describe('the tolerance is for the warnings, not for the layout', () => {
       { measure: fixedWidth(200) },
     );
     const text = made.root.children.find((node) => node.type === 'text');
-    // The row is 10 px too wide: the text yields the excess, so the `…` cuts it inside the box.
-    expect(text?.width).toBeCloseTo(190, 3);
+    // The row is 10 px too wide: the children are measured in order (rule of #5491), so the text
+    // keeps its line and the frame after it is cut to what is left (100).
+    expect(text?.width).toBeCloseTo(200, 3);
+    const frame = made.root.children.find((node) => node.type === 'frame');
+    expect(frame?.width).toBeCloseTo(100, 3);
   });
 });

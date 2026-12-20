@@ -97,6 +97,8 @@ function drawHugged(
   order: 'natural-first' | 'narrow-first',
   wrapperWidth: number | 'hug' | 'max-content' | 'min-content' = 'hug',
   wrapperLayout: 'column' | 'row' = 'column',
+  // A px wrapper is cut to the host's space (rule of #5491), so #1749's proof draws in a wide host.
+  hostWidth = 300,
 ) {
   const grid: Json = {
     type: 'frame',
@@ -127,7 +129,7 @@ function drawHugged(
   const result = instantiate(
     file(template),
     {} as never,
-    { x: 0, y: 0, width: 300, height: 100 },
+    { x: 0, y: 0, width: hostWidth, height: 100 },
     { measure: approximateMeasurer },
   );
   const boxes = absoluteBoxes(result.root);
@@ -165,9 +167,9 @@ describe('huggedCounts: hug grid under a max-content/min-content parent (#1749)'
     for (const layout of layouts) {
       for (const order of orders) {
         it(`${parent} in ${layout} (${order}): equal to the px parent of the resolved width`, () => {
-          const at = drawHugged(order, parent, layout);
+          const at = drawHugged(order, parent, layout, 500);
           const resolved = at('wrap').width;
-          const ref = drawHugged(order, resolved, layout);
+          const ref = drawHugged(order, resolved, layout, 500);
           expect(at('g').width).toBe(ref('g').width);
           for (const name of ['A', 'B', 'C']) {
             expect(at(name).x - at('g').x).toBe(ref(name).x - ref('g').x);

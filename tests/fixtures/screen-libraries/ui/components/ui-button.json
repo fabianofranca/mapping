@@ -101,7 +101,8 @@
             "$token": "type-label"
           },
           "weight": 600,
-          "lineHeight": 1.35
+          "lineHeight": 1.35,
+          "wrap": "none"
         },
         "width": "hug"
       }
