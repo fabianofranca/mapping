@@ -5,6 +5,7 @@ import {
   approximateMeasurer,
   arrangeMarking,
   setContainerDensity,
+  setChildLayout,
   setFieldValue,
   type ComponentCatalog,
   type Project,
@@ -307,3 +308,34 @@ function withKidsOn(base: Project, catalog: ComponentCatalog, rect: Rect, kids: 
   });
   return p;
 }
+
+describe('arrangeMarking: the marking’s own span in a grid slot (decision 20 of #5491)', () => {
+  it('a span in a track list covers the tracks and the gap between them', () => {
+    const catalog = gridCatalog(
+      'row',
+      { columns: [100, '1fr', '1fr'], justify: 'stretch' },
+      { width: 332, height: 300 },
+    );
+    let p = withKids(catalog, box(100, 100, 332, 300), [kidAt(0), kidAt(1), kidAt(2)]);
+    p = setChildLayout(p, 'T2', { span: 2 });
+    const { project } = arrangeMarking(p, catalog, 'C', approximateMeasurer);
+    const at = (i: number) => marking(project, `T${i}`).rect;
+    // T1 takes the 100 px track; T2 spans the two 1fr tracks (108 + 8 + 108); T3 goes to the next line.
+    expect(at(1)).toEqual(box(100, 100, 100, 40));
+    expect(at(2)).toEqual(box(208, 100, 224, 40));
+    expect(at(3)).toEqual(box(100, 140, 100, 40));
+  });
+
+  it('a span wider than the tracks is the whole line', () => {
+    const catalog = gridCatalog(
+      'row',
+      { columns: 3, justify: 'stretch' },
+      { width: 340, height: 400 },
+    );
+    let p = withKids(catalog, box(100, 100, 340, 400), [kidAt(0), kidAt(1)]);
+    p = setChildLayout(p, 'T1', { span: 9 });
+    const { project } = arrangeMarking(p, catalog, 'C', approximateMeasurer);
+    expect(marking(project, 'T1').rect).toEqual(box(100, 100, 340, 40));
+    expect(marking(project, 'T2').rect.y).toBe(140);
+  });
+});

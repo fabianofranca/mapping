@@ -463,12 +463,12 @@ export function slotClipShapes(root: FrameNode, id?: string): readonly SlotClipS
 
 /** Position and size on the cross axis. */
 function crossAxis(
-  layout: ResolvedSlotLayout,
+  align: LayoutAlign,
   start: number,
   content: number,
   size: number,
 ): { pos: number; size: number } {
-  switch (layout.align) {
+  switch (align) {
     case 'center':
       return { pos: start + (content - size) / 2, size };
     case 'end':
@@ -503,9 +503,21 @@ function slotGeometry(slot: Box, layout: ResolvedSlotLayout): SlotGeometry {
   };
 }
 
+/** The values of a marking's own `align` and `justify` (decision 18 of #5491). */
+type OwnAlign = 'start' | 'center' | 'end' | 'stretch';
+
 export interface LayoutChild {
   readonly box: Box;
   readonly baseline?: number | undefined;
+  /**
+   * The marking's own `align` and `justify` (decision 18 of #5491): each overrides the slot's for this child, on that
+   * axis only (`align` is the cross axis of a `row`/`column`, the height of a `none` and the lines' axis of a `grid`
+   * cell; `justify` is the width of a `none` and the tracks' axis of a `grid` cell).
+   */
+  readonly align?: OwnAlign | undefined;
+  readonly justify?: OwnAlign | undefined;
+  /** The marking's own `span` in a `grid` slot: the tracks the cell covers (default 1). */
+  readonly span?: number | undefined;
   /**
    * The root `weight` of the child's component (Arrange, `row`/`column` only): it shares the line's free
    * main-axis space with the other weighted children, in proportion to the weights, from a base of 0.
@@ -654,9 +666,10 @@ function crossInLine(
   extent: number,
   size: number,
   baseline: { above: number; own: number } | undefined,
+  own?: OwnAlign,
 ): { pos: number; size: number } {
   if (baseline) return { pos: start + baseline.above - baseline.own, size };
-  return crossAxis(layout, start, extent, size);
+  return crossAxis(own ?? layout.align, start, extent, size);
 }
 
 /**
@@ -768,10 +781,10 @@ function layoutOverlaid(
 ): Box[] {
   return children.map((child) => {
     const x = sharedAxis(child.fill?.width, slot.width, () =>
-      alignInCell(layout.justify, slot.width, child.box.width),
+      alignInCell(child.justify ?? layout.justify, slot.width, child.box.width),
     );
     const y = sharedAxis(child.fill?.height, slot.height, () =>
-      alignInCell(layout.align, slot.height, child.box.height),
+      alignInCell(child.align ?? layout.align, slot.height, child.box.height),
     );
     return roundedBox(
       {
@@ -867,8 +880,9 @@ function planGrid(
   const indices = children.map((_, i) => i);
   const order = layout.reverse ? indices.reverse() : indices;
   const count = trackCount(layout.grid ?? {}, trackContent, layout.gap);
+  // The marking's own `span` (decision 20 of #5491); `placeCells` clamps it to the tracks.
   const { cells, lines } = placeCells(
-    order.map(() => 1),
+    order.map((i) => children[i]?.span ?? 1),
     count,
   );
   const sizes = order.map((i) => gridSize(children[i] as LayoutChild, vertical, false));
@@ -897,10 +911,18 @@ function cellAxes(
   const onLines = vertical ? child.fill?.height : child.fill?.width;
   return {
     t: sharedAxis(onTracks, trackExtent, () =>
-      alignInCell(layout.justify, trackExtent, gridSize(child, vertical, true)),
+      alignInCell(
+        child.justify ?? layout.justify,
+        trackExtent,
+        gridSize(child, vertical, true),
+      ),
     ),
     f: sharedAxis(onLines, lineExtent, () =>
-      alignInCell(layout.align, lineExtent, gridSize(child, vertical, false)),
+      alignInCell(
+        child.align ?? layout.align,
+        lineExtent,
+        gridSize(child, vertical, false),
+      ),
     ),
   };
 }
@@ -935,7 +957,7 @@ function layoutGrid(
       layout,
       child,
       vertical,
-      tracks.extentOf(cell.track),
+      tracks.spanOf(cell.track, cell.span),
       plan.extents[cell.line] ?? 0,
     );
     const tPos = tStart + tracks.offsetOf(cell.track) + t.pos;
@@ -1000,10 +1022,23 @@ function crossPlaced(
   size: number,
   limits: FillLimits | undefined,
   baseline: { above: number; own: number } | undefined,
+  own: OwnAlign | undefined,
 ): { pos: number; size: number } {
   if (limits === undefined)
-    return crossInLine(layout, cross.top, cross.extent, size, baseline);
+    return crossInLine(layout, cross.top, cross.extent, size, baseline, own);
   return { pos: cross.top, size: boundedShare(Math.max(0, cross.extent), limits) };
+}
+
+/** The baseline a child aligns by: the slot's `align: "baseline"`, unless the child has an `align` of its own. */
+function baselineOf(
+  layout: ResolvedSlotLayout,
+  child: LayoutChild,
+  above: number,
+  own: number,
+): { above: number; own: number } | undefined {
+  return layout.align === 'baseline' && child.align === undefined
+    ? { above, own }
+    : undefined;
 }
 
 /** The (rounded) rectangles of a line of children, given its start and extent on the cross axis. */
@@ -1023,14 +1058,14 @@ function placeLine(
   return line.map((child, i) => {
     const main = mains[i] ?? 0;
     const size = row ? child.box.height : child.box.width;
-    const baseline =
-      layout.align === 'baseline' ? { above, own: lines[i] ?? size } : undefined;
+    const baseline = baselineOf(layout, child, above, lines[i] ?? size);
     const placed = crossPlaced(
       layout,
       cross,
       size,
       row ? child.fill?.height : child.fill?.width,
       baseline,
+      child.align,
     );
     const mainPos = positions[i] ?? 0;
     const raw: Box = row

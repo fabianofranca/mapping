@@ -11,6 +11,7 @@ import {
   type ResolvedSlotLayout,
   slotScrollAxis,
 } from './components/arrange';
+import { alignInCell } from './components/gridLayout';
 import { assignSlots, componentSlots, slotKey } from './components/slots';
 import { slotInputsOf } from './componentSlotInputs';
 import type { ComponentFile, FieldValues } from './components/componentFormat';
@@ -352,8 +353,13 @@ function kidWeight(
   const main = weightAxisOf(layout);
   const mc = markingComponent(p, catalog, kid.id);
   if (main === undefined || mc === null) return { messages: [] };
-  // Cheap exit: no root `weight` and a main axis that is neither `fill` nor an expression can never count.
-  if (mc.component.weight === undefined && !mayFill(mc.component, main))
+  // Cheap exit: no `weight` (the marking's or the root's) and a main axis that is neither `fill` nor an expression
+  // can never count.
+  if (
+    kid.weight === undefined &&
+    mc.component.weight === undefined &&
+    !mayFill(mc.component, main)
+  )
     return { messages: [] };
   const values = drawingValues(
     p,
@@ -366,7 +372,11 @@ function kidWeight(
     ...componentForDrawing(p, mc.component, kid.containerId, mc.specId, mc.annotation),
     anchor,
   };
-  const resolved = resolveWeight(mc.component, values, drawn.tokens, drawn);
+  // The marking's own `weight` beats the root's (decision 20 of #5491); the floors and the caps stay the component's.
+  const resolved =
+    kid.weight === undefined
+      ? resolveWeight(mc.component, values, drawn.tokens, drawn)
+      : { weight: kid.weight, messages: [] };
   const { share, implicit } = shareOf(
     resolved,
     () => resolveSizing(mc.component, values, drawn.tokens, drawn)[main].spec === 'fill',
@@ -402,26 +412,47 @@ function weightedAxisOf(
     : mainAxisOf(layout);
 }
 
+/** The marking's own `align`, `justify` and `span` as the layout reads them (only the ones that are set). */
+function ownLayoutOf(kid: Marking): Pick<LayoutChild, 'align' | 'justify' | 'span'> {
+  return {
+    ...(kid.align === undefined ? {} : { align: kid.align }),
+    ...(kid.justify === undefined ? {} : { justify: kid.justify }),
+    ...(kid.span === undefined ? {} : { span: kid.span }),
+  };
+}
+
 /** The parent slot's `align: stretch` stretches the child on this axis (the cross axis of its layout). */
 function stretchedBy(
   parent: Container | null,
   kidId: string,
   axis: 'width' | 'height',
+  /** The marking's own `align` and `justify` (decision 18 of #5491): each overrides the slot's on its axis. */
+  own: {
+    readonly align?: string | undefined;
+    readonly justify?: string | undefined;
+  } = {},
 ): boolean {
   const layout = parent === null ? undefined : layoutOfKid(parent, kidId);
   if (layout === undefined) return false;
-  // Grid: `justify` stretches on the tracks' axis and `align` on the lines' axis (in the cell).
+  const key = placingKey(layout, axis);
+  return key !== undefined && (own[key] ?? layout[key]) === 'stretch';
+}
+
+/**
+ * Which of the slot's `align`/`justify` places a child on this axis: the cross axis of a `row`/`column` (`align`),
+ * `justify` on a grid's tracks' axis and `align` on its lines' axis (a scrolling grid's scroll axis is the child's
+ * content), and in an aligned `none` `justify` on the width and `align` on the height. `undefined`: none (the main axis).
+ */
+function placingKey(
+  layout: ResolvedSlotLayout,
+  axis: 'width' | 'height',
+): 'align' | 'justify' | undefined {
   if (layout.type === 'grid') {
-    // The lines' axis of a scrolling grid is its scroll axis: a `fill` or `hug` there is the child's content.
-    if (axis === scrollAxisOf(layout)) return false;
-    const onTracks = alongTracks(layout) === (axis === 'width');
-    return (onTracks ? layout.justify : layout.align) === 'stretch';
+    if (axis === scrollAxisOf(layout)) return undefined;
+    return alongTracks(layout) === (axis === 'width') ? 'justify' : 'align';
   }
-  // Aligned `none` (v4), as in `layoutOverlaid`: `justify` on the width and `align` on the height.
-  if (layout.type === 'none')
-    return (axis === 'width' ? layout.justify : layout.align) === 'stretch';
-  if (layout.align !== 'stretch') return false;
-  return axis === (layout.type === 'row' ? 'height' : 'width');
+  if (layout.type === 'none') return axis === 'width' ? 'justify' : 'align';
+  return axis === (layout.type === 'row' ? 'height' : 'width') ? 'align' : undefined;
 }
 
 /**
@@ -677,7 +708,7 @@ function arrangeOnce(
     const marking = index.markings.get(id) as Marking;
     const parent = marking.parentId === null ? null : containerAt(marking.parentId);
     return (
-      stretchedBy(parent, id, axis) ||
+      stretchedBy(parent, id, axis, marking) ||
       slotFills(id, axis) ||
       slotImposes(id, axis) ||
       weightedAxisOf(p, catalog, parent, marking, anchorOf(id), people) === axis
@@ -885,7 +916,7 @@ function arrangeOnce(
     // On a scrolling slot's scroll axis a `fill` child is its content (decision 22 of #5441), as `hug`.
     const scrolled = (axis: AxisName): boolean => scrollFills(kid.id, axis);
     const measured = (axis: AxisName): number =>
-      shared[axis] || scrolled(axis) || stretchedBy(parent, kid.id, axis)
+      shared[axis] || scrolled(axis) || stretchedBy(parent, kid.id, axis, kid)
         ? contentMeasure(kid.id, axis)
         : rect[axis];
     const fill = {
@@ -899,7 +930,7 @@ function arrangeOnce(
         ? fill[axis].min
         : scrolled(axis)
           ? measured(axis)
-          : stretchedBy(parent, kid.id, axis)
+          : stretchedBy(parent, kid.id, axis, kid)
             ? MIN_STORED_MARKING_SIZE / density
             : axis === 'width'
               ? Math.min(rect.width, leastWidths.get(kid.id) ?? rect.width)
@@ -968,6 +999,7 @@ function arrangeOnce(
       return {
         box,
         baseline: baselines[i],
+        ...ownLayoutOf(kid),
         ...weighted,
         ...(contentMain === undefined ? {} : { contentMain }),
         fill,
@@ -1029,10 +1061,20 @@ function arrangeOnce(
         const at = rects.get(kid.id) as Rect;
         return { x: at.x - origin.x, y: at.y - origin.y };
       };
+    // An axis the child's own `align`/`justify` places has no offset to keep (decision 20 of #5491).
+    const contentOffsetOf =
+      (slot: ContainerSlot) =>
+      (kid: Marking): { x: number; y: number } => {
+        const { x, y } = offsetOf(slot)(kid);
+        return {
+          x: kid.justify === undefined ? x : 0,
+          y: kid.align === undefined ? y : 0,
+        };
+      };
     for (const slot of plain) {
       contents.set(
         slot.id,
-        noneContent(slot.kids, offsetOf(slot), (kid) => askedBy(kid).box),
+        noneContent(slot.kids, contentOffsetOf(slot), (kid) => askedBy(kid).box),
       );
     }
     // The marking's own anchor, at its working rectangle at the moment of each use (the size moves it).
@@ -1175,17 +1217,33 @@ function arrangeOnce(
       const offset = offsetOf(slot);
       for (const kid of slot.kids) {
         const { x, y } = offset(kid);
-        // A `fill` axis takes the room from the child's offset to the slot box's far edge (decision 6).
-        const room = (axis: AxisName, from: number, extent: number): Partial<Rect> =>
-          slotFills(kid.id, axis)
-            ? { [axis]: boundedShare(Math.max(0, extent - from), limitsOf(kid.id, axis)) }
-            : {};
+        const rect = rects.get(kid.id) as Rect;
+        // One axis: a `fill` axis takes the room from the child's offset to the slot box's far edge (decision 6 of
+        // #3350); the child's own `align`/`justify` places it in the slot box on that axis (decision 20 of #5491);
+        // otherwise it keeps its offset.
+        const along = (
+          axis: AxisName,
+          own: Marking['align'],
+          from: number,
+          extent: number,
+        ): { pos: number; size: number } => {
+          const start = own === undefined ? from : 0;
+          if (slotFills(kid.id, axis))
+            return {
+              pos: start,
+              size: boundedShare(Math.max(0, extent - start), limitsOf(kid.id, axis)),
+            };
+          if (own === undefined) return { pos: from, size: rect[axis] };
+          return alignInCell(own, extent, rect[axis]);
+        };
+        const across = along('width', kid.justify, x, box.width);
+        const down = along('height', kid.align, y, box.height);
         place(kid, {
-          ...(rects.get(kid.id) as Rect),
-          ...room('width', x, box.width),
-          ...room('height', y, box.height),
-          x: box.x + x,
-          y: box.y + y,
+          ...rect,
+          width: across.size,
+          height: down.size,
+          x: box.x + across.pos,
+          y: box.y + down.pos,
         });
       }
     }
@@ -1516,7 +1574,10 @@ export function fitMarking(
     people,
   );
   for (const axis of ['width', 'height'] as const)
-    if (stretchedBy(target.parent, target.marking.id, axis) || weighted === axis)
+    if (
+      stretchedBy(target.parent, target.marking.id, axis, target.marking) ||
+      weighted === axis
+    )
       auto[axis] = false;
   // Measures in component units and writes in image pixels (× density, rounded up).
   const density = effectiveDensity(p, marking.containerId);
