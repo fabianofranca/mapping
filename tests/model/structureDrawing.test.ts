@@ -231,7 +231,7 @@ describe('Arrange keeps a child in its stored parent without clamping it into th
     return p;
   }
 
-  it('the fourth tile stays past the right edge, still its child, drawn cut with component-overflow', () => {
+  it('the fourth tile is left one pixel at the right edge, still its child, with nothing past it', () => {
     const { project } = arrangeMarking(
       stripWithTiles(),
       catalog,
@@ -241,14 +241,17 @@ describe('Arrange keeps a child in its stored parent without clamping it into th
     const strip = rectOf(project, 'S');
     const fourth = rectOf(project, 'T4');
     expect(strip).toEqual({ x: 100, y: 100, width: 200, height: 60 });
-    // 4 + 3 × (80 + 4) = 256 from the slot's start: wholly past the strip's right edge (x = 300).
-    expect(fourth.x).toBe(356);
+    // The space runs out in order (decision 21 of #5491): 80, 80 and what is left (24), so the fourth starts at the
+    // strip's right edge (x = 300) with one pixel, wholly past it.
+    expect(fourth.x).toBe(300);
     expect(fourth.x).toBeGreaterThanOrEqual(strip.x + strip.width);
     expect(project.markings.find((m) => m.id === 'T4')!.parentId).toBe('S');
     expect(project.markings.find((m) => m.id === 'T4')!.containerId).toBe('I1');
     const drawing = draw(project).get('S')!;
     expect(drawing.slotOf.get('T4')).toBe('items');
-    expect(drawing.overflow).toBe(true);
+    // The slot passes each tile the space left in order, so nothing is cut by the clip any more.
+    expect(fourth.width).toBe(1);
+    expect(drawing.overflow).toBe(false);
   });
 
   it('a child that the layout puts past the image edge stays there (the edge rule, D1)', () => {

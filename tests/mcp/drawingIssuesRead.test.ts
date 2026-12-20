@@ -215,9 +215,9 @@ describe('plan_changes counts what the project already had (CL1, 4.2)', () => {
   it('a batch that only touches a marking with a pending item brings it in before, not in issues.new', async () => {
     // The extra pin is the one that overflows the full `navigationIcon` slot. Touching it (a rename) lays out the
     // bar's tree for the first time (stage #3136: nothing is laid out on load): the rounded bar drawn by hand at
-    // 30 x 30 takes its component's 200 x 80, which does not fit the bar's `actions` slot. That overflow is the
-    // only item that is new; the three that the project already had (slot-full, slot-not-accepted and the tiny
-    // bar's component-overflow) are counted in `before` and `after` and do not come back in `new`.
+    // 30 x 30 now shrinks to the space its `actions` slot leaves (stage #5491, A3), so it adds no overflow. The three
+    // items that the project already had (slot-full, slot-not-accepted and the tiny bar's component-overflow) are
+    // counted in `before` and `after`, and nothing comes back in `new`.
     const pin = await markingWith('slot-full');
     const plan = await call('plan_changes', {
       project: 'slots',
@@ -225,13 +225,8 @@ describe('plan_changes counts what the project already had (CL1, 4.2)', () => {
     });
     expect(plan.issues.before).toBe(3);
     expect(plan.issues.resolved).toBe(0);
-    expect(plan.issues.after).toBe(4);
-    expect(plan.issues.new).toEqual([
-      {
-        annotation: 'mapping://slots/a/anbar',
-        issues: [expect.objectContaining({ code: 'component-overflow', kind: 'slot' })],
-      },
-    ]);
+    expect(plan.issues.after).toBe(3);
+    expect(plan.issues.new).toEqual([]);
   });
 
   // Stage #3136: touching a materialized marking lays its tree out, and a bar is always the size of its component

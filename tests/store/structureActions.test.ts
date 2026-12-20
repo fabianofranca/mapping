@@ -143,7 +143,8 @@ describe('finishMarkingMove with a structural target', () => {
     expect(order(after).indexOf('L2')).toBeLessThan(order(after).indexOf('L1'));
     // Laid out in the slot of its parent (continuous layout, #3136): first of the slot, at its materialized size.
     expect(get(after, 'L2').rect).toEqual(box(110, 130, 80, 40));
-    expect(get(after, 'L1').rect).toEqual(box(194, 130, 80, 40));
+    // The slot passes the space in order (decision 21 of #5491): the second child gets what the first leaves.
+    expect(get(after, 'L1').rect).toEqual(box(194, 130, 46, 40));
     expect(undoDepth(ctx.store)).toBe(depth + 1);
   });
 

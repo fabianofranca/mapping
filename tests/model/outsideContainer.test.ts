@@ -23,7 +23,7 @@ type Json = Record<string, unknown>;
 const KIDS = 20;
 const KID_HEIGHT = 80;
 
-/** A fixed 300 × 400 box whose only slot is a column with no gap and no padding. */
+/** A fixed 300 × 400 box whose only slot is a scrolling column with no gap and no padding (a scroll axis passes no limit, so the children keep their real positions: decision 21 of #5491). */
 const column = (component: Json): Json => {
   const template = component.template as Json;
   const slot = (template.children as Json[])[0] as Json;
@@ -32,7 +32,9 @@ const column = (component: Json): Json => {
     sizing: { width: 300, height: 400 },
     template: {
       ...template,
-      children: [{ ...slot, layout: { type: 'column', gap: 0, padding: 0 } }],
+      children: [
+        { ...slot, layout: { type: 'column', gap: 0, padding: 0, scroll: true } },
+      ],
     },
   };
 };
