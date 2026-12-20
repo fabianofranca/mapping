@@ -3781,9 +3781,28 @@ function checkOffsetAxis(value: unknown, path: string, version: unknown, out: Ct
   checkExpr(value, path, checkNumber, out);
   if (!isExprObject(value)) return;
   sizingForbiddenOps(value, path, out);
-  out.issues.push(...containerFieldIssues(version, value, path));
+  noContainerInOffset(value, path, out);
   out.issues.push(...styleFieldIssues(version, value, path));
   out.issues.push(...authorshipFieldIssues(version, value, path));
+}
+
+/** The offset is evaluated outside the drawing, where there is no container: `$container.*` would always be empty. */
+function noContainerInOffset(value: unknown, path: string, out: Ctx): void {
+  const walk = (node: unknown, at: string): void => {
+    if (Array.isArray(node)) return node.forEach((n, i) => walk(n, `${at}[${i}]`));
+    if (!isRecord(node)) return;
+    for (const [key, v] of Object.entries(node)) {
+      const cited = citedField(key, v);
+      if (cited !== undefined && isContainerFieldName(cited.name))
+        add(
+          out,
+          `${join(at, key)}${cited.suffix}`,
+          '$container is not valid in anchor.offset',
+        );
+      walk(v, join(at, key));
+    }
+  };
+  walk(value, path);
 }
 
 /** The file's problems and the `template` without `let` or `$var` (what the engine reads). */
@@ -4322,5 +4341,7 @@ export function collectFieldKeys(component: ComponentFile): string[] {
   const keys = referencedFields(component.template);
   referencedFields(component.weight, keys);
   referencedFields(component.sizing, keys);
+  referencedFields(component.anchor?.offset?.main, keys);
+  referencedFields(component.anchor?.offset?.cross, keys);
   return [...keys].sort();
 }

@@ -4,8 +4,8 @@ import type {
   AnchorSide,
   ComponentFile,
   FieldValues,
+  Expr,
 } from './componentFormat';
-import type { Expr } from './componentFormat';
 import { ANCHOR_FIELDS, evaluate, toNumber } from './expressions';
 import { substituteTokens } from './tokens';
 

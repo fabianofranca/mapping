@@ -5,7 +5,7 @@ import type { FieldValues } from './components/componentFormat';
 import { defaultValues } from './libraryDrawing';
 import { findSpecType } from './specLookup';
 import type { AnnotationTypeRef, Marking, Project } from './types';
-import { instanceValuesOf } from './drawingMode';
+import { drawingValues } from './componentValues';
 
 // The snap defaults declared by the component (`anchor` at the file root), in the format that
 // `snapToAnchor` and the new anchored instance read (`options.defaults`/`anchorDefaults`): the
@@ -41,6 +41,7 @@ export function creationAnchorValues(
   for (const [key, value] of Object.entries(given ?? {}))
     if (value === null || typeof value === 'string' || typeof value === 'number')
       values[key] = value;
+    else if (typeof value === 'boolean') values[key] = value ? 'true' : 'false';
   return values;
 }
 
@@ -57,6 +58,6 @@ export function markingAnchorDefaults(
     const mc = markingComponent(p, catalog, marking.id);
     return mc === null
       ? undefined
-      : fileAnchorDefaults(mc.component, instanceValuesOf(p, marking.id));
+      : fileAnchorDefaults(mc.component, drawingValues(p, mc.annotation, mc.type).values);
   };
 }

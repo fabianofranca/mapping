@@ -166,3 +166,24 @@ describe('docs/component.schema.json and the root anchor', () => {
     );
   });
 });
+
+describe('anchor.offset by expression (A1 of #5492)', () => {
+  it('accepts a numeric expression and refuses a $container read', () => {
+    expect(
+      validateComponent(
+        file({ anchor: { offset: { main: { $field: 'n', default: 3 } } } }),
+      ),
+    ).toEqual([]);
+    expect(
+      validateComponent(
+        file({ anchor: { offset: { main: { $field: '$container.width' } } } }),
+      ).join('\n'),
+    ).toContain('anchor.offset.main.$field: $container is not valid in anchor.offset');
+  });
+
+  it('a non-number, non-expression value is still `expected a number`', () => {
+    expect(validateComponent(file({ anchor: { offset: { cross: 'x' } } }))).toEqual([
+      'anchor.offset.cross: expected a number',
+    ]);
+  });
+});
