@@ -10125,7 +10125,7 @@ setup_check() { # R137.1, after the proposal is applied in the app
 
 R137 leaves `W137` (the project `marcadores`, the library copy `marcadores-lib` and the helpers); no other script uses them.
 
-```
+````
 
 | Step | Action | Expected |
 | --- | --- | --- |
@@ -10163,7 +10163,7 @@ plan_rects() { # [valid, warnings, "did not fit in the slot" warnings], then the
   mcp plan_changes "$(jq -c '{project:"scaf",operations:.}' "$1")" | jq -c '[.valid,([.warnings[]?]|length),([.warnings[]?|select(.message|test("did not fit in the slot"))]|length)]'
   mcp propose_changes "$(jq -c '{project:"scaf",title:"R139",operations:.}' "$1")" > /dev/null
   jq -c '[.changes[]|select(.entity=="marking")|.to.rect|[.x,.y,.width,.height]]' "$(ls -t "$PRJ"/scaf/proposals/*/proposal.json | head -1)"; }
-```
+````
 
 Part A block (`a_trailing` plans a list item with the control in `trailing`, `a_chip` draws two chips, `a_bottom <bars|content>` plans a Scaffold with a `bottom-app-bar`):
 
