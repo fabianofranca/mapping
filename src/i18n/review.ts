@@ -171,6 +171,10 @@ export const reviewEnUS = {
   'review.mergeNotice.text': 'Merge with {count} conflicts to review',
   'review.mergeNotice.textOne': 'Merge with 1 conflict to review',
   'review.mergeNotice.review': 'Review',
+  'review.connectToConclude.text':
+    "The repository folder is needed to finish the review: connect it so the app can remove the proposal's folder.",
+  'review.connectToConclude.allow': 'Allow reading the repository',
+  'review.connectToConclude.connect': 'Connect repository…',
   // The notice with no merge in progress (stage #5290, C1, decision 17).
   'review.mergeNotice.ended': 'This merge is no longer in progress.',
   'review.mergeNotice.discard': 'Discard',
@@ -977,6 +981,10 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.mergeNotice.text': 'Merge com {count} conflitos para revisar',
   'review.mergeNotice.textOne': 'Merge com 1 conflito para revisar',
   'review.mergeNotice.review': 'Revisar',
+  'review.connectToConclude.text':
+    'A pasta do repositório é necessária para concluir a revisão: ligue-a para o app remover a pasta da proposta.',
+  'review.connectToConclude.allow': 'Permitir a leitura do repositório',
+  'review.connectToConclude.connect': 'Ligar repositório…',
   'review.mergeNotice.ended': 'Este merge não está mais em andamento.',
   'review.mergeNotice.discard': 'Descartar',
   'review.mergeNotice.discardTitle': 'Descartar esta proposta de merge?',
