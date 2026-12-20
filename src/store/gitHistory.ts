@@ -1326,13 +1326,17 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     return outcome;
   };
 
-  /** "Conclude merge…": the resolved line in `MERGE_MSG`, then the proposal's folder goes; reloads after. */
+  /**
+   * "Conclude merge…": the resolved line in `MERGE_MSG` (the app's own merge only), then the proposal's
+   * folder goes if it is not committed (rule 2, stage #5290); reloads after. Only the line needs the write
+   * permission (decision 15): a bare removal reads `.git` and removes through the project's storage.
+   */
   const concludeMergeAction = async (
     proposalId: string,
     writeLine = true,
   ): Promise<ConcludeMergeResult> => {
     try {
-      if (!(await ensureWrite())) return { status: 'permission' };
+      if (writeLine && !(await ensureWrite())) return { status: 'permission' };
       const env = commitEnv();
       if (env === null || deps.merge === undefined) return { status: 'error' };
       const { proposals } = deps.merge;
@@ -1342,7 +1346,9 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
         (id) => proposals.remove(id),
         writeLine,
       );
-      if (outcome.status === 'concluded') await reloadAfterWrite();
+      if (outcome.status === 'concluded' || outcome.status === 'kept') {
+        await reloadAfterWrite();
+      }
       return outcome;
     } catch (error) {
       reportError('history.mergeConclude', error);

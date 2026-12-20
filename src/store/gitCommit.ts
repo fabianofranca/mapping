@@ -7,7 +7,8 @@ import {
   endMerge,
 } from '../storage/git/commit';
 import { GitIndexPathError, type GitWriteRefusal } from '../storage/git/errors';
-import { readIndexModified } from '../storage/git/gitFiles';
+import { readGitFile, readIndexModified } from '../storage/git/gitFiles';
+import { openGitRepo, type GitRepo } from '../storage/git/repo';
 import { findEntries, setEntries, type GitIndex } from '../storage/git/gitIndex';
 import type { Inflate } from '../storage/git/inflate';
 import { findMergeBase, isAncestor } from '../storage/git/mergeBase';
@@ -504,8 +505,57 @@ async function writeResolvedLine(
 
 export type ConcludeMergeOutcome =
   | { readonly status: 'concluded' }
+  /** The folder is committed (in `HEAD` or `MERGE_HEAD`), or that could not be read: nothing was removed. */
+  | { readonly status: 'kept' }
   | { readonly status: 'refused'; readonly refusal: GitWriteRefusal }
   | { readonly status: 'error' };
+
+/** The tree at `path` inside a commit; `null` when a segment is missing, `'unreadable'` when an object is. */
+async function treeAt(
+  repo: GitRepo,
+  commit: string,
+  path: readonly string[],
+): Promise<string | null | 'unreadable'> {
+  let current = (await repo.readCommit(commit))?.tree;
+  if (current === undefined) return 'unreadable';
+  for (const name of path) {
+    const entries = await repo.readTree(current);
+    if (entries === null) return 'unreadable';
+    const entry = entries.find((e) => e.name === name && e.type === 'tree');
+    if (!entry) return null;
+    current = entry.hash;
+  }
+  return current;
+}
+
+/**
+ * Rule 2 (stage #5290, decisions 2 and 14): is the proposal's folder in `HEAD` or, during a merge, in
+ * `MERGE_HEAD`? Only a folder in neither is the app's to remove (staged but not committed counts as
+ * not committed, decision 12). A read that fails counts as committed: nothing is deleted.
+ */
+async function isCommittedProposal(env: CommitEnv, id: string): Promise<boolean> {
+  try {
+    const opened = await openGitRepo(
+      env.root,
+      env.inflate === undefined ? {} : { inflate: env.inflate },
+    );
+    if (opened.status !== 'ok') return true;
+    const { repo } = opened;
+    const mergeHead = (await readGitFile(repo.gitDir, ['MERGE_HEAD'])) ?? null;
+    const path = [...env.projectPath, 'proposals', id];
+    const commits = [(await repo.readHead()).hash];
+    if (mergeHead !== null) commits.push(new TextDecoder().decode(mergeHead).trim());
+    for (const commit of commits) {
+      if (commit === null) continue;
+      const found = await treeAt(repo, commit, path);
+      if (found !== null) return true;
+    }
+    return false;
+  } catch (error) {
+    reportError('history.mergeConcludeCommitted', error);
+    return true;
+  }
+}
 
 /**
  * Conclude merge…, after the decisions were applied (stage #5229, D32): puts the `# Mapping merge
@@ -528,5 +578,15 @@ export async function concludeMerge(
   if (proposal === null) return { status: 'concluded' };
   const refusal = writeLine ? await writeResolvedLine(env, proposal) : null;
   if (refusal !== null) return { status: 'refused', refusal };
+  return removeUncommitted(env, proposalId, remove);
+}
+
+/** Rule 2: a committed folder is never removed by the app; the resolved line is written before this. */
+async function removeUncommitted(
+  env: CommitEnv,
+  proposalId: string,
+  remove: (id: string) => Promise<{ readonly ok: boolean }>,
+): Promise<ConcludeMergeOutcome> {
+  if (await isCommittedProposal(env, proposalId)) return { status: 'kept' };
   return (await remove(proposalId)).ok ? { status: 'concluded' } : { status: 'error' };
 }

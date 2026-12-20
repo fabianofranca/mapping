@@ -8,6 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { Proposal } from '../../src/model';
 import {
   commitSafely,
+  concludeMerge,
   planCommit,
   runCommit,
   type CommitEnv,
@@ -720,5 +721,132 @@ describe('commitSafely for the merge commit', () => {
     const env = await envFor(c.fixture);
     const outcome = await commitSafely(env, { message: 'Merge ours', author: AUTHOR });
     expect(outcome.status).toBe('committed');
+  });
+});
+
+// ------------------------------------------------------------------ rule 2 (stage #5290, decisions 2, 12, 14)
+
+describe('concludeMerge: a merge proposal folder goes only when it is not committed', () => {
+  const FOLDER = 'proj/proposals/old-merge';
+  const applied = (): Proposal =>
+    ({
+      id: 'old-merge',
+      status: 'applied',
+      changes: [],
+      decisions: {},
+    }) as unknown as Proposal;
+  const okRemove = () => vi.fn(() => Promise.resolve({ ok: true }));
+
+  async function conclude(fixture: GitFixture, writeLine = false) {
+    const remove = okRemove();
+    const env = { ...(await envFor(fixture)), proposal: applied };
+    const outcome = await concludeMerge(env, 'old-merge', remove, writeLine);
+    return { outcome, remove, env };
+  }
+
+  it('keeps a folder that is in HEAD: nothing is removed', async () => {
+    const fixture = build();
+    put(fixture, { [`${FOLDER}/proposal.json`]: '{}\n' });
+    fixture.git('add', '-A');
+    fixture.commit('with the proposal');
+    const { outcome, remove } = await conclude(fixture);
+    expect(outcome).toEqual({ status: 'kept' });
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it('keeps a folder that is only in MERGE_HEAD (committed on the other branch, during a merge)', async () => {
+    const fixture = build();
+    fixture.git('checkout', '-q', '-b', 'other');
+    put(fixture, {
+      [`${FOLDER}/proposal.json`]: '{}\n',
+      'proj/comments/c2.json': '{}\n',
+    });
+    fixture.git('add', '-A');
+    fixture.commit('other');
+    fixture.git('checkout', '-q', 'main');
+    put(fixture, { 'ours-only.txt': 'o\n' });
+    fixture.commit('main change');
+    fixture.git('merge', '-q', '--no-ff', '--no-commit', 'other');
+    // The folder is not in HEAD: only the commit being merged has it.
+    expect(fixture.git('ls-tree', '-r', '--name-only', 'HEAD')).not.toContain(
+      'old-merge',
+    );
+    const { outcome, remove } = await conclude(fixture);
+    expect(outcome).toEqual({ status: 'kept' });
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it('removes an untracked folder', async () => {
+    const fixture = build();
+    put(fixture, { [`${FOLDER}/proposal.json`]: '{}\n' });
+    const { outcome, remove } = await conclude(fixture);
+    expect(outcome).toEqual({ status: 'concluded' });
+    expect(remove).toHaveBeenCalledWith('old-merge');
+  });
+
+  it('removes a folder staged with git add but not committed, and the next commit has no proposals/<id>/ (decision 12)', async () => {
+    const fixture = build();
+    put(fixture, { [`${FOLDER}/proposal.json`]: '{}\n' });
+    put(fixture, { 'proj/comments/c3.json': '{"c":3}\n' });
+    fixture.git('add', `${FOLDER}`);
+    expect(fixture.git('ls-files')).toContain('old-merge');
+    const env = { ...(await envFor(fixture)), proposal: applied };
+    const remove = vi.fn(async () => {
+      const proj = await env.root.getDirectoryHandle('proj');
+      const proposals = await proj.getDirectoryHandle('proposals');
+      await proposals.removeEntry('old-merge', { recursive: true });
+      return { ok: true };
+    });
+    expect(await concludeMerge(env, 'old-merge', remove, false)).toEqual({
+      status: 'concluded',
+    });
+    const outcome = await commitSafely(env, { message: 'next', author: AUTHOR });
+    if (outcome.status !== 'committed') throw new Error(JSON.stringify(outcome));
+    await fixture.fromMemory(env.root as never);
+    expect(fixture.git('ls-tree', '-r', '--name-only', 'HEAD')).not.toContain(
+      'proposals/',
+    );
+    expect(fixture.git('ls-files')).not.toContain('proposals/');
+  });
+
+  it('keeps the folder when the tree cannot be read, and reports it (decision 14)', async () => {
+    const fixture = build();
+    put(fixture, { [`${FOLDER}/proposal.json`]: '{}\n' });
+    const env = { ...(await envFor(fixture)), proposal: applied };
+    // Drops HEAD's commit object from the copy the app reads.
+    const sha = fixture.git('rev-parse', 'HEAD').trim();
+    const objects = await env.root
+      .getDirectoryHandle('.git')
+      .then((g) => g.getDirectoryHandle('objects'));
+    const fan = await objects.getDirectoryHandle(sha.slice(0, 2));
+    await fan.removeEntry(sha.slice(2));
+    const remove = okRemove();
+    expect(await concludeMerge(env, 'old-merge', remove, false)).toEqual({
+      status: 'kept',
+    });
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it('keeps the folder and still writes the resolved line for the app’s own merge', async () => {
+    const c = mergeable();
+    c.fixture.git('checkout', '-q', 'other');
+    put(c.fixture, { [`${FOLDER}/proposal.json`]: '{}\n' });
+    c.fixture.git('add', '-A');
+    c.fixture.commit('with proposal');
+    c.fixture.git('checkout', '-q', 'main');
+    merging(c);
+    writeFileSync(
+      gitPath(c.fixture, 'MERGE_MSG'),
+      `Merge branch 'other' into main\n\n${MARKED}# Mapping merge proposal: old-merge\n`,
+    );
+    const remove = okRemove();
+    const env = { ...(await envFor(c.fixture)), proposal: applied };
+    const outcome = await concludeMerge(env, 'old-merge', remove, true);
+    expect(outcome).toEqual({ status: 'kept' });
+    expect(remove).not.toHaveBeenCalled();
+    const msg = await (
+      await (await env.root.getDirectoryHandle('.git')).getFileHandle('MERGE_MSG')
+    ).getFile();
+    expect(await msg.text()).toContain('# Mapping merge resolved:');
   });
 });
