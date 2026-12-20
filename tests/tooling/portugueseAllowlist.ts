@@ -2463,11 +2463,6 @@ export const PROTOCOL_TERMS: readonly ProtocolTerm[] = [
     source: 'docs/FLOW.md',
     group: 'session-notices',
   },
-  {
-    term: 'parâmetro fora da ficha',
-    source: 'src/i18n/modelMessagesTemplatesPtBR.ts',
-    group: 'script-output',
-  },
   // ID10 sweep: terms added by area B (docs, changelog, libraries, examples, scripts/testing)
   {
     term: 'Selecione onde este site pode salvar mudanças',

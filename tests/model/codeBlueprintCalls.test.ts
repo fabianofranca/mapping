@@ -240,8 +240,6 @@ describe('resolveCode with the new keys', () => {
       elevation: 'X.elevation',
     });
     expect(resolved.formats).toEqual({ width: '{value}.dp', height: '{value}.dp' });
-    expect(resolved.signature).toBe('signatures/b.outlined.json');
-    expect(resolved.ignore).toEqual(['shape']);
   });
 
   it('without an applied case, the base stays as is (without variants)', () => {
@@ -249,7 +247,6 @@ describe('resolveCode with the new keys', () => {
       { key: 'kind', type: 'enum', options: ['filled', 'outlined'] } as never,
     ]);
     expect(resolved.calls).toEqual(base.calls);
-    expect(resolved.signature).toBe('signatures/b.json');
     expect(resolved.variants).toBeUndefined();
   });
 });

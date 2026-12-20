@@ -18,7 +18,6 @@ export const RELEASE_INPUTS = [
   'docs/FORMAT.md',
   'docs/MODEL.md',
   'docs/PLUGIN-FORMAT.md',
-  'docs/SIGNATURE-FORMAT.md',
   'docs/SPEC-FORMAT.md',
   'docs/TREE-FORMAT.md',
   // Embedded notes library (also listed as a reference).
