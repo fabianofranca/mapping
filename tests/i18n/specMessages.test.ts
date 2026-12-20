@@ -1572,6 +1572,54 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
     'spec.copyFieldObject',
     (s) => (objectOf(s), steps({ op: 'copy-field', type: 't', from: 'k', to: 'ob' })(s)),
   ],
+  // Child layout (formatVersion 45, stage #5491, A6)
+  [
+    'spec.fieldToMarkingValues',
+    (s) => (
+      (s.formatVersion = 45),
+      steps({
+        op: 'field-to-marking',
+        type: 't',
+        field: 'gone',
+        property: 'weight',
+        values: { a: 'start' },
+      })(s)
+    ),
+  ],
+  [
+    'spec.fieldToMarkingTarget',
+    (s) => (
+      (s.formatVersion = 45),
+      steps({
+        op: 'field-to-marking',
+        type: 't',
+        field: 'gone',
+        property: 'align',
+        values: { a: 'zz' },
+      })(s)
+    ),
+  ],
+  [
+    'spec.layoutType',
+    (s) => (
+      (s.formatVersion = 45),
+      (s.platforms = [{ id: 'a', name: 'A', layout: { flex: {} } }])
+    ),
+  ],
+  [
+    'spec.layoutKey',
+    (s) => (
+      (s.formatVersion = 45),
+      (s.platforms = [{ id: 'a', name: 'A', layout: { row: { gap: 'x' } } }])
+    ),
+  ],
+  [
+    'spec.layoutPlaceholder',
+    (s) => (
+      (s.formatVersion = 45),
+      (s.platforms = [{ id: 'a', name: 'A', layout: { row: { weight: '{size}' } } }])
+    ),
+  ],
   // Allowed children, groups, document repositories and owner
   ['spec.layerNotFound', (s) => (type(s).allowedChildren = [{ layer: 'zz' }])],
   [

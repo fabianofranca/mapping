@@ -1,6 +1,7 @@
 import { isChildAlign, isChildSpan, isChildWeight } from './childLayout';
 import { annotationWithLinked } from './links';
 import { getIn, setIn } from './objectPath';
+import { projectIndex } from './projectIndex';
 import { isRecord, parseRefValue } from './refs';
 import type {
   CopyFieldWhen,
@@ -734,14 +735,14 @@ function fieldToMarking(
   step: FieldToMarkingStep,
 ): StepResult {
   const losses: MigrationLoss[] = [];
+  const index = projectIndex(p);
   const markings = new Map<string, Marking>();
   const written = new Set<string>();
   const result = mapAnnotations(p, specId, step.type, losses, (a) => {
     const values = a.values ?? {};
     if (!Object.hasOwn(values, step.field)) return { values, changed: 0 };
     const { [step.field]: value, ...rest } = values;
-    const marking =
-      markings.get(a.markingId) ?? p.markings.find((m) => m.id === a.markingId);
+    const marking = markings.get(a.markingId) ?? index.markings.get(a.markingId);
     const outcome = markingOutcome(step, marking, value);
     if (marking !== undefined && outcome.write !== undefined) {
       markings.set(a.markingId, { ...marking, [step.property]: outcome.write });
@@ -1156,7 +1157,8 @@ function stylesAsAnnotations(styles: readonly Style[]): Annotation[] {
 /**
  * The step over the type styles of the specialization (decision 21): `rename-type` moves a style to the new type id,
  * `remove-type` removes it, and the field steps (`rename-field`, `copy-field`, `remove-field`, `add-field`,
- * `map-values`) rewrite the style values like an annotation's. `fill-field` and the role steps do not touch a style:
+ * `map-values`) rewrite the style values like an annotation's; `field-to-marking` takes the field off a style like
+ * `remove-field` (a style has no marking to move it to, and the field left the type). `fill-field` and the role steps do not touch a style:
  * it holds only what it sets.
  */
 function runStyleStep(
