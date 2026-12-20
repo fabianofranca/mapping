@@ -1440,8 +1440,9 @@ describe('reading direction and anchor in the Material 3 (Compose) library (R5, 
       });
     });
 
-    it('badge: end/start, the 6 dot over the edge (BadgeOffset)', () => {
-      expect(rootAnchor('badge')).toEqual({
+    it('badge: end/start, the offset follows `style` (BadgeOffset; the counter 12 and 14)', () => {
+      const file = findEntry(catalog, 'badge')!.component!;
+      expect(componentAnchorDefaults(file, 1, { style: 'small' })).toMatchObject({
         side: 'end',
         align: 'start',
         offset: { main: -6, cross: 0 },
@@ -1563,7 +1564,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       type: 'surface',
       field: 'tonalElevation',
       old: 'compose: the tonal elevation overlay is tabled for whole dp values 1 to 12; any other value is drawn as 0.14, so use a whole dp to match Compose',
-      neu: 'compose: the tonal overlay is tabled for whole dp 1 to 12 (others draw as 0.14; Compose draws none at 0); use a whole dp 1 to 12, or empty for none',
     },
     {
       type: 'column',
@@ -1821,7 +1821,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       }
     });
 
-    it('surface: tonalElevation 0, a fraction or above 12 draws 0.14 and empty draws none', () => {
+    it('surface: tonalElevation 0 and empty draw no overlay, any dp above 0 draws Compose’s formula', () => {
       const entry = entryOf('surface');
       const opacity = (v: Record<string, unknown>, mode: Mode) =>
         [
@@ -1831,13 +1831,12 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
         ].find((n) => n.name === 'tonal elevation')?.opacity;
       for (const mode of MODES) {
         expect(opacity({}, mode)).toBe(0);
-        expect(opacity({ tonalElevation: 1 }, mode)).toBe(0.051);
-        expect(opacity({ tonalElevation: 12 }, mode)).toBe(0.135);
-        for (const value of [0, 1.5, 13, 24]) {
+        expect(opacity({ tonalElevation: 0 }, mode)).toBe(0);
+        for (const value of [1, 1.5, 12, 24]) {
           expect(
             opacity({ tonalElevation: value }, mode),
             `tonalElevation ${value}`,
-          ).toBe(0.14);
+          ).toBeCloseTo((4.5 * Math.log(value + 1) + 2) / 100, 4);
         }
       }
     });

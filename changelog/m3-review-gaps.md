@@ -18,6 +18,8 @@
 
 - **Specialization `formatVersion` 45 (D2).** `SPEC_FORMAT_VERSION` goes from 44 to 45: from 45, `signature` and `ignore` in a `code` entry and in a `variants` case, `fieldModels` at the root and `signature` in a type's `sources` are the error `only allowed up to formatVersion 44`. Versions 1 to 44 are accepted unchanged, and 16 to 44 accept those keys without reading them. `calls`, `formats` and `params` by path or position stay in `code`. The test fixtures move to 45.
 
+- **Material 3 `surface` and `badge` (A2, #5504, stage #5492).** The `surface` tonal overlay's opacity is Compose's `(4.5 × ln(dp + 1) + 2) / 100` through `$ln` for any dp above 0 (none at 0 or empty), in place of the table of 1 to 12 dp (notice 3 leaves). A `large` badge's root anchor offset is main -12, cross -2 and a `small` one's -6, 0; notice 86 keeps only that `BadgedBox` is not drawn and the position is the marking's anchor.
+
 - **`get_code_hints`: the resolved code once per variation (C1, stage #5492).** The answer gains the top-level key `codes`: the resolved block (`symbol`, `definition`, `params`, `values`, `rows`, `notes`, without `variants`) of each variation of a type with `variants`, once, keyed `<specId>/<typeId>#<case>` (the case the annotation's value chooses) or `<specId>/<typeId>` (no case chosen: the base). Each tree annotation of such a type carries `code: "<key>"` in place of the block, so five chips of one case share one block. `codes` is built only when selected (or without `select`) and `select` names it. The guide, `docs/MCP.md` and the tool's description say it.
 
 ## Removido
