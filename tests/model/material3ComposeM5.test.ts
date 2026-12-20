@@ -18,6 +18,7 @@ import {
   withCurrentText,
 } from '../support/material3V1Text';
 import v1 from '../fixtures/material3-m5-v1.json';
+import { withoutFieldOnlyInCode } from '../support/fieldOnlyInCode';
 
 const M5 = [
   'alert-dialog',
@@ -96,7 +97,7 @@ describe('M5 — surfaces and selectors in format 4', () => {
   it('the library validates with 0 errors and 0 warnings', () => {
     const report = validateLibrary({ files, specPath: SPEC_FILE });
     expect(report.errors).toEqual([]);
-    expect(report.warnings).toEqual([]);
+    expect(withoutFieldOnlyInCode(report.warnings)).toEqual([]);
   }, 30_000);
 
   it('all 50 components are format 4, with no literal color and no literal family', () => {

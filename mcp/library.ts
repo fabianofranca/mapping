@@ -721,11 +721,17 @@ export async function validateLibraryTool(
     args.docClones,
   );
   const fontWarnings = await fontLayoutWarnings(roots, pkg, report.spec);
-  const warnings = [
+  // The `fieldOnlyInCode` warnings (one per undrawn visual field: hundreds in a big library) go last, so the
+  // cap of `MAX_ISSUES` never hides a warning about something else (a font, a file, a document).
+  const all = [
     ...report.warnings,
     ...docWarnings,
     ...fontWarnings,
     ...ignoredPathsIssues(pkg.ignoredPaths),
+  ];
+  const warnings = [
+    ...all.filter((w) => w.code !== 'library.fieldOnlyInCode'),
+    ...all.filter((w) => w.code === 'library.fieldOnlyInCode'),
   ].map(issueView);
   const hint = report.ok
     ? warnings.length > 0

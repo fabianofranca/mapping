@@ -1045,10 +1045,11 @@ function typeCoherence(
         out.warning(pkg.specPath, at, 'library.codeOnlyDrawn', params);
       return;
     }
-    // A field the drawing does not use but the `code` does (modifiers, accessibility description)
-    // is not a forgotten field: it exists for the code.
-    if (drawn.has(field.key) || coded.has(field.key)) return;
-    out.warning(pkg.specPath, at, 'library.fieldUnused', params);
+    if (drawn.has(field.key)) return;
+    // A field only the `code` uses is not forgotten, but the drawing should show what it changes:
+    // draw it, or mark it `codeOnly` when it does not change the look. Neither drawn nor coded: unused.
+    const code = coded.has(field.key) ? 'library.fieldOnlyInCode' : 'library.fieldUnused';
+    out.warning(pkg.specPath, at, code, params);
   });
 }
 
@@ -1072,7 +1073,8 @@ function remapIssues(
 }
 
 /**
- * Fields of the type that the `code` (of any platform, with the `variants` cases) uses: key of
+ * Fields of the type that the `code` (of any platform, with the `variants` cases) uses (they warn
+ * `library.fieldOnlyInCode` when undrawn and not `codeOnly`): key of
  * `params` or of `values`, the `field` of `variants` or a whole word of the `notes`. The `notes`
  * are where the `code` explains how a field becomes a modifier or an argument.
  */

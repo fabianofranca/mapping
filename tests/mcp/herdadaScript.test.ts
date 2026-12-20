@@ -27,6 +27,7 @@ import { NOW } from '../model/fixtures';
 import { acceptAllAndApply, ok, propose, readProject } from './proposalSupport';
 import { connect, type Connection } from './workspace';
 import { projectWithLayer } from '../support/projectWithLayer';
+import { withoutFieldOnlyInCode } from '../support/fieldOnlyInCode';
 
 interface Validated {
   valid: boolean;
@@ -149,7 +150,7 @@ describe('herdada.mjs (R25.83 a R25.86)', () => {
       await mcp.call<Validated>('validate_library', { path: 'm3-herdada' }),
     );
     expect(result.errors).toEqual([]);
-    expect(result.warnings).toEqual([]);
+    expect(withoutFieldOnlyInCode(result.warnings)).toEqual([]);
     expect(result.valid).toBe(true);
   });
 

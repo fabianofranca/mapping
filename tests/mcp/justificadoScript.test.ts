@@ -16,6 +16,7 @@ import { resolveTokens } from '../../src/model/components/tokens';
 import type { SceneNode } from '../../src/model/components/scene';
 import { ok } from './proposalSupport';
 import { connect, type Connection } from './workspace';
+import { withoutFieldOnlyInCode } from '../support/fieldOnlyInCode';
 
 interface Validated {
   valid: boolean;
@@ -46,7 +47,7 @@ describe('justificado.mjs (R25.87 a R25.90)', () => {
     const result = ok(await mcp.call<Validated>('validate_library', { path: 'm3-just' }));
     expect(result.valid).toBe(true);
     expect(result.errors).toEqual([]);
-    expect(result.warnings).toEqual([]);
+    expect(withoutFieldOnlyInCode(result.warnings)).toEqual([]);
   });
 
   it('writes a format 4 component, 300 × 120, and version 3 refuses justify and over', () => {

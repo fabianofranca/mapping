@@ -18,6 +18,7 @@ import {
   withCurrentText,
 } from '../support/material3V1Text';
 import v1 from '../fixtures/material3-m4-v1.json';
+import { withoutFieldOnlyInCode } from '../support/fieldOnlyInCode';
 
 const M4 = [
   'top-app-bar',
@@ -108,6 +109,6 @@ describe('M4 — navigation and lists in format 4', () => {
   it('the library validates with 0 errors and 0 warnings', () => {
     const report = validateLibrary({ files, specPath: SPEC_FILE });
     expect(report.errors).toEqual([]);
-    expect(report.warnings).toEqual([]);
+    expect(withoutFieldOnlyInCode(report.warnings)).toEqual([]);
   }, 30_000);
 });
