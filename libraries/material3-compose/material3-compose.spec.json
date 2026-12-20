@@ -3,7 +3,7 @@
   "formatVersion": 43,
   "id": "material3-compose",
   "name": "Material 3 (Compose)",
-  "version": 24,
+  "version": 25,
   "description": "Material Design 3 (baseline, light and dark theme) for Jetpack Compose, with each type's composable in `code`. The symbols and parameters come from the androidx code at compose.material3 version 1.4.0 (commit 5113b82a4ed6416d6344efa50e41db8cb65928ff). Conventions: the slots (lambdas) of each composable are described in `notes`; size comes from width, height and weight; icons come from the library's own set, the full Material Icons Filled set that the `icon` fields choose from (the ones androidx puts in Icons.AutoMirrored flip in rtl); the reading direction and the anchor draw the tooltip (with its arrow), the badge and the menu anchored; the remote image uses the app's image loader; the Scaffold places each child in the right slot by its type.",
   "platforms": [
     {
@@ -18743,7 +18743,7 @@
             },
             {
               "kind": "diverges",
-              "message": "compose: the expanded `bar` fills the screen with window insets; the drawing keeps the marking size, 8 top space; the divider is at y=56 or 72 if taller",
+              "message": "compose: `SearchBar` adds the status bar's height above the field's 8, and the expanded `bar` fills the screen; the drawing has no status bar",
               "ref": "docs/search-bar.md"
             },
             {
