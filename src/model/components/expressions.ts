@@ -40,6 +40,8 @@ export const NUMERIC_OPS: Readonly<
   $abs: { min: 1, max: 1 },
   $sin: { min: 1, max: 1 },
   $cos: { min: 1, max: 1 },
+  $ln: { min: 1, max: 1 },
+  $log: { min: 2, max: 2 },
 };
 /** The key is a numeric operation (only its own: `constructor` and the like do not count). */
 export function isNumericOp(key: string): boolean {
@@ -413,6 +415,13 @@ export const NUMERIC_FNS: Readonly<Record<string, NumericFn>> = {
   $abs: ([a]) => Math.abs(a as number),
   $sin: ([a]) => snap(Math.sin((a as number) * RAD)),
   $cos: ([a]) => snap(Math.cos((a as number) * RAD)),
+  // Natural logarithm (Kotlin's `ln`): no value for `a ≤ 0`.
+  $ln: ([a]) => ((a as number) > 0 ? snap(Math.log(a as number)) : undefined),
+  // Logarithm in a base (Kotlin's `log(x, base)`): no value for `a ≤ 0`, `base ≤ 0` or `base = 1`.
+  $log: ([a, base]) =>
+    (a as number) > 0 && (base as number) > 0 && base !== 1
+      ? snap(Math.log(a as number) / Math.log(base as number))
+      : undefined,
 };
 
 function applyNumeric(op: string, n: readonly number[]): number | undefined {

@@ -72,13 +72,13 @@
           "additionalProperties": false,
           "properties": {
             "main": {
-              "type": "number"
+              "$ref": "#/$defs/expr_number"
             },
             "cross": {
-              "type": "number"
+              "$ref": "#/$defs/expr_number"
             }
           },
-          "description": "In component units (the container's density converts them to pixels). When absent they are 0."
+          "description": "In component units (the container's density converts them to pixels). Each is a number or a numeric expression ($switch, $if, $field, the math) evaluated with the instance's values, as the root weight is; an empty or non-finite result counts as 0. When absent they are 0."
         }
       },
       "description": "formatVersion 4, root only. How the type prefers to sit against a marking's anchor: side (default top), align (default center) and offset (default 0, 0). All optional. In a lower formatVersion parseComponent refuses with 'only allowed with formatVersion 4'."
@@ -6393,7 +6393,7 @@
       "$ref": "#/$defs/expr_number"
     },
     "numericOps": {
-      "description": "Numeric operations (formatVersion 4): $add, $sub, $mul, $div, $mod, $round, $floor, $ceil, $abs, $min, $max, $clamp, $sin and $cos (in degrees). An operand with no value (empty, non-numeric text, division by zero) makes the operation produce no value. $rows (number of rows of a table field; with no rows, 0), $size (\"width\" or \"height\" of the instance in image px; in the drawing proof and in hug, the component's size) and $lines (the number of measured lines of a text node) also produce a number, and so does $length (the number of characters of a text, formatVersion 4; empty text is 0).",
+      "description": "Numeric operations (formatVersion 4): $add, $sub, $mul, $div, $mod, $round, $floor, $ceil, $abs, $min, $max, $clamp, $sin and $cos (in degrees), $ln (natural logarithm) and $log ([a, base]; no value for a ≤ 0, base ≤ 0 or base = 1). An operand with no value (empty, non-numeric text, division by zero) makes the operation produce no value. $rows (number of rows of a table field; with no rows, 0), $size (\"width\" or \"height\" of the instance in image px; in the drawing proof and in hug, the component's size) and $lines (the number of measured lines of a text node) also produce a number, and so does $length (the number of characters of a text, formatVersion 4; empty text is 0).",
       "anyOf": [
         {
           "type": "object",
@@ -6452,6 +6452,31 @@
           "properties": {
             "$cos": {
               "$ref": "#/$defs/operand"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$ln"],
+          "properties": {
+            "$ln": {
+              "$ref": "#/$defs/operand"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$log"],
+          "properties": {
+            "$log": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "$ref": "#/$defs/operand"
+              }
             }
           }
         },

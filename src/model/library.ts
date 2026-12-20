@@ -981,6 +981,10 @@ function typeCoherence(
     for (const root of ['weight', 'sizing'] as const)
       for (const [key, at] of fieldReferences(raw[root], root))
         if (!where.has(key)) where.set(key, at);
+  // The root `anchor.offset` cites fields too (A1 of #5492): they count as used and must be declared.
+  if (isRecord(raw) && isRecord(raw.anchor))
+    for (const [key, at] of fieldReferences(raw.anchor.offset, 'anchor.offset'))
+      if (!where.has(key)) where.set(key, at);
   const used2 = collectFieldKeys(component);
   let from = out.issues.length;
   for (const key of used2) {

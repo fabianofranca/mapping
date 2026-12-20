@@ -709,6 +709,7 @@ function instanceAnchor(
   rect: Rect,
   component: ComponentFile,
   density: number,
+  values: FieldValues,
 ): InstantiateOptions['anchor'] {
   if (anchor === undefined) return undefined;
   return instanceAnchorOf({
@@ -717,6 +718,7 @@ function instanceAnchor(
     side: anchor.side,
     component,
     density,
+    values,
   });
 }
 
@@ -1228,7 +1230,7 @@ function draw(input: DrawInput): Drawn {
       tokens,
       provided,
       direction,
-      instanceAnchor(anchor, rect, mc.component, space.density),
+      instanceAnchor(anchor, rect, mc.component, space.density, input.values),
       container,
       input.tokenNamed,
       { style: input.style, icons: input.icons, iconPacks: input.iconPacks },
