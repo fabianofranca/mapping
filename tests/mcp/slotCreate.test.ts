@@ -116,10 +116,10 @@ describe('create_marking with inside + slot', () => {
       annotation: { type: 'slots/rounded-bar' },
     });
     expect(reply.errors).toBeUndefined();
-    // The Rounded bar keeps its own 200 × 80 size in the 40 px high slot, so the layout also leaves the bar's
-    // slot 20 px short (`component-overflow`, on the bar); the refusal itself is `slot-not-accepted`, on the child.
+    // The Rounded bar shrinks to the 40 px high slot (stage #5491, A3), so only the refusal itself is left:
+    // `slot-not-accepted`, on the child.
     const byAnnotation = reply.issues.new.map((e) => e.issues.map((i) => i.code));
-    expect(byAnnotation).toEqual([['component-overflow'], ['slot-not-accepted']]);
+    expect(byAnnotation).toEqual([['slot-not-accepted']]);
   });
 
   it('slot with a target that has no slot with an id keeps the invalid-parent of inside', async () => {

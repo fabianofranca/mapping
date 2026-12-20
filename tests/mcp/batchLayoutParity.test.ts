@@ -872,7 +872,7 @@ const CASES: Case[] = [
     ],
   },
   {
-    name: 'a clipping strip of four tiles warns for the third and the fourth',
+    name: 'a clipping strip of four tiles warns for the fourth (the third gets what is left)',
     library: 'structure',
     operations: [
       SCREEN,
@@ -895,7 +895,8 @@ const CASES: Case[] = [
         }),
       ),
     ],
-    didNotFit: [4, 5],
+    // The space is passed in order (decision 21 of #5491): the third is cut to what is left and fits; the fourth has none.
+    didNotFit: [5],
   },
   {
     name: 'a slot child deleted later in the same batch',

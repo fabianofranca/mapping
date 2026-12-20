@@ -13,6 +13,7 @@ const HAND_WRITTEN: readonly ModelMessageCode[] = [
   'catalog.invalidProblem',
   'arrange.overflow',
   'arrange.outside',
+  'arrange.noSpace',
   'value.refBroken',
   'value.refCycle',
   'value.refDeep',
