@@ -2,7 +2,7 @@
 
 ## Pendências
 
-None yet.
+- **Merge review notice, no merge in progress** (C1, #5634): a variant of the notice over the canvas (`MergeReviewNotice`) with the text "This merge is no longer in progress.", **Review** (primary) and **Discard** (secondary), and its confirmation, an alert `Dialog` with Cancel (focused) and a danger **Discard**. Pending item for the design system's notice page.
 
 ## Sincronização
 
