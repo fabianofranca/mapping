@@ -10,6 +10,7 @@ import {
   fitMarking,
   loadSpecComponents,
   parseSpec,
+  setChildLayout,
   setFieldValue,
   type ComponentCatalog,
   type NewComponentArgs,
@@ -455,5 +456,34 @@ describe('resolveWeight: an empty result is not weighted', () => {
     expect(resolveWeight(grow, { grow: 'big' }).messages.map((m) => m.text)).toEqual([
       'invalid value in weight: big',
     ]);
+  });
+});
+
+describe('arrangeMarking: the marking’s own weight (decision 20 of #5491)', () => {
+  it('a marking weight makes a child with no root weight grow, in proportion', () => {
+    let p = expandRow([
+      ['plain-item', undefined],
+      ['plain-item', undefined],
+    ]);
+    p = setChildLayout(p, 'T1', { weight: 1 });
+    p = setChildLayout(p, 'T2', { weight: 3 });
+    const { project, warnings } = arrange(p);
+    // 300 − padding 16 − gap 8 = 276 → 69 and 207.
+    expect(rectOf(project, 'T1').width).toBe(69);
+    expect(rectOf(project, 'T2').width).toBe(207);
+    expect(warnings).toEqual([]);
+    expect(arrange(project).project).toBe(project);
+  });
+
+  it('beats the root weight of the component and keeps its cap', () => {
+    let p = expandRow([
+      ['capped-item', undefined],
+      ['expand-item', 1],
+    ]);
+    p = setChildLayout(p, 'T1', { weight: 4 });
+    const { project } = arrange(p);
+    // T1 is capped at its 60 px maxWidth whatever its weight: T2 takes the rest.
+    expect(rectOf(project, 'T1').width).toBe(60);
+    expect(rectOf(project, 'T2').width).toBe(300 - 16 - 8 - 60);
   });
 });

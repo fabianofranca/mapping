@@ -91,7 +91,8 @@ describe('wrap: the FlowRow (decision 13)', () => {
   it('without wrap (default), the same children stay on a single line, as today', () => {
     const { at } = build(frame({ gap: 8 }, kids(5)));
     expect(at('k4').y).toBe(0);
-    expect(at('k4').x).toBe(432);
+    // The children past the row's content are cut to 0 (rule of #5491): k4 sits after k3's gap.
+    expect(at('k4').x).toBe(332);
   });
 
   it('literal wrap: "none" counts as no wrap', () => {

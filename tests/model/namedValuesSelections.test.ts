@@ -239,6 +239,7 @@ describe('the drawing proof runs one pass per entry of each axis', () => {
             size: { $token: 'size' },
             weight: 400,
             lineHeight: 20,
+            wrap: 'none',
           },
           color: '#000000',
         },
