@@ -2,7 +2,7 @@
 
 ## Pendências
 
-None yet.
+None. The epic changes the layout of a `hug` slot, a Scaffold fit warning and the bundled Material 3 (Compose) library; no component, token or icon of the app's design system changes (DS impact none).
 
 ## Sincronização
 
