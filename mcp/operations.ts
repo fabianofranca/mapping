@@ -119,10 +119,22 @@ const ownLayoutOnCreate = {
 
 /** The same keys on `update_marking`, where `null` clears one. */
 const ownLayoutOnUpdate = {
-  align: childAlign.nullable().optional().describe(OWN_ALIGN + CLEARS),
-  justify: childAlign.nullable().optional().describe(OWN_JUSTIFY + CLEARS),
-  weight: childWeight.nullable().optional().describe(OWN_WEIGHT + CLEARS),
-  span: childSpan.nullable().optional().describe(OWN_SPAN + CLEARS),
+  align: childAlign
+    .nullable()
+    .optional()
+    .describe(OWN_ALIGN + CLEARS),
+  justify: childAlign
+    .nullable()
+    .optional()
+    .describe(OWN_JUSTIFY + CLEARS),
+  weight: childWeight
+    .nullable()
+    .optional()
+    .describe(OWN_WEIGHT + CLEARS),
+  span: childSpan
+    .nullable()
+    .optional()
+    .describe(OWN_SPAN + CLEARS),
 };
 const rect = shared(
   z

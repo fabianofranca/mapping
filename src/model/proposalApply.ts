@@ -1,4 +1,8 @@
-import { invalidChildLayoutKey, type ChildLayoutKey, type ChildLayoutPatch } from './childLayout';
+import {
+  invalidChildLayoutKey,
+  type ChildLayoutKey,
+  type ChildLayoutPatch,
+} from './childLayout';
 import type { PeopleLookup } from './mentions';
 import { COLUMNS_FIELD_PREFIX, columnsWithField } from './proposalColumns';
 import { componentMinSize, type ComponentCatalog } from './componentCatalog';
@@ -472,7 +476,12 @@ function withField(
       // The stored parent (formatVersion 15): `{ parentId, slot? }`; the settle drops an invalid one.
       if (field === 'parent') return isRecord(to) ? withParent(m, to) : null;
       // The child's own layout (formatVersion 23): `null` clears the key, so nothing is stored for an unset one.
-      if (field === 'align' || field === 'justify' || field === 'weight' || field === 'span') {
+      if (
+        field === 'align' ||
+        field === 'justify' ||
+        field === 'weight' ||
+        field === 'span'
+      ) {
         return withChildLayoutField(m, field, to);
       }
       return { ...m, [field]: to };

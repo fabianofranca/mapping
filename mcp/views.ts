@@ -1096,9 +1096,9 @@ export function specializationView(refs: Refs, specId: string): Json {
 }
 
 /** The marking's own layout keys (stage #5491): only the ones set, so a marking without them reads as before. */
-function ownLayoutOf(marking: Marking): Partial<
-  Pick<Marking, 'align' | 'justify' | 'weight' | 'span'>
-> {
+function ownLayoutOf(
+  marking: Marking,
+): Partial<Pick<Marking, 'align' | 'justify' | 'weight' | 'span'>> {
   return {
     ...(marking.align === undefined ? {} : { align: marking.align }),
     ...(marking.justify === undefined ? {} : { justify: marking.justify }),

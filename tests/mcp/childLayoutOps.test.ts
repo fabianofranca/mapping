@@ -109,7 +109,12 @@ describe('update_marking and create_marking: the marking’s own layout', () => 
     const operation =
       op === 'update_marking'
         ? { op, marking: BOX, [key]: value }
-        : { op, container: IMAGE, rect: { x: 1, y: 1, width: 20, height: 20 }, [key]: value };
+        : {
+            op,
+            container: IMAGE,
+            rect: { x: 1, y: 1, width: 20, height: 20 },
+            [key]: value,
+          };
     const parsed = operationSchema.safeParse(operation);
     expect(parsed.success).toBe(false);
     if (!parsed.success) expect(parsed.error.issues[0]?.path).toEqual([key]);

@@ -82,7 +82,9 @@ describe('proposal with the marking’s own layout', () => {
     const carrying = setChildLayout(plain, 'S2', { span: 2 });
     const proposal = build(base, carrying);
     expect(proposal.formatVersion).toBe(PROPOSAL_CHILD_LAYOUT_FORMAT_VERSION);
-    const create = proposal.changes.find((c) => c.entity === 'marking' && c.kind === 'create');
+    const create = proposal.changes.find(
+      (c) => c.entity === 'marking' && c.kind === 'create',
+    );
     expect(create?.to).toMatchObject({ id: 'S2', span: 2 });
   });
 
@@ -115,7 +117,10 @@ describe('proposal with the marking’s own layout', () => {
   });
 
   it('the review lists each key as a change of the marking', () => {
-    const proposal = build(base, setChildLayout(base, 'S1', { span: 3, justify: 'center' }));
+    const proposal = build(
+      base,
+      setChildLayout(base, 'S1', { span: 3, justify: 'center' }),
+    );
     const tree = reviewTree(proposal, base);
     const item = tree.root.children[0]?.children[0];
     expect(item?.id).toBe('S1');

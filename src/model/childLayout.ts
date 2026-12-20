@@ -52,7 +52,9 @@ export function childLayoutKeys(m: Marking): readonly ChildLayoutKey[] {
 }
 
 /** The first key of the patch whose value is outside the set, or `undefined`. */
-export function invalidChildLayoutKey(patch: ChildLayoutPatch): ChildLayoutKey | undefined {
+export function invalidChildLayoutKey(
+  patch: ChildLayoutPatch,
+): ChildLayoutKey | undefined {
   return CHILD_LAYOUT_KEYS.find((key) => {
     const value = patch[key];
     return value !== undefined && value !== null && !CHECKS[key](value);
@@ -100,4 +102,19 @@ export function setChildLayout(
   const marking = findById(p.markings, markingId);
   if (!changes(marking, patch)) return p;
   return { ...p, markings: updateById(p.markings, markingId, (m) => patched(m, patch)) };
+}
+
+/** The keys of `source` that are set, as an object (an unset key is left out, never `undefined`). */
+export function childLayoutOf(source: {
+  readonly align?: ChildAlign | null;
+  readonly justify?: ChildAlign | null;
+  readonly weight?: number | null;
+  readonly span?: number | null;
+}): { align?: ChildAlign; justify?: ChildAlign; weight?: number; span?: number } {
+  const own: Record<string, unknown> = {};
+  for (const key of CHILD_LAYOUT_KEYS) {
+    const value = source[key];
+    if (value !== undefined && value !== null) own[key] = value;
+  }
+  return own;
 }

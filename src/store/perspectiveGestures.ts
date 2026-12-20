@@ -54,12 +54,13 @@ export function refuseRootDeletion(
   }
 }
 
-export type PrincipalOnlyCommand = 'draw-canvas' | 'fit' | 'snap' | 'delete';
+export type PrincipalOnlyCommand =
+  'draw-canvas' | 'fit' | 'snap' | 'delete' | 'child-layout';
 
 /**
  * Does the interface disable the command with the hint "only in Main"? `true` when there is a
  * perspective open in `p` and the command only applies outside it: drawing a canvas marking that is not
- * floating (`draw-canvas`), fitting to the materialization (`fit`), snapping to the anchor (`snap`) and
+ * floating (`draw-canvas`), fitting to the materialization (`fit`), snapping to the anchor (`snap`), the child's own layout (`child-layout`) and
  * deleting a root (`delete`, with the ids in `targets`: one being a root is enough).
  */
 export function principalOnly(

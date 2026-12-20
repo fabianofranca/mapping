@@ -1,3 +1,4 @@
+import { childLayoutOf } from './childLayout';
 import { COLUMNS_FIELD_PREFIX, columnsFieldValue } from './proposalColumns';
 import {
   ENTRIES_FIELD_PREFIX,
@@ -120,10 +121,7 @@ export function markingValue(m: Marking, withPage = false): JsonValue {
     // Only when decorative (formatVersion 13): without it the value is that of before the flag.
     ...(m.decorative ? { decorative: true } : {}),
     // Only when set (formatVersion 23): without them the value is that of before the keys.
-    ...(m.align === undefined ? {} : { align: m.align }),
-    ...(m.justify === undefined ? {} : { justify: m.justify }),
-    ...(m.weight === undefined ? {} : { weight: m.weight }),
-    ...(m.span === undefined ? {} : { span: m.span }),
+    ...childLayoutOf(m),
     // Only in a slot of a materialized parent (formatVersion 15): without it the value is that of before it.
     ...(m.slot == null ? {} : { slot: m.slot }),
     // Only when the proposal carries pages (formatVersion 10).

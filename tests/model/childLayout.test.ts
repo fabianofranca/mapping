@@ -13,7 +13,12 @@ import { emptyProject } from './fixtures';
 function withMarking(): Project {
   return createMarking(
     { ...emptyProject(), containers: [] },
-    { id: 'M1', containerId: null, pageId: 'PG1', rect: { x: 0, y: 0, width: 10, height: 10 } },
+    {
+      id: 'M1',
+      containerId: null,
+      pageId: 'PG1',
+      rect: { x: 0, y: 0, width: 10, height: 10 },
+    },
   );
 }
 

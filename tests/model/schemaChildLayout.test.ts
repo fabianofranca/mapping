@@ -19,7 +19,12 @@ type Raw = Record<string, any>; // eslint-disable-line @typescript-eslint/no-exp
 function withChild(): Project {
   const p = createMarking(
     { ...emptyProject(), containers: [] },
-    { id: 'M1', containerId: null, pageId: 'PG1', rect: { x: 0, y: 0, width: 10, height: 10 } },
+    {
+      id: 'M1',
+      containerId: null,
+      pageId: 'PG1',
+      rect: { x: 0, y: 0, width: 10, height: 10 },
+    },
   );
   return setChildLayout(p, 'M1', { weight: 2, align: 'center', justify: 'end', span: 2 });
 }
@@ -59,7 +64,12 @@ describe('schema v34', () => {
   it('a marking without the keys writes none', () => {
     const p = createMarking(
       { ...emptyProject(), containers: [] },
-      { id: 'M1', containerId: null, pageId: 'PG1', rect: { x: 0, y: 0, width: 10, height: 10 } },
+      {
+        id: 'M1',
+        containerId: null,
+        pageId: 'PG1',
+        rect: { x: 0, y: 0, width: 10, height: 10 },
+      },
     );
     const text = serialize(p);
     for (const key of ['"align"', '"justify"', '"weight"', '"span"']) {
@@ -70,7 +80,12 @@ describe('schema v34', () => {
   it('a 33 project migrates to 34 with no key written', () => {
     const p = createMarking(
       { ...emptyProject(), containers: [] },
-      { id: 'M1', containerId: null, pageId: 'PG1', rect: { x: 0, y: 0, width: 10, height: 10 } },
+      {
+        id: 'M1',
+        containerId: null,
+        pageId: 'PG1',
+        rect: { x: 0, y: 0, width: 10, height: 10 },
+      },
     );
     const raw = JSON.parse(serialize(p)) as Raw;
     raw.schemaVersion = 33;

@@ -423,7 +423,9 @@ const CHILD_LAYOUT_FIELDS: readonly string[] = ['align', 'justify', 'weight', 's
 function hasChildLayout(value: JsonValue): boolean {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
   const record = value as Readonly<Record<string, JsonValue>>;
-  return CHILD_LAYOUT_FIELDS.some((key) => record[key] !== undefined && record[key] !== null);
+  return CHILD_LAYOUT_FIELDS.some(
+    (key) => record[key] !== undefined && record[key] !== null,
+  );
 }
 
 /** Does the proposal carry a marking's own layout keys (so that only `formatVersion` 23 represents them)? */
@@ -616,6 +618,17 @@ function keptOrColumnsVersion(
     : undefined;
 }
 
+/** 22 (the layer icon), then 21 (merge edit, only kept), 19 (reviewers, only kept) or 20 (columns and tags). */
+function iconsOrKeptVersion(
+  changes: readonly Change[],
+  current: number,
+): (typeof PROPOSAL_FORMAT_VERSIONS)[number] | undefined {
+  if (current === PROPOSAL_LAYER_ICONS_FORMAT_VERSION || usesLayerIcons(changes)) {
+    return PROPOSAL_LAYER_ICONS_FORMAT_VERSION;
+  }
+  return keptOrColumnsVersion(changes, current);
+}
+
 /** 21 (merge edit, only kept), 19 (reviewers, only kept), 18 (styles), 17 (perspectives) or 16 (the merge marker, never written by a creation or revision): the versions above the loop. */
 function newestVersionFor(
   changes: readonly Change[],
@@ -624,10 +637,7 @@ function newestVersionFor(
   if (current === PROPOSAL_CHILD_LAYOUT_FORMAT_VERSION || usesChildLayout(changes)) {
     return PROPOSAL_CHILD_LAYOUT_FORMAT_VERSION;
   }
-  if (current === PROPOSAL_LAYER_ICONS_FORMAT_VERSION || usesLayerIcons(changes)) {
-    return PROPOSAL_LAYER_ICONS_FORMAT_VERSION;
-  }
-  const kept = keptOrColumnsVersion(changes, current);
+  const kept = iconsOrKeptVersion(changes, current);
   if (kept !== undefined) return kept;
   if (current === PROPOSAL_STYLES_FORMAT_VERSION || usesStyles(changes)) {
     return PROPOSAL_STYLES_FORMAT_VERSION;
