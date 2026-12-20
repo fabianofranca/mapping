@@ -1078,7 +1078,7 @@ describe('Material 3 (Compose) library update with the numeric slider', () => {
       [3, 22],
       [4, 22],
       [5, 22],
-      [22, 23], // version 24 (the Scaffold column) has no migration step
+      [22, 23], // versions 24 (the Scaffold column) and 25 (#5511) have no migration step
     ]);
     const report = validateLibrary({ files, specPath: SPEC_FILE, previous });
     expect(report.errors).toEqual([]);
@@ -1151,13 +1151,12 @@ describe('Material 3 (Compose) fidelity notices (C1 of #1134)', () => {
     expect(style).not.toContain('secondary (2');
   });
 
-  it('the list-item carries the exact diverges notice for the free-content lambdas, ref docs/list-item.md', () => {
-    const notice = {
+  it('the list-item no longer carries the free-content lambdas notice (notice 56, deleted by A3 of #5511)', () => {
+    expect(typeOf('list-item').notices ?? []).not.toContainEqual({
       kind: 'diverges',
       message: LIST_ITEM_NOTICE,
       ref: 'docs/list-item.md',
-    };
-    expect(typeOf('list-item').notices ?? []).toContainEqual(notice);
+    });
   });
 
   it('the weight field of every type that has it carries no diverges notice, and the component declares the root key (LA5)', () => {

@@ -27,263 +27,6 @@
     "layout": {
       "type": "none"
     },
-    "cornerRadius": {
-      "$token": "corner-small"
-    },
-    "fill": {
-      "$if": {
-        "$eq": ["enabled", "false"]
-      },
-      "then": "none",
-      "else": {
-        "$if": {
-          "$and": [
-            {
-              "$eq": ["selected", "true"]
-            },
-            {
-              "$or": [
-                {
-                  "$or": [
-                    {
-                      "$eq": ["style", "filter"]
-                    },
-                    {
-                      "$eq": ["style", "filter-elevated"]
-                    }
-                  ]
-                },
-                {
-                  "$eq": ["style", "input"]
-                }
-              ]
-            }
-          ]
-        },
-        "then": {
-          "$token": "secondary-container"
-        },
-        "else": {
-          "$if": {
-            "$or": [
-              {
-                "$eq": ["style", "assist-elevated"]
-              },
-              {
-                "$eq": ["style", "filter-elevated"]
-              },
-              {
-                "$eq": ["style", "suggestion-elevated"]
-              }
-            ]
-          },
-          "then": {
-            "$token": "surface-container-low"
-          },
-          "else": "none"
-        }
-      }
-    },
-    "stroke": {
-      "color": {
-        "$if": {
-          "$or": [
-            {
-              "$or": [
-                {
-                  "$eq": ["style", "assist-elevated"]
-                },
-                {
-                  "$eq": ["style", "filter-elevated"]
-                },
-                {
-                  "$eq": ["style", "suggestion-elevated"]
-                }
-              ]
-            },
-            {
-              "$and": [
-                {
-                  "$eq": ["selected", "true"]
-                },
-                {
-                  "$or": [
-                    {
-                      "$or": [
-                        {
-                          "$eq": ["style", "filter"]
-                        },
-                        {
-                          "$eq": ["style", "filter-elevated"]
-                        }
-                      ]
-                    },
-                    {
-                      "$eq": ["style", "input"]
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "$eq": ["enabled", "false"]
-            }
-          ]
-        },
-        "then": "none",
-        "else": {
-          "$if": {
-            "$eq": ["interaction", "focused"]
-          },
-          "then": {
-            "$if": {
-              "$eq": ["style", "assist"]
-            },
-            "then": {
-              "$token": "on-surface"
-            },
-            "else": {
-              "$token": "on-surface-variant"
-            }
-          },
-          "else": {
-            "$token": "outline-variant"
-          }
-        }
-      },
-      "width": 1,
-      "align": "inside"
-    },
-    "shadow": [
-      {
-        "$token": "elevation-1-point",
-        "color": {
-          "$if": {
-            "$and": [
-              {
-                "$not": {
-                  "$eq": ["enabled", "false"]
-                }
-              },
-              {
-                "$or": [
-                  {
-                    "$and": [
-                      {
-                        "$or": [
-                          {
-                            "$eq": ["style", "assist-elevated"]
-                          },
-                          {
-                            "$eq": ["style", "filter-elevated"]
-                          },
-                          {
-                            "$eq": ["style", "suggestion-elevated"]
-                          }
-                        ]
-                      },
-                      {
-                        "$not": {
-                          "$or": [
-                            {
-                              "$eq": ["interaction", "hovered"]
-                            },
-                            {
-                              "$eq": ["interaction", "dragged"]
-                            }
-                          ]
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "$and": [
-                      {
-                        "$eq": ["style", "filter"]
-                      },
-                      {
-                        "$eq": ["selected", "true"]
-                      },
-                      {
-                        "$eq": ["interaction", "hovered"]
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          "then": {
-            "$token": "elevation-point-shadow"
-          },
-          "else": "none"
-        }
-      },
-      {
-        "$token": "elevation-1-ambient",
-        "color": {
-          "$if": {
-            "$and": [
-              {
-                "$not": {
-                  "$eq": ["enabled", "false"]
-                }
-              },
-              {
-                "$or": [
-                  {
-                    "$and": [
-                      {
-                        "$or": [
-                          {
-                            "$eq": ["style", "assist-elevated"]
-                          },
-                          {
-                            "$eq": ["style", "filter-elevated"]
-                          },
-                          {
-                            "$eq": ["style", "suggestion-elevated"]
-                          }
-                        ]
-                      },
-                      {
-                        "$not": {
-                          "$or": [
-                            {
-                              "$eq": ["interaction", "hovered"]
-                            },
-                            {
-                              "$eq": ["interaction", "dragged"]
-                            }
-                          ]
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "$and": [
-                      {
-                        "$eq": ["style", "filter"]
-                      },
-                      {
-                        "$eq": ["selected", "true"]
-                      },
-                      {
-                        "$eq": ["interaction", "hovered"]
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          "then": {
-            "$token": "elevation-ambient-shadow"
-          },
-          "else": "none"
-        }
-      }
-    ],
     "children": [
       {
         "type": "frame",
@@ -1942,7 +1685,264 @@
             "height": "hug"
           }
         ],
-        "minHeight": 32
+        "minHeight": 32,
+        "cornerRadius": {
+          "$token": "corner-small"
+        },
+        "fill": {
+          "$if": {
+            "$eq": ["enabled", "false"]
+          },
+          "then": "none",
+          "else": {
+            "$if": {
+              "$and": [
+                {
+                  "$eq": ["selected", "true"]
+                },
+                {
+                  "$or": [
+                    {
+                      "$or": [
+                        {
+                          "$eq": ["style", "filter"]
+                        },
+                        {
+                          "$eq": ["style", "filter-elevated"]
+                        }
+                      ]
+                    },
+                    {
+                      "$eq": ["style", "input"]
+                    }
+                  ]
+                }
+              ]
+            },
+            "then": {
+              "$token": "secondary-container"
+            },
+            "else": {
+              "$if": {
+                "$or": [
+                  {
+                    "$eq": ["style", "assist-elevated"]
+                  },
+                  {
+                    "$eq": ["style", "filter-elevated"]
+                  },
+                  {
+                    "$eq": ["style", "suggestion-elevated"]
+                  }
+                ]
+              },
+              "then": {
+                "$token": "surface-container-low"
+              },
+              "else": "none"
+            }
+          }
+        },
+        "stroke": {
+          "color": {
+            "$if": {
+              "$or": [
+                {
+                  "$or": [
+                    {
+                      "$eq": ["style", "assist-elevated"]
+                    },
+                    {
+                      "$eq": ["style", "filter-elevated"]
+                    },
+                    {
+                      "$eq": ["style", "suggestion-elevated"]
+                    }
+                  ]
+                },
+                {
+                  "$and": [
+                    {
+                      "$eq": ["selected", "true"]
+                    },
+                    {
+                      "$or": [
+                        {
+                          "$or": [
+                            {
+                              "$eq": ["style", "filter"]
+                            },
+                            {
+                              "$eq": ["style", "filter-elevated"]
+                            }
+                          ]
+                        },
+                        {
+                          "$eq": ["style", "input"]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "$eq": ["enabled", "false"]
+                }
+              ]
+            },
+            "then": "none",
+            "else": {
+              "$if": {
+                "$eq": ["interaction", "focused"]
+              },
+              "then": {
+                "$if": {
+                  "$eq": ["style", "assist"]
+                },
+                "then": {
+                  "$token": "on-surface"
+                },
+                "else": {
+                  "$token": "on-surface-variant"
+                }
+              },
+              "else": {
+                "$token": "outline-variant"
+              }
+            }
+          },
+          "width": 1,
+          "align": "inside"
+        },
+        "shadow": [
+          {
+            "$token": "elevation-1-point",
+            "color": {
+              "$if": {
+                "$and": [
+                  {
+                    "$not": {
+                      "$eq": ["enabled", "false"]
+                    }
+                  },
+                  {
+                    "$or": [
+                      {
+                        "$and": [
+                          {
+                            "$or": [
+                              {
+                                "$eq": ["style", "assist-elevated"]
+                              },
+                              {
+                                "$eq": ["style", "filter-elevated"]
+                              },
+                              {
+                                "$eq": ["style", "suggestion-elevated"]
+                              }
+                            ]
+                          },
+                          {
+                            "$not": {
+                              "$or": [
+                                {
+                                  "$eq": ["interaction", "hovered"]
+                                },
+                                {
+                                  "$eq": ["interaction", "dragged"]
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "$and": [
+                          {
+                            "$eq": ["style", "filter"]
+                          },
+                          {
+                            "$eq": ["selected", "true"]
+                          },
+                          {
+                            "$eq": ["interaction", "hovered"]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "then": {
+                "$token": "elevation-point-shadow"
+              },
+              "else": "none"
+            }
+          },
+          {
+            "$token": "elevation-1-ambient",
+            "color": {
+              "$if": {
+                "$and": [
+                  {
+                    "$not": {
+                      "$eq": ["enabled", "false"]
+                    }
+                  },
+                  {
+                    "$or": [
+                      {
+                        "$and": [
+                          {
+                            "$or": [
+                              {
+                                "$eq": ["style", "assist-elevated"]
+                              },
+                              {
+                                "$eq": ["style", "filter-elevated"]
+                              },
+                              {
+                                "$eq": ["style", "suggestion-elevated"]
+                              }
+                            ]
+                          },
+                          {
+                            "$not": {
+                              "$or": [
+                                {
+                                  "$eq": ["interaction", "hovered"]
+                                },
+                                {
+                                  "$eq": ["interaction", "dragged"]
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "$and": [
+                          {
+                            "$eq": ["style", "filter"]
+                          },
+                          {
+                            "$eq": ["selected", "true"]
+                          },
+                          {
+                            "$eq": ["interaction", "hovered"]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "then": {
+                "$token": "elevation-ambient-shadow"
+              },
+              "else": "none"
+            }
+          }
+        ]
       }
     ],
     "minHeight": 48

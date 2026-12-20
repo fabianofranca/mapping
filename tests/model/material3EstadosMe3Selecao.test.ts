@@ -197,7 +197,19 @@ describe('chip: interaction field', () => {
   });
 
   it('the outline of the flat chip changes on focus and disappears when selected (FlatFocusOutlineColor)', () => {
-    const stroke = (values: Values) => JSON.stringify(draw(values, 'light').root.stroke);
+    // The chip's painted 32 frame carries the outline (decision 14 of #5511); the 48 root only lays out.
+    const stroke = (values: Values) => {
+      const frame = (function find(n: SceneNode): SceneNode | undefined {
+        if (n.name === 'visible') return n;
+        if (n.type !== 'frame') return undefined;
+        for (const c of n.children) {
+          const hit = find(c);
+          if (hit) return hit;
+        }
+        return undefined;
+      })(draw(values, 'light').root);
+      return JSON.stringify(frame?.stroke);
+    };
     for (const style of ['assist', 'suggestion', 'filter', 'input']) {
       const none = stroke({ style, interaction: 'none' });
       expect(stroke({ style, interaction: 'focused' }), style).not.toBe(none);

@@ -277,12 +277,13 @@ describe('arrangeMarking: what decision 18 leaves alone (decision 19)', () => {
     expect(rectOf(project, 'T1').width).toBe(284);
   });
 
-  it('in a hug parent a fill child counts like a weighted one, at its floor', () => {
+  it('in a hug parent a fill child counts by its content measure', () => {
     const { project } = arrange(withKids('hug-row', ['fill-hug', 'fixed-item']));
-    // The floor of `fill-hug` is its `minSize` (24): padding 8 + 24 + gap 8 + 40 (fixed) + padding 8.
-    expect(rectOf(project, 'T1').width).toBe(24);
+    // Decision 12 of #5511: the `hug` slot counts `fill-hug` by its content measure (39), then gives it the share:
+    // padding 8 + 39 + gap 8 + 40 (fixed) + padding 8.
+    expect(rectOf(project, 'T1').width).toBe(39);
     expect(rectOf(project, 'T2').width).toBe(40);
-    expect(rectOf(project, 'C').width).toBe(88);
+    expect(rectOf(project, 'C').width).toBe(103);
   });
 
   it('fitMarking leaves the shared main axis alone', () => {

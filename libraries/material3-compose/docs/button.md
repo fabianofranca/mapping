@@ -47,6 +47,8 @@ Button(    // style tonal: FilledTonalButton, outlined: OutlinedButton, text: Te
 }
 ```
 
+The `elevation` argument follows the style: `filled` writes `elevation = ButtonDefaults.buttonElevation(...)` only with an elevation field filled (`defaultElevation = 2` gives `buttonElevation(defaultElevation = 2.dp)`; with none filled, nothing is written); `tonal` and `elevated` write their own factories; `outlined` and `text` never write `elevation` (Compose's default is `null`, no shadow, as the drawing).
+
 Notes from the `code` (what the tool hands to the agent):
 
 > `onClick` connects to the screen logic and the text goes in `content = { Text(<label>) }`. With `icon` filled in, put `Icon(Icons.Filled.<icon>, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))` and `Spacer(Modifier.size(ButtonDefaults.IconSpacing))` before the text. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).
