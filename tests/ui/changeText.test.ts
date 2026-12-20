@@ -1081,6 +1081,24 @@ describe('review names of unnamed instances (stage #5499, P1)', () => {
     expect(changeSummary(rejected, c)).toMatch(/^Button · Entrar · /);
   });
 
+  it('(b2) keeps the instance name on the annotation of a rejected creation (CL1 2)', () => {
+    const names = namesOf([
+      markingCreation('M1'),
+      annotationCreation('M1', { label: 'Sair' }),
+    ]);
+    const rejected = {
+      ...names,
+      proposal: {
+        ...names.proposal,
+        decisions: { 'C-M1': { state: 'rejected' }, 'C-A-M1': { state: 'rejected' } },
+      },
+    } as unknown as typeof names;
+    const created = rejected.proposal.changes.find((c) => c.id === 'C-A-M1');
+    if (!created) throw new Error('missing change');
+    expect(changeSummary(names, created)).toMatch(/^Button · Sair/);
+    expect(changeSummary(rejected, created)).toMatch(/^Button · Sair/);
+  });
+
   it('(c) reads the type alone when the label is empty', () => {
     const names = namesOf([
       markingCreation('M1'),

@@ -199,20 +199,34 @@ function proposedLabel(
  * Name of an unnamed marking from the proposal's own annotation creations (a rejected creation is in no
  * project): "Type · label", or the type alone, as `markingLabel`; `null` with no component type.
  */
-function proposedInstanceName(names: ReviewNames, markingId: string): string | null {
+function proposedInstanceName(
+  names: ReviewNames,
+  markingId: string,
+  /** Only this annotation creation (the annotation row); default: the first one that names. */
+  annotationId?: string,
+): string | null {
   for (const c of entityLookup(names).annotationCreationsOf.get(markingId) ?? []) {
-    const record = entityRecord(c);
-    const raw = record?.type;
-    if (!record || !isRecord(raw)) continue;
-    const { specId, typeId } = raw;
-    if (typeof specId !== 'string' || typeof typeId !== 'string') continue;
-    const ref = { specId, typeId };
-    const type = lookup(names, (p) => componentTypeName(p, ref) ?? undefined);
-    if (type === undefined) continue;
-    const label = proposedLabel(names, record, ref);
-    return label === null ? type : t('marking.instanceLabel', { type, label });
+    if (annotationId !== undefined && c.entityId !== annotationId) continue;
+    const name = creationInstanceName(names, entityRecord(c));
+    if (name !== null) return name;
   }
   return null;
+}
+
+/** "Type · label" of one annotation creation's record; `null` when it has no known component type. */
+function creationInstanceName(
+  names: ReviewNames,
+  record: Record<string, JsonValue> | null | undefined,
+): string | null {
+  const raw = record?.type;
+  if (!record || !isRecord(raw)) return null;
+  const { specId, typeId } = raw;
+  if (typeof specId !== 'string' || typeof typeId !== 'string') return null;
+  const ref = { specId, typeId };
+  const type = lookup(names, (p) => componentTypeName(p, ref) ?? undefined);
+  if (type === undefined) return null;
+  const label = proposedLabel(names, record, ref);
+  return label === null ? type : t('marking.instanceLabel', { type, label });
 }
 
 /** Container without a file created by the proposal (image without a file): its default name. */
@@ -261,7 +275,14 @@ function annotationName(names: ReviewNames, id: string): string {
     if (name) return name;
     const type = record?.type;
     if (isRecord(type) && typeof type.typeId === 'string') {
-      return typeName(names, type.specId, type.typeId);
+      // A rejected creation is in no project: it reads like its marking (`<Type> · <label>`, decisions 2 and 3 of #5499).
+      return (
+        proposedInstanceName(
+          names,
+          typeof record?.markingId === 'string' ? record.markingId : '',
+          c.entityId,
+        ) ?? typeName(names, type.specId, type.typeId)
+      );
     }
   }
   return t('annotation.unnamed');
