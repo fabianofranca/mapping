@@ -22,7 +22,7 @@ const side = {
   at: '2026-01-01T00:00:00.000Z',
 };
 
-async function setup(options: { readOnly?: boolean } = {}) {
+async function setup(options: { readOnly?: boolean; reviewing?: boolean } = {}) {
   vi.resetModules();
   openReviewIn.mockClear();
   current = editor;
@@ -36,10 +36,19 @@ async function setup(options: { readOnly?: boolean } = {}) {
   const base = {
     kind: 'folder',
     session: {
-      store: { readOnly: signal(options.readOnly ?? false) },
+      store: {
+        readOnly: signal(options.readOnly ?? false),
+        reviewing: signal(options.reviewing ?? false),
+      },
       who: { effective: signal(null) },
     },
   } as never;
+  // The controller registered itself on import; this base is the open project here.
+  view.registerSwitchHooks({
+    reopen: async () => ({ status: 'failed', error: 'not-found' }),
+    close: async () => undefined,
+    current: () => base,
+  });
   const repo = {
     readHead: async () => ({ hash: FULL }),
     readCommit: async () => ({ message: 'Old format\n' }),
@@ -113,6 +122,18 @@ describe('Restore this version, from the button to the review', () => {
       name: t('history.restore.action'),
     }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
+    fireEvent.click(button);
+    expect(restoreHistoryVersion).not.toHaveBeenCalled();
+  });
+
+  it('refuses during a review: the button is off with the tooltip and nothing is written', async () => {
+    const { Bar } = await setup({ reviewing: true });
+    render(<Bar />);
+    const button = screen.getByRole('button', {
+      name: t('history.restore.action'),
+    }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(document.body.innerHTML).toContain(t('history.restore.tip.reviewing'));
     fireEvent.click(button);
     expect(restoreHistoryVersion).not.toHaveBeenCalled();
   });

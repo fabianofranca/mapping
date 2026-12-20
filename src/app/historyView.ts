@@ -40,6 +40,8 @@ export const historyView = signal<OpenProject | null>(null);
 let switchHooks: {
   readonly reopen: (previous: OpenProject) => Promise<ReopenAfterSwitch>;
   readonly close: () => Promise<void>;
+  /** The project open now, so a restore that finishes after a switch can tell (stage #5290, F1). */
+  readonly current: () => OpenProject | null;
 } | null = null;
 
 export function registerSwitchHooks(hooks: NonNullable<typeof switchHooks>): void {
@@ -352,10 +354,13 @@ export function restoreSideOf(target: HistoryTarget): HistorySource | null {
   return side === 'empty' || side.tree === null ? null : side;
 }
 
-/** Why the restore is off: one is running, or the open project is read-only; `null` when it can run. */
-export function restoreBlockedBy(base: OpenProject): 'running' | 'read-only' | null {
+/** Why the restore is off: one is running, the open project is read-only, or it reviews a proposal; `null` when it can run. */
+export function restoreBlockedBy(
+  base: OpenProject,
+): 'running' | 'read-only' | 'reviewing' | null {
   if (restoreStatus.value.status === 'running') return 'running';
-  return base.session.store.readOnly.value ? 'read-only' : null;
+  if (base.session.store.readOnly.value) return 'read-only';
+  return base.session.store.reviewing.value ? 'reviewing' : null;
 }
 
 /** A row of the list as a side that can be restored; `null` for one whose folder is not in the commit. */
@@ -437,6 +442,8 @@ export async function restoreFromHistory(
   }
   restoreStatus.value = statusOf(result);
   if (!result.ok) return;
+  // The project switched while the restore ran: the proposal stays in its own project.
+  if (switchHooks !== null && switchHooks.current() !== base) return;
   restoredProposal.value = result.proposalId;
   leaveHistoryView(base);
 }

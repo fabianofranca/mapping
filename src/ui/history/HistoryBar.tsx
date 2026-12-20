@@ -23,10 +23,16 @@ import { reviewBarRef } from '../review/reviewBarRef';
 // Git LFS notice and "Back to the project", the only way out of the view.
 
 /** The restore action of the bar: what its status line says and whether the button can run. */
+const RESTORE_TIPS = {
+  running: 'history.restore.tip.running',
+  'read-only': 'history.restore.tip.readOnly',
+  reviewing: 'history.restore.tip.reviewing',
+} as const;
+
 export interface BarRestore {
   readonly status: RestoreStatus;
   /** Why the button is off, or `null` when it can run. */
-  readonly blockedBy: 'running' | 'read-only' | null;
+  readonly blockedBy: 'running' | 'read-only' | 'reviewing' | null;
   readonly onRestore: () => void;
 }
 
@@ -127,15 +133,7 @@ function RestoreButton({
     <Button
       onClick={restore.onRestore}
       disabled={blockedBy !== null}
-      title={
-        blockedBy === null
-          ? undefined
-          : t(
-              blockedBy === 'running'
-                ? 'history.restore.tip.running'
-                : 'history.restore.tip.readOnly',
-            )
-      }
+      title={blockedBy === null ? undefined : t(RESTORE_TIPS[blockedBy])}
     >
       <Icon name="undo" />
       {label}

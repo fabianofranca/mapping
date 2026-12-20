@@ -184,6 +184,8 @@ export type RemoveResult =
 export type RestoreVersionError =
   /** A read-only project (or a past version in the History view) restores nothing. */
   | 'read-only'
+  /** A proposal is under review: a restore waits for it to end. */
+  | 'reviewing'
   /** The pending `mapping.json` could not be saved first: the base would not be what the person sees. */
   | 'save-failed'
   /** The commit equals the open project. */
@@ -1086,6 +1088,7 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
 
     async restoreVersion(request) {
       if (store.readOnly.peek()) return { ok: false, error: 'read-only' };
+      if (store.reviewing.peek()) return { ok: false, error: 'reviewing' };
       if (!(await deps.flush()).ok) return { ok: false, error: 'save-failed' };
       try {
         return await restoreFrom(request);
