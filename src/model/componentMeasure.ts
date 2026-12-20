@@ -200,6 +200,7 @@ export function measureComponentSize(
     type,
     DEFAULT_LABEL_TEXTS,
     people,
+    { component },
   );
   const drawn = componentForDrawing(
     project,

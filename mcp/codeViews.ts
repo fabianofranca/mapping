@@ -467,6 +467,8 @@ function hintNode(node: BlueprintNode, refs: Refs, data: HintData): Json {
     rect: node.rect,
     // Effective reading direction of the marking's space (its container, otherwise the project's).
     direction: effectiveDirection(refs.project, marking?.containerId ?? null),
+    // The place among its siblings, as `$sibling.*` reads it (absent on a marking with no parent).
+    ...(node.position === undefined ? {} : { position: node.position }),
     ...(anchor === null ? {} : { anchor }),
     ...(annotations.length > 0 ? { annotations } : {}),
     ...(children.length > 0 ? { children } : {}),

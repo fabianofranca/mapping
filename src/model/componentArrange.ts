@@ -248,7 +248,9 @@ function containerOf(
   const kids = projectIndex(p).children.get(markingId) ?? [];
   if (!relaxed && refusedByLegacy(templates, kids)) return null;
   const values = withContainer(
-    drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people).values,
+    drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people, {
+      component: mc.component,
+    }).values,
     drawn.container,
   );
   const bySlot = refusedByLegacy(templates, kids)
@@ -391,13 +393,9 @@ function kidWeight(
     !mayFill(mc.component, main)
   )
     return { messages: [] };
-  const values = drawingValues(
-    p,
-    mc.annotation,
-    mc.type,
-    DEFAULT_LABEL_TEXTS,
-    people,
-  ).values;
+  const values = drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people, {
+    component: mc.component,
+  }).values;
   const drawn = {
     ...componentForDrawing(p, mc.component, kid.containerId, mc.specId, mc.annotation),
     anchor,
@@ -987,13 +985,9 @@ function arrangeOnce(
   const baselineOf = (kid: Marking): number | undefined => {
     const mc = markingComponent(p, catalog, kid.id);
     if (mc === null) return undefined;
-    const values = drawingValues(
-      p,
-      mc.annotation,
-      mc.type,
-      DEFAULT_LABEL_TEXTS,
-      people,
-    ).values;
+    const values = drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people, {
+      component: mc.component,
+    }).values;
     const drawn = {
       ...componentForDrawing(p, mc.component, kid.containerId, mc.specId, mc.annotation),
       anchor: anchorOf(kid.id),
@@ -1552,13 +1546,9 @@ function fitTargetOf(
   // would shrink the component and the settle would take the children out of it.
   const hasKids = (projectIndex(p).children.get(marking.id)?.length ?? 0) > 0;
   if (hasKids && componentSlots(mc.component).length > 0) return null;
-  const values = drawingValues(
-    p,
-    mc.annotation,
-    mc.type,
-    DEFAULT_LABEL_TEXTS,
-    people,
-  ).values;
+  const values = drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people, {
+    component: mc.component,
+  }).values;
   const drawn = componentForDrawing(
     p,
     mc.component,

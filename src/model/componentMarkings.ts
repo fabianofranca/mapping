@@ -361,13 +361,9 @@ function sceneOfSlots(
       kids: new Map(known.slots.map((slot) => [slot.id, []])),
     };
   }
-  const values = drawingValues(
-    p,
-    mc.annotation,
-    mc.type,
-    DEFAULT_LABEL_TEXTS,
-    people,
-  ).values;
+  const values = drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people, {
+    component: mc.component,
+  }).values;
   const space = unitSpaceOf(container.rect, effectiveDensity(p, container.containerId));
   const options = { measure, idPrefix: container.id, ...drawOptions(drawn) };
   const { root } = instantiate(drawn.component, values, space.box, options);
@@ -535,7 +531,9 @@ function slotBoxOf(
   const area = wholePixels(hugged(box, hug, container.rect), container.rect);
   if (area === null) return null;
   const values = withContainer(
-    drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people).values,
+    drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people, {
+      component: mc.component,
+    }).values,
     drawn.container,
   );
   const density = effectiveDensity(p, container.containerId);
@@ -954,6 +952,7 @@ function parentHugAxes(
     mc.type,
     DEFAULT_LABEL_TEXTS,
     people,
+    { component: mc.component },
   );
   return contentDependentAxes(resolveSizing(mc.component, values));
 }
@@ -1014,6 +1013,7 @@ function initialValues(
     space.type,
     DEFAULT_LABEL_TEXTS,
     people,
+    { component: space.component },
   ).values;
 }
 

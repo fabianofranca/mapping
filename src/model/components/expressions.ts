@@ -272,6 +272,22 @@ export function isStyleFieldName(name: string): boolean {
   return name.startsWith(STYLE_PREFIX);
 }
 
+/** The prefix of the sibling pseudo-fields (`$sibling.index`, `$sibling.last`…; v5, stage #5491). */
+export const SIBLING_PREFIX = '$sibling.';
+
+/** The sibling pseudo-fields the engine delivers (the rest of `$sibling.*` does not exist). */
+export const SIBLING_FIELDS = [
+  '$sibling.index',
+  '$sibling.count',
+  '$sibling.first',
+  '$sibling.last',
+] as const;
+
+/** Is the name that of a sibling pseudo-field (valid or not: the prefix is enough)? */
+export function isSiblingFieldName(name: string): boolean {
+  return name.startsWith(SIBLING_PREFIX);
+}
+
 export const AUTHOR_PREFIX = '$author.';
 export const EDITOR_PREFIX = '$editor.';
 
@@ -290,19 +306,27 @@ export function isAuthorshipFieldName(name: string): boolean {
   return name.startsWith(AUTHOR_PREFIX) || name.startsWith(EDITOR_PREFIX);
 }
 
-/** A name that is not a type field: the `repeat` index or a pseudo-field the engine delivers (`$anchor.*`, `$container.*`, `$style.name`, `$author.*`, `$editor.*`). */
+const RESERVED_PREFIXES: readonly string[] = [
+  COLUMN_FIELD_PREFIX,
+  COLUMNS_KEY_PREFIX,
+  TAG_FIELD_PREFIX,
+  TAGS_KEY_PREFIX,
+];
+const RESERVED_NAME_TESTS: readonly ((name: string) => boolean)[] = [
+  isAnchorFieldName,
+  isContainerFieldName,
+  isStyleFieldName,
+  isSiblingFieldName,
+  isAuthorshipFieldName,
+];
+
+/** A name that is not a type field: the `repeat` index or a pseudo-field the engine delivers (`$anchor.*`, `$container.*`, `$style.name`, `$sibling.*`, `$author.*`, `$editor.*`). */
 export function isReservedFieldName(name: string): boolean {
   return (
     name === INDEX_FIELD ||
     name === SECTION_FIELD ||
-    name.startsWith(COLUMN_FIELD_PREFIX) ||
-    name.startsWith(COLUMNS_KEY_PREFIX) ||
-    name.startsWith(TAG_FIELD_PREFIX) ||
-    name.startsWith(TAGS_KEY_PREFIX) ||
-    isAnchorFieldName(name) ||
-    isContainerFieldName(name) ||
-    isStyleFieldName(name) ||
-    isAuthorshipFieldName(name)
+    RESERVED_PREFIXES.some((prefix) => name.startsWith(prefix)) ||
+    RESERVED_NAME_TESTS.some((test) => test(name))
   );
 }
 
