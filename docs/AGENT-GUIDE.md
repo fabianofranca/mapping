@@ -92,6 +92,29 @@ The read tools accept an optional `select`: a JSON object shaped like the answer
 - A key with an object keeps only the keys named inside it, and when the value is a list it applies to each item: `{ "tree": { "annotations": { "type": true, "args": true } } }`.
 - `"*"` selects inside every entry of an object keyed by id: `{ "types": { "*": { "symbol": true, "params": true } } }` is each type's `symbol` and `params` and nothing else.
 - A named entry beats `"*"` (`{ "types": { "ds/button": { "symbol": true }, "*": true } }`).
+- **`get_code_hints`'s `tree` is a node selection that reaches the whole tree.** The object under `tree` applies to the root and to every node below it: under a node's `children`, under a slot argument's `children` (`annotations[].args[].children`) and under an expanded target's `children` (`annotations[].targets[].children`). `children` is structure: wherever a kept object has it, the list stays and each node takes the same selection, so a selection written under `children` is ignored; `tree: true` keeps the whole tree. When the selection drops nodes (a node's `annotations`, an annotation's `args`, `targets` or `linked` not selected), the answer carries `omitted: { "nodes": <n> }` with how many nodes it left out, and no `omitted` when nothing is left out. Example, on the example project's largest Material 3 marking (`Settings/Filters`, 99,544 bytes whole): every node of the screen with the keys you need, no `definition` and no whole slot child, in 3,128 bytes:
+
+  ```json
+  {
+    "select": {
+      "tree": {
+        "ref": true,
+        "name": true,
+        "rect": true,
+        "annotations": {
+          "type": true,
+          "label": true,
+          "args": true,
+          "values": true,
+          "linked": true,
+          "targets": true
+        }
+      },
+      "codes": { "*": { "symbol": true, "params": true } }
+    }
+  }
+  ```
+
 - The keys that say an answer is incomplete (`truncated`, `nextOffset`, `more`, `omitted`) always stay at the top of the answer, so a cut answer never looks whole; inside the data (a field of an annotation called `more`, say) a key is just data and follows the selection.
 - A top-level key the tool's answer does not document, an empty selection (`{}` or a nested `{}`) or a value that is neither `true` nor an object is `invalid-arguments`, and `known` lists the tool's top-level keys. A nested key the data lacks is simply absent: it is not an error.
 
@@ -108,7 +131,7 @@ The tools that take it, with their top-level keys:
 | `list_markings`  | `project`, `total`, `offset`, `returned`, `truncated`, `nextOffset`, `markings`, `warnings`                                                                                                                                                                                                                                                                                                                                                        |
 | `get_flow`       | `page`, `pages`, `preview`                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
-`get_code_hints` builds `types`, `codes` and `repos` only when you select them, so `{ "tree": true }` does not pay for the type sheets (measured on the example project: a `list-item` 881 of 23,294 bytes, a `switch` 523 of 37,473). A marking whose type has `variants` names each annotation's resolved block (`code`) in the tree and carries the block once per variation in `codes`, so `select` saves the type sheets and the blocks you do not need. `get_marking` takes the keys of an arrow too (`kind`, `from`, `to`, `style`); keys such as `root`, `slots` or `arrows` appear only when the marking has them, and naming one the data lacks is not an error. `list_markings` keeps `truncated` and `nextOffset` whatever you select, so a cut page never looks whole. The proposing and reviewing tools take no `select`, and neither do `get_project`, `get_project_at` and the other reads.
+`get_code_hints` builds `types`, `codes` and `repos` only when you select them, so `{ "tree": true }` does not pay for the type sheets (measured on the example project: a `list-item` 881 of 23,204 bytes, a `switch` 523 of 37,278). A marking whose type has `variants` names each annotation's resolved block (`code`) in the tree and carries the block once per variation in `codes`, so `select` saves the type sheets and the blocks you do not need. `get_marking` takes the keys of an arrow too (`kind`, `from`, `to`, `style`); keys such as `root`, `slots` or `arrows` appear only when the marking has them, and naming one the data lacks is not an error. `list_markings` keeps `truncated` and `nextOffset` whatever you select, so a cut page never looks whole. The proposing and reviewing tools take no `select`, and neither do `get_project`, `get_project_at` and the other reads.
 
 ## The tools at a glance
 
