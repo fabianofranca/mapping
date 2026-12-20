@@ -138,8 +138,9 @@ Mapping is a web app to mark rectangular areas on images, organize them into lay
 | 126 | R135 — Arrows around the screens, and the leaner screen-building texts | `REPO` built (`npm run build` and `npm run build:mcp`), `REPO/tests/fixtures/screen-libraries/ui` (the shell copies it and applies it to a project), the shell with `jq`, `sha256sum` and ImageMagick, the MCP over stdio (no section 6), Playwright over CDP and the app (`select_folder`, `accept_permission_prompt`); with its own visual pass | 25 min |
 | 127 | R136 — Reference fidelity: Material 3 sizes, the scrolling slot, the library's design audit, `select` and the agent texts | `REPO` built (`npm run build` and `npm run build:mcp`), `REPO/libraries/material3-compose` and `REPO/examples/full-example` (the shell copies them and applies the library to two projects), the shell with `jq`, `sha256sum` and `git`, the MCP over stdio (no section 6), Playwright over CDP and the app (`select_folder`, `accept_permission_prompt`); with its own visual pass | 25 min |
 | 128 | R137 — Layer markers, "Show on canvas" and notices | `REPO` built (`npm run build` and `npm run build:mcp`), `REPO/tests/fixtures/layer-markers` (the shell copies it and applies it to a project), the shell with `jq`, `python3` and ImageMagick, the MCP over stdio (no section 6), Playwright over CDP and the app (`select_folder`, `accept_permission_prompt`); with its own visual pass | 30 min |
-| 129 | R139 — Material 3 v25: trailing controls, the chip's paint, the bottom bar notice and six Compose differences | `REPO` built (`npm run build:mcp`), `REPO/libraries/material3-compose` (the shell copies it and applies it to two projects), the shell with `jq`, `sha256sum` and ImageMagick, the MCP over stdio (no section 6); no app, no Playwright, no visual pass | 15 min |
-| 130 | R140 — Reading texts: the two image queries, the reading sentences and the information sentences | `REPO` built (`npm run build` and `npm run build:mcp`), `REPO/libraries/material3-compose` and `REPO/examples/full-example` (the shell copies them), the shell with `jq`, `python3` and `git`, the MCP over stdio (no section 6); no app, no visual pass | 8 min |
+| 129 | R138 — M3 review gaps: expressions, the alone copy's surface, `get_code_hints`, no signature sheets, `spec-author` and the visual fields | `REPO` built (`npm run build:mcp`), `REPO/libraries/material3-compose` and `REPO/examples/full-example` (the shell copies them and applies the library to two projects), the shell with `jq`, `python3` and ImageMagick, the MCP over stdio (no section 6); no app, no Playwright, no visual pass | 25 min |
+| 130 | R139 — Material 3 v25: trailing controls, the chip's paint, the bottom bar notice and six Compose differences | `REPO` built (`npm run build:mcp`), `REPO/libraries/material3-compose` (the shell copies it and applies it to two projects), the shell with `jq`, `sha256sum` and ImageMagick, the MCP over stdio (no section 6); no app, no Playwright, no visual pass | 15 min |
+| 131 | R140 — Reading texts: the two image queries, the reading sentences and the information sentences | `REPO` built (`npm run build` and `npm run build:mcp`), `REPO/libraries/material3-compose` and `REPO/examples/full-example` (the shell copies them), the shell with `jq`, `python3` and `git`, the MCP over stdio (no section 6); no app, no visual pass | 8 min |
 | on demand | RP — Installed app (PWA), in the **on-demand scripts (manual)** | main version or preview (`https:`) and the installable app; only when the owner asks | 15 min |
 | on demand | RF — `index.html` over `file://` (formerly R0.5), in the **on-demand scripts (manual)** | shell with access to GitHub Pages and the computer's Chrome; only when the owner asks | 10 min |
 | on demand | RA — Close the tab in the middle of a save (formerly R6.2), in the **on-demand scripts (manual)** | the `principal` folder and a `tela2.png`; only when the owner asks | 10 min |
@@ -985,6 +986,11 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 <!-- roteiros: R137 -->
 
 - R137 uses a work folder `W137` with a workspace of its own (`W137/ws/projects`: `marcadores-lib`, a copy of `REPO/tests/fixtures/layer-markers/`, and `marcadores`, the project that R137.1 creates and whose proposal it accepts in the app), the shell with `jq`, `python3` and ImageMagick, the MCP over stdio (no section 6), Playwright over CDP and the app. The steps follow in sequence after R137.1 (R137.2 to R137.14 use the project in the app; R137.7 and R137.15 propose through the MCP). It depends on no other script.
+
+<!-- /roteiros -->
+<!-- roteiros: R138 -->
+
+- R138 uses a work folder `W138` with a workspace of its own (`W138/ws/projects`: `m3` and `scaf`, `m3lib`, `full`, `exp` and `hints`, the fixture libraries and the specialization files that the common block writes), the shell with `jq`, `python3` and ImageMagick and the MCP over stdio (no section 6); no app. R138.1 runs the common block and every part block; each other step runs alone after it. It depends on no other script.
 
 <!-- /roteiros -->
 <!-- roteiros: R139 -->
@@ -10092,6 +10098,209 @@ setup_check() { # R137.1, after the proposal is applied in the app
 
 R137 leaves `W137` (the project `marcadores`, the library copy `marcadores-lib` and the helpers); no other script uses them.
 
+### R138 — M3 review gaps: expressions, the alone copy's surface, `get_code_hints`, no signature sheets, `spec-author` and the visual fields
+
+**What it covers:** the integrated delivery "M3 review gaps" (#5492, epic `epic/m3-review-gaps`; MCP 0.136.0 minor, project schema 33, specialization `formatVersion` 45, component `formatVersion` 4, Material 3 library version 25), in six parts, all through the MCP and the shell. **A** (R138.2 to R138.5), the expressions: `{ "$ln": a }` and `{ "$log": [a, base] }` in a component's `sizing` (no value for `a` ≤ 0, `base` ≤ 0 or `base` = 1), an expression in the root's `anchor.offset` (read by the snap and by a new instance with the instance's values), Material 3's `badge` anchored to an icon (`large` offset main -12, cross -2; `small` -6, 0) and its `surface` at tonal elevation 0, 3 and 15 (no overlay at 0; Compose's `(4.5 × ln(dp + 1) + 2) / 100` otherwise). **B** (R138.6), `audit_container` and the batch's `design` of one Material 3 screen on the `background` token (no default-color contrast finding, in light and dark) and of the same screen on a literal `#FFFFFF` (the finding stays). **C** (R138.7 to R138.9), `get_code_hints`: `codes` holds the resolved block once per variation and each tree annotation names it, the node selection under `tree` reaches every node, `omitted` counts the nodes a selection leaves out, and the guide's example on the example project's `Settings/Filters`. **D** (R138.10 to R138.13), no signature sheet: `tools/list` has no `plan_signature_import`, `read_doc` has no `SIGNATURE-FORMAT.md`, a specialization at `formatVersion` 44 with `signature`, `ignore` and `fieldModels` validates and the same at 45 is refused at each key, a `null` in a `variants` case removes the base's entry (45 only), and the code hints of a centered top app bar carry no `subtitle`, `unmapped` or `trailing`. **E** (R138.14), `spec-author`'s "11. Notices", "Delivery" and "Frequent pitfalls" and `docs/SPEC-FORMAT.md` give the three outcomes for a difference from the original. **F** (R138.15 and R138.16), `validate_library` warns about a field only the code uses (and Material 3 has none), and `render_container` shows a chip's `containerColor`, a card's `defaultElevation` and a list item's `headlineColor`. **Rule to check at the end** (R138.17): the reads and the previews write nothing; the only writes of the shell are the proposals (`exp/proposals`, `scaf/proposals`).
+
+**Setup.** The shell with `jq`, `python3` and ImageMagick (`convert`, `compare`), Node and the MCP over stdio (appendix A; no section 6); no app and no Playwright. `REPO` is the Mapping clone at the commit under test, built (`npm run build:mcp`), and `W138` a work folder of its own, **outside any git work tree**. Everything is in `W138/ws/projects`, the server's root: `m3` and `scaf` (the Material 3 library `REPO/libraries/material3-compose` applied to a project each: `m3` stays untouched, `scaf` receives the previews), `m3lib` (a copy of the library), `full` (a copy of `REPO/examples/full-example`, with its `specs/` materialized because the folder in git has none), `explib` and `exp` (a two-type fixture library, `meter` and `pin`, read by `$ln`/`$log` and by an expression `anchor.offset`, and a project it is applied to), `codelib` (a library with one field only the code uses), `sig44`, `sig45`, `null44`, `null45` and `nullbad` (one specialization file each, written by `jq`) and `hints` (a copy of `scaf` that the shell gives a container and seven markings by `jq`: a `row` with three `filter` chips, a `list-item` with a `switch` in its `trailing` slot and a centered `top-app-bar`; `get_code_hints` needs applied markings and there is no app here). The helpers: `mcp` runs one MCP call and prints the response as JSON, `mcpi` does the same for a tool that returns an image (saved in `W138/shots`), `px <png> <x> <y>` prints one pixel as `RRGGBBAA` and `prop <project> <title> <ops file>` proposes a batch and sets `PREF` (the proposal), `CREF` (the first container it creates) and `PFILE` (its file). The pixel values come from the server's drawing with the library's tokens; the widths that follow a text come from the bundled Roboto and can differ by a few units with another font.
+
+Common block (every step needs it; `setup_check` is R138.1's check):
+
+```bash
+export W138=<work folder>/r138 && rm -rf "$W138" && mkdir -p "$W138/ws/projects" "$W138/ws/scratch" "$W138/shots"
+export PRJ="$W138/ws/projects"
+(cd "$REPO" && npm run build:mcp > /dev/null)
+export MAPPING_MCP_ARGS="[\"$REPO/dist-mcp/mapping-mcp.js\",\"--root\",\"projects\",\"--scratch\",\"scratch\"]"
+call() { (cd "$W138/ws" && WS="$W138/ws" IMGDIR="$W138/shots" node "$REPO/scripts/testing/mcp-stdio-client.mjs" "$W138/call.json" 2> "$W138/err.txt"); }
+mcp() { printf '[{"name":"%s","args":%s}]' "$1" "$2" > "$W138/call.json"; call | sed "1,/^=== $1\$/d" | jq -r '.[0]' | jq -c .; }
+mcpi() { printf '[{"name":"%s","args":%s,"save":"%s"}]' "$1" "$2" "$3" > "$W138/call.json"; call | sed "1,/^=== $1\$/d" | jq -r '.[0]' | jq -c .; }
+px() { convert "$W138/shots/$1" -format '%[hex:p{'"$2"','"$3"'}]\n' info:; }
+for p in m3 scaf; do node "$REPO/scripts/testing/applied-project.mjs" --library "$REPO/libraries/material3-compose" --spec material3-compose.spec.json --out "$PRJ/$p" > /dev/null; done
+cp -r "$REPO/libraries/material3-compose" "$PRJ/m3lib"
+cp -r "$REPO/examples/full-example" "$PRJ/full" && (cd "$REPO" && node -e "import('./scripts/exampleProject.mjs').then(m=>m.materializeSpecs(process.argv[1]))" "$PRJ/full" > /dev/null)
+# explib: two types read by `$ln`/`$log` and by an expression `anchor.offset`; codelib: a field only the code uses
+mkdir -p "$PRJ/explib/components" "$PRJ/codelib/components"
+cat > "$PRJ/explib/explib.spec.json" <<'JSON'
+{"format":"mapping-spec","formatVersion":45,"id":"explib","name":"Expressions","version":1,
+ "layers":[{"id":"parts","name":"Parts","color":"#6750A4","annotationTypes":[
+  {"id":"meter","name":"Meter","component":"components/meter.json","fields":[{"key":"n","type":"number","default":1},{"key":"base","type":"number","default":10}]},
+  {"id":"pin","name":"Pin","component":"components/pin.json","fields":[{"key":"shift","type":"number","default":4}]}]}]}
+JSON
+cat > "$PRJ/explib/components/meter.json" <<'JSON'
+{"format":"mapping-component","formatVersion":4,"id":"meter","name":"Meter","size":{"width":40,"height":20},
+ "sizing":{"width":{"$mul":[{"$ln":{"$field":"n"}},100]},"height":{"$mul":[{"$log":[{"$field":"n"},{"$field":"base"}]},100]}},
+ "template":{"type":"frame","layout":{"type":"none"},"fill":"#6750A4"}}
+JSON
+cat > "$PRJ/explib/components/pin.json" <<'JSON'
+{"format":"mapping-component","formatVersion":4,"id":"pin","name":"Pin","size":{"width":20,"height":10},
+ "anchor":{"side":"top","align":"center","offset":{"main":{"$mul":[{"$field":"shift"},-1]},"cross":{"$field":"shift"}}},
+ "template":{"type":"frame","layout":{"type":"none"},"fill":"#B3261E"}}
+JSON
+cat > "$PRJ/codelib/codelib.spec.json" <<'JSON'
+{"format":"mapping-spec","formatVersion":45,"id":"codelib","name":"Code only","version":1,
+ "platforms":[{"id":"compose","name":"Compose","language":"kotlin"}],
+ "layers":[{"id":"parts","name":"Parts","color":"#6750A4","annotationTypes":[
+  {"id":"tag","name":"Tag","component":"components/tag.json",
+   "fields":[{"key":"label","type":"string","default":"Tag"},{"key":"tint","type":"string"},{"key":"hint","type":"string","codeOnly":true}],
+   "code":{"compose":{"symbol":"x.Tag","params":{"label":"label","tint":"tint","hint":"hint"}}}}]}]}
+JSON
+cat > "$PRJ/codelib/components/tag.json" <<'JSON'
+{"format":"mapping-component","formatVersion":4,"id":"tag","name":"Tag","size":{"width":80,"height":24},
+ "template":{"type":"frame","layout":{"type":"none"},"fill":"#6750A4","children":[{"type":"text","text":{"$field":"label","default":"Tag"},"font":{"family":"Roboto","size":12}}]}}
+JSON
+node "$REPO/scripts/testing/applied-project.mjs" --library "$PRJ/explib" --spec explib.spec.json --out "$PRJ/exp" > /dev/null
+# sig44 and sig45: the same specialization at formatVersion 44 and 45, with every key of a signature sheet; null44, null45 and nullbad: a `null` in a case
+mkdir -p "$PRJ/sig44" "$PRJ/sig45" "$PRJ/null44" "$PRJ/null45" "$PRJ/nullbad"
+jq -n '{"format":"mapping-spec","formatVersion":44,"id":"nosheets","name":"No sheets","version":1,
+ "platforms":[{"id":"compose","name":"Compose","language":"kotlin"}],
+ "fieldModels":{"compose":{"Color":{"ignore":true}}},
+ "layers":[{"id":"ui","name":"UI","color":"#112233","annotationTypes":[{"id":"bar","name":"Bar",
+  "fields":[{"key":"title","type":"string"},{"key":"subtitle","type":"string"},{"key":"kind","type":"enum","options":["small","large"]}],
+  "slots":[{"id":"actions","name":"Actions","accepts":["bar"]}],
+  "sources":[{"system":"design","name":"Bar","signature":"sheets/d.json"}],
+  "code":{"compose":{"symbol":"x.Bar","signature":"sheets/bar.json","ignore":["modifier"],"params":{"title":"title","subtitle":"subtitle"},"slots":{"actions":"actions"},
+   "variants":{"field":"kind","cases":{"small":{"symbol":"x.Small","signature":"sheets/small.json","ignore":["modifier"]}}}}}}]}]}' > "$PRJ/sig44/sig.spec.json"
+jq '.formatVersion=45' "$PRJ/sig44/sig.spec.json" > "$PRJ/sig45/sig.spec.json"
+jq 'del(.fieldModels,.layers[0].annotationTypes[0].sources,.layers[0].annotationTypes[0].code.compose.signature,.layers[0].annotationTypes[0].code.compose.ignore,.layers[0].annotationTypes[0].code.compose.variants.cases.small.signature,.layers[0].annotationTypes[0].code.compose.variants.cases.small.ignore)|.formatVersion=45|.layers[0].annotationTypes[0].code.compose.variants.cases.small.params={"subtitle":null}' "$PRJ/sig44/sig.spec.json" > "$PRJ/null45/sig.spec.json"
+jq '.formatVersion=44' "$PRJ/null45/sig.spec.json" > "$PRJ/null44/sig.spec.json"
+jq '.layers[0].annotationTypes[0].code.compose.variants.cases.small.params={"nope":null}' "$PRJ/null45/sig.spec.json" > "$PRJ/nullbad/sig.spec.json"
+# hints: a copy of scaf with a container and seven markings by `jq` (get_code_hints needs applied markings and there is no app here)
+cp -r "$PRJ/scaf" "$PRJ/hints"
+jq '(.layers[]|select(.spec.layerId=="components")|.id) as $L | .pages[0].id as $P
+ | .containers=[{"id":"B1","name":"Screen","file":null,"width":360,"height":640,"placement":{"x":0,"y":0,"scale":1},"parentId":null,"pageId":$P,"markingColor":null,"locked":false,"source":null,"background":"#FFFFFF"}]
+ | ([["N1","row",null,null,{}],["N2","chip","N1",null,{"label":"One","style":"filter"}],["N3","chip","N1",null,{"label":"Two","style":"filter"}],["N4","chip","N1",null,{"label":"Three","style":"filter"}],["N5","list-item",null,null,{"headlineContent":"Wi-Fi"}],["N6","switch","N5","trailing",{}],["N7","top-app-bar",null,null,{"title":"Inbox","style":"center"}]]) as $K
+ | .markings=[$K|to_entries[]|{"id":.value[0],"containerId":"B1","parentId":.value[2],"slot":.value[3],"pageId":null,"name":("Marking "+.value[0]),"rect":{"x":20,"y":(20+.key*60),"width":120,"height":48},"needsReview":false,"locked":false,"floating":false,"source":null}|if .slot==null then del(.slot) else . end]
+ | .annotations=[$K[]|{"id":("A_"+.[0]),"markingId":.[0],"layerId":$L,"name":null,"parentAnnotationId":null,"parentRole":null,"type":{"specId":"material3-compose","typeId":.[1]},"values":.[4],"entries":[]}]' "$PRJ/scaf/mapping.json" > "$PRJ/hints/mapping.json"
+(cd "$PRJ" && find m3 m3lib hints full exp codelib scaf/mapping.json -type f | sort | xargs sha256sum) > "$W138/base.txt"
+setup_check() { # R138.1
+  node "$REPO/dist-mcp/mapping-mcp.js" --version; mcp list_projects '{}' | jq -c '[.projects[].path]|sort'; jq -c '[.schemaVersion,.revision,(.containers|length)]' "$PRJ/scaf/mapping.json"
+  jq -c '[.version,.formatVersion]' "$PRJ/m3lib/material3-compose.spec.json"; jq -c '[.specializations[]|[.id,.version]]' "$PRJ/exp/mapping.json"
+  mcp list_markings '{"project":"hints"}' | jq -c '[.total,[.markings[]|.name]]'; wc -l < "$W138/base.txt"; }
+```
+
+Part A block (`a_meter` measures the `meter` for six values, `a_pin [shift]` snaps a `pin` to a base and reads the proposal's rects, `a_badge <style>` snaps a badge to an icon, `a_surface` renders three surfaces):
+
+```bash
+prop() { # <project> <title> <ops file>: proposes the batch and sets PREF (the proposal), CREF (the first container it creates) and PFILE (its file)
+  mcp propose_changes "$(jq -c --arg p "$1" --arg t "$2" '{project:$p,title:$t,operations:.}' "$3")" > "$W138/prop.json"
+  export PREF=$(jq -r .proposal.ref "$W138/prop.json") CREF=$(jq -r '[.created[]|select(.kind=="container")|.ref][0]' "$W138/prop.json")
+  export PFILE=$(ls -t "$PRJ/$1"/proposals/*/proposal.json | head -1); }
+a_meter() { # the size of a `meter` follows 100 × ln(n) (width) and 100 × log_base(n) (height)
+  for v in '{"n":1}' '{"n":2.718281828,"base":10}' '{"n":100,"base":10}' '{"n":8,"base":2}' '{"n":5,"base":1}' '{"n":0}'; do
+    mcp measure_component "{\"project\":\"exp\",\"path\":\"explib\",\"type\":\"meter\",\"values\":$v}" | jq -c --arg v "$v" '[$v,(.units.width*100|round/100),(.units.height*100|round/100),.follows.width,.follows.height]'; done; }
+a_pin() { # <shift or empty>: a `pin` anchored to a base, snapped; the plan's line and the proposal's rects
+  jq -n -c --argjson v "${1:-null}" '[{"op":"add_container","as":"$s","name":"Screen","width":400,"height":300,"background":"#FFFFFF"},
+   {"op":"create_marking","as":"$base","container":"$s","name":"Base","rect":{"x":100,"y":100,"width":100,"height":60}},
+   {"op":"create_marking","as":"$p1","container":"$s","name":"Pin","rect":{"x":0,"y":0,"width":20,"height":10},"annotation":({"type":"explib/pin"}+(if $v==null then {} else {values:{shift:$v}} end)),"anchor":{"to":"$base"}},
+   {"op":"snap_to_anchor","marking":"$p1"}]' > "$W138/ops-a.json"
+  mcp plan_changes "$(jq -c '{project:"exp",operations:.}' "$W138/ops-a.json")" | jq -c '[.valid,(.summary[3]|capture("→ (?<r>.*)$").r)]'
+  prop exp "R138 pin" "$W138/ops-a.json"; jq -c '[.changes[]|select(.entity=="marking")|.to.rect|[.x,.y,.width,.height]]' "$PFILE"; }
+a_badge() { # <large|small>: a Material 3 badge anchored to the end-start corner of a 24 × 24 icon at (100, 100)
+  jq -n -c --arg s "$1" '[{"op":"add_container","as":"$s","name":"Screen","width":200,"height":200,"background":"#FFFFFF"},
+   {"op":"create_marking","as":"$i","container":"$s","name":"Icon","rect":{"x":100,"y":100,"width":24,"height":24},"annotation":{"type":"material3-compose/icon"}},
+   {"op":"create_marking","as":"$b","container":"$s","name":"Badge","rect":{"x":0,"y":0,"width":16,"height":16},"annotation":{"type":"material3-compose/badge","values":{"style":$s}},"anchor":{"to":"$i"}},
+   {"op":"snap_to_anchor","marking":"$b"}]' > "$W138/ops-a2.json"
+  mcp plan_changes "$(jq -c '{project:"m3",operations:.}' "$W138/ops-a2.json")" | jq -c '[.valid,(.summary[3]|capture("→ (?<r>.*)$").r)]'; }
+a_surface() { # three 100 × 100 surfaces at tonal elevation 0, 3 and 15, on a white container: the color at (20, 20), (130, 20) and (240, 20)
+  jq -n -c '[{"op":"add_container","as":"$s","name":"Screen","width":340,"height":120,"background":"#FFFFFF"}]+[([0,3,15]|to_entries[])|{"op":"create_marking","container":"$s","name":("E"+(.value|tostring)),"rect":{"x":(10+.key*110),"y":10,"width":100,"height":100},"annotation":{"type":"material3-compose/surface","values":{"tonalElevation":.value,"width":"fixed","fixedWidth":100,"height":"fixed","fixedHeight":100}}}]' > "$W138/ops-a3.json"
+  prop scaf "R138 surface" "$W138/ops-a3.json"; mcpi render_container "{\"ref\":\"$CREF\",\"proposal\":\"$PREF\",\"drawingMode\":\"light\"}" a-surface.png | jq -c '[.width,.height,.drawings]'
+  for x in 20 130 240; do px a-surface.png $x 20; done; }
+```
+
+Part B block (`b_screen <token|literal>` plans, proposes and audits three default spacers on the `background` token or on `#FFFFFF`):
+
+```bash
+b_screen() { # <token|literal>: three default spacers on a container whose background is the `background` token or `#FFFFFF`
+  jq -n -c --arg bg "$1" '[{"op":"add_container","as":"$s","name":"Probe","width":360,"height":200,"background":(if $bg=="token" then {"$token":"background"} else "#FFFFFF" end)}]+[range(0;3)|{"op":"create_marking","container":"$s","rect":{"x":16,"y":(16+.*60),"width":200,"height":40},"annotation":{"type":"material3-compose/spacer"}}]' > "$W138/ops-b-$1.json"
+  mcp plan_changes "$(jq -c '{project:"m3",operations:.}' "$W138/ops-b-$1.json")" | jq -c '(.design // {}) as $d|[($d.must // 0),($d.should // 0),($d.more // 0),(($d.items // [])|length),($d|has("library"))]'
+  prop scaf "R138 $1" "$W138/ops-b-$1.json"
+  mcp audit_container "{\"project\":\"scaf\",\"ref\":\"$CREF\",\"proposal\":\"$PREF\"}" > "$W138/audit-$1.json"
+  jq -c '[.counts.must,.counts.should,([.findings[]|.check]|unique),([.findings[]|.drawingModes[].mode]|unique)]' "$W138/audit-$1.json"; }
+```
+
+Part C block (`c_codes`, `c_select` and `c_example` read `get_code_hints`):
+
+```bash
+c_codes() { # the row of three `filter` chips, whole: `codes` holds the resolved block once and each chip names it
+  mcp get_code_hints '{"project":"hints","ref":"mapping://hints/m/n1","platform":"compose"}' > "$W138/c-whole.json"
+  jq -c '[(.codes|keys),([.tree.children[].annotations[0].code]),([.codes[]|has("variants")]),(.omitted // null)]' "$W138/c-whole.json"; }
+c_select() { # the same node selection reaches every node; `omitted` counts the nodes a selection leaves out
+  mcp get_code_hints '{"project":"hints","ref":"mapping://hints/m/n1","platform":"compose","select":{"tree":{"ref":true,"annotations":{"type":true,"code":true}}}}' > "$W138/c-sel.json"
+  jq -c '[(.tree|keys),([.tree.children[]|keys]|unique),([.tree.children[].annotations[0]|keys]|unique),(.omitted // null)]' "$W138/c-sel.json"
+  for s in '{"tree":{"ref":true,"annotations":{"type":true}}}' '{"tree":{"ref":true,"annotations":{"type":true,"args":true}}}' '{"tree":true}'; do
+    mcp get_code_hints "{\"project\":\"hints\",\"ref\":\"mapping://hints/m/n5\",\"platform\":\"compose\",\"select\":$s}" | jq -c '[(.omitted // null),([.. |objects|select(has("ref") and has("annotations"))]|length)]'; done; }
+c_example() { # the guide's example on the largest Material 3 marking of the example project: the whole answer and the selected one, in bytes
+  local R; R=$(mcp list_markings '{"project":"full","limit":200}' | jq -r '[.markings[]|select(.name=="Filters")|.ref][0]'); echo "$R"
+  mcp get_code_hints "{\"project\":\"full\",\"ref\":\"$R\",\"platform\":\"compose\"}" > "$W138/c-all.json"
+  mcp get_code_hints "{\"project\":\"full\",\"ref\":\"$R\",\"platform\":\"compose\",\"select\":{\"tree\":{\"ref\":true,\"name\":true,\"rect\":true,\"annotations\":{\"type\":true,\"label\":true,\"args\":true,\"values\":true,\"linked\":true,\"targets\":true}},\"codes\":{\"*\":{\"symbol\":true,\"params\":true}}}}" > "$W138/c-ex.json"
+  jq -c '[(.codes|keys),(.omitted // null)]' "$W138/c-ex.json"; echo "$(wc -c < "$W138/c-all.json") $(wc -c < "$W138/c-ex.json")"
+  echo "the example is under 5% of the whole: $([ $(( $(wc -c < "$W138/c-ex.json") * 20 )) -lt $(wc -c < "$W138/c-all.json") ] && echo yes || echo no)"; }
+```
+
+Part D block (`d_tools` reads the tool list and the documents, `d_spec` validates the five specialization files, `d_hints` reads the centered bar's hints):
+
+```bash
+d_tools() { # `tools/list`, the removed tool and the removed document
+  echo '[{"list":true}]' > "$W138/call.json"; call > "$W138/tools.txt"; grep -c "plan_signature_import" "$W138/tools.txt"; grep -c "plan_library_update" "$W138/tools.txt"
+  echo '[{"name":"plan_signature_import","args":{}}]' > "$W138/call.json"; call | tail -2 | head -1
+  mcp read_doc '{"doc":"SIGNATURE-FORMAT.md"}' | jq -c '[.error.code,.error.message,(.error.docs|index("SIGNATURE-FORMAT.md"))]'
+  mcp read_doc '{"doc":"SPEC-FORMAT.md"}' | jq -c '[.doc,(.bytes>0)]'; }
+d_spec() { for d in sig44 sig45 null44 null45 nullbad; do mcp validate_specialization "{\"path\":\"$d/sig.spec.json\"}" | jq -c --arg d "$d" '[$d,.valid,(.errorCount // 0),[.issues[]?|[.path,.message]]]'; done; }
+d_hints() { # a centered top app bar: the resolved block names no `subtitle`, and no key of a sheet is in the answer
+  mcp get_code_hints '{"project":"hints","ref":"mapping://hints/m/n7","platform":"compose"}' > "$W138/d-bar.json"
+  jq -c '[(.codes|keys),[.codes[]|.params|has("subtitle")],([.tree.annotations[0].args[]|.field]|index("subtitle")),([.. |objects|keys[]]|map(select(.=="unmapped" or .=="trailing" or .=="signature" or .=="ignore"))|length)]' "$W138/d-bar.json"; }
+```
+
+Part E and F blocks (`e_skill` reads the skill and the format document, `f_library` validates the two libraries, `f_render` draws the three fields, `rule_check` is R138.17's check):
+
+```bash
+e_skill() { local S="$REPO/.agents/skills/spec-author/SKILL.md" F="$REPO/docs/SPEC-FORMAT.md"
+  sed -n '/^### 11\. Notices/,/^### 12\./p' "$S" | grep -o 'three outcomes\|(1) \*\*the format can draw or express it\*\*\|(2) \*\*the format cannot\*\*\|(3) \*\*never write a `diverges` without a cited decision\*\*\|mark it `codeOnly: true` and ask' | jq -R -s -c 'split("\n")[:-1]'
+  sed -n '/^## Delivery/,/^## Frequent pitfalls/p' "$S" | grep -c 'the differences from the original: the questions asked and the person.s answers'
+  sed -n '/^## Frequent pitfalls/,$p' "$S" | grep -c 'A `diverges` notice written with no cited decision'
+  sed -n '/^### Fidelity notices and notice sources/,/^### /p' "$F" | grep -c -i 'three outcomes\|ask the person'; }
+f_library() { mcp validate_library '{"path":"codelib"}' | jq -c '[.valid,[.warnings[]|[.path,(.message|test("used only by the code"))]]]'; mcp validate_library '{"path":"m3lib"}' | jq -c '[.valid,(.errors|length),(.warnings|length)]'; }
+f_render() { # a chip with `containerColor`, a card with `defaultElevation` and a list item with `headlineColor`, each beside the same one with the field empty
+  jq -n -c '[{"op":"add_container","as":"$s","name":"Fields","width":400,"height":420,"background":"#FFFFFF"},
+   {"op":"create_marking","container":"$s","name":"Chip plain","rect":{"x":20,"y":20,"width":120,"height":48},"annotation":{"type":"material3-compose/chip","values":{"label":"Plain","style":"assist"}}},
+   {"op":"create_marking","container":"$s","name":"Chip filled","rect":{"x":220,"y":20,"width":120,"height":48},"annotation":{"type":"material3-compose/chip","values":{"label":"Filled","style":"assist","containerColor":"tertiaryContainer"}}},
+   {"op":"create_marking","container":"$s","name":"Card plain","rect":{"x":20,"y":100,"width":160,"height":100},"annotation":{"type":"material3-compose/card","values":{"style":"elevated"}}},
+   {"op":"create_marking","container":"$s","name":"Card lifted","rect":{"x":220,"y":100,"width":160,"height":100},"annotation":{"type":"material3-compose/card","values":{"style":"elevated","defaultElevation":12}}},
+   {"op":"create_marking","container":"$s","name":"Item plain","rect":{"x":20,"y":260,"width":160,"height":72},"annotation":{"type":"material3-compose/list-item","values":{"headlineContent":"Headline"}}},
+   {"op":"create_marking","container":"$s","name":"Item colored","rect":{"x":220,"y":260,"width":160,"height":72},"annotation":{"type":"material3-compose/list-item","values":{"headlineContent":"Headline","headlineColor":"error"}}}]' > "$W138/ops-f.json"
+  prop scaf "R138 fields" "$W138/ops-f.json"; mcpi render_container "{\"ref\":\"$CREF\",\"proposal\":\"$PREF\",\"drawingMode\":\"light\"}" fields.png | jq -c '[.width,.height,.drawings]'
+  echo "chip: $(px fields.png 225 44) / $(px fields.png 25 44)"
+  echo "card shadow below: $(px fields.png 100 158) / $(px fields.png 300 158)"
+  echo "item headline pixels differ: $(convert "$W138/shots/fields.png" -crop 160x72+20+260 +repage "$W138/shots/i1.png"; convert "$W138/shots/fields.png" -crop 160x72+220+260 +repage "$W138/shots/i2.png"; compare -metric AE "$W138/shots/i1.png" "$W138/shots/i2.png" null: 2>&1)"; }
+rule_check() { # R138.17: nothing changed but the proposals
+  (cd "$PRJ" && sha256sum -c "$W138/base.txt" 2>&1 | grep -vc ': OK$'); find "$PRJ" -type f -newer "$W138/base.txt" ! -path '*/proposals/*' | wc -l
+  ls "$PRJ"/exp/proposals "$PRJ"/scaf/proposals | grep -vc '^$\|:$'; }
+```
+
+| Step | Action | Expected |
+| --- | --- | --- |
+| R138.1 | **Setup (shell).** Run the whole common block, then every part block. Then `setup_check`. | **Response:** `0.136.0`; `["exp","full","hints","m3","scaf"]`; `[33,0,0]` (schema 33, revision 0, no container in `scaf`); `[25,45]` (the library's `version` and `formatVersion`); `[["explib",1]]`; `[7,["Marking N1", … ,"Marking N7"]]`; and the number of files in `base.txt` (above 500: every later check is against it). |
+| R138.2 | **A: `$ln` and `$log` in a sizing (MCP).** `a_meter` (a `meter` whose `sizing` is width = 100 × `$ln` of `n` and height = 100 × `$log` of `n` in `base`, measured for six values). | **Response:** one row per value, `[values, width, height, follows width, follows height]`: `n` 1 gives `1`, `1` (a zero is raised to the 1 px floor); `n` 2.718281828 gives `100`, `43.43`; `n` 100, base 10 gives `460.52`, `200`; `n` 8, base 2 gives `207.94`, `300`; `n` 5, base 1 gives `160.94` and `20`, with `follows` `true`, `false` (a base of 1 has no logarithm, so the height keeps the type's `size`); `n` 0 gives `40`, `20`, `false`, `false` (no value at all, the `size`). |
+| R138.3 | **A: an expression in `anchor.offset` (MCP).** `a_pin` and then `a_pin 10` (the `pin`'s `anchor.offset` is `main` = -`shift` and `cross` = `shift`; the default `shift` is 4). | **Response:** `[true,"20×10 px at (144, 94)"]` and the proposal's rects `[[100,100,100,60],[144,94,20,10]]` (the pin, 20 × 10, centered over the base's top edge: x 150 - 10 + 4, y 100 - 10 + 4); with `shift` 10, `[true,"20×10 px at (150, 100)"]` and `[[100,100,100,60],[150,100,20,10]]`: the offset follows the instance's value. |
+| R138.4 | **A: the badge's anchor offset (MCP).** `a_badge large` and `a_badge small` (a Material 3 `badge` anchored to a 24 × 24 icon at (100, 100), snapped). | **Response:** `[true,"16×16 px at (112, 98)"]` for `large` (the icon's right edge 124 - 12, its top 100 - 2) and `[true,"6×6 px at (118, 100)"]` for `small` (124 - 6, 100). |
+| R138.5 | **A: the surface's tonal overlay (MCP).** `a_surface`. | **Response:** `[340,120,3]` and then the three pixels `FEF7FFFF`, `F2E9F8FF` and `E8DFF2FF`: no overlay at 0 (the `surface` token itself), Compose's 8.2% of the primary at 3 dp and 14.5% at 15 dp (each one darker than the one before). |
+| R138.6 | **B: the screen on the `background` token (MCP).** `b_screen token` and `b_screen literal` (three default spacers; the library draws the spacer's text pale in its `dark` mode). | **Response:** on the token, the batch's `design` key `[0,0,0,0,false]` (no `must`, `should`, `more` or item, no `library` group) and the audit `[0,0,[],[]]` (no finding in either mode); on `#FFFFFF`, `[3,0,0,1,false]` (one item for the three spacers) and the audit `[3,0,["contrast-low"],["dark"]]`: the pale text on a literal white, in `dark` only, stays. |
+| R138.7 | **C: `codes` once per variation (MCP).** `c_codes` (the `row` with three `filter` chips, `get_code_hints` whole). | **Response:** `[["material3-compose/chip#filter"],["material3-compose/chip#filter","material3-compose/chip#filter","material3-compose/chip#filter"],[false],null]`: `codes` holds one block, the three chips name it in `code` (not carry it), the block has no `variants` and nothing is `omitted`. |
+| R138.8 | **C: the selection reaches every node; `omitted` (MCP).** `c_select`. | **Response:** line 1 `[["annotations","children","ref"],[["annotations","ref"]],[["code","type"]],null]`: the selection written once applies to the root and to each chip below it (`children` stays, each node keeps `ref` and `annotations` with `type` and `code`), no `omitted`. Then, on the list item with the switch in its slot: `[{"nodes":1},1]` (a selection without `args` drops the switch's node and says how many), `[null,2]` (with `args`, both nodes stay, nothing is left out) and `[null,2]` (`tree: true`). |
+| R138.9 | **C: the guide's example (MCP).** `c_example` (the example project's `Settings/Filters`, `get_code_hints` whole and with the example of `docs/AGENT-GUIDE.md`). | **Response:** the marking's reference, `[["material3-compose/chip#filter"],null]` (the example keeps `codes` with `symbol` and `params` and leaves nothing out), the two sizes (about 99 thousand and about 3 thousand bytes; `docs/AGENT-GUIDE.md` says 99,544 and 3,317 on its build) and `the example is under 5% of the whole: yes`. |
+| R138.10 | **D: the extractor's tool and document are gone (MCP).** `d_tools`. | **Response:** `0` (`plan_signature_import` is not in the tool list), `1` (`plan_library_update` is), `MCP error -32602: Tool plan_signature_import not found`, `["not-found","document not found: SIGNATURE-FORMAT.md",null]` (and the document is not in the server's list) and `["SPEC-FORMAT.md",true]`. |
+| R138.11 | **D: the sheet keys by version (MCP).** `d_spec` (the first two lines of its answer; `sig44` and `sig45` are the same specialization at `formatVersion` 44 and 45, with `signature` and `ignore` in a `code` entry and in a case, `fieldModels` at the root and `signature` in a type's `sources`). | **Response:** `["sig44",true,0,[]]` (accepted, nothing reads the sheets) and `["sig45",false,6,[…]]` with six issues, each `only allowed up to formatVersion 44`, at `fieldModels`, `layers[0].annotationTypes[0].code.compose.signature`, `….ignore`, `….variants.cases.small.signature`, `….variants.cases.small.ignore` and `layers[0].annotationTypes[0].sources[0].signature`. |
+| R138.12 | **D: `null` in a case (MCP).** The last three lines of `d_spec` (`null45`: the case `small` has `params: {"subtitle": null}`; `null44`: the same at 44; `nullbad`: `null` for a key the base does not declare). | **Response:** `["null45",true,0,[]]`; `["null44",false,1,[…]]` with `only allowed with formatVersion 45` at `layers[0].annotationTypes[0].code.compose.variants.cases.small.params.subtitle`; `["nullbad",false,2,[…]]` with `"nope" is not a field of the type` and `null only removes a key the base declares` at `….params.nope`. |
+| R138.13 | **D: the centered top app bar's hints (MCP).** `d_hints`. | **Response:** `[["material3-compose/top-app-bar#center"],[false],null,0]`: the resolved block for the `center` case has no `subtitle` among its `params`, the annotation's `args` have no `subtitle`, and no key `unmapped`, `trailing`, `signature` or `ignore` is anywhere in the answer. |
+| R138.14 | **E: the skill and the format document (shell).** `e_skill`. | **Response:** the first line lists the five phrases of the skill's "11. Notices": "three outcomes", "(1) **the format can draw or express it**", "(2) **the format cannot**", "(3) **never write a `diverges` without a cited decision**" and "mark it `codeOnly: true` and ask", then `1` (the delivery's line about the questions asked and the person's answers), `1` (the pitfall about a `diverges` with no cited decision) and `1` (`docs/SPEC-FORMAT.md`, "Fidelity notices and notice sources", gives the three outcomes). |
+| R138.15 | **F: `validate_library` and a field only the code uses (MCP).** `f_library` (`codelib`'s `tag` has `label` drawn, `tint` coded and not drawn, and `hint` coded, not drawn and `codeOnly`). | **Response:** `[true,[["layers[0].annotationTypes[0].fields[1]",true]]]` (valid, one warning, on `tint`: `used only by the code; draw it in components/tag.json, or mark it codeOnly if it does not change the look`; neither `label` nor `hint` warns) and, for the package, `[true,0,0]` (Material 3: valid, no error, no warning). |
+| R138.16 | **F: the fields draw (MCP).** `f_render` (a chip, a card and a list item each beside the same one with the field empty). | **Response:** `[400,420,6]`; `chip: FFD8E4FF / FFFFFFFF` (the chip with `containerColor` `tertiaryContainer` is filled, the other is flat); `card shadow below:` two pixels, the first (the plain elevated card, `E4E4E4FF`) and the second, which must **not** be `FFFFFFFF` (the card with `defaultElevation` 12 casts its own shadow, a wider one than the plain card's); and `item headline pixels differ:` a number above `0` (the headline in `error`'s color). |
+| R138.17 | **The rule (shell).** `rule_check`. | **Response:** `0` (no file of `base.txt` changed), `0` (no file outside the proposals is newer than it) and `6` (the proposals written: two in `exp`, four in `scaf`). |
+
+**Visual pass:** none (no UI change; the drawings are read by pixel).
+
+R138 leaves `W138` (the projects, the fixture libraries and the helpers); no other script uses them.
+
 ### R139 — Material 3 v25: trailing controls, the chip's paint, the bottom bar notice and six Compose differences
 
 **What it covers:** the delivery "Material 3 fidelity fixes" (#5511, epic `epic/m3-fidelity-fixes`; MCP 0.135.3 patch, schema 33 and formats unchanged, Material 3 library version 25), in two parts, all through the MCP and the shell. **A** (R139.2 to R139.4), the layout: a `switch`, `checkbox` or `radio-button` in a list item's `trailing` slot keeps its own size (it used to come out 1 px wide with engine warnings), the chip lays out 48 high but paints its 32 frame at y 8 (the root paints nothing) and a bar in a Scaffold's `bottomBar` gets no "did not fit in the slot" warning. **B** (R139.5 to R139.11), the Compose differences: a linear progress indicator is 4 high (328 × 4 in a 328 `column`) and a circular one 40 × 40; the collapsed `bar` search bar is 64 high with its 56 field painted at y 8 (the `docked` one stays 56) and says so in its notice; the segmented button's segments are equal; `get_code_hints` writes no `elevation` for `outlined` and `text` buttons (a `filled` one only with an elevation field filled) and writes a `secure-text-field`'s `label` as `label = { Text("…") }`; and `validate_library` of the package. **Rule to check at the end:** the previews and the reads write nothing; the only writes of the shell are the proposals of the previews (`scaf/proposals`).
@@ -10188,7 +10397,7 @@ b_same() { (cd "$PRJ" && find m3 m3lib hints scaf/mapping.json -type f | sort | 
 
 | Step | Action | Expected |
 | --- | --- | --- |
-| R139.1 | **Setup (shell).** Run the whole common block, then the Part A and Part B blocks. Then `setup_check`. | **Disk:** `0.135.3` (the server's version under test); `["hints","m3","scaf"]`; `[33,0,0]` (`scaf` is at revision 0, with no container); `[["material3-compose",25]]` (the library applied at version 25); `[25,43]` (`m3lib` is version 25, `formatVersion` 43); `[6,["button","button","button","button","secure-text-field","secure-text-field"]]` (the markings of `hints`) and `669` (the files of `m3`, `m3lib`, `hints` and `scaf/mapping.json` in `base.txt`, that R139.12 compares). |
+| R139.1 | **Setup (shell).** Run the whole common block, then the Part A and Part B blocks. Then `setup_check`. | **Disk:** `0.136.0` (the server's version under test); `["hints","m3","scaf"]`; `[33,0,0]` (`scaf` is at revision 0, with no container); `[["material3-compose",25]]` (the library applied at version 25); `[25,45]` (`m3lib` is version 25, `formatVersion` 45); `[6,["button","button","button","button","secure-text-field","secure-text-field"]]` (the markings of `hints`) and a file count (the files of `m3`, `m3lib`, `hints` and `scaf/mapping.json` in `base.txt`, that R139.12 compares; the number is not fixed, it follows the library's files). |
 | R139.2 | **A: the trailing controls keep their own size (MCP).** `a_controls` (a `switch`, a `checkbox` and a `radio-button` in a list item's `trailing` slot, each without and with the label `Wi-Fi`). | **Response:** six lines `<type> [<label>] [valid, warnings, "did not fit in the slot" warnings] [rects]` (the list item first, the control second), every one `[true,0,0]` (no warning of any kind, no engine warning): `switch [] … [[0,0,360,64],[292,8,52,48]]`, `switch [Wi-Fi] … [[0,0,360,64],[238,8,106,48]]`, `checkbox [] … [[0,0,360,64],[296,8,48,48]]`, `checkbox [Wi-Fi] … [[0,0,360,64],[258,8,86,48]]`, `radio-button [] … [[0,0,360,64],[320,8,24,48]]` and `radio-button [Wi-Fi] … [[0,0,360,64],[282,8,62,48]]`. Each control sits flush right (its right edge at 344, 16 from the item's edge) with its own size and 48 high: 52, 48 and 24 wide with no label; with the label 106, 86 and 62 (these three move by a few units with the font), never 1 px wide as before 0.135.3. |
 | R139.3 | **A: the chip paints its 32 frame inside its 48 (MCP).** `a_chip` (a flat `assist` chip and a selected `filter` chip with the label `Filter`, drawn with `render_marking` on a transparent background). | **Response:** `["png",65,48]` and `assist 00000000 00000000 CAC4D0FF CAC4D0FF 00000000 00000000 box 65x32+1+9`, then `["png",83,48]` and `filter 00000000 00000000 E8DEF8FF E8DEF8FF 00000000 00000000 box 83x32+1+9`: the PNG is 48 high; at the center column (x 32) the pixels at y 0, 7, 40 and 47 are transparent and those at y 8 and 39 are painted (the `outline` `CAC4D0` of the assist chip, the `secondary-container` fill `E8DEF8` of the selected filter chip); the painted box is 32 high and starts at y 8 (the `+9` is the 1 px border of `box`). The widths, 65 and 83, move by a few units with the font. |
 | R139.4 | **A: a bottom app bar in the Scaffold gets no "did not fit" warning (MCP).** `a_bottom bars`; `a_bottom content` (the `navigation-bar` case is R136.2). | **Response:** `[true,0,0]` twice (valid, no warning, so no "did not fit in the slot") with `[[0,0,360,800],[0,0,360,64],[0,720,360,80],[0,64,360,656]]` (bars first: the screen, the small top bar 0..64, the bottom app bar 720..800, the content 64..720) and `[[0,0,360,800],[0,64,360,656],[0,0,360,64],[0,720,360,80]]` (the content created first: the same three rects). |
@@ -10198,7 +10407,7 @@ b_same() { (cd "$PRJ" && find m3 m3lib hints scaf/mapping.json -type f | sort | 
 | R139.8 | **B: the segmented button's equal segments (MCP).** `b_segments` (a `segmented-button` with three options, the labels `F\u00edsico` (selected), `Digital` and `\u00c1udio` (written with JSON escapes), drawn with `render_marking` on a transparent background; the dividers are read on the row y 10). | **Response:** `["png",272,48]` and `W 272 dividers 90 181 widths 90 91 91 selected E8DEF8FF 00000000`: the three segments are equal (the `outline` dividers at x 90 and 181 give widths 90, 91 and 91, at most 1 apart; the reserved check icon room is in all three), the whole button is `W` 272 wide (it was 263; the width follows the labels and moves by a few units with the font) and 48 high, the selected segment has the `secondary-container` fill at (20, 14) and the unselected one is transparent at (150, 14). |
 | R139.9 | **B: an `icon-button` in the top app bar's `actions` (MCP).** `b_actions` (a small `top-app-bar` with an `icon-button` `search` in `actions`, and the same bar with its own `actionIcon1` `search`; the 48 × 48 box at (308, 8) of each PNG is cropped and probed at (24, 16) and (4, 4), with the count of the icon's pixels). | **Response:** `[true,0,0]` and `[[0,0,360,64],[308,8,48,48]]` (the bar is 360 × 64 and the `icon-button` is 48 × 48, flush right with a 4 margin); two `["png",360,64]`; `bar-child 1D1B20FF FEF7FFFF ink 39` (the child's icon is 39 pixels of `on-surface` `1D1B20` on the bar's `surface` `FEF7FF`) and `bar-field 49454FFF FEF7FFFF ink 39` (the bar's own `actionIcon1`, the same glyph, in `on-surface-variant` `49454F`). The child staying `on-surface` is a known pending difference from Compose's `actionIconContentColor` (a slot's `provide` also reaches the children of the navigation slot), not a finding. |
 | R139.10 | **B: the code hints of the buttons and the secure text field (MCP).** `b_hints` (`get_code_hints`, platform `compose`, of the six markings of `hints`). | **Response:** `n1 ["Button",["ButtonDefaults.buttonElevation",["2.dp"]],null]` (`filled` with `defaultElevation` 2 writes the `buttonElevation` call with `2.dp`), `n2 ["Button",null,null]` (`filled` with no elevation field filled writes no `elevation`), `n3 ["OutlinedButton",null,null]` and `n4 ["TextButton",null,null]` (`outlined` and `text` write no `elevation`, although `defaultElevation` is 2), `n5 ["SecureTextField",null,"{ Text(\"Password\") }"]` and `n6 ["OutlinedSecureTextField",null,"{ Text(\"Password\") }"]` (the label is written as `label = { Text("Password") }`). |
-| R139.11 | **B: `validate_library` of the package and the notice count (MCP).** `b_library`. | **Response:** `[true,25,43,3,51,50,0,0]` (valid, version 25, `formatVersion` 43, level 3, 51 types, 50 components, no error and no warning); `[30,50]` (`design`: 30 findings, 50 types, as in R136.10); `[132,46,160]` (132 notices in the whole specialization, 46 `pending`, the longest `diverges` 160 characters) and `[99,33]` (99 of the types, 33 of the fields); `132` (the same count through `get_specialization`); `card 1` and `button 1` (the Button had 3 notices before: the `outlined` and `text` `elevation` ones are gone; the list item lost the free-content lambdas notice, so the total was 135). |
+| R139.11 | **B: `validate_library` of the package and the notice count (MCP).** `b_library`. | **Response:** `[true,25,45,3,51,50,0,0]` (valid, version 25, `formatVersion` 45, level 3, 51 types, 50 components, no error and no warning); `[30,50]` (`design`: 30 findings, 50 types, as in R136.10); `[67,0,160]` (67 notices in the whole specialization, none `pending`, the longest `diverges` 160 characters) and `[49,18]` (49 of the types, 18 of the fields); `67` (the same count through `get_specialization`); `card 1` and `button 1`. |
 | R139.12 | **The reads write nothing (shell).** `b_same`. | **Shell:** `same` (the projects `m3`, `m3lib` and `hints` and the `mapping.json` of `scaf` are byte for byte what `base.txt` recorded) and `11` (the proposals of the previews in `scaf/proposals`: six of R139.2, two of R139.4, two of R139.5 and one of R139.9). |
 
 R139 leaves `W139` (the projects `m3`, `scaf` and `hints`, the library copy `m3lib` and the helpers); no other script uses them.

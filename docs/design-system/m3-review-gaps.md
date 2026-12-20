@@ -2,11 +2,11 @@
 
 ## Pendências
 
-None yet.
+None. The epic changes the MCP, the libraries' formats and the bundled Material 3 (Compose) library; no component, token or icon of the app's design system changes (DS impact none).
 
 ## Sincronização
 
-To be filled at the closing.
+Sem impacto no design system.
 
 ## Ficou sem gravar
 
