@@ -1,3 +1,4 @@
+import { invalidChildLayoutKey, type ChildLayoutKey, type ChildLayoutPatch } from './childLayout';
 import type { PeopleLookup } from './mentions';
 import { COLUMNS_FIELD_PREFIX, columnsWithField } from './proposalColumns';
 import { componentMinSize, type ComponentCatalog } from './componentCatalog';
@@ -470,6 +471,10 @@ function withField(
         return { ...m, source: to as unknown as ExternalSource | null };
       // The stored parent (formatVersion 15): `{ parentId, slot? }`; the settle drops an invalid one.
       if (field === 'parent') return isRecord(to) ? withParent(m, to) : null;
+      // The child's own layout (formatVersion 23): `null` clears the key, so nothing is stored for an unset one.
+      if (field === 'align' || field === 'justify' || field === 'weight' || field === 'span') {
+        return withChildLayoutField(m, field, to);
+      }
       return { ...m, [field]: to };
     }
     case 'page': {
@@ -1448,4 +1453,20 @@ export function previewProject(
       .map(withEditedValue(p)),
     patchOptionsWith(p, options),
   );
+}
+
+/** The marking with one of its own layout keys set, or removed on `null`; `null` (the field does not fit) on a bad value. */
+function withChildLayoutField(
+  m: Marking,
+  field: ChildLayoutKey,
+  to: JsonValue,
+): Marking | null {
+  if (to === null) {
+    const { [field]: removed, ...rest } = m;
+    void removed;
+    return rest as Marking;
+  }
+  const patch: ChildLayoutPatch = { [field]: to } as ChildLayoutPatch;
+  if (invalidChildLayoutKey(patch) !== undefined) return null;
+  return { ...m, [field]: to };
 }

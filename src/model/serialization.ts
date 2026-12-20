@@ -69,7 +69,7 @@ function canonicalAuthorship(x: {
 
 /**
  * The marking with the keys always in the same order. `slot` is written only when set, right after `parentId`. `decorative` is written only when `true`,
- * right after `floating` (absent reads as `false`), so the object is typed as the marking it reads
+ * right after `floating` (absent reads as `false`), then the child's own `align`, `justify`, `weight` and `span` (v34, only when set), so the object is typed as the marking it reads
  * back as.
  */
 function canonicalMarking(m: Marking): Marking {
@@ -85,6 +85,10 @@ function canonicalMarking(m: Marking): Marking {
     locked: m.locked,
     floating: m.floating,
     ...(m.decorative ? { decorative: true } : {}),
+    ...(m.align === undefined ? {} : { align: m.align }),
+    ...(m.justify === undefined ? {} : { justify: m.justify }),
+    ...(m.weight === undefined ? {} : { weight: m.weight }),
+    ...(m.span === undefined ? {} : { span: m.span }),
     source: m.source && { system: m.source.system, id: m.source.id, url: m.source.url },
     ...(m.anchor == null ? {} : { anchor: canonicalAnchor(m.anchor) }),
     ...canonicalAuthorship(m),

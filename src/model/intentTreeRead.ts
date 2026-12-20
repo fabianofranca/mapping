@@ -311,6 +311,10 @@ function nodeOf(
     ...(values === undefined ? {} : { values }),
     ...(marking.name === null ? {} : { name: marking.name }),
     ...(slot === undefined ? {} : { slot }),
+    ...(marking.align === undefined ? {} : { align: marking.align }),
+    ...(marking.justify === undefined ? {} : { justify: marking.justify }),
+    ...(marking.weight === undefined ? {} : { weight: marking.weight }),
+    ...(marking.span === undefined ? {} : { span: marking.span }),
   };
 }
 

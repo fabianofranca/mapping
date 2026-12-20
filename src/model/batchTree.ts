@@ -538,6 +538,10 @@ function nodeArgs(
   return {
     ...(parentId === null ? rootPlace(args) : { inside: parentId }),
     ...(node.slot === undefined ? {} : { slot: node.slot }),
+    ...(node.align === undefined ? {} : { align: node.align }),
+    ...(node.justify === undefined ? {} : { justify: node.justify }),
+    ...(node.weight === undefined ? {} : { weight: node.weight }),
+    ...(node.span === undefined ? {} : { span: node.span }),
     ...(node.name === undefined ? {} : { name: node.name }),
     annotation: {
       type: node.type ?? '',

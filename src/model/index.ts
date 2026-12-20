@@ -41,6 +41,7 @@ export * from './imageOptimization';
 export * from './exif';
 export { detectFormat, readSize, type ImageFormat } from './imageHeader';
 export * from './markings';
+export * from './childLayout';
 export * from './arrows';
 export * from './arrowAvoid';
 export * from './perspectiveArrows';

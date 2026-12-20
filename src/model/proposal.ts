@@ -45,7 +45,12 @@ import {
   tagWholeSchema,
   usesTags,
 } from './proposalTags';
-import { READING_DIRECTIONS, type JsonValue, type Project } from './types';
+import {
+  CHILD_ALIGN_VALUES,
+  READING_DIRECTIONS,
+  type JsonValue,
+  type Project,
+} from './types';
 
 // Format of the change proposal (stage 4): `proposals/<id>/proposal.json`, `formatVersion` 4 on
 // creation, 5 with `revisions`, 6 with the drawing mode and 7 with the container density (only
@@ -96,7 +101,7 @@ export const PROPOSAL_FORMAT_VERSION = 4;
  * mode).
  */
 export const PROPOSAL_FORMAT_VERSIONS = [
-  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
 ] as const;
 
 /**
@@ -403,6 +408,51 @@ export const PROPOSAL_MERGE_EDIT_FORMAT_VERSION = 21;
  */
 export const PROPOSAL_LAYER_ICONS_FORMAT_VERSION = 22;
 
+/**
+ * Proposal version that carries the marking's own layout keys (stage #5491, A1; provisional, 23 on today's `main`, the
+ * closing renumbers): the `align`, `justify`, `weight` and `span` fields of a marking change (`null` clears a key) and the
+ * keys in the value of a created or removed marking. An earlier reader would drop a created marking's keys without a
+ * trace, so only 23 represents them ("a child's own layout only exists in formatVersion 23 or later"); creation and
+ * revision write it only when a change or a created marking carries a key. 23 includes what the earlier ones have and
+ * never goes down. Gate of every reader: this constant.
+ */
+export const PROPOSAL_CHILD_LAYOUT_FORMAT_VERSION = 23;
+
+const CHILD_LAYOUT_FIELDS: readonly string[] = ['align', 'justify', 'weight', 'span'];
+
+function hasChildLayout(value: JsonValue): boolean {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const record = value as Readonly<Record<string, JsonValue>>;
+  return CHILD_LAYOUT_FIELDS.some((key) => record[key] !== undefined && record[key] !== null);
+}
+
+/** Does the proposal carry a marking's own layout keys (so that only `formatVersion` 23 represents them)? */
+export function usesChildLayout(changes: readonly Change[]): boolean {
+  return changes.some(
+    (c) =>
+      c.entity === 'marking' &&
+      ((c.field !== null && CHILD_LAYOUT_FIELDS.includes(c.field)) ||
+        hasChildLayout(c.to) ||
+        hasChildLayout(c.from)),
+  );
+}
+
+/** The child's own layout exists from formatVersion 23: an earlier file with its fields or keys is refused. */
+function checkChildLayoutVersion(
+  p: { readonly formatVersion: number; readonly changes: readonly Change[] },
+  add: AddIssue,
+): void {
+  if (p.formatVersion >= PROPOSAL_CHILD_LAYOUT_FORMAT_VERSION) return;
+  p.changes.forEach((c, i) => {
+    if (usesChildLayout([c])) {
+      add(
+        ['changes', i, 'entity'],
+        `a child's own layout only exists in formatVersion ${PROPOSAL_CHILD_LAYOUT_FORMAT_VERSION} or later`,
+      );
+    }
+  });
+}
+
 /** Can the merge review edit this change's value (D29)? A name, `values.<key>` or `entries.<id>` update of a marking or annotation. */
 export function isMergeEditable(c: Change): boolean {
   if (c.kind !== 'update' || (c.entity !== 'marking' && c.entity !== 'annotation')) {
@@ -571,6 +621,9 @@ function newestVersionFor(
   changes: readonly Change[],
   current: number,
 ): (typeof PROPOSAL_FORMAT_VERSIONS)[number] | undefined {
+  if (current === PROPOSAL_CHILD_LAYOUT_FORMAT_VERSION || usesChildLayout(changes)) {
+    return PROPOSAL_CHILD_LAYOUT_FORMAT_VERSION;
+  }
   if (current === PROPOSAL_LAYER_ICONS_FORMAT_VERSION || usesLayerIcons(changes)) {
     return PROPOSAL_LAYER_ICONS_FORMAT_VERSION;
   }
@@ -761,6 +814,10 @@ export const MARKING_FIELDS = [
   'page',
   'decorative',
   'parent',
+  'align',
+  'justify',
+  'weight',
+  'span',
 ] as const;
 /**
  * The arrow (v13, ME4) only has creation and removal (`create-arrow`, `delete-arrow`): no field
@@ -1142,6 +1199,11 @@ const markingFieldSchemas: Record<(typeof MARKING_FIELDS)[number], z.ZodType> = 
   anchor: anchorSchema.nullable(),
   page: z.object({ pageId: id, position: looseRect }),
   decorative: z.boolean(),
+  // The child's own layout (formatVersion 23): `null` clears the key.
+  align: z.enum(CHILD_ALIGN_VALUES).nullable(),
+  justify: z.enum(CHILD_ALIGN_VALUES).nullable(),
+  weight: z.number().finite().positive().nullable(),
+  span: z.number().int().min(1).nullable(),
   // The stored structure (formatVersion 15): the parent (`null` = loose) and, in a slot, which one.
   parent: z.object({ parentId: id.nullable(), slot: id.optional() }).strict(),
 };
@@ -1733,10 +1795,11 @@ export const proposalSchema = z
         z.literal(20),
         z.literal(21),
         z.literal(22),
+        z.literal(23),
       ],
       {
         error:
-          'must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21 or 22',
+          'must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22 or 23',
       },
     ),
     id: proposalId,
@@ -1833,6 +1896,7 @@ export const proposalSchema = z
     checkColumnsVersion(p, add);
     checkTagsVersion(p, add);
     checkLayerIconsVersion(p, add);
+    checkChildLayoutVersion(p, add);
     const noteIds = new Set<string>();
     p.notes.forEach((n, i) => {
       if (noteIds.has(n.id)) add(['notes', i, 'id'], `duplicate id "${n.id}"`);
