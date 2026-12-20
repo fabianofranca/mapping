@@ -136,14 +136,22 @@
   "top-app-bar": {
     "width": "fill",
     "height": {
-      "$switch": "style",
-      "cases": {
-        "small": 64,
-        "center": 64,
-        "medium": 112,
-        "large": 152
+      "$if": {
+        "$has": "expandedHeight"
       },
-      "default": 64
+      "then": {
+        "$field": "expandedHeight"
+      },
+      "else": {
+        "$switch": "style",
+        "cases": {
+          "small": 64,
+          "center": 64,
+          "medium": 112,
+          "large": 152
+        },
+        "default": 64
+      }
     }
   }
 }

@@ -1593,7 +1593,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     {
       type: 'top-app-bar',
       old: 'compose: the drawing ignores expandedHeight and collapsedHeight and draws the subtitle only in style small; size the marking with Fit to materialization (`fit_marking`) instead',
-      neu: 'compose: expandedHeight and collapsedHeight are ignored (mark the real height by hand); the subtitle draws only in style small and is internal API here',
+      neu: 'compose: the subtitle draws only in style small and is internal API here',
     },
     {
       type: 'text-field',
@@ -1927,21 +1927,17 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       }
     });
 
-    it('top-app-bar: expandedHeight and collapsedHeight change nothing and the subtitle only shows in small', () => {
+    it('top-app-bar: scrolledContainerColor changes nothing and the subtitle only shows in small', () => {
       const entry = entryOf('top-app-bar');
       const styles = ['small', 'center', 'medium', 'large'];
       for (const mode of MODES) {
         for (const style of styles) {
           const plain = { title: 'Home', style, subtitle: 'Inbox' };
-          const tall = { ...plain, expandedHeight: 200, collapsedHeight: 90 };
+          const scrolled = { ...plain, scrolledContainerColor: 'error' };
           expect(
-            JSON.stringify(drawIn(sharedCatalog, entry, vals(tall), mode).root),
+            JSON.stringify(drawIn(sharedCatalog, entry, vals(scrolled), mode).root),
             `${style} ${mode}`,
           ).toBe(JSON.stringify(drawIn(sharedCatalog, entry, vals(plain), mode).root));
-          expect(
-            drawFitted('top-app-bar', tall, mode).box.height,
-            `${style} ${mode}`,
-          ).toBe(drawFitted('top-app-bar', plain, mode).box.height);
           const subtitle = named(
             drawIn(sharedCatalog, entry, vals(plain), mode).root,
             'subtitle',

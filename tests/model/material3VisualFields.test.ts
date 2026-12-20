@@ -2,16 +2,13 @@
 // the code uses and the drawing does not. Material 3 marks `codeOnly: true` the fields that do not change
 // the look in Compose (accessibility descriptions, gestures and scroll flags, `readOnly`,
 // `beyondViewportPageCount`, `propagateMinConstraints`) and the rest are the visual fields still to draw.
-// This pins the exact remaining list by type; F2 to F5 each remove their types from it (F2 and F3 are gone), and F5 empties it.
+// This pins the exact remaining list by type; F2 to F5 each remove their types from it (F2, F3 and F4 are gone), and F5 empties it.
 import { describe, expect, it } from 'vitest';
 import { validateLibrary } from '../../src/model/library';
 import { SPEC_FILE, files } from '../support/material3Library';
 
 /** The visual fields of each type that only the code uses, in the order the specialization declares them. */
 const REMAINING: Record<string, string[]> = {
-  'top-app-bar': ['expandedHeight', 'scrolledContainerColor', 'collapsedHeight'],
-  'text-field': ['minLines', 'shape'],
-  'navigation-bar': ['containerColor', 'contentColor', 'tonalElevation'],
   'bottom-sheet': [
     'sheetMaxWidth',
     'shape',
@@ -24,13 +21,6 @@ const REMAINING: Record<string, string[]> = {
     'sheetContentColor',
     'sheetTonalElevation',
     'sheetShadowElevation',
-  ],
-  'search-bar': [
-    'shape',
-    'containerColor',
-    'dividerColor',
-    'tonalElevation',
-    'shadowElevation',
   ],
   'date-picker': [
     'containerColor',
@@ -93,7 +83,6 @@ const REMAINING: Record<string, string[]> = {
     'titleContentColor',
     'actionContentColor',
   ],
-  'secure-text-field': ['shape', 'horizontal', 'vertical'],
   'alert-dialog': [
     'style',
     'shape',
@@ -110,45 +99,6 @@ const REMAINING: Record<string, string[]> = {
     'shadowElevation',
     'width',
     'color',
-  ],
-  'navigation-rail': [
-    'containerColor',
-    'contentColor',
-    'shape',
-    'colorsContainerColor',
-    'colorsContentColor',
-    'modalContainerColor',
-    'modalScrimColor',
-    'modalContentColor',
-    'hideOnCollapse',
-    'collapsedShape',
-    'expandedShape',
-    'colorsContainerColor2',
-    'colorsContentColor2',
-    'expandedHeaderTopPadding',
-  ],
-  'short-navigation-bar': ['containerColor', 'contentColor'],
-  'navigation-drawer': ['scrimColor'],
-  tabs: [
-    'selectedTabIndex',
-    'containerColor',
-    'contentColor',
-    'edgePadding',
-    'minTabWidth',
-  ],
-  'bottom-app-bar': [
-    'containerColor',
-    'contentColor',
-    'tonalElevation',
-    'horizontal',
-    'vertical',
-  ],
-  carousel: [
-    'minSmallItemWidth',
-    'maxSmallItemWidth',
-    'horizontal',
-    'vertical',
-    'maxItemWidth',
   ],
 };
 

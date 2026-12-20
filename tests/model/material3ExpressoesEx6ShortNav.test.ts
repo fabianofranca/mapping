@@ -312,7 +312,9 @@ function offenders(id: 'short-navigation-bar') {
     const cases = obj['cases'];
     if ('$switch' in obj && typeof cases === 'object' && cases !== null) {
       const count = Object.keys(cases).length;
-      if (count > 12) found.push(`${path}: $switch of ${count} cases`);
+      // the 36 color roles of `containerColor` (F4 of #5492) are a field's options, not an enumerated table
+      if (count > 12 && obj['$switch'] !== 'containerColor')
+        found.push(`${path}: $switch of ${count} cases`);
     }
     const eq = obj['$eq'];
     if (Array.isArray(eq) && typeof eq[0] === 'string' && numberFields.has(eq[0]))

@@ -11,14 +11,22 @@
   "sizing": {
     "width": "fill",
     "height": {
-      "$switch": "style",
-      "cases": {
-        "small": 64,
-        "center": 64,
-        "medium": 112,
-        "large": 152
+      "$if": {
+        "$has": "expandedHeight"
       },
-      "default": 64
+      "then": {
+        "$field": "expandedHeight"
+      },
+      "else": {
+        "$switch": "style",
+        "cases": {
+          "small": 64,
+          "center": 64,
+          "medium": 112,
+          "large": 152
+        },
+        "default": 64
+      }
     }
   },
   "preview": {
@@ -155,7 +163,9 @@
         "type": "frame",
         "name": "bar",
         "width": "fill",
-        "height": 64,
+        "height": {
+          "$var": "barHeight"
+        },
         "anchors": {
           "left": 0,
           "right": 0,
@@ -970,7 +980,9 @@
           "right": 0,
           "top": 0
         },
-        "height": 64,
+        "height": {
+          "$var": "barHeight"
+        },
         "visible": {
           "$eq": ["style", "center"]
         },
@@ -1432,6 +1444,57 @@
           "bottom": 28
         }
       }
-    ]
+    ],
+    "let": {
+      "totalHeight": {
+        "$if": {
+          "$has": "expandedHeight"
+        },
+        "then": {
+          "$field": "expandedHeight"
+        },
+        "else": {
+          "$switch": "style",
+          "cases": {
+            "small": 64,
+            "center": 64,
+            "medium": 112,
+            "large": 152
+          },
+          "default": 64
+        }
+      },
+      "barHeight": {
+        "$if": {
+          "$or": [
+            {
+              "$eq": ["style", "small"]
+            },
+            {
+              "$eq": ["style", "center"]
+            },
+            {
+              "$not": {
+                "$has": "style"
+              }
+            }
+          ]
+        },
+        "then": {
+          "$var": "totalHeight"
+        },
+        "else": {
+          "$min": [
+            {
+              "$field": "collapsedHeight",
+              "default": 64
+            },
+            {
+              "$var": "totalHeight"
+            }
+          ]
+        }
+      }
+    }
   }
 }

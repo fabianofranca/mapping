@@ -44,7 +44,7 @@ const MAIN_SIZE: Record<string, number> = {
   chip: 158_195,
   'date-picker': 117_445,
   switch: 97_183,
-  'top-app-bar': 60_373,
+  'top-app-bar': 61_688,
 };
 
 /** `optionSets` expanded back into the fields: what `main` answered. */
