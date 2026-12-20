@@ -3,3 +3,7 @@
 ## Adicionado
 
 - (to be filled by the phases)
+
+## Corrigido
+
+- A `fill` control in a list item's `trailing` slot, or in any row that follows its content, keeps its own size again: a Switch, Checkbox or RadioButton is no longer laid out 1 px wide. A `hug` slot counts a `fill` child with no root `weight` by its own content measure, then gives it the share.

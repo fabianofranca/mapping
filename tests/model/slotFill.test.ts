@@ -166,9 +166,10 @@ describe('a hug parent measures a fill child by its content (decision 3)', () =>
 });
 
 describe('a row slot: the main axis is the size, not the room (decision 2)', () => {
-  // Decision 18 of #5441 changed this (was: each 120 wide, the row 264 × 56): a `fill` main axis is a weight of 1, and
-  // a `hug` row counts a weighted child at its floor, so the bars sit at their floors in the hugging row.
-  it('two bars in a row: each at its floor (a weight of 1 in a hug row)', () => {
+  // Decision 18 of #5441 changed this (was: each 120 wide, the row 264 × 56): a `fill` main axis is a weight of 1.
+  // Decision 12 of #5511: a `hug` row counts that child by its content measure; an empty bar has none, so its
+  // content measure is its floor (`minSize` 8, owner's decision 7) and the bars sit at 8 each.
+  it('two bars in a row: an empty bar counts by its content, which is its floor', () => {
     let p = addFill(std, std.base, 'R', 'row', r(10, 10, 40, 40));
     p = bars(std, 'R', 2, p);
     const laid = layout(std, p);
@@ -177,6 +178,26 @@ describe('a row slot: the main axis is the size, not the room (decision 2)', () 
     expect(b2.x).toBe(b1.x + b1.width + 8);
     expect(b2.width).toBe(b1.width);
     expect(row.width).toBe(8 + b1.width + 8 + b2.width + 8);
+  });
+
+  it('a bar with content in a hug row is laid out at its content measure', () => {
+    const lib = slotFillWith({
+      bar: (c) => ({
+        ...c,
+        template: {
+          ...(c.template as object),
+          layout: { type: 'row' },
+          children: [{ type: 'frame', width: 60, height: 20, fill: '#FFFFFF' }],
+        },
+      }),
+    });
+    let p = addFill(lib, lib.base, 'R', 'row', r(10, 10, 40, 40));
+    p = bars(lib, 'R', 2, p);
+    const laid = layout(lib, p);
+    const [b1, b2, row] = [rectOf(laid, 'B1'), rectOf(laid, 'B2'), rectOf(laid, 'R')];
+    expect(b1.width).toBe(60);
+    expect(b2.width).toBe(60);
+    expect(row.width).toBe(8 + 60 + 8 + 60 + 8);
   });
 });
 
