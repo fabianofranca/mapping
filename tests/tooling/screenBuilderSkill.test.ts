@@ -184,7 +184,8 @@ describe('screen-builder skill', () => {
 
   it('says "Seven steps", has no States step and keeps the how-to as a paragraph after step 5 (decision 18)', () => {
     const flow = skillSection('The flow');
-    expect(flow).toMatch(/^Seven steps, in this order\./m);
+    expect(flow).toMatch(/^Seven steps\./m);
+    expect(flow).not.toMatch(/in this order|silent skip/);
     expect(flow).not.toMatch(/^### \d+\. States/m);
     const three = flow.split(/^### /m).find((body) => body.startsWith('3. ')) ?? '';
     expect(three).not.toMatch(/states the screen needs/i);
