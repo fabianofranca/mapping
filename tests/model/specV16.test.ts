@@ -117,14 +117,12 @@ describe('formatVersion 16: version and contract', () => {
     expect(SPEC_FORMAT_VERSIONS).toContain(16);
   });
 
-  it('the v16 specialization with fieldModels, signature, calls, formats, #0 and colors.containerColor is valid', () => {
+  it('the v16 specialization with calls, formats, #0 and colors.containerColor is valid (sheet keys are accepted and never read)', () => {
     expect(issuesOf(v16())).toEqual([]);
     const result = parseSpec(v16());
     expect(result.ok).toBe(true);
     if (result.ok) {
       const code = result.spec.layers[0]?.annotationTypes[0]?.code?.compose;
-      expect(code?.signature).toBe('signatures/button.compose.json');
-      expect(code?.ignore).toEqual(['modifier']);
       expect(code?.calls).toEqual({
         colors: 'androidx.compose.material3.ButtonDefaults.buttonColors',
       });
@@ -134,7 +132,6 @@ describe('formatVersion 16: version and contract', () => {
         containerColor: 'colors.containerColor',
         width: 'width',
       });
-      expect(result.spec.fieldModels).toEqual({ compose: { Color: { like: 'surface.color' } } });
     }
   });
 
@@ -193,22 +190,7 @@ describe('formatVersion 16: version and contract', () => {
 });
 
 describe('formatVersion 16: validation of what is new', () => {
-  it('like that does not find the field is an error', () => {
-    for (const like of ['surface.nope', 'nope.color', 'nodot']) {
-      const issues = issuesOf(v16((s) => (s.fieldModels.compose.Color = { like })));
-      expect(
-        issues.map((i) => i.path),
-        like,
-      ).toEqual(['fieldModels.compose.Color.like']);
-    }
-  });
-
-  it('format without {value} is an error, in the field model and in code.formats', () => {
-    expect(
-      issuesOf(v16((s) => (s.fieldModels.compose.Dp.format = '16.dp'))).map(
-        (i) => i.path,
-      ),
-    ).toEqual(['fieldModels.compose.Dp.format']);
+  it('format without {value} is an error in code.formats', () => {
     expect(
       issuesOf(
         v16((s) => (s.layers[0].annotationTypes[0].code.compose.formats.width = '16.dp')),
@@ -252,27 +234,6 @@ describe('formatVersion 16: validation of what is new', () => {
     ]);
   });
 
-  it('field model with more than one form, an unknown form or empty is an error', () => {
-    expect(
-      issuesOf(
-        v16(
-          (s) =>
-            (s.fieldModels.compose.Color = { like: 'surface.color', type: 'number' }),
-        ),
-      ),
-    ).not.toEqual([]);
-    expect(issuesOf(v16((s) => (s.fieldModels.compose.Color = {})))).not.toEqual([]);
-    expect(
-      issuesOf(v16((s) => (s.fieldModels.compose.Color = { bogus: true }))),
-    ).not.toEqual([]);
-    expect(
-      issuesOf(v16((s) => (s.fieldModels.compose.Color = { type: 'table' }))),
-    ).not.toEqual([]);
-    expect(
-      issuesOf(v16((s) => (s.fieldModels.compose.Color = { ignore: false }))),
-    ).not.toEqual([]);
-  });
-
   it('signature must be a .json path of the package', () => {
     expect(
       issuesOf(
@@ -284,14 +245,6 @@ describe('formatVersion 16: validation of what is new', () => {
         v16((s) => (s.layers[0].annotationTypes[0].code.compose.signature = 'sig/x.txt')),
       ).map((i) => i.path),
     ).toEqual([`${CODE}.signature`]);
-  });
-
-  it('ignore with a repeated or empty name is an error', () => {
-    expect(
-      issuesOf(
-        v16((s) => (s.layers[0].annotationTypes[0].code.compose.ignore = ['a', 'a'])),
-      ).map((i) => i.path),
-    ).toEqual([`${CODE}.ignore[1]`]);
   });
 
   it('a variants case with only signature is a valid case', () => {

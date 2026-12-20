@@ -145,7 +145,8 @@ function gateSheets(spec: RawSpec, noSheetsFrom: number, add: Add): void {
     layer.annotationTypes.forEach((type, ti) => {
       const tp: Path = ['layers', li, 'annotationTypes', ti];
       eachCode(type, tp, (code, path) => {
-        for (const key of SHEET_CODE_KEYS) if (code[key] !== undefined) upTo([...path, key]);
+        for (const key of SHEET_CODE_KEYS)
+          if (code[key] !== undefined) upTo([...path, key]);
       });
       (type.sources ?? []).forEach((source, si) => {
         if (source.signature !== undefined) upTo([...tp, 'sources', si, 'signature']);
@@ -193,7 +194,8 @@ export function checkSignatureKeys(
 ): void {
   const add: Add = (path, message) => addSpecIssue(ctx, path, message);
   if (!interpretsParamTargets(spec.formatVersion)) return gateOlder(spec, add);
-  if (spec.formatVersion >= versions.noSheetsFrom) gateSheets(spec, versions.noSheetsFrom, add);
+  if (spec.formatVersion >= versions.noSheetsFrom)
+    gateSheets(spec, versions.noSheetsFrom, add);
   spec.layers.forEach((layer, li) => {
     layer.annotationTypes.forEach((type, ti) => {
       const tp: Path = ['layers', li, 'annotationTypes', ti];

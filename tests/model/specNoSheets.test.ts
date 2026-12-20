@@ -20,7 +20,10 @@ const UP_TO = `only allowed up to formatVersion ${OLD}`;
 const ONLY_NEW = `only allowed with formatVersion ${NEW}`;
 const CODE = 'layers[0].annotationTypes[0].code.compose';
 
-function spec(formatVersion: number, edit?: (code: Json, type: Json, root: Json) => void): Json {
+function spec(
+  formatVersion: number,
+  edit?: (code: Json, type: Json, root: Json) => void,
+): Json {
   const code: Json = {
     symbol: 'x.Bar',
     params: { title: 'title', subtitle: 'subtitle' },
@@ -85,7 +88,8 @@ describe('the sheet keys leave', () => {
     ],
     [
       'source signature',
-      (_c, t) => (t.sources = [{ system: 'design', name: 'Bar', signature: 'sheets/d.json' }]),
+      (_c, t) =>
+        (t.sources = [{ system: 'design', name: 'Bar', signature: 'sheets/d.json' }]),
       'layers[0].annotationTypes[0].sources[0].signature',
     ],
   ];
@@ -146,7 +150,9 @@ describe('a case drops an inherited link (decision 35)', () => {
     const parsed = parseSpec(raw);
     if (!parsed.ok) throw new Error('spec');
     const type = parsed.spec.layers[0]!.annotationTypes[0]!;
-    expect(resolveCode(type.code!.compose!, { kind: 'small' }, type.fields).params).toEqual({
+    expect(
+      resolveCode(type.code!.compose!, { kind: 'small' }, type.fields).params,
+    ).toEqual({
       title: 'heading',
     });
   });

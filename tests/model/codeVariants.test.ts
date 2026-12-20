@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  resolveCode,
-  type SpecCode,
-  type SpecField,
-} from '../../src/model';
+import { resolveCode, type SpecCode, type SpecField } from '../../src/model';
 import { variantsSpec } from './variantsFixtures';
 
 const type = variantsSpec().layers[0]!.annotationTypes[0]!;

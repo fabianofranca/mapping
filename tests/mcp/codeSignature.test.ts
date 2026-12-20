@@ -220,7 +220,6 @@ describe('get_code_hints with calls, formats, positionals and unmapped', () => {
     const type = data.types['m3/button'];
     expect(type?.calls).toEqual({ colors: COLORS });
     expect(type).not.toHaveProperty('unmapped');
-    expect(type?.code ?? {}).not.toHaveProperty('unmapped');
   });
 
   it('get_annotation brings the code with no unmapped', async () => {

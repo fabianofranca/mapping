@@ -1,6 +1,6 @@
 import { isImagePath } from './components/imagePath';
 import type { LibraryFile } from './library';
-import type { Spec, SpecAnnotationType } from './spec';
+import type { Spec } from './spec';
 
 // The library package in the project: the specialization folder copied to
 // `specs/<id>/` (docs/SPEC-FORMAT.md, "Library: the package"). Pure functions over paths;

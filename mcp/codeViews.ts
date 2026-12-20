@@ -173,7 +173,11 @@ export async function annotationCode(
   const { fields } = resolved.type;
   const { spec } = resolved;
   return typeCodeView(ctx, spec.id, code, platform, (entry) =>
-    resolveCode(entry, resolvedPlain(ctx.refs.project, annotation, resolved.type), fields),
+    resolveCode(
+      entry,
+      resolvedPlain(ctx.refs.project, annotation, resolved.type),
+      fields,
+    ),
   );
 }
 
@@ -258,10 +262,7 @@ export async function packageCodeView(
               },
         );
       });
-      return [
-        id,
-        codeEntryJson(entry, definitionJson(entry.path, repo, local), rows),
-      ];
+      return [id, codeEntryJson(entry, definitionJson(entry.path, repo, local), rows)];
     }),
   );
   return Object.fromEntries(entries);

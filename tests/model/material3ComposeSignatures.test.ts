@@ -28,7 +28,6 @@ import {
   files,
   solid,
   spec,
-  text,
   typeOf,
   types,
 } from '../support/material3Library';
@@ -48,8 +47,6 @@ const NAMES = {
 
 // Pinned by CP3 of #3300; R18.14 cites it.
 const PENDING_COUNT = 48;
-
-const COMMIT = '5113b82a4ed6416d6344efa50e41db8cb65928ff';
 
 /** Every signature sheet path the specialization cites: the type's and that of each `variants` case. */
 // the arrow-only Transition type has no `code`, so it cites no sheet
