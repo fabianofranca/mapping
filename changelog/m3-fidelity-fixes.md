@@ -13,6 +13,8 @@
 - Material 3 chip: the 32 frame paints (fill, outline, shadow and corner), centered in the 48 the chip still lays out, instead of the 48 root painting a 48 high chip.
 - Material 3 list item: the doc states the sizes a `switch`, `checkbox` or `radio-button` keeps in `trailing`, and the out-of-date notice that the slot accepts any composable is gone.
 - Material 3 segmented button: every segment reserves the check icon's room (18 + 8) and the label stays centered, so the width matches `SegmentedButtonContentMeasurePolicy`.
+- Material 3 button code hints: `outlined` and `text` write no `elevation` (they wrote `disabledElevation = 0.dp`), `filled` writes it only with an elevation field filled; the two matching notices are removed.
+- Material 3 secure text field code hints: a filled `label` is written as `label = { Text("<label>") }`.
 
 ## Alterado
 

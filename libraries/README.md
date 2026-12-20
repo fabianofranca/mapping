@@ -33,6 +33,8 @@ Specialization `formatVersion` 43, library `version` 25 (`id` `material3-compose
 - **The segmented button reserves the check icon on every segment.** The label stays centered and the content width is the same selected or not (`SegmentedButtonContentMeasurePolicy`), so the fitted width of a button grows to the widest label plus 50 on each segment.
 - **The chip paints its 32 frame.** `fill`, `stroke`, `shadow` and `cornerRadius` moved from the 48 root to the `visible` frame (32), centered: the chip still lays out 48 high (67 wide with the label `Chip`) but draws 32, as #5441 decision 15 requires.
 - **The controls in a list item's `trailing` slot keep their size.** `docs/list-item.md` states it (`switch` 52 / 115 wide, `checkbox` 48 / 95, `radio-button` 24 / 71, without and with a label). The notice that `leadingContent` and `trailingContent` accept any composable is gone (out of date since the slots).
+- **The button's `elevation` follows the style in the code hints.** `outlined` and `text` write no `elevation`, `filled` writes it only when an elevation field is filled (`disabledElevation` no longer defaults to 0), `tonal` and `elevated` keep their own factories; notices 34 and 35 are gone.
+- **The secure text field writes its `label`.** A filled `label` becomes `label = { Text("<label>") }`, as `text-field` does, in both styles.
 
 **Version 24 (delivery #5441).** What the version changes, with no `migrations` entry (a project updating from 23 is relaid out on the update):
 
