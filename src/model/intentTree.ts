@@ -2,7 +2,8 @@ import type { BatchColumns } from './batchAnnotations';
 import type { BatchRuleCode } from './batchMarkings';
 import { isRecord } from './isRecord';
 import type { ModelErrorCode } from './errors';
-import type { JsonValue } from './types';
+import type { ChildAlign, JsonValue } from './types';
+import { isChildAlign, isChildSpan, isChildWeight } from './childLayout';
 
 // The intent tree (`docs/TREE-FORMAT.md`): a node is a type, its values and its children, with no geometry.
 // This module holds the node type, the check of its shape by node path and the limits of a tree. Pure: no
@@ -26,6 +27,10 @@ export const NODE_KEYS = [
   'columns',
   'name',
   'slot',
+  'align',
+  'justify',
+  'weight',
+  'span',
   'as',
   'annotationAs',
   'children',
@@ -40,6 +45,11 @@ export interface IntentNode {
   readonly columns?: BatchColumns;
   readonly name?: string | null;
   readonly slot?: string;
+  /** The child's own layout in its parent's slot (stage #5491, decision 18). */
+  readonly align?: ChildAlign;
+  readonly justify?: ChildAlign;
+  readonly weight?: number;
+  readonly span?: number;
   readonly as?: string;
   readonly annotationAs?: string;
   readonly children?: readonly IntentNode[];
@@ -82,6 +92,10 @@ export interface TreeNode {
   readonly columns: BatchColumns | undefined;
   readonly name: string | null | undefined;
   readonly slot: string | undefined;
+  readonly align: ChildAlign | undefined;
+  readonly justify: ChildAlign | undefined;
+  readonly weight: number | undefined;
+  readonly span: number | undefined;
   readonly as: string | undefined;
   readonly annotationAs: string | undefined;
   /** The reference of the existing instance the node updates (only read when the scan allows `ref`). */
@@ -151,6 +165,10 @@ const KEY_TYPES: Readonly<
     test: (v) => typeof v === 'string',
     wants: "a text (the id of the parent's slot)",
   },
+  align: { test: isChildAlign, wants: 'one of start, center, end, stretch' },
+  justify: { test: isChildAlign, wants: 'one of start, center, end, stretch' },
+  weight: { test: isChildWeight, wants: 'a number greater than 0' },
+  span: { test: isChildSpan, wants: 'an integer of at least 1' },
   as: { test: (v) => typeof v === 'string', wants: 'a text (an alias like `$name`)' },
   annotationAs: {
     test: (v) => typeof v === 'string',
@@ -222,6 +240,10 @@ function treeNode(
     columns: typed<BatchColumns>(node, 'columns'),
     name: typed<string | null>(node, 'name'),
     slot: typed<string>(node, 'slot'),
+    align: typed<ChildAlign>(node, 'align'),
+    justify: typed<ChildAlign>(node, 'justify'),
+    weight: typed<number>(node, 'weight'),
+    span: typed<number>(node, 'span'),
     as: typed<string>(node, 'as'),
     annotationAs: typed<string>(node, 'annotationAs'),
     ref: allowRef ? typed<string>(node, 'ref') : undefined,
