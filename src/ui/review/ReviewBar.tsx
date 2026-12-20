@@ -224,13 +224,18 @@ function useConcludeWhenEnded(
   commit: (open: boolean) => void,
 ) {
   const running = useRef<string | null>(null);
-  const target = mergeToConclude(history?.mergeInProgress.value ?? null, p);
+  const target = mergeToConclude(
+    history?.mergeInProgress.value ?? null,
+    history?.connection.value.status === 'ready',
+    p,
+  );
   const wanted = target?.id ?? null;
   useEffect(() => {
     if (history === null || target === null || running.current === target.id) return;
     running.current = target.id;
     void history.concludeMerge(target.id, target.own).then((result) => {
-      if (result.status === 'concluded') {
+      // `kept` (a committed folder) is as done as `concluded`: the own merge goes on to its commit.
+      if (result.status === 'concluded' || result.status === 'kept') {
         if (target.own) commit(true);
       } else {
         running.current = null;
@@ -240,16 +245,22 @@ function useConcludeWhenEnded(
   }, [wanted]);
 }
 
-/** The ended review of the merge in progress: the app's own (named by `MERGE_MSG`) or a terminal merge's proposal. */
+/**
+ * The ended review of a merge proposal (decision 13 of stage #5290): while the History is `ready`, every
+ * ended merge proposal concludes, with a merge in progress or not. Only the app's own merge in progress
+ * that names it gets the resolved line and the commit dialog (`own`).
+ */
 function mergeToConclude(
   progress: MergeInProgressState | null,
+  ready: boolean,
   p: Proposal | null,
 ): { readonly id: string; readonly own: boolean } | null {
-  if (progress === null || p === null || p.status === 'open') return null;
-  if (progress.ownMerge)
-    return progress.proposalId === p.id ? { id: p.id, own: true } : null;
-  const terminal = reviewOrigin(p) === 'merge' && p.id !== INCOMING_REVIEW_ID;
-  return terminal ? { id: p.id, own: false } : null;
+  if (!ready || p === null || p.status === 'open') return null;
+  // The proposal the app's own merge in progress names is its own, whatever its origin says.
+  if (progress !== null && progress.ownMerge && progress.proposalId === p.id)
+    return { id: p.id, own: true };
+  const merge = reviewOrigin(p) === 'merge' && p.id !== INCOMING_REVIEW_ID;
+  return merge ? { id: p.id, own: false } : null;
 }
 
 /** What the bar of the in-memory merge review offers: Discard merge and Conclude merge… (the commit dialog). */
