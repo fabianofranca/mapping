@@ -8,6 +8,8 @@ import {
 } from './componentCatalog';
 import type { TextMeasurer } from './components/instantiate';
 import { TEXT_SIZE_SHARE } from './components/textTolerance';
+import { mayLieOutside } from './edgeRule';
+import { containsRect, imagePixelRect } from './geometry';
 import { fail } from './errors';
 import { settleFrom, type SettleOptions } from './hierarchySettle';
 import { layoutDelta } from './layoutDelta';
@@ -381,6 +383,41 @@ function sizeGap(
 }
 
 /**
+ * A laid-out child (the edge rule, D1) that the layout puts past its container's edge while the stored rectangle was
+ * pushed back inside it (what the layout did before the rule): it lists as differing, and Fit puts it back outside.
+ */
+function pushedInside(
+  p: Project,
+  laid: Project,
+  stored: Marking,
+  target: Marking,
+): boolean {
+  if (!mayLieOutside(laid, target) || stored.containerId === null) return false;
+  const image = projectIndex(p).containers.get(stored.containerId);
+  if (image === undefined) return false;
+  const bounds = imagePixelRect(image);
+  return containsRect(bounds, stored.rect) && !containsRect(bounds, target.rect);
+}
+
+/** Does the member's stored rectangle differ from the layout's (a size gap, or a child pushed back inside)? */
+function memberDiffers(
+  p: Project,
+  laid: Project,
+  catalog: ComponentCatalog,
+  id: string,
+  stored: Marking,
+  target: Marking,
+  people: PeopleLookup | undefined,
+): boolean {
+  if (pushedInside(p, laid, stored, target)) return true;
+  // Within 1 px nothing differs on any axis: only a gap past it reads the sizing for the `hug` tolerance.
+  return (
+    sizeGap(stored.rect, target.rect, null) &&
+    sizeGap(stored.rect, target.rect, markingHugAxes(p, catalog, id, people))
+  );
+}
+
+/**
  * The members of the tree whose stored size is not the layout's (more than 1 px on an axis, or more than 5% on a `hug`
  * one).
  */
@@ -406,10 +443,7 @@ function differingMembers(
   for (const id of treeMembers(p, root)) {
     const [stored, target] = [was.get(id), wanted.get(id)];
     if (stored === undefined || target === undefined) continue;
-    // Within 1 px nothing differs on any axis: only a gap past it reads the sizing for the `hug` tolerance.
-    if (!sizeGap(stored.rect, target.rect, null)) continue;
-    if (!sizeGap(stored.rect, target.rect, markingHugAxes(p, catalog, id, people)))
-      continue;
+    if (!memberDiffers(p, laid, catalog, id, stored, target, people)) continue;
     const annotation = markingComponent(p, catalog, id)?.annotation.id;
     if (annotation !== undefined) found.set(id, annotation);
   }

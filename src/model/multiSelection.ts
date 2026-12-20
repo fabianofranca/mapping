@@ -2,6 +2,7 @@ import { releasedAnchors } from './anchorRelease';
 import { withAnchoredFollowers } from './anchors';
 import { arrowIdsAttachedTo, withoutArrows } from './arrows';
 import { pruneLoneVariantGroups, variantGroupsOf } from './containerVariants';
+import { mayLieOutside } from './edgeRule';
 import { fail } from './errors';
 import {
   MIN_MARKING_SIZE,
@@ -210,7 +211,7 @@ export function moveItems(
       const m = index.markings.get(id);
       if (m === undefined) continue;
       const next = translateRect(m.rect, mx, my);
-      if (space.bounds && !containsRect(space.bounds, next)) {
+      if (space.bounds && !containsRect(space.bounds, next) && !mayLieOutside(p, m)) {
         fail('rect-out-of-image', m.id);
       }
       rects.set(m.id, next);
@@ -398,7 +399,7 @@ function nudgedMarkingRects(
     const m = markings.get(id);
     if (m === undefined) continue;
     const next = translateRect(m.rect, dx, dy);
-    if (space.bounds && !containsRect(space.bounds, next))
+    if (space.bounds && !containsRect(space.bounds, next) && !mayLieOutside(p, m))
       fail('rect-out-of-image', m.id);
     out.set(m.id, next);
   }

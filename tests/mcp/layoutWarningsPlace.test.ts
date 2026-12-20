@@ -33,10 +33,11 @@ const layoutWarnings = (warnings: Warning[] | undefined) =>
   (warnings ?? []).filter((w) => w.code === 'layout-warning');
 
 describe('layout warnings carry the place of their tree', () => {
-  const crowd = (name: string, x: number) => ({
+  // Each crowd has its own container: a laid-out tree may lie past the edge, so two in one container would nest.
+  const crowd = (name: string, container: string) => ({
     op: 'create_tree',
-    container: CONTAINER,
-    at: { x, y: 700 },
+    container,
+    at: { x: 0, y: 700 },
     tree: {
       type: 'ui/column',
       name,
@@ -49,21 +50,22 @@ describe('layout warnings carry the place of their tree', () => {
 
   it('in a batch of three trees, each warning names the operation and node of its own tree', async () => {
     const reply = await plan(ws.mcp, [
+      ...containers(2),
       {
         op: 'create_tree',
         container: CONTAINER,
         at: { x: 0, y: 0 },
         tree: { type: 'ui/column', name: 'Calm', children: [{ type: 'ui/divider' }] },
       },
-      crowd('Left', 0),
-      crowd('Right', 600),
+      crowd('Left', '$c0'),
+      crowd('Right', '$c1'),
     ]);
     expect(reply.valid, JSON.stringify(reply)).toBe(true);
     const found = layoutWarnings(reply.warnings as Warning[] | undefined);
     const left = found.find((w) => w.message.startsWith('Left:'));
     const right = found.find((w) => w.message.startsWith('Right:'));
-    expect(left, JSON.stringify(found)).toMatchObject({ op: 1, node: 'tree' });
-    expect(right, JSON.stringify(found)).toMatchObject({ op: 2, node: 'tree' });
+    expect(left, JSON.stringify(found)).toMatchObject({ op: 3, node: 'tree' });
+    expect(right, JSON.stringify(found)).toMatchObject({ op: 4, node: 'tree' });
     expect(found.some((w) => w.message.startsWith('Calm:'))).toBe(false);
   });
 

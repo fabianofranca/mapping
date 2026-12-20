@@ -175,8 +175,9 @@ describe('R9.24 to R9.26: children in the slot of a Column', () => {
 });
 
 describe('R9.26b: no free spot in the slot (CL1-F13)', () => {
-  it('the second button is still created, over the first, and the warning says it did not fit', async () => {
-    // A LazyColumn at (200, 152) has a 100 × 48 slot (the rest of the 300 × 200 Card): one Button fills it.
+  it('the second button is laid out below the first, at its real position, past the card edge (D1)', async () => {
+    // A LazyColumn at (200, 152) has a 100 × 48 slot (the rest of the 300 × 200 Card): one Button fills it, and the list
+    // scrolls, so the second Button lies below it, where the layout puts it, with no overlap (stage #5491, D1).
     const operations = [
       {
         op: 'create_marking',
@@ -193,25 +194,12 @@ describe('R9.26b: no free spot in the slot (CL1-F13)', () => {
     ];
     const reply = await plan('telas', operations);
     expect(reply.valid, JSON.stringify(reply)).toBe(true);
-    // The second button sits over the first, so their touch areas meet: one overlap finding per annotation of the
-    // pair (stage #1998). The layout's own warnings come first (CL1, P3).
-    expect(withoutRectNote(reply.warnings)?.map((w) => w.code)).toEqual([
-      'layout-warning',
-      'ignored-argument',
-      'touch-target-overlap',
-      'touch-target-overlap',
-    ]);
-    expect(withoutRectNote(reply.warnings)?.[1]?.message).toMatch(
-      /did not fit in the slot/,
-    );
+    expect(withoutRectNote(reply.warnings)).toEqual([]);
     const [first, second] = [
       await rectOf('telas', operations, 1),
       await rectOf('telas', operations, 2),
     ];
-    // Overlap: the slot has no free spot, so the marking is created where the slot put it.
-    expect(
-      second[1]! < first[1]! + first[3]! && first[1]! < second[1]! + second[3]!,
-    ).toBe(true);
+    expect(second[1]).toBe(first[1]! + first[3]! + 8);
   });
 });
 
