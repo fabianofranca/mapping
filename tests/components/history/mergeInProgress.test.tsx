@@ -1,6 +1,8 @@
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openMergeReview } from '../../../src/app/historyView';
+import { openProject } from '../../../src/app/controller';
+import { signal } from '@preact/signals';
 import { locale } from '../../../src/store/settings';
 import type { MergeInProgressState } from '../../../src/store/gitHistory';
 import type { MergePlan } from '../../../src/store/gitMerge';
@@ -29,8 +31,23 @@ beforeEach(() => {
   locale.value = 'en-US';
   mocks.history = null;
   vi.mocked(openMergeReview).mockClear();
+  openProject.value = null;
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  openProject.value = null;
+});
+
+/** An open project whose proposals list holds exactly `ids` (D1, decision 18 of #5290). */
+function openWithProposals(ids: readonly string[]): void {
+  openProject.value = {
+    session: {
+      store: { readOnly: signal(false) },
+      who: { effective: signal(null) },
+      proposals: { list: signal(ids.map((id) => ({ id }))) },
+    },
+  } as unknown as NonNullable<typeof openProject.value>;
+}
 
 const HASH_X = 'd'.repeat(40);
 const flush = () => act(() => new Promise<void>((r) => setTimeout(r, 0)));
@@ -244,13 +261,24 @@ describe('the notice', () => {
   });
 
   it('Review merge opens the merge proposal review (stage #5229, RV6, D37)', () => {
+    openWithProposals(['merge-1']);
     const history = fakeHistory();
     history.set.mergeInProgress(OWN);
     render(<HistoryWindow history={history} />);
     const review = q('[data-merge-review]');
     expect(review?.textContent).toContain('Review merge');
     fireEvent.click(review as HTMLElement);
-    expect(openMergeReview).toHaveBeenCalledWith(null, 'merge-1');
+    expect(openMergeReview).toHaveBeenCalledWith(openProject.value, 'merge-1');
+  });
+
+  it('hides Review merge once the proposal is not in the list (folder gone, D18 of #5290)', () => {
+    openWithProposals(['other']);
+    const history = fakeHistory();
+    history.set.mergeInProgress(OWN);
+    render(<HistoryWindow history={history} />);
+    expect(q('[data-merge-review]')).toBeNull();
+    expect(q('[data-merge-commit]')).not.toBeNull();
+    expect(q('[data-merge-discard]')).not.toBeNull();
   });
 
   it('a merge without a proposal has no Review merge', () => {
@@ -262,6 +290,7 @@ describe('the notice', () => {
   });
 
   it('pt-BR: Revisar merge', () => {
+    openWithProposals(['merge-1']);
     locale.value = 'pt-BR';
     const history = fakeHistory();
     history.set.mergeInProgress(OWN);
