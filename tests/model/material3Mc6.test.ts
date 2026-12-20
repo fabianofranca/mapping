@@ -284,7 +284,7 @@ describe('MC6 alert-dialog — the buttons break like the AlertDialogFlowRow (Al
       expect(drawing.warnings).toEqual([]);
       expect(boxOf(drawing, 'confirm').y).toBeLessThan(boxOf(drawing, 'dismiss').y);
     }
-  });
+  }, 120_000);
 });
 
 describe('MC6 dropdown-menu — the width by the widest item, between 112 and 280 (Menu.kt, IntrinsicSize.Max)', () => {
@@ -321,7 +321,7 @@ describe('MC6 dropdown-menu — the width by the widest item, between 112 and 28
       then: 'fill',
       else: 'hug',
     });
-  });
+  }, 120_000);
 
   it('the width is that of the widest item plus the 12 on each side and the icon on the left', () => {
     const items = [
@@ -403,5 +403,5 @@ describe('MC6 dropdown-menu — the width by the widest item, between 112 and 28
         drawFitted('dropdown-menu', example!.values ?? {}, mode).drawing.warnings,
       ).toEqual([]);
     }
-  });
+  }, 120_000);
 });

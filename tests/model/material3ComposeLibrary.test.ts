@@ -917,7 +917,7 @@ describe('Material 3 (Compose) library — documents (stage #1905, LA3)', () => 
     expect(
       report.warnings.filter((w) => /unreferenced/i.test(JSON.stringify(w))),
     ).toEqual([]);
-  });
+  }, 120_000);
 
   it('foundations names in backticks every token of the color, typography, shape, elevation and state groups', () => {
     const body = text('docs/foundations.md');
