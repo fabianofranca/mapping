@@ -1,4 +1,4 @@
-import type { FieldValues } from './componentFormat';
+import { COMPONENT_FORMAT_VERSION_LAYOUT, type FieldValues } from './componentFormat';
 import { SIBLING_FIELDS, SIBLING_PREFIX } from './expressions';
 
 // The position among siblings in the component engine (stage #5491, A4, decision 22): the `$sibling.*` pseudo-fields
@@ -87,7 +87,12 @@ function mentionsSibling(node: unknown): boolean {
 export function usesSibling(component: object): boolean {
   const known = usesCache.get(component);
   if (known !== undefined) return known;
-  const uses = mentionsSibling(component);
+  // `$sibling.*` is only valid from formatVersion 5: an older component is never scanned.
+  const { formatVersion } = component as { formatVersion?: unknown };
+  const uses =
+    typeof formatVersion === 'number' && formatVersion < COMPONENT_FORMAT_VERSION_LAYOUT
+      ? false
+      : mentionsSibling(component);
   usesCache.set(component, uses);
   return uses;
 }
