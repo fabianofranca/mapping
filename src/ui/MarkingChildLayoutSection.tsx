@@ -120,9 +120,23 @@ function NumberField({
   );
 }
 
+const FIELD_LABELS: Readonly<Record<FieldId, TranslationKey>> = {
+  align: 'childLayout.align',
+  justify: 'childLayout.justify',
+  weight: 'childLayout.weight',
+  span: 'childLayout.span',
+};
+
+function valueLabel(field: FieldId, marking: Marking): string {
+  const value = marking[field];
+  return typeof value === 'string' ? t(ALIGN_LABELS[value]) : String(value);
+}
+
 function summaryOf(marking: Marking, fields: readonly FieldId[]): string {
   const parts = fields.flatMap((field) =>
-    marking[field] === undefined ? [] : [`${field} ${String(marking[field])}`],
+    marking[field] === undefined
+      ? []
+      : [`${t(FIELD_LABELS[field])} ${valueLabel(field, marking)}`],
   );
   return parts.length === 0 ? t('childLayout.default') : parts.join(', ');
 }

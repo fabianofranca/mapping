@@ -6,8 +6,10 @@ import {
   PROPOSAL_MERGE_FORMAT_VERSION,
   PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION,
   PROPOSAL_FORMAT_VERSIONS,
+  PROPOSAL_CHILD_LAYOUT_FORMAT_VERSION,
   PROPOSAL_LAYER_ICONS_FORMAT_VERSION,
   PROPOSAL_STYLES_FORMAT_VERSION,
+  usesChildLayout,
   type Change,
   type Proposal,
 } from './proposal';
@@ -35,10 +37,11 @@ function keptLine(k: MergeKept): string {
   return `Kept as ours, not reviewable here: ${entity} ${k.id}${field}`;
 }
 
-/** 22 with a layer icon (it includes the earlier ones), 20 with custom columns, 18 with styles, else 16: the least version that can carry the conflicts. */
+/** 23 with a child's own layout, 22 with a layer icon (it includes the earlier ones), 20 with custom columns, 18 with styles, else 16: the least version that can carry the conflicts. */
 function mergeVersionFor(
   conflicts: readonly Change[],
 ): (typeof PROPOSAL_FORMAT_VERSIONS)[number] {
+  if (usesChildLayout(conflicts)) return PROPOSAL_CHILD_LAYOUT_FORMAT_VERSION;
   if (usesLayerIcons(conflicts)) return PROPOSAL_LAYER_ICONS_FORMAT_VERSION;
   if (usesColumns(conflicts)) return PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION;
   return usesStyles(conflicts)

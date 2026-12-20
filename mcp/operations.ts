@@ -1118,7 +1118,7 @@ export const operationSchema = z.discriminatedUnion('op', [
         .record(z.string(), z.unknown())
         .optional()
         .describe(
-          "The root node, inline: `{ type, values?, name?, slot?, as?, annotationAs?, children? }`, with no geometry (see mapping-docs://TREE-FORMAT.md). A node is an instance of a type with a component: its size comes from the type and its position from the parent's slot. Every problem comes at once, by node (`errors[].node`), and a tree with a problem creates nothing. Use `tree` OR `file`, never both.",
+          "The root node, inline: `{ type, values?, name?, slot?, align?, justify?, weight?, span?, as?, annotationAs?, children? }`, with no geometry (see mapping-docs://TREE-FORMAT.md). A node is an instance of a type with a component: its size comes from the type and its position from the parent's slot. Every problem comes at once, by node (`errors[].node`), and a tree with a problem creates nothing. Use `tree` OR `file`, never both.",
         ),
       file: z
         .string()
