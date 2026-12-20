@@ -17,8 +17,8 @@ import { openLibraryZip, PACKAGE_CHECK_TIMEOUT, reviewPackageZip } from './helpe
 // window counted the warnings of the same package. The test reads the counts on screen, on the three
 // paths that the directed retest of CL1 skipped, and requires the same number everywhere.
 //
-// Every zipped copy gets one warning of its own (one extra `params` entry on a type without
-// `variants`, pointing to a name its base sheet lacks), so N is always above 0 and the test never
+// Every zipped copy gets one warning of its own (one extra field on a type that the
+// drawing never reads: the "unused field" warning), so N is always above 0 and the test never
 // depends on a fixed total: it holds whatever warnings the library itself gives.
 
 const FOLDER = 'count-e2e';
@@ -29,7 +29,11 @@ const COUNTS = /(\d+) error\(s\) and (\d+) warning\(s\)/;
 
 interface SpecJson {
   layers: {
-    annotationTypes: { id: string; code?: { compose?: Record<string, unknown> } }[];
+    annotationTypes: {
+      id: string;
+      fields?: unknown[];
+      code?: { compose?: Record<string, unknown> };
+    }[];
   }[];
 }
 
@@ -46,10 +50,7 @@ function copyWithOwnWarning(withFiel: boolean): string {
   const compose = type?.code?.compose;
   if (compose === undefined || compose['variants'] !== undefined)
     throw new Error('scaffold must be a type with code and without variants');
-  compose['params'] = {
-    ...(compose['params'] as Record<string, string>),
-    width: 'noSuchParameter',
-  };
+  type!.fields = [...(type!.fields ?? []), { key: 'spareField', type: 'string' }];
   writeFileSync(specPath, JSON.stringify(spec, null, 2));
   return dir;
 }
