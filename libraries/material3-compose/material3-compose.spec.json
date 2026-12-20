@@ -15238,7 +15238,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color of the scrim that covers the content when the bottom sheet is open."
+              "description": "Color of the scrim that covers the content when the bottom sheet is open.",
+              "codeOnly": true
             },
             {
               "key": "sheetShape",
@@ -18810,7 +18811,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color used on the content of a year item."
+              "description": "Color used on the content of a year item.",
+              "codeOnly": true
             },
             {
               "key": "disabledYearContentColor",
@@ -18854,7 +18856,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color used on the content of a disabled year item."
+              "description": "Color used on the content of a disabled year item.",
+              "codeOnly": true
             },
             {
               "key": "currentYearContentColor",
@@ -18898,7 +18901,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color used on the content of the current year when selecting a year."
+              "description": "Color used on the content of the current year when selecting a year.",
+              "codeOnly": true
             },
             {
               "key": "selectedYearContentColor",
@@ -18942,7 +18946,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color used on the content of a selected year item."
+              "description": "Color used on the content of a selected year item.",
+              "codeOnly": true
             },
             {
               "key": "disabledSelectedYearContentColor",
@@ -18986,7 +18991,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color used on the content of a selected and disabled year item."
+              "description": "Color used on the content of a selected and disabled year item.",
+              "codeOnly": true
             },
             {
               "key": "selectedYearContainerColor",
@@ -19030,7 +19036,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color used on the container of a selected year item."
+              "description": "Color used on the container of a selected year item.",
+              "codeOnly": true
             },
             {
               "key": "disabledSelectedYearContainerColor",
@@ -19074,7 +19081,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color used on the container of a selected and disabled year item."
+              "description": "Color used on the container of a selected and disabled year item.",
+              "codeOnly": true
             },
             {
               "key": "dayContentColor",
@@ -19162,7 +19170,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color used on the content of the disabled days."
+              "description": "Color used on the content of the disabled days.",
+              "codeOnly": true
             },
             {
               "key": "selectedDayContentColor",
@@ -19250,7 +19259,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color used on the content of the selected and disabled days."
+              "description": "Color used on the content of the selected and disabled days.",
+              "codeOnly": true
             },
             {
               "key": "selectedDayContainerColor",
@@ -19338,7 +19348,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color used on the container of a selected and disabled day."
+              "description": "Color used on the container of a selected and disabled day.",
+              "codeOnly": true
             },
             {
               "key": "todayContentColor",
@@ -24256,7 +24267,8 @@
               "type": "enum",
               "default": "standard",
               "options": ["standard", "basic"],
-              "description": "standard (AlertDialog, with title, text and buttons) or basic (BasicAlertDialog, just the window: the content is built by hand and requires an opt-in)."
+              "description": "standard (AlertDialog, with title, text and buttons) or basic (BasicAlertDialog, just the window: the content is built by hand and requires an opt-in).",
+              "codeOnly": true
             },
             {
               "key": "title",
@@ -24958,7 +24970,7 @@
               "key": "width",
               "label": "Width (dp)",
               "type": "number",
-              "description": "Width of the menu, in dp."
+              "description": "Border width of the menu, in dp (Compose's `border = BorderStroke(width, color)`): draws the border together with `color`. Empty = no border."
             },
             {
               "key": "color",
@@ -25002,7 +25014,7 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color of the menu."
+              "description": "Border color of the menu (Compose's `border = BorderStroke(width, color)`), drawn only with `width`. Empty = outline."
             }
           ],
           "code": {
