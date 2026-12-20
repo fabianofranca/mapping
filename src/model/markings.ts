@@ -1,4 +1,5 @@
 import { fail } from './errors';
+import { mayLieOutside } from './edgeRule';
 import {
   IDENTITY_PLACEMENT,
   effectiveMinSize,
@@ -211,6 +212,19 @@ function sameRect(a: Rect, b: Rect): boolean {
 }
 
 /**
+ * A laid-out member (`mayLieOutside`) may run past the far edges of its container, as the layout puts it, but not
+ * start before the near ones: the image still limits it on the top and the left.
+ */
+function overhangsFarEdge(
+  p: Project,
+  marking: Marking,
+  bounds: Rect,
+  rect: Rect,
+): boolean {
+  return rect.x >= bounds.x && rect.y >= bounds.y && mayLieOutside(p, marking);
+}
+
+/**
  * Changes the rectangle (resize or fine adjustment). Resizing is free and does not move the
  * children: whatever stops fitting in the rectangle stops being a member when settling. Only
  * the container limits (a container marking stays entirely inside it; on the canvas, no limit).
@@ -228,7 +242,12 @@ export function setMarkingRect(
   checkRectShape(rect, options);
   requireUnlocked(canEditMarkingGeometry(p, markingId));
   const bounds = markingBounds(p, markingId);
-  if (bounds && !containsRect(bounds, rect)) fail('rect-out-of-image');
+  if (
+    bounds &&
+    !containsRect(bounds, rect) &&
+    !overhangsFarEdge(p, marking, bounds, rect)
+  )
+    fail('rect-out-of-image');
   const copy: Rect = { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
   return settled(
     p,

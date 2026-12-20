@@ -14,10 +14,18 @@ import type { Marking, Project } from './types';
  * offset the person gave it, and the gestures still stop at the image (`rect-out-of-image` on their own checks).
  */
 export function mayLieOutside(p: Project, marking: Marking): boolean {
+  return materializedIds(p).has(marking.id) && underLaidOutParent(p, marking);
+}
+
+/**
+ * Whether the marking sits in the slot of a materialized parent of its container (neither floating nor decorative):
+ * `mayLieOutside` without asking the marking itself to be materialized, for a marking that is not in `p` yet (a paste
+ * or a creation: its annotation is not there to be read).
+ */
+export function underLaidOutParent(p: Project, marking: Marking): boolean {
   if (marking.parentId === null || marking.containerId === null) return false;
   if (marking.floating || marking.decorative) return false;
-  const materialized = materializedIds(p);
-  if (!materialized.has(marking.id) || !materialized.has(marking.parentId)) return false;
+  if (!materializedIds(p).has(marking.parentId)) return false;
   const parent = projectIndex(p).markings.get(marking.parentId);
   return (
     parent !== undefined &&

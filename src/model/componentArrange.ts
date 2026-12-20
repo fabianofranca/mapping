@@ -3,6 +3,8 @@ import {
   contentExtent,
   fillOutsideSlot,
   layoutChildren,
+  passedSpaces,
+  type PassedSpace,
   isPlainNone,
   resolveSlotLayout,
   slotBoxOfScene,
@@ -829,6 +831,11 @@ function arrangeOnce(
    */
   const roomRight = new Map<string, number>();
   /**
+   * The space the parent's slot passed each kid in its last pass (the rule, item 1 of #5491, decision 21): what limits
+   * the kid's px and its `hug` measure in the next one. Like `roomRight` it stays for the rest of the passes.
+   */
+  const passed = new Map<string, PassedSpace>();
+  /**
    * The narrowest width of each `hug` marking whose `fill` children can shrink (its children at their floors): what a
    * parent that counts it as a child cannot shrink it under, instead of the one-line width it has now.
    */
@@ -842,7 +849,11 @@ function arrangeOnce(
     const at = (rects.get(id) as Rect).x;
     if (inSlot(id)) {
       const edge = roomRight.get(id);
-      return edge === undefined ? undefined : edge - at;
+      const space = passed.get(id)?.width;
+      const limits = [edge === undefined ? undefined : edge - at, space].filter(
+        (v): v is number => v !== undefined,
+      );
+      return limits.length === 0 ? undefined : Math.min(...limits);
     }
     const image = imageUnits(id);
     return image === undefined ? undefined : right(image) - at;
@@ -1029,6 +1040,24 @@ function arrangeOnce(
     translate(kid.id, target.x - before.x, target.y - before.y);
   };
 
+  /** Decision 7 of #5491: a child the space ran out before gets one image pixel and a warning, never a block. */
+  const warnNoSpace = (
+    kids: readonly Marking[],
+    spaces: readonly PassedSpace[],
+    least: number,
+  ): void => {
+    kids.forEach((kid, i) => {
+      const space = spaces[i];
+      if (space === undefined) return;
+      const none = [space.width, space.height].some(
+        (v) => v !== undefined && v <= least + 1e-6,
+      );
+      if (!none) return;
+      const label = labelOf(kid.id);
+      warn(modelMessage('arrange.noSpace', { label }, `no space left for ${label}`));
+    });
+  };
+
   const arrangeOne = (id: string) => {
     const info = containerAt(id);
     if (info === null) return;
@@ -1129,6 +1158,7 @@ function arrangeOnce(
         room,
         slotMain: slotMainOf(id),
         edge: limit,
+        space: passed.get(id),
         least: MIN_STORED_MARKING_SIZE / density,
       });
     /** The width of a `hug` marking with its children at their floors (only when some of them can shrink). */
@@ -1201,14 +1231,22 @@ function arrangeOnce(
           ),
         );
       }
+      // A `hug` axis is its children's result: only the other axes limit them (the marking's own space bounds the hug).
+      const limited = { width: !sized.hugW, height: !sized.hugH };
+      const laidOut = { ...w.slot.layout, grain: 1 / density };
       const targets = layoutChildren(
         box,
-        { ...w.slot.layout, grain: 1 / density },
+        laidOut,
         w.children,
         info.direction,
         mainHug,
+        limited,
       );
+      const spaces = passedSpaces(box, laidOut, w.children, limited);
+      warnNoSpace(w.slot.kids, spaces, 1 / density);
       w.slot.kids.forEach((kid, i) => {
+        const space = spaces[i];
+        if (space !== undefined) passed.set(kid.id, space);
         place(kid, targets[i] as Rect);
         if (limit !== undefined) roomRight.set(kid.id, box.x + box.width);
       });
