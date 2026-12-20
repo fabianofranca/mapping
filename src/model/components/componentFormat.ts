@@ -37,8 +37,9 @@ export const COMPONENT_FORMAT_VERSION_FIDELITY = 4;
 /**
  * Version 5 (`component (provisional)`, the "child layout" stage #5491) gathers the keys of the new child
  * layout: the sizing value `"fill-max"` (Compose's `fillMaxWidth`/`fillMaxHeight`) in a template node's
- * `width`/`height` and in the root `sizing`. Each one in an earlier version is the error
- * `only allowed with formatVersion 5`; by expression it falls back with `invalid value in width: fill-max`.
+ * `width`/`height` and in the root `sizing`, and the `$sibling.*` pseudo-fields (the child's place among its siblings,
+ * A4). Each one in an earlier version is the error `only allowed with formatVersion 5`; `fill-max` by expression falls
+ * back with `invalid value in width: fill-max`.
  */
 export const COMPONENT_FORMAT_VERSION_LAYOUT = 5;
 /** Accepted versions. */

@@ -45,6 +45,8 @@ import {
   isAnchorFieldName,
   isContainerFieldName,
   isStyleFieldName,
+  isSiblingFieldName,
+  SIBLING_FIELDS,
   AUTHORSHIP_FIELDS,
   isAuthorshipFieldName,
   STYLE_NAME_FIELD,
@@ -3517,6 +3519,37 @@ function styleFieldIssues(
 }
 
 /**
+ * `$sibling.*` (the position among siblings, A4 of #5491): before 5 `only allowed with formatVersion 5`; in 5 only the
+ * four names in `SIBLING_FIELDS` exist (another is `field does not exist: $sibling.foo`). Walks the template and the
+ * `sizing` (valid there too).
+ */
+function siblingFieldIssues(
+  version: unknown,
+  root: unknown,
+  rootPath: string,
+): ComponentIssue[] {
+  const out: ComponentIssue[] = [];
+  const v5 = typeof version === 'number' && version >= COMPONENT_FORMAT_VERSION_LAYOUT;
+  const walk = (node: unknown, at: string): void => {
+    if (Array.isArray(node)) return node.forEach((n, i) => walk(n, `${at}[${i}]`));
+    if (!isRecord(node)) return;
+    for (const [key, value] of Object.entries(node)) {
+      const here = join(at, key);
+      const cited = citedField(key, value);
+      if (cited !== undefined && isSiblingFieldName(cited.name)) {
+        const where = `${here}${cited.suffix}`;
+        if (!v5) addIssue(out, where, V5_ONLY_MESSAGE);
+        else if (!(SIBLING_FIELDS as readonly string[]).includes(cited.name))
+          addIssue(out, where, `field does not exist: ${cited.name}`);
+      }
+      walk(value, here);
+    }
+  };
+  walk(root, rootPath);
+  return out;
+}
+
+/**
  * `$author.*` and `$editor.*` (the marking's creator and last editor, decision 22 of #4196): before 4 `only allowed with
  * formatVersion 4`; in 4 only the six names exist (another, such as `$author.photo`, is `field does not exist`). Walks the
  * template and the `sizing` (valid there too).
@@ -3796,6 +3829,7 @@ function checkRootWeight(value: unknown, version: unknown, out: Ctx): void {
   if (isExprObject(value)) sizingForbiddenOps(value, 'weight', out);
   out.issues.push(...containerFieldIssues(version, value, 'weight'));
   out.issues.push(...styleFieldIssues(version, value, 'weight'));
+  out.issues.push(...siblingFieldIssues(version, value, 'weight'));
   out.issues.push(...authorshipFieldIssues(version, value, 'weight'));
 }
 
@@ -3936,6 +3970,7 @@ function collectIssues(
     if (v4) {
       issues.push(...containerFieldIssues(version, input.sizing, 'sizing'));
       issues.push(...styleFieldIssues(version, input.sizing, 'sizing'));
+      issues.push(...siblingFieldIssues(version, input.sizing, 'sizing'));
       issues.push(...authorshipFieldIssues(version, input.sizing, 'sizing'));
     }
   }
@@ -4022,6 +4057,7 @@ function collectIssues(
     issues.push(...anchorFieldIssues(version, template));
     issues.push(...containerFieldIssues(version, template, 'template'));
     issues.push(...styleFieldIssues(version, template, 'template'));
+    issues.push(...siblingFieldIssues(version, template, 'template'));
     issues.push(...authorshipFieldIssues(version, template, 'template'));
     if (version === 1 || version === 2) {
       for (const node of nodesOfTypes(template, 'template', ['image'])) {

@@ -16,6 +16,8 @@ import {
 import { tagsOfSet } from './tags';
 import { isSectionRow, tableColumnsOf, type ResolvedColumn } from './tableColumns';
 import { resolvedPlain, styleOf } from './styleResolve';
+import { siblingPositionOf } from './siblingPosition';
+import { siblingFieldValues } from './components/sibling';
 import type {
   AnchorSide,
   FieldObject,
@@ -529,7 +531,7 @@ function addAuthorship(
  * target that does not exist becomes `null` (`broken reference: <field>`). The same holds for the
  * cell of a table `ref` column, with the field written `table[2].column`. The values are the resolved ones (a linked field
  * stored empty follows the annotation's style, `resolvedValues`), and an annotation with a style also carries the
- * reserved `$style.name`. `people` (stage #4149, decision 13) gives the names: a `person` field draws them and a `mentions`
+ * reserved `$style.name` and `$sibling.*`. `people` (stage #4149, decision 13) gives the names: a `person` field draws them and a `mentions`
  * field draws each mention as `@Name`; the other fields are unchanged, and without it the emails show.
  */
 export function drawingValues(
@@ -556,6 +558,8 @@ export function drawingValues(
   // The style's name, a reserved field like `$container.*` that the measure, the arrange and the drawing all read.
   const style = styleOf(p, annotation);
   if (style !== undefined) values[STYLE_NAME_FIELD] = style.name;
+  // The position among the siblings (`$sibling.*`, A4 of #5491): a root has none, so the four stay absent.
+  Object.assign(values, siblingFieldValues(siblingPositionOf(p, annotation.markingId)));
   // The mentions' stored text and faces, for the chip a `markdown` item draws (read by nobody yet).
   if (people !== undefined) Object.assign(values, mentionReserved(type, raw, people));
   addAuthorship(p, annotation, values, people);

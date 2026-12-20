@@ -1698,6 +1698,32 @@ The template (and the `sizing`) reads the name of the annotation's style as it r
 { "type": "text", "text": { "$field": "$style.name", "default": "" } }
 ```
 
+### The `$sibling.*` pseudo-fields (`formatVersion` 5)
+
+A materialized child knows where it sits among its siblings (stage #5491, `component (provisional)`). The template (and the `sizing`) reads it as it reads a field: `{ "$field": "$sibling.index" }`. There are four names, which **are not fields of the type** (the library validator accepts them without the type declaring them, and they do not count as a cited field):
+
+| Name             | Value                                                                                                      |
+| ---------------- | ---------------------------------------------------------------------------------------------------------- |
+| `$sibling.index` | The child's place, from 0.                                                                                 |
+| `$sibling.count` | How many siblings there are, the child included.                                                           |
+| `$sibling.first` | `1` for the first sibling, `0` otherwise: a number, so `$field`, `$if` and `visible` read it as a boolean. |
+| `$sibling.last`  | `1` for the last sibling, `0` otherwise.                                                                   |
+
+The **siblings** are the markings with the same parent **and the same slot** (a child with no stored slot is in the one the component has), in array order, which is the drawing order. A child of another slot of the same parent counts apart. A screen without geometry gives the same to an instance from its parent's children list. **A root has no siblings**: the four are empty, the `$field` takes its `default` and a `$switch` its `default`.
+
+```json
+{
+  "type": "rect",
+  "cornerRadius": {
+    "$if": { "$field": "$sibling.first" },
+    "then": [12, 0, 0, 12],
+    "else": { "$if": { "$field": "$sibling.last" }, "then": [0, 12, 12, 0], "else": 0 }
+  }
+}
+```
+
+This is Material 3's `SegmentedButtonDefaults.itemShape(index, count)`: the first segment rounds its start, the last its end, the middle ones are square. The drawing (the app, the `render_*` PNG) and Arrange's measure read them, and `get_code_hints` gives the same numbers per node as `position: { index, count, first, last }` (`first` and `last` are booleans there), so the code takes `itemShape(index, count)` from the hint instead of counting. Any other `$sibling.*` is the error `field does not exist: $sibling.<name>`; in a component `formatVersion` lower than 5, `only allowed with formatVersion 5`.
+
 ### The `$author.*` and `$editor.*` pseudo-fields (`formatVersion` 4)
 
 The template (and the `sizing`) reads who created the marking and who last edited it, as it reads a field: `{ "$field": "$author.name" }`. They are **not fields of the type** (the library validator accepts them without the type declaring them, and they do not count as cited fields). Six names exist, all text, read from the `created` and `edited` stamps of the marking (or arrow) that owns the annotation (stage #4196):

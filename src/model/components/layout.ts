@@ -67,6 +67,11 @@ import {
 } from './container';
 import { flowExtent, shareByWeight } from './flexShare';
 import type { Library } from './library';
+import {
+  siblingFieldValues,
+  siblingPositionsOfList,
+  type InstanceSibling,
+} from './sibling';
 import type { Instance, Screen } from './screen';
 import { componentSlots, slotForPlacement, slotKey } from './slots';
 import { breakLines, stackLines } from './wrapLines';
@@ -463,7 +468,20 @@ export function layoutScreen(
     return { sizing, weight: resolved.weight, limits };
   };
 
-  const prepare = (node: LayoutNode): Prepared | undefined => {
+  /**
+   * The node with the position the screen gives it among its siblings (`$sibling.*`, A4 of #5491): the children of one
+   * slot of its parent, in list order. A root has none, so its node stays as it is.
+   */
+  const withSibling = (node: LayoutNode, sibling: InstanceSibling | undefined) =>
+    sibling === undefined
+      ? node
+      : { ...node, values: { ...node.values, ...siblingFieldValues(sibling) } };
+
+  const prepare = (
+    source: LayoutNode,
+    sibling?: InstanceSibling,
+  ): Prepared | undefined => {
+    const node = withSibling(source, sibling);
     const component = types.get(node.typeId)?.component;
     if (!component) {
       warn('engine.typeNoComponent', { path: node.id, typeId: node.typeId });
@@ -474,11 +492,19 @@ export function layoutScreen(
       warn('engine.childrenIgnored', { path: node.id });
     const ids = slots.map((s) => ({ id: slotKey(s) }));
     const kidsOf = new Map<string, Prepared[]>(ids.map(({ id }) => [id, []]));
-    if (slots.length > 0)
-      for (const child of node.children) {
-        const prepared = prepare(child);
-        if (prepared) kidsOf.get(slotOfChild(node, child, ids))?.push(prepared);
+    if (slots.length > 0) {
+      const placed = node.children.map((child) => ({
+        child,
+        slot: slotOfChild(node, child, ids),
+      }));
+      const positions = siblingPositionsOfList(
+        placed.map(({ child, slot }) => ({ id: child.id, slot })),
+      );
+      for (const { child, slot } of placed) {
+        const prepared = prepare(child, positions.get(child.id));
+        if (prepared) kidsOf.get(slot)?.push(prepared);
       }
+    }
     const { sizing, weight, limits } = resolveRoot(component, node);
     return {
       node,
