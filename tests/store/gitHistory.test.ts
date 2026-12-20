@@ -1676,3 +1676,88 @@ describe('the switch and the branch rows (stage #5063, BR3)', () => {
     });
   });
 });
+
+describe('the pending conclusions (stage #5290, B2, decision 16)', () => {
+  function pendingHistory(s: Seed, result: { current: RepoFolderResult }) {
+    const removed: string[] = [];
+    const history = createGitHistory({
+      projectId: s.base.project.id,
+      projectHandle: {} as DirectoryHandleLike,
+      folders: {
+        ...fakeFolders({ status: 'permission' }),
+        locate: async () => result.current,
+      },
+      inflate,
+      openProject: signal<Project | null>(s.next),
+      workingFiles: NO_FILES,
+      delay: 0,
+      merge: {
+        proposals: {
+          get: (id: string) => ({ id, status: 'applied' }) as never,
+          create: async (proposal) => ({ ok: true, proposal }),
+          remove: async (id) => {
+            removed.push(id);
+            return { ok: true } as never;
+          },
+        },
+        adoptProject: async (project) => ({ ok: true, revision: project.revision }),
+      },
+    });
+    return { history, removed };
+  }
+
+  it('an ended review while the History is not ready waits in the list and removes nothing', async () => {
+    const s = await seed();
+    const result = { current: { status: 'permission' } as RepoFolderResult };
+    const { history, removed } = pendingHistory(s, result);
+    await history.connect();
+    history.addPendingConclusion('P1', false);
+    expect(history.connection.value.status).toBe('permission');
+    expect(history.pendingConclusions.value).toEqual([{ id: 'P1', own: false }]);
+    expect(removed).toEqual([]);
+  });
+
+  it('the same proposal is listed once', async () => {
+    const s = await seed();
+    const { history } = pendingHistory(s, { current: { status: 'no-folder' } });
+    await history.connect();
+    history.addPendingConclusion('P1', false);
+    history.addPendingConclusion('P1', false);
+    expect(history.pendingConclusions.value).toHaveLength(1);
+  });
+
+  it('once ready, the folder (in no commit) is removed with rule 2 and leaves the list', async () => {
+    const s = await seed();
+    const result = { current: { status: 'permission' } as RepoFolderResult };
+    const { history, removed } = pendingHistory(s, result);
+    await history.connect();
+    history.addPendingConclusion('P1', false);
+    result.current = { status: 'ok', root: s.memory, path: ['projeto'] };
+    await history.connect();
+    await history.idle();
+    await vi.waitFor(() => expect(history.pendingConclusions.value).toEqual([]));
+    expect(removed).toEqual(['P1']);
+  });
+
+  it('while ready an ended review is concluded at once', async () => {
+    const s = await seed();
+    const { history, removed } = pendingHistory(s, {
+      current: { status: 'ok', root: s.memory, path: ['projeto'] },
+    });
+    await history.connect();
+    await history.idle();
+    history.addPendingConclusion('P2', false);
+    await vi.waitFor(() => expect(removed).toEqual(['P2']));
+    expect(history.pendingConclusions.value).toEqual([]);
+  });
+
+  it('closing the project drops the list: the folder stays', async () => {
+    const s = await seed();
+    const { history, removed } = pendingHistory(s, { current: { status: 'permission' } });
+    await history.connect();
+    history.addPendingConclusion('P1', false);
+    history.dispose();
+    expect(history.pendingConclusions.value).toEqual([]);
+    expect(removed).toEqual([]);
+  });
+});

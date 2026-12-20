@@ -3,6 +3,7 @@ import { t } from '../i18n';
 import { Button } from '../ui/controls';
 import { useEditor } from '../ui/EditorContext';
 import { PageNoticeList, usePageNotices } from '../ui/PageNotices';
+import { ConnectToConcludeNotice } from '../ui/review/ConnectToConcludeNotice';
 import { MergeReviewNotice } from '../ui/review/MergeReviewNotice';
 import { ProposalNotices } from '../ui/review/ProposalNotices';
 import type { EditorNotices } from './useEditorNotices';
@@ -32,6 +33,7 @@ export function CanvasNotices({ notices }: { readonly notices: EditorNotices }) 
     <>
       <ProposalNotices />
       <MergeReviewNotice />
+      <ConnectToConcludeNotice />
       <div class="canvas-overlay">
         {readOnly && open.history === undefined && (
           <p class="notice">{t('editor.readOnlyNotice')}</p>

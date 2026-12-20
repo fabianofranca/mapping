@@ -165,6 +165,12 @@ const HEADS = 'refs/heads/';
 // session is opened from `target` by `openHistorySession`.
 
 /** The repository folder is not usable, or is ready. */
+/** A merge review that ended while the repository could not be read, waiting to be concluded. */
+export interface PendingConclusion {
+  readonly id: string;
+  readonly own: boolean;
+}
+
 export type HistoryConnection =
   | { readonly status: 'idle' }
   | { readonly status: 'connecting' }
@@ -257,6 +263,12 @@ export interface GitHistory {
    * merge in progress is a rebase, cherry-pick or stash apply of the merge driver: it still applies.
    */
   readonly endedMerges: ReadonlySignal<ReadonlySet<string>>;
+  /**
+   * The merge proposals whose review ended while the History was not `ready` (stage #5290, B2, decision 16):
+   * kept in memory until the repository connects, then concluded with rule 2 and dropped. Closing the project
+   * drops the list: the folder stays and reviewing it again retries.
+   */
+  readonly pendingConclusions: ReadonlySignal<readonly PendingConclusion[]>;
   /** A merge is in progress: New branch… and Merge branch… are disabled (decision 28). */
   readonly branchActionsBlocked: ReadonlySignal<boolean>;
   /** `granted` or `prompt` (a click can ask): the write actions show; otherwise they stay hidden. */
@@ -334,6 +346,8 @@ export interface GitHistory {
    * resolved line into `MERGE_MSG` and removes `proposals/<id>/`, so the commit never carries it.
    */
   concludeMerge(proposalId: string, writeLine?: boolean): Promise<ConcludeMergeResult>;
+  /** Lists an ended merge review for when the repository connects (runs at once while `ready`); `own`: it was the app's own merge. */
+  addPendingConclusion(proposalId: string, own: boolean): void;
   /** Commits the merge (decision 29): the same as `commit`, whose `commitPlan().merge` and refusals describe it. */
   commitMerge(request: CommitRequest): Promise<CommitOutcome>;
   /** The repository once `connection` is `ready`. */
@@ -519,6 +533,8 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
   const writeAccess = signal<WriteAccess>('unknown');
   const mergeInProgress = signal<MergeInProgressState | null>(null);
   const endedMerges = signal<ReadonlySet<string>>(new Set());
+  const pendingConclusions = signal<readonly PendingConclusion[]>([]);
+  let running = false;
   /** Sets the merge in progress; the proposal of one that ended is remembered in `endedMerges`. */
   const setMerge = (next: MergeInProgressState | null): void => {
     const was = mergeInProgress.peek()?.proposalId ?? null;
@@ -871,6 +887,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
       if (mine !== generation || disposed) return;
       applyExtras(extras);
       connection.value = { status: 'ready' };
+      void runPendingConclusions();
       scheduleUncommitted();
       await loadMore();
     } catch (error) {
@@ -1357,6 +1374,37 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     }
   };
 
+  /**
+   * Concludes every listed review once the connection is `ready` (decision 16): rule 2 for each, the resolved
+   * line only for the app's own merge still in progress that names it. A concluded or kept one leaves the
+   * list; a failed one stays for the next time the repository connects.
+   */
+  const runPendingConclusions = async (): Promise<void> => {
+    if (running || connection.peek().status !== 'ready') return;
+    running = true;
+    try {
+      for (const entry of pendingConclusions.peek()) {
+        const merge = mergeInProgress.peek();
+        const writeLine =
+          merge !== null && merge.ownMerge && merge.proposalId === entry.id;
+        const outcome = await concludeMergeAction(entry.id, writeLine);
+        if (outcome.status === 'concluded' || outcome.status === 'kept') {
+          pendingConclusions.value = pendingConclusions
+            .peek()
+            .filter((c) => c.id !== entry.id);
+        }
+      }
+    } finally {
+      running = false;
+    }
+  };
+
+  const addPendingConclusion = (proposalId: string, own: boolean): void => {
+    if (disposed || pendingConclusions.peek().some((c) => c.id === proposalId)) return;
+    pendingConclusions.value = [...pendingConclusions.peek(), { id: proposalId, own }];
+    void runPendingConclusions();
+  };
+
   /** The switch's environment, or `null` before the connection is ready or without the app's hooks. */
   const switchEnv = (target: SwitchTargetRef): SwitchEnv | null =>
     root === null || deps.switch === undefined
@@ -1577,6 +1625,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
 
   const dispose = (): void => {
     disposed = true;
+    pendingConclusions.value = [];
     stopFollowing();
     reset();
     connection.value = { status: 'idle' };
@@ -1602,6 +1651,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     writeAccess,
     mergeInProgress,
     endedMerges,
+    pendingConclusions,
     branchActionsBlocked,
     canWrite,
     createBranch,
@@ -1619,6 +1669,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     readHeadProject,
     discardMerge: discard,
     concludeMerge: concludeMergeAction,
+    addPendingConclusion,
     mergeRowInfo,
     planMerge,
     rows,

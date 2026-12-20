@@ -315,3 +315,40 @@ describe('Apply and commit…', () => {
     expect(document.querySelector('[data-merge-terminal-help]')).not.toBeNull();
   });
 });
+
+describe('an ended review while the repository cannot be read (stage #5290, B2, decisions 3 and 16)', () => {
+  it('cause of 1.2: with the History in permission, Apply concludes nothing and waits in the list', async () => {
+    const history = connect(null);
+    history.set.connection({ status: 'permission' });
+    const h = await open('accepted', true);
+    fireEvent.click(plainApply() as HTMLButtonElement);
+    await waitFor(() => expect(h.review.derived.proposal.value?.status).toBe('applied'));
+    await flush();
+    // The cause: nothing concluded (the History is not `ready`, so no merge is read)...
+    expect(history.spies.concludeMerge).not.toHaveBeenCalled();
+    // ...and the fix: the ended review is kept for when the repository connects.
+    expect(history.spies.addPendingConclusion).toHaveBeenCalledWith('P1', false);
+    expect(history.pendingConclusions.value).toEqual([{ id: 'P1', own: false }]);
+  });
+
+  it('with no folder connected the review waits in the list the same way', async () => {
+    const history = connect(null);
+    history.set.connection({ status: 'no-folder' });
+    const h = await open('accepted', true);
+    fireEvent.click(plainApply() as HTMLButtonElement);
+    await waitFor(() => expect(h.review.derived.proposal.value?.status).toBe('applied'));
+    await waitFor(() =>
+      expect(history.spies.addPendingConclusion).toHaveBeenCalledWith('P1', false),
+    );
+    expect(history.spies.concludeMerge).not.toHaveBeenCalled();
+  });
+
+  it('a ready History concludes at once and adds nothing to the list', async () => {
+    const history = connect({ ...MERGE, ownMerge: false, proposalId: null });
+    const h = await open('accepted', true);
+    fireEvent.click(plainApply() as HTMLButtonElement);
+    await waitFor(() => expect(h.review.derived.proposal.value?.status).toBe('applied'));
+    await waitFor(() => expect(history.spies.concludeMerge).toHaveBeenCalled());
+    expect(history.spies.addPendingConclusion).not.toHaveBeenCalled();
+  });
+});
