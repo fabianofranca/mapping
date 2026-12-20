@@ -565,7 +565,6 @@ describe('scripts/testing/ listed in the repository', () => {
     expect(files).toEqual(
       [
         'applied-project.mjs',
-        'assinatura.mjs',
         'atspi-allow.py',
         'cloud-up.sh',
         'cloud.d.mts',
