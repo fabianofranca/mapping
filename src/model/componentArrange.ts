@@ -37,6 +37,7 @@ import {
   type ComponentCatalog,
   type MarkingComponent,
 } from './componentCatalog';
+import { mayLieOutside } from './edgeRule';
 import { typeSlots } from './specSlots';
 import {
   anchoredRect,
@@ -1219,6 +1220,8 @@ function arrangeOnce(
     const container = index.containers.get(marking.containerId);
     const outer = imagePixelRect(container ?? { width: 0, height: 0 });
     const where = container?.name ?? marking.containerId;
+    // A laid-out child stays where the layout put it, past the container's edge (the edge rule, D1).
+    if (id !== markingId && mayLieOutside(p, marking)) continue;
     const fixed =
       id === markingId ? slideRect(rect, outer) : clampRect(rect, outer, 'push');
     if (sameRect(rect, fixed)) continue;

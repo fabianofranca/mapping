@@ -165,7 +165,7 @@ file on read.
 - Slot (v27): a `slot` is only on a materialized marking whose parent is a materialized marking (`slot-without-parent` otherwise: on an observation marking, on a loose one, or on one whose parent is an observation marking).
 - Every marking has a null `containerId` (canvas marking, v13) or one of an existing container; `parentId`, if any, is an existing marking.
 - `rect`: integers, width and height **≥ 1 px** (on opening, any marking is valid from 1 px; below that it is `rect-too-small`; gestures and MCP require 8 px on a regular marking, see "Fields of v18"); in the container marking, **entirely inside** the image (`0 ≤ x`,
-  `x + width ≤ image width`; same for `y`); in the canvas marking, no position limit.
+  `x + width ≤ image width`; same for `y`), except a **laid-out child** (stage #5491, schema 34): a materialized marking whose stored parent is a materialized marking of the same container may lie past the image's edge, at its real layout position, with no `rect-out-of-image` (an observation marking never does); in the canvas marking, no position limit.
 - The parent marking is **in the same space** (the same container, or the canvas) and **contains** the child's `rect`. There are no cycles.
 - Containment (v13): see "Fields of v13 (containment)"; the container's `parentId` and the floating marking have rules of their own.
 - Images **do not overlap** on the canvas of their page (`placement` × size × scale); images on different pages never compete for space.
@@ -734,7 +734,11 @@ decided by the tool, from the rectangles, and written to the JSON. Whoever reads
 | `containers[]` | `parentId`    | string or `null` | The canvas marking that wraps the container (see the rules below), or `null`. Computed by the app.                                    |
 
 - **The marking's space.** The container marking (`containerId` filled in) has a `rect` in **pixels of the container's
-  original image**, inside the image, as always. The canvas marking (`containerId: null`) has a `rect`
+  original image**, inside the image, as always, except a **laid-out child** (a materialized marking whose stored parent is a
+  materialized marking of the same container, schema 34): the parent's layout places it, it may lie past the image's edge
+  (a long list draws its last items below the screen), and the container clips every drawing at its edge. It keeps its container and
+  its stored parent, the settle never moves it to the canvas, and neither the validation (`rect-out-of-image`) nor the repair touches it. A tree's root
+  always stays inside the image. The canvas marking (`containerId: null`) has a `rect`
   in **canvas units** (the same as the containers' `placement`), integers, with `x` and `y` possibly
   **negative** and no size limit. The file's `coordinateSystem` remains `image-pixels-exif-oriented`:
   the canvas marking is the **exception**, and the image crop does not apply to it.
