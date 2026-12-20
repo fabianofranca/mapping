@@ -2,7 +2,7 @@
 // the code uses and the drawing does not. Material 3 marks `codeOnly: true` the fields that do not change
 // the look in Compose (accessibility descriptions, gestures and scroll flags, `readOnly`,
 // `beyondViewportPageCount`, `propagateMinConstraints`) and the rest are the visual fields still to draw.
-// This pins the exact remaining list by type; F2 to F5 each remove their types from it, and F5 empties it.
+// This pins the exact remaining list by type; F2 to F5 each remove their types from it (F2 and F3 are gone), and F5 empties it.
 import { describe, expect, it } from 'vitest';
 import { validateLibrary } from '../../src/model/library';
 import { SPEC_FILE, files } from '../support/material3Library';
@@ -10,77 +10,7 @@ import { SPEC_FILE, files } from '../support/material3Library';
 /** The visual fields of each type that only the code uses, in the order the specialization declares them. */
 const REMAINING: Record<string, string[]> = {
   'top-app-bar': ['expandedHeight', 'scrolledContainerColor', 'collapsedHeight'],
-  button: [
-    'defaultElevation',
-    'pressedElevation',
-    'focusedElevation',
-    'hoveredElevation',
-    'disabledElevation',
-    'borderWidth',
-    'color',
-  ],
-  fab: [
-    'shape',
-    'contentColor',
-    'defaultElevation',
-    'pressedElevation',
-    'focusedElevation',
-    'hoveredElevation',
-  ],
-  'extended-fab': [
-    'shape',
-    'contentColor',
-    'defaultElevation',
-    'pressedElevation',
-    'focusedElevation',
-    'hoveredElevation',
-  ],
   'text-field': ['minLines', 'shape'],
-  switch: [
-    'checkedIconColor',
-    'uncheckedIconColor',
-    'disabledCheckedIconColor',
-    'disabledUncheckedIconColor',
-  ],
-  checkbox: [
-    'checkedColor',
-    'uncheckedColor',
-    'checkmarkColor',
-    'disabledCheckedColor',
-    'disabledUncheckedColor',
-    'disabledIndeterminateColor',
-  ],
-  chip: [
-    'shape',
-    'containerColor',
-    'labelColor',
-    'leadingIconContentColor',
-    'trailingIconContentColor',
-    'disabledContainerColor',
-    'disabledLabelColor',
-    'disabledLeadingIconContentColor',
-    'disabledTrailingIconContentColor',
-    'elevation',
-    'pressedElevation',
-    'focusedElevation',
-    'hoveredElevation',
-    'draggedElevation',
-    'disabledElevation',
-    'width',
-    'color',
-    'iconColor',
-    'disabledLeadingIconColor',
-    'disabledTrailingIconColor',
-    'selectedContainerColor',
-    'disabledSelectedContainerColor',
-    'selectedLabelColor',
-    'selectedLeadingIconColor',
-    'selectedTrailingIconColor',
-    'leadingIconColor',
-    'trailingIconColor',
-    'iconContentColor',
-    'disabledIconContentColor',
-  ],
   'navigation-bar': ['containerColor', 'contentColor', 'tonalElevation'],
   'bottom-sheet': [
     'sheetMaxWidth',
@@ -94,21 +24,6 @@ const REMAINING: Record<string, string[]> = {
     'sheetContentColor',
     'sheetTonalElevation',
     'sheetShadowElevation',
-  ],
-  'icon-button': ['shape', 'width', 'color'],
-  'icon-toggle-button': ['shape', 'width', 'color'],
-  'segmented-button': ['selection', 'space'],
-  slider: [
-    'thumbColor',
-    'activeTrackColor',
-    'activeTickColor',
-    'inactiveTrackColor',
-    'inactiveTickColor',
-    'disabledThumbColor',
-    'disabledActiveTrackColor',
-    'disabledActiveTickColor',
-    'disabledInactiveTrackColor',
-    'disabledInactiveTickColor',
   ],
   'search-bar': [
     'shape',

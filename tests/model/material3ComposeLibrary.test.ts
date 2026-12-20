@@ -1604,7 +1604,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     {
       type: 'checkbox',
       old: 'compose: the error state (`SelectedError*` colors) and the custom color fields (`checkedColor`, `uncheckedColor`, `checkmarkColor`, disabled ones) are not drawn; check them on screen',
-      neu: 'compose: the custom color fields only go into the code; the drawing keeps the default colors, so check them on screen',
     },
     {
       type: 'list-item',
@@ -1619,13 +1618,11 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       type: 'icon-button',
       field: 'shape',
       old: 'compose: the drawing ignores `shape` and `width` (they only go to the code); the button always draws the standard 40 dp round container, so mark that size.',
-      neu: 'compose: the drawing ignores `shape` and the outlined `width` and `color` (code only); it always draws the 40 dp round container with a 1 `on-surface` outline',
     },
     {
       type: 'icon-toggle-button',
       field: 'shape',
       old: 'compose: the drawing ignores `shape` and `width` (they only go to the code) and the checked shape of Material expressive; it always draws the standard 40 dp round container.',
-      neu: 'compose: `shape` and the outlined `width` and `color` only go to the code; the drawing is always the 40 dp round container, outlined with a 1 `on-surface` line',
     },
     {
       type: 'segmented-button',

@@ -10738,11 +10738,6 @@
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: the custom color fields only go into the code; the drawing keeps the default colors, so check them on screen",
-              "ref": "docs/checkbox.md"
-            },
-            {
-              "kind": "diverges",
               "message": "compose: the drawing is 48 high and as wide as the container; Compose measures only 24 x 24 with `onClick = null`, so crop the marking accordingly",
               "ref": "docs/checkbox.md"
             }
@@ -15736,14 +15731,7 @@
               "label": "Shape",
               "type": "enum",
               "options": ["none", "extraSmall", "small", "medium", "large", "extraLarge"],
-              "description": "Shape of the icon button.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing ignores `shape` and the outlined `width` and `color` (code only); it always draws the 40 dp round container with a 1 `on-surface` outline",
-                  "ref": "docs/icon-button.md"
-                }
-              ]
+              "description": "Shape of the icon button."
             },
             {
               "key": "width",
@@ -16013,14 +16001,7 @@
               "label": "Shape",
               "type": "enum",
               "options": ["none", "extraSmall", "small", "medium", "large", "extraLarge"],
-              "description": "Shape of the icon button.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: `shape` and the outlined `width` and `color` only go to the code; the drawing is always the 40 dp round container, outlined with a 1 `on-surface` line",
-                  "ref": "docs/icon-toggle-button.md"
-                }
-              ]
+              "description": "Shape of the icon button."
             },
             {
               "key": "width",
@@ -16292,7 +16273,8 @@
                   "message": "compose: `single` and `multi` draw the same check; `selection` picks `SingleChoiceSegmentedButtonRow` or `MultiChoiceSegmentedButtonRow`.",
                   "ref": "docs/segmented-button.md"
                 }
-              ]
+              ],
+              "codeOnly": true
             },
             {
               "key": "enabled",
