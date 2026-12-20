@@ -67,6 +67,7 @@ describe('get_code_hints with `select`', () => {
         'repos',
         'direction',
         'types',
+        'codes',
         'tree',
       ]),
     );
@@ -75,9 +76,9 @@ describe('get_code_hints with `select`', () => {
 
   // Decision 32: the tree alone is at most 10% of the full answer. Measured on the example project (bytes, tree of
   // full): `Order details/Item 1` (list-item) 881 of 23,294 (4%), `Settings/Notifications` (switch) 523 of 37,473
-  // (1%). A marking whose type has `variants` carries each annotation's resolved code in the tree, so the tree is
-  // most of the answer there (`Settings/Filters` row 119,167 of 177,767, a chip 39,516 of 93,909): `select` still
-  // drops `types` and `repos`, but the 10% holds only where the tree is small.
+  // (1%). A marking whose type has `variants` carries its blocks once in `codes` (C1, #5492: `Settings/Filters`
+  // 176,870 bytes before, 99,106 after), so the tree stays the largest part there: `select` still drops `types`,
+  // `codes` and `repos`, but the 10% holds only where the tree is small.
   it.each([
     ['Order details', 'Item 1'],
     ['Settings', 'Notifications'],
