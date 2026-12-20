@@ -3,6 +3,8 @@
  * depend on the engine's closure (`instantiate.ts`). The track and cell computations live in
  * `gridLayout.ts`; here, the measurement ones: the largest cell (`hug`) and the extent of each flow line.
  */
+import { justifySpacing } from './layoutValues';
+import type { LayoutJustify } from './componentFormat';
 import {
   cellExtent,
   spanExtent,
@@ -18,6 +20,12 @@ import {
 export interface GridTracks {
   readonly count?: number | undefined;
   readonly min?: number | undefined;
+  /** `columnWidth`/`rowHeight` (v5): tracks of exactly this size, as many as fit. */
+  readonly fixed?: number | undefined;
+  /** `justifyTracks` (v5): the leftover of the tracks' axis between and around the tracks. */
+  readonly justify?: LayoutJustify | undefined;
+  /** `reverseLines` (v5): the flow lines in the opposite order. */
+  readonly reverseLines?: boolean | undefined;
   /** The track list (v4): `count` is its length. */
   readonly list?: readonly Track[] | undefined;
   /** `true` = the tracks are the columns (width); `false` = the rows (horizontal grid). */
@@ -30,7 +38,14 @@ export const TRACK_KEYS = [
   { key: 'minColumnWidth', field: 'min', vertical: true },
   { key: 'rows', field: 'count', vertical: false },
   { key: 'minRowHeight', field: 'min', vertical: false },
+  { key: 'columnWidth', field: 'fixed', vertical: true },
+  { key: 'rowHeight', field: 'fixed', vertical: false },
 ] as const;
+
+/** The track list `n` tracks of `size` px make (`columnWidth`/`rowHeight`). */
+export function fixedTrackList(count: number, size: number): readonly Track[] {
+  return Array.from({ length: Math.max(1, count) }, () => ({ kind: 'px', px: size }));
+}
 
 /** The track key's expression yielded no value (empty field, `$if` without `else`): the key was not given. */
 export function isTrackAbsent(value: unknown): boolean {
@@ -45,7 +60,10 @@ export function numericValue(value: unknown): number {
 }
 
 /** A valid track value: integer ≥ 1 for `columns`/`rows`, number > 0 for the minimum. */
-export function validTrack(field: 'count' | 'min', value: unknown): number | undefined {
+export function validTrack(
+  field: 'count' | 'min' | 'fixed',
+  value: unknown,
+): number | undefined {
   const n = numericValue(value);
   if (field === 'count') return Number.isInteger(n) && n >= 1 ? n : undefined;
   return Number.isFinite(n) && n > 0 ? n : undefined;
@@ -159,9 +177,26 @@ export function slotTrackGeometry(
   cells: readonly GridCell[],
   naturals: readonly number[],
   content: number | null,
-  spec: { readonly count: number; readonly gap: number },
+  spec: {
+    readonly count: number;
+    readonly gap: number;
+    readonly fixed?: number | undefined;
+    readonly justify?: LayoutJustify | undefined;
+  },
 ): TrackGeometry {
   const { count, gap } = spec;
+  if (list === undefined && spec.fixed !== undefined)
+    return slotTrackGeometry(
+      fixedTrackList(count, spec.fixed),
+      cells,
+      naturals,
+      content,
+      {
+        count,
+        gap,
+        justify: spec.justify,
+      },
+    );
   if (list === undefined) {
     const size =
       content === null
@@ -177,11 +212,21 @@ export function slotTrackGeometry(
   const hugs = hugTrackSizes(list, cells, naturals);
   const extent = content ?? listHugExtent(list, cells, naturals, hugs, gap);
   const sizes = trackSizes(list, extent, gap, hugs);
-  const offsets = trackOffsets(sizes, gap);
+  const used = sizes.reduce((sum, size) => sum + size, 0) + gap * (sizes.length - 1);
+  // `justifyTracks`: the leftover goes between and around the tracks (only with no `fr` track to take it).
+  const free =
+    content === null || list.some((track) => track.kind === 'fr')
+      ? 0
+      : Math.max(0, content - used);
+  const spread = justifySpacing(spec.justify ?? 'start', free, sizes.length);
+  const offsets = trackOffsets(sizes, gap).map(
+    (o, i) => o + spread.offset + spread.extra * i,
+  );
   return {
     offsetOf: (track) => offsets[track] ?? 0,
     extentOf: (track) => sizes[track] ?? 0,
-    spanOf: (track, span) => cellExtent(sizes, track, span, gap),
-    used: sizes.reduce((sum, size) => sum + size, 0) + gap * (sizes.length - 1),
+    spanOf: (track, span) =>
+      cellExtent(sizes, track, span, gap) + spread.extra * Math.max(0, span - 1),
+    used,
   };
 }

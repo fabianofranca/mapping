@@ -541,6 +541,25 @@ export interface LayoutSpec {
   readonly minColumnWidth?: Expr<number>;
   readonly rows?: Expr<number | TrackList>;
   readonly minRowHeight?: Expr<number>;
+  /**
+   * Fixed-size tracks (`formatVersion` 5, decision 23 of #5491; a fifth and sixth track key under the "exactly one" rule):
+   * `columnWidth` (> 0) gives `max(1, floor((content + gap) / (size + gap)))` columns of exactly that size, Compose's
+   * `GridCells.FixedSize` and CSS's `repeat(auto-fill, <n>px)`; `rowHeight` the same on the horizontal grid.
+   */
+  readonly columnWidth?: Expr<number>;
+  readonly rowHeight?: Expr<number>;
+  /**
+   * The leftover of the tracks' axis, between and around the tracks (v5; `grid` only; default `start`): CSS's
+   * `justify-content`. It applies to fixed-size tracks and to a track list with no `fr` track.
+   */
+  readonly justifyTracks?: Expr<LayoutJustify>;
+  /**
+   * The leftover of the cross axis, between and around the flow lines (v5; with `wrap` or in a `grid`; default
+   * `start`): CSS's `align-content`, `FlowRow(verticalArrangement = …)`.
+   */
+  readonly alignLines?: Expr<LayoutJustify>;
+  /** The flow lines in reverse order, the children keeping their order within a line (v5; `grid` only). */
+  readonly reverseLines?: BoolExpr;
 }
 
 /** The tracks of a grid (v4): px (a number ≥ 0), `"<n>fr"` (n > 0) or `"hug"`; 1 to 24 of them. */

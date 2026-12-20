@@ -386,14 +386,15 @@ function checkDirection(
 /** `layout.align` and `layout.justify`: one of `options`, with the hint on a foreign value. */
 function checkLayoutChoice(
   value: Rec,
-  key: 'align' | 'justify',
+  key: 'align' | 'justify' | 'alignLines' | 'justifyTracks',
   options: readonly string[],
   path: string,
   out: Ctx,
 ): void {
   if (!(key in value)) return;
   const at = join(path, key);
-  withValueHint(out, `layout.${key}`, value[key], at, () =>
+  const place: ValuePlace = key === 'align' ? 'layout.align' : 'layout.justify';
+  withValueHint(out, place, value[key], at, () =>
     checkExpr(value[key], at, oneOf(options), out),
   );
 }
@@ -1440,13 +1441,32 @@ const checkLayoutType: Check = (v, p, out) => {
 const WRAP_KEYS = ['wrap', 'lineGap', 'maxPerLine', 'maxLines'];
 
 /** The four grid tracks (v4): exactly one is valid in a literal `grid` layout. */
-const GRID_TRACK_KEYS = ['columns', 'minColumnWidth', 'rows', 'minRowHeight'];
+const GRID_TRACK_KEYS = [
+  'columns',
+  'minColumnWidth',
+  'columnWidth',
+  'rows',
+  'minRowHeight',
+  'rowHeight',
+];
+
+/** The grid keys of `formatVersion` 5 that are not tracks (`justifyTracks`, `reverseLines`): `grid` only. */
+const GRID_V5_KEYS = ['justifyTracks', 'reverseLines'];
+
+/** Every layout key that only exists from `formatVersion` 5 (decision 23 of #5491). */
+const LAYOUT_V5_KEYS = [
+  'columnWidth',
+  'rowHeight',
+  'justifyTracks',
+  'alignLines',
+  'reverseLines',
+];
 
 /** What line wrapping has and the grid does not (`lineGap` is valid in the grid, without `wrap`). */
 const GRID_REJECTED_WRAP_KEYS = WRAP_KEYS.filter((key) => key !== 'lineGap');
 
 const GRID_TRACKS_MESSAGE =
-  'layout: give exactly one of columns, minColumnWidth, rows and minRowHeight';
+  'layout: give exactly one of columns, minColumnWidth, columnWidth, rows, minRowHeight and rowHeight';
 
 /** `minColumnWidth`/`minRowHeight`: a number greater than 0. */
 const checkPositiveNumber = tokenCheck('number', (v, p, out) => {
@@ -1522,17 +1542,22 @@ function checkLayoutFlow(value: Rec, path: string, out: Ctx): void {
       'reverse',
       'itemSize',
       'scroll',
+      'alignLines',
       ...WRAP_KEYS,
       ...GRID_TRACK_KEYS,
+      ...GRID_V5_KEYS,
     ],
     path,
     out,
     'layout',
   );
   checkWrapKeys(value, path, out);
-  if (isExprObject(value.type)) checkTrackKeys(value, path, out);
-  else
-    for (const key of GRID_TRACK_KEYS)
+  checkAlignLines(value, path, out);
+  if (isExprObject(value.type)) {
+    checkTrackKeys(value, path, out);
+    checkGridV5Keys(value, path, out);
+  } else
+    for (const key of [...GRID_TRACK_KEYS, ...GRID_V5_KEYS])
       if (key in value) add(out, join(path, key), 'only valid in a grid layout');
   if ('gap' in value) checkExpr(value.gap, join(path, 'gap'), checkFlowGap, out);
   if ('padding' in value)
@@ -1582,6 +1607,21 @@ const checkTrackCount = tokenCheck('number', (v, p, out) => {
   });
 });
 
+/** `alignLines` (v5): one of the six `justify` values, only with `wrap`. */
+function checkAlignLines(value: Rec, path: string, out: Ctx): void {
+  if (!('alignLines' in value)) return;
+  checkLayoutChoice(value, 'alignLines', LAYOUT_JUSTIFIES, path, out);
+  if (!('wrap' in value) || value.wrap === 'none')
+    add(out, join(path, 'alignLines'), 'only valid with wrap');
+}
+
+/** `justifyTracks` (one of the six `justify` values) and `reverseLines` (boolean), of a grid layout (v5). */
+function checkGridV5Keys(value: Rec, path: string, out: Ctx): void {
+  checkLayoutChoice(value, 'justifyTracks', LAYOUT_JUSTIFIES, path, out);
+  if ('reverseLines' in value)
+    checkBoolExpr(value.reverseLines, join(path, 'reverseLines'), out);
+}
+
 /** The values of the track keys present: `columns`/`rows` integers or lists, `min*` numbers greater than 0. */
 function checkTrackKeys(value: Rec, path: string, out: Ctx): void {
   for (const key of GRID_TRACK_KEYS) {
@@ -1605,8 +1645,8 @@ function trackKeysAreValid(value: Rec): boolean {
   const keys = GRID_TRACK_KEYS.filter((key) => key in value);
   if (keys.length === 1) return true;
   const sameOrientation =
-    keys.every((key) => key === 'columns' || key === 'minColumnWidth') ||
-    keys.every((key) => key === 'rows' || key === 'minRowHeight');
+    keys.every((key) => ['columns', 'minColumnWidth', 'columnWidth'].includes(key)) ||
+    keys.every((key) => ['rows', 'minRowHeight', 'rowHeight'].includes(key));
   return keys.length > 1 && sameOrientation && keys.every((k) => isExprObject(value[k]));
 }
 
@@ -1625,6 +1665,7 @@ function checkGridLayout(value: Rec, path: string, out: Ctx): void {
       'itemSize',
       'scroll',
       ...GRID_TRACK_KEYS,
+      ...GRID_V5_KEYS,
       ...GRID_REJECTED_WRAP_KEYS,
     ],
     path,
@@ -1637,6 +1678,7 @@ function checkGridLayout(value: Rec, path: string, out: Ctx): void {
     if (key in value) add(out, join(path, key), 'not valid in a grid layout');
   if (!trackKeysAreValid(value)) add(out, path, GRID_TRACKS_MESSAGE);
   checkTrackKeys(value, path, out);
+  checkGridV5Keys(value, path, out);
   for (const key of ['gap', 'lineGap'])
     if (key in value) checkExpr(value[key], join(path, key), checkNonNegative, out);
   if ('padding' in value)
@@ -2667,6 +2709,30 @@ function fillMaxVersionIssues(
   };
   walk(template, 'template');
   flag(sizing, 'sizing');
+  return out;
+}
+
+/**
+ * The grid and flow keys of A5 (`columnWidth`, `rowHeight`, `justifyTracks`, `alignLines`, `reverseLines`) in a
+ * version before 5: `only allowed with formatVersion 5`, at the key's path. Walks every `layout` of the template (a
+ * frame's, a slot's and a `repeat`'s).
+ */
+function layoutV5KeyIssues(version: unknown, template: unknown): ComponentIssue[] {
+  const out: ComponentIssue[] = [];
+  if (typeof version === 'number' && version >= COMPONENT_FORMAT_VERSION_LAYOUT)
+    return out;
+  const walk = (node: unknown, at: string): void => {
+    if (!isRecord(node)) return;
+    if (isRecord(node.layout))
+      for (const key of LAYOUT_V5_KEYS)
+        if (key in node.layout)
+          addIssue(out, join(join(at, 'layout'), key), V5_ONLY_MESSAGE);
+    if (Array.isArray(node.children))
+      node.children.forEach((c: unknown, i) => walk(c, `${join(at, 'children')}[${i}]`));
+    if (node.type === 'repeat') walk(node.template, join(at, 'template'));
+    if (node.type === 'slot') walk(node.fallback, join(at, 'fallback'));
+  };
+  walk(template, 'template');
   return out;
 }
 
@@ -4039,6 +4105,7 @@ function collectIssues(
       ),
     );
     issues.push(...fillMaxVersionIssues(version, template, input.sizing));
+    issues.push(...layoutV5KeyIssues(version, template));
     issues.push(...shadowListVersionIssues(version, template));
     issues.push(...innerShadowVersionIssues(version, template));
     issues.push(...keyExpressionVersionIssues(version, template));

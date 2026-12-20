@@ -67,7 +67,7 @@ import {
   slotTrackGeometry,
   validTrack,
 } from './gridPlan';
-import { breakLines, stackLines } from './wrapLines';
+import { breakLines, stackLines, stackLinesAligned } from './wrapLines';
 import { flowExtent, shareByWeight } from './flexShare';
 
 /**
@@ -80,6 +80,12 @@ export interface ResolvedGrid {
   /** The track list of `columns`/`rows` (v4); `count` is its length. */
   readonly tracks?: readonly Track[] | undefined;
   readonly min?: number | undefined;
+  /** `columnWidth`/`rowHeight` (v5): tracks of exactly this size, as many as fit. */
+  readonly fixed?: number | undefined;
+  /** `justifyTracks` (v5): the leftover of the tracks' axis between and around the tracks. */
+  readonly justifyTracks?: LayoutJustify | undefined;
+  /** `reverseLines` (v5): the flow lines in the opposite order. */
+  readonly reverseLines?: boolean | undefined;
   readonly orientation: 'vertical' | 'horizontal';
 }
 
@@ -98,6 +104,8 @@ export interface ResolvedSlotLayout {
   readonly lineGap: number;
   readonly maxPerLine?: number | undefined;
   readonly maxLines?: number | undefined;
+  /** `layout.alignLines` (v5; with `wrap` or in a `grid`): the cross leftover between and around the lines. */
+  readonly alignLines?: LayoutJustify | undefined;
   /**
    * `layout.itemSize` (`row`/`column`, without `wrap`; decision 26 of #5128): the size each child gets on the main axis,
    * a number of px or `"fill"` (the slot's content extent); absent when the key is absent or invalid.
@@ -191,7 +199,10 @@ function limitCount(
 function resolveWrap(
   layout: LayoutSpec,
   values: FieldValues,
-): Pick<ResolvedSlotLayout, 'wrap' | 'lineGap' | 'maxPerLine' | 'maxLines'> {
+): Pick<
+  ResolvedSlotLayout,
+  'wrap' | 'lineGap' | 'maxPerLine' | 'maxLines' | 'alignLines'
+> {
   const wrap = choice(layout.wrap, LAYOUT_WRAPS, 'none', values);
   if (wrap === 'none') return { wrap, lineGap: 0 };
   return {
@@ -202,7 +213,18 @@ function resolveWrap(
     ),
     maxPerLine: limitCount(layout.maxPerLine, values),
     maxLines: limitCount(layout.maxLines, values),
+    ...alignLinesOf(layout, values),
   };
+}
+
+/** `alignLines`: one of the six `justify` values (`start` is the same as no key). */
+function alignLinesOf(
+  layout: LayoutSpec,
+  values: FieldValues,
+): { alignLines?: LayoutJustify } {
+  if (layout.alignLines === undefined) return {};
+  const align = choice(layout.alignLines, LAYOUT_JUSTIFIES, 'start', values);
+  return align === 'start' ? {} : { alignLines: align };
 }
 
 /** The slot's `itemSize`: `"fill"` or a number of px ≥ 0; anything else (no key, a wrong value) is no `itemSize`. */
@@ -229,15 +251,35 @@ function resolveGrid(layout: LayoutSpec, values: FieldValues): ResolvedGrid {
   );
   const chosen = present.find((p) => !isTrackAbsent(p.value)) ?? present[0];
   const orientation = chosen?.entry.vertical === false ? 'horizontal' : 'vertical';
-  if (chosen === undefined) return { count: 1, orientation };
+  const extras = gridExtras(layout, values);
+  if (chosen === undefined) return { count: 1, orientation, ...extras };
   const tracks =
     chosen.entry.field === 'count' ? parseTrackList(chosen.value) : undefined;
-  if (tracks !== undefined) return { count: tracks.length, tracks, orientation };
+  if (tracks !== undefined)
+    return { count: tracks.length, tracks, orientation, ...extras };
   const value = validTrack(chosen.entry.field, chosen.value);
-  if (value === undefined) return { count: 1, orientation };
-  return chosen.entry.field === 'min'
-    ? { min: value, orientation }
-    : { count: value, orientation };
+  if (value === undefined) return { count: 1, orientation, ...extras };
+  if (chosen.entry.field === 'min') return { min: value, orientation, ...extras };
+  if (chosen.entry.field === 'fixed') return { fixed: value, orientation, ...extras };
+  return { count: value, orientation, ...extras };
+}
+
+/** `justifyTracks` and `reverseLines` of a grid (v5). */
+function gridExtras(
+  layout: LayoutSpec,
+  values: FieldValues,
+): Pick<ResolvedGrid, 'justifyTracks' | 'reverseLines'> {
+  const justify =
+    layout.justifyTracks === undefined
+      ? 'start'
+      : choice(layout.justifyTracks, LAYOUT_JUSTIFIES, 'start', values);
+  const reverse =
+    layout.reverseLines !== undefined &&
+    evaluateBoolean(layout.reverseLines, values, false);
+  return {
+    ...(justify === 'start' ? {} : { justifyTracks: justify }),
+    ...(reverse ? { reverseLines: true } : {}),
+  };
 }
 
 /**
@@ -757,7 +799,12 @@ function layoutPhysical(
   const extents = wrapped
     ? members.map((line) => lineExtent(layout, row, line))
     : [geometry.crossContent];
-  const stacked = stackLines(extents, layout.lineGap, layout.wrap === 'wrap-reverse');
+  const stacked = stackLinesAligned(
+    extents,
+    layout.lineGap,
+    layout.wrap === 'wrap-reverse',
+    { align: wrapped ? layout.alignLines : undefined, content: geometry.crossContent },
+  );
   const out: Box[] = children.map((c) => c.box);
   broken.lines.forEach((line, k) => {
     const place = placeLine(layout, geometry, line, sized, {
@@ -1056,6 +1103,45 @@ function cellAxes(
   };
 }
 
+/** The tracks' geometry of a planned grid: sizes, offsets and the `justifyTracks` spread. */
+function gridTrackGeometry(
+  layout: ResolvedSlotLayout,
+  children: readonly LayoutChild[],
+  plan: GridPlan,
+  content: number | null,
+): ReturnType<typeof slotTrackGeometry> {
+  return slotTrackGeometry(
+    layout.grid?.tracks,
+    plan.cells,
+    plan.order.map((i) => gridSize(children[i] as LayoutChild, plan.vertical, true)),
+    content,
+    {
+      count: plan.count,
+      gap: layout.gap,
+      fixed: layout.grid?.fixed,
+      justify: layout.grid?.justifyTracks,
+    },
+  );
+}
+
+/** Where each flow line starts on the line axis (`reverseLines` and the `alignLines` spread in `extent`). */
+function gridLineTops(
+  layout: ResolvedSlotLayout,
+  plan: GridPlan,
+  extent: number,
+): ReturnType<typeof stackLinesAligned> {
+  const { padding } = layout;
+  const pads = plan.vertical
+    ? padding.top + padding.bottom
+    : padding.left + padding.right;
+  return stackLinesAligned(
+    plan.extents,
+    layout.lineGap,
+    layout.grid?.reverseLines === true,
+    { align: layout.alignLines, content: extent - pads },
+  );
+}
+
 /** The (rounded) rectangles of the children in the grid cells: `justify` on the tracks, `align` on the lines. */
 function layoutGrid(
   slot: Box,
@@ -1070,14 +1156,8 @@ function layoutGrid(
     : slot.height - padding.top - padding.bottom;
   const fStart = vertical ? slot.y + padding.top : slot.x + padding.left;
   const plan = planGrid(layout, children, tContent);
-  const tracks = slotTrackGeometry(
-    layout.grid?.tracks,
-    plan.cells,
-    plan.order.map((i) => gridSize(children[i] as LayoutChild, vertical, true)),
-    tContent,
-    { count: plan.count, gap: layout.gap },
-  );
-  const stacked = stackLines(plan.extents, layout.lineGap, false);
+  const tracks = gridTrackGeometry(layout, children, plan, tContent);
+  const stacked = gridLineTops(layout, plan, vertical ? slot.height : slot.width);
   const out: Box[] = children.map((c) => c.box);
   for (const cell of plan.cells) {
     const index = plan.order[cell.index] as number;
@@ -1117,7 +1197,7 @@ function gridExtent(
     plan.cells,
     plan.order.map((i) => gridSize(children[i] as LayoutChild, plan.vertical, true)),
     null,
-    { count: plan.count, gap: layout.gap },
+    { count: plan.count, gap: layout.gap, fixed: layout.grid?.fixed },
   );
   const flow = stackLines(plan.extents, layout.lineGap, false).total;
   return plan.vertical

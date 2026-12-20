@@ -115,16 +115,23 @@ export function clampSpan(value: unknown, count: number): number {
 /**
  * How many tracks the grid has. `count` (`columns`/`rows`) already comes as an integer ≥ 1. With `min`
  * (`minColumnWidth`/`minRowHeight`), `max(1, floor((content + gap) / (min + gap)))`, the
- * `GridCells.Adaptive`; with no known content (`null`), one track.
+ * `GridCells.Adaptive` (and `fixed`, `GridCells.FixedSize`, the same count of tracks of exactly that size); with no
+ * known content (`null`), one track.
  */
 export function trackCount(
-  spec: { readonly count?: number | undefined; readonly min?: number | undefined },
+  spec: {
+    readonly count?: number | undefined;
+    readonly min?: number | undefined;
+    /** `columnWidth`/`rowHeight` (v5): as many tracks of exactly that size as fit, like the minimum's count. */
+    readonly fixed?: number | undefined;
+  },
   content: number | null,
   gap: number,
 ): number {
   if (spec.count !== undefined) return Math.max(1, Math.floor(spec.count));
-  if (spec.min === undefined || content === null || !(spec.min > 0)) return 1;
-  return Math.max(1, Math.floor((content + gap) / (spec.min + gap) + 1e-9));
+  const size = spec.min ?? spec.fixed;
+  if (size === undefined || content === null || !(size > 0)) return 1;
+  return Math.max(1, Math.floor((content + gap) / (size + gap) + 1e-9));
 }
 
 /** The size of each track: `(content − gaps) / n` (the `1fr` of each). */

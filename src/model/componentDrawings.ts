@@ -7,6 +7,7 @@ import {
   slotScrollAxis,
 } from './components/arrange';
 import { intersectClips } from './components/box';
+import { childrenOutsideMaxLines } from './slotMaxLines';
 import { containsRect, imagePixelRect } from './geometry';
 import { mayLieOutside } from './edgeRule';
 import type {
@@ -337,6 +338,8 @@ interface Entry {
   readonly offers: ProvidedValues | undefined;
   /** What each slot with `clip` of this marking imposes on its children. */
   readonly slotClips: ReadonlyMap<string, SlotClip>;
+  /** The child markings past a slot's `maxLines`, which are not drawn. */
+  readonly outsideMaxLines: ReadonlySet<string>;
   /** What this marking receives from the slot of its parent that it is in. */
   readonly received: Received;
   /** What each child receives: its slot's clip and shapes inside what this marking received. */
@@ -555,11 +558,15 @@ function childReceived(
   received: Received,
   before: ReadonlyMap<string, Received> | undefined,
   hiddenSlots: ReadonlySet<string>,
+  outsideMaxLines: ReadonlySet<string>,
 ): ReadonlyMap<string, Received> {
   const out = new Map<string, Received>();
   for (const [childId, slot] of slotOf) {
     const own = slot === null ? undefined : slotClips.get(slot);
-    const hidden = received.hidden || (slot !== null && hiddenSlots.has(slot));
+    const hidden =
+      received.hidden ||
+      (slot !== null && hiddenSlots.has(slot)) ||
+      outsideMaxLines.has(childId);
     out.set(childId, receivedFrom(own, received, before?.get(childId), hidden));
   }
   return out;
@@ -1132,6 +1139,8 @@ interface DrawInput {
 
 interface Drawn {
   readonly drawing: ComponentDrawing;
+  /** The child markings past a slot's `maxLines`: not drawn (decision 23 of #5491). */
+  readonly outsideMaxLines: ReadonlySet<string>;
   readonly offers: ProvidedValues | undefined;
   readonly slotClips: ReadonlyMap<string, SlotClip>;
 }
@@ -1292,6 +1301,13 @@ function draw(input: DrawInput): Drawn {
           pagerAxesOf(mc.component, withContainer(input.values, input.container)),
         )
       : {};
+  const outside = childrenOutsideMaxLines(
+    mc.component,
+    withContainer(input.values, input.container),
+    facts.slots,
+    new Map(input.kids.map((k) => [k.id, k.rect])),
+    space.density,
+  );
   const drawing: ComponentDrawing = {
     markingId,
     containerId,
@@ -1299,7 +1315,7 @@ function draw(input: DrawInput): Drawn {
     specId: mc.specId,
     layerId: mc.annotation.layerId,
     root: withRootMatrix(instantiated.root, rect, space.density),
-    warnings: [...messages, ...valueWarnings],
+    warnings: [...messages, ...valueWarnings, ...outside.warnings],
     overflow: Object.keys(found).length > 0,
     shortfalls: found,
     ...facts,
@@ -1309,6 +1325,7 @@ function draw(input: DrawInput): Drawn {
   };
   return {
     drawing,
+    outsideMaxLines: outside.hidden,
     offers: provides,
     slotClips:
       screen === undefined ? slotClipsOf(instantiated.root, space) : NO_SLOT_CLIPS,
@@ -1576,6 +1593,7 @@ export function createDrawingCache(): DrawingCache {
                 received,
                 before.childReceived,
                 hiddenSlotIds(before.drawing),
+                before.outsideMaxLines,
               ),
               drawing: withReceived(before.drawing, received),
             };
@@ -1586,7 +1604,7 @@ export function createDrawingCache(): DrawingCache {
         passHidden(passed, children.get(marking.id), received);
         continue;
       }
-      const { drawing, offers, slotClips } = draw({
+      const { drawing, offers, slotClips, outsideMaxLines } = draw({
         mc,
         markingId: marking.id,
         containerId: marking.containerId,
@@ -1615,6 +1633,7 @@ export function createDrawingCache(): DrawingCache {
         received,
         before?.childReceived,
         hiddenSlotIds(drawing),
+        outsideMaxLines,
       );
       for (const [id, r] of forChildren) passed.set(id, r);
       passHidden(passed, children.get(marking.id), received);
@@ -1645,6 +1664,7 @@ export function createDrawingCache(): DrawingCache {
         provided,
         offers,
         slotClips: stableClips,
+        outsideMaxLines,
         received,
         childReceived: forChildren,
         drawing,

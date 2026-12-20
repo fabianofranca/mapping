@@ -417,3 +417,83 @@ describe('engine: a list by expression and in the repeat', () => {
     expect(warnings).toEqual([]);
   });
 });
+
+// A5 (#5545, decision 23 of #5491): `columnWidth`/`rowHeight` (fixed-size tracks) and `justifyTracks`, from
+// `formatVersion` 5.
+describe('engine: fixed-size tracks and justifyTracks (v5)', () => {
+  const build5 = (template: Json, box = BOX) => {
+    const result = instantiate(
+      { ...file(template), formatVersion: 5 } as never,
+      {} as never,
+      box,
+      { measure: approximateMeasurer },
+    );
+    const boxes = absoluteBoxes(result.root);
+    const nodes = [...walk(result.root)];
+    const at = (name: string) => {
+      const node = nodes.find((n) => n.name === name) as SceneNode;
+      const b = boxes.get(node.id) ?? { x: 0, y: 0 };
+      return { x: b.x, y: b.y, width: node.width, height: node.height };
+    };
+    return { ...result, at };
+  };
+  const wide = { x: 0, y: 0, width: 328, height: 200 };
+
+  it('columnWidth 100 with gap 8 in 328 gives 3 tracks of 100 and the leftover stays at the end', () => {
+    const { at, warnings } = build5(grid({ columnWidth: 100, gap: 8 }, fills(4)), wide);
+    expect([0, 1, 2].map((i) => at(`k${i}`).x)).toEqual([0, 108, 216]);
+    expect([0, 1, 2].map((i) => at(`k${i}`).width)).toEqual([100, 100, 100]);
+    expect(at('k3')).toMatchObject({ x: 0, y: 20, width: 100 });
+    expect(warnings).toEqual([]);
+  });
+
+  it('justifyTracks: space-between puts 14 between the 3 tracks (8 + 12 ÷ 2)', () => {
+    const { at } = build5(
+      grid({ columnWidth: 100, gap: 8, justifyTracks: 'space-between' }, fills(3)),
+      wide,
+    );
+    expect([0, 1, 2].map((i) => at(`k${i}`).x)).toEqual([0, 114, 228]);
+  });
+
+  it('justifyTracks: center, end, space-around and space-evenly share the 12 left', () => {
+    const xs = (justifyTracks: string) => {
+      const { at } = build5(
+        grid({ columnWidth: 100, gap: 8, justifyTracks }, fills(3)),
+        wide,
+      );
+      return [0, 1, 2].map((i) => at(`k${i}`).x);
+    };
+    expect(xs('center')).toEqual([6, 114, 222]);
+    expect(xs('end')).toEqual([12, 120, 228]);
+    expect(xs('space-around')).toEqual([2, 114, 226]);
+    expect(xs('space-evenly')).toEqual([3, 114, 225]);
+  });
+
+  it('justifyTracks also spreads a px track list with no fr track', () => {
+    const { at } = build5(
+      grid({ columns: [100, 100], gap: 8, justifyTracks: 'end' }, fills(2)),
+      wide,
+    );
+    expect([0, 1].map((i) => at(`k${i}`).x)).toEqual([120, 228]);
+  });
+
+  it('rowHeight lays out the horizontal grid: as many rows of that height as fit', () => {
+    const { at } = build5(
+      grid(
+        { rowHeight: 40, gap: 4 },
+        Array.from({ length: 5 }, (_, i) => rect(`k${i}`, 30, 'fill')),
+      ),
+      { x: 0, y: 0, width: 372, height: 130 },
+    );
+    // floor((130 + 4) ÷ 44) = 3 rows of 40; the fourth child starts the second column.
+    expect([0, 1, 2].map((i) => at(`k${i}`).y)).toEqual([0, 44, 88]);
+    expect(at('k0').height).toBe(40);
+    expect(at('k3')).toMatchObject({ x: 30, y: 0 });
+  });
+
+  it('a track narrower than the box is one track: columnWidth 500 in 328 still has one of 500', () => {
+    const { at } = build5(grid({ columnWidth: 500 }, fills(2)), wide);
+    expect(at('k0')).toMatchObject({ x: 0, width: 500 });
+    expect(at('k1')).toMatchObject({ x: 0, y: 20 });
+  });
+});
