@@ -121,6 +121,18 @@ function axis(key: 'width' | 'height'): readonly KeyEquivalent[] {
     node(
       key,
       {
+        css: `\`${key}: 100%\` (\`flex: 1\` shares; this takes what is left)`,
+        compose: `\`Modifier.fillMax${Dim}()\``,
+        swiftui: `\`.frame(max${Dim}: .infinity)\``,
+        flutter: '`double.infinity`',
+        auto: 'fill container (takes what is left)',
+      },
+      [],
+      'fill-max',
+    ),
+    node(
+      key,
+      {
         css: `\`${key}: min-content\``,
         compose: `\`IntrinsicSize.Min\``,
         swiftui: '`.fixedSize()`',

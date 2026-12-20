@@ -1059,7 +1059,7 @@ const checkSize = tokenCheck('number', (value, path, out) => {
   add(
     out,
     path,
-    'expected a number greater than or equal to 0, "fill", "fill-max", "hug", "min-content", "max-content" or "<number>%"',
+    'expected a number greater than or equal to 0, "fill", "hug", "min-content", "max-content" or "<number>%"',
   );
 });
 
@@ -3738,7 +3738,7 @@ const checkSizingAxis = tokenCheck('number', (value, path, out) => {
   add(
     out,
     path,
-    'expected a number greater than or equal to 0, "fill", "fill-max", "hug", "min-content" or "max-content"',
+    'expected a number greater than or equal to 0, "fill", "hug", "min-content" or "max-content"',
   );
 });
 
