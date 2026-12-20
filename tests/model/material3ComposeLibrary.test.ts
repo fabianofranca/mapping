@@ -2569,3 +2569,15 @@ describe('LA4: Fixed width (dp) and Fixed height (dp) fields', () => {
     });
   });
 });
+
+describe('the checkbox notices (stage #5509, decision 8)', () => {
+  const notices = () => (typeOf('checkbox').notices ?? []).map((n) => n.message);
+
+  it('no notice says "48 x 40": the drawing is 48 tall', () => {
+    for (const message of notices()) expect(message).not.toContain('48 x 40');
+  });
+
+  it('the notice that stays names `onClick = null`', () => {
+    expect(notices().some((m) => m.includes('`onClick = null`'))).toBe(true);
+  });
+});
