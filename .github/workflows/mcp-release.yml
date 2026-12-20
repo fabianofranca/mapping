@@ -128,23 +128,18 @@ jobs:
             echo "--version printed '$got', expected '${TAG#mcp-v}' (no suffix)." >&2
             exit 1
           fi
-          # The signature extractor (`.mjs`, no dependencies) also runs outside the repository.
-          cp "$GITHUB_WORKSPACE/dist-mcp/mapping-signature.mjs" .
-          node mapping-signature.mjs --help > /dev/null
 
       - name: Checksum
         working-directory: dist-mcp
         run: |
           sha256sum mapping-mcp.js > mapping-mcp.js.sha256
-          sha256sum mapping-signature.mjs > mapping-signature.mjs.sha256
 
-      # The published files stay together in `release-assets/`: the server, the signature extractor, the `.sha256` files and the
+      # The published files stay together in `release-assets/`: the server, the `.sha256` files and the
       # workspace ones (the workspace files script runs once).
       - name: Release files
         run: |
           mkdir release-assets
           cp dist-mcp/mapping-mcp.js dist-mcp/mapping-mcp.js.sha256 release-assets/
-          cp dist-mcp/mapping-signature.mjs dist-mcp/mapping-signature.mjs.sha256 release-assets/
           node scripts/release/workspaceAssets.mjs release-assets > /dev/null
 
       - name: Publish to the Release
@@ -162,7 +157,7 @@ jobs:
               "${assets[@]}" \
               --title "$TAG" \
               --target "$(git rev-parse HEAD)" \
-              --notes "Mapping MCP server. Copy \`mapping-mcp.js\` to \`tools/\` in your repository and register it in \`.mcp.json\`. It also brings the workspace's \`setup.sh\`, the \`SKILL.md\` skill, the \`AGENTS.mapping.md\` rules and the \`watch-comments.mjs\` watcher, the \`watch-conversations.SKILL.md\` skill that wakes the agent in the same chat, the \`screen-builder.SKILL.md\` skill that builds a screen from a request or a reference image, and the \`mapping-signature.mjs\` signature extractor, each with its \`.sha256\`. Instructions in docs/MCP.md. To update a workspace that still has the old \`setup.sh\`, once: \`curl -fsSL https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/setup.sh -o setup.sh && chmod +x setup.sh && ./setup.sh\`."
+              --notes "Mapping MCP server. Copy \`mapping-mcp.js\` to \`tools/\` in your repository and register it in \`.mcp.json\`. It also brings the workspace's \`setup.sh\`, the \`SKILL.md\` skill, the \`AGENTS.mapping.md\` rules and the \`watch-comments.mjs\` watcher, the \`watch-conversations.SKILL.md\` skill that wakes the agent in the same chat, the \`screen-builder.SKILL.md\` skill that builds a screen from a request or a reference image, each with its \`.sha256\`. Instructions in docs/MCP.md. To update a workspace that still has the old \`setup.sh\`, once: \`curl -fsSL https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/setup.sh -o setup.sh && chmod +x setup.sh && ./setup.sh\`."
           fi
 
   # Deleted by ancestry (the epic's provisional version may change); not after a failed `release`.

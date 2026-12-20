@@ -1,6 +1,6 @@
 // @vitest-environment node
 // Stage #424 (PL1, decision 2): the full round runs in parallel blocks (5, stage #841, RB4; 6 since stage #2024; 7 since stage #2625). The blocks table
-// of docs/TESTING-NUVEM.md is checked against the steps of docs/TESTING.md: a new test script (R26)
+// of docs/TESTING-NUVEM.md is checked against the steps of docs/TESTING.md: a new test script (R27)
 // or a new step outside the table makes this test fail until it is put in a block.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -200,7 +200,7 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
   it('the guide has the steps from R0 to R137 and the table has 8 blocks numbered 1 to 8', () => {
     expect(steps.length).toBeGreaterThan(200);
     expect(steps.some((s) => s.startsWith('R17.'))).toBe(true);
-    expect(steps.some((s) => s.startsWith('R26.'))).toBe(true);
+    expect(steps.some((s) => s.startsWith('R27.'))).toBe(true);
     expect(blocks.map((b) => b.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
   });
 

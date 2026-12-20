@@ -250,44 +250,6 @@ const mcpWriterImports = ['node:fs', 'node:fs/promises', 'fs', 'fs/promises'].ma
   }),
 );
 
-// signature/ (signature extractor, stage #1079 S3) runs only on Node and does no networking: it reads the
-// code file it is given and only writes the `--out` (module `cli.ts`). From the app, only `src/model/`.
-const signatureNetworkGlobals = [
-  'fetch',
-  'XMLHttpRequest',
-  'WebSocket',
-  'EventSource',
-].map((name) => ({ name, message: 'signature/ does not make network requests.' }));
-const signatureImportPatterns = [
-  {
-    group: mcpOnlyFromModel.flatMap((dir) => [`**/src/${dir}`, `**/src/${dir}/**`]),
-    message: 'signature/ may only import src/model/.',
-  },
-  {
-    group: ['konva', 'konva/*', 'idb', 'jszip', 'preact', 'preact/*', '@preact/*'],
-    message: 'signature/ must not import UI, canvas or storage.',
-  },
-  {
-    group: [
-      'node:http',
-      'node:https',
-      'node:http2',
-      'node:net',
-      'node:tls',
-      'node:dns',
-      'node:dgram',
-      'node:child_process',
-      'node:worker_threads',
-      'node:cluster',
-    ],
-    message: 'signature/ does not make network requests or spawn processes.',
-  },
-];
-const signatureWriterImports = mcpWriterImports.map((entry) => ({
-  ...entry,
-  message: 'signature/ only writes in cli.ts (the `--out`).',
-}));
-
 export default tseslint.config(
   {
     ignores: [
@@ -461,29 +423,6 @@ export default tseslint.config(
       ],
     },
   },
-  // Signature extractor: pure Node; only `cli.ts` and `build.mjs` write to disk.
-  {
-    files: ['signature/**/*.{ts,mjs}'],
-    languageOptions: { globals: globals.node },
-    rules: {
-      'no-restricted-globals': [
-        'error',
-        ...restrictedGlobals,
-        ...signatureNetworkGlobals,
-      ],
-      'no-restricted-imports': [
-        'error',
-        { patterns: signatureImportPatterns, paths: signatureWriterImports },
-      ],
-    },
-  },
-  {
-    files: ['signature/cli.ts', 'signature/build.mjs'],
-    rules: {
-      'no-restricted-imports': ['error', { patterns: signatureImportPatterns }],
-    },
-  },
-  { files: ['tests/signature/**/*.ts'], languageOptions: { globals: globals.node } },
   { files: ['tests/mcp/**/*.ts'], languageOptions: { globals: globals.node } },
   // Format plugins (stage #1923, decision 22): classic scripts (no `import`/`export`) that run in
   // QuickJS, with only the ECMAScript built-ins and a silent `console`. `generate` and `parse` are
@@ -548,7 +487,7 @@ export default tseslint.config(
   // requires `npx eslint --prune-suppressions` in the same PR). Out: viewer/, scripts/, pwa/ and tests/.
   // `tests/tooling/complexityLint.test.ts` proves the rule.
   {
-    files: ['src/**/*.{ts,tsx}', 'mcp/**/*.ts', 'signature/**/*.ts'],
+    files: ['src/**/*.{ts,tsx}', 'mcp/**/*.ts'],
     rules: { complexity: ['error', 10] },
   },
   prettier,
