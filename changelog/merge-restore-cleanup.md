@@ -4,3 +4,4 @@
 
 - The review bar no longer concludes (and deletes the committed folder of) a reviewed merge proposal that is not open during a merge started from the terminal.
 - A merge review that ends while the repository folder cannot be read now shows a notice with the button to connect it; once connected, the proposal's folder is removed if it is not committed.
+- The merge notice over the canvas, when no merge is in progress, now says "This merge is no longer in progress." and offers **Review** and **Discard**; Discard asks first and removes the proposal's folder (git shows the removal).

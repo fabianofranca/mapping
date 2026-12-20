@@ -243,6 +243,8 @@ export interface ReviewState {
    * (`seen` and the point where it stopped). Only outside the review.
    */
   removeProposal(id: string): Promise<RemoveResult>;
+  /** Discards an open proposal (the merge notice's Discard); forgets what this copy kept of it. */
+  discardOpenProposal(id: string): Promise<RemoveResult>;
 
   /**
    * Selects the next/previous pending (undecided) or conflicting change relative to the
@@ -670,6 +672,20 @@ export function createReviewState(session: ProjectSession): ReviewState {
   };
 
   /** Concludes the proposal and, when it is the open one, drops the batch "Undo" (it no longer applies). */
+  // Forgets what this copy kept of a deleted proposal: one with the same id that arrives later is
+  // truly new, and the resume entry does not become orphaned in the blob.
+  const forgetProposal = (id: string): void => {
+    const blob = currentBlob();
+    pendingBlob = null;
+    const trimmed = withoutEntry(blob, keyOf(scope, id));
+    if (trimmed) writeMemory(trimmed);
+    if (seen.peek().has(id)) {
+      const next = new Set(seen.peek());
+      next.delete(id);
+      seen.value = next;
+    }
+  };
+
   const concludeById = async (id: string): Promise<ConcludeActionResult> => {
     const result = await proposalActions.concludeProposal(id);
     if (result.ok && proposalId.peek() === id) undoable.value = null;
@@ -940,18 +956,14 @@ export function createReviewState(session: ProjectSession): ReviewState {
       // Inside the review the list does not even appear; the guard is for whoever calls through another path.
       if (proposalId.peek() !== null) return { ok: false, error: 'reviewing' };
       const result = await proposalActions.removeProposal(id);
-      if (!result.ok) return result;
-      // Forgets what this copy kept of the proposal: one with the same id that arrives later is
-      // truly new, and the resume entry does not become orphaned in the blob.
-      const blob = currentBlob();
-      pendingBlob = null;
-      const trimmed = withoutEntry(blob, keyOf(scope, id));
-      if (trimmed) writeMemory(trimmed);
-      if (seen.peek().has(id)) {
-        const next = new Set(seen.peek());
-        next.delete(id);
-        seen.value = next;
-      }
+      if (result.ok) forgetProposal(id);
+      return result;
+    },
+
+    async discardOpenProposal(id) {
+      if (proposalId.peek() !== null) return { ok: false, error: 'reviewing' };
+      const result = await proposalActions.discardOpenProposal(id);
+      if (result.ok) forgetProposal(id);
       return result;
     },
 
