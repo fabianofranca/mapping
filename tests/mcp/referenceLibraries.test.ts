@@ -236,7 +236,7 @@ describe('list_reference_libraries (decision 9)', () => {
     expect(material).toMatchObject({
       installable: true,
       formatVersion: 43,
-      fileCount: 221,
+      fileCount: 222,
     });
     expect(byId.get('kotlin')).toMatchObject({ installable: true, formatVersion: 40 });
     expect(byId.get('notes')).toMatchObject({ kind: 'official', installable: false });
