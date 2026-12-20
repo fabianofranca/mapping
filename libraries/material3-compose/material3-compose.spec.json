@@ -14873,11 +14873,6 @@
               "kind": "diverges",
               "message": "compose: `containerColor`, content colors, `tonalElevation` and `shadowElevation` only go into the code; the drawing keeps the default look, so check on screen.",
               "ref": "docs/list-item.md"
-            },
-            {
-              "kind": "diverges",
-              "message": "compose: leadingContent and trailingContent accept any composable; the type draws only icon, avatar and text through the fields",
-              "ref": "docs/list-item.md"
             }
           ],
           "slots": [

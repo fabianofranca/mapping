@@ -1145,13 +1145,12 @@ describe('Material 3 (Compose) fidelity notices (C1 of #1134)', () => {
     expect(style).not.toContain('secondary (2');
   });
 
-  it('the list-item carries the exact diverges notice for the free-content lambdas, ref docs/list-item.md', () => {
-    const notice = {
+  it('the list-item no longer carries the free-content lambdas notice (notice 56, deleted by A3 of #5511)', () => {
+    expect(typeOf('list-item').notices ?? []).not.toContainEqual({
       kind: 'diverges',
       message: LIST_ITEM_NOTICE,
       ref: 'docs/list-item.md',
-    };
-    expect(typeOf('list-item').notices ?? []).toContainEqual(notice);
+    });
   });
 
   it('the weight field of every type that has it carries no diverges notice, and the component declares the root key (LA5)', () => {
