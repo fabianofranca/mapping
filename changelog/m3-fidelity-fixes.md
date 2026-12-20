@@ -3,3 +3,13 @@
 ## Adicionado
 
 - (to be filled by the phases)
+
+## Corrigido
+
+- Material 3 progress indicator: a `linear` one is 4 high and `fill` wide, a `circular` one is 40 × 40 (both were 48 high).
+- Material 3 collapsed `bar` search bar: 64 high, with the painted 56 field at y 8 (nothing painted at y 0..8), as `SearchBarLayout` lays it out; `docked` stays 56. The notice about the status bar says what Compose adds.
+- Material 3 segmented button: every segment reserves the check icon's room (18 + 8) and the label stays centered, so the width matches `SegmentedButtonContentMeasurePolicy`.
+
+## Alterado
+
+- Material 3 (Compose) library: `version` 24 → 25, with no migration (a project of version 24 lists the changed sizes as "Size differs from its materialization"; Fit fixes them).

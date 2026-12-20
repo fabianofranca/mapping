@@ -47,7 +47,7 @@ describe('the 35 icon fields (decision 14 of #5319)', () => {
     expect(iconFields(spec23)).toHaveLength(35);
     const text = readFileSync(join(LIB, 'material3-compose.spec.json'), 'utf8');
     expect(text).not.toContain('"suggestions"');
-    expect(spec23.version).toBe(24);
+    expect(spec23.version).toBe(25);
   });
 
   it('the 22 → 23 entry has one map-values step per field, each with the 164 Compose names', () => {

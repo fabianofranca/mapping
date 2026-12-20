@@ -95,11 +95,11 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 - **Root width limits:** `minWidth` 360 and `maxWidth` 720, and the `docked` style fixes both at 360. They come from the field's `sizeIn(minWidth = SearchBarMinWidth, maxWidth = SearchBarMaxWidth, minHeight = InputFieldHeight)` (`SearchBar.kt` lines 1356 to 1360, 1542 to 1546 and 1677 to 1681), from `SearchBarMinWidth` 360 and `SearchBarMaxWidth` 720 (lines 2712 and 2713) and from the `DockedSearchBar`, which uses `width(SearchBarMinWidth)` (line 665). They apply when the width is measured (`measureComponent`, the fit with free width): the bar never goes below 360.
 - **`sizing.width`:** the `docked` style is 360 wide (one expression per `style`), so the new instance and the screen arranged by `layoutScreen` draw it with the Compose width; the `bar` follows `fill`, like the Compose bar, which takes the parent width (`fillMaxWidth` of the field, line 1971, inside the `sizeIn`).
-- Container 56 high (`minHeight` of the field row) in the `corner-full` shape, color `surface-container-high`, no shadow (`ShadowElevation` is level 0) and no outline.
+- The collapsed `bar` is 64 high (`SearchBarLayout`: 8 of breathing room above and below the 56 field); the painted pill is the 56 `field` node at y 8, so nothing is painted at y 0..8, and the state layer and the focus ring follow it. The `docked` style is 56 high. The field is 56 high (`minHeight` of the field row) in the `corner-full` shape, color `surface-container-high`, no shadow (`ShadowElevation` is level 0) and no outline.
 - Leading icon `on-surface` and trailing icon `on-surface-variant`, 24 by the `icon` node, 16 from the edges; the text starts at 52 (48 icon area plus 4 of `SearchBarIconOffsetX`), with 12 between the icon and the text.
 - Query in `body-large` (16/24, 0.5), `on-surface`, on a single line (`font.wrap: "none"`, `maxLines: 1`), clipped at the width, no ellipsis; hint in `body-large`, `on-surface-variant`.
 - Expanded `docked`: radius `corner-extra-large` and a 1 divider in `outline` right below the field, at y = 56 (`HorizontalDivider` of the `DockedSearchBarLayout`).
-- Expanded `bar` (full screen): radius `corner-none`, field 8 from the top and divider at y = 72 (8 + 56 + 8, the 72 header of `FullScreenHeaderContainerHeight`).
+- Expanded `bar` (full screen): radius `corner-none`, field 8 from the top and divider at y = 72 (8 + 56 + 8, the 72 header of `FullScreenHeaderContainerHeight`); the state layer and the focus ring sit on the field, 8 from the top.
 - The hint and the query (one line) are centered by the cap height (`font.verticalAlign: "cap-middle"`). The Compose `Text` centers by the font line box; with Roboto the two coincide to within 1 px.
 
 **Interaction state (`interaction` field)**
@@ -113,9 +113,9 @@ The field chooses the resting appearance of a state; it does not go into the `co
 **What still differs from Compose**
 
 - The `interaction` is a still frame: no cursor and no expand animation. In `focused` the field gets, besides the state layer, the focus ring (`FocusIndicatorColor`, `secondary`, `SearchBarTokens.kt` line 30): the 3 ring in `secondary`, offset 2 from the shape (`stroke.offset`), outside the box (the width and the offset are from the stage decision; `*Tokens.kt` only provides the color), around the 56 row. On the expanded `docked` bar the layer takes the component radius, not only the top corners.
-- The expanded Compose `bar` takes the screen and adds the `WindowInsets` to the top breathing room; here the size is the marking size and the breathing room is just the fixed 8.
+- `SearchBar` adds the window's top inset (the status bar) to the 8 above the field, collapsed and expanded, and the expanded `bar` takes the screen; Mapping draws no status bar, so the size is the marking size and the breathing room is just the fixed 8: with a status bar the bar is taller by its height.
 - On a marking with a rectangle the root fills the box, so the root `minWidth` and `maxWidth` do not change the drawing, and the app's `fit_marking` keeps the marking width (the 720 cap of the `bar` and the 360 of the `docked` are not imposed on it; only the instance without a rectangle gets the 360 of the `docked`). The 720 `maxWidth` also does not act on the `bar`, whose width is `fill` (no engine path applies the root limit to a `fill` axis).
-- The initial size of 56 does not fit the expanded bar: the divider sits on the last pixel of the box (y = 55) and moves down to the Compose y = 56 (docked) or 72 (bar) when the marking grows to hold the results.
+- The initial size of the `docked` bar (56) does not fit its expanded state: the divider sits on the last pixel of the box (y = 55) and moves down to the Compose y = 56 (docked) or 72 (bar) when the marking grows to hold the results.
 - The hint wraps by word (the placeholder `Text` does not limit lines); Compose also lets it grow the field.
 - Without the disabled state (`enabled`), the `onSearch` and the `SearchBar` avatar: they are not fields of the type.
 
