@@ -688,6 +688,7 @@ export function ChangePopover({
               target={{ level: 'change', id: c.id }}
               show={noteShown}
               focusSeq={noteFocus}
+              rejected={decision?.state === 'rejected'}
               onHide={() => {
                 setNoteShown(false);
                 review.clearNoteRequest();
