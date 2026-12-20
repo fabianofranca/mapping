@@ -139,6 +139,17 @@ function TerminalHelp() {
   );
 }
 
+/**
+ * The merge proposal Review merge opens, only while its folder is still in the open project's list
+ * (#5291, decision 18 of #5290): Conclude merge… removes it, and a canceled commit dialog leaves the
+ * merge with no proposal to open.
+ */
+function reviewableProposalId(proposalId: string | null): string | null {
+  if (proposalId === null) return null;
+  const list = openProject.value?.session.proposals.list.value;
+  return list?.some((p) => p.id === proposalId) ? proposalId : null;
+}
+
 export function MergeInProgressNotice({
   history,
   onCommit,
@@ -148,6 +159,7 @@ export function MergeInProgressNotice({
 }) {
   const merge = history.mergeInProgress.value;
   if (merge === null) return null;
+  const reviewId = reviewableProposalId(merge.proposalId);
   return (
     <div
       class="merge-notice"
@@ -161,9 +173,7 @@ export function MergeInProgressNotice({
         title={t('history.mergeNotice.title', { branch: merge.branchLabel })}
         actions={
           <>
-            {merge.proposalId !== null && (
-              <ReviewMergeButton proposalId={merge.proposalId} />
-            )}
+            {reviewId !== null && <ReviewMergeButton proposalId={reviewId} />}
             <Button size="sm" variant="primary" data-merge-commit onClick={onCommit}>
               <Icon name="check" />
               {t('history.mergeNotice.commit')}
