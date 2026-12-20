@@ -528,6 +528,12 @@ async function treeAt(
   return current;
 }
 
+/** The safe side of decision 14: nothing is deleted, and the reason is reported. */
+function unreadableFolder(id: string, why: string): true {
+  reportError('history.mergeConcludeCommitted', new Error(`${why}: proposals/${id}`));
+  return true;
+}
+
 /**
  * Rule 2 (stage #5290, decisions 2 and 14): is the proposal's folder in `HEAD` or, during a merge, in
  * `MERGE_HEAD`? Only a folder in neither is the app's to remove (staged but not committed counts as
@@ -539,15 +545,25 @@ async function isCommittedProposal(env: CommitEnv, id: string): Promise<boolean>
       env.root,
       env.inflate === undefined ? {} : { inflate: env.inflate },
     );
-    if (opened.status !== 'ok') return true;
+    if (opened.status !== 'ok') return unreadableFolder(id, opened.status);
     const { repo } = opened;
     const mergeHead = (await readGitFile(repo.gitDir, ['MERGE_HEAD'])) ?? null;
     const path = [...env.projectPath, 'proposals', id];
     const commits = [(await repo.readHead()).hash];
-    if (mergeHead !== null) commits.push(new TextDecoder().decode(mergeHead).trim());
+    // An octopus merge writes one hash per line.
+    if (mergeHead !== null) {
+      commits.push(
+        ...new TextDecoder()
+          .decode(mergeHead)
+          .split('\n')
+          .map((l) => l.trim())
+          .filter((l) => l !== ''),
+      );
+    }
     for (const commit of commits) {
       if (commit === null) continue;
       const found = await treeAt(repo, commit, path);
+      if (found === 'unreadable') return unreadableFolder(id, found);
       if (found !== null) return true;
     }
     return false;

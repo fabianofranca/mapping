@@ -821,10 +821,13 @@ describe('concludeMerge: a merge proposal folder goes only when it is not commit
     const fan = await objects.getDirectoryHandle(sha.slice(0, 2));
     await fan.removeEntry(sha.slice(2));
     const remove = okRemove();
+    const report = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(await concludeMerge(env, 'old-merge', remove, false)).toEqual({
       status: 'kept',
     });
     expect(remove).not.toHaveBeenCalled();
+    expect(report).toHaveBeenCalled();
+    report.mockRestore();
   });
 
   it('keeps the folder and still writes the resolved line for the app’s own merge', async () => {

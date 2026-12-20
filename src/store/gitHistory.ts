@@ -1346,7 +1346,8 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
         (id) => proposals.remove(id),
         writeLine,
       );
-      if (outcome.status === 'concluded' || outcome.status === 'kept') {
+      // A `kept` folder with no line written changed nothing: no reload.
+      if (outcome.status === 'concluded' || (outcome.status === 'kept' && writeLine)) {
         await reloadAfterWrite();
       }
       return outcome;
