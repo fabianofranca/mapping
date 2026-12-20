@@ -93,7 +93,6 @@ import {
 } from './referenceLibraries';
 import { pluginIssues } from './pluginChecks';
 import { planLibraryUpdate } from './libraryUpdate';
-import { planSignatureImportTool } from './signatureImport';
 import { exportTokensTool, planTokensImportTool } from './tokenTools';
 import { summary as specSummary, validateSpecialization } from './specValidation';
 import type { Roots } from './paths';
@@ -1694,54 +1693,6 @@ export function registerTools(
       annotations: READ_ONLY,
     },
     (args, extra) => respond(() => planLibraryUpdate(roots, args, extra.signal)),
-  );
-
-  server.registerTool(
-    'plan_signature_import',
-    {
-      description:
-        "Preview, WITHOUT writing anything, of importing the signature of a component (the `mapping-signature` sheet, format in mapping-docs://SIGNATURE-FORMAT.md) as fields of a library type: returns the new fields (`fields`, as ready JSON), the links (`links`: each parameter linked to the field that cites it in `params`, to the one with the same name or to a new field), the platform's `code` (or the system's `sources`), the notices the import writes (`notices`, all with the sheet's `ref` and the `message` starting with the platform), the `unmapped` (the sheet's parameters with no field), `changes` (what came in, left, changed and the probable rename, relative to the sheet saved in the package), `suggestedMigrations` (remove-field, rename-field: only if the person asks, the import never writes `migrations`), `versionBump` (the contract changed: raise the `version`) and `spec`, the whole specialization already imported, ready to write. `path` is the package folder (or the specialization file inside it), inside the roots; `type` is the type id; `platform` (code target: the id declared in `platforms`) or `system` (design target, such as design-tool); `variant` is the value of the `variants` field when the sheet is that of a case. The sheet comes inline in `signature` or in a `.json` inside the roots in `signatureFile` (another extension is refused without being read: the server never reads code; extract the sheet with `mapping-signature.mjs` or write it by hand with `source.extractor: \"agent\"`). Errors: `signature-invalid` (with the path of the problem in the sheet), `type-not-found`, `platform-not-declared`, `signature-mismatch` (the sheet's symbol, file or system differ from the code or the source) and `variant-not-found`. The sheet saved in the package (the code's `signature`) is the previous one of the sync. Afterwards: write the `spec` and the sheet to the package and run validate_library.",
-      inputSchema: {
-        path: z
-          .string()
-          .describe(
-            'Folder of the library package or specialization file inside it, relative to a root or absolute inside them.',
-          ),
-        type: z.string().describe('Id of the annotation type that receives the fields.'),
-        platform: z
-          .string()
-          .optional()
-          .describe(
-            'Code target: the id of the platform (`platforms`). Use this OR `system`.',
-          ),
-        system: z
-          .string()
-          .optional()
-          .describe(
-            "Design target: the system (e.g. design-tool), in the type's `sources`. Use this OR `platform`.",
-          ),
-        variant: z
-          .string()
-          .optional()
-          .describe(
-            "Value of the code's `variants` field when the sheet is that of the case (only with `platform`).",
-          ),
-        signature: z
-          .record(z.string(), z.unknown())
-          .optional()
-          .describe(
-            'The `mapping-signature` sheet, inline. Use this OR `signatureFile`.',
-          ),
-        signatureFile: z
-          .string()
-          .optional()
-          .describe(
-            'The sheet in a `.json` file inside the roots (another extension is refused).',
-          ),
-      },
-      annotations: READ_ONLY,
-    },
-    (args) => respond(() => planSignatureImportTool(roots, args)),
   );
 
   server.registerTool(

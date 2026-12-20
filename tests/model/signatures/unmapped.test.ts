@@ -272,13 +272,6 @@ describe('paramsOutsideSignature and the importer use the same expansion (CL1, S
       ),
     ).toEqual([]);
   });
-
-  it('every target that the importer generates as a unit is accepted by the validator', async () => {
-    const { unitsOf } = await import('../../../src/model/signatures/importUnits');
-    for (const unit of unitsOf(sig(), models)) {
-      expect(outside(unit.target), unit.target).toEqual([]);
-    }
-  });
 });
 
 describe('inheritedOutsideCase (a case no longer inherits base params its sheet lacks)', () => {

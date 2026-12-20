@@ -265,14 +265,8 @@ describe('the release workflows publish the workspace files', () => {
       expect(job).toContain(
         'cp dist-mcp/mapping-mcp.js dist-mcp/mapping-mcp.js.sha256 release-assets/',
       );
-      // The extractor (S3 of #1079) goes along, with its hash, and is tested outside the repository.
-      expect(job).toContain(
-        'cp dist-mcp/mapping-signature.mjs dist-mcp/mapping-signature.mjs.sha256 release-assets/',
-      );
-      expect(job).toContain(
-        'sha256sum mapping-signature.mjs > mapping-signature.mjs.sha256',
-      );
-      expect(job).toContain('node mapping-signature.mjs --help');
+      // The signature extractor left the release (stage #5492, phase D1).
+      expect(job).not.toContain('mapping-signature');
     }
   });
 

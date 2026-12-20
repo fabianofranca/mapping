@@ -11,8 +11,6 @@ export const RELEASE_INPUTS = [
   'mcp/',
   // Pure model, the only part of `src/` the bundle imports.
   'src/model/',
-  // Signature extractor: the `mapping-signature.mjs` bundle goes in the Release, next to the server.
-  'signature/',
   // Documentation embedded by `?raw` (server resources and the agent guide).
   'docs/AGENT-GUIDE.md',
   'docs/COMMENT-FORMAT.md',

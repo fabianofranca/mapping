@@ -83,6 +83,11 @@ describe('tools/list input schemas (stage #4074, MP6; lean in stage #4002, B1)',
     expect(list).toBeLessThanOrEqual(200_000);
   });
 
+  it('has no plan_signature_import (the importer left in stage #5492, phase D1)', async () => {
+    const tools = await listedTools();
+    expect(tools.map((tool) => tool.name)).not.toContain('plan_signature_import');
+  });
+
   it('no tool input schema is above 20,000 bytes', async () => {
     const tools = await listedTools();
     const big = tools
