@@ -5,7 +5,9 @@ import type {
   ComponentFile,
   FieldValues,
 } from './componentFormat';
-import { ANCHOR_FIELDS } from './expressions';
+import type { Expr } from './componentFormat';
+import { ANCHOR_FIELDS, evaluate, toNumber } from './expressions';
+import { substituteTokens } from './tokens';
 
 // Anchor in the component engine (stage #1096, R3): the defaults of the `anchor` at the root of
 // the file and the `$anchor.*` pseudo-fields that the instance receives. Pure functions, no DOM.
@@ -31,11 +33,15 @@ export interface ResolvedMarkingAnchor {
 
 /**
  * The component root's `anchor` as `AnchorDefaultsUnits` (the `offset` in component UNITS, whoever
- * uses it multiplies by the density); `undefined` when it declares none. The only reader of the
+ * uses it multiplies by the density); `undefined` when it declares none. `values` are the instance's
+ * (an `offset` by expression reads them; none = the fields are empty). The only reader of the
  * root `anchor` (the catalog lookups of `anchorDefaults.ts` and `componentAnchorDefaults` go
  * through it).
  */
-export function fileAnchorDefaults(file: ComponentFile): AnchorDefaultsUnits | undefined {
+export function fileAnchorDefaults(
+  file: ComponentFile,
+  values: FieldValues = {},
+): AnchorDefaultsUnits | undefined {
   const { anchor } = file;
   if (anchor === undefined) return undefined;
   return {
@@ -43,8 +49,29 @@ export function fileAnchorDefaults(file: ComponentFile): AnchorDefaultsUnits | u
     ...(anchor.align === undefined ? {} : { align: anchor.align }),
     ...(anchor.offset === undefined
       ? {}
-      : { offset: { main: anchor.offset.main ?? 0, cross: anchor.offset.cross ?? 0 } }),
+      : {
+          offset: {
+            main: offsetUnits(file, anchor.offset.main, values),
+            cross: offsetUnits(file, anchor.offset.cross, values),
+          },
+        }),
   };
+}
+
+/**
+ * An `offset` axis in units: a number, or a numeric expression evaluated with the instance's values (as the root
+ * `weight` is). An absent key, an empty result or one that is not a finite number counts as 0.
+ */
+function offsetUnits(
+  file: ComponentFile,
+  axis: Expr<number> | undefined,
+  values: FieldValues,
+): number {
+  if (axis === undefined) return 0;
+  if (typeof axis === 'number') return Number.isFinite(axis) ? axis : 0;
+  const resolved = substituteTokens(axis, file.resolvedTokens ?? {}) as Expr<unknown>;
+  const n = toNumber(evaluate<unknown>(resolved, values, undefined));
+  return n !== undefined && Number.isFinite(n) ? n : 0;
 }
 
 /**
@@ -57,8 +84,9 @@ export function fileAnchorDefaults(file: ComponentFile): AnchorDefaultsUnits | u
 export function componentAnchorDefaults(
   file: ComponentFile,
   density: number,
+  values: FieldValues = {},
 ): ResolvedMarkingAnchor {
-  return resolveMarkingAnchor({}, fileAnchorDefaults(file), density);
+  return resolveMarkingAnchor({}, fileAnchorDefaults(file, values), density);
 }
 
 /**
