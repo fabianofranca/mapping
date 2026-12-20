@@ -342,7 +342,10 @@ function treeInputs(p: Project, root: string): readonly unknown[] {
   for (const id of treeMembers(p, root)) {
     const marking = index.markings.get(id) as Marking;
     const annotations = index.annotationsByMarking.get(id) ?? [];
-    inputs.push(marking, annotations.length);
+    // The child's own layout (decision 20 of #5491) is read by the parent's slot; the marking's identity already moves
+    // with it, and the four keys are named so the dependency stays visible.
+    inputs.push(marking, marking.align, marking.justify, marking.weight, marking.span);
+    inputs.push(annotations.length);
     for (const a of annotations)
       inputs.push(a, a.type === null ? null : index.specializations.get(a.type.specId));
     // An anchored marking snaps to its target, which may be outside the tree.
