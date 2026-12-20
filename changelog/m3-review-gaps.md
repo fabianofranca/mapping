@@ -30,6 +30,8 @@
 
 - **Material 3 draws the visual fields of its action and selection types (F3, #5531, stage #5492).** `button`, `fab`, `extended-fab`, `icon-button`, `icon-toggle-button`, `chip`, `switch`, `checkbox`, `slider` and `segmented-button` change the drawing when a visual field is filled (colors, shape, per-state elevation as the shadow of its level, outlined border width and color, the segments' `space`) and draw as before when it is empty. `segmented-button` `selection` becomes `codeOnly`, and the notices of `icon-button` and `icon-toggle-button` `shape` and the `checkbox` custom colors leave. The `slider` file size ceiling in its test rises to 110,000 bytes (ten 36-role tables).
 
+- **Material 3 draws the visual fields of its navigation, bar and input types (F4, #5532, stage #5492).** `top-app-bar`, `bottom-app-bar`, `navigation-bar`, `short-navigation-bar`, `navigation-rail`, `tabs`, `search-bar`, `text-field`, `secure-text-field` and `carousel` change the drawing when a visual field is filled (heights, container colors, shapes, tonal and shadow elevation, paddings, tab selection and widths, carousel item bounds) and draw as before when it is empty. Nine fields that no drawn node can show are `codeOnly` with no notice, and the `navigation-bar` notice about its code-only fields and half of the `top-app-bar` one leave.
+
 ## Removido
 
 - **Material 3's signature sheets and their notices (D3, #5527).** The 98 `libraries/material3-compose/signatures/*.compose.json` files, every `signature` and `ignore` key, `fieldModels` and the 56 notices whose `ref` was a sheet (48 `pending`, 8 `diverges`) leave the library; no field is created for the 48 parameters those `pending` notices named (the list is on #5494).

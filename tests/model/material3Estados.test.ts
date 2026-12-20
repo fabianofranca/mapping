@@ -91,9 +91,15 @@ const templates = readdirSync(componentsDir)
 /** Literals that stay as they are, with the reason (decision 8 of #869 only covers the checkbox and the disabled state). */
 const OPACITY_ALLOWED: Record<string, string> = {
   surface: 'tonal elevation table of Surface.kt (one value per level)',
+  'bottom-app-bar':
+    'tonal elevation formula of Surface.kt (4.5 × ln(dp + 1) + 2) / 100, like surface',
+  'navigation-bar':
+    'tonal elevation formula of Surface.kt (4.5 × ln(dp + 1) + 2) / 100, like surface',
   'list-item':
     'tonal elevation formula of Surface.kt (4.5 × ln(dp + 1) + 2) / 100, like surface',
   carousel: '55% veil over the image (no state token in Compose)',
+  'search-bar':
+    'tonal elevation formula of Surface.kt (4.5 × ln(dp + 1) + 2) / 100, like surface',
 };
 const RADIUS_ALLOWED: Record<string, string> = {
   'bottom-sheet': 'four radii per list: the list does not accept a token per item',

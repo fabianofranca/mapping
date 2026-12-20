@@ -6251,7 +6251,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Container color when the content scrolls behind the bar."
+              "description": "Container color when the content scrolls behind the bar.",
+              "codeOnly": true
             },
             {
               "key": "navigationIconContentColor",
@@ -6787,7 +6788,7 @@
             },
             {
               "kind": "diverges",
-              "message": "compose: expandedHeight and collapsedHeight are ignored (mark the real height by hand); the subtitle draws only in style small and is internal API here",
+              "message": "compose: the subtitle draws only in style small and is internal API here",
               "ref": "docs/top-app-bar.md"
             }
           ],
@@ -14762,7 +14763,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Preferred color for the bar's content. Empty = the Material 3 default (the content color of `containerColor`, or `LocalContentColor`)."
+              "description": "Preferred color for the bar's content. Empty = the Material 3 default (the content color of `containerColor`, or `LocalContentColor`).",
+              "codeOnly": true
             },
             {
               "key": "tonalElevation",
@@ -14985,11 +14987,6 @@
             }
           ],
           "notices": [
-            {
-              "kind": "diverges",
-              "message": "compose: `containerColor`, `contentColor` and `tonalElevation` only go into the code; the drawing keeps the default look, so check them on screen.",
-              "ref": "docs/navigation-bar.md"
-            },
             {
               "kind": "diverges",
               "message": "compose: the label never wraps (`hug`; Compose wraps it); keep it short or widen the destination, and the drawing check warns when it does not fit.",
@@ -25503,7 +25500,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Preferred color for the content inside the navigation rail. Empty = the Material 3 default (the content color matching `containerColor`)."
+              "description": "Preferred color for the content inside the navigation rail. Empty = the Material 3 default (the content color matching `containerColor`).",
+              "codeOnly": true
             },
             {
               "key": "shape",
@@ -25598,7 +25596,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Preferred color for the content inside a wide navigation rail. Empty = the Material 3 default (the content color matching `containerColor`)."
+              "description": "Preferred color for the content inside a wide navigation rail. Empty = the Material 3 default (the content color matching `containerColor`).",
+              "codeOnly": true
             },
             {
               "key": "modalContainerColor",
@@ -25686,7 +25685,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color of the overlay (scrim) over the background content of a modal wide navigation rail."
+              "description": "Color of the overlay (scrim) over the background content of a modal wide navigation rail.",
+              "codeOnly": true
             },
             {
               "key": "modalContentColor",
@@ -25730,7 +25730,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Preferred color for the content inside a modal wide navigation rail. Empty = the Material 3 default (the content color matching `modalContainerColor`)."
+              "description": "Preferred color for the content inside a modal wide navigation rail. Empty = the Material 3 default (the content color matching `modalContainerColor`).",
+              "codeOnly": true
             },
             {
               "key": "hideOnCollapse",
@@ -25840,7 +25841,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Preferred color for the content inside a wide navigation rail. Empty = the Material 3 default (the content color matching `containerColor`)."
+              "description": "Preferred color for the content inside a wide navigation rail. Empty = the Material 3 default (the content color matching `containerColor`).",
+              "codeOnly": true
             },
             {
               "key": "expandedHeaderTopPadding",
@@ -26638,7 +26640,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Content color inside the navigation bar."
+              "description": "Content color inside the navigation bar.",
+              "codeOnly": true
             }
           ],
           "code": {
@@ -27043,7 +27046,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color of the overlay (scrim) that covers the content when the drawer is open."
+              "description": "Color of the overlay (scrim) that covers the content when the drawer is open.",
+              "codeOnly": true
             }
           ],
           "code": {
