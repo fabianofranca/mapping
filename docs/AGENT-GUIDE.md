@@ -1316,6 +1316,8 @@ When an event or field describes components that will appear but are **not on th
 
 **Never:** an invented rectangle on the original screen, nor the structure written in a `string` or `json` field. The "when" remains the event's role (`role`) on the component. The "after" container is documentation like any other: it appears on the canvas and in the tree, counts in the counts and enters `find_by_code`; whoever does not want to see it uses a perspective (`get_perspective`).
 
+**A laid-out marking may lie outside its container.** A materialized marking placed by the layout of its materialized parent (a long list, a column that runs past the screen) keeps its real layout position even when that position is past the container's edge: it stays in the container with its stored parent and is not pushed back inside, reported or repaired as `rect-out-of-image`. Do not draw or resize it to fit the image. Its drawing is clipped at the container's edge (the canvas and `render_container` show only the part inside), and it is found like any marking in `get_tree` and `list_markings`, with its real `rect`. When a person selects it, the app draws its whole outline, past the edge; a click on the canvas outside the container does not select it.
+
 The complete batch, from scratch (the screen, the button and the types `sdui/item` and `sdui/replace-plugins` are those of the example specialization: the event is a child of the item in the `click` role and has the `plugins` table with the `item` column, a `ref` with `accepts.annotations`). `beside` is exclusive with `center`; with neither, the container is born to the right of all, with the scale of its own size.
 
 ```json

@@ -1,4 +1,5 @@
 import { fail } from './errors';
+import { mayLieOutside } from './edgeRule';
 import {
   IDENTITY_PLACEMENT,
   effectiveMinSize,
@@ -228,7 +229,8 @@ export function setMarkingRect(
   checkRectShape(rect, options);
   requireUnlocked(canEditMarkingGeometry(p, markingId));
   const bounds = markingBounds(p, markingId);
-  if (bounds && !containsRect(bounds, rect)) fail('rect-out-of-image');
+  if (bounds && !containsRect(bounds, rect) && !mayLieOutside(p, marking))
+    fail('rect-out-of-image');
   const copy: Rect = { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
   return settled(
     p,
