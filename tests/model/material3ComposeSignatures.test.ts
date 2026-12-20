@@ -639,7 +639,7 @@ describe('Material 3 (Compose): the resolved code stays what the sheets gave (de
         checked += 1;
       }
     }
-    expect(checked).toBe(48);
+    expect(checked).toBe(49); // 48 + the button's `filled` case (B2, #5511)
     expect(withDrops).toHaveLength(20);
   });
 });
