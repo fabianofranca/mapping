@@ -10126,10 +10126,6 @@ setup_check() { # R137.1, after the proposal is applied in the app
 
 R137 leaves `W137` (the project `marcadores`, the library copy `marcadores-lib` and the helpers); no other script uses them.
 
-````
-
-| Step | Action | Expected |
-| --- | --- | --- |
 ### R139 — Material 3 v25: trailing controls, the chip's paint, the bottom bar notice and six Compose differences
 
 **What it covers:** the delivery "Material 3 fidelity fixes" (#5511, epic `epic/m3-fidelity-fixes`; MCP 0.135.3 patch, schema 33 and formats unchanged, Material 3 library version 25), in two parts, all through the MCP and the shell. **A** (R139.2 to R139.4), the layout: a `switch`, `checkbox` or `radio-button` in a list item's `trailing` slot keeps its own size (it used to come out 1 px wide with engine warnings), the chip lays out 48 high but paints its 32 frame at y 8 (the root paints nothing) and a bar in a Scaffold's `bottomBar` gets no "did not fit in the slot" warning. **B** (R139.5 to R139.11), the Compose differences: a linear progress indicator is 4 high (328 × 4 in a 328 `column`) and a circular one 40 × 40; the collapsed `bar` search bar is 64 high with its 56 field painted at y 8 (the `docked` one stays 56) and says so in its notice; the segmented button's segments are equal; `get_code_hints` writes no `elevation` for `outlined` and `text` buttons (a `filled` one only with an elevation field filled) and writes a `secure-text-field`'s `label` as `label = { Text("…") }`; and `validate_library` of the package. **Rule to check at the end:** the previews and the reads write nothing; the only writes of the shell are the proposals of the previews (`scaf/proposals`).
@@ -10164,7 +10160,7 @@ plan_rects() { # [valid, warnings, "did not fit in the slot" warnings], then the
   mcp plan_changes "$(jq -c '{project:"scaf",operations:.}' "$1")" | jq -c '[.valid,([.warnings[]?]|length),([.warnings[]?|select(.message|test("did not fit in the slot"))]|length)]'
   mcp propose_changes "$(jq -c '{project:"scaf",title:"R139",operations:.}' "$1")" > /dev/null
   jq -c '[.changes[]|select(.entity=="marking")|.to.rect|[.x,.y,.width,.height]]' "$(ls -t "$PRJ"/scaf/proposals/*/proposal.json | head -1)"; }
-````
+```
 
 Part A block (`a_trailing` plans a list item with the control in `trailing`, `a_chip` draws two chips, `a_bottom <bars|content>` plans a Scaffold with a `bottom-app-bar`):
 

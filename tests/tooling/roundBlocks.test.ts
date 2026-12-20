@@ -284,10 +284,10 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R137.'))).toHaveLength(16);
     expect(blockOf('R137.1')).toEqual([6]);
     expect(blockOf('R137.16')).toEqual([6]);
-    // R139 (Material 3 fidelity fixes, #5511 INT): 12 steps in two parts (shell, `jq`, ImageMagick and the MCP, no app), in block 8, the lightest in steps (261 -> 273).
+    // R139 (Material 3 fidelity fixes, #5511 INT): 12 steps in two parts (shell, `jq`, ImageMagick and the MCP, no app), in block 5, the lightest in steps (261 -> 273).
     expect(steps.filter((s) => s.startsWith('R139.'))).toHaveLength(12);
-    expect(blockOf('R139.1')).toEqual([8]);
-    expect(blockOf('R139.12')).toEqual([8]);
+    expect(blockOf('R139.1')).toEqual([5]);
+    expect(blockOf('R139.12')).toEqual([5]);
     // R140 (agent reading texts, #5509 P3): 8 steps in one sequence, in block 8, the lightest in steps (260 -> 268).
     expect(steps.filter((s) => s.startsWith('R140.'))).toHaveLength(8);
     expect(blockOf('R140.1')).toEqual([8]);
