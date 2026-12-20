@@ -104,7 +104,7 @@ describe('MCP release inputs', () => {
     // The archive plugin reads these files outside esbuild's graph (they never show in the `metafile`): only the list
     // makes a change to one of them raise the MCP version.
     const files = referenceSourceFiles(ROOT).map((file) => relative(ROOT, file));
-    expect(files.length).toBeGreaterThan(300);
+    expect(files.length).toBeGreaterThan(250);
     for (const file of files) expect(isReleaseInput(file), file).toBe(true);
     for (const { source } of REFERENCE_LIBRARIES) {
       expect(

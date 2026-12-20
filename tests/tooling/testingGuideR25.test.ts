@@ -54,6 +54,7 @@ const MSG_30 = 'only allowed with formatVersion 30';
 const MSG_31 = 'only allowed with formatVersion 31';
 const MSG_41 = 'only allowed with formatVersion 41';
 const MSG_43 = 'only allowed with formatVersion 43';
+const MSG_45 = 'only allowed with formatVersion 45';
 const MSG_32 = 'only allowed with formatVersion 32';
 
 /**
@@ -100,6 +101,9 @@ function onlyVersionErrors(
       // A4 (#5343): the 15 free color fields translate `custom` to `null` and format `{hex}` (43).
       (e.message === MSG_43 &&
         /\.code\.compose\.(values\.\w+\.custom|formats\.\w+)$/.test(e.path)) ||
+      // D3 (#5527): a case's `null` removes an inherited `params` or `slots` entry (45).
+      (e.message === MSG_45 &&
+        /\.code\.compose\.variants\.cases\.[^.]+\.(params|slots)\.\w+$/.test(e.path)) ||
       (e.message === MSG_16 &&
         (e.path === 'fieldModels' || e.path.includes('.code.compose.'))),
   );
@@ -137,7 +141,7 @@ describe('R25.22 and R25.23: the guide tokens.mjs merges the package tokens', ()
     ]);
   }, 30_000);
 
-  it('m3-tokens-v14: tokens and icons ask for 15, the slots for 17, the accessibility for 18 and everything else is from 16 (fieldModels and signatures)', () => {
+  it('m3-tokens-v14: tokens and icons ask for 15, the slots for 17, the accessibility for 18 and everything else is from 16 (`calls` and `formats`; the sheets left in D3)', () => {
     const report = validate(v14);
     expect(report.ok).toBe(false);
     expect(report.errors.every((e) => e.file === 'material3-compose.spec.json')).toBe(

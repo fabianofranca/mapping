@@ -372,11 +372,11 @@ describe('Material 3 (Compose) library', () => {
     expect(report.warnings).toEqual([]);
   }, 30_000);
 
-  it('is formatVersion 43, version 24, with tokens in light and dark modes and the compose platform in androidx pinned at the commit', () => {
+  it('is formatVersion 45, version 25, with tokens in light and dark modes and the compose platform in androidx pinned at the commit', () => {
     expect(spec).toMatchObject({
-      formatVersion: 43,
+      formatVersion: 45,
       id: 'material3-compose',
-      version: 24,
+      version: 25,
       icons: 'icons/material-icons.json',
     });
     expect(spec.tokens?.modes).toEqual(['light', 'dark']);
@@ -904,7 +904,7 @@ describe('Material 3 (Compose) library — documents (stage #1905, LA3)', () => 
     const keys = Object.keys(JSON.parse(readFileSync(join(ROOT, SPEC_FILE), 'utf8')));
     // the order of the root: `documents` comes right after `docRepos`, and the library has no `docRepos`
     expect(keys.indexOf('documents')).toBe(keys.indexOf('platforms') + 1);
-    expect(keys.indexOf('fieldModels')).toBe(keys.indexOf('documents') + 1);
+    expect(keys).not.toContain('fieldModels');
   });
 
   it('both files exist, are not empty and are not reported as unreferenced', () => {
