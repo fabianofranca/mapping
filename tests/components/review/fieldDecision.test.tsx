@@ -181,6 +181,10 @@ describe('decision in the field panel', () => {
       name: 'Note for the agent',
     });
     expect(document.activeElement).toBe(box);
+    // A rejected change suggests what to write (CL1 1): the sentence is the placeholder.
+    expect(box.getAttribute('placeholder')).toBe(
+      'Leave a note on what to change: the agent reads it in the next round.',
+    );
     // Empty, it disappears on leaving.
     await user.tab();
     expect(screen.queryByRole('textbox', { name: 'Note for the agent' })).toBeNull();
