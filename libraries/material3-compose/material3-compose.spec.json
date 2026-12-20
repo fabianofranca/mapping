@@ -11013,7 +11013,7 @@
             },
             {
               "kind": "diverges",
-              "message": "compose: the checkbox area is 48 x 40 in the drawing; Compose measures 48 x 48 (or only 24 with `onClick = null`), so crop the marking accordingly",
+              "message": "compose: the drawing is 48 high and as wide as the container; Compose measures only 24 x 24 with `onClick = null`, so crop the marking accordingly",
               "ref": "docs/checkbox.md"
             }
           ]
