@@ -1,4 +1,4 @@
-# Review bar keeps a committed merge proposal's folder — [Não lançado] (épico `epic/merge-restore-cleanup`, PR #0, MCP 0.135.4, schema v33)
+# Review bar keeps a committed merge proposal's folder — [Não lançado] (épico `epic/merge-restore-cleanup`, PR #5642, MCP 0.135.4, schema v33)
 
 ## Corrigido
 
