@@ -207,7 +207,7 @@ describe('a `fill` child on the main axis of a `hug` frame', () => {
       );
     });
 
-    it('the fixed children are not capped', () => {
+    it('the fixed children are cut to the space (rule of #5491, item 2)', () => {
       const template = frame({ layout: { type: 'column' }, width: 100, height: 100 }, [
         frame({ layout: { type: 'row' }, width: 'hug', height: 'hug' }, [
           rect(150, 10),
@@ -221,8 +221,8 @@ describe('a `fill` child on the main axis of a `hug` frame', () => {
         { measure: approximateMeasurer },
       );
       const item = kid(root, 0);
-      expect(kid(item, 0).width).toBe(150);
-      expect(item.width).toBe(150);
+      expect(kid(item, 0).width).toBe(100);
+      expect(item.width).toBe(100);
     });
 
     it('the root `maxWidth` is the limit when measuring', () => {

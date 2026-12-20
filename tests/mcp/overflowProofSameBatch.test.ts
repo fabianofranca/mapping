@@ -140,7 +140,7 @@ describe('drawing proof with the library applied in the same batch', () => {
       chip(58),
     ]);
     expect(reply.errors).toBeUndefined();
-    expect(overflowCodes(reply)).toEqual(['chip']);
+    expect(overflowCodes(reply)).toEqual(['core']);
   });
 
   it('the same batch with 87×40 does not warn', async () => {
