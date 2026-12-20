@@ -71,9 +71,12 @@ export const historyEnUS = {
   'history.restore.tip.running': 'A restore is already running.',
   'history.restore.tip.readOnly':
     'This project is read-only, so a version cannot be restored.',
+  'history.restore.tip.reviewing':
+    'Finish or leave the review in progress to restore a version.',
   'history.restore.status.running': 'Restoring…',
   'history.restore.status.same': 'This version is the same as the project.',
   'history.restore.error.read-only': 'This project is read-only. Nothing was restored.',
+  'history.restore.error.reviewing': 'A review is in progress. Nothing was restored.',
   'history.restore.error.save-failed':
     "Couldn't save the project first. Nothing was restored.",
   'history.restore.error.write-failed':
@@ -554,10 +557,13 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.restore.tip.running': 'Já há uma restauração em andamento.',
   'history.restore.tip.readOnly':
     'Este projeto é somente leitura, então não dá para restaurar uma versão.',
+  'history.restore.tip.reviewing':
+    'Conclua ou saia da revisão em andamento para restaurar uma versão.',
   'history.restore.status.running': 'Restaurando…',
   'history.restore.status.same': 'Esta versão é igual ao projeto.',
   'history.restore.error.read-only':
     'Este projeto é somente leitura. Nada foi restaurado.',
+  'history.restore.error.reviewing': 'Há uma revisão em andamento. Nada foi restaurado.',
   'history.restore.error.save-failed':
     'Não foi possível salvar o projeto antes. Nada foi restaurado.',
   'history.restore.error.write-failed':

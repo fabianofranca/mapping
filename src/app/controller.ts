@@ -753,7 +753,11 @@ export async function reopenAfterSwitch(
   return project ? { status: 'opened', project } : fail('not-found');
 }
 
-registerSwitchHooks({ reopen: reopenAfterSwitch, close: () => closeProject() });
+registerSwitchHooks({
+  reopen: reopenAfterSwitch,
+  close: () => closeProject(),
+  current: () => openProject.peek(),
+});
 
 // ---- Library Catalog, without a project (Library stage, B5) ----
 

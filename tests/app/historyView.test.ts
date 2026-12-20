@@ -291,7 +291,7 @@ describe('restoring a version', () => {
     const base = {
       kind: 'folder',
       session: {
-        store: { readOnly: signal(readOnly) },
+        store: { readOnly: signal(readOnly), reviewing: signal(false) },
         who: { effective: signal(effective) },
       },
     } as unknown as OpenProject;
@@ -416,6 +416,36 @@ describe('restoring a version', () => {
     expect(ro.restoreBlockedBy(ro.base)).toBe('read-only');
     await ro.restoreFromHistory(ro.base, ro.repo, source);
     expect(ro.restoreStatus.value).toEqual({ status: 'idle' });
+  });
+
+  it('refuses while the base project reviews a proposal, and writes nothing', async () => {
+    const h = await setup(async () => ({ ok: true, proposalId: 'p' }));
+    (
+      h.base.session.store as unknown as { reviewing: { value: boolean } }
+    ).reviewing.value = true;
+    expect(h.restoreBlockedBy(h.base)).toBe('reviewing');
+    await h.restoreFromHistory(h.base, h.repo, source);
+    expect(h.restoreHistoryVersion).not.toHaveBeenCalled();
+    expect(h.restoredProposal.value).toBeNull();
+  });
+
+  it('hands nothing over when the base is no longer the open project after the restore', async () => {
+    const h = await setup(async () => ({ ok: true, proposalId: 'restore-aaaaaaa' }));
+    h.registerSwitchHooks({
+      reopen: async () => ({ status: 'failed', error: 'not-found' }),
+      close: async () => undefined,
+      current: () => ({}) as OpenProject,
+    });
+    await h.restoreFromHistory(h.base, h.repo, source);
+    expect(h.restoredProposal.value).toBeNull();
+    expect(h.restoreStatus.value).toEqual({ status: 'idle' });
+    h.registerSwitchHooks({
+      reopen: async () => ({ status: 'failed', error: 'not-found' }),
+      close: async () => undefined,
+      current: () => h.base,
+    });
+    await h.restoreFromHistory(h.base, h.repo, source);
+    expect(h.restoredProposal.value).toBe('restore-aaaaaaa');
   });
 
   describe('the full hash of a side', () => {
