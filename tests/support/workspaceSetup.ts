@@ -43,7 +43,6 @@ export const WATCH_DIR = '.agents/skills/watch-conversations';
 export const RELEASE_SCREEN_SKILL = '# screen skill from the release\n';
 export const OLD_SCREEN_SKILL = '# old screen skill\n';
 export const SCREEN_DIR = '.agents/skills/screen-builder';
-export const RELEASE_EXTRACTOR = '// extractor from the release\n';
 export const OLD_EXTRACTOR = '// old extractor\n';
 
 const dirs: string[] = [];
@@ -110,11 +109,6 @@ export function setup(options: Options = {}): Env {
   writeFileSync(
     join(release, 'mapping-mcp.js.sha256'),
     `${sha(server)}  mapping-mcp.js\n`,
-  );
-  writeFileSync(join(release, 'mapping-signature.mjs'), RELEASE_EXTRACTOR);
-  writeFileSync(
-    join(release, 'mapping-signature.mjs.sha256'),
-    `${sha(RELEASE_EXTRACTOR)}  mapping-signature.mjs\n`,
   );
   for (const name of options.omit ?? []) {
     rmSync(join(release, name));

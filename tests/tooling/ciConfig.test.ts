@@ -780,7 +780,6 @@ describe('mcp-prerelease.yml', () => {
         'AGENTS.mapping.md',
         'SKILL.md',
         'mapping-mcp.js',
-        'mapping-signature.mjs',
         'setup.sh',
         'watch-comments.mjs',
       ]) {
@@ -792,14 +791,14 @@ describe('mcp-prerelease.yml', () => {
     }
   });
 
-  it('the list of expected files follows alphabetical order (LC_ALL=C) and the notes cite the extractor', () => {
+  it('the list of expected files follows alphabetical order (LC_ALL=C) and carry no extractor', () => {
     for (const name of ['snapshot-publish', 'rc-publish']) {
       const job = jobOf(pre, name);
       const expected = /expected="([^"]+)"/.exec(job)?.[1]?.split(' ') ?? [];
-      expect(expected, name).toContain('mapping-signature.mjs.sha256');
+      expect(expected.join(' '), name).not.toContain('mapping-signature');
       expect([...expected].sort(), name).toEqual(expected);
     }
-    expect(pre.match(/mapping-signature\.mjs/g)?.length).toBeGreaterThan(8);
+    expect(pre).not.toContain('mapping-signature');
   });
 
   it('the PR number enters run: only through env:', () => {

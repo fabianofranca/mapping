@@ -15,7 +15,6 @@ import {
 import { emptyProject } from './fixtures';
 import { idGen, layerOf } from './specFixtures';
 import { parseSignatureText } from '../../src/model/signatures/parseSignature';
-import { planSignatureImport } from '../../src/model/signatures/importPlan';
 import { validateLibrary } from '../../src/model/library';
 import type {
   Spec,
@@ -126,34 +125,6 @@ describe('Material 3 (Compose): the signature sheets (decision 14 of #1079)', ()
     const report = validateLibrary({ files, specPath: SPEC_FILE });
     expect(report.errors).toEqual([]);
   }, 30_000);
-
-  // One `it` per sheet: the single loop took ~1.4 s and blew the 5 s of the test in the shard under CI load (CL2, E-1).
-  it.each(
-    cited.map(({ id, variant, path }) => ({
-      name: `${id}${variant === undefined ? '' : `/${variant}`}`,
-      id,
-      variant,
-      path,
-    })),
-  )(
-    're-importing the sheet $name does not change the specialization (idempotence)',
-    (entry) => {
-      const { name, id, variant, path } = entry;
-      const signature = readSignature(path as string);
-      const result = planSignatureImport(spec, {
-        type: id,
-        target: { platform: 'compose' },
-        ...(variant === undefined ? {} : { variant }),
-        signature,
-        previous: signature,
-      });
-      expect(result.ok, name).toBe(true);
-      if (!result.ok) return;
-      expect(result.plan.spec, name).toEqual(spec);
-      expect(result.plan.changes, name).toEqual([]);
-      expect(result.plan.versionBump, name).toBe(false);
-    },
-  );
 
   it('fieldModels.compose carries the models of the proof (decision 14)', () => {
     const models = (

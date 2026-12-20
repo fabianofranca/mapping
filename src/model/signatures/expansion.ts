@@ -1,9 +1,8 @@
 import type { SpecFieldModel } from '../spec';
 import type { SignatureParam } from './types';
 
-// The single rule for expanding a composite parameter (stage #1079; CL1, S5-c): the importer
-// (`importUnits.ts`, which turns it into fields) and the validator (`codeLink.ts`, which checks the
-// `params` of the `code`) ask this function what a parameter expands to, so they never diverge. Pure.
+// The single rule for expanding a composite parameter (stage #1079; CL1, S5-c): the validator
+// (`codeLink.ts`, which checks the `params` of the `code`) asks this function what a parameter expands to. Pure.
 
 /** The models in the platform's `fieldModels`. */
 export type Models = Readonly<Record<string, SpecFieldModel>>;

@@ -1,4 +1,4 @@
-import { readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -116,51 +116,6 @@ describe('the server does not open code files (dynamic)', () => {
       ),
     );
     expect(writes).toEqual([]);
-  });
-
-  it('plan_signature_import refuses a signatureFile that is not .json without opening it (nor checking)', async () => {
-    const kt = join(ws.repo, DS_BUTTON_KT);
-    for (const signatureFile of [kt, 'DSButton.kt', 'ficha.json.kt']) {
-      fsCalls.length = 0;
-      const result = await client.callTool({
-        name: 'plan_signature_import',
-        arguments: {
-          path: 'cadastro',
-          type: 'button',
-          platform: 'android',
-          signatureFile,
-        },
-      });
-      const text = (result.content as { text: string }[])[0]!.text;
-      expect(result.isError).toBe(true);
-      expect(JSON.parse(text).error.code).toBe('signature-invalid');
-      // Refused by the extension, before any call to the disk.
-      expect(fsCalls).toEqual([]);
-    }
-  });
-
-  it('plan_signature_import refuses a .json signatureFile that is a symbolic link to code, without reading it', async () => {
-    const link = join(ws.root, 'ficha-link.json');
-    const real = join(ws.root, 'Real.kt');
-    writeFileSync(real, 'fun Button() {}');
-    symlinkSync(real, link);
-    fsCalls.length = 0;
-    const result = await client.callTool({
-      name: 'plan_signature_import',
-      arguments: {
-        path: 'cadastro',
-        type: 'button',
-        platform: 'android',
-        signatureFile: 'ficha-link.json',
-      },
-    });
-    const text = (result.content as { text: string }[])[0]!.text;
-    expect(result.isError).toBe(true);
-    expect(JSON.parse(text).error.code).toBe('signature-invalid');
-    expect(JSON.parse(text).error.message).toContain('.json');
-    expect(
-      fsCalls.filter((c) => c.fn.startsWith('readFile') && c.target.endsWith('.kt')),
-    ).toEqual([]);
   });
 
   it('the file that escapes the working directory is not even touched', async () => {
