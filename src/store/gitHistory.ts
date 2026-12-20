@@ -164,13 +164,13 @@ const HEADS = 'refs/heads/';
 // state only: nothing here writes to the project, to `.git` or to this browser. The History view's
 // session is opened from `target` by `openHistorySession`.
 
-/** The repository folder is not usable, or is ready. */
 /** A merge review that ended while the repository could not be read, waiting to be concluded. */
 export interface PendingConclusion {
   readonly id: string;
   readonly own: boolean;
 }
 
+/** The repository folder is not usable, or is ready. */
 export type HistoryConnection =
   | { readonly status: 'idle' }
   | { readonly status: 'connecting' }
@@ -1382,8 +1382,13 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
   const runPendingConclusions = async (): Promise<void> => {
     if (running || connection.peek().status !== 'ready') return;
     running = true;
+    const tried = new Set<string>();
     try {
-      for (const entry of pendingConclusions.peek()) {
+      for (;;) {
+        // The list may grow during a run, and closing the project empties it.
+        const entry = pendingConclusions.peek().find((c) => !tried.has(c.id));
+        if (entry === undefined || disposed) break;
+        tried.add(entry.id);
         const merge = mergeInProgress.peek();
         const writeLine =
           merge !== null && merge.ownMerge && merge.proposalId === entry.id;
@@ -1402,6 +1407,8 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
   const addPendingConclusion = (proposalId: string, own: boolean): void => {
     if (disposed || pendingConclusions.peek().some((c) => c.id === proposalId)) return;
     pendingConclusions.value = [...pendingConclusions.peek(), { id: proposalId, own }];
+    // Nothing else starts the connection while `idle`: the notice would wait forever.
+    if (connection.peek().status === 'idle') void connect();
     void runPendingConclusions();
   };
 

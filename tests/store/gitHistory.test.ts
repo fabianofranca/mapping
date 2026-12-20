@@ -1760,4 +1760,27 @@ describe('the pending conclusions (stage #5290, B2, decision 16)', () => {
     expect(history.pendingConclusions.value).toEqual([]);
     expect(removed).toEqual([]);
   });
+
+  it('a review added while another is being concluded is concluded too', async () => {
+    const s = await seed();
+    const { history, removed } = pendingHistory(s, {
+      current: { status: 'ok', root: s.memory, path: ['projeto'] },
+    });
+    await history.connect();
+    await history.idle();
+    history.addPendingConclusion('A', false);
+    history.addPendingConclusion('B', false);
+    await vi.waitFor(() => expect(removed.sort()).toEqual(['A', 'B']));
+    await vi.waitFor(() => expect(history.pendingConclusions.value).toEqual([]));
+  });
+
+  it('a review that ends while the History is idle starts the connection', async () => {
+    const s = await seed();
+    const { history, removed } = pendingHistory(s, {
+      current: { status: 'ok', root: s.memory, path: ['projeto'] },
+    });
+    history.addPendingConclusion('P1', false);
+    await vi.waitFor(() => expect(removed).toEqual(['P1']));
+    expect(history.pendingConclusions.value).toEqual([]);
+  });
 });
