@@ -100,6 +100,8 @@ The field chooses the still appearance of a state, as `enabled` chooses the disa
 
 **What still differs from Compose**
 
+- An elevation shadow needs a container fill to cast from: where the container has no fill (disabled, and the outlined and text styles of the button), the level shadow nodes carry that same empty fill and the shadow may not show in the drawing, while the code still gets the elevation.
+
 - No Material expressive `pressed` shape, no animated ripple and no transition between states (the drawing is a still frame). Compose defines no focus ring for this type in the pinned commit (none of its `*Tokens.kt` carries `FocusIndicatorColor`): none is drawn.
 - The shadow reads the elevation tokens (`$token` in `shadow`: `elevation-1-point` and `elevation-1-ambient` on the root and, at level 2 of the elevated on hover, `elevation-2-point` and `elevation-2-ambient`). A shadow does not accept an expression, so the level 2 shadow is a separate node (`elevated shadow`), visible only on the hovered elevated.
 - Measuring by the content (stage #898) covers the height and the label wrapping; the starting width of the label is that of the marking: with no rectangle (new instance, screen arranged by `layoutScreen`) the `size` of 136 applies, so a label wider than that wraps instead of widening the button, where Compose, with no limit from the parent, does not wrap. The "Long label" example ("Save all") is the longest label that fits on one line in the `size` (136 × 40): a label that wraps (like "Save changes and keep editing") goes past the 40 box until Fit to materialization (`fit_marking`) takes it to 16 + 20 × lines, because the marking only changes by action, and the library's drawing check warns `content larger than the box` on that marking.

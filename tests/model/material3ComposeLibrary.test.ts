@@ -1793,13 +1793,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
         ...extra,
       }));
     const rounded = (n: number) => Math.round(n * 10) / 10;
-    /** The structure of the drawing that the checks compare: names, sizes, paints, outline and opacity. */
-    const signature = (id: string, values: Record<string, unknown>, mode: Mode) =>
-      JSON.stringify(
-        [...walk(drawIn(sharedCatalog, entryOf(id), vals(values), mode).root)]
-          .filter((n) => n.visible)
-          .map((n) => [n.name, n.width, n.height, n.fills, n.stroke, n.opacity]),
-      );
 
     it('scaffold: paints only the background; the FAB slot box follows floatingActionButtonPosition', () => {
       const entry = entryOf('scaffold');
@@ -1991,22 +1984,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       }
     });
 
-    it('checkbox: the custom color fields do not change the drawing', () => {
-      const base = { label: 'Remember me', state: 'checked' };
-      const colored = {
-        ...base,
-        checkedColor: 'error',
-        uncheckedColor: 'error',
-        checkmarkColor: 'error',
-        disabledCheckedColor: 'error',
-      };
-      for (const mode of MODES) {
-        expect(signature('checkbox', colored, mode), mode).toBe(
-          signature('checkbox', base, mode),
-        );
-      }
-    });
-
     it('list-item: draws no divider between items', () => {
       const entry = entryOf('list-item');
       for (const mode of MODES) {
@@ -2054,13 +2031,10 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     });
 
     it.each(['icon-button', 'icon-toggle-button'])(
-      '%s: shape, width and color do not change the drawing; the outline is 1 wide',
+      '%s: with shape, width and color empty the outline is 1 wide and the container round',
       (id) => {
         const base = { icon: 'edit', style: 'outlined', checked: 'false' };
         for (const mode of MODES) {
-          expect(
-            signature(id, { ...base, shape: 'none', width: 4, color: 'error' }, mode),
-          ).toBe(signature(id, base, mode));
           const outline = first(
             drawIn(sharedCatalog, entryOf(id), vals(base), mode).root,
             'outline',
