@@ -78,8 +78,8 @@
     "height": 400
   },
   "progress-indicator": {
-    "width": "fill",
-    "height": 48
+    "width": { "$if": { "$eq": ["shape", "linear"] }, "then": "fill", "else": 40 },
+    "height": { "$if": { "$eq": ["shape", "linear"] }, "then": 4, "else": 40 }
   },
   "radio-button": {
     "width": "fill",
