@@ -146,6 +146,26 @@ function codeOnlyPackage(): Files {
   ];
 }
 
+/** A field that only the `code` uses, neither drawn nor `codeOnly`: `library.fieldOnlyInCode`. */
+function codedOnlyPackage(): Files {
+  const files = codeOnlyPackage();
+  const spec = JSON.parse(files[0]?.text ?? '{}') as {
+    platforms: unknown;
+    layers: { annotationTypes: { fields: unknown[]; code?: unknown }[] }[];
+  };
+  const type = spec.layers[0]?.annotationTypes[0];
+  if (type === undefined) throw new Error('fixture without a type');
+  type.fields = [{ key: 'mask', type: 'string' }];
+  spec.platforms = [{ id: 'web', name: 'Web' }];
+  type.code = { web: { symbol: 'Co', params: { mask: 'm' } } };
+  const component = JSON.parse(files[1]?.text ?? '{}') as { template: unknown };
+  component.template = { type: 'frame', children: [] };
+  return [
+    { path: 'co.spec.json', text: JSON.stringify({ ...spec, formatVersion: 9 }) },
+    { path: 'components/co.json', text: JSON.stringify(component) },
+  ];
+}
+
 /** An `add-field` (`formatVersion` 24) of a field that the previous version already had: `library.fieldAlreadyInVersion`. */
 function addFieldPackage(): { files: Files; previous: ReturnType<typeof previousSpec> } {
   const component = {
@@ -281,6 +301,7 @@ function allIssues(): LibraryIssue[] {
       .issues,
     ...validateLibrary({ files: cappedPackage(), specPath: 'ft.spec.json' }).issues,
     ...validateLibrary({ files: codeOnlyPackage(), specPath: 'co.spec.json' }).issues,
+    ...validateLibrary({ files: codedOnlyPackage(), specPath: 'co.spec.json' }).issues,
     ...validateLibrary({
       files: addFieldPackage().files,
       specPath: 'af.spec.json',
@@ -302,6 +323,7 @@ const EXPECTED_CODES = [
   'library.fileNotFound',
   'library.invalidJson',
   'library.fieldUnused',
+  'library.fieldOnlyInCode',
   'library.codeOnlyDrawn',
   'library.fieldAlreadyInVersion',
   'library.tokenMissing',

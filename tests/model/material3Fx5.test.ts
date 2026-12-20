@@ -23,6 +23,7 @@ import {
   types,
   plainTokens,
 } from '../support/material3Library';
+import { withoutFieldOnlyInCode } from '../support/fieldOnlyInCode';
 
 type Json = unknown;
 type Mode = 'light' | 'dark';
@@ -124,7 +125,7 @@ describe('Material 3 stopgaps replaced by the new keys (decision 24)', () => {
   it('validates without errors or warnings at the three levels, in all modes', () => {
     const report = validateLibrary({ files, specPath: SPEC_FILE });
     expect(report.errors).toEqual([]);
-    expect(report.warnings).toEqual([]);
+    expect(withoutFieldOnlyInCode(report.warnings)).toEqual([]);
   }, 30_000);
 });
 

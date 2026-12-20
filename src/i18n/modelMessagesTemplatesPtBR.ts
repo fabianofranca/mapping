@@ -49,6 +49,8 @@ export const templatePtBR: {
   'model.library.containerFieldUnknown': 'campo não existe: $container.{name}',
   'model.library.fieldUnused':
     'o campo "{key}" do tipo "{typeId}" não é usado pelo desenho do componente {path}',
+  'model.library.fieldOnlyInCode':
+    'o campo "{key}" do tipo "{typeId}" é usado só pelo código; desenhe-o em {path}, ou marque-o como codeOnly se não altera o visual',
   'model.library.codeOnlyDrawn':
     'o campo "{key}" do tipo "{typeId}" está marcado como codeOnly, mas o desenho do componente {path} o usa',
   'model.library.previewNoField': 'o tipo "{typeId}" não tem o campo "{key}"',

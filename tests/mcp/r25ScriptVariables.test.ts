@@ -16,6 +16,7 @@ import {
   type Doc,
   type Issue,
 } from './r25ScriptSupport';
+import { withoutFieldOnlyInCode } from '../support/fieldOnlyInCode';
 
 // R25.121 to R25.124 of the manual script R25 as tests: VL1.
 // Split from r25Script.test.ts (stage #4717); the shared helpers live in r25ScriptSupport.ts.
@@ -79,7 +80,7 @@ describe('R25.121 and R25.122: the library with variables and its errors (VL1)',
     // Response: valid, no error, no warning, level 3 (the `light` and `dark` modes)
     expect(reply.data['valid']).toBe(true);
     expect(reply.data['errors']).toEqual([]);
-    expect(reply.data['warnings']).toEqual([]);
+    expect(withoutFieldOnlyInCode(reply.data['warnings'])).toEqual([]);
     expect(reply.data['summary']).toMatchObject({ level: 3, types: 51, components: 50 });
     const spec = readJson(join(dir, 'material3-compose.spec.json'));
     expect(spec['tokens'].modes).toEqual(['light', 'dark']);

@@ -20,6 +20,7 @@ import {
   type Issue,
 } from './r25ScriptSupport';
 import { SCHEMA_VERSION } from '../../src/model/types';
+import { withoutFieldOnlyInCode } from '../support/fieldOnlyInCode';
 
 // The NODE steps of the manual script R25 (docs/TESTING.md, R25.1 to R25.60; stage #4525, phase AT6): the
 // ones that need only the shell (the libraries `r25Libraries.ts` builds the way the setup does), the MCP
@@ -36,7 +37,7 @@ describe('R25.1 to R25.2: the material3-compose test library (fiel.mjs)', () => 
     const { data, errors } = await validate('m3-fiel');
     expect(data['valid']).toBe(true);
     expect(errors).toEqual([]);
-    expect(data['warnings']).toEqual([]);
+    expect(withoutFieldOnlyInCode(data['warnings'])).toEqual([]);
     expect(data['summary']).toMatchObject({ types: 51, components: 50 });
     const components = readdirSync(join(dir, 'components')).filter((f) =>
       f.endsWith('.json'),
@@ -82,7 +83,7 @@ describe('R25.1 to R25.2: the material3-compose test library (fiel.mjs)', () => 
     expect(errors.some((e) => /card\.json|list-item\.json/.test(e.file ?? ''))).toBe(
       false,
     );
-    expect(data['warnings']).toEqual([]);
+    expect(withoutFieldOnlyInCode(data['warnings'])).toEqual([]);
     expect(snapshot(dir)).toEqual(before);
   });
 });
@@ -93,7 +94,7 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     const { data, errors } = await validate('m3-tokens');
     expect(data['valid']).toBe(true);
     expect(errors).toEqual([]);
-    expect(data['warnings']).toEqual([]);
+    expect(withoutFieldOnlyInCode(data['warnings'])).toEqual([]);
     expect(data['summary']).toMatchObject({ types: 51, components: 50 });
     const spec = readJson(join(dir, 'material3-compose.spec.json'));
     expect(spec['formatVersion']).toBe(45);
@@ -122,7 +123,7 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
         'template.children[1].cornerRadius: the token "primary" is a color, but a number is expected here',
       ].sort(),
     );
-    expect(bad.data['warnings']).toHaveLength(8);
+    expect(withoutFieldOnlyInCode(bad.data['warnings'] as unknown[])).toHaveLength(8);
 
     const dir = buildR25Library(root, 'm3-tokens-v14');
     const before = snapshot(dir);
@@ -139,11 +140,14 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     expect(by(18)).toBe(0);
     expect(by(21)).toBe(0);
     expect(by(23)).toBe(0);
+    // F1 (#5529): the 34 `codeOnly` fields of Material 3 are errors below `formatVersion` 24.
+    expect(by(24)).toBe(34);
     expect(by(26)).toBe(0);
     expect(by(29)).toBe(0);
     expect(by(30)).toBe(0);
     expect(by(32)).toBe(0);
-    expect(by(43)).toBe(45);
+    // (the 34 `codeOnly` errors of F1 take 34 of the 100 places: 45 became 11)
+    expect(by(43)).toBe(11);
     // The list is capped at 100: the rest are the `moreErrors`.
     expect(old.errors).toHaveLength(100);
     // 362 errors before D1 and C1, plus the 3 of D1, one `usage` error for each of the library's 50 types (C1 and C2)
@@ -151,7 +155,8 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     expect(old.errors.length + (old.data['moreErrors'] as number)).toBe(
       // B4 (#5347): one more `usage` error (the Transition type) and one for its `arrows` look.
       // D3 (#5527): the library has no sheet (98 `signature` and 98 `ignore` keys fewer) and carries 60 `null`s (45).
-      362 + 3 + 50 + 6 + 71 + 44 + 4 + 1 + 1 - 196 + 60,
+      // F1 (#5529): the 34 `codeOnly` fields of Material 3 are errors below `formatVersion` 24.
+      362 + 3 + 50 + 6 + 71 + 44 + 4 + 1 + 1 - 196 + 60 + 34,
     );
     expect(snapshot(dir)).toEqual(before);
   });
@@ -164,7 +169,7 @@ describe('R25.37 to R25.39: icons (CF7)', () => {
     const { data, errors } = await validate('icones');
     expect(data['valid']).toBe(true);
     expect(errors).toEqual([]);
-    expect(data['warnings'] ?? []).toEqual([]);
+    expect(withoutFieldOnlyInCode(data['warnings'])).toEqual([]);
     expect(data['summary']).toMatchObject({ types: 1, components: 1 });
     expect(data['spec']).toMatchObject({ icons: 'icons/set.json' });
     expect(readJson(join(dir, 'icons/set.json'))['format']).toBe('mapping-icons');
@@ -225,7 +230,7 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
     const ok = await validate('m3-tela');
     expect(ok.data['valid']).toBe(true);
     expect(ok.errors).toEqual([]);
-    expect(ok.data['warnings']).toEqual([]);
+    expect(withoutFieldOnlyInCode(ok.data['warnings'])).toEqual([]);
     buildR25Library(root, 'm3-tela-v3');
     const old = await validate('m3-tela-v3');
     expect(old.data['valid']).toBe(false);
@@ -292,9 +297,10 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
     // A3 (#5319): each `icon` field is also an error of its `imageVector` mapping (31) and of 43.
     // A4 (#5319): the `<key>Custom` color fields (31) and the `null` values of the free colors (43) come before them.
     expect(by(31)).toBe(50);
-    expect(by(43)).toBe(44);
+    // (the 34 `codeOnly` errors of F1 take 34 of the 100 places: 44 became 10)
+    expect(by(43)).toBe(10);
     // The cap of 100 hides the rest: every visible error is one of the listed versions.
-    const known = [15, 17, 18, 21, 23, 26, 29, 30, 31, 32, 41, 43].reduce(
+    const known = [15, 17, 18, 21, 23, 24, 26, 29, 30, 31, 32, 41, 43].reduce(
       (sum, v) => sum + by(v),
       0,
     );
@@ -310,7 +316,8 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
     expect(old.errors.length + (old.data['moreErrors'] as number)).toBe(
       // B4 (#5347): one more `usage` error (the Transition type) and one for its `arrows` look.
       // D3 (#5527): 196 sheet keys fewer and 60 `null`s (45).
-      363 + 3 + 50 + 8 + 71 + 44 + 4 + 1 + 1 - 196 + 60,
+      // F1 (#5529): the 34 `codeOnly` fields of Material 3 are errors below `formatVersion` 24.
+      363 + 3 + 50 + 8 + 71 + 44 + 4 + 1 + 1 - 196 + 60 + 34,
     );
     expect(snapshot(tela)).toEqual(beforeTela);
   });
@@ -322,7 +329,7 @@ describe('R25.49: the button library (CF9)', () => {
     const { data, errors } = await validate('m3-img');
     expect(data['valid']).toBe(true);
     expect(errors).toEqual([]);
-    expect(data['warnings']).toEqual([]);
+    expect(withoutFieldOnlyInCode(data['warnings'])).toEqual([]);
     const card = readJson(join(dir, 'components/card.json'));
     expect(card['formatVersion']).toBe(4);
     expect(card['template'].fill).toEqual({ $token: 'primary' });
@@ -345,7 +352,7 @@ describe('R25.58: the measured library (CF11)', () => {
     const ok = await validate('measured');
     expect(ok.data['valid']).toBe(true);
     expect(ok.errors).toEqual([]);
-    expect(ok.data['warnings'] ?? []).toEqual([]);
+    expect(withoutFieldOnlyInCode(ok.data['warnings'])).toEqual([]);
     expect(ok.data['summary']).toMatchObject({ types: 2, components: 2 });
     buildR25Library(root, 'measured-v14');
     const old = await validate('measured-v14');
@@ -401,11 +408,15 @@ describe('R25.45: a rect is only a position (CF8)', () => {
     const summary = (reply.data['summary'] as string[]).join('\n');
     expect(summary).toContain('x 10, y 10, 190×1');
     expect(summary).toContain('x 30, y 10, 170×1');
-    const warnings = reply.data['warnings'] as {
-      code: string;
-      op: number;
-      message: string;
-    }[];
+    // The plan keeps a few of the library's warnings and sums up the rest in one `library-warning`: the visual
+    // fields only the code uses (F1 of #5492) are not what this step checks.
+    const warnings = withoutFieldOnlyInCode(
+      reply.data['warnings'] as {
+        code: string;
+        op: number;
+        message: string;
+      }[],
+    ).filter((w) => w.code !== 'library-warning');
     expect(warnings.filter((w) => w.code === 'ignored-argument')).toHaveLength(2);
     expect(warnings).toEqual([
       expect.objectContaining({

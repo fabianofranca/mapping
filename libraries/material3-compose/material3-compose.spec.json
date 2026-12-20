@@ -1746,13 +1746,7 @@
               "options": ["true", "false"],
               "default": "false",
               "description": "Defines whether the incoming minimum constraints are passed on to the content.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: `propagateMinConstraints` goes to the code but the drawing does not use it; do not expect the children to change on screen",
-                  "ref": "docs/box.md"
-                }
-              ]
+              "codeOnly": true
             }
           ],
           "code": {
@@ -2464,7 +2458,8 @@
               "type": "enum",
               "options": ["true", "false"],
               "default": "true",
-              "description": "Defines whether scrolling by user gestures or accessibility actions is allowed. It is still possible to scroll from code through the state, even when disabled."
+              "description": "Defines whether scrolling by user gestures or accessibility actions is allowed. It is still possible to scroll from code through the state, even when disabled.",
+              "codeOnly": true
             }
           ],
           "code": {
@@ -2648,7 +2643,8 @@
               "type": "enum",
               "options": ["true", "false"],
               "default": "true",
-              "description": "Defines whether scrolling by user gestures or accessibility actions is allowed. It is still possible to scroll from code through the state, even when disabled."
+              "description": "Defines whether scrolling by user gestures or accessibility actions is allowed. It is still possible to scroll from code through the state, even when disabled.",
+              "codeOnly": true
             }
           ],
           "code": {
@@ -2826,7 +2822,8 @@
               "type": "enum",
               "options": ["true", "false"],
               "default": "true",
-              "description": "Defines whether scrolling by user gestures or accessibility actions is allowed. It is still possible to scroll from code through the state, even when disabled."
+              "description": "Defines whether scrolling by user gestures or accessibility actions is allowed. It is still possible to scroll from code through the state, even when disabled.",
+              "codeOnly": true
             }
           ],
           "code": {
@@ -3262,7 +3259,8 @@
               "key": "beyondViewportPageCount",
               "label": "Off-screen pages",
               "type": "number",
-              "description": "Number of pages composed and laid out before and after the visible ones. Large values defeat the benefit of lazy loading; it works as preloading."
+              "description": "Number of pages composed and laid out before and after the visible ones. Large values defeat the benefit of lazy loading; it works as preloading.",
+              "codeOnly": true
             }
           ],
           "code": {
@@ -3675,7 +3673,8 @@
               "key": "contentDescription",
               "label": "Description",
               "type": "string",
-              "description": "Accessibility text of the icon. Empty = decorative (null)."
+              "description": "Accessibility text of the icon. Empty = decorative (null).",
+              "codeOnly": true
             },
             {
               "key": "tint",
@@ -6152,7 +6151,8 @@
               "key": "navigationIconDescription",
               "label": "Navigation icon description",
               "type": "string",
-              "description": "Accessible name of the navigation icon (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item."
+              "description": "Accessible name of the navigation icon (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
+              "codeOnly": true
             },
             {
               "key": "actionIcon1",
@@ -6164,7 +6164,8 @@
               "key": "actionIcon1Description",
               "label": "Action 1 description",
               "type": "string",
-              "description": "Accessible name of action 1 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item."
+              "description": "Accessible name of action 1 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
+              "codeOnly": true
             },
             {
               "key": "actionIcon2",
@@ -6176,7 +6177,8 @@
               "key": "actionIcon2Description",
               "label": "Action 2 description",
               "type": "string",
-              "description": "Accessible name of action 2 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item."
+              "description": "Accessible name of action 2 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
+              "codeOnly": true
             },
             {
               "key": "subtitle",
@@ -7604,7 +7606,8 @@
               "key": "contentDescription",
               "label": "Description",
               "type": "string",
-              "description": "Accessibility text of the button."
+              "description": "Accessibility text of the button.",
+              "codeOnly": true
             },
             {
               "key": "size",
@@ -8388,7 +8391,8 @@
               "key": "leadingIconDescription",
               "label": "Leading icon description",
               "type": "string",
-              "description": "Accessible description of the leading icon, read by a screen reader. Empty = the icon is decorative and is not announced."
+              "description": "Accessible description of the leading icon, read by a screen reader. Empty = the icon is decorative and is not announced.",
+              "codeOnly": true
             },
             {
               "key": "trailingIcon",
@@ -8400,7 +8404,8 @@
               "key": "trailingIconDescription",
               "label": "Trailing icon description",
               "type": "string",
-              "description": "Accessible name of the trailing icon (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item."
+              "description": "Accessible name of the trailing icon (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
+              "codeOnly": true
             },
             {
               "key": "width",
@@ -8448,7 +8453,8 @@
               "type": "enum",
               "options": ["true", "false"],
               "default": "false",
-              "description": "Controls whether the field is editable. With `true`, the text cannot be changed, but the user can still focus and copy."
+              "description": "Controls whether the field is editable. With `true`, the text cannot be changed, but the user can still focus and copy.",
+              "codeOnly": true
             },
             {
               "key": "minLines",
@@ -8685,7 +8691,8 @@
               "key": "thumbIconDescription",
               "label": "Thumb icon description",
               "type": "string",
-              "description": "Accessible description of the thumb icon, read by a screen reader. Empty = the icon is decorative and is not announced."
+              "description": "Accessible description of the thumb icon, read by a screen reader. Empty = the icon is decorative and is not announced.",
+              "codeOnly": true
             },
             {
               "key": "checkedThumbColor",
@@ -10819,7 +10826,8 @@
               "key": "leadingIconDescription",
               "label": "Leading icon description",
               "type": "string",
-              "description": "Accessible description of the leading icon, read by a screen reader. Empty = the icon is decorative and is not announced."
+              "description": "Accessible description of the leading icon, read by a screen reader. Empty = the icon is decorative and is not announced.",
+              "codeOnly": true
             },
             {
               "key": "avatar",
@@ -10844,7 +10852,8 @@
               "key": "trailingIconDescription",
               "label": "Trailing icon description",
               "type": "string",
-              "description": "Accessible description of the trailing icon, read by a screen reader. Empty = the icon is decorative and is not announced."
+              "description": "Accessible description of the trailing icon, read by a screen reader. Empty = the icon is decorative and is not announced.",
+              "codeOnly": true
             },
             {
               "key": "shape",
@@ -15101,7 +15110,8 @@
               "type": "enum",
               "options": ["true", "false"],
               "default": "true",
-              "description": "Defines whether it is possible to interact with the bottom sheet through gestures."
+              "description": "Defines whether it is possible to interact with the bottom sheet through gestures.",
+              "codeOnly": true
             },
             {
               "key": "shape",
@@ -15363,7 +15373,8 @@
               "type": "enum",
               "options": ["true", "false"],
               "default": "true",
-              "description": "Defines whether the gesture of swiping the sheet is enabled and reacts to user interaction."
+              "description": "Defines whether the gesture of swiping the sheet is enabled and reacts to user interaction.",
+              "codeOnly": true
             }
           ],
           "code": {
@@ -15704,7 +15715,8 @@
               "key": "contentDescription",
               "label": "Description",
               "type": "string",
-              "description": "Accessibility text of the button (goes in the Icon's `contentDescription`). Empty = no name for screen readers."
+              "description": "Accessibility text of the button (goes in the Icon's `contentDescription`). Empty = no name for screen readers.",
+              "codeOnly": true
             },
             {
               "key": "style",
@@ -15972,7 +15984,8 @@
               "key": "contentDescription",
               "label": "Description",
               "type": "string",
-              "description": "Accessibility text of the button (goes in the Icon's `contentDescription`). Empty = no name for screen readers."
+              "description": "Accessibility text of the button (goes in the Icon's `contentDescription`). Empty = no name for screen readers.",
+              "codeOnly": true
             },
             {
               "key": "style",
@@ -18015,7 +18028,8 @@
               "key": "leadingIconDescription",
               "label": "Leading icon description",
               "type": "string",
-              "description": "Accessible description of the leading icon, read by a screen reader. Empty = the icon is decorative and is not announced."
+              "description": "Accessible description of the leading icon, read by a screen reader. Empty = the icon is decorative and is not announced.",
+              "codeOnly": true
             },
             {
               "key": "trailingIcon",
@@ -18027,7 +18041,8 @@
               "key": "trailingIconDescription",
               "label": "Trailing icon description",
               "type": "string",
-              "description": "Accessible name of the trailing icon (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item."
+              "description": "Accessible name of the trailing icon (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
+              "codeOnly": true
             },
             {
               "key": "expanded",
@@ -23810,7 +23825,8 @@
               "key": "leadingIconDescription",
               "label": "Leading icon description",
               "type": "string",
-              "description": "Accessible description of the leading icon, read by a screen reader. Empty = the icon is decorative and is not announced."
+              "description": "Accessible description of the leading icon, read by a screen reader. Empty = the icon is decorative and is not announced.",
+              "codeOnly": true
             },
             {
               "key": "trailingIcon",
@@ -23822,7 +23838,8 @@
               "key": "trailingIconDescription",
               "label": "Trailing icon description",
               "type": "string",
-              "description": "Accessible name of the trailing icon (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item."
+              "description": "Accessible name of the trailing icon (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
+              "codeOnly": true
             },
             {
               "key": "width",
@@ -24316,7 +24333,8 @@
               "key": "contentDescription",
               "label": "Icon description",
               "type": "string",
-              "description": "Accessibility text of the icon (goes in the Icon's `contentDescription`). Empty = decorative icon."
+              "description": "Accessibility text of the icon (goes in the Icon's `contentDescription`). Empty = decorative icon.",
+              "codeOnly": true
             },
             {
               "key": "shape",
@@ -27014,7 +27032,8 @@
               "type": "enum",
               "options": ["true", "false"],
               "default": "true",
-              "description": "Defines whether the drawer can be operated by gestures."
+              "description": "Defines whether the drawer can be operated by gestures.",
+              "codeOnly": true
             },
             {
               "key": "scrimColor",
@@ -27836,7 +27855,8 @@
               "key": "actionIcon1Description",
               "label": "Action 1 description",
               "type": "string",
-              "description": "Accessible name of action 1 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item."
+              "description": "Accessible name of action 1 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
+              "codeOnly": true
             },
             {
               "key": "actionIcon2",
@@ -27848,7 +27868,8 @@
               "key": "actionIcon2Description",
               "label": "Action 2 description",
               "type": "string",
-              "description": "Accessible name of action 2 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item."
+              "description": "Accessible name of action 2 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
+              "codeOnly": true
             },
             {
               "key": "actionIcon3",
@@ -27860,7 +27881,8 @@
               "key": "actionIcon3Description",
               "label": "Action 3 description",
               "type": "string",
-              "description": "Accessible name of action 3 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item."
+              "description": "Accessible name of action 3 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
+              "codeOnly": true
             },
             {
               "key": "actionIcon4",
@@ -27872,7 +27894,8 @@
               "key": "actionIcon4Description",
               "label": "Action 4 description",
               "type": "string",
-              "description": "Accessible name of action 4 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item."
+              "description": "Accessible name of action 4 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
+              "codeOnly": true
             },
             {
               "key": "floatingActionButton",
@@ -27891,7 +27914,8 @@
               "key": "floatingActionButtonDescription",
               "label": "Floating button description",
               "type": "string",
-              "description": "Accessible name of the floating button (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item."
+              "description": "Accessible name of the floating button (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
+              "codeOnly": true
             },
             {
               "key": "containerColor",
@@ -28315,7 +28339,8 @@
               "type": "enum",
               "options": ["true", "false"],
               "default": "true",
-              "description": "Defines whether scrolling by user gestures or by accessibility actions is allowed."
+              "description": "Defines whether scrolling by user gestures or by accessibility actions is allowed.",
+              "codeOnly": true
             },
             {
               "key": "minSmallItemWidth",
@@ -28694,7 +28719,8 @@
               "key": "iconDescription",
               "label": "Background icon description",
               "type": "string",
-              "description": "Accessible description of the background icon, read by a screen reader. Empty = the icon is decorative and is not announced."
+              "description": "Accessible description of the background icon, read by a screen reader. Empty = the icon is decorative and is not announced.",
+              "codeOnly": true
             },
             {
               "key": "width",
@@ -28742,7 +28768,8 @@
               "type": "enum",
               "options": ["true", "false"],
               "default": "true",
-              "description": "Defines whether swipe-to-dismiss can be operated by gestures."
+              "description": "Defines whether swipe-to-dismiss can be operated by gestures.",
+              "codeOnly": true
             }
           ],
           "code": {

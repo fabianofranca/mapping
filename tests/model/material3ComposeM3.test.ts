@@ -16,6 +16,7 @@ import {
   COMPOSE_SIZES,
 } from '../support/material3Library';
 import v1 from '../fixtures/material3-m3-v1.json';
+import { withoutFieldOnlyInCode } from '../support/fieldOnlyInCode';
 
 const M3 = [
   'checkbox',
@@ -100,6 +101,6 @@ describe('M3 — selection and input in format 4', () => {
   it('the library validates with 0 errors and 0 warnings', () => {
     const report = validateLibrary({ files, specPath: SPEC_FILE });
     expect(report.errors).toEqual([]);
-    expect(report.warnings).toEqual([]);
+    expect(withoutFieldOnlyInCode(report.warnings)).toEqual([]);
   }, 30_000);
 });

@@ -17,6 +17,7 @@ import {
 } from '../support/material3Library';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { withoutFieldOnlyInCode } from '../support/fieldOnlyInCode';
 
 const tokenValues = plainTokens;
 
@@ -243,7 +244,7 @@ describe('final test: the types with the interaction (ME1 to ME5)', () => {
   it('the library validates with 0 errors and 0 warnings', () => {
     const report = validateLibrary({ files, specPath: SPEC_FILE });
     expect(report.errors).toEqual([]);
-    expect(report.warnings).toEqual([]);
+    expect(withoutFieldOnlyInCode(report.warnings)).toEqual([]);
   }, 30_000);
 });
 

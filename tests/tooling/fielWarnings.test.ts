@@ -33,7 +33,9 @@ describe('fiel.mjs (R25.1)', () => {
       );
     const report = validateLibrary({ files });
     expect(report.errors).toEqual([]);
-    expect(report.warnings).toEqual([]);
+    expect(report.warnings.filter((w) => w.code !== 'library.fieldOnlyInCode')).toEqual(
+      [],
+    );
   }, 30_000);
 
   it('m3-fx (R25.71): the format 4 card validates without error or warning, without "text larger than the box" (CL1, finding 1.1)', () => {
@@ -53,7 +55,9 @@ describe('fiel.mjs (R25.1)', () => {
         .map((w) => w.message)
         .filter((m) => m.includes('larger than the box')),
     ).toEqual([]);
-    expect(report.warnings).toEqual([]);
+    expect(report.warnings.filter((w) => w.code !== 'library.fieldOnlyInCode')).toEqual(
+      [],
+    );
   }, 30_000);
 
   it('top-app-bar: the red box measures 48, 68 and 88 with 1, 2 and 3 lines (R25.95)', () => {

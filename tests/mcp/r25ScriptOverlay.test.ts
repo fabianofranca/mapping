@@ -19,6 +19,7 @@ import {
   type ToolReply,
   type Issue,
 } from './r25ScriptSupport';
+import { withoutFieldOnlyInCode } from '../support/fieldOnlyInCode';
 
 // R25.99 to R25.119 of the manual script R25 as tests: CF12 to CF14.
 // Split from r25Script.test.ts (stage #4717); the shared helpers live in r25ScriptSupport.ts.
@@ -72,7 +73,7 @@ describe('R25.99 to R25.107: the aligned overlay and the slot clip (CF12)', () =
     const reply = await validate('m3-alinh');
     expect(reply.data['valid']).toBe(true);
     expect(reply.errors).toEqual([]);
-    expect(reply.data['warnings'] ?? []).toEqual([]);
+    expect(withoutFieldOnlyInCode(reply.data['warnings'])).toEqual([]);
     for (const id of ['card', 'box', 'lazy-column', 'spacer'])
       expect(readJson(join(dir, 'components', `${id}.json`))['formatVersion'], id).toBe(
         4,
@@ -489,7 +490,7 @@ describe('R25.108 to R25.116: the grid and weights library (CF13)', () => {
     const { data, errors } = await validate('m3-grade');
     expect(data['valid']).toBe(true);
     expect(errors).toEqual([]);
-    expect(data['warnings'] ?? []).toEqual([]);
+    expect(withoutFieldOnlyInCode(data['warnings'])).toEqual([]);
     for (const id of ['card', 'box', 'lazy-column', 'navigation-bar'])
       expect(readJson(join(lib, 'components', `${id}.json`))['formatVersion'], id).toBe(
         4,
@@ -675,7 +676,7 @@ describe('R25.117 to R25.119: intrinsic sizes (CF14)', () => {
     const ok = await validate('m3-intr');
     expect(ok.data['valid']).toBe(true);
     expect(ok.errors).toEqual([]);
-    const warnings = (ok.data['warnings'] ?? []) as Issue[];
+    const warnings = withoutFieldOnlyInCode((ok.data['warnings'] ?? []) as Issue[]);
     expect(warnings).toHaveLength(3);
     for (const w of warnings) {
       expect(w.message).toMatch(

@@ -833,6 +833,8 @@ export function v1WithEstados(
     .map((f) => {
       const copy: Raw = { ...f };
       delete copy.placeholder;
+      // F1 (#5529): the non-visual fields are `codeOnly` now, which v1 does not have.
+      delete (copy as { codeOnly?: unknown }).codeOnly;
       return withoutCustomOption(withoutImportNotices(withoutAddedColumns(id, copy)));
     });
   const actualExamples = (now.examples ?? [])

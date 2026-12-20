@@ -47,6 +47,8 @@ export const libraryMessages = {
   'library.containerFieldUnknown': 'field does not exist: $container.{name}',
   'library.fieldUnused':
     'the field "{key}" of the type "{typeId}" is not used by the drawing of the component {path}',
+  'library.fieldOnlyInCode':
+    'the field "{key}" of the type "{typeId}" is used only by the code; draw it in {path}, or mark it codeOnly if it does not change the look',
   'library.codeOnlyDrawn':
     'the field "{key}" of the type "{typeId}" is marked codeOnly but the drawing of the component {path} uses it',
   'library.previewNoField': 'the type "{typeId}" has no field "{key}"',
