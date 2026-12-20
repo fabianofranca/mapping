@@ -654,9 +654,15 @@ function lineExtent(
 ): number {
   const crosses = line.map((c) => (row ? c.box.height : c.box.width));
   if (layout.align !== 'baseline') return Math.max(0, ...crosses);
-  const lines = line.map((c, i) => c.baseline ?? crosses[i] ?? 0);
+  // A child with an `align` of its own leaves the baseline alignment: it only counts by its size.
+  const aligned = line
+    .map((c, i) => (c.align === undefined ? i : -1))
+    .filter((i) => i >= 0);
+  const lines = aligned.map((i) => line[i]?.baseline ?? crosses[i] ?? 0);
   const above = Math.max(0, ...lines);
-  return above + Math.max(0, ...crosses.map((size, i) => size - (lines[i] ?? size)));
+  const below = aligned.map((i, k) => (crosses[i] ?? 0) - (lines[k] ?? 0));
+  const own = line.flatMap((c, i) => (c.align === undefined ? [] : [crosses[i] ?? 0]));
+  return Math.max(above + Math.max(0, ...below), ...own);
 }
 
 /** Position and size on the cross axis of a child of a line of extent `extent` that starts at `start`. */
@@ -1054,7 +1060,10 @@ function placeLine(
   const mains = line.map((c) => (row ? c.box.width : c.box.height));
   const positions = lineMainPositions(layout, geometry, mains);
   const lines = line.map((c) => c.baseline ?? (row ? c.box.height : c.box.width));
-  const above = Math.max(0, ...lines);
+  const above = Math.max(
+    0,
+    ...line.map((c, i) => (c.align === undefined ? (lines[i] ?? 0) : 0)),
+  );
   return line.map((child, i) => {
     const main = mains[i] ?? 0;
     const size = row ? child.box.height : child.box.width;

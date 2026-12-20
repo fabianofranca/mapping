@@ -117,10 +117,10 @@ describe('arrangeMarking: the child’s own align, justify, weight and span', ()
     const catalog = testCatalog({
       ...COMPONENTS,
       row: {
-        ...COMPONENTS.row,
+        ...COMPONENTS.row!,
         formatVersion: 4,
         template: JSON.parse(
-          JSON.stringify(COMPONENTS.row.template).replace(
+          JSON.stringify(COMPONENTS.row!.template).replace(
             '"align":"start"',
             '"align":"baseline"',
           ),
