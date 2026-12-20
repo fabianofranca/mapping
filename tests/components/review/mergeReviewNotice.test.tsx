@@ -72,6 +72,13 @@ function mergeScenario(): { project: Project; proposal: Proposal } {
   return { project: result.project, proposal };
 }
 
+/** A History with a merge in progress: the notice keeps the conflict count. */
+function inProgress(): void {
+  const history = fakeHistory();
+  history.set.mergeInProgress(MERGE);
+  mocks.history = history;
+}
+
 async function mount(proposals?: Proposal[], project?: Project) {
   const made = mergeScenario();
   const h = await openReviewHarness({
@@ -90,12 +97,14 @@ const notice = () => document.querySelector<HTMLElement>('[data-merge-review-not
 
 describe('the merge review notice', () => {
   it('an open merge proposal says how many conflicts wait, with Review', async () => {
+    inProgress();
     await mount();
     expect(notice()?.textContent).toContain('Merge with 2 conflicts to review');
     expect(screen.getByRole('button', { name: 'Review' })).toBeTruthy();
   });
 
   it('Review opens the merge review', async () => {
+    inProgress();
     const h = await mount();
     expect(h.review.proposalId.value).toBeNull();
     fireEvent.click(document.querySelector('[data-merge-review-open]') as HTMLElement);
@@ -112,6 +121,7 @@ describe('the merge review notice', () => {
 
   it('pt-BR', async () => {
     locale.value = 'pt-BR';
+    inProgress();
     await mount();
     expect(notice()?.textContent).toContain(t('review.mergeNotice.text', { count: 2 }));
     expect(
@@ -148,10 +158,72 @@ describe('the merge review notice', () => {
     expect(notice()).toBeNull();
   });
 
-  it('shows with the History window open when no merge is in progress', async () => {
+  it('shows with the History window open when no merge is in progress, saying so with Review and Discard', async () => {
     mocks.history = fakeHistory();
     act(() => showToolWindow('history'));
     await mount();
+    expect(notice()?.textContent).toContain('This merge is no longer in progress.');
+    expect(notice()?.textContent).not.toContain('conflicts to review');
+    expect(screen.getByRole('button', { name: 'Review' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Discard' })).toBeTruthy();
+  });
+
+  it('says it is no longer in progress with no History at all', async () => {
+    await mount();
+    expect(notice()?.textContent).toContain('This merge is no longer in progress.');
+    expect(screen.getByRole('button', { name: 'Discard' })).toBeTruthy();
+  });
+
+  it.each(['idle', 'connecting', 'permission', 'no-folder'] as const)(
+    "keeps today's text, with Review only, while the History is %s",
+    async (status) => {
+      mocks.history = fakeHistory({ connection: { status } });
+      await mount();
+      expect(notice()?.textContent).toContain('Merge with 2 conflicts to review');
+      expect(screen.getByRole('button', { name: 'Review' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Discard' })).toBeNull();
+    },
+  );
+
+  it('has no Discard while a merge is in progress', async () => {
+    inProgress();
+    await mount();
+    expect(screen.queryByRole('button', { name: 'Discard' })).toBeNull();
+  });
+
+  it('pt-BR text with no merge in progress', async () => {
+    locale.value = 'pt-BR';
+    await mount();
+    expect(notice()?.textContent).toContain(t('review.mergeNotice.ended'));
+    expect(
+      screen.getByRole('button', { name: t('review.mergeNotice.discard') }),
+    ).toBeTruthy();
+  });
+
+  it('Discard asks first; Cancel keeps the folder', async () => {
+    const h = await mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog.textContent).toContain('Discard this merge proposal?');
+    expect(dialog.textContent).toContain('Its folder is removed from the project.');
+    expect(h.session.proposals.get('P1')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(h.session.proposals.get('P1')).not.toBeNull();
     expect(notice()).not.toBeNull();
+  });
+
+  it('confirming Discard removes the proposal and its folder, and the notice goes', async () => {
+    const h = await mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    await act(async () => {
+      fireEvent.click(
+        document.querySelector('[data-merge-review-discard-confirm]') as HTMLElement,
+      );
+      await h.session.proposals.settled();
+    });
+    expect(h.session.proposals.get('P1')).toBeNull();
+    expect(h.root.dirs.get('proposals')?.dirs.has('P1') ?? false).toBe(false);
+    expect(notice()).toBeNull();
   });
 });

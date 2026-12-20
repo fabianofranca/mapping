@@ -1178,3 +1178,43 @@ describe('ProposalStore.create: a proposal the app builds itself (stage #3229, d
     expect((await diskProposal(root, 'R1')).revision).toBe(1);
   });
 });
+
+describe('discardOpenProposal (C1, decision 17 of #5290)', () => {
+  it('removes an open proposal and its folder', async () => {
+    const { session, review, root } = await openHarness({
+      proposals: [richScenario().proposal],
+    });
+    expect(session.proposals.get('P1')?.status).toBe('open');
+    expect(await review.discardOpenProposal('P1')).toMatchObject({ ok: true });
+    expect(root.dirs.get('proposals')?.dirs.has('P1') ?? false).toBe(false);
+    expect(session.proposals.get('P1')).toBeNull();
+  });
+
+  it('refuses while a review is open, without deleting anything', async () => {
+    const { session, review, root } = await openHarness({
+      proposals: [richScenario().proposal],
+    });
+    review.open('P1');
+    expect(await review.discardOpenProposal('P1')).toEqual({
+      ok: false,
+      error: 'reviewing',
+    });
+    review.close();
+    expect(await root.read('proposals/P1/proposal.json')).not.toBeNull();
+    expect(session.proposals.get('P1')).not.toBeNull();
+  });
+
+  it('refuses in a read-only project, without deleting anything', async () => {
+    const { session, review, root } = await openHarness({
+      proposals: [richScenario().proposal],
+    });
+    const project = session.store.project.value;
+    if (!project) throw new Error('no project');
+    session.store.load(project, { readOnly: true });
+    expect(await review.discardOpenProposal('P1')).toEqual({
+      ok: false,
+      error: 'read-only',
+    });
+    expect(await root.read('proposals/P1/proposal.json')).not.toBeNull();
+  });
+});

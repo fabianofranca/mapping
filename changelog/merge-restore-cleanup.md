@@ -4,3 +4,4 @@
 
 - The review bar no longer concludes (and deletes the committed folder of) a reviewed merge proposal that is not open during a merge started from the terminal.
 - The History window's merge notice hides **Review merge** once the merge proposal's folder is gone (after Conclude merge… and a canceled commit dialog), so it can no longer raise an error from there.
+- The merge notice over the canvas, when no merge is in progress, now says "This merge is no longer in progress." and offers **Review** and **Discard**; Discard asks first and removes the proposal's folder (git shows the removal).
