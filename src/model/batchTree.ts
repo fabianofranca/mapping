@@ -1,3 +1,4 @@
+import { childLayoutOf } from './childLayout';
 import { BatchRuleError, createBatchMarking, type SlotChildFit } from './batchMarkings';
 import type {
   CreatedBatchMarking,
@@ -538,6 +539,7 @@ function nodeArgs(
   return {
     ...(parentId === null ? rootPlace(args) : { inside: parentId }),
     ...(node.slot === undefined ? {} : { slot: node.slot }),
+    ...childLayoutOf(node),
     ...(node.name === undefined ? {} : { name: node.name }),
     annotation: {
       type: node.type ?? '',

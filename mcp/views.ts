@@ -177,6 +177,7 @@ export function markingRow(refs: Refs, marking: Marking): Json {
     effectiveDrawingMode: effectiveModeOf(refs.project, marking.containerId),
     floating: marking.floating,
     decorative: marking.decorative,
+    ...ownLayoutOf(marking),
     parent: marking.parentId === null ? null : refs.ref('m', marking.parentId),
     rect: rectOf(marking),
     // Position among the siblings (0 = first, drawn at the bottom).
@@ -639,6 +640,7 @@ export async function markingView(
     nature: natureOf(p, marking.id),
     floating: marking.floating,
     decorative: marking.decorative,
+    ...ownLayoutOf(marking),
     ...rootInfo(refs, marking.id),
     rect: rectOf(marking),
     // Position among the siblings (same parent and same space) and how many there are: `index` 0 = the first,
@@ -1090,5 +1092,17 @@ export function specializationView(refs: Refs, specId: string): Json {
     ...(spec.platforms && spec.platforms.length > 0 ? { codeHint: CODE_HINT } : {}),
     ...(spec.tokens === undefined ? {} : { tokens: tokenIndex(spec.tokens) }),
     spec: writtenSpec(spec),
+  };
+}
+
+/** The marking's own layout keys (stage #5491): only the ones set, so a marking without them reads as before. */
+function ownLayoutOf(
+  marking: Marking,
+): Partial<Pick<Marking, 'align' | 'justify' | 'weight' | 'span'>> {
+  return {
+    ...(marking.align === undefined ? {} : { align: marking.align }),
+    ...(marking.justify === undefined ? {} : { justify: marking.justify }),
+    ...(marking.weight === undefined ? {} : { weight: marking.weight }),
+    ...(marking.span === undefined ? {} : { span: marking.span }),
   };
 }

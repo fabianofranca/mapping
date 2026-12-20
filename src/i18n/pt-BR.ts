@@ -1689,6 +1689,25 @@ export const ptBR: Dictionary = {
   'fit.allHint':
     'Refaz o layout de cada árvore cujo tamanho difere da materialização, em um passo que dá para desfazer.',
   'fit.allDone': '{count} marcação(ões) ajustada(s) à materialização',
+  'childLayout.section': 'No pai',
+  'childLayout.default': 'Padrão',
+  'childLayout.align': 'Alinhar',
+  'childLayout.justify': 'Justificar',
+  'childLayout.weight': 'Peso',
+  'childLayout.span': 'Colunas',
+  'childLayout.alignStart': 'Início',
+  'childLayout.alignCenter': 'Centro',
+  'childLayout.alignEnd': 'Fim',
+  'childLayout.alignStretch': 'Esticar',
+  'childLayout.alignHint':
+    'Onde a marcação fica no eixo transversal do slot do pai. Padrão segue o slot.',
+  'childLayout.justifyHint':
+    'Onde a marcação fica no outro eixo do slot do pai. Padrão segue o slot.',
+  'childLayout.weightHint':
+    'A fatia do espaço livre que a marcação toma ao longo da linha do slot, em relação às irmãs. Vazio mantém o tamanho próprio.',
+  'childLayout.spanHint': 'Quantas colunas da grade a marcação cobre. Vazio é uma.',
+  'childLayout.error.weight': 'O peso deve ser um número maior que 0.',
+  'childLayout.error.span': 'As colunas devem ser um número inteiro de pelo menos 1.',
   'anchor.section': 'Âncora',
   'anchor.target': 'Ancorada a',
   'anchor.targetHint':

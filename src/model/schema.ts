@@ -10,6 +10,7 @@ import {
   COORDINATE_SYSTEM,
   READING_DIRECTIONS,
   SCHEMA_VERSION,
+  CHILD_ALIGN_VALUES,
   TABLE_COLUMN_TYPES,
   type JsonValue,
   type ProjectFile,
@@ -195,6 +196,11 @@ export const markingSchema = z.object({
   floating: z.boolean().default(false),
   /** Decorative (v25): never a parent. Absent: `false`. */
   decorative: z.boolean().default(false),
+  /** The child's own layout (v34): absent = unset. */
+  align: z.enum(CHILD_ALIGN_VALUES).optional(),
+  justify: z.enum(CHILD_ALIGN_VALUES).optional(),
+  weight: finite.positive().optional(),
+  span: z.number().int().min(1).optional(),
   source: sourceSchema.nullable(),
   /** Anchor (v20); absent or `null` = no anchor. */
   anchor: anchorSchema.nullable().optional(),

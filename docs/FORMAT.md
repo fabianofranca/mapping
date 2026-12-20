@@ -1,4 +1,4 @@
-# Format of `mapping.json` (schema v33)
+# Format of `mapping.json` (schema v34)
 
 The project is a folder (or a zip with the same content) with `mapping.json`, `images/` (the containers' image files) and,
 if any specializations are applied, `specs/` (and, if there are change proposals, `proposals/`). All the markings' coordinates are
@@ -102,7 +102,7 @@ such as `M1` in the examples are valid too). Colors are `#RRGGBB`.
 
 | Field              | Type    | Description                                                                                                                                 |
 | ------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `schemaVersion`    | `33`    | Schema version.                                                                                                                             |
+| `schemaVersion`    | `34`    | Schema version.                                                                                                                             |
 | `revision`         | integer | Write counter (v6, see below).                                                                                                              |
 | `app`              | string  | Always `"mapping"` (reading also accepts `"mapeador-imagens"`).                                                                             |
 | `coordinateSystem` | string  | Always `"image-pixels-exif-oriented"`: image pixels, EXIF applied.                                                                          |
@@ -138,7 +138,7 @@ see below); `background` (`null`, a `#RRGGBB` color or, since v24, `{ "$token": 
 computed by the app since v13, stored for a materialized marking since v27); `slot` (v27, optional: the slot of the parent that holds the marking; see "Fields of v27"); `pageId` (v21: the page of a canvas marking; `null` inside a container); `name` (`string` or `null`);
 `rect` (`{ x, y, width, height }`, **whole pixels of the container's original image**, `x`/`y` ≥ 0; in the canvas marking,
 **whole canvas units**, `x`/`y` may be negative);
-`needsReview` (boolean, for the interface only); `locked` (boolean, v5: see below); `floating` (boolean, v13: see below); `decorative` (boolean, v25, optional: see "Fields of v25");
+`needsReview` (boolean, for the interface only); `locked` (boolean, v5: see below); `floating` (boolean, v13: see below); `decorative` (boolean, v25, optional: see "Fields of v25"); `align`, `justify`, `weight`, `span` (v34, optional: see "Fields of v34");
 `source` (`null` or source, v8: see below); `anchor` (v20, optional: the anchor; `align` has the corner values since v22; see "Fields of v20" and "Fields of v22");
 `created` and `edited` (v31, optional: who created the marking and who last changed its content, each with the date; absent when unknown, never `null`; see "Fields of v31").
 
@@ -1448,6 +1448,25 @@ v31 adds two optional keys to each marking (`markings[]`) and to each arrow (`ar
 
 Adds nothing: the keys are absent. The file only gets the number bumped on save.
 
+## Fields of v34 (the child's own layout)
+
+v34 adds four optional keys to a **marking**, written right after `decorative`: the child's own layout in its parent's slot.
+
+| Key       | Value                                 | Read by                                                                                   |
+| --------- | ------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `align`   | `start`, `center`, `end` or `stretch` | The cross axis of a `row` or `column` slot; a `grid` or `none` slot's vertical placement. |
+| `justify` | `start`, `center`, `end` or `stretch` | A `grid` or `none` slot's horizontal placement.                                           |
+| `weight`  | a number greater than 0               | A `row` or `column` slot: the share of the free space along the line.                     |
+| `span`    | an integer of at least 1              | A `grid` slot: how many columns the child covers.                                         |
+
+A marking without a key has none (the key is never written as `null`; a `null` read from a file is dropped). The keys are valid on **any** marking and are read only on a materialized child of a laid-out slot; on any other marking they are kept and ignored. A value outside the set is refused by the schema.
+
+**Why the version changes.** The schema of an older app strips unknown keys, so it would delete them on save without a trace. With v34 it opens the project read-only instead.
+
+### Migration v33 → v34
+
+Only the number changes; the new keys are absent.
+
 ## Fields of v33 (layer icon)
 
 v33 adds one optional key, **`icon`**, to a **free** layer (`layers[]` with `spec: null`): the icon that makes the layer a marker. It is `{ "spec": "<specId>", "name": "<icon>" }` (an icon of an applied specialization's own set) or `{ "pack": "<packId>", "name": "<icon>" }` (an icon of a project icon pack in `iconPacks`), never both; `name` follows the icon-name pattern `[a-z0-9][a-z0-9-_]*`. A layer without `icon` has no key (it is never written as `null`; a `null` read from a file is dropped). The icon is drawing only: a source that was removed, or a name the source no longer has, resolves to no marker and the stored reference stays.
@@ -1524,7 +1543,7 @@ image and each marking. v5 files get `revision: 0`. v6 files get `platformRepos:
 v7 files get `source: null` on each image and each marking. v8 files lose the values of the
 `codeRef` fields, by the type declared in the specialization copy (see "Fields of v9"). v9 files
 get `background: null` on each image (see "Fields of v10"). v10 files lose the `urlTemplate` of
-each `platformRepos` entry, and an entry that only had it goes away (see "Fields of v11"). v11 files swap `images` for `containers` and `imageId` for `containerId` (see "Fields of v12"). v12 files lose `inherit` from each annotation and gain `floating: false` on each marking, `parentId: null` on each container and `arrows: []` at the root (see "Fields of v13"). v13 files gain `parentRole: null` on each annotation and `docRepos: {}` at the root (see "Fields of v14"). v14 files only get the number bumped (see "Fields of v15"). v15 files gain `project.id` (a new UUID), `perspectives: []` and `arrivals: []` (see "Fields of v16"). v16 files only get the number bumped (see "Fields of v17"). v17 files only get the number bumped (see "Fields of v18"). v18 files only get the number bumped (see "Fields of v19"). v19 files only get the number bumped (see "Fields of v20"). v20 files gain `pages` (one page) and the `pageId` of each container and canvas marking (see "Fields of v21"). v21 files only get the number bumped (see "Fields of v22"). v22 files only get the number bumped (see "Fields of v23"). v23 files turn the string `drawingMode` of the project and of each container into the map `{ "mode": <string> }` (see "Fields of v24"). v24 files only get the number bumped (see "Fields of v25"). v25 files only get the number bumped (see "Fields of v26"). v26 files only get the number bumped (see "Fields of v27"). v27 files only get the number bumped (see "Fields of v28"). v28 files lose `hiddenLayers` from each perspective and the free layers no annotation uses (see "Fields of v29"). v29 files only get the number bumped; the new keys are absent (see "Fields of v30"). v30 files only get the number bumped; the new keys are absent (see "Fields of v31"). v31 files only get the number bumped; the new keys are absent (see "Fields of v32"). v32 files only get the number bumped; the new key is absent (see "Fields of v33"). On save, the
-file becomes v33 (and, in folder mode, the original goes first to `backups/`, as in any
+each `platformRepos` entry, and an entry that only had it goes away (see "Fields of v11"). v11 files swap `images` for `containers` and `imageId` for `containerId` (see "Fields of v12"). v12 files lose `inherit` from each annotation and gain `floating: false` on each marking, `parentId: null` on each container and `arrows: []` at the root (see "Fields of v13"). v13 files gain `parentRole: null` on each annotation and `docRepos: {}` at the root (see "Fields of v14"). v14 files only get the number bumped (see "Fields of v15"). v15 files gain `project.id` (a new UUID), `perspectives: []` and `arrivals: []` (see "Fields of v16"). v16 files only get the number bumped (see "Fields of v17"). v17 files only get the number bumped (see "Fields of v18"). v18 files only get the number bumped (see "Fields of v19"). v19 files only get the number bumped (see "Fields of v20"). v20 files gain `pages` (one page) and the `pageId` of each container and canvas marking (see "Fields of v21"). v21 files only get the number bumped (see "Fields of v22"). v22 files only get the number bumped (see "Fields of v23"). v23 files turn the string `drawingMode` of the project and of each container into the map `{ "mode": <string> }` (see "Fields of v24"). v24 files only get the number bumped (see "Fields of v25"). v25 files only get the number bumped (see "Fields of v26"). v26 files only get the number bumped (see "Fields of v27"). v27 files only get the number bumped (see "Fields of v28"). v28 files lose `hiddenLayers` from each perspective and the free layers no annotation uses (see "Fields of v29"). v29 files only get the number bumped; the new keys are absent (see "Fields of v30"). v30 files only get the number bumped; the new keys are absent (see "Fields of v31"). v31 files only get the number bumped; the new keys are absent (see "Fields of v32"). v32 files only get the number bumped; the new key is absent (see "Fields of v33"). v33 files only get the number bumped; the new keys are absent (see "Fields of v34"). On save, the
+file becomes v34 (and, in folder mode, the original goes first to `backups/`, as in any
 migration).
 Files of a newer version open read-only (an older app opens a v32 project read-only).

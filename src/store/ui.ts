@@ -458,6 +458,7 @@ export type DetailsSection =
         | 'anchor'
         | 'materializedMarking'
         | 'materializedAnchor'
+        | 'childLayout'
         | 'image'
         | 'arrow'
         | 'arrowLinks'

@@ -1682,6 +1682,26 @@ export const enUS = {
   'fit.allHint':
     'Lays out every tree whose size differs from its materialization, in one step you can undo.',
   'fit.allDone': 'Fitted {count} marking(s) to the materialization',
+  // The child's own layout in its parent (stage #5491)
+  'childLayout.section': 'In the parent',
+  'childLayout.default': 'Default',
+  'childLayout.align': 'Align',
+  'childLayout.justify': 'Justify',
+  'childLayout.weight': 'Weight',
+  'childLayout.span': 'Span',
+  'childLayout.alignStart': 'Start',
+  'childLayout.alignCenter': 'Center',
+  'childLayout.alignEnd': 'End',
+  'childLayout.alignStretch': 'Stretch',
+  'childLayout.alignHint':
+    'Where the marking sits on the cross axis of its parent’s slot. Default follows the slot.',
+  'childLayout.justifyHint':
+    'Where the marking sits along the other axis of its parent’s slot. Default follows the slot.',
+  'childLayout.weightHint':
+    'The share of the free space the marking takes along the slot’s line, relative to its siblings. Empty keeps its own size.',
+  'childLayout.spanHint': 'How many grid columns the marking covers. Empty is one.',
+  'childLayout.error.weight': 'Weight must be a number greater than 0.',
+  'childLayout.error.span': 'Span must be a whole number of at least 1.',
   // Anchor between markings (stage "direction and anchor", R4)
   'anchor.section': 'Anchor',
   'anchor.target': 'Anchored to',
