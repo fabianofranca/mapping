@@ -389,7 +389,12 @@ describe('validateLibrary: level 1 (each file)', () => {
     const report = validate(files);
     expect(report.ok).toBe(false);
     expect(report.errors.map(brief)).toEqual([
-      ['error', 'components/mini-button.json', 'formatVersion', 'expected 1, 2, 3 or 4'],
+      [
+        'error',
+        'components/mini-button.json',
+        'formatVersion',
+        'expected 1, 2, 3, 4 or 5',
+      ],
     ]);
     // The button does not go through level 3, but the example screen of the origin still uses it and warns.
     expect(report.warnings.map(brief)).toEqual([

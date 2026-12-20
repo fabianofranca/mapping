@@ -34,8 +34,15 @@ export const COMPONENT_FORMAT_VERSION_IMAGE = 3;
  * `{ "$var": … }` in expressions and conditions) are also keys of 4, swapped on reading.
  */
 export const COMPONENT_FORMAT_VERSION_FIDELITY = 4;
+/**
+ * Version 5 (`component (provisional)`, the "child layout" stage #5491) gathers the keys of the new child
+ * layout: the sizing value `"fill-max"` (Compose's `fillMaxWidth`/`fillMaxHeight`) in a template node's
+ * `width`/`height` and in the root `sizing`. Each one in an earlier version is the error
+ * `only allowed with formatVersion 5`; by expression it falls back with `invalid value in width: fill-max`.
+ */
+export const COMPONENT_FORMAT_VERSION_LAYOUT = 5;
 /** Accepted versions. */
-export const COMPONENT_FORMAT_VERSIONS = [1, 2, 3, 4] as const;
+export const COMPONENT_FORMAT_VERSIONS = [1, 2, 3, 4, 5] as const;
 export type ComponentFormatVersion = (typeof COMPONENT_FORMAT_VERSIONS)[number];
 
 // ---------------------------------------------------------------------------------------
@@ -420,9 +427,11 @@ export type IntrinsicSize = 'min-content' | 'max-content';
  * Size of a node on one axis: fixed px, `"fill"` (takes what is left in the parent; in
  * `row`/`column` splits it with the other `fill`s), `"hug"` (from the content: measured text, or
  * children), a fraction of the parent (`"50%"`) or, in v4, `"min-content"`/`"max-content"`
- * (`IntrinsicSize`).
+ * (`IntrinsicSize`). `"fill-max"` (v5) takes the whole space the parent passes in children order, never as a
+ * weight; off a `row`/`column` main axis it equals `fill`.
  */
-export type SizeSpec = number | 'fill' | 'hug' | IntrinsicSize | `${number}%`;
+export type SizeSpec =
+  number | 'fill' | 'fill-max' | 'hug' | IntrinsicSize | `${number}%`;
 
 /**
  * Anchors in the parent with `layout: none`: distance from the edge, like a design tool's constraints. In
@@ -1328,7 +1337,7 @@ export type TemplateNode =
  * `"min-content"`/`"max-content"` (the intrinsic measure). Absent axis = px of `size`. Not valid for
  * instances with a rectangle (editor, `*.screen.json`).
  */
-export type InstanceSizeSpec = number | 'fill' | 'hug' | IntrinsicSize;
+export type InstanceSizeSpec = number | 'fill' | 'fill-max' | 'hug' | IntrinsicSize;
 
 /**
  * `sizing` per axis: the literal value or, in v4, an expression that gives a number ≥ 0, `"fill"`

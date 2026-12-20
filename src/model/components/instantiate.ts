@@ -101,6 +101,7 @@ import type { Box } from './box';
 import { PERSON_DRAWING_COLORS } from '../personDrawingColors';
 import {
   BLEND_MODES,
+  COMPONENT_FORMAT_VERSION_LAYOUT,
   IMAGE_FITS_V4,
   STROKE_SIDES,
   isMarkdownItem,
@@ -1653,10 +1654,14 @@ function createEngine(
   // --- sizes ------------------------------------------------------------------------------
 
   const sizeMemo = new Map<TemplateNode, Partial<Record<Axis, SizeSpec>>>();
+  /** The nodes and axes whose size is `fill-max` (the spec reads `fill`, see `resolveSpec`). */
+  const fillMaxNodes = new Map<TemplateNode, Set<Axis>>();
 
   /** The size; `min-content`/`max-content` only exist in formatVersion 4 (before it, coming from an expression, they are an invalid value). */
   const parseVersionedSize = (value: unknown): SizeSpec | undefined => {
     const parsed = parseSizeSpec(value);
+    if (parsed === 'fill-max' && original.formatVersion < COMPONENT_FORMAT_VERSION_LAYOUT)
+      return undefined;
     return isIntrinsicSize(parsed) && original.formatVersion < 4 ? undefined : parsed;
   };
 
@@ -1669,6 +1674,13 @@ function createEngine(
     const parsed = parseVersionedSize(value);
     const fromData = parsed === 'hug' || isIntrinsicSize(parsed);
     return node.type === 'polyline' && fromData ? undefined : parsed;
+  };
+
+  /** `fill-max` is `fill` everywhere but on the ordered main axis of a row or column (`kidSize`): remember it and read `fill`. */
+  const noteFillMax = (node: TemplateNode, axis: Axis): SizeSpec => {
+    const axes = fillMaxNodes.get(node) ?? new Set<Axis>();
+    fillMaxNodes.set(node, axes.add(axis));
+    return 'fill';
   };
 
   const resolveSpec = (node: TemplateNode, axis: Axis): SizeSpec => {
@@ -1685,7 +1697,7 @@ function createEngine(
     if (value === undefined || value === null) return fallback();
     const spec = sizeOfNode(node, value);
     if (spec === undefined) invalidValue(axis === 'w' ? 'width' : 'height', value);
-    return spec ?? fallback();
+    return spec === 'fill-max' ? noteFillMax(node, axis) : (spec ?? fallback());
   };
 
   const specOf = (node: TemplateNode, axis: Axis): SizeSpec => {
@@ -2723,6 +2735,28 @@ function createEngine(
       ? intrinsicWidth(node, mode)
       : Math.max(0, hugSize(node, axis, otherSize, space.content ?? space.bound));
 
+  /**
+   * A `fill` child's size: `fill` (a share) on the main axis, or the whole space left when the node is an unweighted
+   * `fill-max` in a row or column without `wrap` with a known content; otherwise what the cross axis gives.
+   */
+  const fillKidSize = (
+    kid: Kid,
+    axis: Axis,
+    space: AxisSpace,
+    otherSize: number | undefined,
+    layout: FrameLayout,
+    anchors: ResolvedAnchors | undefined,
+  ): number | 'fill' => {
+    const { node } = kid;
+    if (layout.main !== axis) return fillKid(node, axis, space, otherSize, anchors);
+    const left = space.content === null ? undefined : space.limit;
+    const takesAll =
+      layout.wrap === 'none' &&
+      fillMaxNodes.get(node)?.has(axis) === true &&
+      !hasWeight(node);
+    return takesAll && left !== undefined ? left : 'fill';
+  };
+
   const kidSize = (
     kid: Kid,
     axis: Axis,
@@ -2741,10 +2775,7 @@ function createEngine(
     if (early !== undefined) return early;
     if (isIntrinsicSize(spec)) return intrinsicKid(node, axis, spec, otherSize, space);
     if (spec === 'hug') return hugKid(node, axis, space, otherSize, layout, anchors);
-    if (spec === 'fill')
-      return layout.main === axis
-        ? 'fill'
-        : fillKid(node, axis, space, otherSize, anchors);
+    if (spec === 'fill') return fillKidSize(kid, axis, space, otherSize, layout, anchors);
     return percentKid(spec, space);
   };
 
@@ -2752,6 +2783,7 @@ function createEngine(
    * The weight of a `fill` child (`weight`, v4): a finite number > 0; absent counts as 1 and an
    * invalid one (coming from an expression) is ignored with the warning `invalid value in weight: <value>`.
    */
+  const hasWeight = (node: TemplateNode): boolean => node.weight !== undefined;
   const weightMemo = new Map<TemplateNode, number>();
   const weightOf = (node: TemplateNode): number => {
     const known = weightMemo.get(node);

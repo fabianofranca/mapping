@@ -12,6 +12,7 @@ import {
   COMPONENT_FORMAT,
   COMPONENT_FORMAT_VERSIONS,
   COMPONENT_FORMAT_VERSION_FIDELITY,
+  COMPONENT_FORMAT_VERSION_LAYOUT,
   DIRECTIONS,
   IMAGE_FITS_V4,
   SCREEN_ANCHORS,
@@ -1047,7 +1048,13 @@ function checkBoolExpr(value: unknown, path: string, out: Ctx): void {
 /** `min-content`/`max-content` are valid values here; the version (only 4) is checked by `V4_LITERAL_VALUES`. */
 const checkSize = tokenCheck('number', (value, path, out) => {
   if (isFiniteNumber(value) && value >= 0) return;
-  if (value === 'fill' || value === 'hug' || isIntrinsicSize(value)) return;
+  if (
+    value === 'fill' ||
+    value === 'fill-max' ||
+    value === 'hug' ||
+    isIntrinsicSize(value)
+  )
+    return;
   if (typeof value === 'string' && PERCENT_PATTERN.test(value)) return;
   add(
     out,
@@ -2629,6 +2636,38 @@ function nestedRepeatIssues(version: unknown, template: unknown): ComponentIssue
 /** The error for every key, node or expression that only exists in formatVersion 4. */
 const V4_ONLY_MESSAGE = 'only allowed with formatVersion 4';
 
+const V5_ONLY_MESSAGE = `only allowed with formatVersion ${COMPONENT_FORMAT_VERSION_LAYOUT}`;
+
+/**
+ * The literal sizing value `"fill-max"` (v5, B1 of #5491) in a template node's `width`/`height` and in the root
+ * `sizing`, in a version before 5: `only allowed with formatVersion 5`, at the key's path. By expression it is not an
+ * error here: the drawing falls back with `invalid value in width: fill-max`.
+ */
+function fillMaxVersionIssues(
+  version: unknown,
+  template: unknown,
+  sizing: unknown,
+): ComponentIssue[] {
+  const out: ComponentIssue[] = [];
+  if (typeof version === 'number' && version >= COMPONENT_FORMAT_VERSION_LAYOUT)
+    return out;
+  const flag = (node: unknown, at: string): void => {
+    if (!isRecord(node)) return;
+    for (const key of ['width', 'height'])
+      if (node[key] === 'fill-max') addIssue(out, join(at, key), V5_ONLY_MESSAGE);
+  };
+  const walk = (node: unknown, at: string): void => {
+    if (!isRecord(node)) return;
+    flag(node, at);
+    if (Array.isArray(node.children))
+      node.children.forEach((c: unknown, i) => walk(c, `${join(at, 'children')}[${i}]`));
+    if (node.type === 'repeat') walk(node.template, join(at, 'template'));
+  };
+  walk(template, 'template');
+  flag(sizing, 'sizing');
+  return out;
+}
+
 /** Paths (chains of keys) of the keys that only exist in formatVersion 4, on any node. */
 const V4_NODE_KEYS: readonly (readonly string[])[] = [
   ['stroke', 'cap'],
@@ -3689,7 +3728,13 @@ const ROOT_KEYS = [
 /** An axis of the already evaluated `sizing`: px (≥ 0), `"fill"`, `"hug"`, `"min-content"` or `"max-content"`. */
 const checkSizingAxis = tokenCheck('number', (value, path, out) => {
   if (isFiniteNumber(value) && value >= 0) return;
-  if (value === 'fill' || value === 'hug' || isIntrinsicSize(value)) return;
+  if (
+    value === 'fill' ||
+    value === 'fill-max' ||
+    value === 'hug' ||
+    isIntrinsicSize(value)
+  )
+    return;
   add(
     out,
     path,
@@ -3958,6 +4003,7 @@ function collectIssues(
         V4_LITERAL_VALUES,
       ),
     );
+    issues.push(...fillMaxVersionIssues(version, template, input.sizing));
     issues.push(...shadowListVersionIssues(version, template));
     issues.push(...innerShadowVersionIssues(version, template));
     issues.push(...keyExpressionVersionIssues(version, template));
