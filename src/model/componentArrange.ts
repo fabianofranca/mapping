@@ -308,7 +308,9 @@ function weightAxisOf(layout: ResolvedSlotLayout): 'width' | 'height' | undefine
 /** The component's `sizing` (or `size`) on this axis is `fill` or an expression that may evaluate to it. */
 function mayFill(component: ComponentFile, axis: AxisName): boolean {
   const raw = component.sizing?.[axis] ?? component.size[axis];
-  return raw === 'fill' || (typeof raw === 'object' && raw !== null);
+  return (
+    raw === 'fill' || raw === 'fill-max' || (typeof raw === 'object' && raw !== null)
+  );
 }
 
 /**
@@ -323,6 +325,11 @@ interface KidWeight {
   readonly maxMain?: number;
   /** The weight is the implicit 1 of a `fill` main axis (no root `weight`): the slot asks its content measure. */
   readonly implicit?: true;
+  /**
+   * The main axis is `fill-max` and the child has no `weight` (decision 28 of #5491): the slot passes it what is left in
+   * children order, and it is never a weight.
+   */
+  readonly fillMax?: true;
   readonly messages: readonly ModelMessage[];
 }
 
@@ -337,6 +344,26 @@ function shareOf(
   if (resolved.weight !== undefined) return { share: resolved.weight, implicit: false };
   const fills = resolved.messages.length === 0 && fillsMain();
   return { share: fills ? 1 : undefined, implicit: fills };
+}
+
+/**
+ * What the main axis asks of the slot: the weight (its own, or the implicit 1 of a `fill` axis) or, with none, `fillMax`
+ * (decision 28 of #5491). A `fill-max` axis is never the implicit weight of a `fill` one.
+ */
+function mainShareOf(
+  resolved: ReturnType<typeof resolveWeight>,
+  axis: ReturnType<typeof resolveSizing>['width'],
+  wrapped: boolean,
+): { share: number | undefined; implicit: boolean; bare: KidWeight } {
+  // Only the ordered rule of a `row`/`column` without `wrap` reads `fill-max`; a wrapped one is a `fill`.
+  const fillMax = axis.fillMax === true && !wrapped;
+  const { share, implicit } = shareOf(resolved, () => axis.spec === 'fill' && !fillMax);
+  const maxed = fillMax;
+  return {
+    share,
+    implicit,
+    bare: { ...(maxed ? { fillMax: true as const } : {}), messages: resolved.messages },
+  };
 }
 
 /**
@@ -380,11 +407,12 @@ function kidWeight(
     kid.weight === undefined
       ? resolveWeight(mc.component, values, drawn.tokens, drawn)
       : { weight: kid.weight, messages: [] };
-  const { share, implicit } = shareOf(
+  const { share, implicit, bare } = mainShareOf(
     resolved,
-    () => resolveSizing(mc.component, values, drawn.tokens, drawn)[main].spec === 'fill',
+    resolveSizing(mc.component, values, drawn.tokens, drawn)[main],
+    layout.wrap !== 'none',
   );
-  if (share === undefined) return { messages: resolved.messages };
+  if (share === undefined) return bare;
   const limits = resolveWeightLimits(mc.component, values, main, drawn.tokens, drawn);
   return {
     weight: share,
@@ -396,7 +424,7 @@ function kidWeight(
 }
 
 /**
- * The axis the parent owns because the child is weighted: the main axis of the child's `row`/`column`
+ * The axis the parent owns because the child is weighted or `fill-max`: the main axis of the child's `row`/`column`
  * slot. Like the axis that `align: stretch` stretches, the child's own `sizing` and the fit leave it alone.
  */
 function weightedAxisOf(
@@ -410,7 +438,8 @@ function weightedAxisOf(
 ): 'width' | 'height' | undefined {
   const layout = parent === null ? undefined : layoutOfKid(parent, kid.id);
   if (layout === undefined) return undefined;
-  return kidWeight(p, catalog, kid, layout, anchor, people).weight === undefined
+  const asked = kidWeight(p, catalog, kid, layout, anchor, people);
+  return asked.weight === undefined && asked.fillMax !== true
     ? undefined
     : mainAxisOf(layout);
 }
@@ -985,6 +1014,25 @@ function arrangeOnce(
     readonly floor: { width: number; height: number };
   }
 
+  /**
+   * Decision 28 of #5491: a `fill-max` main axis asks the slot for its content measure (a `hug` slot counts it so), can
+   * shrink to its floor, and is capped by the root's `max`; the slot passes it the space left in order.
+   */
+  const maxedAsk = (
+    kid: Marking,
+    asked: { box: Rect; floor: Rect },
+    fillMax: boolean,
+    main: AxisName | undefined,
+  ): { box: Rect; floor: Rect; maxMain?: number } => {
+    if (!fillMax || main === undefined) return asked;
+    const limits = limitsOf(kid.id, main);
+    return {
+      box: { ...asked.box, [main]: contentMeasure(kid.id, main) },
+      floor: { ...asked.floor, [main]: limits.min },
+      ...(Number.isFinite(limits.max) ? { maxMain: limits.max } : {}),
+    };
+  };
+
   const workOf = (slot: ContainerSlot): SlotWork => {
     const { layout, kids } = slot;
     const baselines =
@@ -1000,10 +1048,17 @@ function arrangeOnce(
         people,
       );
       messages.forEach(warn);
-      const { box, floor, fill } = askedBy(kid);
+      const asked = askedBy(kid);
+      const { fill } = asked;
+      const main = weightAxisOf(layout);
+      const { box, floor, maxMain } = maxedAsk(
+        kid,
+        asked,
+        weighted.fillMax === true,
+        main,
+      );
       floors.push(floor);
       // Decision 12 of #5511: a `fill` main axis with no root `weight` asks the slot for its content measure.
-      const main = weightAxisOf(layout);
       const contentMain =
         implicit === true && main !== undefined
           ? contentMeasure(kid.id, main)
@@ -1014,6 +1069,7 @@ function arrangeOnce(
         baseline: kid.align === undefined ? baselines[i] : undefined,
         ...ownLayoutOf(kid),
         ...weighted,
+        ...(maxMain === undefined ? {} : { maxMain }),
         ...(contentMain === undefined ? {} : { contentMain }),
         fill,
       };
