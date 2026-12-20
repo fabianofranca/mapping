@@ -1,4 +1,4 @@
-# Side effects of #5441 on Material 3 and the hug slot — [Não lançado] (épico `epic/m3-fidelity-fixes`)
+# Side effects of #5441 on Material 3 and the hug slot — 2026-12-20 (épico `epic/m3-fidelity-fixes`)
 
 ## Pendências
 
@@ -6,7 +6,7 @@ None. The epic changes the layout of a `hug` slot, a Scaffold fit warning and th
 
 ## Sincronização
 
-To be filled at the closing.
+Sem impacto no design system.
 
 ## Ficou sem gravar
 
