@@ -4,6 +4,8 @@ import {
   VALUES_FIELD_PREFIX,
   containerClassSets,
   fieldLabel,
+  INSTANCE_LABEL_MAX,
+  componentTypeName,
   fieldOf,
   findSpecType,
   isRecord,
@@ -81,9 +83,21 @@ interface EntityLookup {
   readonly firstOf: ReadonlyMap<string, Change>;
   /** The whole-entity change (creation or removal: `field` null), by id. */
   readonly wholeOf: ReadonlyMap<string, Change>;
+  /** The annotation creations of each marking (by `to.markingId`), in proposal order. */
+  readonly annotationCreationsOf: ReadonlyMap<string, readonly Change[]>;
 }
 
 const lookups = new WeakMap<readonly Change[], EntityLookup>();
+
+/** Adds `c` to the per-marking index when it creates an annotation. */
+function indexAnnotationCreation(index: Map<string, Change[]>, c: Change): void {
+  if (c.entity !== 'annotation' || c.kind !== 'create') return;
+  const markingId = entityRecord(c)?.markingId;
+  if (typeof markingId !== 'string') return;
+  const list = index.get(markingId);
+  if (list) list.push(c);
+  else index.set(markingId, [c]);
+}
 
 /** Indexes of the changes by entity id, built once per list (no `find` per row). */
 function entityLookup(names: ReviewNames): EntityLookup {
@@ -92,11 +106,13 @@ function entityLookup(names: ReviewNames): EntityLookup {
   if (cached) return cached;
   const firstOf = new Map<string, Change>();
   const wholeOf = new Map<string, Change>();
+  const annotationCreationsOf = new Map<string, Change[]>();
   for (const c of changes) {
     if (!firstOf.has(c.entityId)) firstOf.set(c.entityId, c);
     if (c.field === null && !wholeOf.has(c.entityId)) wholeOf.set(c.entityId, c);
+    indexAnnotationCreation(annotationCreationsOf, c);
   }
-  const built = { firstOf, wholeOf };
+  const built = { firstOf, wholeOf, annotationCreationsOf };
   lookups.set(changes, built);
   return built;
 }
@@ -160,7 +176,43 @@ export function markingName(
   if (arrow !== null) return arrow;
   const created = wholeChange(names, 'marking', id);
   const name = created && text(entityRecord(created)?.name);
-  return name || t('marking.unnamed');
+  return name || proposedInstanceName(names, id) || t('marking.unnamed');
+}
+
+/** The `labelField` text a proposed component annotation stores, trimmed and cut like `annotationInstanceLabel`. */
+function proposedLabel(
+  names: ReviewNames,
+  record: Record<string, JsonValue>,
+  ref: { readonly specId: string; readonly typeId: string },
+): string | null {
+  const key = lookup(names, (p) => findSpecType(p, ref))?.type.labelField;
+  const values = isRecord(record.values) ? record.values : null;
+  const value = key && values ? values[key] : null;
+  const label = typeof value === 'string' ? value.trim() : '';
+  if (label === '') return null;
+  return label.length > INSTANCE_LABEL_MAX
+    ? `${label.slice(0, INSTANCE_LABEL_MAX - 1)}…`
+    : label;
+}
+
+/**
+ * Name of an unnamed marking from the proposal's own annotation creations (a rejected creation is in no
+ * project): "Type · label", or the type alone, as `markingLabel`; `null` with no component type.
+ */
+function proposedInstanceName(names: ReviewNames, markingId: string): string | null {
+  for (const c of entityLookup(names).annotationCreationsOf.get(markingId) ?? []) {
+    const record = entityRecord(c);
+    const raw = record?.type;
+    if (!record || !isRecord(raw)) continue;
+    const { specId, typeId } = raw;
+    if (typeof specId !== 'string' || typeof typeId !== 'string') continue;
+    const ref = { specId, typeId };
+    const type = lookup(names, (p) => componentTypeName(p, ref) ?? undefined);
+    if (type === undefined) continue;
+    const label = proposedLabel(names, record, ref);
+    return label === null ? type : t('marking.instanceLabel', { type, label });
+  }
+  return null;
 }
 
 /** Container without a file created by the proposal (image without a file): its default name. */
@@ -448,13 +500,21 @@ export function entityName(names: ReviewNames, id: string): string | null {
       const name = text(record && isRecord(record.spec) ? record.spec.name : undefined);
       if (name) return name;
     } else if (c.entity !== 'platformRepo' && c.entity !== 'docRepo') {
-      const name =
-        text(record?.name) ??
-        (c.entity === 'image' ? (text(record?.file) ?? backgroundName(record)) : null);
+      const name = text(record?.name) ?? unnamedWholeName(names, c, record);
       if (name) return name;
     }
   }
   return null;
+}
+
+/** What a whole change with no `name` is called: an image by its file, a marking by its instance. */
+function unnamedWholeName(
+  names: ReviewNames,
+  c: Change,
+  record: Record<string, JsonValue> | null,
+): string | null {
+  if (c.entity === 'marking') return proposedInstanceName(names, c.entityId);
+  return c.entity === 'image' ? (text(record?.file) ?? backgroundName(record)) : null;
 }
 
 /** Label of a field of an entity (`marking` + `rect` → "Position"); the key when there is no label. */
@@ -884,7 +944,9 @@ function entitySummary(names: ReviewNames, c: Change, value: JsonValue): string 
   switch (c.entity) {
     case 'marking': {
       const rect = rectParts(value.rect ?? null, undefined);
-      const name = text(value.name) ?? t('marking.unnamed');
+      const name =
+        text(value.name) ??
+        markingName(names, c.entityId, c.kind === 'remove' ? 'current' : 'after');
       const where = value.containerId === null ? ` · ${t('review.level.canvas')}` : '';
       return rect
         ? `${name} · ${rect.map((p) => p.text).join('')}${where}`
