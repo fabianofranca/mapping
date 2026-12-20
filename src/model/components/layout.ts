@@ -693,6 +693,10 @@ export function layoutScreen(
     return { w: withMin(kid, 'width', w), hug: mode === 'hug' && w === intrinsic };
   };
 
+  /** A px or `hug` width cut to the space it is passed (the space wins over the floors). */
+  const cutWidth = (wi: { w: number; hug: boolean }, space: number) =>
+    wi.w <= space ? wi : { w: space, hug: false };
+
   /** Natural height of a child (the `sizing`'s in px, or the `hug` at its natural width). */
   const naturalHeight = (kid: Prepared): number => {
     const spec = specOf(kid, 'height');
@@ -983,9 +987,12 @@ export function layoutScreen(
     const stretch = layout.align === 'stretch';
 
     if (layout.type === 'column') {
-      const widths = kids.map((kid) =>
-        widthOf(kid, cw, stretch && specOf(kid, 'width') === 'hug'),
-      );
+      const widths = kids.map((kid) => {
+        const wi = widthOf(kid, cw, stretch && specOf(kid, 'width') === 'hug');
+        return cw === null || intrinsicModeOf(specOf(kid, 'width'))
+          ? wi
+          : cutWidth(wi, cw);
+      });
       const imposed = imposedItemSize(layout, ch, owner, emit);
       // A scrolling slot has no extent to share on its scroll axis: a `fill` child is its content (decision 22 of #5441).
       const { noExtent, warns } = scrollRules(layout, ch, emit);
@@ -1037,11 +1044,22 @@ export function layoutScreen(
 
     if (layout.type === 'row') {
       const imposed = imposedItemSize(layout, cw, owner, emit);
-      const fixed = kids.map((kid) => {
+      // Rule item 1 of #5491: each unweighted child gets what is left of the content after the
+      // earlier ones and the gaps; a px or `hug` child is cut to it (the floors yield).
+      let used = 0;
+      const fixed = kids.map((kid, i) => {
         if (imposed !== undefined) return { w: imposed, hug: false };
         const spec = mainSpecOf(kid, 'width');
         if (spec === 'fill' && sharesExtent(layout, cw)) return undefined;
-        return widthOf(kid, null, false);
+        // A scrolling axis passes no limit (decision 22 of #5441).
+        const left =
+          cw === null || layout.scroll === true
+            ? null
+            : Math.max(0, cw - used - layout.gap * i);
+        const wi = widthOf(kid, left, false);
+        const cut = left === null || intrinsicModeOf(spec) ? wi : cutWidth(wi, left);
+        used += cut.w;
+        return cut;
       });
       const fills = fixed.filter((f) => f === undefined).length;
       const taken = sum(fixed.map((f) => f?.w ?? 0));
