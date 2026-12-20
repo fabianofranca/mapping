@@ -2793,7 +2793,8 @@
               "type": "enum",
               "options": ["true", "false"],
               "default": "false",
-              "description": "Reverses the scroll and layout direction: the items are laid out in reverse order. It does not change the behavior of `verticalArrangement`."
+              "description": "Reverses the scroll and layout direction: the items are laid out in reverse order. It does not change the behavior of `verticalArrangement`.",
+              "codeOnly": true
             },
             {
               "key": "userScrollEnabled",

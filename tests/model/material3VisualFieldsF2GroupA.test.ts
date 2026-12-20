@@ -152,16 +152,11 @@ describe('F2 group A: horizontal and vertical (PaddingValues) of the lazy lists 
   );
 });
 
-describe('F2 group A: lazy-vertical-grid.reverseLayout', () => {
-  it('true reverses the slot layout and false/empty does not', () => {
+describe('F2 group A: lazy-vertical-grid.reverseLayout stays code only', () => {
+  it('does not reverse the slot layout', () => {
     expect(slotLayout('lazy-vertical-grid', { reverseLayout: 'true' }).reverse).toBe(
-      true,
-    );
-    expect(slotLayout('lazy-vertical-grid', { reverseLayout: 'false' }).reverse).toBe(
       false,
     );
-    expect(slotLayout('lazy-vertical-grid', {}).reverse).toBe(false);
-    expect(slotLayout('lazy-vertical-grid', { reverseLayout: 'true' }).type).toBe('grid');
   });
 });
 

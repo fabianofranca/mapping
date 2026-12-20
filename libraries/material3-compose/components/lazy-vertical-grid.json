@@ -136,9 +136,6 @@
               }
             }
           ],
-          "reverse": {
-            "$eq": ["reverseLayout", "true"]
-          },
           "scroll": true
         },
         "anchors": {

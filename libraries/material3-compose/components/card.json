@@ -675,7 +675,7 @@
                             "$has": "contentColor"
                           },
                           "then": {
-                            "$var": "tinta"
+                            "$var": "tint"
                           },
                           "else": {
                             "$token": "on-surface"
@@ -697,7 +697,7 @@
                             "$has": "contentColor"
                           },
                           "then": {
-                            "$var": "tinta"
+                            "$var": "tint"
                           },
                           "else": {
                             "$token": "on-surface-variant"
@@ -722,7 +722,7 @@
                             "$has": "contentColor"
                           },
                           "then": {
-                            "$var": "tinta"
+                            "$var": "tint"
                           },
                           "else": {
                             "$token": "on-surface-variant"
@@ -747,7 +747,7 @@
                     },
                     "provide": {
                       "content-color": {
-                        "$var": "tinta"
+                        "$var": "tint"
                       }
                     }
                   }
@@ -976,7 +976,7 @@
           "$token": "corner-medium"
         }
       },
-      "tinta": {
+      "tint": {
         "$switch": "contentColor",
         "cases": {
           "primary": {

@@ -439,7 +439,7 @@
                   "width": 24,
                   "height": 24,
                   "color": {
-                    "$var": "iconeInicio"
+                    "$var": "leadingIcon"
                   },
                   "visible": {
                     "$and": [
@@ -488,7 +488,7 @@
                   "ellipsis": true
                 },
                 "color": {
-                  "$var": "sobretitulo"
+                  "$var": "overline"
                 },
                 "width": "fill",
                 "visible": {
@@ -509,7 +509,7 @@
                   "verticalAlign": "cap-middle"
                 },
                 "color": {
-                  "$var": "titulo"
+                  "$var": "headline"
                 },
                 "width": "fill"
               },
@@ -531,7 +531,7 @@
                   "ellipsis": true
                 },
                 "color": {
-                  "$var": "apoio"
+                  "$var": "supporting"
                 },
                 "width": "fill",
                 "visible": {
@@ -574,7 +574,7 @@
                     "verticalAlign": "cap-middle"
                   },
                   "color": {
-                    "$var": "iconeFim"
+                    "$var": "trailingIcon"
                   },
                   "visible": {
                     "$has": "trailingContent"
@@ -588,7 +588,7 @@
                   "width": 24,
                   "height": 24,
                   "color": {
-                    "$var": "iconeFim"
+                    "$var": "trailingIcon"
                   },
                   "visible": {
                     "$has": "trailingIcon"
@@ -820,7 +820,7 @@
           "$token": "surface"
         }
       },
-      "titulo": {
+      "headline": {
         "$switch": "headlineColor",
         "cases": {
           "primary": {
@@ -936,7 +936,7 @@
           "$token": "on-surface"
         }
       },
-      "sobretitulo": {
+      "overline": {
         "$switch": "overlineColor",
         "cases": {
           "primary": {
@@ -1052,7 +1052,7 @@
           "$token": "on-surface-variant"
         }
       },
-      "apoio": {
+      "supporting": {
         "$switch": "supportingColor",
         "cases": {
           "primary": {
@@ -1168,7 +1168,7 @@
           "$token": "on-surface-variant"
         }
       },
-      "iconeInicio": {
+      "leadingIcon": {
         "$switch": "leadingIconColor",
         "cases": {
           "primary": {
@@ -1284,7 +1284,7 @@
           "$token": "on-surface-variant"
         }
       },
-      "iconeFim": {
+      "trailingIcon": {
         "$switch": "trailingIconColor",
         "cases": {
           "primary": {
