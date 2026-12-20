@@ -7,7 +7,15 @@
   "size": { "width": 240, "height": 40 },
   "sizing": {
     "width": { "$if": { "$eq": ["shape", "linear"] }, "then": "fill", "else": 40 },
-    "height": { "$if": { "$eq": ["shape", "linear"] }, "then": 4, "else": 40 }
+    "height": {
+      "$if": { "$eq": ["shape", "linear"] },
+      "then": {
+        "$if": { "$has": "strokeWidth" },
+        "then": { "$field": "strokeWidth" },
+        "else": 4
+      },
+      "else": 40
+    }
   },
   "preview": { "shape": "circular", "progress": 0.6 },
   "template": {
@@ -73,7 +81,7 @@
                 },
                 "default": { "$token": "secondary-container" }
               },
-              "width": 4,
+              "width": { "$var": "sw" },
               "align": "inside"
             },
             "visible": {
@@ -97,15 +105,31 @@
             "viewBox": [40, 40],
             "d": {
               "$concat": [
-                "M20 2A18 18 0 ",
+                "M20 ",
+                { "$sub": [20, { "$var": "r" }] },
+                "A",
+                { "$var": "r" },
+                " ",
+                { "$var": "r" },
+                " 0 ",
                 {
-                  "$if": { "$lt": [{ "$field": "progress" }, 0.37267605] },
+                  "$if": {
+                    "$lt": [
+                      { "$field": "progress" },
+                      { "$sub": [0.5, { "$div": [{ "$var": "gdeg" }, 180] }] }
+                    ]
+                  },
                   "then": "1",
                   "else": "0"
                 },
                 " ",
                 {
-                  "$if": { "$lte": [{ "$field": "progress" }, 0.87267605] },
+                  "$if": {
+                    "$lte": [
+                      { "$field": "progress" },
+                      { "$sub": [1, { "$div": [{ "$var": "gdeg" }, 180] }] }
+                    ]
+                  },
                   "then": "1",
                   "else": "0"
                 },
@@ -115,7 +139,7 @@
                     20,
                     {
                       "$mul": [
-                        18,
+                        { "$var": "r" },
                         {
                           "$sin": {
                             "$min": [
@@ -123,7 +147,7 @@
                               {
                                 "$add": [
                                   { "$mul": [{ "$field": "progress" }, 360] },
-                                  45.8366236
+                                  { "$mul": [2, { "$var": "gdeg" }] }
                                 ]
                               }
                             ]
@@ -139,7 +163,7 @@
                     20,
                     {
                       "$mul": [
-                        18,
+                        { "$var": "r" },
                         {
                           "$cos": {
                             "$min": [
@@ -147,7 +171,7 @@
                               {
                                 "$add": [
                                   { "$mul": [{ "$field": "progress" }, 360] },
-                                  45.8366236
+                                  { "$mul": [2, { "$var": "gdeg" }] }
                                 ]
                               }
                             ]
@@ -204,7 +228,7 @@
                 },
                 "default": { "$token": "secondary-container" }
               },
-              "width": 4,
+              "width": { "$var": "sw" },
               "align": "center",
               "cap": {
                 "$switch": "strokeCap",
@@ -216,7 +240,12 @@
             "rotation": {
               "$min": [
                 { "$mul": [{ "$field": "progress" }, 720] },
-                { "$add": [{ "$mul": [{ "$field": "progress" }, 360] }, 22.9183118] }
+                {
+                  "$add": [
+                    { "$mul": [{ "$field": "progress" }, 360] },
+                    { "$var": "gdeg" }
+                  ]
+                }
               ]
             }
           },
@@ -234,7 +263,13 @@
             "viewBox": [40, 40],
             "d": {
               "$concat": [
-                "M20 2A18 18 0 ",
+                "M20 ",
+                { "$sub": [20, { "$var": "r" }] },
+                "A",
+                { "$var": "r" },
+                " ",
+                { "$var": "r" },
+                " 0 ",
                 {
                   "$if": { "$gt": [{ "$field": "progress" }, 0.5] },
                   "then": "1",
@@ -246,7 +281,7 @@
                     20,
                     {
                       "$mul": [
-                        18,
+                        { "$var": "r" },
                         { "$sin": { "$mul": [{ "$field": "progress" }, 360] } }
                       ]
                     }
@@ -258,7 +293,7 @@
                     20,
                     {
                       "$mul": [
-                        18,
+                        { "$var": "r" },
                         { "$cos": { "$mul": [{ "$field": "progress" }, 360] } }
                       ]
                     }
@@ -268,8 +303,8 @@
             },
             "fill": "none",
             "stroke": {
-              "color": { "$token": "primary" },
-              "width": 4,
+              "color": { "$var": "col" },
+              "width": { "$var": "sw" },
               "align": "center",
               "cap": {
                 "$switch": "strokeCap",
@@ -285,7 +320,11 @@
             "width": 40,
             "height": 40,
             "fill": "none",
-            "stroke": { "color": { "$token": "primary" }, "width": 4, "align": "inside" },
+            "stroke": {
+              "color": { "$var": "col" },
+              "width": { "$var": "sw" },
+              "align": "inside"
+            },
             "visible": { "$gte": [{ "$field": "progress" }, 1] }
           },
           {
@@ -295,11 +334,28 @@
             "width": 40,
             "height": 40,
             "viewBox": [40, 40],
-            "d": "M20 2A18 18 0 0 1 21.69 37.92",
+            "d": {
+              "$if": { "$has": "strokeWidth" },
+              "then": {
+                "$concat": [
+                  "M20 ",
+                  { "$sub": [20, { "$var": "r" }] },
+                  "A",
+                  { "$var": "r" },
+                  " ",
+                  { "$var": "r" },
+                  " 0 0 1 ",
+                  { "$add": [20, { "$mul": [{ "$var": "r" }, { "$sin": 174.6 }] }] },
+                  " ",
+                  { "$sub": [20, { "$mul": [{ "$var": "r" }, { "$cos": 174.6 }] }] }
+                ]
+              },
+              "else": "M20 2A18 18 0 0 1 21.69 37.92"
+            },
             "fill": "none",
             "stroke": {
-              "color": { "$token": "primary" },
-              "width": 4,
+              "color": { "$var": "col" },
+              "width": { "$var": "sw" },
               "align": "center",
               "cap": {
                 "$switch": "strokeCap",
@@ -315,7 +371,7 @@
         "type": "frame",
         "name": "linear",
         "width": "fill",
-        "height": 4,
+        "height": { "$var": "sw" },
         "layout": { "type": "row", "align": "center" },
         "visible": { "$eq": ["shape", "linear"] },
         "children": [
@@ -323,7 +379,7 @@
             "type": "frame",
             "name": "track before",
             "width": "30%",
-            "height": 4,
+            "height": { "$var": "sw" },
             "layout": { "type": "none" },
             "visible": { "$not": { "$has": "progress" } },
             "children": [
@@ -378,14 +434,7 @@
                   "cases": { "Butt": 0, "Square": 0 },
                   "default": { "$token": "corner-full" }
                 },
-                "anchors": {
-                  "left": 0,
-                  "right": {
-                    "$if": { "$eq": ["strokeCap", "Butt"] },
-                    "then": 4,
-                    "else": 6
-                  }
-                }
+                "anchors": { "left": 0, "right": { "$var": "capOff" } }
               }
             ]
           },
@@ -402,50 +451,32 @@
               },
               "else": "40%"
             },
-            "height": 4,
+            "height": { "$var": "sw" },
             "layout": { "type": "none" },
             "children": [
               {
                 "type": "rect",
                 "name": "bar",
                 "visible": { "$gt": [{ "$field": "progress" }, 0] },
-                "fill": { "$token": "primary" },
+                "fill": { "$var": "col" },
                 "cornerRadius": {
                   "$switch": "strokeCap",
                   "cases": { "Butt": 0, "Square": 0 },
                   "default": { "$token": "corner-full" }
                 },
-                "anchors": {
-                  "left": 0,
-                  "right": {
-                    "$if": { "$eq": ["strokeCap", "Butt"] },
-                    "then": 0,
-                    "else": -2
-                  }
-                }
+                "anchors": { "left": 0, "right": { "$var": "capOv" } }
               },
               {
                 "type": "rect",
                 "name": "indeterminate bar",
                 "visible": { "$not": { "$has": "progress" } },
-                "fill": { "$token": "primary" },
+                "fill": { "$var": "col" },
                 "cornerRadius": {
                   "$switch": "strokeCap",
                   "cases": { "Butt": 0, "Square": 0 },
                   "default": { "$token": "corner-full" }
                 },
-                "anchors": {
-                  "left": {
-                    "$if": { "$eq": ["strokeCap", "Butt"] },
-                    "then": 0,
-                    "else": -2
-                  },
-                  "right": {
-                    "$if": { "$eq": ["strokeCap", "Butt"] },
-                    "then": 0,
-                    "else": -2
-                  }
-                }
+                "anchors": { "left": { "$var": "capOv" }, "right": { "$var": "capOv" } }
               }
             ]
           },
@@ -453,7 +484,7 @@
             "type": "frame",
             "name": "track",
             "width": "fill",
-            "height": 4,
+            "height": { "$var": "sw" },
             "layout": { "type": "none" },
             "visible": { "$not": { "$gte": [{ "$field": "progress" }, 1] } },
             "children": [
@@ -480,7 +511,7 @@
                           },
                           "else": { "$mul": [{ "$size": "width" }, 0.3] }
                         },
-                        { "$if": { "$eq": ["strokeCap", "Butt"] }, "then": 4, "else": 6 }
+                        { "$var": "capOff" }
                       ]
                     }
                   ]
@@ -533,13 +564,7 @@
                   "cases": { "Butt": 0, "Square": 0 },
                   "default": { "$token": "corner-full" }
                 },
-                "anchors": {
-                  "left": {
-                    "$if": { "$eq": ["strokeCap", "Butt"] },
-                    "then": 4,
-                    "else": 6
-                  }
-                }
+                "anchors": { "left": { "$var": "capOff" } }
               },
               {
                 "type": "rect",
@@ -599,7 +624,7 @@
                 "name": "stop",
                 "width": 4,
                 "height": 4,
-                "fill": { "$token": "primary" },
+                "fill": { "$var": "col" },
                 "anchors": { "right": 0, "centerY": true },
                 "visible": {
                   "$gte": [
@@ -621,6 +646,79 @@
           }
         ]
       }
-    ]
+    ],
+    "let": {
+      "sw": {
+        "$if": { "$has": "strokeWidth" },
+        "then": { "$field": "strokeWidth" },
+        "else": 4
+      },
+      "gap": { "$if": { "$has": "gapSize" }, "then": { "$field": "gapSize" }, "else": 4 },
+      "hs": { "$div": [{ "$var": "sw" }, 2] },
+      "r": { "$sub": [20, { "$var": "hs" }] },
+      "gdeg": {
+        "$if": { "$or": [{ "$has": "strokeWidth" }, { "$has": "gapSize" }] },
+        "then": {
+          "$mul": [
+            { "$add": [{ "$var": "gap" }, { "$var": "sw" }] },
+            { "$div": [360, { "$mul": [3.141592653589793, 40] }] }
+          ]
+        },
+        "else": 22.9183118
+      },
+      "col": {
+        "$switch": "color",
+        "cases": {
+          "primary": { "$token": "primary" },
+          "onPrimary": { "$token": "on-primary" },
+          "primaryContainer": { "$token": "primary-container" },
+          "onPrimaryContainer": { "$token": "on-primary-container" },
+          "secondary": { "$token": "secondary" },
+          "onSecondary": { "$token": "on-secondary" },
+          "secondaryContainer": { "$token": "secondary-container" },
+          "onSecondaryContainer": { "$token": "on-secondary-container" },
+          "tertiary": { "$token": "tertiary" },
+          "onTertiary": { "$token": "on-tertiary" },
+          "tertiaryContainer": { "$token": "tertiary-container" },
+          "onTertiaryContainer": { "$token": "on-tertiary-container" },
+          "error": { "$token": "error" },
+          "onError": { "$token": "on-error" },
+          "errorContainer": { "$token": "error-container" },
+          "onErrorContainer": { "$token": "on-error-container" },
+          "background": { "$token": "background" },
+          "onBackground": { "$token": "on-background" },
+          "surface": { "$token": "surface" },
+          "onSurface": { "$token": "on-surface" },
+          "surfaceVariant": { "$token": "surface-variant" },
+          "onSurfaceVariant": { "$token": "on-surface-variant" },
+          "surfaceTint": { "$token": "surface-tint" },
+          "inverseSurface": { "$token": "inverse-surface" },
+          "inverseOnSurface": { "$token": "inverse-on-surface" },
+          "inversePrimary": { "$token": "inverse-primary" },
+          "outline": { "$token": "outline" },
+          "outlineVariant": { "$token": "outline-variant" },
+          "scrim": { "$token": "scrim" },
+          "surfaceBright": { "$token": "surface-bright" },
+          "surfaceDim": { "$token": "surface-dim" },
+          "surfaceContainerLowest": { "$token": "surface-container-lowest" },
+          "surfaceContainerLow": { "$token": "surface-container-low" },
+          "surfaceContainer": { "$token": "surface-container" },
+          "surfaceContainerHigh": { "$token": "surface-container-high" },
+          "surfaceContainerHighest": { "$token": "surface-container-highest" },
+          "custom": { "$field": "colorCustom" }
+        },
+        "default": { "$token": "primary" }
+      },
+      "capOff": {
+        "$if": { "$eq": ["strokeCap", "Butt"] },
+        "then": { "$var": "gap" },
+        "else": { "$add": [{ "$var": "gap" }, { "$var": "hs" }] }
+      },
+      "capOv": {
+        "$if": { "$eq": ["strokeCap", "Butt"] },
+        "then": 0,
+        "else": { "$sub": [0, { "$var": "hs" }] }
+      }
+    }
   }
 }

@@ -995,14 +995,7 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Preferred color for the content inside the scaffold. Empty = the Material 3 default.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing ignores `contentColor` (uses `contentColorFor(containerColor)`); pass it in code and color the child text and icons yourself.",
-                  "ref": "docs/scaffold.md"
-                }
-              ]
+              "description": "Preferred color for the content inside the scaffold. Empty = the Material 3 default."
             }
           ],
           "code": {
@@ -2800,14 +2793,7 @@
               "type": "enum",
               "options": ["true", "false"],
               "default": "false",
-              "description": "Reverses the scroll and layout direction: the items are laid out in reverse order. It does not change the behavior of `verticalArrangement`.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing ignores `reverseLayout` (it only goes into the code); mark the children in the order Compose will show them.",
-                  "ref": "docs/lazy-vertical-grid.md"
-                }
-              ]
+              "description": "Reverses the scroll and layout direction: the items are laid out in reverse order. It does not change the behavior of `verticalArrangement`."
             },
             {
               "key": "userScrollEnabled",
@@ -6023,14 +6009,7 @@
               "key": "alpha",
               "label": "Opacity",
               "type": "number",
-              "description": "Optional opacity applied to the `ImageVector` when drawing it on screen.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply `alpha` (code only); do not judge the opacity from the drawing",
-                  "ref": "docs/image.md"
-                }
-              ]
+              "description": "Optional opacity applied to the `ImageVector` when drawing it on screen."
             }
           ],
           "code": {
@@ -13193,7 +13172,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Container color of the `Card` when disabled."
+              "description": "Container color of the `Card` when disabled.",
+              "codeOnly": true
             },
             {
               "key": "disabledContentColor",
@@ -13237,7 +13217,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Content color of the `Card` when disabled."
+              "description": "Content color of the `Card` when disabled.",
+              "codeOnly": true
             },
             {
               "key": "defaultElevation",
@@ -13273,7 +13254,8 @@
               "key": "disabledElevation",
               "label": "Disabled elevation (dp)",
               "type": "number",
-              "description": "Elevation of the `Card` when disabled, in dp."
+              "description": "Elevation of the `Card` when disabled, in dp.",
+              "codeOnly": true
             },
             {
               "key": "borderWidth",
@@ -14049,7 +14031,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Content color of the list item when disabled."
+              "description": "Content color of the list item when disabled.",
+              "codeOnly": true
             },
             {
               "key": "disabledLeadingIconColor",
@@ -14093,7 +14076,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Leading content color of the list item when disabled."
+              "description": "Leading content color of the list item when disabled.",
+              "codeOnly": true
             },
             {
               "key": "disabledTrailingIconColor",
@@ -14137,7 +14121,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Trailing content color of the list item when disabled."
+              "description": "Trailing content color of the list item when disabled.",
+              "codeOnly": true
             },
             {
               "key": "tonalElevation",
@@ -14612,11 +14597,6 @@
             {
               "kind": "diverges",
               "message": "compose: the drawing clips headline and overline to one line and supporting text to two (with `…`), max height 88; set `maxLines` and `overflow` on the `Text`",
-              "ref": "docs/list-item.md"
-            },
-            {
-              "kind": "diverges",
-              "message": "compose: `containerColor`, content colors, `tonalElevation` and `shadowElevation` only go into the code; the drawing keeps the default look, so check on screen.",
               "ref": "docs/list-item.md"
             }
           ],
@@ -23737,13 +23717,6 @@
                 "trackColor": "errorContainer",
                 "strokeCap": "Butt"
               }
-            }
-          ],
-          "notices": [
-            {
-              "kind": "diverges",
-              "message": "compose: `color`, `gapSize`, `strokeWidth` and `strokeCap` only go into the code; the drawing keeps the default look (Butt gap too), so check on screen",
-              "ref": "docs/progress-indicator.md"
             }
           ],
           "accessibility": {

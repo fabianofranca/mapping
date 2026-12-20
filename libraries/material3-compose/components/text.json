@@ -50,6 +50,136 @@
     "layout": {
       "type": "none"
     },
+    "let": {
+      "fontSizeScale": {
+        "$switch": "style",
+        "cases": {
+          "displayLarge": {
+            "$token": "display-large.size"
+          },
+          "displayMedium": {
+            "$token": "display-medium.size"
+          },
+          "displaySmall": {
+            "$token": "display-small.size"
+          },
+          "headlineLarge": {
+            "$token": "headline-large.size"
+          },
+          "headlineMedium": {
+            "$token": "headline-medium.size"
+          },
+          "headlineSmall": {
+            "$token": "headline-small.size"
+          },
+          "titleLarge": {
+            "$token": "title-large.size"
+          },
+          "titleMedium": {
+            "$token": "title-medium.size"
+          },
+          "titleSmall": {
+            "$token": "title-small.size"
+          },
+          "bodyLarge": {
+            "$token": "body-large.size"
+          },
+          "bodyMedium": {
+            "$token": "body-medium.size"
+          },
+          "bodySmall": {
+            "$token": "body-small.size"
+          },
+          "labelLarge": {
+            "$token": "label-large.size"
+          },
+          "labelMedium": {
+            "$token": "label-medium.size"
+          },
+          "labelSmall": {
+            "$token": "label-small.size"
+          }
+        },
+        "default": {
+          "$token": "body-large.size"
+        }
+      },
+      "lineHeightScale": {
+        "$switch": "style",
+        "cases": {
+          "displayLarge": {
+            "$token": "display-large.lineHeight"
+          },
+          "displayMedium": {
+            "$token": "display-medium.lineHeight"
+          },
+          "displaySmall": {
+            "$token": "display-small.lineHeight"
+          },
+          "headlineLarge": {
+            "$token": "headline-large.lineHeight"
+          },
+          "headlineMedium": {
+            "$token": "headline-medium.lineHeight"
+          },
+          "headlineSmall": {
+            "$token": "headline-small.lineHeight"
+          },
+          "titleLarge": {
+            "$token": "title-large.lineHeight"
+          },
+          "titleMedium": {
+            "$token": "title-medium.lineHeight"
+          },
+          "titleSmall": {
+            "$token": "title-small.lineHeight"
+          },
+          "bodyLarge": {
+            "$token": "body-large.lineHeight"
+          },
+          "bodyMedium": {
+            "$token": "body-medium.lineHeight"
+          },
+          "bodySmall": {
+            "$token": "body-small.lineHeight"
+          },
+          "labelLarge": {
+            "$token": "label-large.lineHeight"
+          },
+          "labelMedium": {
+            "$token": "label-medium.lineHeight"
+          },
+          "labelSmall": {
+            "$token": "label-small.lineHeight"
+          }
+        },
+        "default": {
+          "$token": "body-large.lineHeight"
+        }
+      },
+      "fontSize": {
+        "$if": {
+          "$has": "fontSize"
+        },
+        "then": {
+          "$field": "fontSize"
+        },
+        "else": {
+          "$var": "fontSizeScale"
+        }
+      },
+      "lineHeight": {
+        "$if": {
+          "$has": "lineHeight"
+        },
+        "then": {
+          "$field": "lineHeight"
+        },
+        "else": {
+          "$var": "lineHeightScale"
+        }
+      }
+    },
     "children": [
       {
         "type": "text",
@@ -64,6 +194,46 @@
         },
         "width": "fill",
         "height": "hug",
+        "minHeight": {
+          "$if": {
+            "$gt": [
+              {
+                "$field": "minLines"
+              },
+              1
+            ]
+          },
+          "then": {
+            "$mul": [
+              {
+                "$field": "minLines"
+              },
+              {
+                "$if": {
+                  "$lte": [
+                    {
+                      "$var": "lineHeight"
+                    },
+                    3
+                  ]
+                },
+                "then": {
+                  "$mul": [
+                    {
+                      "$var": "lineHeight"
+                    },
+                    {
+                      "$var": "fontSize"
+                    }
+                  ]
+                },
+                "else": {
+                  "$var": "lineHeight"
+                }
+              }
+            ]
+          }
+        },
         "text": {
           "$field": "text"
         },
@@ -189,56 +359,14 @@
         },
         "font": {
           "size": {
-            "$switch": "style",
-            "cases": {
-              "displayLarge": {
-                "$token": "display-large.size"
-              },
-              "displayMedium": {
-                "$token": "display-medium.size"
-              },
-              "displaySmall": {
-                "$token": "display-small.size"
-              },
-              "headlineLarge": {
-                "$token": "headline-large.size"
-              },
-              "headlineMedium": {
-                "$token": "headline-medium.size"
-              },
-              "headlineSmall": {
-                "$token": "headline-small.size"
-              },
-              "titleLarge": {
-                "$token": "title-large.size"
-              },
-              "titleMedium": {
-                "$token": "title-medium.size"
-              },
-              "titleSmall": {
-                "$token": "title-small.size"
-              },
-              "bodyLarge": {
-                "$token": "body-large.size"
-              },
-              "bodyMedium": {
-                "$token": "body-medium.size"
-              },
-              "bodySmall": {
-                "$token": "body-small.size"
-              },
-              "labelLarge": {
-                "$token": "label-large.size"
-              },
-              "labelMedium": {
-                "$token": "label-medium.size"
-              },
-              "labelSmall": {
-                "$token": "label-small.size"
-              }
+            "$if": {
+              "$has": "fontSize"
             },
-            "default": {
-              "$token": "body-large.size"
+            "then": {
+              "$field": "fontSize"
+            },
+            "else": {
+              "$var": "fontSizeScale"
             }
           },
           "weight": {
@@ -295,109 +423,75 @@
             }
           },
           "lineHeight": {
-            "$switch": "style",
-            "cases": {
-              "displayLarge": {
-                "$token": "display-large.lineHeight"
-              },
-              "displayMedium": {
-                "$token": "display-medium.lineHeight"
-              },
-              "displaySmall": {
-                "$token": "display-small.lineHeight"
-              },
-              "headlineLarge": {
-                "$token": "headline-large.lineHeight"
-              },
-              "headlineMedium": {
-                "$token": "headline-medium.lineHeight"
-              },
-              "headlineSmall": {
-                "$token": "headline-small.lineHeight"
-              },
-              "titleLarge": {
-                "$token": "title-large.lineHeight"
-              },
-              "titleMedium": {
-                "$token": "title-medium.lineHeight"
-              },
-              "titleSmall": {
-                "$token": "title-small.lineHeight"
-              },
-              "bodyLarge": {
-                "$token": "body-large.lineHeight"
-              },
-              "bodyMedium": {
-                "$token": "body-medium.lineHeight"
-              },
-              "bodySmall": {
-                "$token": "body-small.lineHeight"
-              },
-              "labelLarge": {
-                "$token": "label-large.lineHeight"
-              },
-              "labelMedium": {
-                "$token": "label-medium.lineHeight"
-              },
-              "labelSmall": {
-                "$token": "label-small.lineHeight"
-              }
+            "$if": {
+              "$has": "lineHeight"
             },
-            "default": {
-              "$token": "body-large.lineHeight"
+            "then": {
+              "$field": "lineHeight"
+            },
+            "else": {
+              "$var": "lineHeightScale"
             }
           },
           "letterSpacing": {
-            "$switch": "style",
-            "cases": {
-              "displayLarge": {
-                "$token": "display-large.letterSpacing"
-              },
-              "displayMedium": {
-                "$token": "display-medium.letterSpacing"
-              },
-              "displaySmall": {
-                "$token": "display-small.letterSpacing"
-              },
-              "headlineLarge": {
-                "$token": "headline-large.letterSpacing"
-              },
-              "headlineMedium": {
-                "$token": "headline-medium.letterSpacing"
-              },
-              "headlineSmall": {
-                "$token": "headline-small.letterSpacing"
-              },
-              "titleLarge": {
-                "$token": "title-large.letterSpacing"
-              },
-              "titleMedium": {
-                "$token": "title-medium.letterSpacing"
-              },
-              "titleSmall": {
-                "$token": "title-small.letterSpacing"
-              },
-              "bodyLarge": {
-                "$token": "body-large.letterSpacing"
-              },
-              "bodyMedium": {
-                "$token": "body-medium.letterSpacing"
-              },
-              "bodySmall": {
-                "$token": "body-small.letterSpacing"
-              },
-              "labelLarge": {
-                "$token": "label-large.letterSpacing"
-              },
-              "labelMedium": {
-                "$token": "label-medium.letterSpacing"
-              },
-              "labelSmall": {
-                "$token": "label-small.letterSpacing"
-              }
+            "$if": {
+              "$has": "letterSpacing"
             },
-            "default": {
-              "$token": "body-large.letterSpacing"
+            "then": {
+              "$field": "letterSpacing"
+            },
+            "else": {
+              "$switch": "style",
+              "cases": {
+                "displayLarge": {
+                  "$token": "display-large.letterSpacing"
+                },
+                "displayMedium": {
+                  "$token": "display-medium.letterSpacing"
+                },
+                "displaySmall": {
+                  "$token": "display-small.letterSpacing"
+                },
+                "headlineLarge": {
+                  "$token": "headline-large.letterSpacing"
+                },
+                "headlineMedium": {
+                  "$token": "headline-medium.letterSpacing"
+                },
+                "headlineSmall": {
+                  "$token": "headline-small.letterSpacing"
+                },
+                "titleLarge": {
+                  "$token": "title-large.letterSpacing"
+                },
+                "titleMedium": {
+                  "$token": "title-medium.letterSpacing"
+                },
+                "titleSmall": {
+                  "$token": "title-small.letterSpacing"
+                },
+                "bodyLarge": {
+                  "$token": "body-large.letterSpacing"
+                },
+                "bodyMedium": {
+                  "$token": "body-medium.letterSpacing"
+                },
+                "bodySmall": {
+                  "$token": "body-small.letterSpacing"
+                },
+                "labelLarge": {
+                  "$token": "label-large.letterSpacing"
+                },
+                "labelMedium": {
+                  "$token": "label-medium.letterSpacing"
+                },
+                "labelSmall": {
+                  "$token": "label-small.letterSpacing"
+                }
+              },
+              "default": {
+                "$token": "body-large.letterSpacing"
+              }
             }
           },
           "align": {
@@ -409,6 +503,13 @@
               "Justify": "justify"
             },
             "default": "left"
+          },
+          "wrap": {
+            "$if": {
+              "$eq": ["softWrap", "false"]
+            },
+            "then": "none",
+            "else": "word"
           },
           "maxLines": {
             "$field": "maxLines"

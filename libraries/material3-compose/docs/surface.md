@@ -61,6 +61,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 - The shape reads `corner-extra-small` to `corner-extra-large`; `none` is `corner-none` (rectangle).
 - Tonal elevation is the `surface-tint` overlaid on the `surface` color, with the opacity of the formula above (0.051 at 1 dp, 0.082 at 3 dp, 0.135 at 12 dp, through `$ln`, for any dp above 0; none at 0 or empty), and **only appears when `color` is `surface`**, as in `applyTonalElevation`. The other colors stay as they are.
 - The same formula applies in both modes; the base color and the `surface-tint` change with the mode.
+- `contentColor`, when filled, replaces the `contentColorFor(color)` that the slot offers through the `provide` of `content-color`: the field's role gives its own token (`secondary` is `secondary`, `onPrimary` is `on-primary`), and `custom` reads `contentColorCustom` (without a value, the inherited `contentColorFor` stays). Empty, the slot offers the `contentColorFor`, as before.
 
 **What still differs from Compose**
 

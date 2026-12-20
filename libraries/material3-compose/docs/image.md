@@ -65,11 +65,12 @@ Reference: Compose `foundation` of commit `5113b82a4ed6416d6344efa50e41db8cb6592
 - Each `contentScale` goes to the `fit` of the format 4 `image` node: `Crop` to `cover`, `Fit` to `contain`, `FillBounds` to `fill`, `FillWidth` to `fill-width`, `FillHeight` to `fill-height`, `Inside` to `scale-down` and `None` to `none` (`ContentScale.kt`). `None` and `scale-down` use the natural size of the downloaded image.
 - The image comes from an `https` URL through the format's `image` node; the background behind it (and the placeholder, before it loads) uses the `surface-variant` token, which changes with light and dark mode. There is no literal color.
 - Without a URL, the caption shows the description and the measures, in `on-surface-variant`, with the `label-small` style of the tokens (no `family`).
+- `alpha` is the `opacity` of the node that draws the picture (0 to 1; a value out of the range is clamped, empty is 1), so it also fades the surface-variant background behind the picture; the placeholder caption of an image with no URL is not affected.
 
 **What still differs from Compose**
 
 - The MCP server draws the image placeholder (without the real image), so the new `fit` values only show in the app and in the viewer.
-- `alpha` is a field and code, but the drawing does not use it; there is no `alignment` or `colorFilter` (they are not fields of the type).
+- There is no `alignment` or `colorFilter` (they are not fields of the type).
 - The image is only requested from the network with the origin's permission in the app, and the MCP server always draws the placeholder; Compose loads the image through the app's loader.
 - The `surface-variant` background is a drawing choice: Compose's `Image` has no background or placeholder.
 
