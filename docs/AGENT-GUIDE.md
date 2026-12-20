@@ -168,7 +168,7 @@ The two image tools return the **image** (`image` content) and, before it, a JSO
 - **An arrow's image.** `get_marking_image` of an **arrow** whose two ends are in one container returns the crop of the box over the arrow and both ends (`padding` adds context; `mode: "context"` shows the whole container with the box outlined in magenta), drawn like `render_container`: the file underneath, the components, the arrows. `outlineChildren` does nothing on an arrow (a warning says so). An arrow between containers or on the canvas has no image (`arrow`): `render_container` of a container draws the arrows whose two ends are in it.
 - **`render_page(project, page, { zoom, drawingMode, labels, format, proposal?, operations?, operationsFile? })`** — the whole page as one image (an arrow between screens is drawn around the screens in between, like the app's Main view): every container at its place on the page's canvas, drawn as `render_container` draws it, with every arrow of the page (inside a screen, between screens or to a canvas marking) and the container names over the screens (`labels`, default true). By default the largest side is 2,048 px; `zoom` is pixels per canvas unit, and a page that passes the pixel limit fails with `image-too-large`. Read the answer's `region` (the canvas window the image shows: a canvas point `(x, y)` is at `((x - region.x) * scale, (y - region.y) * scale)`) and `containers` (`ref`, `name`, canvas `rect` and place in the image). Use it to see the flow you built, and `get_flow` to read it. A batch or a proposal is drawn as it would be, with nothing written.
 - A **canvas marking** (`canvas-marking`, no container) has no image to crop: use `get_container_file` of the containers under it (`members` of `get_marking`).
-- **`get_container_file(ref, { maxSize, format })`** — the whole image of a container that has a file, reduced if it exceeds `maxSize`. If it fits and no other format is requested, it is the original file. On a background-only container it fails with `container-without-file`.
+- **`get_container_file(ref, { maxSize, format })`** — the whole image of a container that has a file, reduced if it exceeds `maxSize`. If it fits and no other format is requested, it is the original file. On a background-only container it fails with `container-without-file`; `render_container` draws that screen.
 - **`render_marking(ref, { zoom, drawingMode, direction, background, arrows, padding, format, proposal?, operations?, operationsFile? })`** and **`render_container(ref, { zoom, region?, drawingMode, direction, background, arrows, format, proposal?, operations?, operationsFile?, compare? })`** — **see the component's drawing** without opening the app: a PNG of the marking's drawing (with its children) or of the whole container, with **real text** (an embedded free font, or the library's `fonts`), stroke with `align`/`cap`/`join`/`sides`, dashes, shadow and icons (partial `sides` follow the corner arcs, and `stroke.cornerRadius` sets the outline's radius). It is the server's drawing, not a capture of the app: check the fit, the line breaks and the colors, and use the app for the finishing.
   - `zoom` (default 1, from 0.05 to 8): the image comes out at the exact size (twice the pixels with `zoom: 2`); above 40 million pixels it fails with `image-too-large`. For a small component, use `zoom` 3 or 4 instead of `padding`.
   - `region` (`render_container` only): `{ x, y, width, height }` in **container pixels**; it draws only that window, at the asked `zoom`, with or without `proposal`/`operations`/`operationsFile`. A tall page is readable at `zoom` 2 or more without `image-too-large` (the output is `region × zoom`). A region partly outside is clipped to the container, with a `warning` ("the region was clipped to the container (W × H)"), and the response's `region` is the one drawn; one that does not touch the container is `region-outside-container`, with the container's size.
@@ -1087,7 +1087,7 @@ To build a screen from a written request or a reference image, use the library t
 **From a reference image.** This is a list of resources, not a method: it prescribes no step, no order and no default strategy, and the agent decides the strategy with the user (a faithful copy, a conversion to the project's library or only an inspiration each ask for another path).
 
 - **The reference inside the project:** `add_container` with `file` stores the image as a container, where it can be marked, cropped and compared; `density` says how many image pixels one unit has in a real capture at 2x or 3x; `beside` makes a new container be born next to another one, at the same scale.
-- **Looking at it:** `get_container_file` returns the whole image; `get_marking_image` returns the crop of one marking (with `padding`), the container with the marking outlined (`mode: "context"`) or the marking with its direct children outlined and a legend (`outlineChildren`).
+- **Looking at it:** `get_container_file` returns the whole image of a container that has a file (`render_container` draws one with no file); `get_marking_image` returns the crop of one marking (with `padding`), the container with the marking outlined (`mode: "context"`) or the marking with its direct children outlined and a legend (`outlineChildren`).
 - **Looking up the library:** `list_components` with `fields: true` (the field sheet) and `get_component` (`usage`, document, examples) say which types of the library play a role.
 - **Seeing the candidates side by side:** `render_catalog` draws the candidates you chose (`types`), or a whole library, in numbered cells, so a cell can be named by its number.
 - **Marking an area:** a plain marking (`create_marking` with `container`, `rect` and a `name`) marks an area of the image; a free annotation (`create_layer`, then `create_annotation` with `layer` and `entries`) keeps notes on it as pairs of key and value.
@@ -1628,12 +1628,19 @@ The call to write comes from `types` (the `symbol` and how to pass each field) a
 
 ### Comparing what was built with the reference
 
-When a screen was built from a reference image, the reference stays in the project and offers these to compare the build with:
+A reference is a screen of the project: a screen with an image file (`get_container_file` gives the image) or a screen drawn in Mapping with no file (`render_container` draws it, in each drawing mode). To compare the build with it:
 
-- the screen image (`get_container_file`);
+- the screen image (`get_container_file` with a file, `render_container` with none);
 - the crop of each element (`get_marking_image`);
 - the tree with the component and the arguments of each place (`get_tree`, `get_code_hints`);
 - the flow (`get_flow`).
+
+What the structure holds about the reference:
+
+- when the reference has states (empty, loading, error), each one is a separate screen linked to the main one as a variant (`variantOf`; `get_container` lists the variants);
+- each element's rect is in `get_marking` and `list_markings` (in container pixels); `get_tree` does not bring it;
+- an action with no arrow has no destination in the reference (`get_flow` lists only the arrows that exist);
+- the library's `diverges` notices (the `notices` of each type in `get_code_hints`) say where the drawing differs from the real component; such a difference is not a build error.
 
 What to look at: the expected component in each place, the order of the parts, the values, and where each action leads. What is not a difference: the content, when the data differs.
 
@@ -2030,18 +2037,18 @@ In a tree (`create_tree` and `update_tree`), each error has the `node` of the pr
 
 **Containers and images**
 
-| `code`                               | Meaning                                                                                                                                                                     |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `image-file-missing`                 | The image file does not exist (or points outside the roots).                                                                                                                |
-| `container-without-file`             | `get_container_file` or `replace_container` on a container without a file (background only): use `get_marking_image`; there is no file to return or to replace.             |
-| `container-has-file`                 | `update_container` with `background`, `width` or `height` on a container that has a file: only a container without a file has an editable background and size (model rule). |
-| `unsupported-image`, `invalid-image` | The file is not PNG, JPEG or WebP, or is corrupted.                                                                                                                         |
-| `image-too-large`                    | File larger than 64 MB (16 MB in `base64`) or an image with more than 40 megapixels; also a `compare` crop (see `fittingZoom` in the details).                              |
-| `encode-failed`                      | Failure to encode the image as WebP (the source is probably corrupted).                                                                                                     |
-| `marking-outside-image`              | The marking's rectangle does not touch the container: there is nothing to crop.                                                                                             |
-| `region-outside-container`           | The `region` of `render_container` does not touch the container: nothing to draw (the details carry the container's size).                                                  |
-| `invalid-image-source`               | `add_container` (with a file) and `replace_container`: give `file` or `base64`, exactly one.                                                                                |
-| `invalid-base64`                     | Empty or invalid `base64` content.                                                                                                                                          |
+| `code`                               | Meaning                                                                                                                                                                                                         |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `image-file-missing`                 | The image file does not exist (or points outside the roots).                                                                                                                                                    |
+| `container-without-file`             | `get_container_file` or `replace_container` on a container without a file (background only): `render_container` draws the screen and `get_marking_image` one marking; there is no file to return or to replace. |
+| `container-has-file`                 | `update_container` with `background`, `width` or `height` on a container that has a file: only a container without a file has an editable background and size (model rule).                                     |
+| `unsupported-image`, `invalid-image` | The file is not PNG, JPEG or WebP, or is corrupted.                                                                                                                                                             |
+| `image-too-large`                    | File larger than 64 MB (16 MB in `base64`) or an image with more than 40 megapixels; also a `compare` crop (see `fittingZoom` in the details).                                                                  |
+| `encode-failed`                      | Failure to encode the image as WebP (the source is probably corrupted).                                                                                                                                         |
+| `marking-outside-image`              | The marking's rectangle does not touch the container: there is nothing to crop.                                                                                                                                 |
+| `region-outside-container`           | The `region` of `render_container` does not touch the container: nothing to draw (the details carry the container's size).                                                                                      |
+| `invalid-image-source`               | `add_container` (with a file) and `replace_container`: give `file` or `base64`, exactly one.                                                                                                                    |
+| `invalid-base64`                     | Empty or invalid `base64` content.                                                                                                                                                                              |
 
 **Batch (`plan_changes`, `propose_changes`, and the preview of `render_container` and `render_marking`)**
 
