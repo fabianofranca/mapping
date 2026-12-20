@@ -642,6 +642,7 @@ export const enUS = {
     'Turn {field} in {type} into custom columns ({columns})',
   'spec.impact.op.sectionRows':
     'Turn the rows of {field} in {type} that start with {prefix} into sections',
+  'spec.impact.op.fieldToMarking': 'Move {field} in {type} to the marking’s {property}',
   'spec.impact.op.mapValues': 'Map values of {field} in {type}: {pairs}',
   'spec.impact.op.fillField': 'Fill {field} in {type} with {value}',
   'spec.impact.op.copyField': 'Copy {from} to {to} in {type}',

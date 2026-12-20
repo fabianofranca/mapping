@@ -450,7 +450,7 @@ export const templatePtBR: {
   'model.spec.migrationModeRemoveType': 'use "convert" ou "delete"',
   'model.spec.migrationModeRemoveRole': 'use "clear" ou "unlink"',
   'model.spec.migrationOpInvalid':
-    '"op" inválido; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field", "add-field", "custom-columns" ou "section-rows"',
+    '"op" inválido; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field", "add-field", "custom-columns", "section-rows" ou "field-to-marking"',
   'model.spec.notEmptyList': 'não pode ser vazia',
   'model.spec.copyFieldWhenValue': 'deve ser texto, número ou uma lista não vazia deles',
   'model.spec.copyFieldWhenKind':
@@ -463,6 +463,16 @@ export const templatePtBR: {
   'model.spec.formatInvalid': 'deve ser "{format}"',
   'model.spec.formatVersionInvalid': 'deve ser {versions} ou {last}',
   'model.spec.onlyFormat': 'só é permitido com formatVersion {version}',
+  // Layout por plataforma (`platforms[].layout`, `formatVersion` 45)
+  'model.spec.fieldToMarkingValues':
+    '"values" só vale para as propriedades "align" e "justify"',
+  'model.spec.fieldToMarkingTarget': '"{value}" não é start, center, end nem stretch',
+  'model.spec.layoutType':
+    'tipo de layout "{key}" desconhecido; use row, column, grid ou none',
+  'model.spec.layoutKey':
+    'chave de layout "{key}" desconhecida; use weight, align, justify ou span',
+  'model.spec.layoutPlaceholder':
+    'marcador "{name}" desconhecido; use weight, align, justify, span ou place',
   'model.spec.onlyUpToFormat': 'só é permitido até a formatVersion {version}',
   'model.spec.sourceNeedsNameOrPath': 'obrigatório quando não há path',
   'model.spec.fileFormatsShape': 'deve ser uma lista de formatos de arquivo',

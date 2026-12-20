@@ -647,6 +647,7 @@ export const ptBR: Dictionary = {
     'Transformar {field} em {type} em colunas livres ({columns})',
   'spec.impact.op.sectionRows':
     'Transformar as linhas de {field} em {type} que começam com {prefix} em seções',
+  'spec.impact.op.fieldToMarking': 'Mover {field} em {type} para {property} da marcação',
   'spec.impact.op.mapValues': 'Mapear valores de {field} em {type}: {pairs}',
   'spec.impact.op.fillField': 'Preencher {field} em {type} com {value}',
   'spec.impact.op.copyField': 'Copiar {from} para {to} em {type}',

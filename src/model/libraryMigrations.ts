@@ -1,3 +1,4 @@
+import { isChildAlign, isChildSpan, isChildWeight } from './childLayout';
 import { annotationWithLinked } from './links';
 import { getIn, setIn } from './objectPath';
 import { isRecord, parseRefValue } from './refs';
@@ -21,6 +22,7 @@ import { withStyles } from './styles';
 import type {
   Annotation,
   JsonValue,
+  Marking,
   Project,
   Style,
   TableColumn,
@@ -692,6 +694,76 @@ function copyField(
   });
 }
 
+type FieldToMarkingStep = Extract<SpecMigrationStep, { op: 'field-to-marking' }>;
+
+/** What the field's value is as the marking's `property`, or `undefined` when it is not one of its set. */
+function markingPropertyValue(
+  step: FieldToMarkingStep,
+  value: JsonValue | undefined,
+): string | number | undefined {
+  if (step.property === 'weight') return isChildWeight(value) ? value : undefined;
+  if (step.property === 'span') return isChildSpan(value) ? value : undefined;
+  if (typeof value !== 'string') return undefined;
+  const mapped = step.values?.[value] ?? value;
+  return isChildAlign(mapped) ? mapped : undefined;
+}
+
+/** What the step does with one value: the value to write to the marking (when it has none) and whether it is lost. */
+function markingOutcome(
+  step: FieldToMarkingStep,
+  marking: Marking | undefined,
+  value: JsonValue | undefined,
+): { readonly write?: string | number; readonly lost: boolean } {
+  const moved = markingPropertyValue(step, value);
+  const current = marking?.[step.property];
+  if (marking !== undefined && moved !== undefined && current === undefined) {
+    return { write: moved, lost: false };
+  }
+  return { lost: !isNothingToLose(value) && (moved === undefined || current !== moved) };
+}
+
+/**
+ * `field-to-marking` (stage #5491, A6, decision 25): the value of `field` becomes the marking's `property` and leaves
+ * the annotation (the step covers the field's `removed-field` break like `remove-field`). It fills in and never
+ * overwrites: a marking that already has the key keeps it, and the value is a loss only when it differs from it or is
+ * not one of the property's set.
+ */
+function fieldToMarking(
+  p: Project,
+  specId: string,
+  step: FieldToMarkingStep,
+): StepResult {
+  const losses: MigrationLoss[] = [];
+  const markings = new Map<string, Marking>();
+  const written = new Set<string>();
+  const result = mapAnnotations(p, specId, step.type, losses, (a) => {
+    const values = a.values ?? {};
+    if (!Object.hasOwn(values, step.field)) return { values, changed: 0 };
+    const { [step.field]: value, ...rest } = values;
+    const marking =
+      markings.get(a.markingId) ?? p.markings.find((m) => m.id === a.markingId);
+    const outcome = markingOutcome(step, marking, value);
+    if (marking !== undefined && outcome.write !== undefined) {
+      markings.set(a.markingId, { ...marking, [step.property]: outcome.write });
+      written.add(a.markingId);
+    }
+    if (outcome.lost) {
+      losses.push({
+        reason: 'removed-field',
+        ...lossBase(a, step.type),
+        field: step.field,
+        value: value as JsonValue,
+      });
+    }
+    return { values: rest, changed: 1 };
+  });
+  if (written.size === 0) return result;
+  const list = result.project.markings.map((m) =>
+    written.has(m.id) ? (markings.get(m.id) ?? m) : m,
+  );
+  return { ...result, project: { ...result.project, markings: list } };
+}
+
 /** Applies `change` to the annotations with `values` of the step's type and adds up what changed. */
 function mapAnnotations(
   p: Project,
@@ -1045,12 +1117,24 @@ function runAnnotationStep(
       return fillField(p, next.id, next, step);
     case 'copy-field':
       return copyField(p, next.id, step);
-    case 'add-field':
-      // The field enters, or comes back: no value moves (an earlier `remove-field` already cleared the old ones).
-      return { project: p, counts: NO_COUNTS };
     default:
-      return runColumnStep(p, next, step);
+      return runRestStep(p, next, step);
   }
+}
+
+/** `add-field`, `field-to-marking` and the column steps. */
+function runRestStep(
+  p: Project,
+  next: Spec,
+  step: Extract<
+    SpecMigrationStep,
+    { op: 'add-field' | 'field-to-marking' | 'custom-columns' | 'section-rows' }
+  >,
+): StepResult {
+  if (step.op === 'field-to-marking') return fieldToMarking(p, next.id, step);
+  // `add-field`: the field enters, or comes back; no value moves (an earlier `remove-field` already cleared the old ones).
+  if (step.op === 'add-field') return { project: p, counts: NO_COUNTS };
+  return runColumnStep(p, next, step);
 }
 
 /** The styles of the specialization as annotations of no marking, so a field step reads and writes their values. */

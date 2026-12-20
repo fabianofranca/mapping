@@ -1203,6 +1203,7 @@ function addFieldReference(
     .some(
       (s) =>
         (s.op === 'remove-field' && s.type === step.type && s.field === step.field) ||
+        (s.op === 'field-to-marking' && s.type === step.type && s.field === step.field) ||
         (s.op === 'rename-field' && s.type === step.type && s.from === step.field),
     );
   if (!cleared)
@@ -1259,11 +1260,13 @@ function migrationReferences(
     } else if (
       step.op === 'rename-field' ||
       step.op === 'remove-field' ||
+      step.op === 'field-to-marking' ||
       step.op === 'copy-field'
     ) {
       const fields = oldType(step, at);
-      const key = step.op === 'remove-field' ? step.field : step.from;
-      const keyPath = step.op === 'remove-field' ? `${at}.field` : `${at}.from`;
+      const byField = step.op === 'remove-field' || step.op === 'field-to-marking';
+      const key = byField ? step.field : step.from;
+      const keyPath = byField ? `${at}.field` : `${at}.from`;
       if (fields !== undefined && !fields.has(key)) {
         out.warning(specPath, keyPath, 'library.fieldNotInVersion', {
           key,
