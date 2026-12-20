@@ -2792,7 +2792,7 @@ Whoever reads a warning ending in **`(approximate)`** (the library validator's d
 
 ## Known limits
 
-- **An unbreakable word, a weighted floor and a scrolling axis can still pass the space.** The rule cuts px and `hug` children to their space, but a word wider than the space keeps its width (the parent's `clip` cuts the drawing), and a weighted child keeps its floors among its siblings.
+- **An unbreakable word, a weighted floor and a scrolling axis can still pass the space.** The rule cuts px and `hug` children to their space on the width (the height is left to the overflow warnings), but a word wider than the space keeps its width (the parent's `clip` cuts the drawing), and a weighted child keeps its floors among its siblings.
 - **`$placeholder` and `$inkOn` in an old app or MCP.** Both enter `formatVersion` 4 without bumping the version. An app or MCP from before them refuses a component that uses them with `unknown key: $placeholder` or `unknown key: $inkOn`, at the expression's path, and never draws it wrongly.
 - **A `hug` component that draws `$placeholder` may overflow on the canvas only.** Layout, export and the MCP measure without the placeholder text, so a `hug` box is sized for the empty field; the editor's canvas draws the placeholder inside it and the text can go past the box (never saved, never exported).
 - **`drawingMode` in an old app or MCP.** The key enters `formatVersion` 4 without bumping the version. An app or MCP from before it refuses a frame or a `component` node that uses it with `unknown key: drawingMode`, at its path, and never draws it; update the app or MCP before using it.
