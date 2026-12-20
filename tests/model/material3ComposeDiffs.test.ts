@@ -111,9 +111,9 @@ describe('search bar height (decision 17)', () => {
 describe('segmented button width (decision 18)', () => {
   const VALUES = {
     options: [
-      { label: 'Físico', icon: '', selected: 'true' },
+      { label: 'Physical', icon: '', selected: 'true' },
       { label: 'Digital', icon: '', selected: 'false' },
-      { label: 'Áudio', icon: '', selected: 'false' },
+      { label: 'Audio', icon: '', selected: 'false' },
     ],
   };
 
@@ -128,9 +128,9 @@ describe('segmented button width (decision 18)', () => {
     expect(cells).toHaveLength(3);
     const widths = cells.map((c) => c.width);
     expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
-    // The measured value (approximate measurer); today's width is 263.
+    // The width the approximate measurer gives; the plan's figure (about 271, with Portuguese labels) is the real-font one.
     expect(fitted.width).toBe(MEASURED_WIDTH);
   });
 });
 
-const MEASURED_WIDTH = 313;
+const MEASURED_WIDTH = 337;
