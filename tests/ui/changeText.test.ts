@@ -21,6 +21,7 @@ import {
   setContainerDirection,
   setProjectDirection,
   setProjectDrawingMode,
+  INSTANCE_LABEL_MAX,
   type Change,
   type JsonValue,
   type Project,
@@ -981,5 +982,157 @@ describe('changeSummary: the tag set label (stage #5229, RV2, D22)', () => {
     const summary = changeSummary(names, change);
     expect(summary).toContain('Tags');
     expect(summary).not.toContain('topics');
+  });
+});
+
+// Stage #5499 (P1): an unnamed component instance that a proposal creates, rejects or removes reads
+// `<Type> · <label>` (or `<Type>`), as `markingLabel` does, never "Unnamed marking".
+describe('review names of unnamed instances (stage #5499, P1)', () => {
+  const baseProject = {
+    ...emptyProject(),
+    specializations: [
+      {
+        id: 'm3',
+        spec: {
+          id: 'm3',
+          name: 'M3',
+          layers: [
+            {
+              id: 'L',
+              annotationTypes: [
+                {
+                  id: 'button',
+                  name: 'Button',
+                  labelField: 'label',
+                  component: 'button',
+                  fields: [{ key: 'label', label: 'Label', type: 'text' }],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+  } as unknown as Project;
+
+  const markingCreation = (id: string, name: string | null = null): Change => ({
+    id: `C-${id}`,
+    kind: 'create',
+    entity: 'marking',
+    entityId: id,
+    imageId: null,
+    markingId: id,
+    field: null,
+    from: null,
+    to: {
+      id,
+      name,
+      containerId: 'I1',
+      rect: { x: 16, y: 600, width: 120, height: 40 },
+    },
+  });
+  const annotationCreation = (markingId: string, values: JsonValue): Change => ({
+    id: `C-A-${markingId}`,
+    kind: 'create',
+    entity: 'annotation',
+    entityId: `A-${markingId}`,
+    imageId: null,
+    markingId,
+    field: null,
+    from: null,
+    to: {
+      markingId,
+      name: null,
+      type: { specId: 'm3', typeId: 'button' },
+      values,
+    },
+  });
+  const namesOf = (changes: Change[], current: Project = baseProject) => ({
+    current,
+    preview: null,
+    proposal: proposalOf(changes),
+  });
+
+  beforeEach(() => {
+    locale.value = 'en-US';
+  });
+
+  it('(a) reads Type · label for an undecided creation, in the name and the summary', () => {
+    const c = markingCreation('M1');
+    const names = namesOf([c, annotationCreation('M1', { label: 'Entrar' })]);
+    expect(markingName(names, 'M1')).toBe('Button · Entrar');
+    expect(changeSummary(names, c)).toMatch(/^Button · Entrar · /);
+  });
+
+  it('(b) keeps the name when the creation is rejected (it is in no project)', () => {
+    const c = markingCreation('M1');
+    const names = namesOf([c, annotationCreation('M1', { label: 'Entrar' })]);
+    const rejected = {
+      ...names,
+      proposal: {
+        ...names.proposal,
+        decisions: {
+          'C-M1': { state: 'rejected' },
+          'C-A-M1': { state: 'rejected' },
+        },
+      },
+    } as unknown as typeof names;
+    expect(markingName(rejected, 'M1')).toBe('Button · Entrar');
+    expect(changeSummary(rejected, c)).toMatch(/^Button · Entrar · /);
+  });
+
+  it('(b2) keeps the instance name on the annotation of a rejected creation (CL1 2)', () => {
+    const names = namesOf([
+      markingCreation('M1'),
+      annotationCreation('M1', { label: 'Sair' }),
+    ]);
+    const rejected = {
+      ...names,
+      proposal: {
+        ...names.proposal,
+        decisions: { 'C-M1': { state: 'rejected' }, 'C-A-M1': { state: 'rejected' } },
+      },
+    } as unknown as typeof names;
+    const created = rejected.proposal.changes.find((c) => c.id === 'C-A-M1');
+    if (!created) throw new Error('missing change');
+    expect(changeSummary(names, created)).toMatch(/^Button · Sair/);
+    expect(changeSummary(rejected, created)).toMatch(/^Button · Sair/);
+  });
+
+  it('(c) reads the type alone when the label is empty', () => {
+    const names = namesOf([
+      markingCreation('M1'),
+      annotationCreation('M1', { label: '' }),
+    ]);
+    expect(markingName(names, 'M1')).toBe('Button');
+  });
+
+  it('(d) cuts a label over INSTANCE_LABEL_MAX with an ellipsis', () => {
+    const names = namesOf([
+      markingCreation('M1'),
+      annotationCreation('M1', { label: 'x'.repeat(INSTANCE_LABEL_MAX + 10) }),
+    ]);
+    expect(markingName(names, 'M1')).toBe(
+      `Button · ${'x'.repeat(INSTANCE_LABEL_MAX - 1)}…`,
+    );
+  });
+
+  it('(e) a named marking keeps its name; one with no component annotation stays unnamed', () => {
+    const named = namesOf([
+      markingCreation('M1', 'Login'),
+      annotationCreation('M1', { label: 'Entrar' }),
+    ]);
+    expect(changeSummary(named, markingCreation('M1', 'Login'))).toMatch(/^Login · /);
+    const plain = namesOf([markingCreation('M2')]);
+    expect(markingName(plain, 'M2')).toBe('Unnamed marking');
+    expect(changeSummary(plain, markingCreation('M2'))).toMatch(/^Unnamed marking · /);
+  });
+
+  it('(f) entityName of a rejected unnamed instance creation reads Type · label', () => {
+    const names = namesOf([
+      markingCreation('M1'),
+      annotationCreation('M1', { label: 'Entrar' }),
+    ]);
+    expect(entityName(names, 'M1')).toBe('Button · Entrar');
   });
 });

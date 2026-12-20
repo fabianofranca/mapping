@@ -229,6 +229,7 @@ function AgentDecision({
         target={{ level: 'change', id: change.id }}
         show={note.shown}
         focusSeq={note.focus}
+        rejected={decision === 'rejected'}
         onHide={() => {
           note.hide();
           review.clearNoteRequest();
