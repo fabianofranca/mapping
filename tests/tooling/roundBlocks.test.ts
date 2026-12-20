@@ -284,6 +284,10 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R137.'))).toHaveLength(16);
     expect(blockOf('R137.1')).toEqual([6]);
     expect(blockOf('R137.16')).toEqual([6]);
+    // R138 (M3 review gaps, #5492 INT): 17 steps in six parts (shell, `jq`, ImageMagick and the MCP, no app), in block 1, the lightest in steps (243 -> 260).
+    expect(steps.filter((s) => s.startsWith('R138.'))).toHaveLength(17);
+    expect(blockOf('R138.1')).toEqual([1]);
+    expect(blockOf('R138.17')).toEqual([1]);
     // R139 (Material 3 fidelity fixes, #5511 INT): 12 steps in two parts (shell, `jq`, ImageMagick and the MCP, no app), in block 7, the lightest that fits the size caps (268 -> 280).
     expect(steps.filter((s) => s.startsWith('R139.'))).toHaveLength(12);
     expect(blockOf('R139.1')).toEqual([7]);
