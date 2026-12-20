@@ -30,7 +30,13 @@ import type { LocalFile, LocalFileChecker } from './codeFiles';
 import { ToolError } from './errors';
 import { projectDrawings } from './drawings';
 import type { Refs } from './items';
-import { parseSelect, pickSelected, wantedKeys } from './select';
+import {
+  type Selection,
+  parseSelect,
+  pickNodeTree,
+  pickSelected,
+  wantedKeys,
+} from './select';
 
 // JSON views of the specializations' instantiation code (stage 3b.4; stage 9; stage
 // Instantiation code): the `code` of each type's platforms (`symbol`, what you call, and
@@ -552,5 +558,27 @@ export async function codeHintsView(
       : {}),
     tree: wanted('tree') ? hintNode(blueprint.root, refs, { codeKeys }) : {},
   };
-  return pickSelected(answer, selection);
+  return selectTree(answer, selection);
+}
+
+/**
+ * `select` of `get_code_hints`: the selection under `tree` is a node selection that reaches every node (decision 26),
+ * and the nodes it drops are counted in `omitted` (decision 27); the other keys follow the generic `select`.
+ */
+function selectTree(
+  answer: Json & { tree: Json },
+  selection: Selection | undefined,
+): Json {
+  if (selection === undefined || selection === true)
+    return pickSelected(answer, selection);
+  const treeSelection = selection.tree;
+  if (treeSelection === undefined || treeSelection === true)
+    return pickSelected(answer, selection);
+  const { tree, omittedNodes } = pickNodeTree(answer.tree, treeSelection);
+  const picked = pickSelected(answer, { ...selection, tree: true });
+  return {
+    ...picked,
+    tree,
+    ...(omittedNodes > 0 ? { omitted: { nodes: omittedNodes } } : {}),
+  };
 }

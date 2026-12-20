@@ -18,10 +18,11 @@ import { createServer } from '../../mcp/server';
  * `select` on `get_code_hints` and `get_component` (58 tools): 86,819 and 193,817. And in phase D2 (decision 33), with
  * `select` on `get_container`, `get_marking`, `get_annotation`, `get_tree`, `list_markings` and `get_flow` (58 tools):
  * 90,035 and 197,033. Measured again in stage #5492, phase C1 (decision 24), with `codes` in the `get_code_hints`
- * description (58 tools): 88,985 and 194,253.
+ * description (58 tools): 88,985 and 194,253. And in phase C2 (decision 26), with the `tree` selection sentence in the
+ * `get_code_hints` description (58 tools): 88,985 and 194,439.
  */
 const MEASURED_TOTAL = 88_985;
-const MEASURED_LIST = 194_253;
+const MEASURED_LIST = 194_439;
 const TOTAL_CEILING = Math.ceil(MEASURED_TOTAL * 1.015);
 const LIST_CEILING = Math.ceil(MEASURED_LIST * 1.015);
 /** No single tool's input schema goes past this. */
