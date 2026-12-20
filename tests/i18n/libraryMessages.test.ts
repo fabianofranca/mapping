@@ -347,17 +347,6 @@ describe('library validator messages', () => {
     }
   });
 
-  it('LC1: `library.ignoreOutsideSignature` has its en-US and pt-BR texts', () => {
-    const code = 'library.ignoreOutsideSignature';
-    expect(isModelMessageTemplateCode(code)).toBe(true);
-    expect(templateMessage(code, { name: 'shap' }).text).toBe(
-      'ignore name not in the sheet: "shap"',
-    );
-    expect(ptBRText(modelMessage(code, { name: 'shap' }, 'x'))).toBe(
-      'nome de ignore fora da ficha: "shap"',
-    );
-  });
-
   it('FN3: the Catalog markdown warnings have a pt-BR text with the same parameters', () => {
     const codes = [
       'library.mdFrontUnclosed',

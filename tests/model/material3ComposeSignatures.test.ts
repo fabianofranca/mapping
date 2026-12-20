@@ -14,7 +14,6 @@ import {
 } from '../../src/model';
 import { emptyProject } from './fixtures';
 import { idGen, layerOf } from './specFixtures';
-import { parseSignatureText } from '../../src/model/signatures/parseSignature';
 import { validateLibrary } from '../../src/model/library';
 import type {
   Spec,
@@ -29,7 +28,6 @@ import {
   files,
   solid,
   spec,
-  text,
   typeOf,
   types,
 } from '../support/material3Library';
@@ -49,8 +47,6 @@ const NAMES = {
 
 // Pinned by CP3 of #3300; R18.14 cites it.
 const PENDING_COUNT = 48;
-
-const COMMIT = '5113b82a4ed6416d6344efa50e41db8cb65928ff';
 
 /** Every signature sheet path the specialization cites: the type's and that of each `variants` case. */
 // the arrow-only Transition type has no `code`, so it cites no sheet
@@ -74,13 +70,6 @@ const fieldOf = (type: SpecAnnotationType, key: string): SpecField | undefined =
 
 const SIGNATURE_SHEETS = files.filter((f) => f.path.startsWith('signatures/'));
 
-function readSignature(path: string) {
-  const parsed = parseSignatureText(text(path));
-  if (!parsed.ok)
-    throw new Error(`${path}: ${parsed.issues[0]?.message ?? 'invalid signature sheet'}`);
-  return parsed.signature;
-}
-
 describe('Material 3 (Compose): the signature sheets (decision 14 of #1079)', () => {
   it('is formatVersion 43 and at least version 18 (each epic that changes the library raises it; the number is not fixed here)', () => {
     expect(spec.formatVersion).toBe(43);
@@ -95,22 +84,6 @@ describe('Material 3 (Compose): the signature sheets (decision 14 of #1079)', ()
           ? `signatures/${id}.compose.json`
           : `signatures/${id}.${variant}.compose.json`;
       expect(path, `${id}${variant === undefined ? '' : `/${variant}`}`).toBe(expected);
-    }
-  });
-
-  it('every cited sheet exists, is valid and matches the symbol, the file and the commit of the code', () => {
-    for (const { id, variant, path } of cited) {
-      const name = `${id}${variant === undefined ? '' : `/${variant}`}`;
-      expect(text(path ?? ''), name).not.toBe('');
-      const sig = readSignature(path as string);
-      const code = typeOf(id).code?.compose;
-      const kase = variant === undefined ? undefined : code?.variants?.cases[variant];
-      expect(sig.source.kind, name).toBe('code');
-      if (sig.source.kind !== 'code') continue;
-      expect(sig.source.symbol, name).toBe(kase?.symbol ?? code?.symbol);
-      expect(sig.source.path, name).toBe(kase?.path ?? code?.path);
-      expect(sig.source.ref, name).toBe(COMMIT);
-      expect(sig.source.extractor, name).toMatch(/^mapping-signature\/kotlin@1$/);
     }
   });
 

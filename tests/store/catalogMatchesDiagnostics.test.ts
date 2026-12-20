@@ -12,9 +12,9 @@ import { parseSpecText } from '../../src/model/spec';
 import { files, ROOT, SPEC_FILE, text } from '../support/material3Library';
 
 // Bug 1.5: the Catalog window said "Valid package, no errors or warnings." while the
-// Diagnostics counted the "parameter outside the signature" warnings of the same package. The Material 3
-// package has none now, so the copy used here carries one of its own: one extra `params` entry on a type
-// without `variants` (`scaffold`), pointing to a name its sheet lacks.
+// Diagnostics counted the warnings of the same package. The Material 3 package has none now, so the
+// copy used here carries one of its own: one extra field on a type (`scaffold`) that its drawing never reads
+// (the "unused field" warning).
 
 let current: ProjectSession | null = null;
 afterEach(async () => {
@@ -22,19 +22,26 @@ afterEach(async () => {
   current = null;
 });
 
-type CodeJson = { variants?: unknown; params?: Record<string, string> };
+type CodeJson = { variants?: unknown };
 type SpecJson = {
-  layers: { annotationTypes: { id: string; code?: Record<string, CodeJson> }[] }[];
+  layers: {
+    annotationTypes: {
+      id: string;
+      code?: Record<string, CodeJson>;
+      fields?: unknown[];
+    }[];
+  }[];
 };
 
 const specText = (() => {
   const json = JSON.parse(text(SPEC_FILE)) as SpecJson;
-  const compose = json.layers
+  const scaffold = json.layers
     .flatMap((layer) => layer.annotationTypes)
-    .find((t) => t.id === 'scaffold')?.code?.['compose'];
-  if (compose === undefined || compose.variants !== undefined)
+    .find((t) => t.id === 'scaffold');
+  const compose = scaffold?.code?.['compose'];
+  if (scaffold === undefined || compose === undefined || compose.variants !== undefined)
     throw new Error('scaffold must be a type with code and without variants');
-  compose.params = { ...compose.params, width: 'noSuchParameter' };
+  scaffold.fields = [...(scaffold.fields ?? []), { key: 'spareField', type: 'string' }];
   return JSON.stringify(json);
 })();
 

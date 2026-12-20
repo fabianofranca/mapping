@@ -1,7 +1,6 @@
 import {
   codeBlueprint,
   codeLocalPath,
-  type CaseSheets,
   effectiveDirection,
   markingAnchorDefaults,
   findPlatform,
@@ -25,15 +24,12 @@ import {
   type SpecRepo,
   type BlueprintParam,
   type BlueprintSlotArg,
-  type Signature,
-  unmappedParams,
 } from '../src/model';
 import type { LocalFile, LocalFileChecker } from './codeFiles';
 import { ToolError } from './errors';
 import { projectDrawings } from './drawings';
 import type { Refs } from './items';
 import { parseSelect, pickSelected, wantedKeys } from './select';
-import type { SignatureReader } from './signatureFiles';
 
 // JSON views of the specializations' instantiation code (stage 3b.4; stage 9; stage
 // Instantiation code): the `code` of each type's platforms (`symbol`, what you call, and
@@ -54,8 +50,6 @@ export const CODE_HINT =
 export interface CodeContext {
   readonly refs: Refs;
   readonly files: LocalFileChecker;
-  /** Reads the signature sheet of the applied package (for `unmapped`); without it, the `code` carries no `unmapped`. */
-  readonly signatures?: SignatureReader;
 }
 
 /** Platform requested in `platform`: it must be declared by some applied specialization. */
@@ -142,74 +136,37 @@ function projectRows(
   return rowsJson(entry.rows, (path) => resolveDefinition(ctx, specId, platform, path));
 }
 
+/** The `variants` of a `code` entry without the sheet keys (`signature`, `ignore`) of its cases. */
+function withoutSheetKeys(variants: NonNullable<SpecCode['variants']>) {
+  const cases = Object.fromEntries(
+    Object.entries(variants.cases).map(([key, kase]) => {
+      const kept: Record<string, unknown> = { ...kase };
+      delete kept['signature'];
+      delete kept['ignore'];
+      return [key, kept];
+    }),
+  );
+  return { ...variants, cases } as NonNullable<SpecCode['variants']>;
+}
+
 /** Single shape of a `code` entry: `symbol`, `definition` (or `null`) and the rest (`params`, `values`, `rows`, `notes`). */
 function codeEntryJson(
   entry: SpecCode,
   definition: Json | null,
-  signature: Signature | null = null,
   rows: Json | null = null,
 ): Json {
   const { symbol, ...rest } = entry;
   delete (rest as { path?: string }).path;
   delete (rest as { rows?: unknown }).rows;
+  // A signature sheet is no longer read (`SPEC_NO_SIGNATURES_FORMAT_VERSION`): its keys never reach the agent.
+  delete (rest as { signature?: string }).signature;
+  delete (rest as { ignore?: string[] }).ignore;
+  if (rest.variants !== undefined) rest.variants = withoutSheetKeys(rest.variants);
   return {
     symbol,
     definition,
     ...rest,
     ...(rows === null ? {} : { rows }),
-    ...(signature === null ? {} : { unmapped: unmappedParams(signature, entry) }),
-  };
-}
-
-/** The signature sheet of the `code` entry (for `unmapped`); `null` without a sheet or without a way to read it. */
-async function signatureOf(
-  ctx: CodeContext | null,
-  specId: string,
-  entry: SpecCode,
-): Promise<Signature | null> {
-  if (ctx?.signatures === undefined || entry.signature === undefined) return null;
-  return ctx.signatures(specId, entry.signature);
-}
-
-const sheetKey = (specId: string, ref: string): string => `${specId}\n${ref}`;
-
-/**
- * The signature sheets of the `variants` cases of the given `code` entries (a case with its own `signature`), read once
- * each (the reader caches per call), by `specId` and `ref`. What it cannot read is left out: the case then behaves as before.
- */
-async function readCaseSheets(
-  ctx: CodeContext,
-  wanted: Iterable<{ specId: string; entry: SpecCode }>,
-): Promise<Map<string, Signature>> {
-  const reads = new Map<string, Promise<Signature | null>>();
-  const reader = ctx.signatures;
-  if (reader !== undefined) {
-    for (const { specId, entry } of wanted) {
-      for (const kase of Object.values(entry.variants?.cases ?? {})) {
-        if (kase.signature === undefined) continue;
-        const key = sheetKey(specId, kase.signature);
-        if (!reads.has(key)) reads.set(key, reader(specId, kase.signature));
-      }
-    }
-  }
-  const read = await Promise.all(
-    [...reads].map(async ([key, job]) => [key, await job] as const),
-  );
-  const found = new Map<string, Signature>();
-  for (const [key, sheet] of read) if (sheet !== null) found.set(key, sheet);
-  return found;
-}
-
-/** What `resolveCode` takes to leave out the inherited `params` that a case's own sheet lacks; none without sheets. */
-function caseSheetsOf(
-  found: ReadonlyMap<string, Signature>,
-  spec: Spec,
-  platformId: string,
-): CaseSheets | undefined {
-  if (found.size === 0) return undefined;
-  return {
-    read: (ref) => found.get(sheetKey(spec.id, ref)) ?? null,
-    models: spec.fieldModels?.[platformId],
   };
 }
 
@@ -229,17 +186,11 @@ export async function annotationCode(
   if (!resolved || !code) return null;
   const { fields } = resolved.type;
   const { spec } = resolved;
-  const entries = Object.entries(code)
-    .filter(([id]) => platform === undefined || id === platform)
-    .map(([id, entry]) => ({ id, specId: spec.id, entry }));
-  const found = await readCaseSheets(ctx, entries);
-  const platformOf = new Map(entries.map((e) => [e.entry, e.id]));
   return typeCodeView(ctx, spec.id, code, platform, (entry) =>
     resolveCode(
       entry,
       resolvedPlain(ctx.refs.project, annotation, resolved.type),
       fields,
-      caseSheetsOf(found, spec, platformOf.get(entry) ?? ''),
     ),
   );
 }
@@ -269,7 +220,6 @@ export async function typeCodeView(
           codeEntryJson(
             entry,
             await resolveDefinition(ctx, specId, id, entry.path),
-            await signatureOf(ctx, specId, entry),
             await projectRows(ctx, specId, id, entry),
           ),
         ];
@@ -286,7 +236,6 @@ export async function packageCodeView(
   spec: Spec,
   code: Readonly<Record<string, SpecCode>>,
   ctx: CodeContext | null,
-  readSignature?: (ref: string) => Promise<Signature | null>,
 ): Promise<Json> {
   const entries = await Promise.all(
     Object.entries(code).map(async ([id, entry]): Promise<[string, Json]> => {
@@ -307,10 +256,6 @@ export async function packageCodeView(
           problem: checked.problem,
         };
       }
-      const signature =
-        readSignature === undefined || entry.signature === undefined
-          ? null
-          : await readSignature(entry.signature);
       const rows = await rowsJson(entry.rows, async (path) => {
         const rowLocal =
           ctx && path
@@ -331,10 +276,7 @@ export async function packageCodeView(
               },
         );
       });
-      return [
-        id,
-        codeEntryJson(entry, definitionJson(entry.path, repo, local), signature, rows),
-      ];
+      return [id, codeEntryJson(entry, definitionJson(entry.path, repo, local), rows)];
     }),
   );
   return Object.fromEntries(entries);
@@ -343,13 +285,9 @@ export async function packageCodeView(
 // ---------------------------------------------------------------------------
 // get_code_hints
 
-/**
- * What the tree needs besides the blueprint: the annotation's resolved `code` (type with `variants`) and, for
- * the annotation with slot arguments, the last parameter of its signature sheet (`trailing`).
- */
+/** What the tree needs besides the blueprint: the annotation's resolved `code` (type with `variants`). */
 interface HintData {
   readonly codes: ReadonlyMap<string, Json>;
-  readonly lastParam: ReadonlyMap<string, string>;
 }
 
 /** Target of a `ref` for the whole annotation: the position, the label and the expanded target. */
@@ -388,20 +326,11 @@ function argJson(param: BlueprintParam): Json {
   return { field: param.key, name: param.name, value: param.value };
 }
 
-/**
- * The argument of a slot: `{ name, slot, trailing?, children }`. `trailing` says the parameter is the last one
- * of the signature sheet (the final lambda of Kotlin and Swift); without the sheet it never comes.
- */
-function slotArgJson(
-  arg: BlueprintSlotArg,
-  refs: Refs,
-  data: HintData,
-  lastParam: string | undefined,
-): Json {
+/** The argument of a slot: `{ name, slot, children }`. */
+function slotArgJson(arg: BlueprintSlotArg, refs: Refs, data: HintData): Json {
   return {
     name: arg.name,
     slot: arg.slot,
-    ...(lastParam === arg.name ? { trailing: true } : {}),
     children: arg.children.map((c) => hintNode(c, refs, data)),
   };
 }
@@ -414,10 +343,7 @@ function hintAnnotation(
   const { codes } = data;
   const linked = annotation.linked.map((a) => hintAnnotation(a, refs, data));
   const targets = annotation.targets.map((t) => hintTarget(t, refs, data));
-  const lastParam = data.lastParam.get(annotation.annotationId);
-  const slotArgs = (annotation.slotArgs ?? []).map((arg) =>
-    slotArgJson(arg, refs, data, lastParam),
-  );
+  const slotArgs = (annotation.slotArgs ?? []).map((arg) => slotArgJson(arg, refs, data));
   const args = [...annotation.params.map((param) => argJson(param)), ...slotArgs];
   const code = codes.get(annotation.annotationId);
   const parentRole = projectIndex(refs.project).annotations.get(
@@ -514,12 +440,6 @@ function noticesJson(type: SpecAnnotationType): Json {
   };
 }
 
-/** The last parameter of the sheet when it is a slot (the final lambda); `undefined` without a sheet. */
-function lastSlotParam(signature: Signature | null): string | undefined {
-  const last = signature?.params.at(-1);
-  return last?.role === 'slot' ? last.name : undefined;
-}
-
 /** The top-level keys of the answer of `get_code_hints`: what `select` may name (stage #5441, decision 31). */
 export const CODE_HINTS_KEYS: readonly string[] = [
   'marking',
@@ -553,22 +473,7 @@ export async function codeHintsView(
   const { refs } = ctx;
   assertPlatform(refs, platformId);
   const drawings = projectDrawings(refs.loaded);
-  let blueprint = codeBlueprint(refs.project, markingId, platformId, { drawings });
-  // The sheets of the `variants` cases of the types this tree uses: the blueprint, which is pure, reads them
-  // through a lookup, so they are read before and it is built again only if there is one.
-  const used = new Map<string, { specId: string; entry: SpecCode }>();
-  for (const a of allAnnotations(blueprint.root)) {
-    const entry = findSpecType(refs.project, a)?.type.code?.[platformId];
-    if (entry?.variants !== undefined)
-      used.set(`${a.specId}/${a.typeId}`, { specId: a.specId, entry });
-  }
-  const sheets = await readCaseSheets(ctx, used.values());
-  if (sheets.size > 0) {
-    blueprint = codeBlueprint(refs.project, markingId, platformId, {
-      drawings,
-      signatures: (specId, ref) => sheets.get(sheetKey(specId, ref)) ?? null,
-    });
-  }
+  const blueprint = codeBlueprint(refs.project, markingId, platformId, { drawings });
   const annotations = allAnnotations(blueprint.root);
   const unmapped = [
     ...new Set(
@@ -579,8 +484,6 @@ export async function codeHintsView(
   // Type with `variants`: each annotation's resolved code goes in the tree (`code`), because
   // the `symbol`, `path`, `params` and `notes` in `types` are the base's.
   const codes = new Map<string, Json>();
-  // The last parameter of the signature sheet of each annotation that has slot arguments (`trailing`).
-  const lastParam = new Map<string, string>();
   for (const a of needsLoop ? annotations : []) {
     if (a.symbol === null) continue;
     const key = `${a.specId}/${a.typeId}`;
@@ -591,37 +494,24 @@ export async function codeHintsView(
     const type = resolvedType?.type;
     const entry = type?.code?.[platformId];
     if (!resolvedType || !type || !entry) continue;
-    const caseSheets = caseSheetsOf(sheets, resolvedType.spec, platformId);
     if (wanted('types') && !Object.hasOwn(types, key)) {
       types[key] = {
         name: a.type,
         ...codeEntryJson(
           entry,
           await resolveDefinition(ctx, a.specId, platformId, entry.path),
-          await signatureOf(ctx, a.specId, entry),
           await projectRows(ctx, a.specId, platformId, entry),
         ),
         ...noticesJson(type),
       };
     }
-    if ((a.slotArgs ?? []).length > 0) {
-      const last = lastSlotParam(
-        await signatureOf(
-          ctx,
-          a.specId,
-          resolveCode(entry, a.values, type.fields, caseSheets),
-        ),
-      );
-      if (last !== undefined) lastParam.set(a.annotationId, last);
-    }
     if (entry.variants !== undefined) {
-      const resolved = resolveCode(entry, a.values, type.fields, caseSheets);
+      const resolved = resolveCode(entry, a.values, type.fields);
       codes.set(
         a.annotationId,
         codeEntryJson(
           resolved,
           await resolveDefinition(ctx, a.specId, platformId, resolved.path),
-          await signatureOf(ctx, a.specId, resolved),
           await projectRows(ctx, a.specId, platformId, resolved),
         ),
       );
@@ -650,7 +540,7 @@ export async function codeHintsView(
           hint: 'types in `unmappedTypes` have no `code` on this platform in the specialization: there is no instantiation code mapped for them',
         }
       : {}),
-    tree: wanted('tree') ? hintNode(blueprint.root, refs, { codes, lastParam }) : {},
+    tree: wanted('tree') ? hintNode(blueprint.root, refs, { codes }) : {},
   };
   return pickSelected(answer, selection);
 }

@@ -1,6 +1,6 @@
 // Exceptions of the design-tool guard (decisions 2 and 8 of stage #3816). The repository says
-// "a design tool" and uses neutral example values (`design-tool`); a design tool's name stays
-// only in the example of `docs/SIGNATURE-FORMAT.md`, which leaves in stage #5492 (phase D2). Each entry
+// "a design tool" and uses neutral example values (`design-tool`); no design tool's name is
+// allowed any more (the signature-sheet example left in stage #5492, phase D2). Each entry
 // has a reason, and an entry that exempts nothing fails `tests/tooling/designToolGuard.test.ts`,
 // so the list cannot rot.
 
@@ -41,17 +41,4 @@ export const DESIGN_TOOL_SKIPPED: readonly PathException[] = [
 
 export const DESIGN_TOOL_PATHS: readonly PathException[] = [];
 
-export const DESIGN_TOOL_LINES: readonly LineException[] = [
-  {
-    path: 'docs/SIGNATURE-FORMAT.md',
-    pattern: /^## Example: a Figma component \(`figma` extractor\)$/,
-    reason:
-      'the heading of the extractor example, kept so that its anchor does not change (decision 2)',
-  },
-  {
-    path: 'docs/SIGNATURE-FORMAT.md',
-    pattern: /^\s*"system": "figma",$|"extractor": "mapping-signature\/figma@1"/,
-    reason:
-      "the extractor example's sheet: its `system` and its extractor id (decision 2)",
-  },
-];
+export const DESIGN_TOOL_LINES: readonly LineException[] = [];

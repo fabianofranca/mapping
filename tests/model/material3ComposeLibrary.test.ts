@@ -2251,7 +2251,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       }
     });
 
-    it('progress-indicator: color, strokeWidth and gapSize do not change the drawing; the linear has no strokeWidth in the code', () => {
+    it('progress-indicator: color, strokeWidth and gapSize do not change the drawing', () => {
       const entry = entryOf('progress-indicator');
       for (const mode of MODES) {
         for (const shape of ['circular', 'linear']) {
@@ -2268,17 +2268,12 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
         }
       }
       const t = typeOf('progress-indicator');
-      const sheets = { read: (ref: string) => JSON.parse(text(ref)) };
       const params = (shape: string) =>
-        Object.keys(
-          resolveCode(t.code!.compose!, { shape }, t.fields, sheets as never).params ??
-            {},
-        );
+        Object.keys(resolveCode(t.code!.compose!, { shape }, t.fields).params ?? {});
       expect(params('circular')).toEqual(
         expect.arrayContaining(['color', 'strokeWidth', 'gapSize']),
       );
       expect(params('linear')).toEqual(expect.arrayContaining(['color', 'gapSize']));
-      expect(params('linear')).not.toContain('strokeWidth');
     });
 
     it('progress-indicator: the cap does not change the gap between the circular arcs', () => {

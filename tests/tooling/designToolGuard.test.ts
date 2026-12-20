@@ -2,8 +2,8 @@
 // Guard against design-tool names (decision 8 of stage #3816): the core, the docs and the
 // examples say "a design tool" and use neutral example values. This test walks the versioned
 // text files and fails, with `path:line` and the fix, on a line that names a design tool, unless
-// the file, the folder or the line is in `tests/tooling/designToolAllowlist.ts` (only the
-// example sheet of `docs/SIGNATURE-FORMAT.md` is an exception, until it leaves).
+// the file, the folder or the line is in `tests/tooling/designToolAllowlist.ts` (no exception
+// is left in the line list).
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

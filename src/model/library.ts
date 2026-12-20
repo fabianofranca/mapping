@@ -72,7 +72,6 @@ import {
   imageProblems,
   imageSize,
 } from './libraryImages';
-import { checkSignatures } from './librarySignature';
 import { checkPatternFiles, checkPatternNodes } from './libraryPatterns';
 import type { PatternRead } from './patternFile';
 import { FILE_FORMATS_VERSION } from './fileFormats';
@@ -443,7 +442,7 @@ function level1(
     referenced.add(pkg.iconsPath);
     readIcons(pkg, out);
   }
-  signatureChecks(pkg, referenced, out);
+  citedSheets(pkg, referenced);
   fileFormatChecks(pkg, referenced, out);
   packageImageChecks(pkg, referenced, out);
   documentChecks(pkg, referenced, out);
@@ -578,20 +577,21 @@ function patternNodeChecks(pkg: Package, nest: NestingEnv, out: Collector): void
   }
 }
 
-/** Level 1 (formatVersion 16): the cited signature sheets exist, are valid and are those of the same code. */
-function signatureChecks(pkg: Package, referenced: Set<string>, out: Collector): void {
-  const { problems, referenced: cited } = checkSignatures(pkg.spec, pkg);
-  for (const file of cited) referenced.add(file);
-  for (const problem of problems) {
-    if (problem.missing !== undefined) {
-      out.fileNotFound(problem.file, problem.path, problem.missing);
-    } else {
-      const coding = { messageCode: problem.code, messageParams: problem.params };
-      if (problem.severity === 'error')
-        out.passError(problem.file, problem.path, problem.message, coding);
-      else out.passWarning(problem.file, problem.path, problem.message, coding);
+/**
+ * A signature sheet a specialization still cites (`formatVersion` 16 to 44) counts as referenced: nothing reads or
+ * checks it any more, but its file is not "not referenced" while the specialization names it.
+ */
+function citedSheets(pkg: Package, referenced: Set<string>): void {
+  eachType(pkg.spec, (type) => {
+    for (const entry of Object.values(type.code ?? {})) {
+      for (const holder of [entry, ...Object.values(entry.variants?.cases ?? {})]) {
+        if (holder.signature !== undefined) referenced.add(pkg.resolve(holder.signature));
+      }
     }
-  }
+    for (const source of type.sources ?? []) {
+      if (source.signature !== undefined) referenced.add(pkg.resolve(source.signature));
+    }
+  });
 }
 
 /** Bytes of the UTF-8 text (what the plugin file weighs on disk). */
@@ -913,7 +913,14 @@ function parameterClashes(
   };
   clash(entry.slots ?? {}, at);
   for (const [value, kase] of Object.entries(entry.variants?.cases ?? {}))
-    clash({ ...entry.slots, ...kase.slots }, `${at}.variants.cases.${value}`);
+    clash(
+      Object.fromEntries(
+        Object.entries({ ...entry.slots, ...kase.slots }).filter(
+          (pair): pair is [string, string] => pair[1] !== null,
+        ),
+      ),
+      `${at}.variants.cases.${value}`,
+    );
 }
 
 /** The slot ids of a `code` entry (and of its `variants` cases) with the path of each one. */
@@ -1073,7 +1080,7 @@ function fieldsUsedByCode(type: SpecAnnotationType): Set<string> {
   const used = new Set<string>();
   const notes: string[] = [];
   const take = (entry: {
-    params?: Record<string, string>;
+    params?: Record<string, string | null>;
     values?: Record<string, unknown>;
     notes?: string;
   }): void => {

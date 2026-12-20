@@ -4,7 +4,7 @@ import { validateLibrary } from '../../src/model/library';
 import { files } from '../support/material3Library';
 
 // Finding R9.22 of #1355 (fix CL1): the script said "1 warning" and `children[1]`, but the
-// Material 3 package already brings the `parâmetro fora da ficha` warnings and the `label` node is
+// Material 3 package already brings warnings and the `label` node is
 // `children[0].children[4].children[2]`. The test assembles the real package with the invalid `family` and ties
 // the script text to the result.
 
