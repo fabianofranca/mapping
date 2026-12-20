@@ -13,12 +13,11 @@ import {
 } from '../../src/model';
 import { emptyProject } from '../model/fixtures';
 import { idGen, layerOf } from '../model/specFixtures';
-import { buttonSignature } from '../model/signatures/fixtures';
 import { PNG_1X1, allIds, uuidFor, withUuids } from './workspace';
 import { connect, type Connection } from './workspace';
 
 // `get_code_hints` and the `code` views with `calls`, `formats`, paths, positionals and the
-// `unmapped` of the sheet (formatVersion 16; stage #1079, S1), through dist-mcp/mapping-mcp.js over stdio.
+// code views (formatVersion 16; stage #1079, S1; no sheet from 45), through dist-mcp/mapping-mcp.js over stdio.
 // The server reads only the sheet (JSON) of the package, never the code.
 
 type Doc = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -28,7 +27,7 @@ const COLORS = 'androidx.compose.material3.ButtonDefaults.buttonColors';
 function specJson(): Doc {
   return {
     format: 'mapping-spec',
-    formatVersion: 16,
+    formatVersion: 45,
     id: 'm3',
     name: 'M3',
     version: 1,
@@ -51,8 +50,6 @@ function specJson(): Doc {
               compose: {
                 symbol: 'androidx.compose.material3.Button',
                 path: 'compose/Button.kt',
-                signature: 'signatures/button.compose.json',
-                ignore: ['modifier'],
                 calls: { colors: COLORS },
                 formats: { width: '{value}.dp' },
                 params: {
@@ -80,7 +77,6 @@ function specJson(): Doc {
               compose: {
                 symbol: 'androidx.compose.material3.TopAppBar',
                 path: 'compose/TopAppBar.kt',
-                signature: 'signatures/topbar.compose.json',
                 params: { title: 'title', subtitle: 'subtitle' },
                 variants: {
                   field: 'style',
@@ -88,7 +84,7 @@ function specJson(): Doc {
                     center: {
                       symbol: 'androidx.compose.material3.CenterAlignedTopAppBar',
                       path: 'compose/CenterAlignedTopAppBar.kt',
-                      signature: 'signatures/topbar.center.compose.json',
+                      params: { subtitle: null },
                     },
                   },
                 },
@@ -139,7 +135,7 @@ beforeAll(async () => {
   base = mkdtempSync(join(tmpdir(), 'mapping-mcp-sig-'));
   const dir = join(base, 'proj');
   mkdirSync(join(dir, 'images'), { recursive: true });
-  mkdirSync(join(dir, 'specs', 'm3', 'signatures'), { recursive: true });
+  mkdirSync(join(dir, 'specs', 'm3'), { recursive: true });
   const parsed = parseSpec(specJson());
   if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
   let p = applySpecialization(emptyProject(), parsed.spec, { newId: idGen('LV') });
@@ -184,56 +180,6 @@ beforeAll(async () => {
   writeFileSync(join(dir, 'mapping.json'), `${JSON.stringify(doc, null, 2)}\n`);
   writeFileSync(join(dir, 'images', 'a.png'), PNG_1X1);
   writeFileSync(join(dir, 'specs', 'm3', 'm3.spec.json'), JSON.stringify(specJson()));
-  const signature = buttonSignature((s) => {
-    s.params.push({
-      name: 'title',
-      label: '_',
-      role: 'value',
-      type: 'String',
-      value: { kind: 'text' },
-    });
-  });
-  writeFileSync(
-    join(dir, 'specs', 'm3', 'signatures', 'button.compose.json'),
-    JSON.stringify(signature),
-  );
-  const topbarSheet = (symbol: string, path: string, names: string[]) => ({
-    format: 'mapping-signature',
-    formatVersion: 1,
-    source: {
-      kind: 'code',
-      platform: 'compose',
-      language: 'kotlin',
-      symbol,
-      path,
-      extractor: 'agent',
-    },
-    params: names.map((name) => ({
-      name,
-      role: 'value',
-      type: 'String',
-      value: { kind: 'text' },
-    })),
-  });
-  writeFileSync(
-    join(dir, 'specs', 'm3', 'signatures', 'topbar.compose.json'),
-    JSON.stringify(
-      topbarSheet('androidx.compose.material3.TopAppBar', 'compose/TopAppBar.kt', [
-        'title',
-        'subtitle',
-      ]),
-    ),
-  );
-  writeFileSync(
-    join(dir, 'specs', 'm3', 'signatures', 'topbar.center.compose.json'),
-    JSON.stringify(
-      topbarSheet(
-        'androidx.compose.material3.CenterAlignedTopAppBar',
-        'compose/CenterAlignedTopAppBar.kt',
-        ['title'],
-      ),
-    ),
-  );
   mcp = await connect([base]);
   centerRef = `mapping://proj/m/${uuidFor('MTC').replaceAll('-', '').slice(0, 8)}`;
   smallRef = `mapping://proj/m/${uuidFor('MTS').replaceAll('-', '').slice(0, 8)}`;
@@ -266,48 +212,28 @@ describe('get_code_hints with calls, formats, positionals and unmapped', () => {
     ]);
   });
 
-  it('types brings the calls and the unmapped of the sheet (without the ignore and without what has a field)', async () => {
+  it('types brings the calls and no unmapped (there is no signature sheet)', async () => {
     const { data } = await mcp.call<Hints>('get_code_hints', {
       ref: markingRef,
       platform: 'compose',
     });
     const type = data.types['m3/button'];
     expect(type?.calls).toEqual({ colors: COLORS });
-    expect(type?.unmapped).toEqual([
-      { name: 'onClick', role: 'callback', type: '() -> Unit', required: true },
-      {
-        name: 'enabled',
-        role: 'value',
-        type: 'Boolean',
-        required: false,
-        default: 'true',
-      },
-      {
-        name: 'shape',
-        role: 'value',
-        type: 'Shape',
-        required: false,
-        default: 'ButtonDefaults.shape',
-      },
-      {
-        name: 'content',
-        role: 'slot',
-        type: '@Composable RowScope.() -> Unit',
-        required: true,
-      },
-    ]);
+    expect(type).not.toHaveProperty('unmapped');
+    expect(type?.code ?? {}).not.toHaveProperty('unmapped');
   });
 
-  it('get_annotation brings the code with the unmapped', async () => {
+  it('get_annotation brings the code with no unmapped', async () => {
     const { data } = await mcp.call<{ code?: Record<string, { unmapped?: unknown[] }> }>(
       'get_annotation',
       { ref: annotationRef },
     );
-    expect(data.code?.compose?.unmapped).toHaveLength(4);
+    expect(data.code?.compose).toBeDefined();
+    expect(data.code?.compose?.unmapped).toBeUndefined();
   });
 });
 
-describe('a variants case no longer inherits base params its sheet lacks', () => {
+describe('a variants case that removes a base param with null', () => {
   interface Node {
     annotations?: {
       args?: Arg[];
