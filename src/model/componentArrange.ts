@@ -40,6 +40,7 @@ import {
   type ComponentCatalog,
   type MarkingComponent,
 } from './componentCatalog';
+import { mayLieOutside } from './edgeRule';
 import { typeSlots } from './specSlots';
 import {
   anchoredRect,
@@ -1319,6 +1320,8 @@ function arrangeOnce(
     const container = index.containers.get(marking.containerId);
     const outer = imagePixelRect(container ?? { width: 0, height: 0 });
     const where = container?.name ?? marking.containerId;
+    // A laid-out child stays where the layout put it, past the container's edge (the edge rule, D1).
+    if (id !== markingId && mayLieOutside(p, marking)) continue;
     const fixed =
       id === markingId ? slideRect(rect, outer) : clampRect(rect, outer, 'push');
     if (sameRect(rect, fixed)) continue;
@@ -1758,7 +1761,10 @@ function followersDelta(
   const bounds = imagePixelRect(container);
   let [loX, hiX, loY, hiY] = [-Infinity, Infinity, -Infinity, Infinity];
   for (const id of followers) {
-    const r = (index.markings.get(id) as Marking).rect;
+    const follower = index.markings.get(id) as Marking;
+    // A laid-out child may lie outside the image (the edge rule, D1): it does not limit the snap.
+    if (mayLieOutside(p, follower)) continue;
+    const r = follower.rect;
     loX = Math.max(loX, bounds.x - r.x);
     hiX = Math.min(hiX, bounds.x + bounds.width - (r.x + r.width));
     loY = Math.max(loY, bounds.y - r.y);

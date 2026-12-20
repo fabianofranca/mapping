@@ -11,6 +11,7 @@ import {
   type Size,
 } from './geometry';
 import { reconcilePerspectives, reconcilePerspectivesFrom } from './perspectiveReconcile';
+import { mayLieOutside } from './edgeRule';
 import { materializedIds } from './nature';
 import { markingsById, projectIndex } from './projectIndex';
 import { settleDelta, type SettleDelta } from './settleDelta';
@@ -273,6 +274,8 @@ function moveOf(
   index: number,
   containerOf: ContainerLookup,
 ): Move | null {
+  // A laid-out child keeps its container and its stored parent past the container's edge (D1).
+  if (mayLieOutside(p, m)) return null;
   const source = sourceOf(m, containerOf);
   if (source === null) return null;
   const to = targetOf(p, m, source.canvas, source.pageId);
