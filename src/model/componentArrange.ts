@@ -275,9 +275,10 @@ function containerOf(
   };
 }
 
-/** Does the slot's space decide the lines (`wrap`) or the tracks (`minColumnWidth`/`minRowHeight`)? */
+/** Does the slot's space decide the lines (`wrap`) or the tracks (`minColumnWidth`/`minRowHeight`, `columnWidth`/`rowHeight`)? */
 function needsAvailable(layout: ResolvedSlotLayout): boolean {
-  if (layout.type === 'grid') return layout.grid?.min !== undefined;
+  if (layout.type === 'grid')
+    return layout.grid?.min !== undefined || layout.grid?.fixed !== undefined;
   return layout.wrap !== 'none';
 }
 

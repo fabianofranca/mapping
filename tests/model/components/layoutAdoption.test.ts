@@ -156,7 +156,7 @@ describe('validation: more than one track only when all are expressions', () => 
   });
   it('several tracks only of the same orientation: columns with rows is an error', () => {
     const message =
-      'template.layout: layout: give exactly one of columns, minColumnWidth, rows and minRowHeight';
+      'template.layout: layout: give exactly one of columns, minColumnWidth, columnWidth, rows, minRowHeight and rowHeight';
     expect(
       validateComponent(gridComponent({ type: 'grid', columns: E('a'), rows: E('b') })),
     ).toEqual([message]);
@@ -168,7 +168,7 @@ describe('validation: more than one track only when all are expressions', () => 
   });
   it('a literal track with another: still an error', () => {
     const message =
-      'template.layout: layout: give exactly one of columns, minColumnWidth, rows and minRowHeight';
+      'template.layout: layout: give exactly one of columns, minColumnWidth, columnWidth, rows, minRowHeight and rowHeight';
     expect(
       validateComponent(
         gridComponent({ type: 'grid', columns: 2, minColumnWidth: E('b') }),

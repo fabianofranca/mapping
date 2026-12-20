@@ -3370,7 +3370,7 @@
       }
     },
     "layout": {
-      "description": "Distribution of the children: none (anchors), row, column or grid. In formatVersion 4, type, align and justify accept an expression, justify also space-around and space-evenly, reverse inverts the order of the children on the main axis (the start becomes the end) and wrap (none, wrap or wrap-reverse), lineGap, maxPerLine and maxLines break the row into lines (lineGap, maxPerLine and maxLines are valid only with wrap, which the schema does not check: that is parseComponent's job); with literal type \"grid\" (formatVersion 4; the schema does not check the version nor that exactly one of the four tracks columns, minColumnWidth, rows and minRowHeight is present (or several, when all are expressions and of the same orientation: the first that has a value wins), nor that the track keys are valid only in grid: that is parseComponent's job) gap, lineGap, padding, align and justify (start, center, end or stretch, within the cell), reverse and one track are valid: columns and rows (an integer greater than or equal to 1 or a list of 1 to 24 tracks: a number of px, \"<n>fr\" or \"hug\") or minColumnWidth and minRowHeight (number greater than 0); wrap, maxPerLine and maxLines are not valid in the grid; with literal type \"none\" only type, align and justify are valid (formatVersion 4; align is the vertical axis and justify the horizontal one, with start, center, end or stretch; the schema does not check the version: that is parseComponent's job).",
+      "description": "Distribution of the children: none (anchors), row, column or grid. In formatVersion 4, type, align and justify accept an expression, justify also space-around and space-evenly, reverse inverts the order of the children on the main axis (the start becomes the end) and wrap (none, wrap or wrap-reverse), lineGap, maxPerLine and maxLines break the row into lines (lineGap, maxPerLine and maxLines are valid only with wrap, which the schema does not check: that is parseComponent's job); with literal type \"grid\" (formatVersion 4; the schema does not check the version nor that exactly one of the four tracks columns, minColumnWidth, columnWidth, rows, minRowHeight and rowHeight is present (or several, when all are expressions and of the same orientation: the first that has a value wins), nor that the track keys are valid only in grid: that is parseComponent's job) gap, lineGap, padding, align and justify (start, center, end or stretch, within the cell), reverse and one track are valid: columns and rows (an integer greater than or equal to 1 or a list of 1 to 24 tracks: a number of px, \"<n>fr\" or \"hug\") or minColumnWidth and minRowHeight (number greater than 0); wrap, maxPerLine and maxLines are not valid in the grid; with literal type \"none\" only type, align and justify are valid (formatVersion 4; align is the vertical axis and justify the horizontal one, with start, center, end or stretch; the schema does not check the version: that is parseComponent's job).",
       "anyOf": [
         {
           "type": "object",
@@ -3425,6 +3425,22 @@
             },
             "minRowHeight": {
               "$ref": "#/$defs/expr_positiveNumber"
+            },
+            "columnWidth": {
+              "description": "formatVersion 5: tracks of exactly this width (a number greater than 0), as many as fit: max(1, floor((content + gap) / (size + gap))). A fifth track key under the exactly-one rule (GridCells.FixedSize, CSS repeat(auto-fill, Npx)).",
+              "$ref": "#/$defs/expr_positiveNumber"
+            },
+            "rowHeight": {
+              "description": "formatVersion 5: columnWidth on the horizontal grid: rows of exactly this height.",
+              "$ref": "#/$defs/expr_positiveNumber"
+            },
+            "justifyTracks": {
+              "description": "formatVersion 5: the leftover of the tracks' axis between and around the tracks (start, center, end, space-between, space-around, space-evenly; default start; CSS justify-content). It applies to fixed-size tracks and to a track list with no fr track.",
+              "$ref": "#/$defs/expr_justify"
+            },
+            "reverseLines": {
+              "description": "formatVersion 5: the flow lines in reverse order, the children keeping their order within a line (Compose's reverseLayout on a grid). reverse still flips the whole list.",
+              "$ref": "#/$defs/expr_boolean"
             }
           }
         },
@@ -3482,6 +3498,22 @@
             },
             "minRowHeight": {
               "$ref": "#/$defs/expr_positiveNumber"
+            },
+            "columnWidth": {
+              "$ref": "#/$defs/expr_positiveNumber"
+            },
+            "rowHeight": {
+              "$ref": "#/$defs/expr_positiveNumber"
+            },
+            "justifyTracks": {
+              "$ref": "#/$defs/expr_justify"
+            },
+            "reverseLines": {
+              "$ref": "#/$defs/expr_boolean"
+            },
+            "alignLines": {
+              "description": "formatVersion 5, only with wrap: the leftover of the cross axis between and around the flow lines (start, center, end, space-between, space-around, space-evenly; default start; CSS align-content, FlowRow verticalArrangement).",
+              "$ref": "#/$defs/expr_justify"
             }
           }
         }

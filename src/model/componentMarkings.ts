@@ -272,7 +272,7 @@ interface SlotBox {
   readonly kids: readonly Marking[];
 }
 
-/** The slot's layout (in units) with the measures in image pixels: padding, gap, lineGap and `grid.min`. */
+/** The slot's layout (in units) with the measures in image pixels: padding, gap, lineGap, `grid.min` and `grid.fixed`. */
 function scaledLayout(layout: ResolvedSlotLayout, density: number): ResolvedSlotLayout {
   if (density === 1) return layout;
   const px = (units: number): number => units * density;
@@ -291,7 +291,7 @@ function scaledLayout(layout: ResolvedSlotLayout, density: number): ResolvedSlot
   };
 }
 
-/** The grid's measures in image pixels: the `min` of the adaptive grid and the px tracks of a list. */
+/** The grid's measures in image pixels: the `min` of the adaptive grid, the fixed track size and the px tracks of a list. */
 function scaledGrid(
   grid: NonNullable<ResolvedSlotLayout['grid']>,
   px: (units: number) => number,
@@ -301,6 +301,7 @@ function scaledGrid(
   return {
     ...grid,
     ...(grid.min === undefined ? {} : { min: px(grid.min) }),
+    ...(grid.fixed === undefined ? {} : { fixed: px(grid.fixed) }),
     ...(grid.tracks === undefined ? {} : { tracks: grid.tracks.map(scaleTrack) }),
   };
 }

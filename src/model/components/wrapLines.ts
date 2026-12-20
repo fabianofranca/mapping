@@ -5,6 +5,9 @@
  * the cross axis.
  */
 
+import type { LayoutJustify } from './componentFormat';
+import { justifySpacing } from './layoutValues';
+
 /**
  * Tolerance (px) for "fits on the line": the same as the arrangement and the new child's position.
  */
@@ -98,4 +101,29 @@ export function stackLines(
     return top;
   });
   return { tops, total };
+}
+
+/**
+ * `stackLines` with the leftover of the cross axis spread between and around the lines (`alignLines`, CSS's
+ * `align-content`; decision 23 of #5491): `content` is the cross extent the lines sit in (`null` = unknown, the lines
+ * hug: nothing is left). The first line in the visual order gets the offset and each line after it the `extra`; with
+ * `reverse` the visual order is the opposite of the children's. `total` is the extent the lines use, the leftover
+ * not included.
+ */
+export function stackLinesAligned(
+  extents: readonly number[],
+  lineGap: number,
+  reverse: boolean,
+  spread: { readonly align?: LayoutJustify | undefined; readonly content: number | null },
+): StackedLines {
+  const base = stackLines(extents, lineGap, reverse);
+  if (spread.align === undefined || spread.content === null || extents.length === 0)
+    return base;
+  const free = Math.max(0, spread.content - base.total);
+  const { offset, extra } = justifySpacing(spread.align, free, extents.length);
+  const tops = base.tops.map((top, k) => {
+    const place = reverse ? extents.length - 1 - k : k;
+    return top + offset + extra * place;
+  });
+  return { tops, total: base.total };
 }

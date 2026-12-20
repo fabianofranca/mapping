@@ -204,12 +204,13 @@ import {
   maxCellOf,
   needsNaturals,
   slotTrackGeometry,
+  fixedTrackList,
   isTrackAbsent,
   numericValue,
   validTrack,
   type GridTracks,
 } from './gridPlan';
-import { breakLines, stackLines } from './wrapLines';
+import { breakLines, stackLines, stackLinesAligned } from './wrapLines';
 import { isPackageImagePath } from './imagePath';
 import {
   layoutRuns,
@@ -731,6 +732,8 @@ interface FrameLayout {
   readonly lineGap: number;
   readonly maxPerLine?: number | undefined;
   readonly maxLines?: number | undefined;
+  /** `layout.alignLines` (v5; only with `wrap`): the cross leftover between and around the lines. */
+  readonly alignLines?: LayoutJustify | undefined;
   /** The grid tracks (`kind: 'grid'`); `lineGap` is the space between flow lines. */
   readonly grid?: GridTracks | undefined;
 }
@@ -1776,7 +1779,7 @@ function createEngine(
   /** The row wrapping of a `row`/`column` frame (v4); without `wrap` (or `none`) the other three keys do not apply. */
   const wrapOf = (
     spec: LayoutSpec,
-  ): Pick<FrameLayout, 'wrap' | 'lineGap' | 'maxPerLine' | 'maxLines'> => {
+  ): Pick<FrameLayout, 'wrap' | 'lineGap' | 'maxPerLine' | 'maxLines' | 'alignLines'> => {
     const none = { wrap: 'none', lineGap: 0 } as const;
     if (original.formatVersion < 4) return none;
     const wrap = checked(spec.wrap, LAYOUT_WRAPS, 'none', 'layout.wrap');
@@ -1786,7 +1789,24 @@ function createEngine(
       lineGap: Math.max(0, num(spec.lineGap, 0)),
       maxPerLine: countOf(spec.maxPerLine, 'layout.maxPerLine'),
       maxLines: countOf(spec.maxLines, 'layout.maxLines'),
+      ...alignLinesOf(spec),
     };
+  };
+
+  /** The v5 keys (`alignLines`, `justifyTracks`): one of the six `justify` values; `start` is the same as no key. */
+  const spreadOf = (
+    expr: Expr<LayoutJustify> | undefined,
+    label: string,
+  ): LayoutJustify | undefined => {
+    if (expr === undefined || original.formatVersion < COMPONENT_FORMAT_VERSION_LAYOUT)
+      return undefined;
+    const value = checked(expr, LAYOUT_JUSTIFIES, 'start', label);
+    return value === 'start' ? undefined : value;
+  };
+
+  const alignLinesOf = (spec: LayoutSpec): { alignLines?: LayoutJustify } => {
+    const align = spreadOf(spec.alignLines, 'layout.alignLines');
+    return align === undefined ? {} : { alignLines: align };
   };
 
   /** The `none` layout: `align` (vertical) and `justify` (horizontal) only apply in formatVersion 4. */
@@ -1808,10 +1828,7 @@ function createEngine(
     const list = entry.field === 'count' ? parseTrackList(value) : undefined;
     if (list !== undefined) return { count: list.length, list, vertical: entry.vertical };
     const valid = validTrack(entry.field, value);
-    if (valid !== undefined)
-      return entry.field === 'count'
-        ? { count: valid, vertical: entry.vertical }
-        : { min: valid, vertical: entry.vertical };
+    if (valid !== undefined) return { [entry.field]: valid, vertical: entry.vertical };
     invalidValue(`layout.${entry.key}`, value);
     return { count: 1, vertical: entry.vertical };
   };
@@ -1822,12 +1839,15 @@ function createEngine(
    * present one (invalid: a single track, with the warning); no key = one column.
    */
   const gridTracksOf = (spec: LayoutSpec): GridTracks => {
-    const present = TRACK_KEYS.filter((entry) => spec[entry.key] !== undefined).map(
-      (entry) => ({
-        entry,
-        value: ev<unknown>(spec[entry.key] as Expr<unknown>, undefined),
-      }),
-    );
+    const present = TRACK_KEYS.filter(
+      (entry) =>
+        spec[entry.key] !== undefined &&
+        (entry.field !== 'fixed' ||
+          original.formatVersion >= COMPONENT_FORMAT_VERSION_LAYOUT),
+    ).map((entry) => ({
+      entry,
+      value: ev<unknown>(spec[entry.key] as Expr<unknown>, undefined),
+    }));
     const chosen = present.find((p) => !isTrackAbsent(p.value)) ?? present[0];
     return chosen ? trackOf(chosen.entry, chosen.value) : { count: 1, vertical: true };
   };
@@ -1844,8 +1864,21 @@ function createEngine(
     reverse: bool(spec.reverse, false),
     wrap: 'none',
     lineGap: Math.max(0, num(spec.lineGap, 0)),
-    grid: gridTracksOf(spec),
+    grid: gridExtrasOf(spec, gridTracksOf(spec)),
   });
+
+  /** `justifyTracks` and `reverseLines` (v5) joined to the tracks. */
+  const gridExtrasOf = (spec: LayoutSpec, tracks: GridTracks): GridTracks => {
+    const justify = spreadOf(spec.justifyTracks, 'layout.justifyTracks');
+    const reverse =
+      original.formatVersion >= COMPONENT_FORMAT_VERSION_LAYOUT &&
+      bool(spec.reverseLines, false);
+    return {
+      ...tracks,
+      ...(justify === undefined ? {} : { justify }),
+      ...(reverse ? { reverseLines: true } : {}),
+    };
+  };
 
   /** The `row`/`column` gap: a negative one overlaps the children from formatVersion 4; before it counts as 0, and the grid always does. */
   const flowGapOf = (expr: Expr<number> | undefined): number => {
@@ -2661,10 +2694,12 @@ function createEngine(
       tracks.count ??
       (mode === 'min-content' ? 1 : spans.reduce((sum, span) => sum + span, 0));
     const { cells } = placeCells(spans, count);
-    const track = Math.max(
-      maxCellOf(cells, parts, layout.gap),
-      mode === 'min-content' ? (tracks.min ?? 0) : 0,
-    );
+    const track =
+      tracks.fixed ??
+      Math.max(
+        maxCellOf(cells, parts, layout.gap),
+        mode === 'min-content' ? (tracks.min ?? 0) : 0,
+      );
     return Math.max(1, count) * track + layout.gap * Math.max(0, count - 1);
   };
 
@@ -3585,10 +3620,17 @@ function createEngine(
       space,
       (used) => mainKnown ?? used + padAxis(layout, main),
     );
-    const stacked = stackLines(
+    const stacked = stackLinesAligned(
       lines.map((line) => line.extent),
       layout.lineGap,
       layout.wrap === 'wrap-reverse',
+      {
+        align: layout.alignLines,
+        content:
+          known[cross] === null
+            ? null
+            : Math.max(0, (known[cross] ?? 0) - padAxis(layout, cross)),
+      },
     );
     const crossStart = row ? layout.pad.top : layout.pad.left;
     const crossSize = known[cross] ?? stacked.total + padAxis(layout, cross);
@@ -3748,6 +3790,7 @@ function createEngine(
     const geometry = slotTrackGeometry(list, cells, naturals, known, {
       count: list.length,
       gap: layout.gap,
+      justify: layout.grid?.justify,
     });
     const total = space.known[axis] ?? geometry.used + padAxis(layout, axis);
     const extents = cells.map((cell) => geometry.spanOf(cell.track, cell.span));
@@ -3818,7 +3861,9 @@ function createEngine(
     axis: Axis,
     others: readonly number[] | null,
   ): GridAxis => {
-    const list = space.layout.grid?.list;
+    const grid = space.layout.grid;
+    const list =
+      grid?.fixed === undefined ? grid?.list : fixedTrackList(space.count, grid.fixed);
     return list === undefined
       ? solveEqualTracks(space, axis, others)
       : solveTrackList(space, axis, others, list);
@@ -3833,8 +3878,9 @@ function createEngine(
     const { layout, kids, cells } = space;
     const natural = kids.map((_, i) => gridKidSize(space, i, axis, null, others));
     const extents = lineExtents(cells, space.lines, natural);
-    const stacked = stackLines(extents, layout.lineGap, false);
     const content = gridContent(space, axis);
+    const reversed = layout.grid?.reverseLines === true;
+    const stacked = stackLines(extents, layout.lineGap, reversed);
     if (content !== null) {
       const kept = kids.some(isIntended)
         ? stackLines(

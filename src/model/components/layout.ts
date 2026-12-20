@@ -74,7 +74,12 @@ import {
 } from './sibling';
 import type { Instance, Screen } from './screen';
 import { componentSlots, slotForPlacement, slotKey } from './slots';
-import { breakLines, stackLines } from './wrapLines';
+import {
+  breakLines,
+  stackLines,
+  stackLinesAligned,
+  type StackedLines,
+} from './wrapLines';
 
 /** Node of the tree without geometry. */
 export interface LayoutNode {
@@ -313,6 +318,11 @@ function gridOrder(count: number, reverse: boolean): number[] {
   return reverse ? order.reverse() : order;
 }
 
+/** The flow lines of a grid on the line axis: `reverseLines` flips their order. */
+function gridLines(layout: ResolvedSlotLayout, extents: readonly number[]): StackedLines {
+  return stackLines(extents, layout.lineGap, layout.grid?.reverseLines === true);
+}
+
 /** The cells of a grid with `fs` (the extent of each child on the flow line) and the extent of each line. */
 function flowCells(
   fs: readonly number[],
@@ -345,7 +355,7 @@ function gridContentWidth(layout: ResolvedSlotLayout, widths: readonly number[])
       ).cells,
       order.map((i) => widths[i] as number),
       null,
-      { count, gap: layout.gap },
+      { count, gap: layout.gap, fixed: layout.grid?.fixed },
     ).used;
   }
   const { extents } = flowCells(widths, count);
@@ -791,10 +801,11 @@ export function layoutScreen(
         owner,
       ),
     );
-    const stacked = stackLines(
+    const stacked = stackLinesAligned(
       lines.map((line) => (row ? line.usedH : line.usedW)),
       layout.lineGap,
       layout.wrap === 'wrap-reverse',
+      { align: layout.alignLines, content: row ? ch : cw },
     );
     const rects = lines.flatMap((line, k) =>
       line.rects.map((r) =>
@@ -903,6 +914,38 @@ export function layoutScreen(
     return gridKidRect(vertical, pos, { t, f }, info);
   };
 
+  /** The tracks' geometry of a grid slot: sizes, offsets and the `justifyTracks` spread. */
+  const gridTracks = (
+    kids: readonly Prepared[],
+    layout: ResolvedSlotLayout,
+    at: {
+      readonly vertical: boolean;
+      readonly content: number | null;
+      readonly count: number;
+      readonly order: readonly number[];
+    },
+  ): ReturnType<typeof slotTrackGeometry> => {
+    const list = layout.grid?.tracks;
+    const { vertical, content, count, order } = at;
+    return slotTrackGeometry(
+      list,
+      placeCells(
+        order.map(() => 1),
+        count,
+      ).cells,
+      needsNaturals(list, content)
+        ? order.map((i) => gridNaturalTrack(kids[i] as Prepared, vertical))
+        : [],
+      content,
+      {
+        count,
+        gap: layout.gap,
+        fixed: layout.grid?.fixed,
+        justify: layout.grid?.justifyTracks,
+      },
+    );
+  };
+
   /** Arranges the children of a grid slot in a `cw` × `ch` content (null = the parent is `hug` on that axis). */
   function arrangeGrid(
     kids: readonly Prepared[],
@@ -914,19 +957,7 @@ export function layoutScreen(
     const content = vertical ? cw : ch;
     const count = trackCount(layout.grid ?? {}, content, layout.gap);
     const order = gridOrder(kids.length, layout.reverse);
-    const list = layout.grid?.tracks;
-    const tracks = slotTrackGeometry(
-      list,
-      placeCells(
-        order.map(() => 1),
-        count,
-      ).cells,
-      needsNaturals(list, content)
-        ? order.map((i) => gridNaturalTrack(kids[i] as Prepared, vertical))
-        : [],
-      content,
-      { count, gap: layout.gap },
-    );
+    const tracks = gridTracks(kids, layout, { vertical, content, count, order });
     const measure = vertical ? verticalGridKid : horizontalGridKid;
     const sized = order.map((i, at) =>
       measure(kids[i] as Prepared, layout, tracks.extentOf(at % count)),
@@ -935,7 +966,7 @@ export function layoutScreen(
       sized.map((info) => info.f),
       count,
     );
-    const stacked = stackLines(extents, layout.lineGap, false);
+    const stacked = gridLines(layout, extents);
     const rects: KidRect[] = kids.map(() =>
       gridKidRect(true, ZERO_POS, ZERO_POS, EMPTY_KID),
     );

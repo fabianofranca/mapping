@@ -12,7 +12,7 @@ const schema: Record<string, unknown> = JSON.parse(
 type Json = Record<string, unknown>;
 const V4 = 'only allowed with formatVersion 4';
 const TRACKS =
-  'layout: give exactly one of columns, minColumnWidth, rows and minRowHeight';
+  'layout: give exactly one of columns, minColumnWidth, columnWidth, rows, minRowHeight and rowHeight';
 
 function component(template: unknown, version = 4): Json {
   return {
