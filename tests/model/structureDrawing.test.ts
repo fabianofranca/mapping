@@ -251,7 +251,7 @@ describe('Arrange keeps a child in its stored parent without clamping it into th
     expect(drawing.overflow).toBe(true);
   });
 
-  it('a child that the layout puts past the image edge is still clamped into the image', () => {
+  it('a child that the layout puts past the image edge stays there (the edge rule, D1)', () => {
     let p = add(base, 'S', 'strip', {
       rect: { x: 800, y: 100, width: 200, height: 60 },
     });
@@ -262,10 +262,16 @@ describe('Arrange keeps a child in its stored parent without clamping it into th
       });
     }
     const { project } = arrangeMarking(p, catalog, 'S', approximateMeasurer);
-    for (const id of ['T1', 'T2', 'T3', 'T4']) {
+    // The root slides back inside the image; its children stay at their layout positions, in the stored parent.
+    const root = rectOf(project, 'S');
+    expect(root.x + root.width).toBeLessThanOrEqual(1000);
+    const ends = ['T1', 'T2', 'T3', 'T4'].map((id) => {
       const r = rectOf(project, id);
-      expect(r.x + r.width).toBeLessThanOrEqual(1000);
-    }
+      return r.x + r.width;
+    });
+    expect(Math.max(...ends)).toBeGreaterThan(1000);
+    for (const id of ['T1', 'T2', 'T3', 'T4'])
+      expect(project.markings.find((m) => m.id === id)?.parentId).toBe('S');
   });
 
   it('Arrange of a panel follows the stored slots, not the rectangles', () => {

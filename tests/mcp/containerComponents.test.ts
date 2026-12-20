@@ -567,12 +567,13 @@ describe('create_marking with inside (child in the slot)', () => {
     expect(marking(result, '$a6').parentId).toBe(idOf(result, '$bar'));
   });
 
-  it('full slot and the child lands over a sibling: the stored parent is still the one requested (stage #3087)', async () => {
+  it('full slot and the child lies past its sibling: the stored parent is still the one requested (stage #3087, D1)', async () => {
     const result = await run(FULL_BAR);
     expect(result.errors).toEqual([]);
-    // The last Button is born over the fifth, which is materialized: the geometry no longer moves the child
-    // inside it, so the warning has no "it ended up inside" part and the parent stays the component asked for.
-    expect(marking(result, '$a6').rect).toEqual(marking(result, '$a5').rect);
+    // The last Button is laid out right after the fifth, at its real position past the bar's edge (the edge rule of
+    // stage #5491 no longer pushes it back over the fifth); the parent stays the component asked for.
+    const [fifth, sixth] = [marking(result, '$a5').rect, marking(result, '$a6').rect];
+    expect(sixth.x).toBeGreaterThanOrEqual(fifth.x + fifth.width);
     expect(marking(result, '$a6').parentId).toBe(idOf(result, '$bar'));
     expect(marking(result, '$a5').parentId).toBe(idOf(result, '$bar'));
     const warning = result.deprecations.find((d) => d.index === 7);

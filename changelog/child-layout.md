@@ -7,5 +7,6 @@
 
 ## Adicionado
 
-- Schema v34: a marking carries the child's own layout, `align`, `justify`, `weight` and `span`, set in Details › In the parent, by `create_marking`/`update_marking`, the tree tools and proposals (`formatVersion` 23). Arrange now reads them (phase A2, below).
+- Schema v34: a marking carries the child's own layout, `align`, `justify`, `weight` and `span`, set in Details › In the parent, by `create_marking`/`update_marking`, the tree tools and proposals (`formatVersion` 23). Nothing reads them in the drawing yet (phase A2).
+- A materialized marking placed by a laid-out parent may lie outside its container at its real layout position (a long list draws its last items below the screen edge), keeps its container and stored parent, and is no longer reported or repaired as `rect-out-of-image`. A stored project whose children were pushed back inside lists them as **Size differs from its materialization**, and Fit puts them back outside (phase D1; the clip is D2).
 - Arrange reads the child's own `align`, `justify`, `weight` and `span` (stage #5491, phase A2): `align`/`justify` override the slot's for that child (a `row` or `column` cross axis, a plain `none` slot, a `grid` cell), a marking `weight` beats the component's root `weight` with the same floors and caps, and a `span` covers that many tracks of a `grid` slot with the gaps between them. The layout cache counts the four keys among a tree's inputs, so a change lays the tree out in the same undo entry.
