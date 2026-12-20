@@ -90,6 +90,8 @@ async function brokenWords(page: Page, selector: string): Promise<string[]> {
 test('1.3 Catalog: words of the Fields table and of the list do not break in the middle', async ({
   page,
 }) => {
+  // One click per catalog entry: ~22 s alone, too close to the default 30 s on a loaded runner.
+  test.setTimeout(90_000);
   await page.goto('/');
   await page.locator('input[data-library-zip]').setInputFiles({
     name: 'material3-compose.zip',
