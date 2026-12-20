@@ -21,7 +21,9 @@ const column = (component: Json): Json => {
     sizing: { width: 300, height: 400 },
     template: {
       ...template,
-      children: [{ ...slot, layout: { type: 'column', gap: 0, padding: 0 } }],
+      children: [
+        { ...slot, layout: { type: 'column', gap: 0, padding: 0, scroll: true } },
+      ],
     },
   };
 };
