@@ -10179,7 +10179,7 @@ d_texts() { echo "removed: $(grep -cFf "$W140/removed.txt" "$W140/texts.txt")"
   grep -F 'To see a marking' "$W140/texts.txt" | grep -o 'get_container_file\|render_container' | sort -u | tr '\n' ' '; echo
   rpc | jq -r 'select(.id==2)|.result.tools[]|select(.name=="get_container_file")|.description' | grep -c render_container
   rpc | jq -r 'select(.id==2)|.result.tools[]|select(.name=="plan_changes")|.description' | grep -o '`design`\|`library`' | sort | uniq -c | sed 's/^ *//'; }
-d_repo() { (cd "$REPO" && for f in removed kept; do git grep -nFf "$W140/$f.txt" -- mcp docs/AGENT-GUIDE.md examples/workspace mappings-workspace/AGENTS.md | wc -l; done); }
+d_repo() { (cd "$REPO" && git grep -nFf "$W140/removed.txt" -- mcp docs/AGENT-GUIDE.md examples/workspace mappings-workspace/AGENTS.md | wc -l; while read -r p; do git grep -qF -e "$p" -- docs/AGENT-GUIDE.md examples/workspace && echo "$p"; done < "$W140/kept.txt" | wc -l); }
 d_library() { mcp validate_library '{"path":"m3lib","level":3}' | jq -c '[.valid,.spec.version,.spec.id]'
   mcp get_specialization '{"project":"m3","specId":"material3-compose"}' | jq -c '[.spec|..|objects|select(.id=="checkbox" and has("notices"))|.notices[].message] | [(map(contains("48 x 40"))|any), (map(contains("`onClick = null`"))|any)]'
   mcp get_component '{"project":"m3","specId":"material3-compose","type":"checkbox"}' | jq -r .doc | grep -c '48 by 40'
@@ -10194,7 +10194,7 @@ d_same() { (cd "$PRJ" && find m3 full -type f | sort | xargs sha256sum) | diff -
 | R140.3 | **A screen with a file (MCP).** `d_file`. | **Response:** `["png",360,520,360,520]` and `PNG 360 520` (the image of `Login`, at its original size). |
 | R140.4 | **The compare section (MCP).** `d_compare`. | **Response:** `get_container_file 2`, `render_container 3`, `variantOf 1`, `get_marking 2`, `list_markings 1`, `get_tree 2`, `diverges 1` and `notices 2` (the section names both queries and the four reading facts). |
 | R140.5 | **The instructions and the descriptions (MCP).** `d_texts`. | **Response:** `removed: 0` (none of the fourteen phrases in `texts.txt`); `get_container_file render_container` (the "To see a marking" sentence names both); `1` (the `get_container_file` description names `render_container`); `1 \`design\``(the`plan_changes`description names the`design`key and never`library`). |
-| R140.6 | **The texts in the repository (shell).** `d_repo`. | **Shell:** `0` (no step-order phrase in `mcp`, `docs/AGENT-GUIDE.md`, `examples/workspace` or `mappings-workspace/AGENTS.md`) and `5` (the lines that carry "Never refuse to build", "Huge proposals" or "Prefer the type whose document"). |
+| R140.6 | **The texts in the repository (shell).** `d_repo`. | **Shell:** `0` (no step-order phrase in `mcp`, `docs/AGENT-GUIDE.md`, `examples/workspace` or `mappings-workspace/AGENTS.md`) and `3` (each of "Never refuse to build", "Huge proposals" and "Prefer the type whose document" is still in the guide or the workspace texts). |
 | R140.7 | **The library (MCP).** `d_library`. | **Response:** `[true,24,"material3-compose"]` (valid at level 3, version 24 unchanged); `[false,true]` (no checkbox notice says "48 x 40", one names `onClick = null`); `0` and `0` (`docs/checkbox.md` has no "48 by 40" and `docs/scaffold.md` no "fixed boxes"). |
 | R140.8 | **The reads write nothing (shell).** `d_same`. | **Shell:** `same` (`m3` and `full` are byte for byte what `base.txt` recorded). |
 

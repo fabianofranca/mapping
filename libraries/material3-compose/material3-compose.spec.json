@@ -11001,7 +11001,7 @@
             },
             {
               "kind": "diverges",
-              "message": "compose: the drawing always occupies the 48 x 48 touch-target frame; Compose measures only 24 x 24 with `onClick = null`, so crop the marking accordingly",
+              "message": "compose: the drawing is as wide as the container and 48 high (a 48 x 48 touch-target frame holds the box); Compose measures only 24 x 24 with `onClick = null`, so crop the marking accordingly",
               "ref": "docs/checkbox.md"
             }
           ]

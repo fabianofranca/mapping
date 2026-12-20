@@ -85,7 +85,7 @@ The field chooses the still appearance of a state, as `enabled` chooses the disa
 - No animated ripple, no transition between states and no animation of the check stroke (`checkDrawFraction`): the drawing is a still frame of the final state. Compose defines no focus ring for this type in the pinned commit (none of its `*Tokens.kt` carries `FocusIndicatorColor`): none is drawn.
 - No error state, in Compose either: `CheckboxTokens.kt` defines the `Error` roles (`SelectedError*` and `UnselectedError*`, lines 34 to 44 and 61 to 67), but `Checkbox` and `TriStateCheckbox` have no error parameter and nothing in `Checkbox.kt` reads them at the pinned commit; an error look goes through `colors`.
 - The radius 2 comes from the token `corner-checkbox` (`compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/CheckboxTokens.kt`, line 26: `ContainerShape = RoundedCornerShape(2.0.dp)`); `corner-extra-small` is 4.
-- The drawing always occupies the 48 frame of the minimum touch target (`sizing` height 48). With `onClick = null` Compose measures only 24 by 24.
+- The drawing is as wide as the container and 48 high (`sizing` height 48), with a 48 by 48 frame of the minimum touch target at its left. With `onClick = null` Compose measures only 24 by 24.
 - The label at 0.38 when disabled is a drawing convention: Compose's `Text` inherits the content color and does not fade on its own.
 - `checkedColor`, `uncheckedColor`, `checkmarkColor`, `disabledCheckedColor`, `disabledUncheckedColor` and `disabledIndeterminateColor` are fields and code, but the drawing does not use them; the swappable `Stroke`s have no field in the type.
 
