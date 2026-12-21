@@ -89,6 +89,7 @@ function canonicalMarking(m: Marking): Marking {
     ...(m.justify === undefined ? {} : { justify: m.justify }),
     ...(m.weight === undefined ? {} : { weight: m.weight }),
     ...(m.weightFill === undefined ? {} : { weightFill: m.weightFill }),
+    ...(m.span === undefined ? {} : { span: m.span }),
     source: m.source && { system: m.source.system, id: m.source.id, url: m.source.url },
     ...(m.anchor == null ? {} : { anchor: canonicalAnchor(m.anchor) }),
     ...canonicalAuthorship(m),

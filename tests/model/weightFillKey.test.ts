@@ -50,6 +50,25 @@ describe('schema v35: weightFill', () => {
     expect(serialize(result.project)).toBe(text);
   });
 
+  it('all five own-layout keys survive a save, in order', () => {
+    const p = setChildLayout(plain(), 'M1', {
+      align: 'center',
+      justify: 'end',
+      weight: 2,
+      weightFill: false,
+      span: 3,
+    });
+    const keys = Object.keys((JSON.parse(serialize(p)) as Raw).markings[0]);
+    const from = keys.indexOf('align');
+    expect(keys.slice(from, from + 5)).toEqual([
+      'align',
+      'justify',
+      'weight',
+      'weightFill',
+      'span',
+    ]);
+  });
+
   it('a marking without it writes no key', () => {
     expect(serialize(plain())).not.toContain('"weightFill"');
   });
