@@ -3,10 +3,9 @@ import { openMergeReview } from '../../app/historyView';
 import { openProject } from '../../app/controller';
 import { t } from '../../i18n';
 import type { DiscardMergeResult, GitHistory } from '../../store/gitHistory';
-import { showToast } from '../../store/ui';
+import { carryToast } from '../../store/ui';
 import { Button } from '../controls';
 import { Dialog } from '../Dialog';
-import { useOptionalEditor } from '../EditorContext';
 import { Icon } from '../icons';
 import { Notice } from '../Notice';
 import { incompleteStepText, repoRefusalText } from './mergeText';
@@ -78,7 +77,6 @@ function ConfirmDiscard({
 
 /** Discard merge: the confirmation, then `git merge --abort`; the failure stays beside the button. */
 export function DiscardMergeButton({ history }: { readonly history: GitHistory }) {
-  const ui = useOptionalEditor()?.ui;
   const [asking, setAsking] = useState(false);
   const [running, setRunning] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -91,7 +89,7 @@ export function DiscardMergeButton({ history }: { readonly history: GitHistory }
       setAsking(false);
       const text = discardFailureText(result);
       setFailure(text);
-      if (text === null && ui) showToast(ui, t('history.mergeNotice.discarded'));
+      if (text === null) carryToast(t('history.mergeNotice.discarded'));
     };
     void history.discardMerge().then(done, () => done({ status: 'error' }));
   };

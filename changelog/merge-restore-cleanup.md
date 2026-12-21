@@ -7,6 +7,7 @@
 - The History window's merge notice hides **Review merge** once the merge proposal's folder is gone (after Conclude merge… and a canceled commit dialog), so it can no longer raise an error from there.
 - "Restore this version" is off, with a tooltip, while a proposal is under review, and a restore that finishes after you switched project no longer opens its review in the new project.
 - The merge notice over the canvas, when no merge is in progress, now says "This merge is no longer in progress." and offers **Review** and **Discard**; Discard asks first and removes the proposal's folder (git shows the removal).
+- Discard merge now shows the "Merge discarded" notice after the project reopens (it was lost with the editor that closed).
 
 ## Alterado
 

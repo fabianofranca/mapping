@@ -1,5 +1,6 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { t } from '../i18n';
+import { carriedToast, showToast } from '../store/ui';
 import { Button } from '../ui/controls';
 import { useEditor } from '../ui/EditorContext';
 import { PageNoticeList, usePageNotices } from '../ui/PageNotices';
@@ -28,6 +29,13 @@ export function CanvasNotices({ notices }: { readonly notices: EditorNotices }) 
   const readOnly = store.readOnly.value && !session.suspended.value;
   const { message, progress } = notices;
   const toast = ui.toast.value;
+  // A notice queued by an editor that closed (Discard merge reopens the project) shows here.
+  const carried = carriedToast.value;
+  useEffect(() => {
+    if (carried === null) return;
+    carriedToast.value = null;
+    showToast(ui, carried);
+  }, [carried, ui]);
   const pages = usePageNotices();
   const hasPageNotice = pages.shown !== null || pages.emptyPerspective;
 
