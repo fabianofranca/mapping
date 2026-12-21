@@ -3036,6 +3036,7 @@ function createEngine(
       const given = left === null ? kidSpace : { ...kidSpace, limit: left };
       const size = kidSize(kid, axis, given, others?.[i], layout);
       if (size === 'fill') {
+        askedHeights.delete(kid.node);
         asked.push(size);
         return size;
       }

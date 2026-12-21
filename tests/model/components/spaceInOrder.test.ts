@@ -258,6 +258,24 @@ describe('the height is cut as the width is (HC1 of #5611)', () => {
     expect(kids(filled.root).map((k) => k.width)).toEqual([36, 24]);
   });
 
+  it('a text cut in a short box asks for its own height again in a taller one', () => {
+    const tree = frame({ layout: { type: 'column' } }, [
+      rect(10, 60),
+      text('aaaa\nbbbb\ncccc', { font: TALL, height: 40 }),
+    ]);
+    const short = draw(tree, 100, 70);
+    const tall = draw(tree, 100, 200);
+    expect(short.warnings.join('|')).toContain('text larger than the box');
+    expect(heights(tall.root)).toEqual([60, 40]);
+    expect(tall.warnings.join('|')).toContain('text larger than the box');
+    const free = draw(
+      frame({ layout: { type: 'column' } }, [text('aaaa\nbbbb\ncccc', { font: TALL })]),
+      100,
+      200,
+    );
+    expect(free.warnings).toEqual([]);
+  });
+
   it('a second instantiate of the same tree gives the same sizes', () => {
     const tree = frame({ width: 50, height: 100, layout: { type: 'column', gap: 4 } }, [
       rect(10, 60),
