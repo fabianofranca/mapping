@@ -285,6 +285,10 @@ const MISSING_TODAY: string[] = [
   'spec:migrations[].steps[].property=justify',
   'spec:migrations[].steps[].property=span',
   'spec:migrations[].steps[].property=weight',
+  // `weightFill` (formatVersion 47, stage #5622, WF4): no distributed library cites it (decision 17: Material 3 follows in
+  // a later stage); covered by tests/model/weightFillCode.test.ts, libraryMigrationWeightFill.test.ts and
+  // tests/mcp/codeHintsWeightFill.test.ts.
+  'spec:migrations[].steps[].property=weightFill',
   // Component layout v4 (stage #747, CF2): the distributed libraries do not migrate to
   // format 4 in this stage ('Out' decision of #747); covered by
   // tests/model/components/layoutFidelity.test.ts, layoutV4Parse.test.ts and by script R25.
