@@ -13,9 +13,6 @@
     "height": 80
   },
   "preview": {
-    "actionIcon1": "check",
-    "actionIcon2": "edit",
-    "actionIcon3": "favorite",
     "floatingActionButton": "add"
   },
   "template": {
@@ -90,150 +87,21 @@
         "width": "hug",
         "anchors": {
           "left": {
-            "$field": "horizontal",
+            "$field": "contentPaddingHorizontal",
             "default": 4
           },
           "top": {
-            "$field": "vertical",
+            "$field": "contentPaddingVertical",
             "default": 4
           },
           "bottom": {
-            "$field": "vertical",
+            "$field": "contentPaddingVertical",
             "default": 4
           }
         },
         "layout": {
           "type": "row",
           "align": "center"
-        },
-        "fallback": {
-          "type": "frame",
-          "layout": {
-            "type": "row",
-            "align": "center"
-          },
-          "children": [
-            {
-              "type": "frame",
-              "name": "action 1",
-              "width": 48,
-              "height": 48,
-              "visible": {
-                "$has": "actionIcon1"
-              },
-              "layout": {
-                "type": "row",
-                "align": "center",
-                "justify": "center"
-              },
-              "children": [
-                {
-                  "type": "icon",
-                  "name": {
-                    "$field": "actionIcon1"
-                  },
-                  "width": 24,
-                  "height": 24,
-                  "color": {
-                    "$var": "content"
-                  },
-                  "visible": {
-                    "$has": "actionIcon1"
-                  }
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "name": "action 2",
-              "width": 48,
-              "height": 48,
-              "visible": {
-                "$has": "actionIcon2"
-              },
-              "layout": {
-                "type": "row",
-                "align": "center",
-                "justify": "center"
-              },
-              "children": [
-                {
-                  "type": "icon",
-                  "name": {
-                    "$field": "actionIcon2"
-                  },
-                  "width": 24,
-                  "height": 24,
-                  "color": {
-                    "$var": "content"
-                  },
-                  "visible": {
-                    "$has": "actionIcon2"
-                  }
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "name": "action 3",
-              "width": 48,
-              "height": 48,
-              "visible": {
-                "$has": "actionIcon3"
-              },
-              "layout": {
-                "type": "row",
-                "align": "center",
-                "justify": "center"
-              },
-              "children": [
-                {
-                  "type": "icon",
-                  "name": {
-                    "$field": "actionIcon3"
-                  },
-                  "width": 24,
-                  "height": 24,
-                  "color": {
-                    "$var": "content"
-                  },
-                  "visible": {
-                    "$has": "actionIcon3"
-                  }
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "name": "action 4",
-              "width": 48,
-              "height": 48,
-              "visible": {
-                "$has": "actionIcon4"
-              },
-              "layout": {
-                "type": "row",
-                "align": "center",
-                "justify": "center"
-              },
-              "children": [
-                {
-                  "type": "icon",
-                  "name": {
-                    "$field": "actionIcon4"
-                  },
-                  "width": 24,
-                  "height": 24,
-                  "color": {
-                    "$var": "content"
-                  },
-                  "visible": {
-                    "$has": "actionIcon4"
-                  }
-                }
-              ]
-            }
-          ]
         }
       },
       {
@@ -247,7 +115,7 @@
             "$add": [
               12,
               {
-                "$field": "horizontal",
+                "$field": "contentPaddingHorizontal",
                 "default": 4
               }
             ]
@@ -256,7 +124,7 @@
             "$add": [
               8,
               {
-                "$field": "vertical",
+                "$field": "contentPaddingVertical",
                 "default": 4
               }
             ]

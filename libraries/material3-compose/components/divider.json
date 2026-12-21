@@ -6,7 +6,11 @@
   "description": "1 dp line, horizontal or vertical, centered in the marking box, with the thickness of the field, the color of the chosen role (outline variant by default) and an optional inset at each end.",
   "size": { "width": 360, "height": 16 },
   "sizing": { "width": "fill", "height": 1 },
-  "preview": { "orientation": "horizontal", "thickness": 1, "inset": 0 },
+  "preview": {
+    "composable": "HorizontalDivider",
+    "thickness": 1,
+    "paddingHorizontal": 0
+  },
   "template": {
     "type": "frame",
     "name": "divider",
@@ -17,7 +21,7 @@
         "name": "inset line",
         "layout": {
           "type": {
-            "$if": { "$eq": ["orientation", "vertical"] },
+            "$if": { "$eq": ["composable", "VerticalDivider"] },
             "then": "column",
             "else": "row"
           },
@@ -29,20 +33,20 @@
             "type": "frame",
             "name": "start inset",
             "width": {
-              "$if": { "$eq": ["orientation", "vertical"] },
+              "$if": { "$eq": ["composable", "VerticalDivider"] },
               "then": 0,
               "else": {
-                "$if": { "$or": [{ "$has": "insetStart" }, { "$has": "insetEnd" }] },
-                "then": { "$field": "insetStart", "default": 0 },
-                "else": { "$field": "inset", "default": 0 }
+                "$if": { "$or": [{ "$has": "paddingStart" }, { "$has": "paddingEnd" }] },
+                "then": { "$field": "paddingStart", "default": 0 },
+                "else": { "$field": "paddingHorizontal", "default": 0 }
               }
             },
             "height": {
-              "$if": { "$eq": ["orientation", "vertical"] },
+              "$if": { "$eq": ["composable", "VerticalDivider"] },
               "then": {
-                "$if": { "$or": [{ "$has": "insetStart" }, { "$has": "insetEnd" }] },
-                "then": { "$field": "insetStart", "default": 0 },
-                "else": { "$field": "inset", "default": 0 }
+                "$if": { "$or": [{ "$has": "paddingStart" }, { "$has": "paddingEnd" }] },
+                "then": { "$field": "paddingStart", "default": 0 },
+                "else": { "$field": "paddingHorizontal", "default": 0 }
               },
               "else": 0
             },
@@ -95,12 +99,12 @@
               "default": { "$token": "outline-variant" }
             },
             "width": {
-              "$if": { "$eq": ["orientation", "vertical"] },
+              "$if": { "$eq": ["composable", "VerticalDivider"] },
               "then": { "$field": "thickness", "default": 1 },
               "else": "fill"
             },
             "height": {
-              "$if": { "$eq": ["orientation", "vertical"] },
+              "$if": { "$eq": ["composable", "VerticalDivider"] },
               "then": "fill",
               "else": { "$field": "thickness", "default": 1 }
             }
@@ -109,20 +113,20 @@
             "type": "frame",
             "name": "end inset",
             "width": {
-              "$if": { "$eq": ["orientation", "vertical"] },
+              "$if": { "$eq": ["composable", "VerticalDivider"] },
               "then": 0,
               "else": {
-                "$if": { "$or": [{ "$has": "insetStart" }, { "$has": "insetEnd" }] },
-                "then": { "$field": "insetEnd", "default": 0 },
-                "else": { "$field": "inset", "default": 0 }
+                "$if": { "$or": [{ "$has": "paddingStart" }, { "$has": "paddingEnd" }] },
+                "then": { "$field": "paddingEnd", "default": 0 },
+                "else": { "$field": "paddingHorizontal", "default": 0 }
               }
             },
             "height": {
-              "$if": { "$eq": ["orientation", "vertical"] },
+              "$if": { "$eq": ["composable", "VerticalDivider"] },
               "then": {
-                "$if": { "$or": [{ "$has": "insetStart" }, { "$has": "insetEnd" }] },
-                "then": { "$field": "insetEnd", "default": 0 },
-                "else": { "$field": "inset", "default": 0 }
+                "$if": { "$or": [{ "$has": "paddingStart" }, { "$has": "paddingEnd" }] },
+                "then": { "$field": "paddingEnd", "default": 0 },
+                "else": { "$field": "paddingHorizontal", "default": 0 }
               },
               "else": 0
             },

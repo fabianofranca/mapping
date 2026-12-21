@@ -16,10 +16,10 @@
     "headlineContent": "Ana Souza",
     "overlineContent": "",
     "supportingContent": "Shall we get lunch?",
-    "leadingIcon": "person",
-    "leadingImage": "",
-    "trailingContent": "12:30",
-    "trailingIcon": null
+    "leadingContentIcon": "person",
+    "leadingContentImage": "",
+    "trailingContentText": "12:30",
+    "trailingContentIcon": null
   },
   "template": {
     "type": "frame",
@@ -416,7 +416,7 @@
                   "type": "image",
                   "name": "avatar",
                   "src": {
-                    "$field": "leadingImage"
+                    "$field": "leadingContentImage"
                   },
                   "fit": "cover",
                   "width": 40,
@@ -428,13 +428,13 @@
                     "$token": "primary-container"
                   },
                   "visible": {
-                    "$has": "leadingImage"
+                    "$has": "leadingContentImage"
                   }
                 },
                 {
                   "type": "icon",
                   "name": {
-                    "$field": "leadingIcon"
+                    "$field": "leadingContentIcon"
                   },
                   "width": 24,
                   "height": 24,
@@ -444,11 +444,11 @@
                   "visible": {
                     "$and": [
                       {
-                        "$has": "leadingIcon"
+                        "$has": "leadingContentIcon"
                       },
                       {
                         "$not": {
-                          "$has": "leadingImage"
+                          "$has": "leadingContentImage"
                         }
                       }
                     ]
@@ -458,10 +458,10 @@
               "visible": {
                 "$or": [
                   {
-                    "$has": "leadingImage"
+                    "$has": "leadingContentImage"
                   },
                   {
-                    "$has": "leadingIcon"
+                    "$has": "leadingContentIcon"
                   }
                 ]
               }
@@ -567,7 +567,7 @@
                   "type": "text",
                   "name": "trailing content",
                   "text": {
-                    "$field": "trailingContent"
+                    "$field": "trailingContentText"
                   },
                   "font": {
                     "$token": "label-small",
@@ -577,13 +577,13 @@
                     "$var": "trailingIcon"
                   },
                   "visible": {
-                    "$has": "trailingContent"
+                    "$has": "trailingContentText"
                   }
                 },
                 {
                   "type": "icon",
                   "name": {
-                    "$field": "trailingIcon"
+                    "$field": "trailingContentIcon"
                   },
                   "width": 24,
                   "height": 24,
@@ -591,17 +591,17 @@
                     "$var": "trailingIcon"
                   },
                   "visible": {
-                    "$has": "trailingIcon"
+                    "$has": "trailingContentIcon"
                   }
                 }
               ],
               "visible": {
                 "$or": [
                   {
-                    "$has": "trailingContent"
+                    "$has": "trailingContentText"
                   },
                   {
-                    "$has": "trailingIcon"
+                    "$has": "trailingContentIcon"
                   }
                 ]
               }

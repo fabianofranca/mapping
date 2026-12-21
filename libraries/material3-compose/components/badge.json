@@ -21,24 +21,19 @@
     "align": "start",
     "offset": {
       "main": {
-        "$switch": "style",
-        "cases": {
-          "large": -12
-        },
-        "default": -6
+        "$if": { "$has": "content" },
+        "then": -12,
+        "else": -6
       },
       "cross": {
-        "$switch": "style",
-        "cases": {
-          "large": -2
-        },
-        "default": 0
+        "$if": { "$has": "content" },
+        "then": -2,
+        "else": 0
       }
     }
   },
   "preview": {
-    "count": "3",
-    "style": "large"
+    "content": "3"
   },
   "template": {
     "type": "frame",
@@ -63,7 +58,7 @@
         },
         "visible": {
           "$not": {
-            "$eq": ["style", "large"]
+            "$has": "content"
           }
         },
         "children": []
@@ -89,14 +84,14 @@
           "$var": "fundo"
         },
         "visible": {
-          "$eq": ["style", "large"]
+          "$has": "content"
         },
         "children": [
           {
             "type": "text",
             "name": "number",
             "text": {
-              "$field": "count"
+              "$field": "content"
             },
             "font": {
               "$token": "label-small",

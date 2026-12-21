@@ -11,7 +11,7 @@
   "sizing": {
     "width": {
       "$if": {
-        "$eq": ["style", "exposed"]
+        "$eq": ["composable", "ExposedDropdownMenu"]
       },
       "then": "fill",
       "else": "hug"
@@ -27,7 +27,7 @@
     }
   },
   "preview": {
-    "style": "menu",
+    "composable": "DropdownMenu",
     "expanded": "true",
     "label": "",
     "value": "",
@@ -70,7 +70,7 @@
         "height": 56,
         "clip": true,
         "visible": {
-          "$eq": ["style", "exposed"]
+          "$eq": ["composable", "ExposedDropdownMenu"]
         },
         "layout": {
           "type": "none"
@@ -295,7 +295,7 @@
         "minWidth": {
           "$if": {
             "$not": {
-              "$eq": ["style", "exposed"]
+              "$eq": ["composable", "ExposedDropdownMenu"]
             }
           },
           "then": 112
@@ -303,7 +303,7 @@
         "maxWidth": {
           "$if": {
             "$not": {
-              "$eq": ["style", "exposed"]
+              "$eq": ["composable", "ExposedDropdownMenu"]
             }
           },
           "then": 280
@@ -772,7 +772,7 @@
                       "anchors": {
                         "left": {
                           "$if": {
-                            "$eq": ["style", "exposed"]
+                            "$eq": ["composable", "ExposedDropdownMenu"]
                           },
                           "then": 16,
                           "else": 12
@@ -818,14 +818,14 @@
                           },
                           "then": {
                             "$if": {
-                              "$eq": ["style", "exposed"]
+                              "$eq": ["composable", "ExposedDropdownMenu"]
                             },
                             "then": 52,
                             "else": 48
                           },
                           "else": {
                             "$if": {
-                              "$eq": ["style", "exposed"]
+                              "$eq": ["composable", "ExposedDropdownMenu"]
                             },
                             "then": 16,
                             "else": 12
@@ -837,14 +837,14 @@
                           },
                           "then": {
                             "$if": {
-                              "$eq": ["style", "exposed"]
+                              "$eq": ["composable", "ExposedDropdownMenu"]
                             },
                             "then": 52,
                             "else": 48
                           },
                           "else": {
                             "$if": {
-                              "$eq": ["style", "exposed"]
+                              "$eq": ["composable", "ExposedDropdownMenu"]
                             },
                             "then": 16,
                             "else": 12
@@ -895,7 +895,7 @@
                       "anchors": {
                         "right": {
                           "$if": {
-                            "$eq": ["style", "exposed"]
+                            "$eq": ["composable", "ExposedDropdownMenu"]
                           },
                           "then": 16,
                           "else": 12
@@ -987,7 +987,7 @@
     "minWidth": {
       "$if": {
         "$not": {
-          "$eq": ["style", "exposed"]
+          "$eq": ["composable", "ExposedDropdownMenu"]
         }
       },
       "then": 112
@@ -995,7 +995,7 @@
     "maxWidth": {
       "$if": {
         "$not": {
-          "$eq": ["style", "exposed"]
+          "$eq": ["composable", "ExposedDropdownMenu"]
         }
       },
       "then": 280
@@ -1152,21 +1152,21 @@
         "default": 3
       },
       "borderWidth": {
-        "$field": "width",
+        "$field": "borderWidth",
         "default": 0
       },
       "borderColor": {
         "$if": {
           "$gt": [
             {
-              "$field": "width",
+              "$field": "borderWidth",
               "default": 0
             },
             0
           ]
         },
         "then": {
-          "$switch": "color",
+          "$switch": "borderColor",
           "cases": {
             "primary": {
               "$token": "primary"

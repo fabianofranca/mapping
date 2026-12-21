@@ -6807,31 +6807,37 @@
             "whenNot": "The main action of the whole screen: fab. An action shown by an icon alone: icon-button. A setting that turns on or off: switch. Going to another top-level destination: navigation-bar.",
             "aliases": ["action", "call to action", "CTA", "push button"],
             "emphasis": {
-              "field": "style",
-              "high": ["filled"],
-              "medium": ["tonal", "elevated", "outlined"],
-              "low": ["text"]
+              "field": "composable",
+              "high": ["Button"],
+              "medium": ["FilledTonalButton", "ElevatedButton", "OutlinedButton"],
+              "low": ["TextButton"]
             },
             "related": ["fab", "icon-button", "chip", "segmented-button"]
           },
-          "labelField": "label",
+          "labelField": "contentText",
           "component": "components/button.json",
           "doc": "docs/button.md",
           "fields": [
             {
-              "key": "label",
-              "label": "label",
+              "key": "contentText",
+              "label": "contentText",
               "type": "string",
               "required": true,
               "description": "Text of the button."
             },
             {
-              "key": "style",
-              "label": "style",
+              "key": "composable",
+              "label": "composable",
               "type": "enum",
-              "default": "filled",
-              "options": ["filled", "tonal", "outlined", "text", "elevated"],
-              "description": "filled (Button), tonal (FilledTonalButton), outlined, text or elevated."
+              "default": "Button",
+              "options": [
+                "Button",
+                "FilledTonalButton",
+                "OutlinedButton",
+                "TextButton",
+                "ElevatedButton"
+              ],
+              "description": "The composable that draws it: Button, FilledTonalButton, OutlinedButton, TextButton, ElevatedButton."
             },
             {
               "key": "enabled",
@@ -6850,8 +6856,8 @@
               "description": "Resting look of the interaction state: hovered, focused or pressed; none = no state layer. It only changes the drawing and does not go into the code. With enabled false nothing is drawn (disabled wins)."
             },
             {
-              "key": "icon",
-              "label": "icon",
+              "key": "contentIcon",
+              "label": "contentIcon",
               "type": "icon",
               "description": "Icon before the text. Empty = text only."
             },
@@ -7109,8 +7115,8 @@
               "description": "Border width of the button, in dp."
             },
             {
-              "key": "color",
-              "label": "color",
+              "key": "borderColor",
+              "label": "borderColor",
               "type": "enum",
               "options": [
                 "primary",
@@ -7153,14 +7159,14 @@
               "description": "Border color of the button."
             },
             {
-              "key": "horizontal",
-              "label": "horizontal",
+              "key": "contentPaddingHorizontal",
+              "label": "contentPaddingHorizontal",
               "type": "number",
               "description": "Horizontal value, in dp."
             },
             {
-              "key": "vertical",
-              "label": "vertical",
+              "key": "contentPaddingVertical",
+              "label": "contentPaddingVertical",
               "type": "number",
               "description": "Vertical value, in dp."
             }
@@ -7177,15 +7183,15 @@
                 "disabledContainerColor": "colors.disabledContainerColor",
                 "disabledContentColor": "colors.disabledContentColor",
                 "borderWidth": "border.width",
-                "color": "border.color",
-                "horizontal": "contentPadding.horizontal",
-                "vertical": "contentPadding.vertical"
+                "borderColor": "border.color",
+                "contentPaddingHorizontal": "contentPadding.horizontal",
+                "contentPaddingVertical": "contentPadding.vertical"
               },
-              "notes": "`onClick` connects to the screen's logic and the text goes in `content = { Text(<label>) }`. With `icon` filled, put `Icon(Icons.Filled.<icon>, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))` and `Spacer(Modifier.size(ButtonDefaults.IconSpacing))` before the text. Size: `fillMaxWidth` becomes `Modifier.fillMaxWidth()` and `fillMaxHeight` becomes `Modifier.fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and the marking's `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row or Column). The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "notes": "`onClick` connects to the screen's logic and the text goes in `content = { Text(<contentText>) }`. With `contentIcon` filled, put `Icon(Icons.Filled.<contentIcon>, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))` and `Spacer(Modifier.size(ButtonDefaults.IconSpacing))` before the text. Size: `fillMaxWidth` becomes `Modifier.fillMaxWidth()` and `fillMaxHeight` becomes `Modifier.fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and the marking's `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row or Column). The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
               "variants": {
-                "field": "style",
+                "field": "composable",
                 "cases": {
-                  "tonal": {
+                  "FilledTonalButton": {
                     "symbol": "androidx.compose.material3.FilledTonalButton",
                     "calls": {
                       "colors": "androidx.compose.material3.ButtonDefaults.filledTonalButtonColors",
@@ -7199,19 +7205,19 @@
                       "disabledElevation": "elevation.disabledElevation"
                     }
                   },
-                  "outlined": {
+                  "OutlinedButton": {
                     "symbol": "androidx.compose.material3.OutlinedButton",
                     "calls": {
                       "colors": "androidx.compose.material3.ButtonDefaults.outlinedButtonColors"
                     }
                   },
-                  "text": {
+                  "TextButton": {
                     "symbol": "androidx.compose.material3.TextButton",
                     "calls": {
                       "colors": "androidx.compose.material3.ButtonDefaults.textButtonColors"
                     }
                   },
-                  "elevated": {
+                  "ElevatedButton": {
                     "symbol": "androidx.compose.material3.ElevatedButton",
                     "calls": {
                       "colors": "androidx.compose.material3.ButtonDefaults.elevatedButtonColors",
@@ -7225,7 +7231,7 @@
                       "disabledElevation": "elevation.disabledElevation"
                     }
                   },
-                  "filled": {
+                  "Button": {
                     "symbol": "androidx.compose.material3.Button",
                     "calls": {
                       "elevation": "androidx.compose.material3.ButtonDefaults.buttonElevation"
@@ -7401,7 +7407,7 @@
                   "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 },
-                "color": {
+                "borderColor": {
                   "primary": "MaterialTheme.colorScheme.primary",
                   "onPrimary": "MaterialTheme.colorScheme.onPrimary",
                   "primaryContainer": "MaterialTheme.colorScheme.primaryContainer",
@@ -7452,8 +7458,8 @@
                 "hoveredElevation": "{value}.dp",
                 "disabledElevation": "{value}.dp",
                 "borderWidth": "{value}.dp",
-                "horizontal": "{value}.dp",
-                "vertical": "{value}.dp"
+                "contentPaddingHorizontal": "{value}.dp",
+                "contentPaddingVertical": "{value}.dp"
               }
             }
           },
@@ -7461,54 +7467,54 @@
             {
               "name": "Filled",
               "values": {
-                "label": "Save",
-                "style": "filled"
+                "contentText": "Save",
+                "composable": "Button"
               }
             },
             {
               "name": "Outlined",
               "values": {
-                "label": "Cancel",
-                "style": "outlined"
+                "contentText": "Cancel",
+                "composable": "OutlinedButton"
               }
             },
             {
               "name": "With icon",
               "values": {
-                "label": "Add",
-                "style": "tonal",
-                "icon": "add"
+                "contentText": "Add",
+                "composable": "FilledTonalButton",
+                "contentIcon": "add"
               }
             },
             {
               "name": "Hovered",
               "values": {
-                "label": "Save",
-                "style": "filled",
+                "contentText": "Save",
+                "composable": "Button",
                 "interaction": "hovered"
               }
             },
             {
               "name": "Focused",
               "values": {
-                "label": "Save",
-                "style": "elevated",
+                "contentText": "Save",
+                "composable": "ElevatedButton",
                 "interaction": "focused"
               }
             },
             {
               "name": "Pressed",
               "values": {
-                "label": "Save",
-                "style": "tonal",
+                "contentText": "Save",
+                "composable": "FilledTonalButton",
                 "interaction": "pressed"
               }
             },
             {
               "name": "Long label",
               "values": {
-                "label": "Save all",
-                "style": "filled"
+                "contentText": "Save all",
+                "composable": "Button"
               }
             }
           ],
@@ -7522,7 +7528,7 @@
           "accessibility": {
             "role": "button",
             "label": {
-              "fields": ["label"]
+              "fields": ["contentText"]
             }
           }
         },
@@ -7542,8 +7548,8 @@
           "doc": "docs/fab.md",
           "fields": [
             {
-              "key": "icon",
-              "label": "icon",
+              "key": "content",
+              "label": "content",
               "type": "icon",
               "required": true,
               "default": "add",
@@ -7557,12 +7563,16 @@
               "codeOnly": true
             },
             {
-              "key": "size",
-              "label": "size",
+              "key": "composable",
+              "label": "composable",
               "type": "enum",
-              "default": "regular",
-              "options": ["small", "regular", "large"],
-              "description": "small (40 dp), regular (56 dp) or large (96 dp)."
+              "default": "FloatingActionButton",
+              "options": [
+                "SmallFloatingActionButton",
+                "FloatingActionButton",
+                "LargeFloatingActionButton"
+              ],
+              "description": "SmallFloatingActionButton (40 dp), FloatingActionButton (56 dp) or LargeFloatingActionButton (96 dp)."
             },
             {
               "key": "containerColor",
@@ -7792,14 +7802,14 @@
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 }
               },
-              "notes": "The icon goes in `content = { Icon(Icons.Filled.<icon>, contentDescription = <contentDescription>) }` and `onClick` connects to the screen's logic. `size` swaps the composable (Small, regular, Large). Inside a Scaffold, the FAB goes in `floatingActionButton`. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "notes": "The icon goes in `content = { Icon(Icons.Filled.<content>, contentDescription = <contentDescription>) }` and `onClick` connects to the screen's logic. `composable` swaps the composable (Small, regular, Large). Inside a Scaffold, the FAB goes in `floatingActionButton`. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
               "variants": {
-                "field": "size",
+                "field": "composable",
                 "cases": {
-                  "small": {
+                  "SmallFloatingActionButton": {
                     "symbol": "androidx.compose.material3.SmallFloatingActionButton"
                   },
-                  "large": {
+                  "LargeFloatingActionButton": {
                     "symbol": "androidx.compose.material3.LargeFloatingActionButton"
                   }
                 }
@@ -7819,43 +7829,43 @@
             {
               "name": "Add",
               "values": {
-                "icon": "add",
+                "content": "add",
                 "contentDescription": "Add",
-                "size": "regular"
+                "composable": "FloatingActionButton"
               }
             },
             {
               "name": "Small tertiary",
               "values": {
-                "icon": "edit",
+                "content": "edit",
                 "contentDescription": "Edit",
-                "size": "small",
+                "composable": "SmallFloatingActionButton",
                 "containerColor": "tertiaryContainer"
               }
             },
             {
               "name": "Large",
               "values": {
-                "icon": "add",
+                "content": "add",
                 "contentDescription": "Add",
-                "size": "large"
+                "composable": "LargeFloatingActionButton"
               }
             },
             {
               "name": "Hovered",
               "values": {
-                "icon": "add",
+                "content": "add",
                 "contentDescription": "Add",
-                "size": "regular",
+                "composable": "FloatingActionButton",
                 "interaction": "hovered"
               }
             },
             {
               "name": "Focused",
               "values": {
-                "icon": "edit",
+                "content": "edit",
                 "contentDescription": "Edit",
-                "size": "small",
+                "composable": "SmallFloatingActionButton",
                 "containerColor": "tertiaryContainer",
                 "interaction": "focused"
               }
@@ -7863,9 +7873,9 @@
             {
               "name": "Pressed",
               "values": {
-                "icon": "add",
+                "content": "add",
                 "contentDescription": "Add",
-                "size": "large",
+                "composable": "LargeFloatingActionButton",
                 "interaction": "pressed"
               }
             }
@@ -7879,7 +7889,7 @@
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: the FAB content is only the `icon` from the set; for other content write it in code and mark only the container.",
+              "message": "compose: the FAB content is only the `content` from the set; for other content write it in code and mark only the container.",
               "ref": "docs/fab.md"
             }
           ]
@@ -10713,20 +10723,20 @@
               "description": "Text of the chip."
             },
             {
-              "key": "style",
-              "label": "style",
+              "key": "composable",
+              "label": "composable",
               "type": "enum",
-              "default": "assist",
+              "default": "AssistChip",
               "options": [
-                "assist",
-                "assist-elevated",
-                "filter",
-                "filter-elevated",
-                "input",
-                "suggestion",
-                "suggestion-elevated"
+                "AssistChip",
+                "ElevatedAssistChip",
+                "FilterChip",
+                "ElevatedFilterChip",
+                "InputChip",
+                "SuggestionChip",
+                "ElevatedSuggestionChip"
               ],
-              "description": "assist, filter, input or suggestion, each also in the elevated version."
+              "description": "The composable that draws it: AssistChip, ElevatedAssistChip, FilterChip, ElevatedFilterChip, InputChip, SuggestionChip, ElevatedSuggestionChip."
             },
             {
               "key": "selected",
@@ -10759,8 +10769,8 @@
               "description": "Icon before the text. Empty = no icon."
             },
             {
-              "key": "leadingIconDescription",
-              "label": "leadingIconDescription",
+              "key": "leadingIconContentDescription",
+              "label": "leadingIconContentDescription",
               "type": "string",
               "description": "Accessible description of the leading icon, read by a screen reader. Empty = the icon is decorative and is not announced.",
               "codeOnly": true
@@ -10785,8 +10795,8 @@
               "description": "Icon after the text. Empty = no icon. Does not exist in suggestion."
             },
             {
-              "key": "trailingIconDescription",
-              "label": "trailingIconDescription",
+              "key": "trailingIconContentDescription",
+              "label": "trailingIconContentDescription",
               "type": "string",
               "description": "Accessible description of the trailing icon, read by a screen reader. Empty = the icon is decorative and is not announced.",
               "codeOnly": true
@@ -11187,14 +11197,14 @@
               "description": "Elevation of the chip when disabled, in dp."
             },
             {
-              "key": "width",
-              "label": "width",
+              "key": "borderWidth",
+              "label": "borderWidth",
               "type": "number",
               "description": "Border width of the chip, in dp."
             },
             {
-              "key": "color",
-              "label": "color",
+              "key": "borderColor",
+              "label": "borderColor",
               "type": "enum",
               "options": [
                 "primary",
@@ -11787,21 +11797,21 @@
                 "hoveredElevation": "elevation.hoveredElevation",
                 "draggedElevation": "elevation.draggedElevation",
                 "disabledElevation": "elevation.disabledElevation",
-                "width": "border.width",
-                "color": "border.color"
+                "borderWidth": "border.width",
+                "borderColor": "border.color"
               },
-              "notes": "`onClick` connects to the screen's logic and `label = { Text(<label>) }`. Filled `leadingIcon` and `trailingIcon` become `{ Icon(Icons.Filled.<name>, contentDescription = <leadingIconDescription or trailingIconDescription>, Modifier.size(AssistChipDefaults.IconSize)) }` (`null` when the description is empty: the chip's `label` already names it). No style requires an opt-in. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "notes": "`onClick` connects to the screen's logic and `label = { Text(<label>) }`. Filled `leadingIcon` and `trailingIcon` become `{ Icon(Icons.Filled.<name>, contentDescription = <leadingIconContentDescription or trailingIconContentDescription>, Modifier.size(AssistChipDefaults.IconSize)) }` (`null` when the description is empty: the chip's `label` already names it). No style requires an opt-in. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
               "variants": {
-                "field": "style",
+                "field": "composable",
                 "cases": {
-                  "assist-elevated": {
+                  "ElevatedAssistChip": {
                     "symbol": "androidx.compose.material3.ElevatedAssistChip",
                     "calls": {
                       "colors": "androidx.compose.material3.AssistChipDefaults.elevatedAssistChipColors",
                       "elevation": "androidx.compose.material3.AssistChipDefaults.elevatedAssistChipElevation"
                     }
                   },
-                  "filter": {
+                  "FilterChip": {
                     "symbol": "androidx.compose.material3.FilterChip",
                     "params": {
                       "selected": "selected",
@@ -12130,7 +12140,7 @@
                       }
                     }
                   },
-                  "filter-elevated": {
+                  "ElevatedFilterChip": {
                     "symbol": "androidx.compose.material3.ElevatedFilterChip",
                     "params": {
                       "selected": "selected",
@@ -12153,7 +12163,7 @@
                       "elevation": "androidx.compose.material3.FilterChipDefaults.elevatedFilterChipElevation"
                     }
                   },
-                  "input": {
+                  "InputChip": {
                     "symbol": "androidx.compose.material3.InputChip",
                     "params": {
                       "selected": "selected",
@@ -12255,7 +12265,7 @@
                       }
                     }
                   },
-                  "suggestion": {
+                  "SuggestionChip": {
                     "symbol": "androidx.compose.material3.SuggestionChip",
                     "notes": "`onClick` connects to the screen's logic and `label = { Text(<label>) }`. The SuggestionChip has a single icon, called `icon`: `icon = { Icon(Icons.Filled.<leadingIcon>, contentDescription = null, Modifier.size(SuggestionChipDefaults.IconSize)) }`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
                     "calls": {
@@ -12349,7 +12359,7 @@
                       }
                     }
                   },
-                  "suggestion-elevated": {
+                  "ElevatedSuggestionChip": {
                     "symbol": "androidx.compose.material3.ElevatedSuggestionChip",
                     "notes": "`onClick` connects to the screen's logic and `label = { Text(<label>) }`. The ElevatedSuggestionChip has a single icon, called `icon`: `icon = { Icon(Icons.Filled.<leadingIcon>, contentDescription = null, Modifier.size(SuggestionChipDefaults.IconSize)) }`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
                     "calls": {
@@ -12375,7 +12385,7 @@
                 "hoveredElevation": "{value}.dp",
                 "draggedElevation": "{value}.dp",
                 "disabledElevation": "{value}.dp",
-                "width": "{value}.dp"
+                "borderWidth": "{value}.dp"
               },
               "values": {
                 "shape": {
@@ -12690,7 +12700,7 @@
                   "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 },
-                "color": {
+                "borderColor": {
                   "primary": "MaterialTheme.colorScheme.primary",
                   "onPrimary": "MaterialTheme.colorScheme.onPrimary",
                   "primaryContainer": "MaterialTheme.colorScheme.primaryContainer",
@@ -12741,7 +12751,7 @@
               "name": "Assist",
               "values": {
                 "label": "Add to calendar",
-                "style": "assist",
+                "composable": "AssistChip",
                 "leadingIcon": "date_range"
               }
             },
@@ -12749,7 +12759,7 @@
               "name": "Selected filter",
               "values": {
                 "label": "Open now",
-                "style": "filter",
+                "composable": "FilterChip",
                 "selected": "true"
               }
             },
@@ -12757,7 +12767,7 @@
               "name": "Typed value",
               "values": {
                 "label": "ana@example.com",
-                "style": "input",
+                "composable": "InputChip",
                 "trailingIcon": "close"
               }
             },
@@ -12765,7 +12775,7 @@
               "name": "Hovered",
               "values": {
                 "label": "Open now",
-                "style": "filter-elevated",
+                "composable": "ElevatedFilterChip",
                 "interaction": "hovered"
               }
             },
@@ -12773,7 +12783,7 @@
               "name": "Focused",
               "values": {
                 "label": "Add to calendar",
-                "style": "assist",
+                "composable": "AssistChip",
                 "leadingIcon": "date_range",
                 "interaction": "focused"
               }
@@ -12782,7 +12792,7 @@
               "name": "Pressed",
               "values": {
                 "label": "Open now",
-                "style": "filter",
+                "composable": "FilterChip",
                 "selected": "true",
                 "interaction": "pressed"
               }
@@ -12791,7 +12801,7 @@
               "name": "Dragged",
               "values": {
                 "label": "ana@example.com",
-                "style": "input",
+                "composable": "InputChip",
                 "trailingIcon": "close",
                 "interaction": "dragged"
               }
@@ -12800,7 +12810,7 @@
               "name": "With avatar",
               "values": {
                 "label": "Ana Souza",
-                "style": "input",
+                "composable": "InputChip",
                 "avatar": "https://example.com/ana.png",
                 "trailingIcon": "close"
               }
@@ -12809,7 +12819,7 @@
               "name": "Long label",
               "values": {
                 "label": "Create team meeting",
-                "style": "assist",
+                "composable": "AssistChip",
                 "leadingIcon": "date_range"
               }
             }
@@ -12820,17 +12830,11 @@
               "fields": ["label"]
             },
             "variants": {
-              "field": "style",
+              "field": "composable",
               "cases": {
-                "filter": {
-                  "role": "checkbox"
-                },
-                "filter-elevated": {
-                  "role": "checkbox"
-                },
-                "input": {
-                  "role": "checkbox"
-                }
+                "FilterChip": { "role": "checkbox" },
+                "ElevatedFilterChip": { "role": "checkbox" },
+                "InputChip": { "role": "checkbox" }
               }
             },
             "parts": [
@@ -12840,7 +12844,7 @@
                 "when": "leadingIcon",
                 "role": "image",
                 "label": {
-                  "fields": ["leadingIconDescription"],
+                  "fields": ["leadingIconContentDescription"],
                   "required": false
                 }
               },
@@ -12850,7 +12854,7 @@
                 "when": "trailingIcon",
                 "role": "image",
                 "label": {
-                  "fields": ["trailingIconDescription"],
+                  "fields": ["trailingIconContentDescription"],
                   "required": false
                 }
               }
@@ -12904,12 +12908,12 @@
               "description": "https:// address of the image at the top of the card. Empty = no image."
             },
             {
-              "key": "style",
-              "label": "style",
+              "key": "composable",
+              "label": "composable",
               "type": "enum",
-              "default": "filled",
-              "options": ["filled", "elevated", "outlined"],
-              "description": "filled (Card), elevated or outlined."
+              "default": "Card",
+              "options": ["Card", "ElevatedCard", "OutlinedCard"],
+              "description": "The composable that draws it: Card, ElevatedCard, OutlinedCard."
             },
             {
               "key": "interaction",
@@ -13207,8 +13211,8 @@
               "description": "Border width of the card, in dp."
             },
             {
-              "key": "color",
-              "label": "color",
+              "key": "borderColor",
+              "label": "borderColor",
               "type": "enum",
               "options": [
                 "primary",
@@ -13257,20 +13261,17 @@
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Card.kt",
               "notes": "The content goes in `content` (a Column): `media` at the top, then `title`, `subtitle` and `supportingText` in `Text`. A remote `media` uses the app's image loader (for example Coil `AsyncImage(model = <media>, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth())`), outside androidx. A clickable card uses the overload with `onClick`. Size: `fillMaxWidth` becomes `Modifier.fillMaxWidth()` and `fillMaxHeight` becomes `Modifier.fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and the marking's `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row or Column). `enabled = false` exists only on the overload with `onClick`.",
               "variants": {
-                "field": "style",
+                "field": "composable",
                 "cases": {
-                  "elevated": {
+                  "ElevatedCard": {
                     "symbol": "androidx.compose.material3.ElevatedCard",
                     "calls": {
                       "colors": "androidx.compose.material3.CardDefaults.elevatedCardColors",
                       "elevation": "androidx.compose.material3.CardDefaults.elevatedCardElevation"
                     },
-                    "params": {
-                      "borderWidth": null,
-                      "color": null
-                    }
+                    "params": { "borderWidth": null, "borderColor": null }
                   },
-                  "outlined": {
+                  "OutlinedCard": {
                     "symbol": "androidx.compose.material3.OutlinedCard",
                     "calls": {
                       "colors": "androidx.compose.material3.CardDefaults.outlinedCardColors",
@@ -13293,7 +13294,7 @@
                 "draggedElevation": "elevation.draggedElevation",
                 "disabledElevation": "elevation.disabledElevation",
                 "borderWidth": "border.width",
-                "color": "border.color",
+                "borderColor": "border.color",
                 "containerColorCustom": "colors.containerColor",
                 "contentColorCustom": "colors.contentColor"
               },
@@ -13460,7 +13461,7 @@
                   "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 },
-                "color": {
+                "borderColor": {
                   "primary": "MaterialTheme.colorScheme.primary",
                   "onPrimary": "MaterialTheme.colorScheme.onPrimary",
                   "primaryContainer": "MaterialTheme.colorScheme.primaryContainer",
@@ -13531,7 +13532,7 @@
                 "title": "Week summary",
                 "subtitle": "October 12 to 18",
                 "supportingText": "You completed 8 of 10 tasks.",
-                "style": "filled",
+                "composable": "Card",
                 "width": "fillMaxWidth"
               }
             },
@@ -13541,7 +13542,7 @@
                 "title": "Rosa Beach",
                 "supportingText": "Sunny weekend.",
                 "media": "https://example.com/praia.jpg",
-                "style": "elevated",
+                "composable": "ElevatedCard",
                 "width": "fillMaxWidth"
               }
             },
@@ -13549,7 +13550,7 @@
               "name": "Outlined",
               "values": {
                 "title": "Free plan",
-                "style": "outlined",
+                "composable": "OutlinedCard",
                 "width": "fillMaxWidth"
               }
             },
@@ -13558,7 +13559,7 @@
               "values": {
                 "title": "Week summary",
                 "subtitle": "October 12 to 18",
-                "style": "elevated",
+                "composable": "ElevatedCard",
                 "width": "fillMaxWidth",
                 "interaction": "hovered"
               }
@@ -13567,7 +13568,7 @@
               "name": "Focused",
               "values": {
                 "title": "Free plan",
-                "style": "outlined",
+                "composable": "OutlinedCard",
                 "width": "fillMaxWidth",
                 "interaction": "focused"
               }
@@ -13577,7 +13578,7 @@
               "values": {
                 "title": "Week summary",
                 "subtitle": "October 12 to 18",
-                "style": "filled",
+                "composable": "Card",
                 "width": "fillMaxWidth",
                 "interaction": "pressed"
               }
@@ -13587,7 +13588,7 @@
               "values": {
                 "title": "Rosa Beach",
                 "supportingText": "Sunny weekend.",
-                "style": "elevated",
+                "composable": "ElevatedCard",
                 "width": "fillMaxWidth",
                 "interaction": "dragged"
               }
@@ -13597,7 +13598,7 @@
               "values": {
                 "title": "Rosa Beach",
                 "supportingText": "Sunny weekend.",
-                "style": "elevated",
+                "composable": "ElevatedCard",
                 "enabled": "false",
                 "width": "fillMaxWidth"
               }
@@ -13652,26 +13653,26 @@
               "description": "Supporting line below the title. Empty = no line."
             },
             {
-              "key": "leadingIcon",
-              "label": "leadingIcon",
+              "key": "leadingContentIcon",
+              "label": "leadingContentIcon",
               "type": "icon",
               "description": "Icon on the left. Empty = no icon."
             },
             {
-              "key": "leadingImage",
-              "label": "leadingImage",
+              "key": "leadingContentImage",
+              "label": "leadingContentImage",
               "type": "string",
               "description": "https:// address of the avatar on the left. Empty = no avatar."
             },
             {
-              "key": "trailingContent",
-              "label": "trailingContent",
+              "key": "trailingContentText",
+              "label": "trailingContentText",
               "type": "string",
               "description": "Short text on the right (time, value). Empty = no text."
             },
             {
-              "key": "trailingIcon",
-              "label": "trailingIcon",
+              "key": "trailingContentIcon",
+              "label": "trailingContentIcon",
               "type": "icon",
               "description": "Icon on the right. Empty = no icon."
             },
@@ -14099,7 +14100,7 @@
             "compose": {
               "symbol": "androidx.compose.material3.ListItem",
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/ListItem.kt",
-              "notes": "`headlineContent = { Text(<headlineContent>) }`; filled `overlineContent`, `supportingContent` and `trailingContent` become `{ Text(<field>) }` (the item has one to three lines depending on what is filled). `leadingIcon` and `trailingIcon` become `leadingContent`/`trailingContent` with `Icon(Icons.Filled.<name>, contentDescription = null)`; `leadingImage` is an avatar of `Modifier.size(40.dp).clip(CircleShape)` that, when remote, uses the app's image loader (for example Coil `AsyncImage`). The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "notes": "`headlineContent = { Text(<headlineContent>) }`; filled `overlineContent`, `supportingContent` and `trailingContentText` become `{ Text(<field>) }` (the item has one to three lines depending on what is filled). `leadingContentIcon` and `trailingContentIcon` become `leadingContent`/`trailingContent` with `Icon(Icons.Filled.<name>, contentDescription = null)`; `leadingContentImage` is an avatar of `Modifier.size(40.dp).clip(CircleShape)` that, when remote, uses the app's image loader (for example Coil `AsyncImage`). The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
               "params": {
                 "headlineContent": "headlineContent",
                 "containerColor": "colors.containerColor",
@@ -14115,7 +14116,7 @@
                 "shadowElevation": "shadowElevation",
                 "overlineContent": "overlineContent",
                 "supportingContent": "supportingContent",
-                "trailingContent": "trailingContent"
+                "trailingContentText": "trailingContent"
               },
               "formats": {
                 "headlineContent": "{ Text(\"{value}\") }",
@@ -14123,7 +14124,7 @@
                 "shadowElevation": "{value}.dp",
                 "overlineContent": "{ Text(\"{value}\") }",
                 "supportingContent": "{ Text(\"{value}\") }",
-                "trailingContent": "{ Text(\"{value}\") }"
+                "trailingContentText": "{ Text(\"{value}\") }"
               },
               "calls": {
                 "colors": "androidx.compose.material3.ListItemDefaults.colors"
@@ -14483,7 +14484,7 @@
               "name": "One line",
               "values": {
                 "headlineContent": "Wi-Fi",
-                "leadingIcon": "settings"
+                "leadingContentIcon": "settings"
               }
             },
             {
@@ -14491,8 +14492,8 @@
               "values": {
                 "headlineContent": "Ana Souza",
                 "supportingContent": "Shall we have lunch?",
-                "trailingContent": "12:30",
-                "leadingImage": "https://example.com/ana.jpg"
+                "trailingContentText": "12:30",
+                "leadingContentImage": "https://example.com/ana.jpg"
               }
             },
             {
@@ -14501,7 +14502,7 @@
                 "overlineContent": "Today",
                 "headlineContent": "Planning meeting",
                 "supportingContent": "Room 3, with the product team.",
-                "trailingIcon": "keyboard_arrow_right"
+                "trailingContentIcon": "keyboard_arrow_right"
               }
             },
             {
@@ -14509,8 +14510,8 @@
               "values": {
                 "headlineContent": "Planning meeting",
                 "supportingContent": "Room 3, with the product team, to agree on the semester planning.",
-                "leadingIcon": "date_range",
-                "trailingContent": "12:30"
+                "leadingContentIcon": "date_range",
+                "trailingContentText": "12:30"
               }
             },
             {
@@ -14518,7 +14519,7 @@
               "values": {
                 "headlineContent": "Ana Souza",
                 "supportingContent": "Shall we have lunch?",
-                "leadingIcon": "person",
+                "leadingContentIcon": "person",
                 "interaction": "hovered"
               }
             },
@@ -14528,7 +14529,7 @@
                 "headlineContent": "Ana Souza",
                 "overlineContent": "Today",
                 "supportingContent": "Shall we have lunch?",
-                "trailingContent": "12:30",
+                "trailingContentText": "12:30",
                 "interaction": "focused"
               }
             },
@@ -14537,7 +14538,7 @@
               "values": {
                 "headlineContent": "Ana Souza",
                 "supportingContent": "Shall we have lunch?",
-                "leadingIcon": "person",
+                "leadingContentIcon": "person",
                 "interaction": "pressed"
               }
             },
@@ -14546,7 +14547,7 @@
               "values": {
                 "headlineContent": "Ana Souza",
                 "supportingContent": "Shall we have lunch?",
-                "leadingIcon": "person",
+                "leadingContentIcon": "person",
                 "interaction": "dragged"
               }
             }
@@ -14562,13 +14563,13 @@
             {
               "id": "leading",
               "name": "Leading",
-              "description": "The element before the text: an icon, a switch or a checkbox. Without a child it draws `leadingImage` or `leadingIcon`.",
+              "description": "The element before the text: an icon, a switch or a checkbox. Without a child it draws `leadingContentImage` or `leadingContentIcon`.",
               "max": 1
             },
             {
               "id": "trailing",
               "name": "Trailing",
-              "description": "The element after the text: a switch, a checkbox or an icon. Without a child it draws `trailingContent` and `trailingIcon`.",
+              "description": "The element after the text: a switch, a checkbox or an icon. Without a child it draws `trailingContentText` and `trailingContentIcon`.",
               "max": 1
             }
           ]
@@ -14990,12 +14991,12 @@
               "description": "Title at the top of the sheet."
             },
             {
-              "key": "style",
-              "label": "style",
+              "key": "composable",
+              "label": "composable",
               "type": "enum",
-              "default": "modal",
-              "options": ["modal", "standard"],
-              "description": "modal (ModalBottomSheet) or standard (BottomSheetScaffold)."
+              "default": "ModalBottomSheet",
+              "options": ["ModalBottomSheet", "BottomSheetScaffold"],
+              "description": "The composable that draws it: ModalBottomSheet, BottomSheetScaffold."
             },
             {
               "key": "dragHandle",
@@ -15326,9 +15327,9 @@
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/ModalBottomSheet.kt",
               "notes": "Requires @OptIn(ExperimentalMaterial3Api::class). `onDismissRequest` and `sheetState = rememberModalBottomSheetState()` connect to the screen's logic, and the scrim is drawn by the composable itself. The `content` (a Column) carries the `title` in `Text` with `MaterialTheme.typography.titleLarge` and, for each row of `items`, `ListItem(headlineContent = { Text(<label>) }, leadingContent = { Icon(Icons.Filled.<icon>, contentDescription = null) })`. With `dragHandle` set to `false`, pass `dragHandle = null`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
               "variants": {
-                "field": "style",
+                "field": "composable",
                 "cases": {
-                  "standard": {
+                  "BottomSheetScaffold": {
                     "symbol": "androidx.compose.material3.BottomSheetScaffold",
                     "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/BottomSheetScaffold.kt",
                     "notes": "Requires @OptIn(ExperimentalMaterial3Api::class). The sheet content goes in `sheetContent = { … }` (a Column with the `title` and the `items`, as in the modal) and `sheetPeekHeight = <sheetPeekHeight>.dp`; the screen content behind the sheet goes in `content = { innerPadding -> … }`. With `dragHandle` set to `false`, pass `sheetDragHandle = null`; `scaffoldState = rememberBottomSheetScaffoldState()` connects to the screen's logic.",
@@ -15583,7 +15584,7 @@
               "name": "Modal",
               "values": {
                 "title": "Share",
-                "style": "modal",
+                "composable": "ModalBottomSheet",
                 "dragHandle": "true",
                 "items": [
                   {
@@ -15605,7 +15606,7 @@
               "name": "Collapsed standard",
               "values": {
                 "title": "Details",
-                "style": "standard",
+                "composable": "BottomSheetScaffold",
                 "sheetPeekHeight": 96,
                 "items": [
                   {
@@ -15647,8 +15648,8 @@
           "doc": "docs/icon-button.md",
           "fields": [
             {
-              "key": "icon",
-              "label": "icon",
+              "key": "content",
+              "label": "content",
               "type": "icon",
               "required": true,
               "default": "favorite",
@@ -15662,12 +15663,17 @@
               "codeOnly": true
             },
             {
-              "key": "style",
-              "label": "style",
+              "key": "composable",
+              "label": "composable",
               "type": "enum",
-              "default": "standard",
-              "options": ["standard", "filled", "tonal", "outlined"],
-              "description": "standard (IconButton), filled (FilledIconButton), tonal (FilledTonalIconButton) or outlined (OutlinedIconButton)."
+              "default": "IconButton",
+              "options": [
+                "IconButton",
+                "FilledIconButton",
+                "FilledTonalIconButton",
+                "OutlinedIconButton"
+              ],
+              "description": "The composable that draws it: IconButton, FilledIconButton, FilledTonalIconButton, OutlinedIconButton."
             },
             {
               "key": "enabled",
@@ -15693,14 +15699,14 @@
               "description": "Shape of the icon button."
             },
             {
-              "key": "width",
-              "label": "width",
+              "key": "borderWidth",
+              "label": "borderWidth",
               "type": "number",
-              "description": "Width of the icon button, in dp. Empty = the Material 3 default."
+              "description": "Border width of the icon button, in dp. Empty = the Material 3 default."
             },
             {
-              "key": "color",
-              "label": "color",
+              "key": "borderColor",
+              "label": "borderColor",
               "type": "enum",
               "options": [
                 "primary",
@@ -15740,7 +15746,7 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color of the icon button. Empty = the Material 3 default."
+              "description": "Border color of the icon button. Empty = the Material 3 default."
             }
           ],
           "code": {
@@ -15751,30 +15757,26 @@
                 "enabled": "enabled",
                 "shape": "shape"
               },
-              "notes": "`onClick` connects to the screen's logic and the icon goes in `content = { Icon(Icons.Filled.<icon>, contentDescription = <contentDescription>) }` (without `contentDescription`, pass `null`). The container is 40 dp with the full shape; no style requires an opt-in. 1.4.0 does not ship the icons: the app adds `androidx.compose.material:material-icons-core` (or `-extended`) or uses a Material Symbol with `painterResource`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "notes": "`onClick` connects to the screen's logic and the icon goes in `content = { Icon(Icons.Filled.<content>, contentDescription = <contentDescription>) }` (without `contentDescription`, pass `null`). The container is 40 dp with the full shape; no style requires an opt-in. 1.4.0 does not ship the icons: the app adds `androidx.compose.material:material-icons-core` (or `-extended`) or uses a Material Symbol with `painterResource`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
               "variants": {
-                "field": "style",
+                "field": "composable",
                 "cases": {
-                  "filled": {
+                  "FilledIconButton": {
                     "symbol": "androidx.compose.material3.FilledIconButton"
                   },
-                  "tonal": {
+                  "FilledTonalIconButton": {
                     "symbol": "androidx.compose.material3.FilledTonalIconButton"
                   },
-                  "outlined": {
+                  "OutlinedIconButton": {
                     "symbol": "androidx.compose.material3.OutlinedIconButton",
                     "params": {
-                      "width": "border.width",
-                      "color": "border.color"
+                      "borderWidth": "border.width",
+                      "borderColor": "border.color"
                     },
-                    "calls": {
-                      "border": "BorderStroke"
-                    },
-                    "formats": {
-                      "width": "{value}.dp"
-                    },
+                    "calls": { "border": "BorderStroke" },
+                    "formats": { "borderWidth": "{value}.dp" },
                     "values": {
-                      "color": {
+                      "borderColor": {
                         "primary": "MaterialTheme.colorScheme.primary",
                         "onPrimary": "MaterialTheme.colorScheme.onPrimary",
                         "primaryContainer": "MaterialTheme.colorScheme.primaryContainer",
@@ -15832,52 +15834,52 @@
             {
               "name": "Default",
               "values": {
-                "icon": "edit",
+                "content": "edit",
                 "contentDescription": "Edit",
-                "style": "standard"
+                "composable": "IconButton"
               }
             },
             {
               "name": "Filled",
               "values": {
-                "icon": "add",
+                "content": "add",
                 "contentDescription": "Add",
-                "style": "filled"
+                "composable": "FilledIconButton"
               }
             },
             {
               "name": "Disabled outlined",
               "values": {
-                "icon": "settings",
+                "content": "settings",
                 "contentDescription": "Settings",
-                "style": "outlined",
+                "composable": "OutlinedIconButton",
                 "enabled": "false"
               }
             },
             {
               "name": "Hovered",
               "values": {
-                "icon": "edit",
+                "content": "edit",
                 "contentDescription": "Edit",
-                "style": "standard",
+                "composable": "IconButton",
                 "interaction": "hovered"
               }
             },
             {
               "name": "Focused",
               "values": {
-                "icon": "settings",
+                "content": "settings",
                 "contentDescription": "Settings",
-                "style": "outlined",
+                "composable": "OutlinedIconButton",
                 "interaction": "focused"
               }
             },
             {
               "name": "Pressed",
               "values": {
-                "icon": "add",
+                "content": "add",
                 "contentDescription": "Add",
-                "style": "tonal",
+                "composable": "FilledTonalIconButton",
                 "interaction": "pressed"
               }
             }
@@ -15909,8 +15911,8 @@
           "doc": "docs/icon-toggle-button.md",
           "fields": [
             {
-              "key": "icon",
-              "label": "icon",
+              "key": "content",
+              "label": "content",
               "type": "icon",
               "required": true,
               "default": "favorite",
@@ -15924,12 +15926,17 @@
               "codeOnly": true
             },
             {
-              "key": "style",
-              "label": "style",
+              "key": "composable",
+              "label": "composable",
               "type": "enum",
-              "default": "standard",
-              "options": ["standard", "filled", "tonal", "outlined"],
-              "description": "standard (IconToggleButton), filled (FilledIconToggleButton), tonal (FilledTonalIconToggleButton) or outlined (OutlinedIconToggleButton)."
+              "default": "IconToggleButton",
+              "options": [
+                "IconToggleButton",
+                "FilledIconToggleButton",
+                "FilledTonalIconToggleButton",
+                "OutlinedIconToggleButton"
+              ],
+              "description": "The composable that draws it: IconToggleButton, FilledIconToggleButton, FilledTonalIconToggleButton, OutlinedIconToggleButton."
             },
             {
               "key": "checked",
@@ -15963,14 +15970,14 @@
               "description": "Shape of the icon button."
             },
             {
-              "key": "width",
-              "label": "width",
+              "key": "borderWidth",
+              "label": "borderWidth",
               "type": "number",
-              "description": "Width of the icon button, in dp. Empty = the Material 3 default."
+              "description": "Border width of the icon button, in dp. Empty = the Material 3 default."
             },
             {
-              "key": "color",
-              "label": "color",
+              "key": "borderColor",
+              "label": "borderColor",
               "type": "enum",
               "options": [
                 "primary",
@@ -16010,7 +16017,7 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color of the icon button. Empty = the Material 3 default."
+              "description": "Border color of the icon button. Empty = the Material 3 default."
             }
           ],
           "code": {
@@ -16022,30 +16029,26 @@
                 "enabled": "enabled",
                 "shape": "shape"
               },
-              "notes": "`onCheckedChange` connects to the screen's logic and the icon goes in `content = { Icon(Icons.Filled.<icon>, contentDescription = <contentDescription>) }`. It is customary to swap the icon when on (for example `Icons.Filled.Favorite` when on and `Icons.Outlined.FavoriteBorder` when off): the drawing uses the same `icon` in both states. No style requires an opt-in. 1.4.0 does not ship the icons: the app adds `androidx.compose.material:material-icons-core` (or `-extended`) or uses a Material Symbol with `painterResource`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "notes": "`onCheckedChange` connects to the screen's logic and the icon goes in `content = { Icon(Icons.Filled.<content>, contentDescription = <contentDescription>) }`. It is customary to swap the icon when on (for example `Icons.Filled.Favorite` when on and `Icons.Outlined.FavoriteBorder` when off): the drawing uses the same `content` in both states. No style requires an opt-in. 1.4.0 does not ship the icons: the app adds `androidx.compose.material:material-icons-core` (or `-extended`) or uses a Material Symbol with `painterResource`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
               "variants": {
-                "field": "style",
+                "field": "composable",
                 "cases": {
-                  "filled": {
+                  "FilledIconToggleButton": {
                     "symbol": "androidx.compose.material3.FilledIconToggleButton"
                   },
-                  "tonal": {
+                  "FilledTonalIconToggleButton": {
                     "symbol": "androidx.compose.material3.FilledTonalIconToggleButton"
                   },
-                  "outlined": {
+                  "OutlinedIconToggleButton": {
                     "symbol": "androidx.compose.material3.OutlinedIconToggleButton",
                     "params": {
-                      "width": "border.width",
-                      "color": "border.color"
+                      "borderWidth": "border.width",
+                      "borderColor": "border.color"
                     },
-                    "calls": {
-                      "border": "BorderStroke"
-                    },
-                    "formats": {
-                      "width": "{value}.dp"
-                    },
+                    "calls": { "border": "BorderStroke" },
+                    "formats": { "borderWidth": "{value}.dp" },
                     "values": {
-                      "color": {
+                      "borderColor": {
                         "primary": "MaterialTheme.colorScheme.primary",
                         "onPrimary": "MaterialTheme.colorScheme.onPrimary",
                         "primaryContainer": "MaterialTheme.colorScheme.primaryContainer",
@@ -16103,36 +16106,36 @@
             {
               "name": "Off",
               "values": {
-                "icon": "favorite",
+                "content": "favorite",
                 "contentDescription": "Favorite",
-                "style": "standard",
+                "composable": "IconToggleButton",
                 "checked": "false"
               }
             },
             {
               "name": "Filled on",
               "values": {
-                "icon": "favorite",
+                "content": "favorite",
                 "contentDescription": "Favorite",
-                "style": "filled",
+                "composable": "FilledIconToggleButton",
                 "checked": "true"
               }
             },
             {
               "name": "Outlined on",
               "values": {
-                "icon": "notifications",
+                "content": "notifications",
                 "contentDescription": "Notifications",
-                "style": "outlined",
+                "composable": "OutlinedIconToggleButton",
                 "checked": "true"
               }
             },
             {
               "name": "Hovered",
               "values": {
-                "icon": "favorite",
+                "content": "favorite",
                 "contentDescription": "Favorite",
-                "style": "filled",
+                "composable": "FilledIconToggleButton",
                 "checked": "true",
                 "interaction": "hovered"
               }
@@ -16140,9 +16143,9 @@
             {
               "name": "Focused",
               "values": {
-                "icon": "notifications",
+                "content": "notifications",
                 "contentDescription": "Notifications",
-                "style": "outlined",
+                "composable": "OutlinedIconToggleButton",
                 "checked": "false",
                 "interaction": "focused"
               }
@@ -16150,9 +16153,9 @@
             {
               "name": "Pressed",
               "values": {
-                "icon": "favorite",
+                "content": "favorite",
                 "contentDescription": "Favorite",
-                "style": "tonal",
+                "composable": "FilledTonalIconToggleButton",
                 "checked": "true",
                 "interaction": "pressed"
               }
@@ -18400,12 +18403,12 @@
               "description": "Year of the calendar (from 1 onward). With month, the drawn grid is that of the month; without one of the two, the grid of today. Forms the code's initialDisplayedMonthMillis."
             },
             {
-              "key": "selection",
-              "label": "selection",
+              "key": "composable",
+              "label": "composable",
               "type": "enum",
-              "default": "single",
-              "options": ["single", "range"],
-              "description": "single chooses a day (DatePicker); range chooses a range (DateRangePicker)."
+              "default": "DatePicker",
+              "options": ["DatePicker", "DateRangePicker"],
+              "description": "The composable that draws it: DatePicker, DateRangePicker."
             },
             {
               "key": "selectedDay",
@@ -19556,9 +19559,9 @@
               },
               "notes": "Does not require an opt-in: `DatePicker`, `DateRangePicker`, `DatePickerDialog` and `rememberDatePickerState` with milliseconds (`Long`) are stable; only the `java.time` overloads require @OptIn(ExperimentalMaterial3Api::class). The state comes from `val state = rememberDatePickerState(initialSelectedDateMillis = <selectedDay in the month of displayedMonth, in UTC milliseconds>, initialDisplayedMonthMillis = <first day of the month of month and year, in UTC milliseconds (without them, that of displayedMonth)>)` and the call is `DatePicker(state = state, showModeToggle = <showModeToggle>)`; `title = { Text(<title>) }` and `headline = { Text(<headline>) }` are emitted only when filled (without them the composable draws the defaults, and the headline comes by itself from the chosen date). `displayedMonth`, `month`, `year` and `selectedDay` are not parameters: they are the initial state. The result comes from `state.selectedDateMillis`. In a dialog, wrap it with `DatePickerDialog(onDismissRequest = …, confirmButton = { TextButton(onClick = …) { Text(\"OK\") } }, dismissButton = { … }) { DatePicker(state = state) }`. `today` is not a parameter: the `DatePicker` marks today by the device clock (`CalendarModel.today`, internal `todayMillis`); the field only serves the drawing.",
               "variants": {
-                "field": "selection",
+                "field": "composable",
                 "cases": {
-                  "range": {
+                  "DateRangePicker": {
                     "symbol": "androidx.compose.material3.DateRangePicker",
                     "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/DateRangePicker.kt",
                     "notes": "Does not require an opt-in. The state comes from `val state = rememberDateRangePickerState(initialSelectedStartDateMillis = <rangeStartDay in UTC milliseconds>, initialSelectedEndDateMillis = <rangeEndDay in UTC milliseconds>, initialDisplayedMonthMillis = <first day of the month of month and year, in UTC milliseconds (without them, that of displayedMonth)>)` and the call is `DateRangePicker(state = state, showModeToggle = <showModeToggle>)`, with `title` and `headline` as in the base one. The result comes from `state.selectedStartDateMillis` and `state.selectedEndDateMillis`. In a dialog, wrap it with `DatePickerDialog` (file `DatePickerDialog.kt`), like the `DatePicker`."
@@ -20494,7 +20497,7 @@
               "values": {
                 "headline": "Wed, Oct 15",
                 "displayedMonth": "October 2025",
-                "selection": "single",
+                "composable": "DatePicker",
                 "selectedDay": 15
               }
             },
@@ -20503,7 +20506,7 @@
               "values": {
                 "headline": "Oct 9 – Oct 16",
                 "displayedMonth": "October 2025",
-                "selection": "range",
+                "composable": "DateRangePicker",
                 "rangeStartDay": 9,
                 "rangeEndDay": 16
               }
@@ -20512,7 +20515,7 @@
               "name": "No selection",
               "values": {
                 "displayedMonth": "October 2025",
-                "selection": "single",
+                "composable": "DatePicker",
                 "showModeToggle": "false"
               }
             },
@@ -20521,7 +20524,7 @@
               "values": {
                 "headline": "Oct 27 – Oct 31",
                 "displayedMonth": "October 2025",
-                "selection": "range",
+                "composable": "DateRangePicker",
                 "rangeStartDay": 27,
                 "rangeEndDay": 31
               }
@@ -20533,7 +20536,7 @@
                 "displayedMonth": "February 2028",
                 "month": 2,
                 "year": 2028,
-                "selection": "single",
+                "composable": "DatePicker",
                 "selectedDay": 29
               }
             },
@@ -20544,7 +20547,7 @@
                 "displayedMonth": "November 2025",
                 "month": 11,
                 "year": 2025,
-                "selection": "single",
+                "composable": "DatePicker",
                 "selectedDay": 30
               }
             },
@@ -20555,7 +20558,7 @@
                 "displayedMonth": "February 2026",
                 "month": 2,
                 "year": 2026,
-                "selection": "single",
+                "composable": "DatePicker",
                 "selectedDay": 14
               }
             },
@@ -20566,7 +20569,7 @@
                 "displayedMonth": "February 2028",
                 "month": 2,
                 "year": 2028,
-                "selection": "range",
+                "composable": "DateRangePicker",
                 "rangeStartDay": 3,
                 "rangeEndDay": 12
               }
@@ -20576,7 +20579,7 @@
               "values": {
                 "headline": "Wed, Oct 15",
                 "displayedMonth": "October 2025",
-                "selection": "single",
+                "composable": "DatePicker",
                 "selectedDay": 15,
                 "interaction": "hovered"
               }
@@ -20586,7 +20589,7 @@
               "values": {
                 "headline": "Oct 9 – Oct 16",
                 "displayedMonth": "October 2025",
-                "selection": "range",
+                "composable": "DateRangePicker",
                 "rangeStartDay": 9,
                 "rangeEndDay": 16,
                 "interaction": "focused"
@@ -20596,7 +20599,7 @@
               "name": "Pressed",
               "values": {
                 "displayedMonth": "October 2025",
-                "selection": "single",
+                "composable": "DatePicker",
                 "interaction": "pressed"
               }
             },
@@ -20605,7 +20608,7 @@
               "values": {
                 "headline": "Wed, Oct 15",
                 "displayedMonth": "October 2025",
-                "selection": "single",
+                "composable": "DatePicker",
                 "selectedDay": 15,
                 "today": 22
               }
@@ -21991,30 +21994,22 @@
         {
           "id": "badge",
           "name": "Badge",
-          "description": "Notification indicator. Small is just a dot; large shows a counter. Anchor it to the corner of an icon.",
+          "description": "Notification indicator. With no content it is just a dot; with content it is a counter. Anchor it to the corner of an icon.",
           "usage": {
             "when": "A small indicator anchored to the corner of an icon or a navigation item: a dot for something new, or a number for a count of unread notifications.",
             "whenNot": "A label that stands on its own or filters content: chip. A message after an action: snackbar. A status that needs words: text.",
             "aliases": ["notification badge", "counter", "unread count", "dot indicator"],
             "related": ["icon", "navigation-bar", "navigation-rail", "chip"]
           },
-          "labelField": "count",
+          "labelField": "content",
           "component": "components/badge.json",
           "doc": "docs/badge.md",
           "fields": [
             {
-              "key": "count",
-              "label": "count",
+              "key": "content",
+              "label": "content",
               "type": "string",
-              "description": "Text of the counter (for example 3 or 99+). Only applies to the large style."
-            },
-            {
-              "key": "style",
-              "label": "style",
-              "type": "enum",
-              "default": "small",
-              "options": ["small", "large"],
-              "description": "small is a dot with no content; large is the counter with the count text."
+              "description": "Text of the counter (for example 3 or 99+). Empty = the 6 dp dot, with no counter."
             },
             {
               "key": "containerColor",
@@ -22065,9 +22060,7 @@
               "key": "containerColorCustom",
               "label": "containerColorCustom",
               "type": "color",
-              "visibleWhen": {
-                "containerColor": "custom"
-              },
+              "visibleWhen": { "containerColor": "custom" },
               "description": "Free color (`#RRGGBB`) used when `containerColor` is `custom`; written as `Color(0xFFRRGGBB)`."
             },
             {
@@ -22119,9 +22112,7 @@
               "key": "contentColorCustom",
               "label": "contentColorCustom",
               "type": "color",
-              "visibleWhen": {
-                "contentColor": "custom"
-              },
+              "visibleWhen": { "contentColor": "custom" },
               "description": "Free color (`#RRGGBB`) used when `contentColor` is `custom`; written as `Color(0xFFRRGGBB)`."
             }
           ],
@@ -22129,16 +22120,7 @@
             "compose": {
               "symbol": "androidx.compose.material3.Badge",
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Badge.kt",
-              "notes": "`Badge()` without `content` draws the 6dp dot. The Badge alone does not position itself: to anchor it to the corner of an icon use `BadgedBox(badge = { Badge() }) { Icon(Icons.Filled.Notifications, contentDescription = …) }`, which handles the offset. Default colors `error` (background) and `onError` (text); `containerColor` and `contentColor` are emitted only to change them. Neither Badge nor BadgedBox requires an opt-in. Anchored (`anchor`, side `end`, alignment `start`), the `BadgedBox` places the dot with the start edge 6 dp from the end edge of the anchor (`BadgeOffset`), at the top of it; the counter, 12 dp away (`BadgeWithContentHorizontalOffset`) and 2 dp above the top (14 dp of vertical overlap, `BadgeWithContentVerticalOffset`): for `large`, declare a main `offset` of -12 and a cross one of -2 on the marking.",
-              "variants": {
-                "field": "style",
-                "cases": {
-                  "large": {
-                    "symbol": "androidx.compose.material3.Badge",
-                    "notes": "`Badge(content = { Text(<count>) })` draws the 16dp counter, which grows with the text (use `99+` for large values). Anchored: `BadgedBox(badge = { Badge { Text(<count>) } }) { Icon(Icons.Filled.Notifications, contentDescription = …) }`. It does not require an opt-in. Anchored position: main `offset` -12 and cross -2 (`BadgeWithContentHorizontalOffset` 12 dp and `BadgeWithContentVerticalOffset` 14 dp)."
-                  }
-                }
-              },
+              "notes": "`Badge()` without `content` draws the 6dp dot. The Badge alone does not position itself: to anchor it to the corner of an icon use `BadgedBox(badge = { Badge() }) { Icon(Icons.Filled.Notifications, contentDescription = …) }`, which handles the offset. Default colors `error` (background) and `onError` (text); `containerColor` and `contentColor` are emitted only to change them. Neither Badge nor BadgedBox requires an opt-in. Anchored (`anchor`, side `end`, alignment `start`), the `BadgedBox` places the dot with the start edge 6 dp from the end edge of the anchor (`BadgeOffset`), at the top of it; the counter, 12 dp away (`BadgeWithContentHorizontalOffset`) and 2 dp above the top (14 dp of vertical overlap, `BadgeWithContentVerticalOffset`): with `content` filled, declare a main `offset` of -12 and a cross one of -2 on the marking (the drawing already offsets by `content`: -12 and -2 filled, -6 and 0 empty). `content` filled writes `BadgedBox(badge = { Badge { Text(<content>) } }) { Icon(Icons.Filled.Notifications, contentDescription = …) }` and draws the 16 dp counter, which grows with the text (use `99+` for large values); `content` empty writes `Badge()`, the dot.",
               "params": {
                 "containerColor": "containerColor",
                 "contentColor": "contentColor",
@@ -22234,22 +22216,18 @@
           "examples": [
             {
               "name": "Dot",
-              "values": {
-                "style": "small"
-              }
+              "values": {}
             },
             {
               "name": "Count",
               "values": {
-                "count": "3",
-                "style": "large"
+                "content": "3"
               }
             },
             {
               "name": "Many items",
               "values": {
-                "count": "99+",
-                "style": "large"
+                "content": "99+"
               }
             }
           ],
@@ -23992,12 +23970,12 @@
           "doc": "docs/divider.md",
           "fields": [
             {
-              "key": "orientation",
-              "label": "orientation",
+              "key": "composable",
+              "label": "composable",
               "type": "enum",
-              "default": "horizontal",
-              "options": ["horizontal", "vertical"],
-              "description": "horizontal (HorizontalDivider) or vertical (VerticalDivider)."
+              "default": "HorizontalDivider",
+              "options": ["HorizontalDivider", "VerticalDivider"],
+              "description": "The composable that draws it: HorizontalDivider, VerticalDivider."
             },
             {
               "key": "thickness",
@@ -24060,22 +24038,22 @@
               "description": "Free color (`#RRGGBB`) used when `color` is `custom`; written as `Color(0xFFRRGGBB)`."
             },
             {
-              "key": "inset",
-              "label": "inset",
+              "key": "paddingHorizontal",
+              "label": "paddingHorizontal",
               "type": "number",
               "description": "Inset at both ends of the line, in dp. Empty = edge to edge (no inset)."
             },
             {
-              "key": "insetStart",
-              "label": "insetStart",
+              "key": "paddingStart",
+              "label": "paddingStart",
               "type": "number",
-              "description": "Inset of the start end of the line (left in horizontal, top in vertical), in dp. Empty with insetEnd also empty = the inset applies to both ends."
+              "description": "Inset of the start end of the line (left in horizontal, top in vertical), in dp. Empty with paddingEnd also empty = paddingHorizontal applies to both ends."
             },
             {
-              "key": "insetEnd",
-              "label": "insetEnd",
+              "key": "paddingEnd",
+              "label": "paddingEnd",
               "type": "number",
-              "description": "Inset of the end of the line (right in horizontal, bottom in vertical), in dp. Empty with insetStart also empty = the inset applies to both ends."
+              "description": "Inset of the end of the line (right in horizontal, bottom in vertical), in dp. Empty with paddingStart also empty = paddingHorizontal applies to both ends."
             }
           ],
           "code": {
@@ -24087,13 +24065,13 @@
                 "color": "color",
                 "colorCustom": "color"
               },
-              "notes": "Stable, no opt-in. `thickness` is a `Dp`: write `thickness = <thickness>.dp` (without the field, the default of 1 dp stays). The `HorizontalDivider` already takes the whole width of the parent (`fillMaxWidth()` inside); for an inset at the ends use `Modifier.padding(horizontal = <inset>.dp)`. The default color is `DividerDefaults.color` (outline variant); with the `color` field filled, pass `color = <color>`. For different insets at the ends use `Modifier.padding(start = <insetStart>.dp, end = <insetEnd>.dp)`. In a `Column` or `LazyColumn` it goes between the items; inside a `ListItem` use the position between one item and the next.",
+              "notes": "Stable, no opt-in. `thickness` is a `Dp`: write `thickness = <thickness>.dp` (without the field, the default of 1 dp stays). The `HorizontalDivider` already takes the whole width of the parent (`fillMaxWidth()` inside); for an inset at the ends use `Modifier.padding(horizontal = <paddingHorizontal>.dp)`. The default color is `DividerDefaults.color` (outline variant); with the `color` field filled, pass `color = <color>`. For different insets at the ends use `Modifier.padding(start = <paddingStart>.dp, end = <paddingEnd>.dp)`. In a `Column` or `LazyColumn` it goes between the items; inside a `ListItem` use the position between one item and the next.",
               "variants": {
-                "field": "orientation",
+                "field": "composable",
                 "cases": {
-                  "vertical": {
+                  "VerticalDivider": {
                     "symbol": "androidx.compose.material3.VerticalDivider",
-                    "notes": "Stable, no opt-in. `thickness = <thickness>.dp` (without the field, 1 dp). The `VerticalDivider` already takes the whole height of the parent (`fillMaxHeight()` inside); inside a `Row`, give the line its height with `Modifier.height(<marking height>.dp)` or let the `Row` bound it. With `color` filled, pass `color = <color>`. For an inset at the top and bottom use `Modifier.padding(vertical = <inset>.dp)`, or `Modifier.padding(top = <insetStart>.dp, bottom = <insetEnd>.dp)` with the per-end insets."
+                    "notes": "Stable, no opt-in. `thickness = <thickness>.dp` (without the field, 1 dp). The `VerticalDivider` already takes the whole height of the parent (`fillMaxHeight()` inside); inside a `Row`, give the line its height with `Modifier.height(<marking height>.dp)` or let the `Row` bound it. With `color` filled, pass `color = <color>`. For an inset at the top and bottom use `Modifier.padding(vertical = <paddingHorizontal>.dp)`, or `Modifier.padding(top = <paddingStart>.dp, bottom = <paddingEnd>.dp)` with the per-end insets."
                   }
                 }
               },
@@ -24148,37 +24126,37 @@
             {
               "name": "Horizontal",
               "values": {
-                "orientation": "horizontal"
+                "composable": "HorizontalDivider"
               }
             },
             {
               "name": "Horizontal with inset",
               "values": {
-                "orientation": "horizontal",
+                "composable": "HorizontalDivider",
                 "thickness": 1,
-                "inset": 16
+                "paddingHorizontal": 16
               }
             },
             {
               "name": "Vertical",
               "values": {
-                "orientation": "vertical",
+                "composable": "VerticalDivider",
                 "thickness": 1
               }
             },
             {
               "name": "Inset per end",
               "values": {
-                "orientation": "horizontal",
-                "insetStart": 16,
-                "insetEnd": 48
+                "composable": "HorizontalDivider",
+                "paddingStart": 16,
+                "paddingEnd": 48
               }
             }
           ],
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: the divider has no inset parameter; apply `inset`, `insetStart` and `insetEnd` as `Modifier.padding` around it in the code",
+              "message": "compose: the divider has no inset parameter; apply `paddingHorizontal`, `paddingStart` and `paddingEnd` as `Modifier.padding` around it in the code",
               "ref": "docs/divider.md"
             }
           ]
@@ -24205,12 +24183,12 @@
           "doc": "docs/alert-dialog.md",
           "fields": [
             {
-              "key": "style",
-              "label": "style",
+              "key": "composable",
+              "label": "composable",
               "type": "enum",
-              "default": "standard",
-              "options": ["standard", "basic"],
-              "description": "standard (AlertDialog, with title, text and buttons) or basic (BasicAlertDialog, just the window: the content is built by hand and requires an opt-in).",
+              "default": "AlertDialog",
+              "options": ["AlertDialog", "BasicAlertDialog"],
+              "description": "The composable that draws it: AlertDialog, BasicAlertDialog.",
               "codeOnly": true
             },
             {
@@ -24248,8 +24226,8 @@
               "description": "Icon above the title. Empty = no icon."
             },
             {
-              "key": "contentDescription",
-              "label": "contentDescription",
+              "key": "iconContentDescription",
+              "label": "iconContentDescription",
               "type": "string",
               "description": "Accessibility text of the icon (goes in the Icon's `contentDescription`). Empty = decorative icon.",
               "codeOnly": true
@@ -24448,13 +24426,13 @@
             "compose": {
               "symbol": "androidx.compose.material3.AlertDialog",
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/AlertDialog.kt",
-              "notes": "Stable, no opt-in: use the overload with `confirmButton` (the `content` one is `@Deprecated` and experimental). `AlertDialog(onDismissRequest = { … }, confirmButton = { TextButton(onClick = { … }) { Text(<confirmButton>) } }, dismissButton = { TextButton(onClick = { … }) { Text(<dismissButton>) } }, icon = { … }, title = { Text(<title>) }, text = { Text(<text>) })`. `dismissButton`, `icon`, `title` and `text` are emitted only when the field is filled (the parameters are optional and `null` by default). `onDismissRequest` closes the dialog (clears the state that shows it) and is not called by the buttons. With `icon` filled: `icon = { Icon(Icons.Filled.<icon>, contentDescription = <contentDescription>) }` (without `contentDescription`, pass `null`); with an icon, the title is centered. The width goes from 280 to 560 dp by content and the dialog is a window over the screen, not part of the layout: declare it where the state that opens it lives (`if (showDialog) AlertDialog(…)`). The dialog's accessible name is `title` (or `text`); the `contentDescription` field is the one of the `icon` part. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "notes": "Stable, no opt-in: use the overload with `confirmButton` (the `content` one is `@Deprecated` and experimental). `AlertDialog(onDismissRequest = { … }, confirmButton = { TextButton(onClick = { … }) { Text(<confirmButton>) } }, dismissButton = { TextButton(onClick = { … }) { Text(<dismissButton>) } }, icon = { … }, title = { Text(<title>) }, text = { Text(<text>) })`. `dismissButton`, `icon`, `title` and `text` are emitted only when the field is filled (the parameters are optional and `null` by default). `onDismissRequest` closes the dialog (clears the state that shows it) and is not called by the buttons. With `icon` filled: `icon = { Icon(Icons.Filled.<icon>, contentDescription = <iconContentDescription>) }` (without `iconContentDescription`, pass `null`); with an icon, the title is centered. The width goes from 280 to 560 dp by content and the dialog is a window over the screen, not part of the layout: declare it where the state that opens it lives (`if (showDialog) AlertDialog(…)`). The dialog's accessible name is `title` (or `text`); the `iconContentDescription` field is the one of the `icon` part. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
               "variants": {
-                "field": "style",
+                "field": "composable",
                 "cases": {
-                  "basic": {
+                  "BasicAlertDialog": {
                     "symbol": "androidx.compose.material3.BasicAlertDialog",
-                    "notes": "Requires @OptIn(ExperimentalMaterial3Api::class) (the `BasicAlertDialog` is experimental at the pinned commit). It only opens the window: `BasicAlertDialog(onDismissRequest = { … }) { … }`, and the content has no style of its own. To look like the M3 dialog, build `Surface(shape = AlertDialogDefaults.shape, tonalElevation = AlertDialogDefaults.TonalElevation) { Column(Modifier.padding(24.dp)) { … } }` with `Text(<title>, style = MaterialTheme.typography.headlineSmall)`, `Text(<text>, style = MaterialTheme.typography.bodyMedium)` and a `Row(Modifier.align(Alignment.End))` with `TextButton`s for `dismissButton` and `confirmButton` (24 dp of spacing between the parts and 8 dp between the buttons). With `icon` filled, the icon goes before the title, centered: `Icon(Icons.Filled.<icon>, contentDescription = <contentDescription>)` (without `contentDescription`, pass `null`). The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+                    "notes": "Requires @OptIn(ExperimentalMaterial3Api::class) (the `BasicAlertDialog` is experimental at the pinned commit). It only opens the window: `BasicAlertDialog(onDismissRequest = { … }) { … }`, and the content has no style of its own. To look like the M3 dialog, build `Surface(shape = AlertDialogDefaults.shape, tonalElevation = AlertDialogDefaults.TonalElevation) { Column(Modifier.padding(24.dp)) { … } }` with `Text(<title>, style = MaterialTheme.typography.headlineSmall)`, `Text(<text>, style = MaterialTheme.typography.bodyMedium)` and a `Row(Modifier.align(Alignment.End))` with `TextButton`s for `dismissButton` and `confirmButton` (24 dp of spacing between the parts and 8 dp between the buttons). With `icon` filled, the icon goes before the title, centered: `Icon(Icons.Filled.<icon>, contentDescription = <iconContentDescription>)` (without `iconContentDescription`, pass `null`). The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
                     "params": {
                       "confirmButton": null,
                       "shape": null,
@@ -24467,9 +24445,7 @@
                       "title": null,
                       "text": null
                     },
-                    "slots": {
-                      "content": null
-                    }
+                    "slots": { "content": null }
                   }
                 }
               },
@@ -24663,7 +24639,7 @@
             {
               "name": "Confirmation with icon",
               "values": {
-                "style": "standard",
+                "composable": "AlertDialog",
                 "icon": "delete",
                 "title": "Discard draft?",
                 "text": "The draft will be deleted and cannot be recovered.",
@@ -24674,7 +24650,7 @@
             {
               "name": "Information only",
               "values": {
-                "style": "standard",
+                "composable": "AlertDialog",
                 "title": "Sync complete",
                 "text": "Your data is up to date on all devices.",
                 "confirmButton": "OK"
@@ -24683,7 +24659,7 @@
             {
               "name": "Basic with title and text",
               "values": {
-                "style": "basic",
+                "composable": "BasicAlertDialog",
                 "title": "Sign out?",
                 "text": "You will need to sign in again to see your messages.",
                 "confirmButton": "Sign out",
@@ -24693,7 +24669,7 @@
             {
               "name": "Buttons on two lines",
               "values": {
-                "style": "standard",
+                "composable": "AlertDialog",
                 "title": "Discard draft?",
                 "text": "The draft will be deleted.",
                 "confirmButton": "Discard the draft now",
@@ -24725,7 +24701,7 @@
                 "when": "icon",
                 "role": "image",
                 "label": {
-                  "fields": ["contentDescription"],
+                  "fields": ["iconContentDescription"],
                   "required": false
                 }
               }
@@ -24760,12 +24736,12 @@
           "doc": "docs/dropdown-menu.md",
           "fields": [
             {
-              "key": "style",
-              "label": "style",
+              "key": "composable",
+              "label": "composable",
               "type": "enum",
-              "default": "menu",
-              "options": ["menu", "exposed"],
-              "description": "menu (DropdownMenu, popup anchored to an element) or exposed (ExposedDropdownMenuBox, text field with the menu attached to it; requires an opt-in)."
+              "default": "DropdownMenu",
+              "options": ["DropdownMenu", "ExposedDropdownMenu"],
+              "description": "The composable that draws it: DropdownMenu, ExposedDropdownMenu."
             },
             {
               "key": "items",
@@ -24910,14 +24886,14 @@
               "description": "Elevation of the shadow below the menu, in dp."
             },
             {
-              "key": "width",
-              "label": "width",
+              "key": "borderWidth",
+              "label": "borderWidth",
               "type": "number",
-              "description": "Border width of the menu, in dp (Compose's `border = BorderStroke(width, color)`): draws the border together with `color`. Empty = no border."
+              "description": "Border width of the menu, in dp (Compose's `border = BorderStroke(width, color)`): draws the border together with `borderColor`. Empty = no border."
             },
             {
-              "key": "color",
-              "label": "color",
+              "key": "borderColor",
+              "label": "borderColor",
               "type": "enum",
               "options": [
                 "primary",
@@ -24957,7 +24933,7 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Border color of the menu (Compose's `border = BorderStroke(width, color)`), drawn only with `width`. Empty = outline."
+              "description": "Border color of the menu (Compose's `border = BorderStroke(width, color)`), drawn only with `borderWidth`. Empty = outline."
             }
           ],
           "code": {
@@ -24970,14 +24946,14 @@
                 "containerColor": "containerColor",
                 "tonalElevation": "tonalElevation",
                 "shadowElevation": "shadowElevation",
-                "width": "border.width",
-                "color": "border.color"
+                "borderWidth": "border.width",
+                "borderColor": "border.color"
               },
               "notes": "Stable, no opt-in. The menu is a popup anchored to the composable where it is declared: put it in a `Box` next to the anchor element (the `IconButton` that opens it) and connect `expanded` to a screen state (`var expanded by remember { mutableStateOf(<expanded>) }`), with `onDismissRequest = { expanded = false }`. Inside, one `DropdownMenuItem` per row of `items`: `text = { Text(<text>) }`, `onClick = { expanded = false; … }`, `leadingIcon = { Icon(Icons.Filled.<leadingIcon>, contentDescription = null) }` and `trailingIcon = { Icon(Icons.Filled.<trailingIcon>, contentDescription = null) }` only when filled, and `enabled = <enabled>`. The width goes from 112 to 280 dp by content. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`. Anchored (`anchor`, side `bottom`, alignment `start`), the menu opens right below the element, aligned to its start: it is the `DropdownMenu` declared next to the element, with the default `offset` `DpOffset(0.dp, 0.dp)`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
               "variants": {
-                "field": "style",
+                "field": "composable",
                 "cases": {
-                  "exposed": {
+                  "ExposedDropdownMenu": {
                     "symbol": "androidx.compose.material3.ExposedDropdownMenuBox",
                     "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/ExposedDropdownMenu.kt",
                     "notes": "Requires @OptIn(ExperimentalMaterial3Api::class) (the `ExposedDropdownMenuBox` and the `ExposedDropdownMenu` are experimental at the pinned commit). `ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) { … }`, with `expanded` connected to a screen state (`var expanded by remember { mutableStateOf(<expanded>) }`). Inside go a `TextField` (or `OutlinedTextField`, as in the text-field type) with `value = <value>`, `onValueChange = {}`, `readOnly = true`, `label = { Text(<label>) }`, `trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) }` and `Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)` (the argument-less `menuAnchor()` is `@Deprecated`), and then `ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) { … }`, an extension of the `ExposedDropdownMenuBoxScope`, with one `DropdownMenuItem` per row of `items` (`onClick` stores the choice, updates `<value>` and closes with `expanded = false`; `contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding`). The menu has the width of the field (`matchAnchorWidth = true`, the default).",
@@ -24986,8 +24962,8 @@
                       "containerColor": null,
                       "tonalElevation": null,
                       "shadowElevation": null,
-                      "width": null,
-                      "color": null
+                      "borderWidth": null,
+                      "borderColor": null
                     }
                   }
                 }
@@ -25039,7 +25015,7 @@
                   "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 },
-                "color": {
+                "borderColor": {
                   "primary": "MaterialTheme.colorScheme.primary",
                   "onPrimary": "MaterialTheme.colorScheme.onPrimary",
                   "primaryContainer": "MaterialTheme.colorScheme.primaryContainer",
@@ -25081,7 +25057,7 @@
               "formats": {
                 "tonalElevation": "{value}.dp",
                 "shadowElevation": "{value}.dp",
-                "width": "{value}.dp"
+                "borderWidth": "{value}.dp"
               },
               "calls": {
                 "border": "BorderStroke"
@@ -25092,7 +25068,7 @@
             {
               "name": "Open menu",
               "values": {
-                "style": "menu",
+                "composable": "DropdownMenu",
                 "expanded": "true",
                 "items": [
                   {
@@ -25122,7 +25098,7 @@
             {
               "name": "Closed exposed field",
               "values": {
-                "style": "exposed",
+                "composable": "ExposedDropdownMenu",
                 "expanded": "false",
                 "label": "Country",
                 "value": "Brazil",
@@ -25154,7 +25130,7 @@
             {
               "name": "Open exposed field",
               "values": {
-                "style": "exposed",
+                "composable": "ExposedDropdownMenu",
                 "expanded": "true",
                 "label": "Language",
                 "value": "Portuguese",
@@ -25172,7 +25148,7 @@
             {
               "name": "Hovered",
               "values": {
-                "style": "exposed",
+                "composable": "ExposedDropdownMenu",
                 "expanded": "false",
                 "label": "Country",
                 "value": "Brazil",
@@ -25205,7 +25181,7 @@
             {
               "name": "Focused",
               "values": {
-                "style": "exposed",
+                "composable": "ExposedDropdownMenu",
                 "expanded": "true",
                 "label": "Language",
                 "value": "Portuguese",
@@ -25224,7 +25200,7 @@
             {
               "name": "Items of different widths",
               "values": {
-                "style": "menu",
+                "composable": "DropdownMenu",
                 "expanded": "true",
                 "items": [
                   {
@@ -27760,9 +27736,9 @@
         {
           "id": "bottom-app-bar",
           "name": "Bottom app bar",
-          "description": "Bottom bar of the screen with up to four icon actions and, optionally, a floating action button (FAB) built in on the right. In the Scaffold it goes in bottomBar.",
+          "description": "Bottom bar of the screen with icon actions (children of `actions`) and, optionally, a floating action button (FAB) built in on the right. In the Scaffold it goes in bottomBar.",
           "usage": {
-            "when": "A bar at the bottom of the screen with up to four icon actions of the current screen and, optionally, a floating action button.",
+            "when": "A bar at the bottom of the screen with the icon actions of the current screen and, optionally, a floating action button.",
             "whenNot": "Switching between top-level destinations: navigation-bar. The title and actions at the top: top-app-bar. A single main action: fab.",
             "aliases": ["bottom bar", "bottom toolbar", "action bar at the bottom"],
             "related": ["top-app-bar", "navigation-bar", "fab", "icon-button"]
@@ -27770,58 +27746,6 @@
           "component": "components/bottom-app-bar.json",
           "doc": "docs/bottom-app-bar.md",
           "fields": [
-            {
-              "key": "actionIcon1",
-              "label": "actionIcon1",
-              "type": "icon",
-              "description": "First action icon, on the left. Empty = no action."
-            },
-            {
-              "key": "actionIcon1Description",
-              "label": "actionIcon1Description",
-              "type": "string",
-              "description": "Accessible name of action 1 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
-              "codeOnly": true
-            },
-            {
-              "key": "actionIcon2",
-              "label": "actionIcon2",
-              "type": "icon",
-              "description": "Second action icon. Empty = no action."
-            },
-            {
-              "key": "actionIcon2Description",
-              "label": "actionIcon2Description",
-              "type": "string",
-              "description": "Accessible name of action 2 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
-              "codeOnly": true
-            },
-            {
-              "key": "actionIcon3",
-              "label": "actionIcon3",
-              "type": "icon",
-              "description": "Third action icon. Empty = no action."
-            },
-            {
-              "key": "actionIcon3Description",
-              "label": "actionIcon3Description",
-              "type": "string",
-              "description": "Accessible name of action 3 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
-              "codeOnly": true
-            },
-            {
-              "key": "actionIcon4",
-              "label": "actionIcon4",
-              "type": "icon",
-              "description": "Fourth action icon. Empty = no action."
-            },
-            {
-              "key": "actionIcon4Description",
-              "label": "actionIcon4Description",
-              "type": "string",
-              "description": "Accessible name of action 4 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
-              "codeOnly": true
-            },
             {
               "key": "floatingActionButton",
               "label": "floatingActionButton",
@@ -27836,8 +27760,8 @@
               ]
             },
             {
-              "key": "floatingActionButtonDescription",
-              "label": "floatingActionButtonDescription",
+              "key": "floatingActionButtonContentDescription",
+              "label": "floatingActionButtonContentDescription",
               "type": "string",
               "description": "Accessible name of the floating button (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
               "codeOnly": true
@@ -27937,14 +27861,14 @@
               "description": "Tonal elevation of the bar, in dp. When `containerColor` is `ColorScheme.surface`, a translucent overlay of the primary color is applied: the larger the value, the darker in the light theme and the lighter in the dark theme."
             },
             {
-              "key": "horizontal",
-              "label": "horizontal",
+              "key": "contentPaddingHorizontal",
+              "label": "contentPaddingHorizontal",
               "type": "number",
               "description": "Horizontal measure, in dp."
             },
             {
-              "key": "vertical",
-              "label": "vertical",
+              "key": "contentPaddingVertical",
+              "label": "contentPaddingVertical",
               "type": "number",
               "description": "Vertical measure, in dp."
             }
@@ -27953,13 +27877,13 @@
             "compose": {
               "symbol": "androidx.compose.material3.BottomAppBar",
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/AppBar.kt",
-              "notes": "Stable overload `BottomAppBar(actions = { … }, floatingActionButton = { … })`, without `scrollBehavior` (the overload with `scrollBehavior` requires `@OptIn(ExperimentalMaterial3Api::class)` and is not used here). Each filled `actionIcon1` to `actionIcon4` becomes an `IconButton(onClick = …) { Icon(Icons.Filled.<actionIconN>, contentDescription = <actionIconNDescription>) }` inside `actions = { … }` (a `RowScope`, from left to right). With `floatingActionButton` filled, `floatingActionButton = { FloatingActionButton(onClick = …, containerColor = BottomAppBarDefaults.bottomAppBarFabColor, elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation()) { Icon(Icons.Filled.<floatingActionButton>, contentDescription = <floatingActionButtonDescription>) } }`; empty = omit the parameter. Inside a Scaffold, the bar goes in `bottomBar`. The height (80, plus the system navigation bar) belongs to the component: width and position come from the `Modifier`. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. With child markings in the `actions` slot the node carries `actions = { … }` with an `IconButton` (or the child's own call) for each one, and the `actionIcon1` to `actionIcon4` of `values` are the default content that the children replace (they are not arguments then); with a child in the `floatingActionButton` slot the node carries `floatingActionButton = { … }` with it and the `floatingActionButton` field's icon is not used. Without child markings the arguments are the ones above. The accessible names are fields (`actionIcon1Description`, `actionIcon2Description`, `actionIcon3Description`, `actionIcon4Description` and `floatingActionButtonDescription`): they go in the `contentDescription` of the `Icon` and are not arguments of the bar (`get_code_hints` hands them over in `accessibility.parts`). A child in a slot answers for its own label. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "notes": "Stable overload `BottomAppBar(actions = { … }, floatingActionButton = { … })`, without `scrollBehavior` (the overload with `scrollBehavior` requires `@OptIn(ExperimentalMaterial3Api::class)` and is not used here). Each child marking in the `actions` slot (an `icon-button`, an `icon-toggle-button` or an `icon`) becomes its own call inside `actions = { … }` (a `RowScope`, from left to right). With `floatingActionButton` filled, `floatingActionButton = { FloatingActionButton(onClick = …, containerColor = BottomAppBarDefaults.bottomAppBarFabColor, elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation()) { Icon(Icons.Filled.<floatingActionButton>, contentDescription = <floatingActionButtonContentDescription>) } }`; empty = omit the parameter. Inside a Scaffold, the bar goes in `bottomBar`. The height (80, plus the system navigation bar) belongs to the component: width and position come from the `Modifier`. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. With a child in the `floatingActionButton` slot the node carries `floatingActionButton = { … }` with it and the `floatingActionButton` field's icon is not used. The floating button's accessible name is the `floatingActionButtonContentDescription` field: it goes in the `contentDescription` of its `Icon` and is not an argument of the bar (`get_code_hints` hands it over in `accessibility.parts`). A child in a slot answers for its own label. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
               "params": {
                 "containerColor": "containerColor",
                 "contentColor": "contentColor",
                 "tonalElevation": "tonalElevation",
-                "horizontal": "contentPadding.horizontal",
-                "vertical": "contentPadding.vertical"
+                "contentPaddingHorizontal": "contentPadding.horizontal",
+                "contentPaddingVertical": "contentPadding.vertical"
               },
               "values": {
                 "containerColor": {
@@ -28041,8 +27965,8 @@
               },
               "formats": {
                 "tonalElevation": "{value}.dp",
-                "horizontal": "{value}.dp",
-                "vertical": "{value}.dp"
+                "contentPaddingHorizontal": "{value}.dp",
+                "contentPaddingVertical": "{value}.dp"
               },
               "calls": {
                 "contentPadding": "PaddingValues"
@@ -28053,37 +27977,13 @@
             {
               "name": "With floating button",
               "values": {
-                "actionIcon1": "check",
-                "actionIcon1Description": "Done",
-                "actionIcon2": "edit",
-                "actionIcon2Description": "Edit",
-                "actionIcon3": "favorite",
-                "actionIcon3Description": "Favorite",
                 "floatingActionButton": "add",
-                "floatingActionButtonDescription": "Add"
+                "floatingActionButtonContentDescription": "Add"
               }
             },
             {
-              "name": "Four actions",
-              "values": {
-                "actionIcon1": "home",
-                "actionIcon1Description": "Home",
-                "actionIcon2": "search",
-                "actionIcon2Description": "Search",
-                "actionIcon3": "person",
-                "actionIcon3Description": "Profile",
-                "actionIcon4": "settings",
-                "actionIcon4Description": "Settings"
-              }
-            },
-            {
-              "name": "One action and button",
-              "values": {
-                "actionIcon1": "search",
-                "actionIcon1Description": "Search",
-                "floatingActionButton": "edit",
-                "floatingActionButtonDescription": "Edit"
-              }
+              "name": "Without floating button",
+              "values": {}
             }
           ],
           "slots": [
@@ -28104,48 +28004,12 @@
           "accessibility": {
             "parts": [
               {
-                "id": "actionIcon1",
-                "name": "Action icon 1",
-                "when": "actionIcon1",
-                "role": "button",
-                "label": {
-                  "fields": ["actionIcon1Description"]
-                }
-              },
-              {
-                "id": "actionIcon2",
-                "name": "Action icon 2",
-                "when": "actionIcon2",
-                "role": "button",
-                "label": {
-                  "fields": ["actionIcon2Description"]
-                }
-              },
-              {
-                "id": "actionIcon3",
-                "name": "Action icon 3",
-                "when": "actionIcon3",
-                "role": "button",
-                "label": {
-                  "fields": ["actionIcon3Description"]
-                }
-              },
-              {
-                "id": "actionIcon4",
-                "name": "Action icon 4",
-                "when": "actionIcon4",
-                "role": "button",
-                "label": {
-                  "fields": ["actionIcon4Description"]
-                }
-              },
-              {
                 "id": "floatingActionButton",
                 "name": "Floating action button",
                 "when": "floatingActionButton",
                 "role": "button",
                 "label": {
-                  "fields": ["floatingActionButtonDescription"]
+                  "fields": ["floatingActionButtonContentDescription"]
                 }
               }
             ]
@@ -28193,12 +28057,16 @@
               ]
             },
             {
-              "key": "style",
-              "label": "style",
+              "key": "composable",
+              "label": "composable",
               "type": "enum",
-              "default": "multi-browse",
-              "options": ["multi-browse", "uncontained", "centered-hero"],
-              "description": "multi-browse (HorizontalMultiBrowseCarousel), uncontained (HorizontalUncontainedCarousel) or centered-hero (HorizontalCenteredHeroCarousel)."
+              "default": "HorizontalMultiBrowseCarousel",
+              "options": [
+                "HorizontalMultiBrowseCarousel",
+                "HorizontalUncontainedCarousel",
+                "HorizontalCenteredHeroCarousel"
+              ],
+              "description": "The composable that draws it: HorizontalMultiBrowseCarousel, HorizontalUncontainedCarousel, HorizontalCenteredHeroCarousel."
             },
             {
               "key": "preferredItemWidth",
@@ -28274,14 +28142,14 @@
               "description": "Maximum allowed width of the small items, in dp. The small item's width is chosen between `minSmallItemWidth` and `maxSmallItemWidth`, according to `preferredItemWidth` and the carousel width."
             },
             {
-              "key": "horizontal",
-              "label": "horizontal",
+              "key": "contentPaddingHorizontal",
+              "label": "contentPaddingHorizontal",
               "type": "number",
               "description": "Horizontal measure, in dp."
             },
             {
-              "key": "vertical",
-              "label": "vertical",
+              "key": "contentPaddingVertical",
+              "label": "contentPaddingVertical",
               "type": "number",
               "description": "Vertical measure, in dp."
             },
@@ -28302,19 +28170,17 @@
                 "userScrollEnabled": "userScrollEnabled",
                 "minSmallItemWidth": "minSmallItemWidth",
                 "maxSmallItemWidth": "maxSmallItemWidth",
-                "horizontal": "contentPadding.horizontal",
-                "vertical": "contentPadding.vertical"
+                "contentPaddingHorizontal": "contentPadding.horizontal",
+                "contentPaddingVertical": "contentPadding.vertical"
               },
               "notes": "Requires @OptIn(ExperimentalMaterial3Api::class) (the three carousels, the `CarouselState` and the `CarouselItemScope` are experimental at the pinned commit). `state = rememberCarouselState { <number of rows of items> }` (the `itemCount` is the trailing lambda) and `content = { index -> … }` draws the item `items[index]`, inside the `CarouselItemScope`: a remote image with the app's loader (for example Coil `AsyncImage(model = <image>, contentDescription = <label>, contentScale = ContentScale.Crop, modifier = Modifier.height(205.dp).maskClip(MaterialTheme.shapes.extraLarge))`, outside androidx); `maskClip` belongs to the item's scope and gives the clip that follows the scroll; a filled `label` becomes a `Text(<label>)` over the image, in a `Box`. The item width is a required parameter depending on the style: `preferredItemWidth = <preferredItemWidth>.dp` in multi-browse and `itemWidth = <itemWidth>.dp` in uncontained; centered-hero takes no width (the optional `maxItemWidth` is not mapped). `itemSpacing` becomes `<itemSpacing>.dp`. The height comes from the item (`Modifier.height(…)`), not from the carousel. Size: `fillMaxWidth` becomes `Modifier.fillMaxWidth()` and `fillMaxHeight` becomes `Modifier.fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and the marking's `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row or Column).",
               "variants": {
-                "field": "style",
+                "field": "composable",
                 "cases": {
-                  "multi-browse": {
-                    "params": {
-                      "preferredItemWidth": "preferredItemWidth"
-                    }
+                  "HorizontalMultiBrowseCarousel": {
+                    "params": { "preferredItemWidth": "preferredItemWidth" }
                   },
-                  "uncontained": {
+                  "HorizontalUncontainedCarousel": {
                     "symbol": "androidx.compose.material3.carousel.HorizontalUncontainedCarousel",
                     "params": {
                       "itemWidth": "itemWidth",
@@ -28322,19 +28188,15 @@
                       "minSmallItemWidth": null,
                       "maxSmallItemWidth": null
                     },
-                    "formats": {
-                      "itemWidth": "{value}.dp"
-                    }
+                    "formats": { "itemWidth": "{value}.dp" }
                   },
-                  "centered-hero": {
+                  "HorizontalCenteredHeroCarousel": {
                     "symbol": "androidx.compose.material3.carousel.HorizontalCenteredHeroCarousel",
                     "params": {
                       "maxItemWidth": "maxItemWidth",
                       "preferredItemWidth": null
                     },
-                    "formats": {
-                      "maxItemWidth": "{value}.dp"
-                    }
+                    "formats": { "maxItemWidth": "{value}.dp" }
                   }
                 }
               },
@@ -28343,8 +28205,8 @@
                 "itemSpacing": "{value}.dp",
                 "minSmallItemWidth": "{value}.dp",
                 "maxSmallItemWidth": "{value}.dp",
-                "horizontal": "{value}.dp",
-                "vertical": "{value}.dp"
+                "contentPaddingHorizontal": "{value}.dp",
+                "contentPaddingVertical": "{value}.dp"
               },
               "calls": {
                 "contentPadding": "PaddingValues"
@@ -28355,7 +28217,7 @@
             {
               "name": "Multi-browse",
               "values": {
-                "style": "multi-browse",
+                "composable": "HorizontalMultiBrowseCarousel",
                 "preferredItemWidth": 186,
                 "itemSpacing": 8,
                 "width": "fillMaxWidth",
@@ -28379,7 +28241,7 @@
             {
               "name": "Uncontained",
               "values": {
-                "style": "uncontained",
+                "composable": "HorizontalUncontainedCarousel",
                 "itemWidth": 140,
                 "itemSpacing": 12,
                 "width": "fillMaxWidth",
@@ -28403,7 +28265,7 @@
             {
               "name": "Centered hero",
               "values": {
-                "style": "centered-hero",
+                "composable": "HorizontalCenteredHeroCarousel",
                 "itemSpacing": 8,
                 "width": "fillMaxWidth",
                 "height": "fixed",
@@ -35010,6 +34872,30 @@
       "to": 27,
       "steps": [
         {
+          "op": "fields-to-children",
+          "type": "bottom-app-bar",
+          "slot": "actions",
+          "childType": "icon-button",
+          "groups": [
+            {
+              "actionIcon1": "content",
+              "actionIcon1Description": "contentDescription"
+            },
+            {
+              "actionIcon2": "content",
+              "actionIcon2Description": "contentDescription"
+            },
+            {
+              "actionIcon3": "content",
+              "actionIcon3Description": "contentDescription"
+            },
+            {
+              "actionIcon4": "content",
+              "actionIcon4Description": "contentDescription"
+            }
+          ]
+        },
+        {
           "op": "field-to-marking",
           "type": "surface",
           "field": "weight",
@@ -35250,6 +35136,276 @@
           "to": "contentPaddingVertical"
         },
         {
+          "op": "rename-field",
+          "type": "button",
+          "from": "label",
+          "to": "contentText"
+        },
+        {
+          "op": "rename-field",
+          "type": "button",
+          "from": "icon",
+          "to": "contentIcon"
+        },
+        {
+          "op": "rename-field",
+          "type": "button",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "button",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "button",
+          "from": "horizontal",
+          "to": "contentPaddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "button",
+          "from": "vertical",
+          "to": "contentPaddingVertical"
+        },
+        {
+          "op": "rename-field",
+          "type": "fab",
+          "from": "icon",
+          "to": "content"
+        },
+        {
+          "op": "rename-field",
+          "type": "fab",
+          "from": "size",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "chip",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "chip",
+          "from": "leadingIconDescription",
+          "to": "leadingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "chip",
+          "from": "trailingIconDescription",
+          "to": "trailingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "chip",
+          "from": "width",
+          "to": "borderWidth"
+        },
+        {
+          "op": "rename-field",
+          "type": "chip",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "card",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "card",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "list-item",
+          "from": "leadingIcon",
+          "to": "leadingContentIcon"
+        },
+        {
+          "op": "rename-field",
+          "type": "list-item",
+          "from": "leadingImage",
+          "to": "leadingContentImage"
+        },
+        {
+          "op": "rename-field",
+          "type": "list-item",
+          "from": "trailingContent",
+          "to": "trailingContentText"
+        },
+        {
+          "op": "rename-field",
+          "type": "list-item",
+          "from": "trailingIcon",
+          "to": "trailingContentIcon"
+        },
+        {
+          "op": "rename-field",
+          "type": "bottom-sheet",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-button",
+          "from": "icon",
+          "to": "content"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-button",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-button",
+          "from": "width",
+          "to": "borderWidth"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-button",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-toggle-button",
+          "from": "icon",
+          "to": "content"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-toggle-button",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-toggle-button",
+          "from": "width",
+          "to": "borderWidth"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-toggle-button",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "date-picker",
+          "from": "selection",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "divider",
+          "from": "orientation",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "divider",
+          "from": "inset",
+          "to": "paddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "divider",
+          "from": "insetStart",
+          "to": "paddingStart"
+        },
+        {
+          "op": "rename-field",
+          "type": "divider",
+          "from": "insetEnd",
+          "to": "paddingEnd"
+        },
+        {
+          "op": "rename-field",
+          "type": "dropdown-menu",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "dropdown-menu",
+          "from": "width",
+          "to": "borderWidth"
+        },
+        {
+          "op": "rename-field",
+          "type": "dropdown-menu",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "alert-dialog",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "alert-dialog",
+          "from": "contentDescription",
+          "to": "iconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "badge",
+          "from": "count",
+          "to": "content"
+        },
+        {
+          "op": "rename-field",
+          "type": "bottom-app-bar",
+          "from": "floatingActionButtonDescription",
+          "to": "floatingActionButtonContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "bottom-app-bar",
+          "from": "horizontal",
+          "to": "contentPaddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "bottom-app-bar",
+          "from": "vertical",
+          "to": "contentPaddingVertical"
+        },
+        {
+          "op": "rename-field",
+          "type": "carousel",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "carousel",
+          "from": "horizontal",
+          "to": "contentPaddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "carousel",
+          "from": "vertical",
+          "to": "contentPaddingVertical"
+        },
+        {
           "op": "map-values",
           "type": "scaffold",
           "field": "width",
@@ -35506,7 +35662,116 @@
           "type": "swipe-to-dismiss",
           "field": "height",
           "values": { "fill": "fillMaxHeight" }
-        }
+        },
+        {
+          "op": "map-values",
+          "type": "button",
+          "field": "composable",
+          "values": {
+            "filled": "Button",
+            "tonal": "FilledTonalButton",
+            "outlined": "OutlinedButton",
+            "text": "TextButton",
+            "elevated": "ElevatedButton"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "fab",
+          "field": "composable",
+          "values": {
+            "small": "SmallFloatingActionButton",
+            "regular": "FloatingActionButton",
+            "large": "LargeFloatingActionButton"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "chip",
+          "field": "composable",
+          "values": {
+            "assist": "AssistChip",
+            "assist-elevated": "ElevatedAssistChip",
+            "filter": "FilterChip",
+            "filter-elevated": "ElevatedFilterChip",
+            "input": "InputChip",
+            "suggestion": "SuggestionChip",
+            "suggestion-elevated": "ElevatedSuggestionChip"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "card",
+          "field": "composable",
+          "values": {
+            "filled": "Card",
+            "elevated": "ElevatedCard",
+            "outlined": "OutlinedCard"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "bottom-sheet",
+          "field": "composable",
+          "values": { "modal": "ModalBottomSheet", "standard": "BottomSheetScaffold" }
+        },
+        {
+          "op": "map-values",
+          "type": "icon-button",
+          "field": "composable",
+          "values": {
+            "standard": "IconButton",
+            "filled": "FilledIconButton",
+            "tonal": "FilledTonalIconButton",
+            "outlined": "OutlinedIconButton"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "icon-toggle-button",
+          "field": "composable",
+          "values": {
+            "standard": "IconToggleButton",
+            "filled": "FilledIconToggleButton",
+            "tonal": "FilledTonalIconToggleButton",
+            "outlined": "OutlinedIconToggleButton"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "date-picker",
+          "field": "composable",
+          "values": { "single": "DatePicker", "range": "DateRangePicker" }
+        },
+        {
+          "op": "map-values",
+          "type": "divider",
+          "field": "composable",
+          "values": { "horizontal": "HorizontalDivider", "vertical": "VerticalDivider" }
+        },
+        {
+          "op": "map-values",
+          "type": "dropdown-menu",
+          "field": "composable",
+          "values": { "menu": "DropdownMenu", "exposed": "ExposedDropdownMenu" }
+        },
+        {
+          "op": "map-values",
+          "type": "alert-dialog",
+          "field": "composable",
+          "values": { "standard": "AlertDialog", "basic": "BasicAlertDialog" }
+        },
+        {
+          "op": "map-values",
+          "type": "carousel",
+          "field": "composable",
+          "values": {
+            "multi-browse": "HorizontalMultiBrowseCarousel",
+            "uncontained": "HorizontalUncontainedCarousel",
+            "centered-hero": "HorizontalCenteredHeroCarousel"
+          }
+        },
+        { "op": "remove-field", "type": "badge", "field": "style" }
       ]
     },
     {
@@ -35514,6 +35779,30 @@
       "to": 27,
       "steps": [
         {
+          "op": "fields-to-children",
+          "type": "bottom-app-bar",
+          "slot": "actions",
+          "childType": "icon-button",
+          "groups": [
+            {
+              "actionIcon1": "content",
+              "actionIcon1Description": "contentDescription"
+            },
+            {
+              "actionIcon2": "content",
+              "actionIcon2Description": "contentDescription"
+            },
+            {
+              "actionIcon3": "content",
+              "actionIcon3Description": "contentDescription"
+            },
+            {
+              "actionIcon4": "content",
+              "actionIcon4Description": "contentDescription"
+            }
+          ]
+        },
+        {
           "op": "field-to-marking",
           "type": "surface",
           "field": "weight",
@@ -35754,6 +36043,276 @@
           "to": "contentPaddingVertical"
         },
         {
+          "op": "rename-field",
+          "type": "button",
+          "from": "label",
+          "to": "contentText"
+        },
+        {
+          "op": "rename-field",
+          "type": "button",
+          "from": "icon",
+          "to": "contentIcon"
+        },
+        {
+          "op": "rename-field",
+          "type": "button",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "button",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "button",
+          "from": "horizontal",
+          "to": "contentPaddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "button",
+          "from": "vertical",
+          "to": "contentPaddingVertical"
+        },
+        {
+          "op": "rename-field",
+          "type": "fab",
+          "from": "icon",
+          "to": "content"
+        },
+        {
+          "op": "rename-field",
+          "type": "fab",
+          "from": "size",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "chip",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "chip",
+          "from": "leadingIconDescription",
+          "to": "leadingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "chip",
+          "from": "trailingIconDescription",
+          "to": "trailingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "chip",
+          "from": "width",
+          "to": "borderWidth"
+        },
+        {
+          "op": "rename-field",
+          "type": "chip",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "card",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "card",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "list-item",
+          "from": "leadingIcon",
+          "to": "leadingContentIcon"
+        },
+        {
+          "op": "rename-field",
+          "type": "list-item",
+          "from": "leadingImage",
+          "to": "leadingContentImage"
+        },
+        {
+          "op": "rename-field",
+          "type": "list-item",
+          "from": "trailingContent",
+          "to": "trailingContentText"
+        },
+        {
+          "op": "rename-field",
+          "type": "list-item",
+          "from": "trailingIcon",
+          "to": "trailingContentIcon"
+        },
+        {
+          "op": "rename-field",
+          "type": "bottom-sheet",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-button",
+          "from": "icon",
+          "to": "content"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-button",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-button",
+          "from": "width",
+          "to": "borderWidth"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-button",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-toggle-button",
+          "from": "icon",
+          "to": "content"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-toggle-button",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-toggle-button",
+          "from": "width",
+          "to": "borderWidth"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-toggle-button",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "date-picker",
+          "from": "selection",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "divider",
+          "from": "orientation",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "divider",
+          "from": "inset",
+          "to": "paddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "divider",
+          "from": "insetStart",
+          "to": "paddingStart"
+        },
+        {
+          "op": "rename-field",
+          "type": "divider",
+          "from": "insetEnd",
+          "to": "paddingEnd"
+        },
+        {
+          "op": "rename-field",
+          "type": "dropdown-menu",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "dropdown-menu",
+          "from": "width",
+          "to": "borderWidth"
+        },
+        {
+          "op": "rename-field",
+          "type": "dropdown-menu",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "alert-dialog",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "alert-dialog",
+          "from": "contentDescription",
+          "to": "iconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "badge",
+          "from": "count",
+          "to": "content"
+        },
+        {
+          "op": "rename-field",
+          "type": "bottom-app-bar",
+          "from": "floatingActionButtonDescription",
+          "to": "floatingActionButtonContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "bottom-app-bar",
+          "from": "horizontal",
+          "to": "contentPaddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "bottom-app-bar",
+          "from": "vertical",
+          "to": "contentPaddingVertical"
+        },
+        {
+          "op": "rename-field",
+          "type": "carousel",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "carousel",
+          "from": "horizontal",
+          "to": "contentPaddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "carousel",
+          "from": "vertical",
+          "to": "contentPaddingVertical"
+        },
+        {
           "op": "map-values",
           "type": "scaffold",
           "field": "width",
@@ -36010,7 +36569,116 @@
           "type": "swipe-to-dismiss",
           "field": "height",
           "values": { "fill": "fillMaxHeight" }
-        }
+        },
+        {
+          "op": "map-values",
+          "type": "button",
+          "field": "composable",
+          "values": {
+            "filled": "Button",
+            "tonal": "FilledTonalButton",
+            "outlined": "OutlinedButton",
+            "text": "TextButton",
+            "elevated": "ElevatedButton"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "fab",
+          "field": "composable",
+          "values": {
+            "small": "SmallFloatingActionButton",
+            "regular": "FloatingActionButton",
+            "large": "LargeFloatingActionButton"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "chip",
+          "field": "composable",
+          "values": {
+            "assist": "AssistChip",
+            "assist-elevated": "ElevatedAssistChip",
+            "filter": "FilterChip",
+            "filter-elevated": "ElevatedFilterChip",
+            "input": "InputChip",
+            "suggestion": "SuggestionChip",
+            "suggestion-elevated": "ElevatedSuggestionChip"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "card",
+          "field": "composable",
+          "values": {
+            "filled": "Card",
+            "elevated": "ElevatedCard",
+            "outlined": "OutlinedCard"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "bottom-sheet",
+          "field": "composable",
+          "values": { "modal": "ModalBottomSheet", "standard": "BottomSheetScaffold" }
+        },
+        {
+          "op": "map-values",
+          "type": "icon-button",
+          "field": "composable",
+          "values": {
+            "standard": "IconButton",
+            "filled": "FilledIconButton",
+            "tonal": "FilledTonalIconButton",
+            "outlined": "OutlinedIconButton"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "icon-toggle-button",
+          "field": "composable",
+          "values": {
+            "standard": "IconToggleButton",
+            "filled": "FilledIconToggleButton",
+            "tonal": "FilledTonalIconToggleButton",
+            "outlined": "OutlinedIconToggleButton"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "date-picker",
+          "field": "composable",
+          "values": { "single": "DatePicker", "range": "DateRangePicker" }
+        },
+        {
+          "op": "map-values",
+          "type": "divider",
+          "field": "composable",
+          "values": { "horizontal": "HorizontalDivider", "vertical": "VerticalDivider" }
+        },
+        {
+          "op": "map-values",
+          "type": "dropdown-menu",
+          "field": "composable",
+          "values": { "menu": "DropdownMenu", "exposed": "ExposedDropdownMenu" }
+        },
+        {
+          "op": "map-values",
+          "type": "alert-dialog",
+          "field": "composable",
+          "values": { "standard": "AlertDialog", "basic": "BasicAlertDialog" }
+        },
+        {
+          "op": "map-values",
+          "type": "carousel",
+          "field": "composable",
+          "values": {
+            "multi-browse": "HorizontalMultiBrowseCarousel",
+            "uncontained": "HorizontalUncontainedCarousel",
+            "centered-hero": "HorizontalCenteredHeroCarousel"
+          }
+        },
+        { "op": "remove-field", "type": "badge", "field": "style" }
       ]
     },
     {
@@ -36018,6 +36686,30 @@
       "to": 27,
       "steps": [
         {
+          "op": "fields-to-children",
+          "type": "bottom-app-bar",
+          "slot": "actions",
+          "childType": "icon-button",
+          "groups": [
+            {
+              "actionIcon1": "content",
+              "actionIcon1Description": "contentDescription"
+            },
+            {
+              "actionIcon2": "content",
+              "actionIcon2Description": "contentDescription"
+            },
+            {
+              "actionIcon3": "content",
+              "actionIcon3Description": "contentDescription"
+            },
+            {
+              "actionIcon4": "content",
+              "actionIcon4Description": "contentDescription"
+            }
+          ]
+        },
+        {
           "op": "field-to-marking",
           "type": "surface",
           "field": "weight",
@@ -36258,6 +36950,276 @@
           "to": "contentPaddingVertical"
         },
         {
+          "op": "rename-field",
+          "type": "button",
+          "from": "label",
+          "to": "contentText"
+        },
+        {
+          "op": "rename-field",
+          "type": "button",
+          "from": "icon",
+          "to": "contentIcon"
+        },
+        {
+          "op": "rename-field",
+          "type": "button",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "button",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "button",
+          "from": "horizontal",
+          "to": "contentPaddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "button",
+          "from": "vertical",
+          "to": "contentPaddingVertical"
+        },
+        {
+          "op": "rename-field",
+          "type": "fab",
+          "from": "icon",
+          "to": "content"
+        },
+        {
+          "op": "rename-field",
+          "type": "fab",
+          "from": "size",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "chip",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "chip",
+          "from": "leadingIconDescription",
+          "to": "leadingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "chip",
+          "from": "trailingIconDescription",
+          "to": "trailingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "chip",
+          "from": "width",
+          "to": "borderWidth"
+        },
+        {
+          "op": "rename-field",
+          "type": "chip",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "card",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "card",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "list-item",
+          "from": "leadingIcon",
+          "to": "leadingContentIcon"
+        },
+        {
+          "op": "rename-field",
+          "type": "list-item",
+          "from": "leadingImage",
+          "to": "leadingContentImage"
+        },
+        {
+          "op": "rename-field",
+          "type": "list-item",
+          "from": "trailingContent",
+          "to": "trailingContentText"
+        },
+        {
+          "op": "rename-field",
+          "type": "list-item",
+          "from": "trailingIcon",
+          "to": "trailingContentIcon"
+        },
+        {
+          "op": "rename-field",
+          "type": "bottom-sheet",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-button",
+          "from": "icon",
+          "to": "content"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-button",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-button",
+          "from": "width",
+          "to": "borderWidth"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-button",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-toggle-button",
+          "from": "icon",
+          "to": "content"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-toggle-button",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-toggle-button",
+          "from": "width",
+          "to": "borderWidth"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-toggle-button",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "date-picker",
+          "from": "selection",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "divider",
+          "from": "orientation",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "divider",
+          "from": "inset",
+          "to": "paddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "divider",
+          "from": "insetStart",
+          "to": "paddingStart"
+        },
+        {
+          "op": "rename-field",
+          "type": "divider",
+          "from": "insetEnd",
+          "to": "paddingEnd"
+        },
+        {
+          "op": "rename-field",
+          "type": "dropdown-menu",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "dropdown-menu",
+          "from": "width",
+          "to": "borderWidth"
+        },
+        {
+          "op": "rename-field",
+          "type": "dropdown-menu",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "alert-dialog",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "alert-dialog",
+          "from": "contentDescription",
+          "to": "iconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "badge",
+          "from": "count",
+          "to": "content"
+        },
+        {
+          "op": "rename-field",
+          "type": "bottom-app-bar",
+          "from": "floatingActionButtonDescription",
+          "to": "floatingActionButtonContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "bottom-app-bar",
+          "from": "horizontal",
+          "to": "contentPaddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "bottom-app-bar",
+          "from": "vertical",
+          "to": "contentPaddingVertical"
+        },
+        {
+          "op": "rename-field",
+          "type": "carousel",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "carousel",
+          "from": "horizontal",
+          "to": "contentPaddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "carousel",
+          "from": "vertical",
+          "to": "contentPaddingVertical"
+        },
+        {
           "op": "map-values",
           "type": "scaffold",
           "field": "width",
@@ -36514,7 +37476,116 @@
           "type": "swipe-to-dismiss",
           "field": "height",
           "values": { "fill": "fillMaxHeight" }
-        }
+        },
+        {
+          "op": "map-values",
+          "type": "button",
+          "field": "composable",
+          "values": {
+            "filled": "Button",
+            "tonal": "FilledTonalButton",
+            "outlined": "OutlinedButton",
+            "text": "TextButton",
+            "elevated": "ElevatedButton"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "fab",
+          "field": "composable",
+          "values": {
+            "small": "SmallFloatingActionButton",
+            "regular": "FloatingActionButton",
+            "large": "LargeFloatingActionButton"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "chip",
+          "field": "composable",
+          "values": {
+            "assist": "AssistChip",
+            "assist-elevated": "ElevatedAssistChip",
+            "filter": "FilterChip",
+            "filter-elevated": "ElevatedFilterChip",
+            "input": "InputChip",
+            "suggestion": "SuggestionChip",
+            "suggestion-elevated": "ElevatedSuggestionChip"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "card",
+          "field": "composable",
+          "values": {
+            "filled": "Card",
+            "elevated": "ElevatedCard",
+            "outlined": "OutlinedCard"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "bottom-sheet",
+          "field": "composable",
+          "values": { "modal": "ModalBottomSheet", "standard": "BottomSheetScaffold" }
+        },
+        {
+          "op": "map-values",
+          "type": "icon-button",
+          "field": "composable",
+          "values": {
+            "standard": "IconButton",
+            "filled": "FilledIconButton",
+            "tonal": "FilledTonalIconButton",
+            "outlined": "OutlinedIconButton"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "icon-toggle-button",
+          "field": "composable",
+          "values": {
+            "standard": "IconToggleButton",
+            "filled": "FilledIconToggleButton",
+            "tonal": "FilledTonalIconToggleButton",
+            "outlined": "OutlinedIconToggleButton"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "date-picker",
+          "field": "composable",
+          "values": { "single": "DatePicker", "range": "DateRangePicker" }
+        },
+        {
+          "op": "map-values",
+          "type": "divider",
+          "field": "composable",
+          "values": { "horizontal": "HorizontalDivider", "vertical": "VerticalDivider" }
+        },
+        {
+          "op": "map-values",
+          "type": "dropdown-menu",
+          "field": "composable",
+          "values": { "menu": "DropdownMenu", "exposed": "ExposedDropdownMenu" }
+        },
+        {
+          "op": "map-values",
+          "type": "alert-dialog",
+          "field": "composable",
+          "values": { "standard": "AlertDialog", "basic": "BasicAlertDialog" }
+        },
+        {
+          "op": "map-values",
+          "type": "carousel",
+          "field": "composable",
+          "values": {
+            "multi-browse": "HorizontalMultiBrowseCarousel",
+            "uncontained": "HorizontalUncontainedCarousel",
+            "centered-hero": "HorizontalCenteredHeroCarousel"
+          }
+        },
+        { "op": "remove-field", "type": "badge", "field": "style" }
       ]
     },
     {
@@ -36522,6 +37593,30 @@
       "to": 27,
       "steps": [
         {
+          "op": "fields-to-children",
+          "type": "bottom-app-bar",
+          "slot": "actions",
+          "childType": "icon-button",
+          "groups": [
+            {
+              "actionIcon1": "content",
+              "actionIcon1Description": "contentDescription"
+            },
+            {
+              "actionIcon2": "content",
+              "actionIcon2Description": "contentDescription"
+            },
+            {
+              "actionIcon3": "content",
+              "actionIcon3Description": "contentDescription"
+            },
+            {
+              "actionIcon4": "content",
+              "actionIcon4Description": "contentDescription"
+            }
+          ]
+        },
+        {
           "op": "field-to-marking",
           "type": "surface",
           "field": "weight",
@@ -36762,6 +37857,276 @@
           "to": "contentPaddingVertical"
         },
         {
+          "op": "rename-field",
+          "type": "button",
+          "from": "label",
+          "to": "contentText"
+        },
+        {
+          "op": "rename-field",
+          "type": "button",
+          "from": "icon",
+          "to": "contentIcon"
+        },
+        {
+          "op": "rename-field",
+          "type": "button",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "button",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "button",
+          "from": "horizontal",
+          "to": "contentPaddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "button",
+          "from": "vertical",
+          "to": "contentPaddingVertical"
+        },
+        {
+          "op": "rename-field",
+          "type": "fab",
+          "from": "icon",
+          "to": "content"
+        },
+        {
+          "op": "rename-field",
+          "type": "fab",
+          "from": "size",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "chip",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "chip",
+          "from": "leadingIconDescription",
+          "to": "leadingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "chip",
+          "from": "trailingIconDescription",
+          "to": "trailingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "chip",
+          "from": "width",
+          "to": "borderWidth"
+        },
+        {
+          "op": "rename-field",
+          "type": "chip",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "card",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "card",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "list-item",
+          "from": "leadingIcon",
+          "to": "leadingContentIcon"
+        },
+        {
+          "op": "rename-field",
+          "type": "list-item",
+          "from": "leadingImage",
+          "to": "leadingContentImage"
+        },
+        {
+          "op": "rename-field",
+          "type": "list-item",
+          "from": "trailingContent",
+          "to": "trailingContentText"
+        },
+        {
+          "op": "rename-field",
+          "type": "list-item",
+          "from": "trailingIcon",
+          "to": "trailingContentIcon"
+        },
+        {
+          "op": "rename-field",
+          "type": "bottom-sheet",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-button",
+          "from": "icon",
+          "to": "content"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-button",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-button",
+          "from": "width",
+          "to": "borderWidth"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-button",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-toggle-button",
+          "from": "icon",
+          "to": "content"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-toggle-button",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-toggle-button",
+          "from": "width",
+          "to": "borderWidth"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-toggle-button",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "date-picker",
+          "from": "selection",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "divider",
+          "from": "orientation",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "divider",
+          "from": "inset",
+          "to": "paddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "divider",
+          "from": "insetStart",
+          "to": "paddingStart"
+        },
+        {
+          "op": "rename-field",
+          "type": "divider",
+          "from": "insetEnd",
+          "to": "paddingEnd"
+        },
+        {
+          "op": "rename-field",
+          "type": "dropdown-menu",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "dropdown-menu",
+          "from": "width",
+          "to": "borderWidth"
+        },
+        {
+          "op": "rename-field",
+          "type": "dropdown-menu",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "alert-dialog",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "alert-dialog",
+          "from": "contentDescription",
+          "to": "iconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "badge",
+          "from": "count",
+          "to": "content"
+        },
+        {
+          "op": "rename-field",
+          "type": "bottom-app-bar",
+          "from": "floatingActionButtonDescription",
+          "to": "floatingActionButtonContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "bottom-app-bar",
+          "from": "horizontal",
+          "to": "contentPaddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "bottom-app-bar",
+          "from": "vertical",
+          "to": "contentPaddingVertical"
+        },
+        {
+          "op": "rename-field",
+          "type": "carousel",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "carousel",
+          "from": "horizontal",
+          "to": "contentPaddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "carousel",
+          "from": "vertical",
+          "to": "contentPaddingVertical"
+        },
+        {
           "op": "map-values",
           "type": "scaffold",
           "field": "width",
@@ -37018,7 +38383,116 @@
           "type": "swipe-to-dismiss",
           "field": "height",
           "values": { "fill": "fillMaxHeight" }
-        }
+        },
+        {
+          "op": "map-values",
+          "type": "button",
+          "field": "composable",
+          "values": {
+            "filled": "Button",
+            "tonal": "FilledTonalButton",
+            "outlined": "OutlinedButton",
+            "text": "TextButton",
+            "elevated": "ElevatedButton"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "fab",
+          "field": "composable",
+          "values": {
+            "small": "SmallFloatingActionButton",
+            "regular": "FloatingActionButton",
+            "large": "LargeFloatingActionButton"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "chip",
+          "field": "composable",
+          "values": {
+            "assist": "AssistChip",
+            "assist-elevated": "ElevatedAssistChip",
+            "filter": "FilterChip",
+            "filter-elevated": "ElevatedFilterChip",
+            "input": "InputChip",
+            "suggestion": "SuggestionChip",
+            "suggestion-elevated": "ElevatedSuggestionChip"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "card",
+          "field": "composable",
+          "values": {
+            "filled": "Card",
+            "elevated": "ElevatedCard",
+            "outlined": "OutlinedCard"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "bottom-sheet",
+          "field": "composable",
+          "values": { "modal": "ModalBottomSheet", "standard": "BottomSheetScaffold" }
+        },
+        {
+          "op": "map-values",
+          "type": "icon-button",
+          "field": "composable",
+          "values": {
+            "standard": "IconButton",
+            "filled": "FilledIconButton",
+            "tonal": "FilledTonalIconButton",
+            "outlined": "OutlinedIconButton"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "icon-toggle-button",
+          "field": "composable",
+          "values": {
+            "standard": "IconToggleButton",
+            "filled": "FilledIconToggleButton",
+            "tonal": "FilledTonalIconToggleButton",
+            "outlined": "OutlinedIconToggleButton"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "date-picker",
+          "field": "composable",
+          "values": { "single": "DatePicker", "range": "DateRangePicker" }
+        },
+        {
+          "op": "map-values",
+          "type": "divider",
+          "field": "composable",
+          "values": { "horizontal": "HorizontalDivider", "vertical": "VerticalDivider" }
+        },
+        {
+          "op": "map-values",
+          "type": "dropdown-menu",
+          "field": "composable",
+          "values": { "menu": "DropdownMenu", "exposed": "ExposedDropdownMenu" }
+        },
+        {
+          "op": "map-values",
+          "type": "alert-dialog",
+          "field": "composable",
+          "values": { "standard": "AlertDialog", "basic": "BasicAlertDialog" }
+        },
+        {
+          "op": "map-values",
+          "type": "carousel",
+          "field": "composable",
+          "values": {
+            "multi-browse": "HorizontalMultiBrowseCarousel",
+            "uncontained": "HorizontalUncontainedCarousel",
+            "centered-hero": "HorizontalCenteredHeroCarousel"
+          }
+        },
+        { "op": "remove-field", "type": "badge", "field": "style" }
       ]
     }
   ],

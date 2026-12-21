@@ -14,7 +14,7 @@
     "rangeStartDay": null,
     "rangeEndDay": null,
     "showModeToggle": "true",
-    "selection": "single"
+    "composable": "DatePicker"
   },
   "template": {
     "type": "frame",
@@ -30,7 +30,7 @@
         "width": "fill",
         "height": "hug",
         "minHeight": {
-          "$if": { "$eq": ["selection", "range"] },
+          "$if": { "$eq": ["composable", "DateRangePicker"] },
           "then": 68,
           "else": 120
         },
@@ -44,7 +44,7 @@
             "layout": {
               "type": "row",
               "padding": {
-                "$if": { "$eq": ["selection", "range"] },
+                "$if": { "$eq": ["composable", "DateRangePicker"] },
                 "then": [0, 12, 0, 64],
                 "else": [16, 12, 0, 24]
               }
@@ -58,8 +58,8 @@
                   "$if": { "$has": "title" },
                   "then": { "$field": "title" },
                   "else": {
-                    "$switch": "selection",
-                    "cases": { "range": "Select dates" },
+                    "$switch": "composable",
+                    "cases": { "DateRangePicker": "Select dates" },
                     "default": "Select date"
                   }
                 },
@@ -90,7 +90,7 @@
                     "layout": {
                       "type": "row",
                       "padding": {
-                        "$if": { "$eq": ["selection", "range"] },
+                        "$if": { "$eq": ["composable", "DateRangePicker"] },
                         "then": [0, 12, 12, 64],
                         "else": [0, 12, 12, 24]
                       }
@@ -104,29 +104,29 @@
                           "$if": { "$has": "headline" },
                           "then": { "$field": "headline" },
                           "else": {
-                            "$switch": "selection",
-                            "cases": { "range": "Start – End" },
+                            "$switch": "composable",
+                            "cases": { "DateRangePicker": "Start – End" },
                             "default": "Selected date"
                           }
                         },
                         "font": {
                           "size": {
-                            "$if": { "$eq": ["selection", "range"] },
+                            "$if": { "$eq": ["composable", "DateRangePicker"] },
                             "then": { "$token": "title-large.size" },
                             "else": { "$token": "headline-large.size" }
                           },
                           "weight": {
-                            "$if": { "$eq": ["selection", "range"] },
+                            "$if": { "$eq": ["composable", "DateRangePicker"] },
                             "then": { "$token": "title-large.weight" },
                             "else": { "$token": "headline-large.weight" }
                           },
                           "lineHeight": {
-                            "$if": { "$eq": ["selection", "range"] },
+                            "$if": { "$eq": ["composable", "DateRangePicker"] },
                             "then": { "$token": "title-large.lineHeight" },
                             "else": { "$token": "headline-large.lineHeight" }
                           },
                           "letterSpacing": {
-                            "$if": { "$eq": ["selection", "range"] },
+                            "$if": { "$eq": ["composable", "DateRangePicker"] },
                             "then": { "$token": "title-large.letterSpacing" },
                             "else": { "$token": "headline-large.letterSpacing" }
                           },
@@ -184,7 +184,7 @@
         "name": "month navigation",
         "width": "fill",
         "height": 56,
-        "visible": { "$not": { "$eq": ["selection", "range"] } },
+        "visible": { "$not": { "$eq": ["composable", "DateRangePicker"] } },
         "layout": {
           "type": "row",
           "align": "center",
@@ -365,7 +365,7 @@
         "name": "range month",
         "width": "fill",
         "height": "hug",
-        "visible": { "$eq": ["selection", "range"] },
+        "visible": { "$eq": ["composable", "DateRangePicker"] },
         "layout": { "type": "row", "padding": [20, 0, 8, 24] },
         "children": [
           {
@@ -835,7 +835,7 @@
                       "fill": { "$var": "rangeContainer" },
                       "visible": {
                         "$and": [
-                          { "$eq": ["selection", "range"] },
+                          { "$eq": ["composable", "DateRangePicker"] },
                           { "$has": "rangeStartDay" },
                           { "$has": "rangeEndDay" },
                           {
@@ -896,7 +896,9 @@
                                         "$sub": [
                                           { "$add": [{ "$field": "$index" }, 1] },
                                           {
-                                            "$if": { "$eq": ["selection", "range"] },
+                                            "$if": {
+                                              "$eq": ["composable", "DateRangePicker"]
+                                            },
                                             "then": { "$field": "rangeStartDay" },
                                             "else": { "$field": "selectedDay" }
                                           }
@@ -913,7 +915,9 @@
                                         "$sub": [
                                           { "$add": [{ "$field": "$index" }, 1] },
                                           {
-                                            "$if": { "$eq": ["selection", "range"] },
+                                            "$if": {
+                                              "$eq": ["composable", "DateRangePicker"]
+                                            },
                                             "then": { "$field": "rangeEndDay" }
                                           }
                                         ]
@@ -942,7 +946,7 @@
                       "color": {
                         "$if": {
                           "$and": [
-                            { "$eq": ["selection", "range"] },
+                            { "$eq": ["composable", "DateRangePicker"] },
                             { "$has": "rangeStartDay" },
                             { "$has": "rangeEndDay" },
                             {
@@ -1002,7 +1006,7 @@
                                   "$sub": [
                                     { "$add": [{ "$field": "$index" }, 1] },
                                     {
-                                      "$if": { "$eq": ["selection", "range"] },
+                                      "$if": { "$eq": ["composable", "DateRangePicker"] },
                                       "then": { "$field": "rangeStartDay" },
                                       "else": { "$field": "selectedDay" }
                                     }
@@ -1019,7 +1023,7 @@
                                   "$sub": [
                                     { "$add": [{ "$field": "$index" }, 1] },
                                     {
-                                      "$if": { "$eq": ["selection", "range"] },
+                                      "$if": { "$eq": ["composable", "DateRangePicker"] },
                                       "then": { "$field": "rangeEndDay" }
                                     }
                                   ]
@@ -1056,13 +1060,13 @@
                           "$or": [
                             {
                               "$and": [
-                                { "$not": { "$eq": ["selection", "range"] } },
+                                { "$not": { "$eq": ["composable", "DateRangePicker"] } },
                                 { "$has": "selectedDay" }
                               ]
                             },
                             {
                               "$and": [
-                                { "$eq": ["selection", "range"] },
+                                { "$eq": ["composable", "DateRangePicker"] },
                                 { "$has": "rangeStartDay" }
                               ]
                             }
@@ -1092,7 +1096,9 @@
                                       "$sub": [
                                         { "$add": [{ "$field": "$index" }, 1] },
                                         {
-                                          "$if": { "$eq": ["selection", "range"] },
+                                          "$if": {
+                                            "$eq": ["composable", "DateRangePicker"]
+                                          },
                                           "then": { "$field": "rangeStartDay" },
                                           "else": { "$field": "selectedDay" }
                                         }
@@ -1109,13 +1115,17 @@
                                       "$or": [
                                         {
                                           "$and": [
-                                            { "$not": { "$eq": ["selection", "range"] } },
+                                            {
+                                              "$not": {
+                                                "$eq": ["composable", "DateRangePicker"]
+                                              }
+                                            },
                                             { "$has": "selectedDay" }
                                           ]
                                         },
                                         {
                                           "$and": [
-                                            { "$eq": ["selection", "range"] },
+                                            { "$eq": ["composable", "DateRangePicker"] },
                                             { "$has": "rangeStartDay" }
                                           ]
                                         }

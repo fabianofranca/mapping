@@ -14,7 +14,7 @@
   },
   "preview": {
     "label": "Open now",
-    "style": "filter",
+    "composable": "FilterChip",
     "selected": "true",
     "enabled": "true",
     "leadingIcon": null,
@@ -367,13 +367,13 @@
                 {
                   "$or": [
                     {
-                      "$eq": ["style", "assist-elevated"]
+                      "$eq": ["composable", "ElevatedAssistChip"]
                     },
                     {
-                      "$eq": ["style", "filter-elevated"]
+                      "$eq": ["composable", "ElevatedFilterChip"]
                     },
                     {
-                      "$eq": ["style", "suggestion-elevated"]
+                      "$eq": ["composable", "ElevatedSuggestionChip"]
                     }
                   ]
                 },
@@ -538,7 +538,7 @@
                 {
                   "$or": [
                     {
-                      "$has": "width"
+                      "$has": "borderWidth"
                     },
                     {
                       "$not": {
@@ -577,15 +577,15 @@
                       {
                         "$or": [
                           {
-                            "$eq": ["style", "filter"]
+                            "$eq": ["composable", "FilterChip"]
                           },
                           {
-                            "$eq": ["style", "filter-elevated"]
+                            "$eq": ["composable", "ElevatedFilterChip"]
                           }
                         ]
                       },
                       {
-                        "$eq": ["style", "input"]
+                        "$eq": ["composable", "InputChip"]
                       }
                     ]
                   }
@@ -595,14 +595,10 @@
                 "$token": "on-secondary-container"
               },
               "else": {
-                "$switch": "style",
+                "$switch": "composable",
                 "cases": {
-                  "assist": {
-                    "$token": "on-surface"
-                  },
-                  "assist-elevated": {
-                    "$token": "on-surface"
-                  }
+                  "AssistChip": { "$token": "on-surface" },
+                  "ElevatedAssistChip": { "$token": "on-surface" }
                 },
                 "default": {
                   "$token": "on-surface-variant"
@@ -692,7 +688,7 @@
               "gap": 8,
               "padding": {
                 "$if": {
-                  "$eq": ["style", "input"]
+                  "$eq": ["composable", "InputChip"]
                 },
                 "then": {
                   "$if": {
@@ -714,15 +710,15 @@
                                       {
                                         "$or": [
                                           {
-                                            "$eq": ["style", "filter"]
+                                            "$eq": ["composable", "FilterChip"]
                                           },
                                           {
-                                            "$eq": ["style", "filter-elevated"]
+                                            "$eq": ["composable", "ElevatedFilterChip"]
                                           }
                                         ]
                                       },
                                       {
-                                        "$eq": ["style", "input"]
+                                        "$eq": ["composable", "InputChip"]
                                       }
                                     ]
                                   }
@@ -731,10 +727,10 @@
                               {
                                 "$or": [
                                   {
-                                    "$eq": ["style", "filter"]
+                                    "$eq": ["composable", "FilterChip"]
                                   },
                                   {
-                                    "$eq": ["style", "filter-elevated"]
+                                    "$eq": ["composable", "ElevatedFilterChip"]
                                   }
                                 ]
                               }
@@ -746,7 +742,7 @@
                         "$not": {
                           "$and": [
                             {
-                              "$eq": ["style", "input"]
+                              "$eq": ["composable", "InputChip"]
                             },
                             {
                               "$has": "avatar"
@@ -766,10 +762,10 @@
                           "$not": {
                             "$or": [
                               {
-                                "$eq": ["style", "suggestion"]
+                                "$eq": ["composable", "SuggestionChip"]
                               },
                               {
-                                "$eq": ["style", "suggestion-elevated"]
+                                "$eq": ["composable", "ElevatedSuggestionChip"]
                               }
                             ]
                           }
@@ -789,10 +785,10 @@
                           "$not": {
                             "$or": [
                               {
-                                "$eq": ["style", "suggestion"]
+                                "$eq": ["composable", "SuggestionChip"]
                               },
                               {
-                                "$eq": ["style", "suggestion-elevated"]
+                                "$eq": ["composable", "ElevatedSuggestionChip"]
                               }
                             ]
                           }
@@ -821,15 +817,15 @@
                                   {
                                     "$or": [
                                       {
-                                        "$eq": ["style", "filter"]
+                                        "$eq": ["composable", "FilterChip"]
                                       },
                                       {
-                                        "$eq": ["style", "filter-elevated"]
+                                        "$eq": ["composable", "ElevatedFilterChip"]
                                       }
                                     ]
                                   },
                                   {
-                                    "$eq": ["style", "input"]
+                                    "$eq": ["composable", "InputChip"]
                                   }
                                 ]
                               }
@@ -838,10 +834,10 @@
                           {
                             "$or": [
                               {
-                                "$eq": ["style", "filter"]
+                                "$eq": ["composable", "FilterChip"]
                               },
                               {
-                                "$eq": ["style", "filter-elevated"]
+                                "$eq": ["composable", "ElevatedFilterChip"]
                               }
                             ]
                           }
@@ -859,10 +855,10 @@
                           "$not": {
                             "$or": [
                               {
-                                "$eq": ["style", "suggestion"]
+                                "$eq": ["composable", "SuggestionChip"]
                               },
                               {
-                                "$eq": ["style", "suggestion-elevated"]
+                                "$eq": ["composable", "ElevatedSuggestionChip"]
                               }
                             ]
                           }
@@ -882,10 +878,10 @@
                           "$not": {
                             "$or": [
                               {
-                                "$eq": ["style", "suggestion"]
+                                "$eq": ["composable", "SuggestionChip"]
                               },
                               {
-                                "$eq": ["style", "suggestion-elevated"]
+                                "$eq": ["composable", "ElevatedSuggestionChip"]
                               }
                             ]
                           }
@@ -925,7 +921,7 @@
                 "visible": {
                   "$and": [
                     {
-                      "$eq": ["style", "input"]
+                      "$eq": ["composable", "InputChip"]
                     },
                     {
                       "$has": "avatar"
@@ -989,15 +985,15 @@
                                 {
                                   "$or": [
                                     {
-                                      "$eq": ["style", "filter"]
+                                      "$eq": ["composable", "FilterChip"]
                                     },
                                     {
-                                      "$eq": ["style", "filter-elevated"]
+                                      "$eq": ["composable", "ElevatedFilterChip"]
                                     }
                                   ]
                                 },
                                 {
-                                  "$eq": ["style", "input"]
+                                  "$eq": ["composable", "InputChip"]
                                 }
                               ]
                             }
@@ -1006,10 +1002,10 @@
                         {
                           "$or": [
                             {
-                              "$eq": ["style", "filter"]
+                              "$eq": ["composable", "FilterChip"]
                             },
                             {
-                              "$eq": ["style", "filter-elevated"]
+                              "$eq": ["composable", "ElevatedFilterChip"]
                             }
                           ]
                         },
@@ -1024,7 +1020,7 @@
                       "$not": {
                         "$and": [
                           {
-                            "$eq": ["style", "input"]
+                            "$eq": ["composable", "InputChip"]
                           },
                           {
                             "$has": "avatar"
@@ -1069,7 +1065,7 @@
                       "$not": {
                         "$and": [
                           {
-                            "$eq": ["style", "input"]
+                            "$eq": ["composable", "InputChip"]
                           },
                           {
                             "$has": "avatar"
@@ -1120,7 +1116,7 @@
                       "$add": [
                         {
                           "$if": {
-                            "$eq": ["style", "input"]
+                            "$eq": ["composable", "InputChip"]
                           },
                           "then": {
                             "$if": {
@@ -1142,15 +1138,18 @@
                                                 {
                                                   "$or": [
                                                     {
-                                                      "$eq": ["style", "filter"]
+                                                      "$eq": ["composable", "FilterChip"]
                                                     },
                                                     {
-                                                      "$eq": ["style", "filter-elevated"]
+                                                      "$eq": [
+                                                        "composable",
+                                                        "ElevatedFilterChip"
+                                                      ]
                                                     }
                                                   ]
                                                 },
                                                 {
-                                                  "$eq": ["style", "input"]
+                                                  "$eq": ["composable", "InputChip"]
                                                 }
                                               ]
                                             }
@@ -1159,10 +1158,10 @@
                                         {
                                           "$or": [
                                             {
-                                              "$eq": ["style", "filter"]
+                                              "$eq": ["composable", "FilterChip"]
                                             },
                                             {
-                                              "$eq": ["style", "filter-elevated"]
+                                              "$eq": ["composable", "ElevatedFilterChip"]
                                             }
                                           ]
                                         }
@@ -1174,7 +1173,7 @@
                                   "$not": {
                                     "$and": [
                                       {
-                                        "$eq": ["style", "input"]
+                                        "$eq": ["composable", "InputChip"]
                                       },
                                       {
                                         "$has": "avatar"
@@ -1194,10 +1193,10 @@
                                     "$not": {
                                       "$or": [
                                         {
-                                          "$eq": ["style", "suggestion"]
+                                          "$eq": ["composable", "SuggestionChip"]
                                         },
                                         {
-                                          "$eq": ["style", "suggestion-elevated"]
+                                          "$eq": ["composable", "ElevatedSuggestionChip"]
                                         }
                                       ]
                                     }
@@ -1217,10 +1216,10 @@
                                     "$not": {
                                       "$or": [
                                         {
-                                          "$eq": ["style", "suggestion"]
+                                          "$eq": ["composable", "SuggestionChip"]
                                         },
                                         {
-                                          "$eq": ["style", "suggestion-elevated"]
+                                          "$eq": ["composable", "ElevatedSuggestionChip"]
                                         }
                                       ]
                                     }
@@ -1249,15 +1248,18 @@
                                             {
                                               "$or": [
                                                 {
-                                                  "$eq": ["style", "filter"]
+                                                  "$eq": ["composable", "FilterChip"]
                                                 },
                                                 {
-                                                  "$eq": ["style", "filter-elevated"]
+                                                  "$eq": [
+                                                    "composable",
+                                                    "ElevatedFilterChip"
+                                                  ]
                                                 }
                                               ]
                                             },
                                             {
-                                              "$eq": ["style", "input"]
+                                              "$eq": ["composable", "InputChip"]
                                             }
                                           ]
                                         }
@@ -1266,10 +1268,10 @@
                                     {
                                       "$or": [
                                         {
-                                          "$eq": ["style", "filter"]
+                                          "$eq": ["composable", "FilterChip"]
                                         },
                                         {
-                                          "$eq": ["style", "filter-elevated"]
+                                          "$eq": ["composable", "ElevatedFilterChip"]
                                         }
                                       ]
                                     }
@@ -1287,10 +1289,10 @@
                                     "$not": {
                                       "$or": [
                                         {
-                                          "$eq": ["style", "suggestion"]
+                                          "$eq": ["composable", "SuggestionChip"]
                                         },
                                         {
-                                          "$eq": ["style", "suggestion-elevated"]
+                                          "$eq": ["composable", "ElevatedSuggestionChip"]
                                         }
                                       ]
                                     }
@@ -1310,10 +1312,10 @@
                                     "$not": {
                                       "$or": [
                                         {
-                                          "$eq": ["style", "suggestion"]
+                                          "$eq": ["composable", "SuggestionChip"]
                                         },
                                         {
-                                          "$eq": ["style", "suggestion-elevated"]
+                                          "$eq": ["composable", "ElevatedSuggestionChip"]
                                         }
                                       ]
                                     }
@@ -1340,15 +1342,18 @@
                                           {
                                             "$or": [
                                               {
-                                                "$eq": ["style", "filter"]
+                                                "$eq": ["composable", "FilterChip"]
                                               },
                                               {
-                                                "$eq": ["style", "filter-elevated"]
+                                                "$eq": [
+                                                  "composable",
+                                                  "ElevatedFilterChip"
+                                                ]
                                               }
                                             ]
                                           },
                                           {
-                                            "$eq": ["style", "input"]
+                                            "$eq": ["composable", "InputChip"]
                                           }
                                         ]
                                       }
@@ -1357,10 +1362,10 @@
                                   {
                                     "$or": [
                                       {
-                                        "$eq": ["style", "filter"]
+                                        "$eq": ["composable", "FilterChip"]
                                       },
                                       {
-                                        "$eq": ["style", "filter-elevated"]
+                                        "$eq": ["composable", "ElevatedFilterChip"]
                                       }
                                     ]
                                   },
@@ -1375,7 +1380,7 @@
                                 "$not": {
                                   "$and": [
                                     {
-                                      "$eq": ["style", "input"]
+                                      "$eq": ["composable", "InputChip"]
                                     },
                                     {
                                       "$has": "avatar"
@@ -1398,7 +1403,7 @@
                                 "$not": {
                                   "$and": [
                                     {
-                                      "$eq": ["style", "input"]
+                                      "$eq": ["composable", "InputChip"]
                                     },
                                     {
                                       "$has": "avatar"
@@ -1415,7 +1420,7 @@
                           "$if": {
                             "$and": [
                               {
-                                "$eq": ["style", "input"]
+                                "$eq": ["composable", "InputChip"]
                               },
                               {
                                 "$has": "avatar"
@@ -1435,10 +1440,10 @@
                                 "$not": {
                                   "$or": [
                                     {
-                                      "$eq": ["style", "suggestion"]
+                                      "$eq": ["composable", "SuggestionChip"]
                                     },
                                     {
-                                      "$eq": ["style", "suggestion-elevated"]
+                                      "$eq": ["composable", "ElevatedSuggestionChip"]
                                     }
                                   ]
                                 }
@@ -1487,10 +1492,10 @@
                       "$not": {
                         "$or": [
                           {
-                            "$eq": ["style", "suggestion"]
+                            "$eq": ["composable", "SuggestionChip"]
                           },
                           {
-                            "$eq": ["style", "suggestion-elevated"]
+                            "$eq": ["composable", "ElevatedSuggestionChip"]
                           }
                         ]
                       }
@@ -1540,13 +1545,13 @@
                           {
                             "$or": [
                               {
-                                "$eq": ["style", "assist-elevated"]
+                                "$eq": ["composable", "ElevatedAssistChip"]
                               },
                               {
-                                "$eq": ["style", "filter-elevated"]
+                                "$eq": ["composable", "ElevatedFilterChip"]
                               },
                               {
-                                "$eq": ["style", "suggestion-elevated"]
+                                "$eq": ["composable", "ElevatedSuggestionChip"]
                               }
                             ]
                           },
@@ -1567,7 +1572,7 @@
                       {
                         "$and": [
                           {
-                            "$eq": ["style", "filter"]
+                            "$eq": ["composable", "FilterChip"]
                           },
                           {
                             "$eq": ["selected", "true"]
@@ -1607,13 +1612,13 @@
                           {
                             "$or": [
                               {
-                                "$eq": ["style", "assist-elevated"]
+                                "$eq": ["composable", "ElevatedAssistChip"]
                               },
                               {
-                                "$eq": ["style", "filter-elevated"]
+                                "$eq": ["composable", "ElevatedFilterChip"]
                               },
                               {
-                                "$eq": ["style", "suggestion-elevated"]
+                                "$eq": ["composable", "ElevatedSuggestionChip"]
                               }
                             ]
                           },
@@ -1634,7 +1639,7 @@
                       {
                         "$and": [
                           {
-                            "$eq": ["style", "filter"]
+                            "$eq": ["composable", "FilterChip"]
                           },
                           {
                             "$eq": ["selected", "true"]
@@ -1691,43 +1696,43 @@
       "elevated": {
         "$or": [
           {
-            "$eq": ["style", "assist-elevated"]
+            "$eq": ["composable", "ElevatedAssistChip"]
           },
           {
-            "$eq": ["style", "filter-elevated"]
+            "$eq": ["composable", "ElevatedFilterChip"]
           },
           {
-            "$eq": ["style", "suggestion-elevated"]
+            "$eq": ["composable", "ElevatedSuggestionChip"]
           }
         ]
       },
       "kAssist": {
         "$or": [
           {
-            "$eq": ["style", "assist"]
+            "$eq": ["composable", "AssistChip"]
           },
           {
-            "$eq": ["style", "assist-elevated"]
+            "$eq": ["composable", "ElevatedAssistChip"]
           }
         ]
       },
       "kFilter": {
         "$or": [
           {
-            "$eq": ["style", "filter"]
+            "$eq": ["composable", "FilterChip"]
           },
           {
-            "$eq": ["style", "filter-elevated"]
+            "$eq": ["composable", "ElevatedFilterChip"]
           }
         ]
       },
       "kSugg": {
         "$or": [
           {
-            "$eq": ["style", "suggestion"]
+            "$eq": ["composable", "SuggestionChip"]
           },
           {
-            "$eq": ["style", "suggestion-elevated"]
+            "$eq": ["composable", "ElevatedSuggestionChip"]
           }
         ]
       },
@@ -1741,15 +1746,15 @@
               {
                 "$or": [
                   {
-                    "$eq": ["style", "filter"]
+                    "$eq": ["composable", "FilterChip"]
                   },
                   {
-                    "$eq": ["style", "filter-elevated"]
+                    "$eq": ["composable", "ElevatedFilterChip"]
                   }
                 ]
               },
               {
-                "$eq": ["style", "input"]
+                "$eq": ["composable", "InputChip"]
               }
             ]
           }
@@ -4016,7 +4021,7 @@
         }
       },
       "tBorder": {
-        "$switch": "color",
+        "$switch": "borderColor",
         "cases": {
           "primary": {
             "$token": "primary"
@@ -4144,15 +4149,15 @@
                   {
                     "$or": [
                       {
-                        "$eq": ["style", "filter"]
+                        "$eq": ["composable", "FilterChip"]
                       },
                       {
-                        "$eq": ["style", "filter-elevated"]
+                        "$eq": ["composable", "ElevatedFilterChip"]
                       }
                     ]
                   },
                   {
-                    "$eq": ["style", "input"]
+                    "$eq": ["composable", "InputChip"]
                   }
                 ]
               }
@@ -4165,13 +4170,13 @@
             "$if": {
               "$or": [
                 {
-                  "$eq": ["style", "assist-elevated"]
+                  "$eq": ["composable", "ElevatedAssistChip"]
                 },
                 {
-                  "$eq": ["style", "filter-elevated"]
+                  "$eq": ["composable", "ElevatedFilterChip"]
                 },
                 {
-                  "$eq": ["style", "suggestion-elevated"]
+                  "$eq": ["composable", "ElevatedSuggestionChip"]
                 }
               ]
             },
@@ -4253,7 +4258,7 @@
         }
       },
       "bw": {
-        "$field": "width",
+        "$field": "borderWidth",
         "default": 1
       },
       "hasBorder": {
@@ -4278,7 +4283,7 @@
                 }
               },
               {
-                "$has": "width"
+                "$has": "borderWidth"
               }
             ]
           }
@@ -4290,7 +4295,7 @@
         },
         "then": {
           "$if": {
-            "$eq": ["style", "assist"]
+            "$eq": ["composable", "AssistChip"]
           },
           "then": {
             "$token": "on-surface"
@@ -4309,7 +4314,7 @@
         },
         "then": {
           "$if": {
-            "$has": "color"
+            "$has": "borderColor"
           },
           "then": {
             "$var": "tBorder"
@@ -4427,10 +4432,10 @@
           "$if": {
             "$or": [
               {
-                "$eq": ["style", "assist"]
+                "$eq": ["composable", "AssistChip"]
               },
               {
-                "$eq": ["style", "assist-elevated"]
+                "$eq": ["composable", "ElevatedAssistChip"]
               }
             ]
           },
@@ -4441,10 +4446,10 @@
             "$if": {
               "$or": [
                 {
-                  "$eq": ["style", "suggestion"]
+                  "$eq": ["composable", "SuggestionChip"]
                 },
                 {
-                  "$eq": ["style", "suggestion-elevated"]
+                  "$eq": ["composable", "ElevatedSuggestionChip"]
                 }
               ]
             },
@@ -4462,15 +4467,15 @@
                       {
                         "$or": [
                           {
-                            "$eq": ["style", "filter"]
+                            "$eq": ["composable", "FilterChip"]
                           },
                           {
-                            "$eq": ["style", "filter-elevated"]
+                            "$eq": ["composable", "ElevatedFilterChip"]
                           }
                         ]
                       },
                       {
-                        "$eq": ["style", "input"]
+                        "$eq": ["composable", "InputChip"]
                       }
                     ]
                   }
@@ -4552,20 +4557,20 @@
               {
                 "$or": [
                   {
-                    "$eq": ["style", "assist"]
+                    "$eq": ["composable", "AssistChip"]
                   },
                   {
-                    "$eq": ["style", "assist-elevated"]
+                    "$eq": ["composable", "ElevatedAssistChip"]
                   }
                 ]
               },
               {
                 "$or": [
                   {
-                    "$eq": ["style", "suggestion"]
+                    "$eq": ["composable", "SuggestionChip"]
                   },
                   {
-                    "$eq": ["style", "suggestion-elevated"]
+                    "$eq": ["composable", "ElevatedSuggestionChip"]
                   }
                 ]
               }
@@ -4578,10 +4583,10 @@
             "$if": {
               "$or": [
                 {
-                  "$eq": ["style", "filter"]
+                  "$eq": ["composable", "FilterChip"]
                 },
                 {
-                  "$eq": ["style", "filter-elevated"]
+                  "$eq": ["composable", "ElevatedFilterChip"]
                 }
               ]
             },
@@ -4596,15 +4601,15 @@
                       {
                         "$or": [
                           {
-                            "$eq": ["style", "filter"]
+                            "$eq": ["composable", "FilterChip"]
                           },
                           {
-                            "$eq": ["style", "filter-elevated"]
+                            "$eq": ["composable", "ElevatedFilterChip"]
                           }
                         ]
                       },
                       {
-                        "$eq": ["style", "input"]
+                        "$eq": ["composable", "InputChip"]
                       }
                     ]
                   }
@@ -4628,15 +4633,15 @@
                       {
                         "$or": [
                           {
-                            "$eq": ["style", "filter"]
+                            "$eq": ["composable", "FilterChip"]
                           },
                           {
-                            "$eq": ["style", "filter-elevated"]
+                            "$eq": ["composable", "ElevatedFilterChip"]
                           }
                         ]
                       },
                       {
-                        "$eq": ["style", "input"]
+                        "$eq": ["composable", "InputChip"]
                       }
                     ]
                   }
@@ -4663,10 +4668,10 @@
           "$if": {
             "$or": [
               {
-                "$eq": ["style", "assist"]
+                "$eq": ["composable", "AssistChip"]
               },
               {
-                "$eq": ["style", "assist-elevated"]
+                "$eq": ["composable", "ElevatedAssistChip"]
               }
             ]
           },
@@ -4684,15 +4689,15 @@
                     {
                       "$or": [
                         {
-                          "$eq": ["style", "filter"]
+                          "$eq": ["composable", "FilterChip"]
                         },
                         {
-                          "$eq": ["style", "filter-elevated"]
+                          "$eq": ["composable", "ElevatedFilterChip"]
                         }
                       ]
                     },
                     {
-                      "$eq": ["style", "input"]
+                      "$eq": ["composable", "InputChip"]
                     }
                   ]
                 }
