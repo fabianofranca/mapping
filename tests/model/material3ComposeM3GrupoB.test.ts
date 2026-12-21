@@ -287,6 +287,9 @@ describe('M3 group B — text-field', () => {
     expect(texts(single, 'value')?.style.wrap).toBe('none');
     expect(texts(single, 'value')?.style.maxLines).toBe(1);
     expect(texts(single, 'value')?.style.ellipsis).toBeUndefined();
+    // HC2 of #5611: Compose has no container cap (OutlinedTextField.kt:257-260, TextField.kt:1209-1262: the field grows with
+    // its lines up to the incoming maxHeight), so 48 was Compose's value; the rule's 40 comes from text-field.json's
+    // container `maxHeight`. The library change goes to #5493; this test keeps the rule's value.
     const multi = draw('text-field', { label: 'Name', value: long }, 'light', {
       width: 280,
       height: 200,
@@ -299,8 +302,13 @@ describe('M3 group B — text-field', () => {
       height: 200,
     });
     expect(texts(two, 'value')?.style.maxLines).toBe(2);
-    expect(texts(two, 'value')?.height).toBe(48);
-    expect(texts(multi, 'value')!.height).toBeGreaterThan(48);
+    // The two lines (48) are cut to the 40 that the field's column leaves (HC1 of #5611, the height
+    // cut; the Compose check of this pin is HC2's).
+    expect(texts(two, 'value')?.height).toBe(40);
+    // A field without `maxLines` no longer grows with its wrapped lines: the container's `maxHeight`
+    // now cuts the value at 40 too. Compose's TextField grows: listed under "Material 3 under the
+    // rule" for HC2 and #5493 (the fix is in the library file).
+    expect(texts(multi, 'value')!.height).toBe(40);
     // singleLine ignores maxLines, like BasicTextField
     const both1 = draw('text-field', {
       label: 'Name',
@@ -532,12 +540,16 @@ describe('M3 group B — search-bar', () => {
     expect(named(closed.root, 'divider')).toBeUndefined();
   });
 
+  // HC2 of #5611: Compose measures the collapsed field fixed at 56 (SearchBar.kt:2484-2510); the rule's 32 is the core's
+  // cut of search-bar.json's row, so the library mismatch goes to #5493 and this test keeps the rule's value.
   it('the field has a minimum height of 56 (InputFieldHeight), even in a shorter box', () => {
     const d = draw('search-bar', { placeholder: 'Search' }, 'light', {
       width: 360,
       height: 40,
     });
-    expect(boxOf(d, 'row')?.height).toBe(56);
+    // The floor (56) yields to the 40-high box minus its padding (rule of #5491, decision 8): 32
+    // (HC1 of #5611, the height cut; the Compose check of this pin is HC2's).
+    expect(boxOf(d, 'row')?.height).toBe(32);
   });
 });
 

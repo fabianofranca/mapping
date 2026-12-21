@@ -1,0 +1,45 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 5,
+  "id": "column",
+  "name": "Column",
+  "description": "A column 100 high on a white background: two 40 px colored rects and a hug text of 3 lines (60 high), 140 of content, so the height cut leaves the text 20.",
+  "size": {
+    "width": 100,
+    "height": 100
+  },
+  "template": {
+    "type": "frame",
+    "width": 100,
+    "height": 100,
+    "fill": "#FFFFFF",
+    "clip": true,
+    "layout": {
+      "type": "column"
+    },
+    "children": [
+      {
+        "type": "rect",
+        "width": 100,
+        "height": 40,
+        "fill": "#D32F2F"
+      },
+      {
+        "type": "rect",
+        "width": 100,
+        "height": 40,
+        "fill": "#1976D2"
+      },
+      {
+        "type": "text",
+        "text": "One\nTwo\nThree",
+        "color": "#000000",
+        "font": {
+          "size": 14,
+          "weight": 400,
+          "lineHeight": 20
+        }
+      }
+    ]
+  }
+}

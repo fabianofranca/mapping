@@ -197,6 +197,8 @@ describe('M4 group B — short-navigation-bar', () => {
     }
   });
 
+  // HC2 of #5611: matches Compose, ShortNavigationBar.kt:406,419,425-431 (width / itemsCount, no gap; Compose divides in
+  // whole pixels, so `toBeCloseTo` here is a sub-pixel approximation).
   it('EqualWeight: the destinations split the width equally, with no space between them', () => {
     const d = draw('short-navigation-bar', { items: ITEMS, arrangement: 'EqualWeight' });
     const w = 412 / 3;
@@ -371,6 +373,7 @@ describe('M4 group B — navigation-rail', () => {
     }
   });
 
+  // HC2 of #5611: matches Compose, WideNavigationRail.kt:263,336,340-362 (width = min(360, pill + 20 + 20)).
   it('width follows the content: wide expanded grows up to 360 (ContainerWidthMaximum), and the collapsed one stays at 96', () => {
     const items = [
       {
