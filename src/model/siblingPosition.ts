@@ -29,10 +29,25 @@ export function siblingPositions(p: Project): ReadonlyMap<string, SiblingPositio
   return result;
 }
 
-/** The marking's position among its siblings; `undefined` for a root (no parent, so no siblings). */
+const groups = new WeakMap<object, ReadonlyMap<string, SiblingPosition>>();
+
+/**
+ * The marking's position among its siblings; `undefined` for a root (no parent, so no siblings). It reads only its
+ * parent's children, memoized by that list: a layout pass makes one project version per tree, and going over every
+ * group on each of them would grow with the square of the trees.
+ */
 export function siblingPositionOf(
   p: Project,
   markingId: string,
 ): SiblingPosition | undefined {
-  return siblingPositions(p).get(markingId);
+  const { markings, children } = projectIndex(p);
+  const parentId = markings.get(markingId)?.parentId;
+  const kids = parentId == null ? undefined : children.get(parentId);
+  if (kids === undefined) return undefined;
+  let positions = groups.get(kids);
+  if (positions === undefined) {
+    positions = siblingPositionsOfList(kids);
+    groups.set(kids, positions);
+  }
+  return positions.get(markingId);
 }

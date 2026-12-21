@@ -220,6 +220,17 @@ describe('siblingPositions', () => {
     expect(siblingPositionOf(p, 'B')).toBeUndefined();
     expect(siblingPositions(p)).toBe(siblingPositions(p));
   });
+
+  it('gives one marking the same position as the pass over the project, before and after a group grows', () => {
+    const before = scene();
+    const grown = add(before, 'L4', 'item', { parentId: 'B', slot: 'left' });
+    for (const p of [before, grown])
+      for (const m of p.markings)
+        expect(siblingPositionOf(p, m.id)).toEqual(siblingPositions(p).get(m.id));
+    expect(siblingPositionOf(before, 'L3')?.last).toBe(true);
+    expect(siblingPositionOf(grown, 'L3')?.last).toBe(false);
+    expect(siblingPositionOf(grown, 'none')).toBeUndefined();
+  });
 });
 
 describe('$sibling.* in the drawing', () => {
