@@ -79,7 +79,7 @@ describe('exact model ids of the workflow (#5727)', () => {
     expect(lineWith(review, 'it creates up to 3 reviewer sessions per night')).toContain(
       `\`${SONNET}\``,
     );
-    expect(lineWith(review, 'CR — coordenador (não arquivar)')).toContain(
+    expect(lineWith(review, 'the title "CR — coordenador (não arquivar)"')).toContain(
       `\`${SONNET}\``,
     );
     expect(
