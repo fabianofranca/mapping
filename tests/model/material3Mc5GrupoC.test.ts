@@ -390,8 +390,8 @@ describe('MC5 group C — search-bar, the width limits of the root (SearchBar.kt
           base: { width: 500, height: 56 },
         });
       expect(fit(docked)?.width).toBe(360);
-      // LA4: the bar keeps the width it has with `fill`; with `wrap` it hugs to the 360 floor of the root.
-      expect(fit({ ...bar, width: 'fill' })?.width ?? 500).toBe(500);
+      // LA4: the bar keeps the width it has with `fillMaxWidth`; with `wrap` it hugs to the 360 floor of the root.
+      expect(fit({ ...bar, width: 'fillMaxWidth' })?.width ?? 500).toBe(500);
       expect(fit(bar)?.width).toBe(360);
     },
   );

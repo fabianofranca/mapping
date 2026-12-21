@@ -16,6 +16,7 @@ import {
   COMPOSE_SIZES,
 } from '../support/material3Library';
 import v1 from '../fixtures/material3-m3-v1.json';
+import { FORMAT_5_TYPES, renameV1Values } from '../support/material3Renames';
 import { withoutFieldOnlyInCode } from '../support/fieldOnlyInCode';
 
 const M3 = [
@@ -46,7 +47,7 @@ const shared = buildCatalog(files);
 describe('M3 — selection and input in format 4', () => {
   it.each(M3)('%s is format 4, with no literal color and no literal family', (id) => {
     const raw = text(`components/${id}.json`);
-    expect(component(id).formatVersion).toBe(4);
+    expect(component(id).formatVersion).toBe(FORMAT_5_TYPES.has(id) ? 5 : 4);
     expect(raw).not.toMatch(/"family"/);
     expect(raw).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(raw).not.toMatch(/rgba?\(/);
@@ -67,9 +68,12 @@ describe('M3 — selection and input in format 4', () => {
       expect(maskTextValues(type.fields, now.preview as Rec)).toEqual(
         maskTextValues(
           type.fields,
-          v1IconValues(
-            (before as { fields: Rec[] }).fields,
-            v1Preview(id, before.preview) as Rec,
+          renameV1Values(
+            id,
+            v1IconValues(
+              (before as { fields: Rec[] }).fields,
+              v1Preview(id, before.preview) as Rec,
+            ),
           ),
         ),
       );

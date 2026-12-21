@@ -253,7 +253,25 @@ function flatten(
 
 /** The scene recorded in the frozen fixture, with the Portuguese node names mapped to the current English ones. */
 const translated = (id: string, recs: Rec[]): Rec[] =>
-  recs.map((r): Rec => [r[0], currentNodeName(id, r[1]), r[2], r[3], r[4], r[5]]);
+  recs.map((r): Rec => [
+    r[0],
+    withFillMax(currentNodeName(id, r[1])),
+    r[2],
+    r[3],
+    r[4],
+    r[5],
+  ]);
+
+/**
+ * B1 of #5493: the width/height option `fill` is `fillMaxWidth`/`fillMaxHeight` now, and the name of the placeholder node
+ * (`Surface · fill × fill`) prints the option, so the recorded `fill` is mapped per axis.
+ */
+const withFillMax = (name: string): string =>
+  name.replace(
+    /(\w+) × (\w+)$/,
+    (_all, w: string, h: string) =>
+      `${w === 'fill' ? 'fillMaxWidth' : w} × ${h === 'fill' ? 'fillMaxHeight' : h}`,
+  );
 
 /** A2 (#5441): the drawn height of each control that now lays out at 48, and whether a `visible` wrapper holds the old root. */
 const TOUCH_TARGETS: Record<

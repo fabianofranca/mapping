@@ -6,14 +6,14 @@ Annotation type: `scaffold` (layer Layout).
 
 ## Fields
 
-| Key                            | Label                        | Type   | Required | Options                                | Default         | Description                                                                                           |
-| ------------------------------ | ---------------------------- | ------ | -------- | -------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------- |
-| `containerColor`               | containerColor               | enum   | no       | `ColorScheme` roles                    | `background`    | Theme color role used as the screen background.                                                       |
-| `floatingActionButtonPosition` | floatingActionButtonPosition | enum   | no       | `Start`, `Center`, `End`, `EndOverlay` | `End`           | Where the FAB goes (FabPosition). EndOverlay overlaps it on the bottom bar.                           |
-| `width`                        | width                        | enum   | no       | `wrap`, `fillMaxWidth`, `fixed`        | `fillMaxWidth`  | wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp).    |
-| `fixedWidth`                   | fixedWidth                   | number | no       |                                        |                 | Width in dp when Width is fixed. Dragging the marking's edge writes it.                               |
-| `height`                       | height                       | enum   | no       | `wrap`, `fillMaxHeight`, `fixed`       | `fillMaxHeight` | wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp). |
-| `fixedHeight`                  | fixedHeight                  | number | no       |                                        |                 | Height in dp when Height is fixed. Dragging the marking's edge writes it.                             |
+| Key                            | Label                        | Type   | Required | Options                                | Default         | Description                                                                                     |
+| ------------------------------ | ---------------------------- | ------ | -------- | -------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------- |
+| `containerColor`               | containerColor               | enum   | no       | `ColorScheme` roles                    | `background`    | Theme color role used as the screen background.                                                 |
+| `floatingActionButtonPosition` | floatingActionButtonPosition | enum   | no       | `Start`, `Center`, `End`, `EndOverlay` | `End`           | Where the FAB goes (FabPosition). EndOverlay overlaps it on the bottom bar.                     |
+| `width`                        | width                        | enum   | no       | `wrap`, `fillMaxWidth`, `fixed`        | `fillMaxWidth`  | wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth.    |
+| `fixedWidth`                   | fixedWidth                   | number | no       |                                        |                 | Width in dp when Width is fixed. Dragging the marking's edge writes it.                         |
+| `height`                       | height                       | enum   | no       | `wrap`, `fillMaxHeight`, `fixed`       | `fillMaxHeight` | wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight. |
+| `fixedHeight`                  | fixedHeight                  | number | no       |                                        |                 | Height in dp when Height is fixed. Dragging the marking's edge writes it.                       |
 
 ## Slots by child type
 

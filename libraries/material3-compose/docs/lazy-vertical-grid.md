@@ -13,9 +13,9 @@ Annotation type: `lazy-vertical-grid` (Layout layer).
 | `verticalArrangementSpacedBy`   | verticalArrangementSpacedBy   | number | no       |                                  |         | Space between the grid rows in dp (verticalArrangement).                                              |
 | `horizontalArrangementSpacedBy` | horizontalArrangementSpacedBy | number | no       |                                  |         | Space between the grid columns in dp (horizontalArrangement).                                         |
 | `contentPadding`                | contentPadding                | number | no       |                                  |         | Inner padding of the grid in dp (PaddingValues). Empty = 0.                                           |
-| `width`                         | width                         | enum   | no       | `wrap`, `fillMaxWidth`, `fixed`  | `wrap`  | wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp).    |
+| `width`                         | width                         | enum   | no       | `wrap`, `fillMaxWidth`, `fixed`  | `wrap`  | wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth.          |
 | `fixedWidth`                    | fixedWidth                    | number | no       |                                  |         | Width in dp when Width is fixed. Dragging the marking's edge writes it.                               |
-| `height`                        | height                        | enum   | no       | `wrap`, `fillMaxHeight`, `fixed` | `wrap`  | wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp). |
+| `height`                        | height                        | enum   | no       | `wrap`, `fillMaxHeight`, `fixed` | `wrap`  | wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight.       |
 | `fixedHeight`                   | fixedHeight                   | number | no       |                                  |         | Height in dp when Height is fixed. Dragging the marking's edge writes it.                             |
 
 ## Compose

@@ -89,6 +89,7 @@ export function asVersion22(spec: Spec): Spec {
       ...l,
       annotationTypes: l.annotationTypes.map((t) => oldIconType(t)),
     })),
-    migrations: (spec.migrations ?? []).filter((m) => !(m.from === 22 && m.to === 23)),
+    // a v22 spec cannot carry a migration beyond 22
+    migrations: (spec.migrations ?? []).filter((m) => m.to <= 22),
   } as Spec;
 }

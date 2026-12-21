@@ -303,14 +303,14 @@ describe('library update (version 4 → 5)', () => {
     // these tests compare do not change
     expect(
       (spec.migrations ?? [])
-        .filter((m) => m.to !== 23)
+        .filter((m) => m.to < 23)
         .flatMap((m) => m.steps.map((s) => `${s.op}:${'type' in s ? s.type : ''}`)),
     ).toEqual(
       Array(5)
         .fill(['fill-field:slider', 'fill-field:slider', 'fill-field:slider'])
         .flat(),
     );
-    // the icon-field migration (22 to 23) is the only other entry
+    // the icon-field migration (22 to 23) and the rename ones (23, 24 and 25 to 26) are the only other entries
     expect(
       (spec.migrations ?? []).filter((m) => m.from === 22 && m.to === 23),
     ).toHaveLength(1);

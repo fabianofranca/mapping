@@ -68,17 +68,20 @@ describe('Material 3 names (B1): the weight is the marking’s', () => {
   });
 });
 
+const optionsOf = (f: unknown): string[] =>
+  ((f as { options?: string[] } | undefined)?.options ?? []) as string[];
+
 describe('Material 3 names (B1): fill and scroll', () => {
   it('the width and height options are fillMaxWidth and fillMaxHeight', () => {
     for (const t of types) {
       for (const f of t.fields) {
-        if (f.key === 'width') expect(f.options ?? [], t.id).not.toContain('fill');
-        if (f.key === 'height') expect(f.options ?? [], t.id).not.toContain('fill');
+        if (f.key === 'width') expect(optionsOf(f), t.id).not.toContain('fill');
+        if (f.key === 'height') expect(optionsOf(f), t.id).not.toContain('fill');
       }
     }
     const width = typeOf('row').fields.find((f) => f.key === 'width');
-    expect(width?.options).toContain('fillMaxWidth');
-    expect(typeOf('row').fields.find((f) => f.key === 'height')?.options).toContain(
+    expect(optionsOf(width)).toContain('fillMaxWidth');
+    expect(optionsOf(typeOf('row').fields.find((f) => f.key === 'height'))).toContain(
       'fillMaxHeight',
     );
   });

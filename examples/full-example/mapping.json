@@ -22,7 +22,7 @@
     },
     {
       "id": "material3-compose",
-      "version": 25,
+      "version": 26,
       "file": "specs/material3-compose/material3-compose.spec.json"
     },
     {
@@ -1279,7 +1279,7 @@
       "values": {
         "horizontalArrangement": "Start",
         "verticalAlignment": "CenterVertically",
-        "spacing": 8,
+        "horizontalArrangementSpacedBy": 8,
         "background": "none",
         "padding": 0
       },
@@ -1377,7 +1377,7 @@
       "values": {
         "verticalArrangement": "Top",
         "horizontalAlignment": "Start",
-        "spacing": 8,
+        "verticalArrangementSpacedBy": 8,
         "background": "none",
         "padding": 0
       },

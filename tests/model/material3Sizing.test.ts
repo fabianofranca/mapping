@@ -1,5 +1,5 @@
 // LA4 (#3177, stage #1905, decision 11): the `sizing` of the 22 Material 3 types with the Width/Height option follows
-// the option: `wrap` hugs the content (or keeps the type's size), `fill` fills and `fixed` lands on the
+// the option: `wrap` hugs the content (or keeps the type's size), `fillMaxWidth`/`fillMaxHeight` fill and `fixed` lands on the
 // `fixedWidth`/`fixedHeight` number field, which the edge handles write (#3136, decision 15). The 28 other types
 // keep their `sizing` (decision 20).
 import { describe, expect, it } from 'vitest';
@@ -44,11 +44,11 @@ const TYPES: Record<string, readonly SizingAxis[]> = {
   'swipe-to-dismiss': BOTH,
 };
 
-/** The option's default per axis: `fill` for these, `fixed` for `spacer`, `wrap` for the rest. */
+/** The option's default per axis: `fillMax*` for these, `fixed` for `spacer`, `wrap` for the rest. */
 const DEFAULT: Record<string, Partial<Record<SizingAxis, string>>> = {
-  scaffold: { width: 'fill', height: 'fill' },
-  'lazy-column': { width: 'fill', height: 'fill' },
-  slider: { width: 'fill' },
+  scaffold: { width: 'fillMaxWidth', height: 'fillMaxHeight' },
+  'lazy-column': { width: 'fillMaxWidth', height: 'fillMaxHeight' },
+  slider: { width: 'fillMaxWidth' },
   spacer: { width: 'fixed', height: 'fixed' },
 };
 const defaultOf = (id: string, axis: SizingAxis): string => DEFAULT[id]?.[axis] ?? 'wrap';
@@ -73,6 +73,9 @@ const STYLE: Record<string, FieldValues> = {
   'search-bar': { style: 'bar' },
 };
 const fixedKey = (axis: SizingAxis) => (axis === 'width' ? 'fixedWidth' : 'fixedHeight');
+/** The fill option's name per axis (`fillMaxWidth` / `fillMaxHeight`). */
+const fillKey = (axis: SizingAxis) =>
+  axis === 'width' ? 'fillMaxWidth' : 'fillMaxHeight';
 const sized = (id: string, values: FieldValues, axis: SizingAxis): Spec =>
   resolveSizing(entryOf(id).component!, { ...STYLE[id], ...values })[axis].spec as Spec;
 const fieldsOf = (id: string, values: FieldValues) =>
@@ -90,12 +93,17 @@ describe('the 22 types: the sizing follows the Width/Height option (decision 11)
       expect(sized(id, { [axis]: 'wrap' }, axis)).toBe(wrapOf(id, axis));
     });
 
-    it('fill fills', () => expect(sized(id, { [axis]: 'fill' }, axis)).toBe('fill'));
+    it('fillMax draws as fill-max (spec fill, flag fillMax)', () => {
+      const values = { ...STYLE[id], [axis]: fillKey(axis) };
+      const resolved = resolveSizing(entryOf(id).component!, values)[axis];
+      expect(resolved.spec).toBe('fill');
+      expect(resolved.fillMax).toBe(true);
+    });
 
     it('fixed reads its number field, and only then the axis has a field', () => {
       expect(sized(id, { [axis]: 'fixed', [fixedKey(axis)]: 120 }, axis)).toBe(120);
       expect(fieldsOf(id, { [axis]: 'fixed' })[axis]).toBe(fixedKey(axis));
-      for (const other of ['wrap', 'fill'])
+      for (const other of ['wrap', fillKey(axis)])
         expect(fieldsOf(id, { [axis]: other })[axis]).toBeUndefined();
     });
 
@@ -133,7 +141,7 @@ describe('the 22 types: the sizing follows the Width/Height option (decision 11)
       expect(sized(id, { ...v, height: 'wrap' }, 'height')).toBe(h);
   });
 
-  it('box: the height no longer reads the option by itself (`fixed` is the field, not `fill`)', () => {
+  it('box: the height no longer reads the option by itself (`fixed` is the field, not `fillMaxHeight`)', () => {
     expect(sized('box', { height: 'fixed', fixedHeight: 90 }, 'height')).toBe(90);
   });
 });

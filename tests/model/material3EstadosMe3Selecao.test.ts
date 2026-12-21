@@ -54,7 +54,7 @@ function describeField(id: string, options: string[]) {
   it('is an optional enum with the Compose token options, default none, outside the code', () => {
     expect(field).toMatchObject({
       key: 'interaction',
-      label: 'Interaction',
+      label: 'interaction',
       type: 'enum',
       default: 'none',
       options,

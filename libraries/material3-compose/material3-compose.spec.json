@@ -958,7 +958,7 @@
               "type": "enum",
               "default": "fillMaxWidth",
               "options": ["wrap", "fillMaxWidth", "fixed"],
-              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp)."
+              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth."
             },
             {
               "key": "fixedWidth",
@@ -975,7 +975,7 @@
               "type": "enum",
               "default": "fillMaxHeight",
               "options": ["wrap", "fillMaxHeight", "fixed"],
-              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp)."
+              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight."
             },
             {
               "key": "fixedHeight",
@@ -1277,7 +1277,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxWidth", "fixed"],
-              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp)."
+              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth."
             },
             {
               "key": "fixedWidth",
@@ -1294,7 +1294,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxHeight", "fixed"],
-              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp)."
+              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight."
             },
             {
               "key": "fixedHeight",
@@ -1718,7 +1718,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxWidth", "fixed"],
-              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp)."
+              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth."
             },
             {
               "key": "fixedWidth",
@@ -1735,7 +1735,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxHeight", "fixed"],
-              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp)."
+              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight."
             },
             {
               "key": "fixedHeight",
@@ -1963,7 +1963,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxWidth", "fixed"],
-              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp)."
+              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth."
             },
             {
               "key": "fixedWidth",
@@ -1980,7 +1980,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxHeight", "fixed"],
-              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp)."
+              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight."
             },
             {
               "key": "fixedHeight",
@@ -2209,7 +2209,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxWidth", "fixed"],
-              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp)."
+              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth."
             },
             {
               "key": "fixedWidth",
@@ -2226,7 +2226,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxHeight", "fixed"],
-              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp)."
+              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight."
             },
             {
               "key": "fixedHeight",
@@ -2401,7 +2401,7 @@
               "type": "enum",
               "default": "fillMaxWidth",
               "options": ["wrap", "fillMaxWidth", "fixed"],
-              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp)."
+              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth."
             },
             {
               "key": "fixedWidth",
@@ -2418,7 +2418,7 @@
               "type": "enum",
               "default": "fillMaxHeight",
               "options": ["wrap", "fillMaxHeight", "fixed"],
-              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp)."
+              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight."
             },
             {
               "key": "fixedHeight",
@@ -2580,7 +2580,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxWidth", "fixed"],
-              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp)."
+              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth."
             },
             {
               "key": "fixedWidth",
@@ -2597,7 +2597,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxHeight", "fixed"],
-              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp)."
+              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight."
             },
             {
               "key": "fixedHeight",
@@ -2738,7 +2738,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxWidth", "fixed"],
-              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp)."
+              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth."
             },
             {
               "key": "fixedWidth",
@@ -2755,7 +2755,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxHeight", "fixed"],
-              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp)."
+              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight."
             },
             {
               "key": "fixedHeight",
@@ -2940,7 +2940,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxWidth", "fixed"],
-              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp)."
+              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth."
             },
             {
               "key": "fixedWidth",
@@ -2957,7 +2957,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxHeight", "fixed"],
-              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp)."
+              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight."
             },
             {
               "key": "fixedHeight",
@@ -3061,7 +3061,7 @@
               "type": "enum",
               "default": "fixed",
               "options": ["wrap", "fillMaxWidth", "fixed"],
-              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp)."
+              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth."
             },
             {
               "key": "fixedWidth",
@@ -3078,7 +3078,7 @@
               "type": "enum",
               "default": "fixed",
               "options": ["wrap", "fillMaxHeight", "fixed"],
-              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp)."
+              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight."
             },
             {
               "key": "fixedHeight",
@@ -3166,7 +3166,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxWidth", "fixed"],
-              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp)."
+              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth."
             },
             {
               "key": "fixedWidth",
@@ -3183,7 +3183,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxHeight", "fixed"],
-              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp)."
+              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight."
             },
             {
               "key": "fixedHeight",
@@ -3397,7 +3397,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxWidth", "fixed"],
-              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp)."
+              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth."
             },
             {
               "key": "fixedWidth",
@@ -3414,7 +3414,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxHeight", "fixed"],
-              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp)."
+              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight."
             },
             {
               "key": "fixedHeight",
@@ -5937,7 +5937,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxWidth", "fixed"],
-              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp)."
+              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth."
             },
             {
               "key": "fixedWidth",
@@ -5954,7 +5954,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxHeight", "fixed"],
-              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp)."
+              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight."
             },
             {
               "key": "fixedHeight",
@@ -6861,7 +6861,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxWidth", "fixed"],
-              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp)."
+              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth."
             },
             {
               "key": "fixedWidth",
@@ -6878,7 +6878,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxHeight", "fixed"],
-              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp)."
+              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight."
             },
             {
               "key": "fixedHeight",
@@ -8360,7 +8360,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxWidth", "fixed"],
-              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp)."
+              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth."
             },
             {
               "key": "fixedWidth",
@@ -8377,7 +8377,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxHeight", "fixed"],
-              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp)."
+              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight."
             },
             {
               "key": "fixedHeight",
@@ -12925,7 +12925,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxWidth", "fixed"],
-              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp)."
+              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth."
             },
             {
               "key": "fixedWidth",
@@ -12942,7 +12942,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxHeight", "fixed"],
-              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp)."
+              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight."
             },
             {
               "key": "fixedHeight",
@@ -16957,7 +16957,7 @@
               "type": "enum",
               "default": "fillMaxWidth",
               "options": ["wrap", "fillMaxWidth", "fixed"],
-              "description": "fillMaxWidth takes all the available width, wrap uses the Compose minimum width and fixed uses Fixed width (dp)."
+              "description": "fillMaxWidth takes all the available width, wrap uses the Compose minimum width and fixed uses fixedWidth."
             },
             {
               "key": "fixedWidth",
@@ -17970,7 +17970,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxWidth", "fixed"],
-              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp)."
+              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth."
             },
             {
               "key": "fixedWidth",
@@ -17987,7 +17987,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxHeight", "fixed"],
-              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp)."
+              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight."
             },
             {
               "key": "fixedHeight",
@@ -23748,7 +23748,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxWidth", "fixed"],
-              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp)."
+              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth."
             },
             {
               "key": "fixedWidth",
@@ -23765,7 +23765,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxHeight", "fixed"],
-              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp)."
+              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight."
             },
             {
               "key": "fixedHeight",
@@ -28204,7 +28204,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxWidth", "fixed"],
-              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp)."
+              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth."
             },
             {
               "key": "fixedWidth",
@@ -28221,7 +28221,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxHeight", "fixed"],
-              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp)."
+              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight."
             },
             {
               "key": "fixedHeight",
@@ -28467,7 +28467,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxWidth", "fixed"],
-              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp)."
+              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth."
             },
             {
               "key": "fixedWidth",
@@ -28484,7 +28484,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxHeight", "fixed"],
-              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp)."
+              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight."
             },
             {
               "key": "fixedHeight",
@@ -28621,7 +28621,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxWidth", "fixed"],
-              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp)."
+              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth."
             },
             {
               "key": "fixedWidth",
@@ -28638,7 +28638,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxHeight", "fixed"],
-              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp)."
+              "description": "wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight."
             },
             {
               "key": "fixedHeight",

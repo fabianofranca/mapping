@@ -275,11 +275,6 @@ const MISSING_TODAY: string[] = [
   // carry no migrations with it in this stage; covered by tests/model/specCopyField.test.ts.
   'spec:migrations[].steps[].op=copy-field',
   'spec:migrations[].steps[].when',
-  // Child layout code (formatVersion 46, stage #5491, A6): `platforms[].layout` and the `field-to-marking` step. The
-  // Material 3 library adopts them in #5493 (decision 15); covered by tests/model/platformLayoutCode.test.ts,
-  // tests/model/libraryMigrationFieldToMarking.test.ts and tests/mcp/codeHintsLayout.test.ts.
-  'spec:platforms[].layout',
-  'spec:migrations[].steps[].op=field-to-marking',
   // Steps that create markings (formatVersion 47, delivery #5493, A1): the Material 3 library adopts them in A4 to A6;
   // covered by tests/model/migrationChildren.test.ts.
   'spec:migrations[].steps[].op=rows-to-children',
@@ -301,11 +296,9 @@ const MISSING_TODAY: string[] = [
   'spec:migrations[].steps[].groups',
   'spec:migrations[].steps[].parentFields',
   'spec:migrations[].steps[].slot',
-  'spec:migrations[].steps[].property',
   'spec:migrations[].steps[].property=align',
   'spec:migrations[].steps[].property=justify',
   'spec:migrations[].steps[].property=span',
-  'spec:migrations[].steps[].property=weight',
   // Component layout v4 (stage #747, CF2): the distributed libraries do not migrate to
   // format 4 in this stage ('Out' decision of #747); covered by
   // tests/model/components/layoutFidelity.test.ts, layoutV4Parse.test.ts and by script R25.

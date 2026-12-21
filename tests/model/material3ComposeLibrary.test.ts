@@ -1078,7 +1078,10 @@ describe('Material 3 (Compose) library update with the numeric slider', () => {
       [3, 22],
       [4, 22],
       [5, 22],
-      [22, 23], // versions 24 (the Scaffold column) and 25 (#5511) have no migration step
+      [22, 23], // versions 24 (the Scaffold column) and 25 (#5511) have no migration step of their own
+      [23, 26], // version 26 (B1 of #5493): weights move to the marking, `fill` → `fillMax*`, keys renamed
+      [24, 26],
+      [25, 26],
     ]);
     const report = validateLibrary({ files, specPath: SPEC_FILE, previous });
     expect(report.errors).toEqual([]);
@@ -1165,7 +1168,9 @@ describe('Material 3 (Compose) fidelity notices (C1 of #1134)', () => {
         t.fields.map((f) => f.key),
         `${t.id} weight field`,
       ).not.toContain('weight');
-      const body = JSON.parse(text(`components/${t.id}.json`)) as { weight?: unknown };
+      const component = (t as { component?: string }).component;
+      if (component === undefined) continue;
+      const body = JSON.parse(text(component)) as { weight?: unknown };
       expect(body.weight, `${t.id} root weight`).toBeUndefined();
     }
     for (const t of types)
@@ -1837,7 +1842,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
 
     it('column: the slot cuts what goes past the box and the component hugs the content (Fit to materialization grows it)', () => {
       const entry = entryOf('column');
-      const values = { ...defaultValues(entry.type), spacing: 8 };
+      const values = { ...defaultValues(entry.type), verticalArrangementSpacedBy: 8 };
       for (const mode of MODES) {
         const { root } = drawIn(sharedCatalog, entry, values, mode);
         const slot = slotsOfScene(root).get('')!;
@@ -1855,8 +1860,9 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       const entry = entryOf('lazy-vertical-grid');
       const values = {
         ...defaultValues(entry.type),
-        horizontalSpacing: 8,
-        contentPadding: 16,
+        horizontalArrangementSpacedBy: 8,
+        contentPaddingHorizontal: 16,
+        contentPaddingVertical: 16,
       };
       for (const mode of MODES) {
         const { root } = drawIn(sharedCatalog, entry, values, mode);
@@ -2273,8 +2279,8 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       for (const mode of MODES) {
         const { box, drawing } = drawFitted(
           'secure-text-field',
-          // LA4: the width is `fill` (the 280 of the size), where the long text wraps; `wrap` would hug it on one line.
-          { label: 'Password', supportingText: long, width: 'fill' },
+          // LA4: the width is `fillMaxWidth` (the 280 of the size), where the long text wraps; `wrap` would hug it on one line.
+          { label: 'Password', supportingText: long, width: 'fillMaxWidth' },
           mode,
         );
         expect(box.height).toBe(76);

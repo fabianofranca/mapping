@@ -156,7 +156,7 @@ describe('button: interaction field', () => {
   it('is an optional enum with the Compose options, default none, outside the code', () => {
     expect(field).toMatchObject({
       key: 'interaction',
-      label: 'Interaction',
+      label: 'interaction',
       type: 'enum',
       default: 'none',
       options: INTERACTION_OPTIONS.button,
@@ -280,13 +280,14 @@ describe('update from the previous library version to the new one', () => {
     // these tests compare do not change
     expect(
       (spec.migrations ?? [])
-        .filter((m) => m.to !== 23)
+        .filter((m) => m.to !== 23 && m.to !== 26)
         .flatMap((m) => m.steps.map((s) => `${s.op}:${'type' in s ? s.type : ''}`)),
     ).toEqual(
       Array(5)
         .fill(['fill-field:slider', 'fill-field:slider', 'fill-field:slider'])
         .flat(),
     );
+    // the B1 migrations of #5493 (to 26) move the weights to the marking and rename keys: covered by material3ComposeNames
     // the icon-field migration (22 to 23) is the only other entry, one `map-values` step per icon field
     expect(
       (spec.migrations ?? []).filter((m) => m.from === 22 && m.to === 23),

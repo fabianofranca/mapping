@@ -103,31 +103,40 @@ describe('F2 group A: surface.contentColor and contentColorCustom', () => {
   );
 });
 
-describe('F2 group A: horizontal and vertical (PaddingValues) of the lazy lists and the pager', () => {
+describe('F2 group A: contentPaddingHorizontal and contentPaddingVertical (PaddingValues) of the lazy lists and the pager', () => {
   const ids = ['lazy-column', 'lazy-row', 'lazy-vertical-grid', 'horizontal-pager'];
   it.each(ids)(
     '%s: each side is its field when filled and contentPadding otherwise',
     (id) => {
-      expect(slotLayout(id, { contentPadding: 16, horizontal: 24 }).padding).toEqual({
+      expect(
+        slotLayout(id, { contentPadding: 16, contentPaddingHorizontal: 24 }).padding,
+      ).toEqual({
         top: 16,
         right: 24,
         bottom: 16,
         left: 24,
       });
-      expect(slotLayout(id, { contentPadding: 16, vertical: 4 }).padding).toEqual({
+      expect(
+        slotLayout(id, { contentPadding: 16, contentPaddingVertical: 4 }).padding,
+      ).toEqual({
         top: 4,
         right: 16,
         bottom: 4,
         left: 16,
       });
-      expect(slotLayout(id, { horizontal: 12, vertical: 6 }).padding).toEqual({
+      expect(
+        slotLayout(id, { contentPaddingHorizontal: 12, contentPaddingVertical: 6 })
+          .padding,
+      ).toEqual({
         top: 6,
         right: 12,
         bottom: 6,
         left: 12,
       });
       // an explicit 0 is a value, not empty
-      expect(slotLayout(id, { contentPadding: 16, horizontal: 0 }).padding).toEqual({
+      expect(
+        slotLayout(id, { contentPadding: 16, contentPaddingHorizontal: 0 }).padding,
+      ).toEqual({
         top: 16,
         right: 0,
         bottom: 16,
@@ -146,7 +155,11 @@ describe('F2 group A: horizontal and vertical (PaddingValues) of the lazy lists 
         left: 16,
       });
       expect(
-        slotLayout(id, { contentPadding: 16, horizontal: 16, vertical: 16 }).padding,
+        slotLayout(id, {
+          contentPadding: 16,
+          contentPaddingHorizontal: 16,
+          contentPaddingVertical: 16,
+        }).padding,
       ).toEqual(slotLayout(id, { contentPadding: 16 }).padding);
     },
   );

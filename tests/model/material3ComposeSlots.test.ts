@@ -100,8 +100,8 @@ describe('the six types declare their named slots (decision 17)', () => {
     },
   );
 
-  it('the components are formatVersion 4 and the box of each slot does not depend on the default content', () => {
-    for (const id of SIX) expect(componentOf(id).formatVersion).toBe(4);
+  it('the components are formatVersion 4 or later and the box of each slot does not depend on the default content', () => {
+    for (const id of SIX) expect(componentOf(id).formatVersion).toBeGreaterThanOrEqual(4);
   });
 
   it('the types that stay out say why in the Fidelity section', () => {
@@ -527,7 +527,7 @@ describe('the four content-slot types declare their slots (decision 16 of #5319)
       expect(slot.max, `${id}.${want.id} max`).toBe(want.max);
       expect(slot.accepts, `${id}.${want.id} accepts`).toBeUndefined();
     }
-    expect(componentOf(id).formatVersion).toBe(4);
+    expect(componentOf(id).formatVersion).toBeGreaterThanOrEqual(4);
     for (const slot of typeOf(id).slots ?? []) expect(slot.name, slot.id).toBeTruthy();
   });
 
