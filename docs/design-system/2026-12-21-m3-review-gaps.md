@@ -1,4 +1,4 @@
-# Integrated delivery: M3 review gaps — [Não lançado] (épico `epic/m3-review-gaps`)
+# Integrated delivery: M3 review gaps — 2026-12-21 (épico `epic/m3-review-gaps`)
 
 ## Pendências
 
