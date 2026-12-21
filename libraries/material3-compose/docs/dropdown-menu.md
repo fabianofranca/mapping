@@ -8,22 +8,22 @@ Annotation type: `dropdown-menu` (Components layer).
 
 | Key           | Label       | Type   | Required | Options                      | Default | Description                                                                                                                                                                                                                                                                                                                                                                                    |
 | ------------- | ----------- | ------ | -------- | ---------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `style`       | Style       | enum   | no       | `menu`, `exposed`            | `menu`  | menu (DropdownMenu, a popup anchored to an element) or exposed (ExposedDropdownMenuBox, a text field with the menu attached to it; requires an opt-in).                                                                                                                                                                                                                                        |
-| `items`       | Items       | table  | yes      | see Columns below            |         | One item per row, in the order they appear in the menu.                                                                                                                                                                                                                                                                                                                                        |
-| `expanded`    | Open        | enum   | no       | `true`, `false`              | `true`  | true shows the menu; false hides it (in exposed only the field is left). In code it is the screen's `expanded` state.                                                                                                                                                                                                                                                                          |
-| `label`       | Field label | string | no       |                              |         | Label of the exposed text field. Empty = no label. Only applies to exposed.                                                                                                                                                                                                                                                                                                                    |
-| `value`       | Field value | string | no       |                              |         | Chosen option, shown in the exposed text field. Only applies to exposed.                                                                                                                                                                                                                                                                                                                       |
-| `interaction` | Interaction | enum   | no       | `none`, `hovered`, `focused` | `none`  | Resting appearance of the interaction state, on the exposed field (hovered or focused: 2 indicator in primary and label in primary) and on the selected item of the open menu (state layer); none = no highlight. It only changes the drawing, it does not go in the code. The menu has no enabled in the type (no enabled): the field always draws; the disabled item does not get the layer. |
+| `style`       | style       | enum   | no       | `menu`, `exposed`            | `menu`  | menu (DropdownMenu, a popup anchored to an element) or exposed (ExposedDropdownMenuBox, a text field with the menu attached to it; requires an opt-in).                                                                                                                                                                                                                                        |
+| `items`       | items       | table  | yes      | see Columns below            |         | One item per row, in the order they appear in the menu.                                                                                                                                                                                                                                                                                                                                        |
+| `expanded`    | expanded    | enum   | no       | `true`, `false`              | `true`  | true shows the menu; false hides it (in exposed only the field is left). In code it is the screen's `expanded` state.                                                                                                                                                                                                                                                                          |
+| `label`       | label       | string | no       |                              |         | Label of the exposed text field. Empty = no label. Only applies to exposed.                                                                                                                                                                                                                                                                                                                    |
+| `value`       | value       | string | no       |                              |         | Chosen option, shown in the exposed text field. Only applies to exposed.                                                                                                                                                                                                                                                                                                                       |
+| `interaction` | interaction | enum   | no       | `none`, `hovered`, `focused` | `none`  | Resting appearance of the interaction state, on the exposed field (hovered or focused: 2 indicator in primary and label in primary) and on the selected item of the open menu (state layer); none = no highlight. It only changes the drawing, it does not go in the code. The menu has no enabled in the type (no enabled): the field always draws; the disabled item does not get the layer. |
 
 Columns of `items` (one row per item):
 
-| Key            | Label         | Type   | Required | Options                                                  | Default |
-| -------------- | ------------- | ------ | -------- | -------------------------------------------------------- | ------- |
-| `text`         | Text          | string | yes      |                                                          |         |
-| `leadingIcon`  | Leading icon  | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         |
-| `trailingIcon` | Trailing icon | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         |
-| `enabled`      | Enabled       | enum   | no       | `true`, `false`                                          | `true`  |
-| `selected`     | Selected      | enum   | no       | `true`, `false`                                          | `false` | true marks the item (secondary-container background). It is the item that receives the menu's interaction state. |
+| Key            | Label        | Type   | Required | Options                                                  | Default |
+| -------------- | ------------ | ------ | -------- | -------------------------------------------------------- | ------- |
+| `text`         | text         | string | yes      |                                                          |         |
+| `leadingIcon`  | leadingIcon  | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         |
+| `trailingIcon` | trailingIcon | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         |
+| `enabled`      | enabled      | enum   | no       | `true`, `false`                                          | `true`  |
+| `selected`     | selected     | enum   | no       | `true`, `false`                                          | `false` | true marks the item (secondary-container background). It is the item that receives the menu's interaction state. |
 
 ## Compose
 
@@ -31,10 +31,10 @@ Columns of `items` (one row per item):
 - File (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Menu.kt`
 - The `style` field chooses the symbol; values without their own case use the base one.
 
-| `style`       | Symbol                   |
-| ------------- | ------------------------ |
-| `menu` (base) | `DropdownMenu`           |
-| `exposed`     | `ExposedDropdownMenuBox` |
+| `style`       | style          |
+| ------------- | -------------- |
+| `menu` (base) | `DropdownMenu` |
+| `exposed`     | exposed        |
 
 The `exposed` case also swaps the file (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/ExposedDropdownMenu.kt`.
 

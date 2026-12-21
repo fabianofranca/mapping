@@ -6,19 +6,18 @@ Annotation type: `card` (Components layer).
 
 ## Fields
 
-| Key              | Label             | Type   | Required | Options                                            | Default  | Description                                                                                                                                                                                                                |
-| ---------------- | ----------------- | ------ | -------- | -------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `title`          | Title             | string | yes      |                                                    |          | Card title.                                                                                                                                                                                                                |
-| `subtitle`       | Subtitle          | string | no       |                                                    |          | Supporting line below the title.                                                                                                                                                                                           |
-| `supportingText` | Text              | string | no       |                                                    |          | Supporting paragraph of the card.                                                                                                                                                                                          |
-| `media`          | Image (URL)       | string | no       |                                                    |          | https:// address of the image at the top of the card. Empty = no image.                                                                                                                                                    |
-| `style`          | Style             | enum   | no       | `filled`, `elevated`, `outlined`                   | `filled` | filled (Card), elevated or outlined.                                                                                                                                                                                       |
-| `interaction`    | Interaction       | enum   | no       | `none`, `hovered`, `focused`, `pressed`, `dragged` | `none`   | Still appearance of the interaction state: hovered, focused, pressed or dragged; none = no state layer. Only changes the drawing, does not enter the code. This type has no enabled, so there is no disabled state to win. |
-| `width`          | Width             | enum   | no       | `wrap`, `fill`, `fixed`                            | `wrap`   | wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp).                                                                                                                                 |
-| `fixedWidth`     | Fixed width (dp)  | number | no       |                                                    |          | Width in dp when Width is fixed. Dragging the marking's edge writes it.                                                                                                                                                    |
-| `height`         | Height            | enum   | no       | `wrap`, `fill`, `fixed`                            | `wrap`   | wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp).                                                                                                                               |
-| `fixedHeight`    | Fixed height (dp) | number | no       |                                                    |          | Height in dp when Height is fixed. Dragging the marking's edge writes it.                                                                                                                                                  |
-| `weight`         | Weight            | number | no       |                                                    |          | Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight.                                                                                               |
+| Key              | Label          | Type   | Required | Options                                            | Default  | Description                                                                                                                                                                                                                |
+| ---------------- | -------------- | ------ | -------- | -------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`          | title          | string | yes      |                                                    |          | Card title.                                                                                                                                                                                                                |
+| `subtitle`       | subtitle       | string | no       |                                                    |          | Supporting line below the title.                                                                                                                                                                                           |
+| `supportingText` | supportingText | string | no       |                                                    |          | Supporting paragraph of the card.                                                                                                                                                                                          |
+| `media`          | media          | string | no       |                                                    |          | https:// address of the image at the top of the card. Empty = no image.                                                                                                                                                    |
+| `style`          | style          | enum   | no       | `filled`, `elevated`, `outlined`                   | `filled` | filled (Card), elevated or outlined.                                                                                                                                                                                       |
+| `interaction`    | interaction    | enum   | no       | `none`, `hovered`, `focused`, `pressed`, `dragged` | `none`   | Still appearance of the interaction state: hovered, focused, pressed or dragged; none = no state layer. Only changes the drawing, does not enter the code. This type has no enabled, so there is no disabled state to win. |
+| `width`          | width          | enum   | no       | `wrap`, `fillMaxWidth`, `fixed`                    | `wrap`   | wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp).                                                                                                                         |
+| `fixedWidth`     | fixedWidth     | number | no       |                                                    |          | Width in dp when Width is fixed. Dragging the marking's edge writes it.                                                                                                                                                    |
+| `height`         | height         | enum   | no       | `wrap`, `fillMaxHeight`, `fixed`                   | `wrap`   | wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp).                                                                                                                      |
+| `fixedHeight`    | fixedHeight    | number | no       |                                                    |          | Height in dp when Height is fixed. Dragging the marking's edge writes it.                                                                                                                                                  |
 
 The color fields `containerColor` and `contentColor` each also take `custom`, with the `<key>Custom`-style sibling field (`containerColorCustom`, `contentColorCustom`): a free `#RRGGBB` written as `Color(0xFFRRGGBB)` in the code, and it replaces the role argument (never both). The drawing follows them (see "How the drawing follows Compose").
 
@@ -28,11 +27,11 @@ The color fields `containerColor` and `contentColor` each also take `custom`, wi
 - File (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Card.kt`
 - The `style` field chooses the symbol; values without their own case use the base one.
 
-| `style`         | Symbol         |
-| --------------- | -------------- |
-| `filled` (base) | `Card`         |
-| `elevated`      | `ElevatedCard` |
-| `outlined`      | `OutlinedCard` |
+| `style`         | style    |
+| --------------- | -------- |
+| `filled` (base) | `Card`   |
+| `elevated`      | elevated |
+| `outlined`      | outlined |
 
 How the annotation becomes the call (the values below are examples; the parameter names and expressions are those of `params` and `values` in the `code`):
 
@@ -60,13 +59,13 @@ Notes from the `code` (what the tool hands to the agent):
 
 ## Examples
 
-- **Simple card**: title=Weekly summary, subtitle=October 12 to 18, supportingText=You completed 8 of 10 tasks., style=filled, width=fill
-- **With image**: title=Praia do Rosa, supportingText=Sunny weekend., media=https://example.com/praia.jpg, style=elevated, width=fill
-- **Outlined**: title=Free plan, style=outlined, width=fill
-- **Hovered**: title=Weekly summary, subtitle=October 12 to 18, style=elevated, width=fill, interaction=hovered
-- **Focused**: title=Free plan, style=outlined, width=fill, interaction=focused
-- **Pressed**: title=Weekly summary, subtitle=October 12 to 18, style=filled, width=fill, interaction=pressed
-- **Dragged**: title=Praia do Rosa, supportingText=Sunny weekend., style=elevated, width=fill, interaction=dragged
+- **Simple card**: title=Weekly summary, subtitle=October 12 to 18, supportingText=You completed 8 of 10 tasks., style=filled, width=fillMaxWidth
+- **With image**: title=Praia do Rosa, supportingText=Sunny weekend., media=https://example.com/praia.jpg, style=elevated, width=fillMaxWidth
+- **Outlined**: title=Free plan, style=outlined, width=fillMaxWidth
+- **Hovered**: title=Weekly summary, subtitle=October 12 to 18, style=elevated, width=fillMaxWidth, interaction=hovered
+- **Focused**: title=Free plan, style=outlined, width=fillMaxWidth, interaction=focused
+- **Pressed**: title=Weekly summary, subtitle=October 12 to 18, style=filled, width=fillMaxWidth, interaction=pressed
+- **Dragged**: title=Praia do Rosa, supportingText=Sunny weekend., style=elevated, width=fillMaxWidth, interaction=dragged
 
 ## Fidelity
 

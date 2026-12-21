@@ -6,15 +6,14 @@ Annotation type: `pull-to-refresh` (Components layer).
 
 ## Fields
 
-| Key                | Label             | Type   | Required | Options                                                                                                             | Default    | Description                                                                                                                       |
-| ------------------ | ----------------- | ------ | -------- | ------------------------------------------------------------------------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `isRefreshing`     | Refreshing        | enum   | no       | `true`, `false`                                                                                                     | `false`    | true shows the spinner (refresh in progress, isRefreshing = true); false shows the indicator while being dragged, with the arrow. |
-| `contentAlignment` | Content alignment | enum   | no       | `TopStart`, `TopCenter`, `TopEnd`, `CenterStart`, `Center`, `CenterEnd`, `BottomStart`, `BottomCenter`, `BottomEnd` | `TopStart` | Where the content sits inside the Box (Alignment).                                                                                |
-| `width`            | Width             | enum   | no       | `wrap`, `fill`, `fixed`                                                                                             | `wrap`     | wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp).                                        |
-| `fixedWidth`       | Fixed width (dp)  | number | no       |                                                                                                                     |            | Width in dp when Width is fixed. Dragging the marking's edge writes it.                                                           |
-| `height`           | Height            | enum   | no       | `wrap`, `fill`, `fixed`                                                                                             | `wrap`     | wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp).                                      |
-| `fixedHeight`      | Fixed height (dp) | number | no       |                                                                                                                     |            | Height in dp when Height is fixed. Dragging the marking's edge writes it.                                                         |
-| `weight`           | Weight            | number | no       |                                                                                                                     |            | Share of the space left over in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight.     |
+| Key                | Label            | Type   | Required | Options                                                                                                             | Default    | Description                                                                                                                       |
+| ------------------ | ---------------- | ------ | -------- | ------------------------------------------------------------------------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `isRefreshing`     | isRefreshing     | enum   | no       | `true`, `false`                                                                                                     | `false`    | true shows the spinner (refresh in progress, isRefreshing = true); false shows the indicator while being dragged, with the arrow. |
+| `contentAlignment` | contentAlignment | enum   | no       | `TopStart`, `TopCenter`, `TopEnd`, `CenterStart`, `Center`, `CenterEnd`, `BottomStart`, `BottomCenter`, `BottomEnd` | `TopStart` | Where the content sits inside the Box (Alignment).                                                                                |
+| `width`            | width            | enum   | no       | `wrap`, `fillMaxWidth`, `fixed`                                                                                     | `wrap`     | wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp).                                |
+| `fixedWidth`       | fixedWidth       | number | no       |                                                                                                                     |            | Width in dp when Width is fixed. Dragging the marking's edge writes it.                                                           |
+| `height`           | height           | enum   | no       | `wrap`, `fillMaxHeight`, `fixed`                                                                                    | `wrap`     | wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp).                             |
+| `fixedHeight`      | fixedHeight      | number | no       |                                                                                                                     |            | Height in dp when Height is fixed. Dragging the marking's edge writes it.                                                         |
 
 ## Compose
 
@@ -49,8 +48,8 @@ The indicator is the Material 3 default: a 40 circle in surface container high w
 
 ## Examples
 
-- **Refreshing**: isRefreshing=true, width=fill, height=fill
-- **Resting**: isRefreshing=false, width=fill, height=fill
+- **Refreshing**: isRefreshing=true, width=fillMaxWidth, height=fillMaxHeight
+- **Resting**: isRefreshing=false, width=fillMaxWidth, height=fillMaxHeight
 
 ## Fidelity
 

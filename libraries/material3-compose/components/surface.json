@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 4,
+  "formatVersion": 5,
   "id": "surface",
   "name": "Surface",
   "description": "Material 3 surface: color, shape and tonal elevation (the surface tint overlaid on the surface color, like the Compose `Surface`) behind the content.",
@@ -13,7 +13,7 @@
       "$switch": "width",
       "cases": {
         "wrap": "hug",
-        "fill": "fill",
+        "fillMaxWidth": "fill-max",
         "fixed": {
           "$field": "fixedWidth"
         }
@@ -24,7 +24,7 @@
       "$switch": "height",
       "cases": {
         "wrap": "hug",
-        "fill": "fill",
+        "fillMaxHeight": "fill-max",
         "fixed": {
           "$field": "fixedHeight"
         }
@@ -32,14 +32,12 @@
       "default": "hug"
     }
   },
-  "weight": { "$field": "weight" },
   "preview": {
     "color": "surface",
     "shape": "medium",
     "tonalElevation": 3,
     "width": "wrap",
-    "height": "wrap",
-    "weight": null
+    "height": "wrap"
   },
   "template": {
     "type": "frame",
@@ -349,20 +347,6 @@
             {
               "$field": "height",
               "default": "wrap"
-            },
-            {
-              "$if": {
-                "$has": "weight"
-              },
-              "then": {
-                "$concat": [
-                  " · weight ",
-                  {
-                    "$field": "weight"
-                  }
-                ]
-              },
-              "else": ""
             }
           ]
         },

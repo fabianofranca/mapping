@@ -6,10 +6,10 @@ Annotation type: `badge` (Components layer).
 
 ## Fields
 
-| Key     | Label   | Type   | Required | Options          | Default | Description                                                                  |
-| ------- | ------- | ------ | -------- | ---------------- | ------- | ---------------------------------------------------------------------------- |
-| `count` | Counter | string | no       |                  |         | Counter text (for example 3 or 99+). Only applies in the large style.        |
-| `style` | Style   | enum   | no       | `small`, `large` | `small` | small is a dot with no content; large is the counter with the text of count. |
+| Key     | Label | Type   | Required | Options          | Default | Description                                                                  |
+| ------- | ----- | ------ | -------- | ---------------- | ------- | ---------------------------------------------------------------------------- |
+| `count` | count | string | no       |                  |         | Counter text (for example 3 or 99+). Only applies in the large style.        |
+| `style` | style | enum   | no       | `small`, `large` | `small` | small is a dot with no content; large is the counter with the text of count. |
 
 The color fields `containerColor` and `contentColor` change the drawing and go into the code. Each also takes `custom`, with the `<key>Custom`-style sibling field (`containerColorCustom`, `contentColorCustom`): a free `#RRGGBB` written as `Color(0xFFRRGGBB)` in the code, and it replaces the role argument (never both).
 
@@ -19,10 +19,10 @@ The color fields `containerColor` and `contentColor` change the drawing and go i
 - File (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Badge.kt`
 - The `style` field chooses the symbol; values without their own case use the base one.
 
-| `style`        | Symbol  |
+| `style`        | style   |
 | -------------- | ------- |
 | `small` (base) | `Badge` |
-| `large`        | `Badge` |
+| `large`        | large   |
 
 How the annotation becomes the call (the values below are examples; the parameter names and expressions are those of `params` and `values` in the `code`):
 

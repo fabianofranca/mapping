@@ -13,16 +13,15 @@
         "type": "row",
         "slot": "content",
         "values": {
-          "width": "fill",
-          "height": "fill"
+          "width": "fillMaxWidth",
+          "height": "fillMaxHeight"
         },
         "children": [
           {
             "type": "column",
             "values": {
-              "spacing": 16,
-              "padding": 24,
-              "weight": 1
+              "verticalArrangementSpacedBy": 16,
+              "padding": 24
             },
             "children": [
               {
@@ -39,15 +38,16 @@
                   "style": "bodyLarge"
                 }
               }
-            ]
+            ],
+            "weight": 1
           },
           {
             "type": "column",
             "values": {
               "width": "fixed",
-              "height": "fill",
+              "height": "fillMaxHeight",
               "fixedWidth": 360,
-              "spacing": 12,
+              "verticalArrangementSpacedBy": 12,
               "padding": 16
             },
             "children": [

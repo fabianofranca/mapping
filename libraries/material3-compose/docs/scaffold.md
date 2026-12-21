@@ -6,14 +6,14 @@ Annotation type: `scaffold` (layer Layout).
 
 ## Fields
 
-| Key                            | Label                           | Type   | Required | Options                                | Default      | Description                                                                                  |
-| ------------------------------ | ------------------------------- | ------ | -------- | -------------------------------------- | ------------ | -------------------------------------------------------------------------------------------- |
-| `containerColor`               | Background color                | enum   | no       | `ColorScheme` roles                    | `background` | Theme color role used as the screen background.                                              |
-| `floatingActionButtonPosition` | Floating action button position | enum   | no       | `Start`, `Center`, `End`, `EndOverlay` | `End`        | Where the FAB goes (FabPosition). EndOverlay overlaps it on the bottom bar.                  |
-| `width`                        | Width                           | enum   | no       | `wrap`, `fill`, `fixed`                | `fill`       | wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp).   |
-| `fixedWidth`                   | Fixed width (dp)                | number | no       |                                        |              | Width in dp when Width is fixed. Dragging the marking's edge writes it.                      |
-| `height`                       | Height                          | enum   | no       | `wrap`, `fill`, `fixed`                | `fill`       | wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp). |
-| `fixedHeight`                  | Fixed height (dp)               | number | no       |                                        |              | Height in dp when Height is fixed. Dragging the marking's edge writes it.                    |
+| Key                            | Label                        | Type   | Required | Options                                | Default         | Description                                                                                           |
+| ------------------------------ | ---------------------------- | ------ | -------- | -------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------- |
+| `containerColor`               | containerColor               | enum   | no       | `ColorScheme` roles                    | `background`    | Theme color role used as the screen background.                                                       |
+| `floatingActionButtonPosition` | floatingActionButtonPosition | enum   | no       | `Start`, `Center`, `End`, `EndOverlay` | `End`           | Where the FAB goes (FabPosition). EndOverlay overlaps it on the bottom bar.                           |
+| `width`                        | width                        | enum   | no       | `wrap`, `fillMaxWidth`, `fixed`        | `fillMaxWidth`  | wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp).    |
+| `fixedWidth`                   | fixedWidth                   | number | no       |                                        |                 | Width in dp when Width is fixed. Dragging the marking's edge writes it.                               |
+| `height`                       | height                       | enum   | no       | `wrap`, `fillMaxHeight`, `fixed`       | `fillMaxHeight` | wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp). |
+| `fixedHeight`                  | fixedHeight                  | number | no       |                                        |                 | Height in dp when Height is fixed. Dragging the marking's edge writes it.                             |
 
 ## Slots by child type
 
@@ -21,8 +21,8 @@ The Scaffold has fixed slots, and each child marking goes to the slot its **type
 
 | Child type            | Scaffold slot                     |
 | --------------------- | --------------------------------- |
-| `top-app-bar`         | `topBar`                          |
-| `navigation-bar`      | `bottomBar`                       |
+| `top-app-bar`         | top-app-bar                       |
+| `navigation-bar`      | navigation-bar                    |
 | `fab`, `extended-fab` | `floatingActionButton`            |
 | any other             | `content = { innerPadding -> … }` |
 
@@ -54,8 +54,8 @@ Scaffold(
 
 ## Examples
 
-- **Default screen**: containerColor=background, floatingActionButtonPosition=End, width=fill, height=fill
-- **Centered FAB**: containerColor=surface, floatingActionButtonPosition=Center, width=fill, height=fill
+- **Default screen**: containerColor=background, floatingActionButtonPosition=End, width=fillMaxWidth, height=fillMaxHeight
+- **Centered FAB**: containerColor=surface, floatingActionButtonPosition=Center, width=fillMaxWidth, height=fillMaxHeight
 
 ## Fidelity
 

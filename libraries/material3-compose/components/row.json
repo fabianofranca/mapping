@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 4,
+  "formatVersion": 5,
   "id": "row",
   "name": "Row",
   "description": "Compose row: the children are lined up in order, with spacing, padding and the alignments of the fields.",
@@ -13,7 +13,7 @@
       "$switch": "width",
       "cases": {
         "wrap": "hug",
-        "fill": "fill",
+        "fillMaxWidth": "fill-max",
         "fixed": {
           "$field": "fixedWidth"
         }
@@ -24,7 +24,7 @@
       "$switch": "height",
       "cases": {
         "wrap": "hug",
-        "fill": "fill",
+        "fillMaxHeight": "fill-max",
         "fixed": {
           "$field": "fixedHeight"
         }
@@ -32,17 +32,15 @@
       "default": "hug"
     }
   },
-  "weight": { "$field": "weight" },
   "preview": {
     "horizontalArrangement": "Start",
     "verticalAlignment": "Top",
-    "spacing": 8,
+    "horizontalArrangementSpacedBy": 8,
     "background": "none",
     "padding": 0,
-    "scroll": "false",
+    "horizontalScroll": "false",
     "width": "wrap",
-    "height": "wrap",
-    "weight": null
+    "height": "wrap"
   },
   "template": {
     "type": "frame",
@@ -185,21 +183,7 @@
             },
             {
               "$if": {
-                "$has": "weight"
-              },
-              "then": {
-                "$concat": [
-                  " · weight ",
-                  {
-                    "$field": "weight"
-                  }
-                ]
-              },
-              "else": ""
-            },
-            {
-              "$if": {
-                "$eq": ["scroll", "true"]
+                "$eq": ["horizontalScroll", "true"]
               },
               "then": " · scroll",
               "else": ""
@@ -261,7 +245,7 @@
         "layout": {
           "type": "row",
           "gap": {
-            "$field": "spacing",
+            "$field": "horizontalArrangementSpacedBy",
             "default": 0
           },
           "padding": {

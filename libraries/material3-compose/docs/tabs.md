@@ -6,21 +6,21 @@ Annotation type: `tabs` (layer Components).
 
 ## Fields
 
-| Key            | Label         | Type  | Required | Options                                                              | Default   | Description                                                                                                                                                                                                                                                                                      |
-| -------------- | ------------- | ----- | -------- | -------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `items`        | Tabs          | table | yes      | see Columns below                                                    |           | One tab per row, in the order they appear; only one with Selected = true.                                                                                                                                                                                                                        |
-| `style`        | Style         | enum  | no       | `primary`, `secondary`, `primary-scrollable`, `secondary-scrollable` | `primary` | primary (3 indicator at the label size), secondary (3 indicator at the tab width) or the scrollable version of each (tabs with the content width, at least 90, and an initial inset of 52).                                                                                                      |
-| `iconPosition` | Icon position | enum  | no       | `top`, `leading`                                                     | `top`     | top (Tab) puts the icon above the text, and the row goes from 48 to 72; leading (LeadingIconTab) puts the icon to the left of the text, at 48. Only applies to tabs with icon and text.                                                                                                          |
-| `interaction`  | Interaction   | enum  | no       | `none`, `hovered`, `focused`, `pressed`                              | `none`    | Resting appearance of the interaction state of the selected item: hovered, focused or pressed; none = no state layer. It only changes the drawing and does not go into the code. The type has no disabled state (no enabled): the state is always drawn. With no selected item, nothing changes. |
+| Key            | Label        | Type  | Required | Options                                                              | Default   | Description                                                                                                                                                                                                                                                                                      |
+| -------------- | ------------ | ----- | -------- | -------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `items`        | items        | table | yes      | see Columns below                                                    |           | One tab per row, in the order they appear; only one with Selected = true.                                                                                                                                                                                                                        |
+| `style`        | style        | enum  | no       | `primary`, `secondary`, `primary-scrollable`, `secondary-scrollable` | `primary` | primary (3 indicator at the label size), secondary (3 indicator at the tab width) or the scrollable version of each (tabs with the content width, at least 90, and an initial inset of 52).                                                                                                      |
+| `iconPosition` | iconPosition | enum  | no       | `top`, `leading`                                                     | `top`     | top (Tab) puts the icon above the text, and the row goes from 48 to 72; leading (LeadingIconTab) puts the icon to the left of the text, at 48. Only applies to tabs with icon and text.                                                                                                          |
+| `interaction`  | interaction  | enum  | no       | `none`, `hovered`, `focused`, `pressed`                              | `none`    | Resting appearance of the interaction state of the selected item: hovered, focused or pressed; none = no state layer. It only changes the drawing and does not go into the code. The type has no disabled state (no enabled): the state is always drawn. With no selected item, nothing changes. |
 
 Columns of `items` (one row per tab):
 
-| Key               | Label            | Type   | Required | Options                                                  | Default |
-| ----------------- | ---------------- | ------ | -------- | -------------------------------------------------------- | ------- |
-| `label`           | Label            | string | yes      |                                                          |         |
-| `icon`            | Icon             | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         |
-| `iconDescription` | Icon description | string | no       | free text                                                |         |
-| `selected`        | Selected         | enum   | no       | `true`, `false`                                          | `false` |
+| Key               | Label           | Type   | Required | Options                                                  | Default |
+| ----------------- | --------------- | ------ | -------- | -------------------------------------------------------- | ------- |
+| `label`           | label           | string | yes      |                                                          |         |
+| `icon`            | icon            | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         |
+| `iconDescription` | iconDescription | string | no       | free text                                                |         |
+| `selected`        | selected        | enum   | no       | `true`, `false`                                          | `false` |
 
 ## Compose
 
@@ -28,12 +28,12 @@ Columns of `items` (one row per tab):
 - File (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/TabRow.kt`
 - The `style` field chooses the symbol; values without their own case use the base one.
 
-| `style`                | Symbol                      |
-| ---------------------- | --------------------------- |
-| `primary` (base)       | `PrimaryTabRow`             |
-| `secondary`            | `SecondaryTabRow`           |
-| `primary-scrollable`   | `PrimaryScrollableTabRow`   |
-| `secondary-scrollable` | `SecondaryScrollableTabRow` |
+| `style`                | style                |
+| ---------------------- | -------------------- |
+| `primary` (base)       | `PrimaryTabRow`      |
+| `secondary`            | secondary            |
+| `primary-scrollable`   | primary-scrollable   |
+| `secondary-scrollable` | secondary-scrollable |
 
 The tab itself does not depend on the style, but on `iconPosition`: `top` (or a tab without an icon) is `Tab`, and `leading` is `LeadingIconTab`, both in `Tab.kt`.
 

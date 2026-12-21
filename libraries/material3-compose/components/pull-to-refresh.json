@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 4,
+  "formatVersion": 5,
   "id": "pull-to-refresh",
   "name": "Pull to refresh",
   "description": "Area that refreshes the content when pulled down: the 40 circular indicator sits at the top (spinner while refreshing, arrow while being pulled) and the child markings are the content.",
@@ -13,7 +13,7 @@
       "$switch": "width",
       "cases": {
         "wrap": "hug",
-        "fill": "fill",
+        "fillMaxWidth": "fill-max",
         "fixed": {
           "$field": "fixedWidth"
         }
@@ -24,7 +24,7 @@
       "$switch": "height",
       "cases": {
         "wrap": "hug",
-        "fill": "fill",
+        "fillMaxHeight": "fill-max",
         "fixed": {
           "$field": "fixedHeight"
         }
@@ -32,13 +32,11 @@
       "default": "hug"
     }
   },
-  "weight": { "$field": "weight" },
   "preview": {
     "isRefreshing": "true",
     "contentAlignment": "TopStart",
-    "width": "fill",
-    "height": "fill",
-    "weight": null
+    "width": "fillMaxWidth",
+    "height": "fillMaxHeight"
   },
   "template": {
     "type": "frame",
@@ -74,20 +72,6 @@
             {
               "$field": "height",
               "default": "wrap"
-            },
-            {
-              "$if": {
-                "$has": "weight"
-              },
-              "then": {
-                "$concat": [
-                  " · weight ",
-                  {
-                    "$field": "weight"
-                  }
-                ]
-              },
-              "else": ""
             }
           ]
         }

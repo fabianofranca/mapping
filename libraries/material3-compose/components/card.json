@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 4,
+  "formatVersion": 5,
   "id": "card",
   "name": "Card",
   "description": "Material 3 card (CardDefaults): medium shape (12), optional media at the top, title, subtitle and text; filled (surface container highest), elevated (surface container low, elevation 1) or outlined (surface with a 1 outline variant outline).",
@@ -13,7 +13,7 @@
       "$switch": "width",
       "cases": {
         "wrap": "hug",
-        "fill": "fill",
+        "fillMaxWidth": "fill-max",
         "fixed": {
           "$field": "fixedWidth"
         }
@@ -24,16 +24,13 @@
       "$switch": "height",
       "cases": {
         "wrap": "hug",
-        "fill": "fill",
+        "fillMaxHeight": "fill-max",
         "fixed": {
           "$field": "fixedHeight"
         }
       },
       "default": "hug"
     }
-  },
-  "weight": {
-    "$field": "weight"
   },
   "preview": {
     "title": "Praia do Rosa",

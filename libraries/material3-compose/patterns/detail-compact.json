@@ -15,9 +15,9 @@
         "type": "column",
         "slot": "content",
         "values": {
-          "width": "fill",
-          "height": "fill",
-          "spacing": 16,
+          "width": "fillMaxWidth",
+          "height": "fillMaxHeight",
+          "verticalArrangementSpacedBy": 16,
           "padding": 16
         },
         "children": [
@@ -26,7 +26,7 @@
             "values": {
               "text": "Design review notes",
               "style": "headlineMedium",
-              "width": "fill"
+              "width": "fillMaxWidth"
             }
           },
           {
@@ -34,7 +34,7 @@
             "values": {
               "text": "Jonas Berg",
               "style": "titleMedium",
-              "width": "fill"
+              "width": "fillMaxWidth"
             }
           },
           {
@@ -42,7 +42,7 @@
             "values": {
               "text": "Thanks for joining the review. The two open points are the navigation labels and the empty state of the inbox.",
               "style": "bodyLarge",
-              "width": "fill"
+              "width": "fillMaxWidth"
             }
           }
         ]

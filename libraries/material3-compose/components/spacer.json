@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 4,
+  "formatVersion": 5,
   "id": "spacer",
   "name": "Spacer",
   "description": "Empty space between siblings: a discreet dashed rectangle with the measurements.",
@@ -13,7 +13,7 @@
       "$switch": "width",
       "cases": {
         "wrap": 96,
-        "fill": "fill",
+        "fillMaxWidth": "fill-max",
         "fixed": {
           "$field": "fixedWidth"
         }
@@ -26,7 +26,7 @@
       "$switch": "height",
       "cases": {
         "wrap": 24,
-        "fill": "fill",
+        "fillMaxHeight": "fill-max",
         "fixed": {
           "$field": "fixedHeight"
         }
@@ -36,11 +36,9 @@
       }
     }
   },
-  "weight": { "$field": "weight" },
   "preview": {
     "width": "fixed",
-    "height": "fixed",
-    "weight": null
+    "height": "fixed"
   },
   "template": {
     "type": "frame",
@@ -80,20 +78,6 @@
             {
               "$field": "height",
               "default": "fixed"
-            },
-            {
-              "$if": {
-                "$has": "weight"
-              },
-              "then": {
-                "$concat": [
-                  " · weight ",
-                  {
-                    "$field": "weight"
-                  }
-                ]
-              },
-              "else": ""
             }
           ]
         },

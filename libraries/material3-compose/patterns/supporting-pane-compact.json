@@ -13,9 +13,9 @@
         "type": "column",
         "slot": "content",
         "values": {
-          "width": "fill",
-          "height": "fill",
-          "spacing": 16,
+          "width": "fillMaxWidth",
+          "height": "fillMaxHeight",
+          "verticalArrangementSpacedBy": 16,
           "padding": 16
         },
         "children": [
@@ -24,7 +24,7 @@
             "values": {
               "text": "Day 1: Alfama",
               "style": "headlineMedium",
-              "width": "fill"
+              "width": "fillMaxWidth"
             }
           },
           {
@@ -32,7 +32,7 @@
             "values": {
               "text": "Walk up to the viewpoint before noon, then take tram 28 to the cathedral and stop for lunch in the old quarter.",
               "style": "bodyLarge",
-              "width": "fill"
+              "width": "fillMaxWidth"
             }
           },
           {
@@ -43,7 +43,7 @@
               "sheetPeekHeight": 96,
               "items": [
                 {
-                  "label": "Weather: sunny, 24 \u00b0C",
+                  "label": "Weather: sunny, 24 °C",
                   "icon": "favorite"
                 },
                 {

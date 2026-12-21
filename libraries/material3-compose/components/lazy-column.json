@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 4,
+  "formatVersion": 5,
   "id": "lazy-column",
   "name": "LazyColumn",
   "description": "Vertical list that composes only the visible items: the children are stacked, with spacing and contentPadding.",
@@ -13,36 +13,32 @@
       "$switch": "width",
       "cases": {
         "wrap": "hug",
-        "fill": "fill",
+        "fillMaxWidth": "fill-max",
         "fixed": {
           "$field": "fixedWidth"
         }
       },
-      "default": "fill"
+      "default": "fill-max"
     },
     "height": {
       "$switch": "height",
       "cases": {
         "wrap": "hug",
-        "fill": "fill",
+        "fillMaxHeight": "fill-max",
         "fixed": {
           "$field": "fixedHeight"
         }
       },
-      "default": "fill"
+      "default": "fill-max"
     }
-  },
-  "weight": {
-    "$field": "weight"
   },
   "preview": {
     "horizontalAlignment": "Start",
-    "spacing": 8,
+    "verticalArrangementSpacedBy": 8,
     "contentPadding": 16,
     "reverseLayout": "false",
-    "width": "fill",
-    "height": "fill",
-    "weight": null
+    "width": "fillMaxWidth",
+    "height": "fillMaxHeight"
   },
   "template": {
     "type": "frame",
@@ -68,20 +64,6 @@
             {
               "$field": "height",
               "default": "fill"
-            },
-            {
-              "$if": {
-                "$has": "weight"
-              },
-              "then": {
-                "$concat": [
-                  " · weight ",
-                  {
-                    "$field": "weight"
-                  }
-                ]
-              },
-              "else": ""
             },
             {
               "$if": {
@@ -147,16 +129,16 @@
         "layout": {
           "type": "column",
           "gap": {
-            "$field": "spacing",
+            "$field": "verticalArrangementSpacedBy",
             "default": 0
           },
           "padding": [
             {
               "$if": {
-                "$has": "vertical"
+                "$has": "contentPaddingVertical"
               },
               "then": {
-                "$field": "vertical"
+                "$field": "contentPaddingVertical"
               },
               "else": {
                 "$field": "contentPadding",
@@ -165,10 +147,10 @@
             },
             {
               "$if": {
-                "$has": "horizontal"
+                "$has": "contentPaddingHorizontal"
               },
               "then": {
-                "$field": "horizontal"
+                "$field": "contentPaddingHorizontal"
               },
               "else": {
                 "$field": "contentPadding",

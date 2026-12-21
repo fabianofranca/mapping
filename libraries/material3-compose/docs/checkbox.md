@@ -8,10 +8,10 @@ Annotation type: `checkbox` (Components layer).
 
 | Key           | Label       | Type   | Required | Options                                 | Default     | Description                                                                                                                                                                                            |
 | ------------- | ----------- | ------ | -------- | --------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `label`       | Label       | string | no       |                                         |             | Text next to the box (the Checkbox itself has no label).                                                                                                                                               |
-| `state`       | State       | enum   | no       | `unchecked`, `checked`, `indeterminate` | `unchecked` | unchecked, checked or indeterminate (TriStateCheckbox).                                                                                                                                                |
-| `enabled`     | Enabled     | enum   | no       | `true`, `false`                         | `true`      | false disables the box.                                                                                                                                                                                |
-| `interaction` | Interaction | enum   | no       | `none`, `hovered`, `focused`, `pressed` | `none`      | Still appearance of the interaction state: hovered, focused or pressed; none = no state layer. Only changes the drawing, does not enter the code. With enabled false it draws nothing (disabled wins). |
+| `label`       | label       | string | no       |                                         |             | Text next to the box (the Checkbox itself has no label).                                                                                                                                               |
+| `state`       | state       | enum   | no       | `unchecked`, `checked`, `indeterminate` | `unchecked` | unchecked, checked or indeterminate (TriStateCheckbox).                                                                                                                                                |
+| `enabled`     | enabled     | enum   | no       | `true`, `false`                         | `true`      | false disables the box.                                                                                                                                                                                |
+| `interaction` | interaction | enum   | no       | `none`, `hovered`, `focused`, `pressed` | `none`      | Still appearance of the interaction state: hovered, focused or pressed; none = no state layer. Only changes the drawing, does not enter the code. With enabled false it draws nothing (disabled wins). |
 
 ## Compose
 
@@ -19,10 +19,10 @@ Annotation type: `checkbox` (Components layer).
 - File (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Checkbox.kt`
 - The `state` field chooses the symbol; values without their own case use the base one.
 
-| `state`                       | Symbol             |
-| ----------------------------- | ------------------ |
-| `unchecked`, `checked` (base) | `Checkbox`         |
-| `indeterminate`               | `TriStateCheckbox` |
+| `state`                       | state         |
+| ----------------------------- | ------------- |
+| `unchecked`, `checked` (base) | `Checkbox`    |
+| `indeterminate`               | indeterminate |
 
 How the annotation becomes the call (the values below are examples; the parameter names and expressions are those of `params` and `values` in the `code`):
 

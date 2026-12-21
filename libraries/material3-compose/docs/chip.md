@@ -6,18 +6,18 @@ Annotation type: `chip` (Components layer).
 
 ## Fields
 
-| Key                       | Label                     | Type   | Required | Options                                                                                                | Default  | Description                                                                                                                                                                                                     |
-| ------------------------- | ------------------------- | ------ | -------- | ------------------------------------------------------------------------------------------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `label`                   | Label                     | string | yes      |                                                                                                        |          | Chip text.                                                                                                                                                                                                      |
-| `style`                   | Style                     | enum   | no       | `assist`, `assist-elevated`, `filter`, `filter-elevated`, `input`, `suggestion`, `suggestion-elevated` | `assist` | assist, filter, input or suggestion, each also in the elevated version.                                                                                                                                         |
-| `selected`                | Selected                  | enum   | no       | `true`, `false`                                                                                        | `false`  | true marks the chip. Only applies to the filter and input styles.                                                                                                                                               |
-| `enabled`                 | Enabled                   | enum   | no       | `true`, `false`                                                                                        | `true`   | false disables the chip.                                                                                                                                                                                        |
-| `interaction`             | Interaction               | enum   | no       | `none`, `hovered`, `focused`, `pressed`, `dragged`                                                     | `none`   | Still appearance of the interaction state: hovered, focused, pressed or dragged; none = no state layer. Only changes the drawing, does not enter the code. With enabled false it draws nothing (disabled wins). |
-| `leadingIcon`             | Leading icon              | icon   | no       | name of an icon of the set (`home`, `search`, `person`…)                                               |          | Icon before the text. Empty = no icon.                                                                                                                                                                          |
-| `leadingIconDescription`  | Leading icon description  | string | no       | free text                                                                                              |          | Accessible description of the leading icon, read by a screen reader. Empty = the icon is decorative and is not announced.                                                                                       |
-| `avatar`                  | Avatar                    | string | no       |                                                                                                        |          | https:// address of the avatar image, in the input style: 24 circular image at the start of the chip, in place of the leading icon (InputChip avatar). Empty = no avatar.                                       |
-| `trailingIcon`            | Trailing icon             | icon   | no       | name of an icon of the set (`home`, `search`, `person`…)                                               |          | Icon after the text. Empty = no icon. Does not exist on suggestion.                                                                                                                                             |
-| `trailingIconDescription` | Trailing icon description | string | no       | free text                                                                                              |          | Accessible description of the trailing icon, read by a screen reader. Empty = the icon is decorative and is not announced.                                                                                      |
+| Key                       | Label                   | Type   | Required | Options                                                                                                | Default  | Description                                                                                                                                                                                                     |
+| ------------------------- | ----------------------- | ------ | -------- | ------------------------------------------------------------------------------------------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `label`                   | label                   | string | yes      |                                                                                                        |          | Chip text.                                                                                                                                                                                                      |
+| `style`                   | style                   | enum   | no       | `assist`, `assist-elevated`, `filter`, `filter-elevated`, `input`, `suggestion`, `suggestion-elevated` | `assist` | assist, filter, input or suggestion, each also in the elevated version.                                                                                                                                         |
+| `selected`                | selected                | enum   | no       | `true`, `false`                                                                                        | `false`  | true marks the chip. Only applies to the filter and input styles.                                                                                                                                               |
+| `enabled`                 | enabled                 | enum   | no       | `true`, `false`                                                                                        | `true`   | false disables the chip.                                                                                                                                                                                        |
+| `interaction`             | interaction             | enum   | no       | `none`, `hovered`, `focused`, `pressed`, `dragged`                                                     | `none`   | Still appearance of the interaction state: hovered, focused, pressed or dragged; none = no state layer. Only changes the drawing, does not enter the code. With enabled false it draws nothing (disabled wins). |
+| `leadingIcon`             | leadingIcon             | icon   | no       | name of an icon of the set (`home`, `search`, `person`…)                                               |          | Icon before the text. Empty = no icon.                                                                                                                                                                          |
+| `leadingIconDescription`  | leadingIconDescription  | string | no       | free text                                                                                              |          | Accessible description of the leading icon, read by a screen reader. Empty = the icon is decorative and is not announced.                                                                                       |
+| `avatar`                  | avatar                  | string | no       |                                                                                                        |          | https:// address of the avatar image, in the input style: 24 circular image at the start of the chip, in place of the leading icon (InputChip avatar). Empty = no avatar.                                       |
+| `trailingIcon`            | trailingIcon            | icon   | no       | name of an icon of the set (`home`, `search`, `person`…)                                               |          | Icon after the text. Empty = no icon. Does not exist on suggestion.                                                                                                                                             |
+| `trailingIconDescription` | trailingIconDescription | string | no       | free text                                                                                              |          | Accessible description of the trailing icon, read by a screen reader. Empty = the icon is decorative and is not announced.                                                                                      |
 
 ## Compose
 
@@ -25,15 +25,15 @@ Annotation type: `chip` (Components layer).
 - File (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Chip.kt`
 - The `style` field chooses the symbol; values without their own case use the base one.
 
-| `style`               | Symbol                   |
-| --------------------- | ------------------------ |
-| `assist` (base)       | `AssistChip`             |
-| `assist-elevated`     | `ElevatedAssistChip`     |
-| `filter`              | `FilterChip`             |
-| `filter-elevated`     | `ElevatedFilterChip`     |
-| `input`               | `InputChip`              |
-| `suggestion`          | `SuggestionChip`         |
-| `suggestion-elevated` | `ElevatedSuggestionChip` |
+| `style`               | style               |
+| --------------------- | ------------------- |
+| `assist` (base)       | `AssistChip`        |
+| `assist-elevated`     | assist-elevated     |
+| `filter`              | filter              |
+| `filter-elevated`     | filter-elevated     |
+| `input`               | input               |
+| `suggestion`          | suggestion          |
+| `suggestion-elevated` | suggestion-elevated |
 
 How the annotation becomes the call (the values below are examples; the parameter names and expressions are those of `params` and `values` in the `code`):
 

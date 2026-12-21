@@ -24,7 +24,13 @@ The properties of each declaration (each row of **Properties**) are reference ta
 
 ## Material 3 (Compose)
 
-Specialization `formatVersion` 45, library `version` 25 (`id` `material3-compose`) that maps the Material Design 3 components (baseline, light **and dark** theme) to Jetpack Compose: each type carries the composable in `code` (`symbol` and `path`), the variants in `variants` (an `outlined` button becomes `OutlinedButton`) and, in `notes`, how to build the slots. It is the ready-to-use library; a frozen copy of an old package, in `tests/fixtures/material3/`, is the fixed base of some tests.
+Specialization `formatVersion` 47, library `version` 26 (`id` `material3-compose`) that maps the Material Design 3 components (baseline, light **and dark** theme) to Jetpack Compose: each type carries the composable in `code` (`symbol` and `path`), the variants in `variants` (an `outlined` button becomes `OutlinedButton`) and, in `notes`, how to build the slots. It is the ready-to-use library; a frozen copy of an old package, in `tests/fixtures/material3/`, is the fixed base of some tests.
+
+**Version 26 (delivery #5493, B1).** Compose names for size and layout, with one `migrations` entry from versions 23, 24 and 25 (the older ones reach it through 22 -> 23):
+
+- **`weight` is the marking's.** The 21 `weight` fields leave the types (`field-to-marking`, `property: "weight"`) and no component declares a root `weight`; the specialization declares `platforms[].layout` for Compose, so `get_code_hints` writes `Modifier.weight(…)` next to the call.
+- **`fillMaxWidth` and `fillMaxHeight`.** The `fill` option of `width` and `height` becomes `fillMaxWidth` / `fillMaxHeight` (`map-values`), drawn as `fill-max` (component `formatVersion` 5). `scroll` becomes `verticalScroll` (column) and `horizontalScroll` (row).
+- **Compose keys in the layout types.** `horizontalArrangementSpacedBy` / `verticalArrangementSpacedBy` (were `spacing`, `verticalSpacing`, `horizontalSpacing`), `contentPaddingHorizontal` / `contentPaddingVertical` (were `horizontal`, `vertical`) and `minSize` (was `minColumnWidth`), with `rename-field` steps. Every field label, in every type, is its literal Compose name.
 
 **Version 25 (delivery #5492, D3).** What the version changes, with no `migrations` entry (nothing in a project's data moves):
 
@@ -89,7 +95,7 @@ Each type but `transition` has a component; each has a document in `material3-co
 
 **Minimum size (`minSize`).** Only a component whose composable defines an official minimum **on both axes** has `minSize`, with the value from the androidx code at the pinned commit (`compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/`); without an official source, the field does not exist and only the app's general minimum (8 px) applies.
 
-**Width and height (`sizing`).** The 22 types with the **Width**/**Height** option (`wrap`, `fill`, `fixed`) size the marking by it: `wrap` hugs the content (or keeps the type's own size: `spacer`, `image`, the 205 of `carousel`, the 72 of `swipe-to-dismiss`, the 56 of `search-bar`), `fill` fills the room of the parent and `fixed` reads **Fixed width (dp)** (`fixedWidth`) or **Fixed height (dp)** (`fixedHeight`), a `number` field shown only while its option is `fixed`; dragging the marking's edge writes it. The other 28 types keep their fixed, `hug` or `fill` size.
+**Width and height (`sizing`).** The 22 types with the **width**/**height** option (`wrap`, `fillMaxWidth`/`fillMaxHeight`, `fixed`) size the marking by it: `wrap` hugs the content (or keeps the type's own size: `spacer`, `image`, the 205 of `carousel`, the 72 of `swipe-to-dismiss`, the 56 of `search-bar`), `fillMaxWidth`/`fillMaxHeight` fills the room of the parent and `fixed` reads `fixedWidth` or `fixedHeight`, a `number` field shown only while its option is `fixed`; dragging the marking's edge writes it. The other 28 types keep their fixed, `hug` or `fill` size.
 
 | Type                                | `minSize`             | Official source                                                                                                              |
 | ----------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |

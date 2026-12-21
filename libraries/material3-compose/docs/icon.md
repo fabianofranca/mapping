@@ -6,12 +6,12 @@ Annotation type: `icon` (Content layer).
 
 ## Fields
 
-| Key                  | Label          | Type   | Required | Options                                                  | Default | Description                                                                                                                                                    |
-| -------------------- | -------------- | ------ | -------- | -------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `imageVector`        | Icon           | icon   | yes      | name of an icon of the set (`home`, `search`, `person`…) | `home`  | Name of the icon in Icons.Default (for example Home). The list suggests the 164 icons of the library's set; a name outside it draws the placeholder and warns. |
-| `contentDescription` | Description    | string | no       |                                                          |         | Accessibility text of the icon. Empty = decorative (null).                                                                                                     |
-| `tint`               | Color          | enum   | no       | `ColorScheme` roles and `custom`                         |         | Theme color role used for the icon. Empty = content color (LocalContentColor).                                                                                 |
-| `tintCustom`         | Color (custom) | color  | no       | free `#RRGGBB`                                           |         | Free color used when `tint` is `custom`. Code: `Color(0xFFRRGGBB)`.                                                                                            |
+| Key                  | Label              | Type   | Required | Options                                                  | Default | Description                                                                                                                                                    |
+| -------------------- | ------------------ | ------ | -------- | -------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `imageVector`        | imageVector        | icon   | yes      | name of an icon of the set (`home`, `search`, `person`…) | `home`  | Name of the icon in Icons.Default (for example Home). The list suggests the 164 icons of the library's set; a name outside it draws the placeholder and warns. |
+| `contentDescription` | contentDescription | string | no       |                                                          |         | Accessibility text of the icon. Empty = decorative (null).                                                                                                     |
+| `tint`               | tint               | enum   | no       | `ColorScheme` roles and `custom`                         |         | Theme color role used for the icon. Empty = content color (LocalContentColor).                                                                                 |
+| `tintCustom`         | tintCustom         | color  | no       | free `#RRGGBB`                                           |         | Free color used when `tint` is `custom`. Code: `Color(0xFFRRGGBB)`.                                                                                            |
 
 ## Compose
 

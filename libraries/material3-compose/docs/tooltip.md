@@ -8,10 +8,10 @@ Annotation type: `tooltip` (layer Components).
 
 | Key      | Label  | Type   | Required | Options         | Default | Description                                                                      |
 | -------- | ------ | ------ | -------- | --------------- | ------- | -------------------------------------------------------------------------------- |
-| `style`  | Style  | enum   | no       | `plain`, `rich` | `plain` | plain (PlainTooltip, text only) or rich (RichTooltip, with title and action).    |
-| `text`   | Text   | string | yes      |                 |         | Tooltip text.                                                                    |
-| `title`  | Title  | string | no       |                 |         | Title of the rich tooltip. Empty = no title. Only applies to rich.               |
-| `action` | Action | string | no       |                 |         | Text of the rich tooltip action button. Empty = no action. Only applies to rich. |
+| `style`  | style  | enum   | no       | `plain`, `rich` | `plain` | plain (PlainTooltip, text only) or rich (RichTooltip, with title and action).    |
+| `text`   | text   | string | yes      |                 |         | Tooltip text.                                                                    |
+| `title`  | title  | string | no       |                 |         | Title of the rich tooltip. Empty = no title. Only applies to rich.               |
+| `action` | action | string | no       |                 |         | Text of the rich tooltip action button. Empty = no action. Only applies to rich. |
 
 ## Compose
 
@@ -19,10 +19,10 @@ Annotation type: `tooltip` (layer Components).
 - File (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Tooltip.kt`
 - The `style` field chooses the symbol; values without their own case use the base one.
 
-| `style`        | Symbol         |
+| `style`        | style          |
 | -------------- | -------------- |
 | `plain` (base) | `PlainTooltip` |
-| `rich`         | `RichTooltip`  |
+| `rich`         | rich           |
 
 How the annotation becomes the call (the values below are examples; the parameter names and expressions are those of `params` and `values` in `code`):
 

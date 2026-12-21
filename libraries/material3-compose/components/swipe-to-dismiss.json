@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 4,
+  "formatVersion": 5,
   "id": "swipe-to-dismiss",
   "name": "Swipe to dismiss",
   "description": "Item dismissed by swiping: the revealed background (primaryContainer when dragging to the end, errorContainer when dragging to the start) carries the icon on the side the item left; at rest only the item appears.",
@@ -13,7 +13,7 @@
       "$switch": "width",
       "cases": {
         "wrap": "hug",
-        "fill": "fill",
+        "fillMaxWidth": "fill-max",
         "fixed": {
           "$field": "fixedWidth"
         }
@@ -24,7 +24,7 @@
       "$switch": "height",
       "cases": {
         "wrap": 72,
-        "fill": "fill",
+        "fillMaxHeight": "fill-max",
         "fixed": {
           "$field": "fixedHeight"
         }
@@ -32,7 +32,6 @@
       "default": 72
     }
   },
-  "weight": { "$field": "weight" },
   "preview": {
     "title": "Team meeting",
     "supportingText": "Hoje, 14:00",
@@ -40,9 +39,8 @@
     "enableDismissFromStartToEnd": "true",
     "enableDismissFromEndToStart": "true",
     "icon": "delete",
-    "width": "fill",
-    "height": "wrap",
-    "weight": null
+    "width": "fillMaxWidth",
+    "height": "wrap"
   },
   "template": {
     "type": "frame",

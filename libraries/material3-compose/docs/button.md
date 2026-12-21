@@ -6,18 +6,17 @@ Annotation type: `button` (Components layer).
 
 ## Fields
 
-| Key           | Label             | Type   | Required | Options                                                  | Default  | Description                                                                                                                                                                                            |
-| ------------- | ----------------- | ------ | -------- | -------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `label`       | Label             | string | yes      |                                                          |          | Button text.                                                                                                                                                                                           |
-| `style`       | Style             | enum   | no       | `filled`, `tonal`, `outlined`, `text`, `elevated`        | `filled` | filled (Button), tonal (FilledTonalButton), outlined, text or elevated.                                                                                                                                |
-| `enabled`     | Enabled           | enum   | no       | `true`, `false`                                          | `true`   | false disables the button.                                                                                                                                                                             |
-| `interaction` | Interaction       | enum   | no       | `none`, `hovered`, `focused`, `pressed`                  | `none`   | Still appearance of the interaction state: hovered, focused or pressed; none = no state layer. Only changes the drawing, does not enter the code. With enabled false it draws nothing (disabled wins). |
-| `icon`        | Icon              | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |          | Icon before the text. Empty = text only.                                                                                                                                                               |
-| `width`       | Width             | enum   | no       | `wrap`, `fill`, `fixed`                                  | `wrap`   | wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp).                                                                                                             |
-| `fixedWidth`  | Fixed width (dp)  | number | no       |                                                          |          | Width in dp when Width is fixed. Dragging the marking's edge writes it.                                                                                                                                |
-| `height`      | Height            | enum   | no       | `wrap`, `fill`, `fixed`                                  | `wrap`   | wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp).                                                                                                           |
-| `fixedHeight` | Fixed height (dp) | number | no       |                                                          |          | Height in dp when Height is fixed. Dragging the marking's edge writes it.                                                                                                                              |
-| `weight`      | Weight            | number | no       |                                                          |          | Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight.                                                                           |
+| Key           | Label       | Type   | Required | Options                                                  | Default  | Description                                                                                                                                                                                            |
+| ------------- | ----------- | ------ | -------- | -------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `label`       | label       | string | yes      |                                                          |          | Button text.                                                                                                                                                                                           |
+| `style`       | style       | enum   | no       | `filled`, `tonal`, `outlined`, `text`, `elevated`        | `filled` | filled (Button), tonal (FilledTonalButton), outlined, text or elevated.                                                                                                                                |
+| `enabled`     | enabled     | enum   | no       | `true`, `false`                                          | `true`   | false disables the button.                                                                                                                                                                             |
+| `interaction` | interaction | enum   | no       | `none`, `hovered`, `focused`, `pressed`                  | `none`   | Still appearance of the interaction state: hovered, focused or pressed; none = no state layer. Only changes the drawing, does not enter the code. With enabled false it draws nothing (disabled wins). |
+| `icon`        | icon        | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |          | Icon before the text. Empty = text only.                                                                                                                                                               |
+| `width`       | width       | enum   | no       | `wrap`, `fillMaxWidth`, `fixed`                          | `wrap`   | wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp).                                                                                                     |
+| `fixedWidth`  | fixedWidth  | number | no       |                                                          |          | Width in dp when Width is fixed. Dragging the marking's edge writes it.                                                                                                                                |
+| `height`      | height      | enum   | no       | `wrap`, `fillMaxHeight`, `fixed`                         | `wrap`   | wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp).                                                                                                  |
+| `fixedHeight` | fixedHeight | number | no       |                                                          |          | Height in dp when Height is fixed. Dragging the marking's edge writes it.                                                                                                                              |
 
 ## Compose
 
@@ -25,13 +24,13 @@ Annotation type: `button` (Components layer).
 - File (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Button.kt`
 - The `style` field chooses the symbol; values without their own case use the base one.
 
-| `style`         | Symbol              |
-| --------------- | ------------------- |
-| `filled` (base) | `Button`            |
-| `tonal`         | `FilledTonalButton` |
-| `outlined`      | `OutlinedButton`    |
-| `text`          | `TextButton`        |
-| `elevated`      | `ElevatedButton`    |
+| `style`         | style    |
+| --------------- | -------- |
+| `filled` (base) | `Button` |
+| `tonal`         | tonal    |
+| `outlined`      | outlined |
+| `text`          | text     |
+| `elevated`      | elevated |
 
 How the annotation becomes the call (the values below are examples; the parameter names and expressions are those of `params` and `values` in the `code`):
 

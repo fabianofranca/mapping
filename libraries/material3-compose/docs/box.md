@@ -6,17 +6,16 @@ Annotation type: `box` (Layout layer).
 
 ## Fields
 
-| Key                | Label               | Type   | Required | Options                                                                                                             | Default    | Description                                                                                                                  |
-| ------------------ | ------------------- | ------ | -------- | ------------------------------------------------------------------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `contentAlignment` | Content alignment   | enum   | no       | `TopStart`, `TopCenter`, `TopEnd`, `CenterStart`, `Center`, `CenterEnd`, `BottomStart`, `BottomCenter`, `BottomEnd` | `TopStart` | Where the children sit inside the Box (Alignment).                                                                           |
-| `background`       | Background          | enum   | no       | `none` and `ColorScheme` roles and `custom`                                                                         | `none`     | Theme color role used as the background (Modifier.background). none = no background.                                         |
-| `backgroundCustom` | Background (custom) | color  | no       | free `#RRGGBB`                                                                                                      |            | Free color used when `background` is `custom`. Code: `Color(0xFFRRGGBB)`.                                                    |
-| `padding`          | Padding (dp)        | number | no       |                                                                                                                     |            | Modifier.padding in dp. Empty = 0.                                                                                           |
-| `width`            | Width               | enum   | no       | `wrap`, `fill`, `fixed`                                                                                             | `wrap`     | wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp).                                   |
-| `fixedWidth`       | Fixed width (dp)    | number | no       |                                                                                                                     |            | Width in dp when Width is fixed. Dragging the marking's edge writes it.                                                      |
-| `height`           | Height              | enum   | no       | `wrap`, `fill`, `fixed`                                                                                             | `wrap`     | wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp).                                 |
-| `fixedHeight`      | Fixed height (dp)   | number | no       |                                                                                                                     |            | Height in dp when Height is fixed. Dragging the marking's edge writes it.                                                    |
-| `weight`           | Weight              | number | no       |                                                                                                                     |            | Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight. |
+| Key                | Label            | Type   | Required | Options                                                                                                             | Default    | Description                                                                                           |
+| ------------------ | ---------------- | ------ | -------- | ------------------------------------------------------------------------------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------- |
+| `contentAlignment` | contentAlignment | enum   | no       | `TopStart`, `TopCenter`, `TopEnd`, `CenterStart`, `Center`, `CenterEnd`, `BottomStart`, `BottomCenter`, `BottomEnd` | `TopStart` | Where the children sit inside the Box (Alignment).                                                    |
+| `background`       | background       | enum   | no       | `none` and `ColorScheme` roles and `custom`                                                                         | `none`     | Theme color role used as the background (Modifier.background). none = no background.                  |
+| `backgroundCustom` | backgroundCustom | color  | no       | free `#RRGGBB`                                                                                                      |            | Free color used when `background` is `custom`. Code: `Color(0xFFRRGGBB)`.                             |
+| `padding`          | padding          | number | no       |                                                                                                                     |            | Modifier.padding in dp. Empty = 0.                                                                    |
+| `width`            | width            | enum   | no       | `wrap`, `fillMaxWidth`, `fixed`                                                                                     | `wrap`     | wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp).    |
+| `fixedWidth`       | fixedWidth       | number | no       |                                                                                                                     |            | Width in dp when Width is fixed. Dragging the marking's edge writes it.                               |
+| `height`           | height           | enum   | no       | `wrap`, `fillMaxHeight`, `fixed`                                                                                    | `wrap`     | wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp). |
+| `fixedHeight`      | fixedHeight      | number | no       |                                                                                                                     |            | Height in dp when Height is fixed. Dragging the marking's edge writes it.                             |
 
 ## Compose
 
@@ -44,7 +43,7 @@ Notes from the `code` (what the tool hands to the agent):
 
 ## Examples
 
-- **Centered overlay**: contentAlignment=Center, background=primaryContainer, padding=16, width=fill, height=fixed
+- **Centered overlay**: contentAlignment=Center, background=primaryContainer, padding=16, width=fillMaxWidth, height=fixed
 - **Corner**: contentAlignment=TopEnd, background=none
 
 ## Fidelity

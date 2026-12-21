@@ -13,12 +13,12 @@
         "type": "lazy-vertical-grid",
         "slot": "content",
         "values": {
-          "width": "fill",
-          "height": "fill",
-          "verticalSpacing": 16,
-          "horizontalSpacing": 16,
+          "width": "fillMaxWidth",
+          "height": "fillMaxHeight",
+          "verticalArrangementSpacedBy": 16,
+          "horizontalArrangementSpacedBy": 16,
           "contentPadding": 16,
-          "minColumnWidth": 160
+          "minSize": 160
         },
         "children": [
           {
@@ -26,7 +26,7 @@
             "values": {
               "title": "Morning run",
               "supportingText": "A 5 km loop along the river, good for a Sunday.",
-              "width": "fill"
+              "width": "fillMaxWidth"
             }
           },
           {
@@ -34,7 +34,7 @@
             "values": {
               "title": "Sourdough basics",
               "supportingText": "Starter, flour and patience: the first loaf.",
-              "width": "fill"
+              "width": "fillMaxWidth"
             }
           },
           {
@@ -42,7 +42,7 @@
             "values": {
               "title": "Weekend market",
               "supportingText": "Seasonal fruit, cheese and fresh flowers.",
-              "width": "fill"
+              "width": "fillMaxWidth"
             }
           },
           {
@@ -50,7 +50,7 @@
             "values": {
               "title": "Night sky guide",
               "supportingText": "Five constellations to find before midnight.",
-              "width": "fill"
+              "width": "fillMaxWidth"
             }
           },
           {
@@ -58,7 +58,7 @@
             "values": {
               "title": "Pocket garden",
               "supportingText": "Herbs that grow well on a sunny balcony.",
-              "width": "fill"
+              "width": "fillMaxWidth"
             }
           },
           {
@@ -66,7 +66,7 @@
             "values": {
               "title": "Train notes",
               "supportingText": "Three slow routes through the mountains.",
-              "width": "fill"
+              "width": "fillMaxWidth"
             }
           }
         ]

@@ -6,20 +6,20 @@ Annotation type: `bottom-sheet` (Components layer).
 
 ## Fields
 
-| Key               | Label            | Type   | Required | Options             | Default | Description                                                                      |
-| ----------------- | ---------------- | ------ | -------- | ------------------- | ------- | -------------------------------------------------------------------------------- |
-| `title`           | Title            | string | no       |                     |         | Title at the top of the sheet.                                                   |
-| `style`           | Style            | enum   | no       | `modal`, `standard` | `modal` | modal (ModalBottomSheet) or standard (BottomSheetScaffold).                      |
-| `dragHandle`      | Drag handle      | enum   | no       | `true`, `false`     | `true`  | false removes the handle at the top of the sheet.                                |
-| `sheetPeekHeight` | Peek height (dp) | number | no       |                     | `56`    | Visible height of the collapsed sheet in dp. Only applies in the standard style. |
-| `items`           | Items            | table  | no       | see Columns below   |         | Sheet actions, one per row.                                                      |
+| Key               | Label           | Type   | Required | Options             | Default | Description                                                                      |
+| ----------------- | --------------- | ------ | -------- | ------------------- | ------- | -------------------------------------------------------------------------------- |
+| `title`           | title           | string | no       |                     |         | Title at the top of the sheet.                                                   |
+| `style`           | style           | enum   | no       | `modal`, `standard` | `modal` | modal (ModalBottomSheet) or standard (BottomSheetScaffold).                      |
+| `dragHandle`      | dragHandle      | enum   | no       | `true`, `false`     | `true`  | false removes the handle at the top of the sheet.                                |
+| `sheetPeekHeight` | sheetPeekHeight | number | no       |                     | `56`    | Visible height of the collapsed sheet in dp. Only applies in the standard style. |
+| `items`           | items           | table  | no       | see Columns below   |         | Sheet actions, one per row.                                                      |
 
 Columns of `items` (one row per item):
 
 | Key     | Label | Type   | Required | Options                                                  | Default |
 | ------- | ----- | ------ | -------- | -------------------------------------------------------- | ------- |
-| `label` | Label | string | yes      |                                                          |         |
-| `icon`  | Icon  | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         |
+| `label` | label | string | yes      |                                                          |         |
+| `icon`  | icon  | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         |
 
 ## Compose
 
@@ -27,10 +27,10 @@ Columns of `items` (one row per item):
 - File (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/ModalBottomSheet.kt`
 - The `style` field chooses the symbol; values without their own case use the base one.
 
-| `style`        | Symbol                                                |
-| -------------- | ----------------------------------------------------- |
-| `modal` (base) | `ModalBottomSheet`                                    |
-| `standard`     | `BottomSheetScaffold` (file `BottomSheetScaffold.kt`) |
+| `style`        | style              |
+| -------------- | ------------------ |
+| `modal` (base) | `ModalBottomSheet` |
+| `standard`     | standard           |
 
 How the annotation becomes the call (the values below are examples; the parameter names and expressions are those of `params` and `values` in the `code`):
 

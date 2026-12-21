@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 4,
+  "formatVersion": 5,
   "id": "text-field",
   "name": "Text field",
   "description": "Text field: filled (background and indicator) or outlined (outline with the label on the border), with icons, supporting text and error state.",
@@ -17,7 +17,7 @@
       "$switch": "width",
       "cases": {
         "wrap": "hug",
-        "fill": "fill",
+        "fillMaxWidth": "fill-max",
         "fixed": {
           "$field": "fixedWidth"
         }
@@ -124,7 +124,7 @@
             ]
           }
         },
-        "fill": "fill",
+        "fillMaxHeight": "fill-max",
         "fixed": {
           "$field": "fixedHeight"
         }
@@ -227,9 +227,6 @@
         }
       }
     }
-  },
-  "weight": {
-    "$field": "weight"
   },
   "preview": {
     "label": "Name",

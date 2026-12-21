@@ -6,25 +6,24 @@ Annotation type: `carousel` (Components layer).
 
 ## Fields
 
-| Key                  | Label                     | Type   | Required | Options                                        | Default        | Description                                                                                                                                                                                                                                   |
-| -------------------- | ------------------------- | ------ | -------- | ---------------------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `items`              | Items                     | table  | yes      | see Columns below                              |                | One carousel item per row, in the order they appear.                                                                                                                                                                                          |
-| `style`              | Style                     | enum   | no       | `multi-browse`, `uncontained`, `centered-hero` | `multi-browse` | multi-browse (HorizontalMultiBrowseCarousel), uncontained (HorizontalUncontainedCarousel) or centered-hero (HorizontalCenteredHeroCarousel).                                                                                                  |
-| `preferredItemWidth` | Preferred item width (dp) | number | no       |                                                |                | Only on multi-browse (required in Compose): the width that the large items want to have; the carousel chooses how many large ones fit and adjusts their size, and that of the medium and the small one (from 40 to 56), to the marking width. |
-| `itemWidth`          | Item width (dp)           | number | no       |                                                |                | Only on uncontained (required in Compose): the fixed width of each item.                                                                                                                                                                      |
-| `itemSpacing`        | Item spacing (dp)         | number | no       |                                                |                | Space between the items in dp (itemSpacing). Empty = 0 in the code; the drawing uses 8. On centered-hero the inset and the width of the items depend on it.                                                                                   |
-| `width`              | Width                     | enum   | no       | `wrap`, `fill`, `fixed`                        | `wrap`         | wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp).                                                                                                                                                    |
-| `fixedWidth`         | Fixed width (dp)          | number | no       |                                                |                | Width in dp when Width is fixed. Dragging the marking's edge writes it.                                                                                                                                                                       |
-| `height`             | Height                    | enum   | no       | `wrap`, `fill`, `fixed`                        | `wrap`         | wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp).                                                                                                                                                  |
-| `fixedHeight`        | Fixed height (dp)         | number | no       |                                                |                | Height in dp when Height is fixed. Dragging the marking's edge writes it.                                                                                                                                                                     |
-| `weight`             | Weight                    | number | no       |                                                |                | Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight.                                                                                                                  |
+| Key                  | Label              | Type   | Required | Options                                        | Default        | Description                                                                                                                                                                                                                                   |
+| -------------------- | ------------------ | ------ | -------- | ---------------------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `items`              | items              | table  | yes      | see Columns below                              |                | One carousel item per row, in the order they appear.                                                                                                                                                                                          |
+| `style`              | style              | enum   | no       | `multi-browse`, `uncontained`, `centered-hero` | `multi-browse` | multi-browse (HorizontalMultiBrowseCarousel), uncontained (HorizontalUncontainedCarousel) or centered-hero (HorizontalCenteredHeroCarousel).                                                                                                  |
+| `preferredItemWidth` | preferredItemWidth | number | no       |                                                |                | Only on multi-browse (required in Compose): the width that the large items want to have; the carousel chooses how many large ones fit and adjusts their size, and that of the medium and the small one (from 40 to 56), to the marking width. |
+| `itemWidth`          | itemWidth          | number | no       |                                                |                | Only on uncontained (required in Compose): the fixed width of each item.                                                                                                                                                                      |
+| `itemSpacing`        | itemSpacing        | number | no       |                                                |                | Space between the items in dp (itemSpacing). Empty = 0 in the code; the drawing uses 8. On centered-hero the inset and the width of the items depend on it.                                                                                   |
+| `width`              | width              | enum   | no       | `wrap`, `fillMaxWidth`, `fixed`                | `wrap`         | wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp).                                                                                                                                            |
+| `fixedWidth`         | fixedWidth         | number | no       |                                                |                | Width in dp when Width is fixed. Dragging the marking's edge writes it.                                                                                                                                                                       |
+| `height`             | height             | enum   | no       | `wrap`, `fillMaxHeight`, `fixed`               | `wrap`         | wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp).                                                                                                                                         |
+| `fixedHeight`        | fixedHeight        | number | no       |                                                |                | Height in dp when Height is fixed. Dragging the marking's edge writes it.                                                                                                                                                                     |
 
 Columns of `items` (one row per item):
 
-| Key     | Label       | Type   | Required | Options | Default |
-| ------- | ----------- | ------ | -------- | ------- | ------- |
-| `image` | Image (URL) | string | yes      |         |         |
-| `label` | Label       | string | no       |         |         |
+| Key     | Label | Type   | Required | Options | Default |
+| ------- | ----- | ------ | -------- | ------- | ------- |
+| `image` | image | string | yes      |         |         |
+| `label` | label | string | no       |         |         |
 
 ## Compose
 
@@ -32,11 +31,11 @@ Columns of `items` (one row per item):
 - File (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/carousel/Carousel.kt`
 - The `style` field chooses the symbol; values without their own case use the base one.
 
-| `style`               | Symbol                           |
-| --------------------- | -------------------------------- |
-| `multi-browse` (base) | `HorizontalMultiBrowseCarousel`  |
-| `uncontained`         | `HorizontalUncontainedCarousel`  |
-| `centered-hero`       | `HorizontalCenteredHeroCarousel` |
+| `style`               | style                           |
+| --------------------- | ------------------------------- |
+| `multi-browse` (base) | `HorizontalMultiBrowseCarousel` |
+| `uncontained`         | uncontained                     |
+| `centered-hero`       | centered-hero                   |
 
 All three require `@OptIn(ExperimentalMaterial3Api::class)` in the pinned commit (`CarouselState` and `CarouselItemScope` are also experimental).
 
@@ -82,9 +81,9 @@ Everything changes with the marking width: the same annotation shows more large 
 
 ## Examples
 
-- **Multi-browse**: style=multi-browse, preferredItemWidth=186, itemSpacing=8, width=fill, height=fixed
-- **Uncontained**: style=uncontained, itemWidth=140, itemSpacing=12, width=fill, height=fixed
-- **Centered hero**: style=centered-hero, itemSpacing=8, width=fill, height=fixed
+- **Multi-browse**: style=multi-browse, preferredItemWidth=186, itemSpacing=8, width=fillMaxWidth, height=fixed
+- **Uncontained**: style=uncontained, itemWidth=140, itemSpacing=12, width=fillMaxWidth, height=fixed
+- **Centered hero**: style=centered-hero, itemSpacing=8, width=fillMaxWidth, height=fixed
 
 ## Fidelity
 

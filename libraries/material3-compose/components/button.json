@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 4,
+  "formatVersion": 5,
   "id": "button",
   "name": "Button",
   "description": "Button with a label and an optional icon: filled, tonal, elevated, outlined or text; 40 tall and full shape.",
@@ -9,16 +9,23 @@
   "sizing": {
     "width": {
       "$switch": "width",
-      "cases": { "wrap": "hug", "fill": "fill", "fixed": { "$field": "fixedWidth" } },
+      "cases": {
+        "wrap": "hug",
+        "fillMaxWidth": "fill-max",
+        "fixed": { "$field": "fixedWidth" }
+      },
       "default": "hug"
     },
     "height": {
       "$switch": "height",
-      "cases": { "wrap": "hug", "fill": "fill", "fixed": { "$field": "fixedHeight" } },
+      "cases": {
+        "wrap": "hug",
+        "fillMaxHeight": "fill-max",
+        "fixed": { "$field": "fixedHeight" }
+      },
       "default": "hug"
     }
   },
-  "weight": { "$field": "weight" },
   "preview": { "label": "Save", "style": "filled", "enabled": "true", "icon": null },
   "template": {
     "type": "frame",

@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 4,
+  "formatVersion": 5,
   "id": "search-bar",
   "name": "Search bar",
   "description": "56 search bar with full shape: leading icon, query or hint and trailing icon. When expanded, the container grows and gets the results divider (bar takes the screen, docked opens below the field).",
@@ -23,7 +23,7 @@
           },
           "default": "hug"
         },
-        "fill": "fill",
+        "fillMaxWidth": "fill-max",
         "fixed": {
           "$field": "fixedWidth"
         }
@@ -46,7 +46,7 @@
           "then": 56,
           "else": 64
         },
-        "fill": "fill",
+        "fillMaxHeight": "fill-max",
         "fixed": {
           "$field": "fixedHeight"
         }
@@ -59,9 +59,6 @@
         "else": 64
       }
     }
-  },
-  "weight": {
-    "$field": "weight"
   },
   "preview": {
     "query": "",

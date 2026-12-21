@@ -8,20 +8,20 @@ Annotation type: `navigation-drawer` (Components layer).
 
 | Key           | Label       | Type   | Required | Options                                 | Default | Description                                                                                                                                                                                                                                                                        |
 | ------------- | ----------- | ------ | -------- | --------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `headline`    | Header      | string | no       |                                         |         | Optional title at the top of the sheet, above the items.                                                                                                                                                                                                                           |
-| `style`       | Style       | enum   | no       | `modal`, `dismissible`, `permanent`     | `modal` | modal (ModalNavigationDrawer), dismissible (DismissibleNavigationDrawer) or permanent (PermanentNavigationDrawer).                                                                                                                                                                 |
-| `items`       | Items       | table  | yes      | see Columns below                       |         | One destination per row, in the order they appear in the sheet.                                                                                                                                                                                                                    |
-| `interaction` | Interaction | enum   | no       | `none`, `hovered`, `focused`, `pressed` | `none`  | Resting look of the selected item's interaction state: hovered, focused or pressed; none = no state layer. It only changes the drawing, it does not go into the code. The type has no disabled state (no enabled): the state always draws. With no selected item, nothing changes. |
+| `headline`    | headline    | string | no       |                                         |         | Optional title at the top of the sheet, above the items.                                                                                                                                                                                                                           |
+| `style`       | style       | enum   | no       | `modal`, `dismissible`, `permanent`     | `modal` | modal (ModalNavigationDrawer), dismissible (DismissibleNavigationDrawer) or permanent (PermanentNavigationDrawer).                                                                                                                                                                 |
+| `items`       | items       | table  | yes      | see Columns below                       |         | One destination per row, in the order they appear in the sheet.                                                                                                                                                                                                                    |
+| `interaction` | interaction | enum   | no       | `none`, `hovered`, `focused`, `pressed` | `none`  | Resting look of the selected item's interaction state: hovered, focused or pressed; none = no state layer. It only changes the drawing, it does not go into the code. The type has no disabled state (no enabled): the state always draws. With no selected item, nothing changes. |
 
 Columns of `items` (one row per item):
 
-| Key               | Label            | Type   | Required | Options                                                  | Default |
-| ----------------- | ---------------- | ------ | -------- | -------------------------------------------------------- | ------- |
-| `label`           | Label            | string | yes      |                                                          |         |
-| `icon`            | Icon             | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         |
-| `iconDescription` | Icon description | string | no       | free text                                                |         |
-| `selected`        | Selected         | enum   | no       | `true`, `false`                                          | `false` |
-| `badge`           | Badge            | string | no       |                                                          |         |
+| Key               | Label           | Type   | Required | Options                                                  | Default |
+| ----------------- | --------------- | ------ | -------- | -------------------------------------------------------- | ------- |
+| `label`           | label           | string | yes      |                                                          |         |
+| `icon`            | icon            | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         |
+| `iconDescription` | iconDescription | string | no       | free text                                                |         |
+| `selected`        | selected        | enum   | no       | `true`, `false`                                          | `false` |
+| `badge`           | badge           | string | no       |                                                          |         |
 
 ## Compose
 
@@ -29,11 +29,11 @@ Columns of `items` (one row per item):
 - File (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/NavigationDrawer.kt`
 - The `style` field chooses the symbol; values without a case of their own use the base one.
 
-| `style`        | Symbol                                                         |
-| -------------- | -------------------------------------------------------------- |
-| `modal` (base) | `ModalNavigationDrawer` (sheet `ModalDrawerSheet`)             |
-| `dismissible`  | `DismissibleNavigationDrawer` (sheet `DismissibleDrawerSheet`) |
-| `permanent`    | `PermanentNavigationDrawer` (sheet `PermanentDrawerSheet`)     |
+| `style`        | style                                              |
+| -------------- | -------------------------------------------------- |
+| `modal` (base) | `ModalNavigationDrawer` (sheet `ModalDrawerSheet`) |
+| `dismissible`  | dismissible                                        |
+| `permanent`    | permanent                                          |
 
 How the annotation becomes the call (the values below are examples; the parameter names and the expressions are those of `params` and `values` in `code`):
 

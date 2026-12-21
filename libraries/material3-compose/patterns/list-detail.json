@@ -13,8 +13,8 @@
         "type": "row",
         "slot": "content",
         "values": {
-          "width": "fill",
-          "height": "fill"
+          "width": "fillMaxWidth",
+          "height": "fillMaxHeight"
         },
         "children": [
           {
@@ -51,9 +51,8 @@
           {
             "type": "column",
             "values": {
-              "spacing": 16,
-              "padding": 24,
-              "weight": 1
+              "verticalArrangementSpacedBy": 16,
+              "padding": 24
             },
             "children": [
               {
@@ -77,7 +76,8 @@
                   "style": "bodyLarge"
                 }
               }
-            ]
+            ],
+            "weight": 1
           }
         ]
       }

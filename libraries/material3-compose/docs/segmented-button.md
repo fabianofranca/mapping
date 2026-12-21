@@ -8,19 +8,19 @@ Annotation type: `segmented-button` (layer Components).
 
 | Key           | Label       | Type  | Required | Options                                 | Default  | Description                                                                                                                                                                                                                                                                                               |
 | ------------- | ----------- | ----- | -------- | --------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `options`     | Options     | table | yes      | see Columns below                       |          | One segment per row, in the order they appear (two to five).                                                                                                                                                                                                                                              |
-| `selection`   | Selection   | enum  | no       | `single`, `multi`                       | `single` | single (SingleChoiceSegmentedButtonRow) marks one segment; multi (MultiChoiceSegmentedButtonRow) accepts several.                                                                                                                                                                                         |
-| `enabled`     | Enabled     | enum  | no       | `true`, `false`                         | `true`   | false disables the segments.                                                                                                                                                                                                                                                                              |
-| `interaction` | Interaction | enum  | no       | `none`, `hovered`, `focused`, `pressed` | `none`   | Resting appearance of the interaction state: hovered, focused or pressed; none = no state layer. It only changes the drawing and does not go into the code. It applies to the selected segment (each selected one, in multiple selection). With enabled false nothing is drawn (the disabled state wins). |
+| `options`     | options     | table | yes      | see Columns below                       |          | One segment per row, in the order they appear (two to five).                                                                                                                                                                                                                                              |
+| `selection`   | selection   | enum  | no       | `single`, `multi`                       | `single` | single (SingleChoiceSegmentedButtonRow) marks one segment; multi (MultiChoiceSegmentedButtonRow) accepts several.                                                                                                                                                                                         |
+| `enabled`     | enabled     | enum  | no       | `true`, `false`                         | `true`   | false disables the segments.                                                                                                                                                                                                                                                                              |
+| `interaction` | interaction | enum  | no       | `none`, `hovered`, `focused`, `pressed` | `none`   | Resting appearance of the interaction state: hovered, focused or pressed; none = no state layer. It only changes the drawing and does not go into the code. It applies to the selected segment (each selected one, in multiple selection). With enabled false nothing is drawn (the disabled state wins). |
 
 Columns of `options` (one row per option):
 
-| Key               | Label            | Type   | Required | Options                                                  | Default |
-| ----------------- | ---------------- | ------ | -------- | -------------------------------------------------------- | ------- |
-| `label`           | Label            | string | yes      |                                                          |         |
-| `icon`            | Icon             | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         |
-| `iconDescription` | Icon description | string | no       | free text                                                |         |
-| `selected`        | Selected         | enum   | no       | `true`, `false`                                          | `false` |
+| Key               | Label           | Type   | Required | Options                                                  | Default |
+| ----------------- | --------------- | ------ | -------- | -------------------------------------------------------- | ------- |
+| `label`           | label           | string | yes      |                                                          |         |
+| `icon`            | icon            | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         |
+| `iconDescription` | iconDescription | string | no       | free text                                                |         |
+| `selected`        | selected        | enum   | no       | `true`, `false`                                          | `false` |
 
 ## Compose
 
@@ -28,10 +28,10 @@ Columns of `options` (one row per option):
 - File (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/SegmentedButton.kt`
 - The `selection` field chooses the symbol; values without their own case use the base one.
 
-| `selection`     | Symbol                           |
+| `selection`     | selection                        |
 | --------------- | -------------------------------- |
 | `single` (base) | `SingleChoiceSegmentedButtonRow` |
-| `multi`         | `MultiChoiceSegmentedButtonRow`  |
+| `multi`         | multi                            |
 
 How the annotation becomes the call (the values below are examples; the parameter names and expressions are those of `params` and `values` in `code`):
 

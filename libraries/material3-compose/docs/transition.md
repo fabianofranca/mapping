@@ -10,31 +10,31 @@ The arrow's name is its label. The direction is the arrow's: a back navigation p
 
 | Key    | Label | Type | Required | Options                                                                         | Default            | Description                                             |
 | ------ | ----- | ---- | -------- | ------------------------------------------------------------------------------- | ------------------ | ------------------------------------------------------- |
-| `kind` | Kind  | enum | no       | `forward-backward`, `container-transform`, `lateral`, `top-level`, `enter-exit` | `forward-backward` | The Material 3 transition pattern the arrow stands for. |
+| `kind` | kind  | enum | no       | `forward-backward`, `container-transform`, `lateral`, `top-level`, `enter-exit` | `forward-backward` | The Material 3 transition pattern the arrow stands for. |
 
 ## Look per kind
 
 The look uses the library's color tokens, read in the drawing mode of the arrow (light or dark).
 
-| `kind`                | Line   | End              | Color       | Pattern                                                          |
-| --------------------- | ------ | ---------------- | ----------- | ---------------------------------------------------------------- |
-| `forward-backward`    | solid  | `arrow`          | `primary`   | Shared axis: a step forward or back along the navigation.        |
-| `container-transform` | solid  | `hollow-diamond` | `primary`   | A container grows into the next screen (a card into its detail). |
-| `lateral`             | dashed | `open-arrow`     | `tertiary`  | Peers swapped side by side (tabs, a pager).                      |
-| `top-level`           | solid  | `dot`            | `secondary` | A switch between top-level destinations (fade through).          |
-| `enter-exit`          | dashed | `arrow`          | `outline`   | An element that appears or disappears (fade in, fade out).       |
+| `kind`                | kind                | End              | Color       | Pattern                                                          |
+| --------------------- | ------------------- | ---------------- | ----------- | ---------------------------------------------------------------- |
+| `forward-backward`    | forward-backward    | `arrow`          | `primary`   | Shared axis: a step forward or back along the navigation.        |
+| `container-transform` | container-transform | `hollow-diamond` | `primary`   | A container grows into the next screen (a card into its detail). |
+| `lateral`             | lateral             | `open-arrow`     | `tertiary`  | Peers swapped side by side (tabs, a pager).                      |
+| `top-level`           | top-level           | `dot`            | `secondary` | A switch between top-level destinations (fade through).          |
+| `enter-exit`          | enter-exit          | `arrow`          | `outline`   | An element that appears or disappears (fade in, fade out).       |
 
 ## Compose
 
 Reference: the Material 3 transition patterns, <https://m3.material.io/styles/motion/transitions/transition-patterns>. There is no `symbol` to instantiate: each kind points to the Compose animation API that implements it.
 
-| `kind`                | Compose API                                                                                                                         |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `forward-backward`    | `NavHost` with `slideInHorizontally`/`slideOutHorizontally` (and `fadeIn`/`fadeOut`) as `enterTransition` and `popEnterTransition`. |
-| `container-transform` | `SharedTransitionLayout` with `Modifier.sharedBounds` on the container, inside `AnimatedContent` or `NavHost`.                      |
-| `lateral`             | `AnimatedContent` with `slideInHorizontally`/`slideOutHorizontally` between the peers.                                              |
-| `top-level`           | The fade through: `fadeIn` + `scaleIn(0.92f)` for the entering screen and `fadeOut` for the leaving one.                            |
-| `enter-exit`          | `AnimatedVisibility` or `AnimatedContent` with `fadeIn`/`fadeOut`.                                                                  |
+| `kind`                | kind                |
+| --------------------- | ------------------- |
+| `forward-backward`    | forward-backward    |
+| `container-transform` | container-transform |
+| `lateral`             | lateral             |
+| `top-level`           | top-level           |
+| `enter-exit`          | enter-exit          |
 
 ## Examples
 

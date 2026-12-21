@@ -6,19 +6,18 @@ Annotation type: `text` (layer Content).
 
 ## Fields
 
-| Key           | Label             | Type   | Required | Options                                                           | Default     | Description                                                                                                                  |
-| ------------- | ----------------- | ------ | -------- | ----------------------------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `text`        | Text              | string | yes      |                                                                   |             | The text shown.                                                                                                              |
-| `style`       | Style             | enum   | no       | `MaterialTheme.typography` roles (`displayLarge` to `labelSmall`) | `bodyLarge` | Theme typography role (MaterialTheme.typography).                                                                            |
-| `color`       | Color             | enum   | no       | `ColorScheme` roles and `custom`                                  |             | Theme color role. Empty = content color (LocalContentColor).                                                                 |
-| `colorCustom` | Color (custom)    | color  | no       | free `#RRGGBB`                                                    |             | Free color used when `color` is `custom`. Code: `Color(0xFFRRGGBB)`.                                                         |
-| `textAlign`   | Text alignment    | enum   | no       | `Start`, `Center`, `End`, `Justify`                               |             | Horizontal text alignment (TextAlign). Empty = Compose default.                                                              |
-| `maxLines`    | Max lines         | number | no       |                                                                   |             | Line limit (Int). Empty = no limit.                                                                                          |
-| `width`       | Width             | enum   | no       | `wrap`, `fill`, `fixed`                                           | `wrap`      | wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp).                                   |
-| `fixedWidth`  | Fixed width (dp)  | number | no       |                                                                   |             | Width in dp when Width is fixed. Dragging the marking's edge writes it.                                                      |
-| `height`      | Height            | enum   | no       | `wrap`, `fill`, `fixed`                                           | `wrap`      | wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp).                                 |
-| `fixedHeight` | Fixed height (dp) | number | no       |                                                                   |             | Height in dp when Height is fixed. Dragging the marking's edge writes it.                                                    |
-| `weight`      | Weight            | number | no       |                                                                   |             | Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight. |
+| Key           | Label       | Type   | Required | Options                                                           | Default     | Description                                                                                           |
+| ------------- | ----------- | ------ | -------- | ----------------------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------- |
+| `text`        | text        | string | yes      |                                                                   |             | The text shown.                                                                                       |
+| `style`       | style       | enum   | no       | `MaterialTheme.typography` roles (`displayLarge` to `labelSmall`) | `bodyLarge` | Theme typography role (MaterialTheme.typography).                                                     |
+| `color`       | color       | enum   | no       | `ColorScheme` roles and `custom`                                  |             | Theme color role. Empty = content color (LocalContentColor).                                          |
+| `colorCustom` | colorCustom | color  | no       | free `#RRGGBB`                                                    |             | Free color used when `color` is `custom`. Code: `Color(0xFFRRGGBB)`.                                  |
+| `textAlign`   | textAlign   | enum   | no       | `Start`, `Center`, `End`, `Justify`                               |             | Horizontal text alignment (TextAlign). Empty = Compose default.                                       |
+| `maxLines`    | maxLines    | number | no       |                                                                   |             | Line limit (Int). Empty = no limit.                                                                   |
+| `width`       | width       | enum   | no       | `wrap`, `fillMaxWidth`, `fixed`                                   | `wrap`      | wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp).    |
+| `fixedWidth`  | fixedWidth  | number | no       |                                                                   |             | Width in dp when Width is fixed. Dragging the marking's edge writes it.                               |
+| `height`      | height      | enum   | no       | `wrap`, `fillMaxHeight`, `fixed`                                  | `wrap`      | wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp). |
+| `fixedHeight` | fixedHeight | number | no       |                                                                   |             | Height in dp when Height is fixed. Dragging the marking's edge writes it.                             |
 
 ## Compose
 
@@ -45,7 +44,7 @@ Text(
 
 - **Screen title**: text=Settings, style=headlineSmall
 - **Paragraph**: text=Short supporting text., style=bodyMedium, color=onSurfaceVariant
-- **Centered label**: text=Save, style=labelLarge, textAlign=Center, width=fill
+- **Centered label**: text=Save, style=labelLarge, textAlign=Center, width=fillMaxWidth
 
 ## Fidelity
 

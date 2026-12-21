@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 4,
+  "formatVersion": 5,
   "id": "secure-text-field",
   "name": "Secure text field",
   "description": "Password field: filled (background and indicator) or outlined (outline with the label on the border). The typed text appears masked (••••••••); supports icons, supporting text and error state.",
@@ -17,7 +17,7 @@
       "$switch": "width",
       "cases": {
         "wrap": "hug",
-        "fill": "fill",
+        "fillMaxWidth": "fill-max",
         "fixed": {
           "$field": "fixedWidth"
         }
@@ -114,7 +114,7 @@
             ]
           }
         },
-        "fill": "fill",
+        "fillMaxHeight": "fill-max",
         "fixed": {
           "$field": "fixedHeight"
         }
@@ -207,9 +207,6 @@
         }
       }
     }
-  },
-  "weight": {
-    "$field": "weight"
   },
   "preview": {
     "label": "Senha",

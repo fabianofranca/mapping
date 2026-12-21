@@ -375,11 +375,11 @@ describe('Material 3 (Compose) library', () => {
     );
   }, 30_000);
 
-  it('is formatVersion 45, version 25, with tokens in light and dark modes and the compose platform in androidx pinned at the commit', () => {
+  it('is formatVersion 47, version 26, with tokens in light and dark modes and the compose platform in androidx pinned at the commit', () => {
     expect(spec).toMatchObject({
-      formatVersion: 45,
+      formatVersion: 47,
       id: 'material3-compose',
-      version: 25,
+      version: 26,
       icons: 'icons/material-icons.json',
     });
     expect(spec.tokens?.modes).toEqual(['light', 'dark']);
@@ -512,7 +512,7 @@ describe('Material 3 (Compose) library', () => {
     },
   );
 
-  it('a remote image is a string field and the component is formatVersion 3 or 4', () => {
+  it('a remote image is a string field and the component is formatVersion 3 to 5', () => {
     const catalog = sharedCatalog;
     for (const [id, key] of [
       ['image', 'url'],
@@ -520,7 +520,7 @@ describe('Material 3 (Compose) library', () => {
       ['list-item', 'leadingImage'],
     ] as const) {
       expect(typeOf(id).fields.find((f) => f.key === key)?.type, id).toBe('string');
-      expect([3, 4], id).toContain(findEntry(catalog, id)?.component?.formatVersion);
+      expect([3, 4, 5], id).toContain(findEntry(catalog, id)?.component?.formatVersion);
     }
   });
 
@@ -991,11 +991,11 @@ describe('Material 3 (Compose) library v2 icon set', () => {
 
 describe('components migrated in M1 (text, icon, divider, surface)', () => {
   it.each(MIGRATED)(
-    '%s is format 4, with no literal color and no literal family',
+    '%s is format 4 or 5, with no literal color and no literal family',
     (id) => {
       const raw = text(`components/${id}.json`);
       const component = JSON.parse(raw) as Rec;
-      expect(component.formatVersion).toBe(4);
+      expect([4, 5]).toContain(component.formatVersion);
       expect(raw).not.toMatch(/"family"/);
       // no #hex or rgb()/rgba() in the file (color only through `$token` or `none`; pure layout has no color)
       expect(raw).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
@@ -1159,14 +1159,14 @@ describe('Material 3 (Compose) fidelity notices (C1 of #1134)', () => {
     });
   });
 
-  it('the weight field of every type that has it carries no diverges notice, and the component declares the root key (LA5)', () => {
-    const withWeight = types.filter((t) => t.fields.some((f) => f.key === 'weight'));
-    expect(withWeight.length).toBeGreaterThanOrEqual(21);
-    for (const t of withWeight) {
-      const f = t.fields.find((x) => x.key === 'weight')!;
-      expect(f.notices ?? [], `${t.id}.weight`).toEqual([]);
+  it('no type has a weight field (it is the marking’s) and no component declares the root key (B1)', () => {
+    for (const t of types) {
+      expect(
+        t.fields.map((f) => f.key),
+        `${t.id} weight field`,
+      ).not.toContain('weight');
       const body = JSON.parse(text(`components/${t.id}.json`)) as { weight?: unknown };
-      expect(body.weight, `${t.id} root weight`).toEqual({ $field: 'weight' });
+      expect(body.weight, `${t.id} root weight`).toBeUndefined();
     }
     for (const t of types)
       expect(
@@ -2502,7 +2502,7 @@ describe('LA4: Fixed width (dp) and Fixed height (dp) fields', () => {
 
   describe.each(['width', 'height'] as const)('%s', (axis) => {
     const fixedKey = axis === 'width' ? 'fixedWidth' : 'fixedHeight';
-    const label = axis === 'width' ? 'Fixed width (dp)' : 'Fixed height (dp)';
+    const label = fixedKey;
     const owners = WITH_OPTION.filter((t) =>
       t.fields.some((f) => f.key === axis && f.type === 'enum'),
     );

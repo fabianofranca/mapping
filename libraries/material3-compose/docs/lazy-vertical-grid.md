@@ -6,18 +6,17 @@ Annotation type: `lazy-vertical-grid` (Layout layer).
 
 ## Fields
 
-| Key                 | Label                     | Type   | Required | Options                 | Default | Description                                                                                                                   |
-| ------------------- | ------------------------- | ------ | -------- | ----------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `columns`           | Columns                   | number | no       |                         | `2`     | Number of fixed columns (GridCells.Fixed).                                                                                    |
-| `minColumnWidth`    | Minimum column width (dp) | number | no       |                         |         | If filled, the columns adapt to this width (GridCells.Adaptive) and the number of columns is ignored.                         |
-| `verticalSpacing`   | Vertical spacing (dp)     | number | no       |                         |         | Space between the grid rows in dp (verticalArrangement).                                                                      |
-| `horizontalSpacing` | Horizontal spacing (dp)   | number | no       |                         |         | Space between the grid columns in dp (horizontalArrangement).                                                                 |
-| `contentPadding`    | Content padding (dp)      | number | no       |                         |         | Inner padding of the grid in dp (PaddingValues). Empty = 0.                                                                   |
-| `width`             | Width                     | enum   | no       | `wrap`, `fill`, `fixed` | `wrap`  | wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp).                                    |
-| `fixedWidth`        | Fixed width (dp)          | number | no       |                         |         | Width in dp when Width is fixed. Dragging the marking's edge writes it.                                                       |
-| `height`            | Height                    | enum   | no       | `wrap`, `fill`, `fixed` | `wrap`  | wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp).                                  |
-| `fixedHeight`       | Fixed height (dp)         | number | no       |                         |         | Height in dp when Height is fixed. Dragging the marking's edge writes it.                                                     |
-| `weight`            | Weight                    | number | no       |                         |         | Share of the space left over in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight. |
+| Key                             | Label                         | Type   | Required | Options                          | Default | Description                                                                                           |
+| ------------------------------- | ----------------------------- | ------ | -------- | -------------------------------- | ------- | ----------------------------------------------------------------------------------------------------- |
+| `columns`                       | columns                       | number | no       |                                  | `2`     | Number of fixed columns (GridCells.Fixed).                                                            |
+| `minSize`                       | minSize                       | number | no       |                                  |         | If filled, the columns adapt to this width (GridCells.Adaptive) and the number of columns is ignored. |
+| `verticalArrangementSpacedBy`   | verticalArrangementSpacedBy   | number | no       |                                  |         | Space between the grid rows in dp (verticalArrangement).                                              |
+| `horizontalArrangementSpacedBy` | horizontalArrangementSpacedBy | number | no       |                                  |         | Space between the grid columns in dp (horizontalArrangement).                                         |
+| `contentPadding`                | contentPadding                | number | no       |                                  |         | Inner padding of the grid in dp (PaddingValues). Empty = 0.                                           |
+| `width`                         | width                         | enum   | no       | `wrap`, `fillMaxWidth`, `fixed`  | `wrap`  | wrap fits the content, fillMaxWidth takes all the available width and fixed uses Fixed width (dp).    |
+| `fixedWidth`                    | fixedWidth                    | number | no       |                                  |         | Width in dp when Width is fixed. Dragging the marking's edge writes it.                               |
+| `height`                        | height                        | enum   | no       | `wrap`, `fillMaxHeight`, `fixed` | `wrap`  | wrap fits the content, fillMaxHeight takes all the available height and fixed uses Fixed height (dp). |
+| `fixedHeight`                   | fixedHeight                   | number | no       |                                  |         | Height in dp when Height is fixed. Dragging the marking's edge writes it.                             |
 
 ## Compose
 
@@ -28,7 +27,7 @@ How the annotation becomes the call (the values below are examples; the paramete
 
 ```kotlin
 LazyVerticalGrid(
-    columns = GridCells.Fixed(2),            // minColumnWidth = 120: GridCells.Adaptive(120.dp)
+    columns = GridCells.Fixed(2),            // minSize = 120: GridCells.Adaptive(120.dp)
     verticalArrangement = Arrangement.spacedBy(8.dp),
     horizontalArrangement = Arrangement.spacedBy(8.dp),
     contentPadding = PaddingValues(16.dp),
@@ -41,12 +40,12 @@ LazyVerticalGrid(
 
 Notes from `code` (what the tool hands to the agent):
 
-> Pass `columns = GridCells.Fixed(<columns>)`; with `minColumnWidth` filled, use `GridCells.Adaptive(<minColumnWidth>.dp)` instead. Each child marking becomes an `item { … }` (identical, repeated children become `items(list) { … }`). `verticalSpacing` and `horizontalSpacing` become `Arrangement.spacedBy(<n>.dp)` in `verticalArrangement` and `horizontalArrangement`, and `contentPadding` becomes `PaddingValues(<contentPadding>.dp)`; the grid needs a bounded height. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row, Column or FlowRow).
+> Pass `columns = GridCells.Fixed(<columns>)`; with `minSize` filled, use `GridCells.Adaptive(<minSize>.dp)` instead. Each child marking becomes an `item { … }` (identical, repeated children become `items(list) { … }`). `verticalArrangementSpacedBy` and `horizontalArrangementSpacedBy` become `Arrangement.spacedBy(<n>.dp)` in `verticalArrangement` and `horizontalArrangement`, and `contentPadding` becomes `PaddingValues(<contentPadding>.dp)`; the grid needs a bounded height. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row, Column or FlowRow).
 
 ## Examples
 
-- **Two-column gallery**: columns=2, verticalSpacing=8, horizontalSpacing=8, contentPadding=16, width=fill, height=fill
-- **Adaptive grid**: minColumnWidth=120, verticalSpacing=12, horizontalSpacing=12, width=fill, height=fill
+- **Two-column gallery**: columns=2, verticalArrangementSpacedBy=8, horizontalArrangementSpacedBy=8, contentPadding=16, width=fillMaxWidth, height=fillMaxHeight
+- **Adaptive grid**: minSize=120, verticalArrangementSpacedBy=12, horizontalArrangementSpacedBy=12, width=fillMaxWidth, height=fillMaxHeight
 
 ## Fidelity
 
@@ -60,11 +59,11 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 **How the drawing follows Compose**
 
-- The slot is a **grid** (`layout.type: "grid"`, format 4): `columns` gives `n` equal columns (the `GridCells.Fixed`) and, with `minColumnWidth` filled, the grid becomes adaptive, `max(1, floor((content + gap) / (minColumnWidth + gap)))` columns (the `GridCells.Adaptive`, the same calculation as `LazyGridDsl.kt`, line 363). The two fields become two track keys by expression and the one that has a value applies; `minColumnWidth` wins over `columns`, like the type's `code`.
-- `horizontalSpacing` is the `gap` between the columns and `verticalSpacing` the `lineGap` between the rows; `contentPadding` is the slot's `padding`, inside the clipped box, like Compose's `PaddingValues`. The slot layout puts each child in a cell, from left to right and from top to bottom (a child smaller than the cell stays at its start).
+- The slot is a **grid** (`layout.type: "grid"`, format 4): `columns` gives `n` equal columns (the `GridCells.Fixed`) and, with `minSize` filled, the grid becomes adaptive, `max(1, floor((content + gap) / (minColumnWidth + gap)))` columns (the `GridCells.Adaptive`, the same calculation as `LazyGridDsl.kt`, line 363). The two fields become two track keys by expression and the one that has a value applies; `minSize` wins over `columns`, like the type's `code`.
+- `horizontalArrangementSpacedBy` is the `gap` between the columns and `verticalArrangementSpacedBy` the `lineGap` between the rows; `contentPadding` is the slot's `padding`, inside the clipped box, like Compose's `PaddingValues`. The slot layout puts each child in a cell, from left to right and from top to bottom (a child smaller than the cell stays at its start).
 - The slot has `clip: true` (format 4): a child that goes past the component's box is clipped at the edge, like Compose's `clipScrollableContainer`.
 - No color, font or radius is drawn; the slot's label shows only the size and the `weight` (the grid itself is drawn by the layout).
-- `horizontal` and `vertical` are the `PaddingValues(horizontal =, vertical =)` of Compose: the slot's `padding` is `[vertical, horizontal]`, and each side takes its field when filled (0 is a value) and `contentPadding` (0 when empty) otherwise, so with both empty the padding is the `contentPadding` as before.
+- `contentPaddingHorizontal` and `contentPaddingVertical` are the `PaddingValues(horizontal =, vertical =)` of Compose: the slot's `padding` is `[vertical, horizontal]`, and each side takes its field when filled (0 is a value) and `contentPadding` (0 when empty) otherwise, so with both empty the padding is the `contentPadding` as before.
 
 **What still differs from Compose**
 

@@ -6,13 +6,13 @@ Annotation type: `icon-button` (Components layer).
 
 ## Fields
 
-| Key                  | Label       | Type   | Required | Options                                                  | Default    | Description                                                                                                                                                                                                    |
-| -------------------- | ----------- | ------ | -------- | -------------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `icon`               | Icon        | icon   | yes      | name of an icon of the set (`home`, `search`, `person`…) | `favorite` | Icon of the button.                                                                                                                                                                                            |
-| `contentDescription` | Description | string | no       |                                                          |            | Accessibility text of the button (goes in the Icon's `contentDescription`). Empty = no name for screen readers.                                                                                                |
-| `style`              | Style       | enum   | no       | `standard`, `filled`, `tonal`, `outlined`                | `standard` | standard (IconButton), filled (FilledIconButton), tonal (FilledTonalIconButton) or outlined (OutlinedIconButton).                                                                                              |
-| `enabled`            | Enabled     | enum   | no       | `true`, `false`                                          | `true`     | false disables the button.                                                                                                                                                                                     |
-| `interaction`        | Interaction | enum   | no       | `none`, `hovered`, `focused`, `pressed`                  | `none`     | Resting appearance of the interaction state: hovered, focused or pressed; none = no state layer. It only changes the drawing, it does not go in the code. With enabled false nothing is drawn (disabled wins). |
+| Key                  | Label              | Type   | Required | Options                                                  | Default    | Description                                                                                                                                                                                                    |
+| -------------------- | ------------------ | ------ | -------- | -------------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `icon`               | icon               | icon   | yes      | name of an icon of the set (`home`, `search`, `person`…) | `favorite` | Icon of the button.                                                                                                                                                                                            |
+| `contentDescription` | contentDescription | string | no       |                                                          |            | Accessibility text of the button (goes in the Icon's `contentDescription`). Empty = no name for screen readers.                                                                                                |
+| `style`              | style              | enum   | no       | `standard`, `filled`, `tonal`, `outlined`                | `standard` | standard (IconButton), filled (FilledIconButton), tonal (FilledTonalIconButton) or outlined (OutlinedIconButton).                                                                                              |
+| `enabled`            | enabled            | enum   | no       | `true`, `false`                                          | `true`     | false disables the button.                                                                                                                                                                                     |
+| `interaction`        | interaction        | enum   | no       | `none`, `hovered`, `focused`, `pressed`                  | `none`     | Resting appearance of the interaction state: hovered, focused or pressed; none = no state layer. It only changes the drawing, it does not go in the code. With enabled false nothing is drawn (disabled wins). |
 
 ## Compose
 
@@ -20,12 +20,12 @@ Annotation type: `icon-button` (Components layer).
 - File (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/IconButton.kt`
 - The `style` field chooses the symbol; values without their own case use the base one.
 
-| `style`           | Symbol                  |
-| ----------------- | ----------------------- |
-| `standard` (base) | `IconButton`            |
-| `filled`          | `FilledIconButton`      |
-| `tonal`           | `FilledTonalIconButton` |
-| `outlined`        | `OutlinedIconButton`    |
+| `style`           | style        |
+| ----------------- | ------------ |
+| `standard` (base) | `IconButton` |
+| `filled`          | filled       |
+| `tonal`           | tonal        |
+| `outlined`        | outlined     |
 
 How the annotation becomes the call (the values below are examples; the parameter names and expressions are those of `params` and `values` in `code`):
 
