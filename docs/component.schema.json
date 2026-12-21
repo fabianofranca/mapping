@@ -67,6 +67,10 @@
         "align": {
           "enum": ["start", "center", "end", "corner-start", "corner-end"]
         },
+        "flip": {
+          "type": "boolean",
+          "description": "formatVersion 6. When true, the snap uses the opposite side (top/bottom, start/end) when the rectangle on the declared side would pass the container's edge on that axis and the opposite side has room; $anchor.side reads the side used and the stored anchor.side is untouched. Default false. Before formatVersion 6 parseComponent refuses it."
+        },
         "offset": {
           "type": "object",
           "additionalProperties": false,

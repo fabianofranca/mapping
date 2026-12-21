@@ -3945,10 +3945,11 @@ function checkScreen(value: unknown, path: string, out: Ctx): void {
   if ('anchor' in value) oneOf(SCREEN_ANCHORS)(value.anchor, join(path, 'anchor'), out);
 }
 
-/** `anchor` (v4 only, root only): `side`, `align` and `offset { main, cross }`, all optional. */
+/** `anchor` (v4 only, root only): `side`, `align`, `offset { main, cross }` and, in v6, `flip`, all optional. */
 function checkAnchor(value: unknown, path: string, version: unknown, out: Ctx): void {
   if (!isRecord(value)) return add(out, path, 'expected an object');
-  checkKeys(value, ['side', 'align', 'offset'], path, out);
+  checkKeys(value, ['side', 'align', 'offset', 'flip'], path, out);
+  if ('flip' in value) checkAnchorFlip(value.flip, join(path, 'flip'), version, out);
   if ('side' in value) oneOf(ANCHOR_SIDES)(value.side, join(path, 'side'), out);
   if ('align' in value) oneOf(ANCHOR_ALIGNS)(value.align, join(path, 'align'), out);
   if (!('offset' in value)) return;
@@ -3958,6 +3959,13 @@ function checkAnchor(value: unknown, path: string, version: unknown, out: Ctx): 
   checkKeys(offset, ['main', 'cross'], at, out);
   for (const axis of ['main', 'cross'])
     if (axis in offset) checkOffsetAxis(offset[axis], join(at, axis), version, out);
+}
+
+/** `anchor.flip` (version 6): a boolean; an earlier version refuses it. */
+function checkAnchorFlip(value: unknown, path: string, version: unknown, out: Ctx): void {
+  if (typeof version === 'number' && version < COMPONENT_FORMAT_VERSION_SLOT_VALUES)
+    return add(out, path, V6_ONLY_MESSAGE);
+  checkBoolean(value, path, out);
 }
 
 /** An `anchor.offset` axis: a number or a numeric expression (evaluated with the instance's values, as `weight` is). */

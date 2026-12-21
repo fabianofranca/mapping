@@ -1422,6 +1422,13 @@ export interface ComponentAnchor {
   readonly side?: AnchorSide;
   readonly align?: AnchorAlign;
   readonly offset?: { readonly main?: Expr<number>; readonly cross?: Expr<number> };
+  /**
+   * Version 6: when true, the snap uses the OPPOSITE side (`top`/`bottom`, `start`/`end`) if the rectangle on the
+   * declared side would pass the container's edge on that axis and the opposite side has room (a menu under a
+   * field near the container's bottom opens above it). Default false. `$anchor.side` reads the side used; the
+   * stored `anchor.side` is untouched.
+   */
+  readonly flip?: boolean;
 }
 
 export interface ComponentFile {
