@@ -11,7 +11,11 @@ import {
   approximateMeasurer,
   instantiate,
 } from '../../../src/model/components/instantiate';
-import { validateComponent } from '../../../src/model/components/parseComponent';
+import { containerReads } from '../../../src/model/components/container';
+import {
+  parseComponent,
+  validateComponent,
+} from '../../../src/model/components/parseComponent';
 import type { FrameNode, SceneNode } from '../../../src/model/components/scene';
 
 type Raw = Record<string, unknown>;
@@ -293,5 +297,44 @@ describe('validation (decision 14)', () => {
       weightFill: false,
     };
     expect(issues(row(0, [node]))).not.toContain('weightFill');
+  });
+});
+
+describe('review fixes (code review of WF2)', () => {
+  it('a repeat carries weightFill to the frame it generates', () => {
+    const tpl = row(0, [
+      {
+        type: 'repeat',
+        field: 'rows',
+        weight: 1,
+        weightFill: false,
+        template: frame({ width: 'hug', height: 10 }, [rect(40, 10)]),
+      },
+      rect(24, 10),
+    ]);
+    const { root } = draw(tpl, 300, { rows: [{}] });
+    expect(widths(root)[0]).toBe(40);
+  });
+
+  it('a root weightFill that cites $container.* counts as a container read', () => {
+    const parsed = parseComponent({
+      ...file(row(0, [own(10)]), undefined, {
+        weight: 1,
+        weightFill: { $field: '$container.width' },
+      }),
+    });
+    if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+    expect(containerReads(parsed.component).has('width')).toBe(true);
+  });
+
+  it('a root weightFill gets the same checks as the root weight', () => {
+    expect(
+      validateComponent(
+        file(row(0, [own(10)]), undefined, {
+          weight: 1,
+          weightFill: { $gt: [{ $size: 'width' }, 10] },
+        }),
+      ).join('\n'),
+    ).toContain('weightFill');
   });
 });

@@ -578,8 +578,7 @@ export function layoutScreen(
   const shareLimits = (p: Prepared, axis: Axis): WeightLimits =>
     p.limits?.[axis] ?? { min: p.component.minSize?.[axis] ?? 0, max: Infinity };
   /** Is the child a weighted node that takes only its own size within its share (`weightFill: false`)? */
-  const takesOwnSize = (p: Prepared): boolean =>
-    p.weight !== undefined && !p.weightFill && !fillMaxOf(p, 'width');
+  const takesOwnSize = (p: Prepared): boolean => p.weight !== undefined && !p.weightFill;
   /**
    * What a `weightFill: false` child takes of its `share` on the main axis (decision 7 of #5622): `natural` (its own size, a
    * `fill` counting as `hug`) between its floor and cap, cut to the share (the floor yields to it). No known space: `natural`.

@@ -3926,11 +3926,16 @@ function checkRootWeight(value: unknown, version: unknown, out: Ctx): void {
   if (typeof version === 'number' && version < COMPONENT_FORMAT_VERSION_FIDELITY)
     return add(out, 'weight', V4_ONLY_MESSAGE);
   checkExpr(value, 'weight', checkPositiveNumber, out);
-  if (isExprObject(value)) sizingForbiddenOps(value, 'weight', out);
-  out.issues.push(...containerFieldIssues(version, value, 'weight'));
-  out.issues.push(...styleFieldIssues(version, value, 'weight'));
-  out.issues.push(...siblingFieldIssues(version, value, 'weight'));
-  out.issues.push(...authorshipFieldIssues(version, value, 'weight'));
+  rootExprIssues(value, version, 'weight', out);
+}
+
+/** The checks an instance-level root expression (`weight`, `weightFill`) shares: the forbidden operations and the reserved fields. */
+function rootExprIssues(value: unknown, version: unknown, key: string, out: Ctx): void {
+  if (isExprObject(value)) sizingForbiddenOps(value, key, out);
+  out.issues.push(...containerFieldIssues(version, value, key));
+  out.issues.push(...styleFieldIssues(version, value, key));
+  out.issues.push(...siblingFieldIssues(version, value, key));
+  out.issues.push(...authorshipFieldIssues(version, value, key));
 }
 
 /** `screen` (v4 only, root only): an object with an optional `anchor`, from `SCREEN_ANCHORS`. */
@@ -4106,6 +4111,7 @@ function collectIssues(
   if ('weight' in input) checkRootWeight(input.weight, version, out);
   if ('weightFill' in input) {
     checkBoolExpr(input.weightFill, 'weightFill', out);
+    rootExprIssues(input.weightFill, version, 'weightFill', out);
     if (!('weight' in input)) add(out, 'weightFill', WEIGHT_FILL_MESSAGE);
   }
 
@@ -4528,6 +4534,7 @@ export function parseComponentText(text: string): ComponentParseResult {
 export function collectFieldKeys(component: ComponentFile): string[] {
   const keys = referencedFields(component.template);
   referencedFields(component.weight, keys);
+  referencedFields(component.weightFill, keys);
   referencedFields(component.sizing, keys);
   referencedFields(component.anchor?.offset?.main, keys);
   referencedFields(component.anchor?.offset?.cross, keys);

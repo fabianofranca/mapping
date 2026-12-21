@@ -4133,17 +4133,21 @@ function createEngine(
    * that total keeps them for its `weightFill: false` children (decision 8 of #5622).
    */
   const hugMeasured = new Map<FrameTemplate, Map<string, readonly number[]>>();
-  const measuredKey = (axis: Axis, total: number): string =>
-    `${axis}|${Math.round(total * 1000)}`;
+  const measuredKey = (
+    axis: Axis,
+    total: number,
+    others: readonly number[] | null,
+  ): string => `${axis}|${Math.round(total * 1000)}|${others?.join(',') ?? ''}`;
   /** The sizes the measuring pass gave this frame at `total` on its main `axis`, when it kept them. */
   const measuredFor = (
     frame: FrameTemplate,
     layout: FrameLayout,
     axis: Axis,
     total: number | null,
+    others: readonly number[] | null,
   ): readonly number[] | undefined =>
     total !== null && layout.main === axis
-      ? hugMeasured.get(frame)?.get(measuredKey(axis, total))
+      ? hugMeasured.get(frame)?.get(measuredKey(axis, total, others))
       : undefined;
   /** Keeps the measured main sizes of a frame with a `weightFill: false` child (the others need no memory). */
   const rememberMeasured = (
@@ -4152,11 +4156,12 @@ function createEngine(
     kids: readonly Kid[],
     axis: Axis,
     total: number,
+    others: readonly number[] | null,
     sizes: readonly number[],
   ): void => {
     if (layout.main !== axis || !kids.some((kid) => takesOwnSize(kid.node))) return;
     const perFrame = hugMeasured.get(frame) ?? new Map<string, readonly number[]>();
-    perFrame.set(measuredKey(axis, total), sizes);
+    perFrame.set(measuredKey(axis, total, others), sizes);
     hugMeasured.set(frame, perFrame);
   };
 
@@ -4188,7 +4193,7 @@ function createEngine(
     ): { total: number; sizes: number[] } => {
       const pad = axis === 'w' ? padW : padH;
       let total = known;
-      let preliminaryOf = measuredFor(frame, layout, axis, total);
+      let preliminaryOf = measuredFor(frame, layout, axis, total, others);
       if (total === null) {
         const limit = bounds[axis];
         const space: AxisSpace = {
@@ -4209,7 +4214,7 @@ function createEngine(
           baselined && axis === 'h'
             ? baselineExtent(kids, others ?? [], preliminary) + pad
             : hugTotal(layout, kids, axis, preliminary, pad, bleeds[axis]);
-        rememberMeasured(frame, layout, kids, axis, total, preliminary);
+        rememberMeasured(frame, layout, kids, axis, total, others, preliminary);
       }
       const space: AxisSpace = {
         content: Math.max(0, total - pad),
