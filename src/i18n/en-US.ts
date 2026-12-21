@@ -1690,6 +1690,12 @@ export const enUS = {
   'childLayout.justify': 'Justify',
   'childLayout.weight': 'Weight',
   'childLayout.span': 'Span',
+  'childLayout.takes': 'Takes',
+  'childLayout.takesWhole': 'Its whole share',
+  'childLayout.takesNeeds': 'Only what it needs',
+  'childLayout.takesHint':
+    'Whether the marking takes its whole share of the free space or only what it needs, shrinking when the space runs out.',
+  'childLayout.takesNeedsWeight': 'Only with a weight.',
   'childLayout.alignStart': 'Start',
   'childLayout.alignCenter': 'Center',
   'childLayout.alignEnd': 'End',

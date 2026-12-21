@@ -565,7 +565,7 @@ function structureChanges(before: Marking, after: Marking): string[] {
 /** The own layout keys a node cites that differ from the marking's (an uncited key stays; `update_marking` clears one). */
 function ownLayoutArgs(node: TreeNode, marking: Marking): UpdateMarkingArgs | null {
   const args: Record<string, unknown> = {};
-  for (const key of ['align', 'justify', 'weight', 'span'] as const) {
+  for (const key of ['align', 'justify', 'weight', 'weightFill', 'span'] as const) {
     if (node[key] !== undefined && node[key] !== marking[key]) args[key] = node[key];
   }
   return Object.keys(args).length === 0 ? null : (args as UpdateMarkingArgs);

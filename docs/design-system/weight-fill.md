@@ -2,4 +2,4 @@
 
 ## Pendências
 
-None yet.
+- **Details › In the parent: Takes** (WF1): a `Segmented` under Weight ("Its whole share" clears the key, "Only what it needs" writes `false`), disabled while Weight is empty, in review and read-only, as the section already is. Built from `Property` and `Segmented`; no new token or component.
