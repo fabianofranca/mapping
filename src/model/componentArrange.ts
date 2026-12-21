@@ -1103,18 +1103,39 @@ function arrangeOnce(
     translate(kid.id, target.x - before.x, target.y - before.y);
   };
 
-  /** Decision 7 of #5491: a child the space ran out before gets one image pixel and a warning, never a block. */
+  /**
+   * Whether the child asks for more than `least` on the axis (decision 11 of #5702). Its `box` is not enough: a child
+   * an earlier pass squeezed to one pixel has that as its rectangle, so its declared size (or, for `hug`, its content)
+   * still counts.
+   */
+  const asksSpace = (kid: Marking, box: Rect, axis: AxisName, least: number): boolean => {
+    if (box[axis] > least + 1e-6) return true;
+    const info = containerAt(kid.id);
+    if (info === null) return false;
+    const drawn = drawOptions({ ...info, anchor: anchorOf(kid.id) });
+    const { spec } = resolveSizing(info.component, info.values, info.tokens, drawn)[axis];
+    if (spec === 'hug') return contentMeasure(kid.id, axis) > least + 1e-6;
+    return typeof spec === 'number' && spec > least + 1e-6;
+  };
+
+  /**
+   * Decision 7 of #5491: a child the space ran out before gets one image pixel and a warning, never a block. One that
+   * asks for no more than that pixel on the axis needs no space, so it gets no warning (decision 11 of #5702).
+   */
   const warnNoSpace = (
     kids: readonly Marking[],
     spaces: readonly PassedSpace[],
+    children: readonly LayoutChild[],
     least: number,
   ): void => {
     kids.forEach((kid, i) => {
       const space = spaces[i];
       if (space === undefined) return;
-      const none = [space.width, space.height].some(
-        (v) => v !== undefined && v <= least + 1e-6,
-      );
+      const { box } = children[i] as LayoutChild;
+      const none = (['width', 'height'] as const).some((axis) => {
+        const v = space[axis];
+        return v !== undefined && v <= least + 1e-6 && asksSpace(kid, box, axis, least);
+      });
       if (!none) return;
       const label = labelOf(kid.id);
       warn(modelMessage('arrange.noSpace', { label }, `no space left for ${label}`));
@@ -1306,7 +1327,7 @@ function arrangeOnce(
         limited,
       );
       const spaces = passedSpaces(box, laidOut, w.children, limited);
-      warnNoSpace(w.slot.kids, spaces, 1 / density);
+      warnNoSpace(w.slot.kids, spaces, w.children, 1 / density);
       w.slot.kids.forEach((kid, i) => {
         const space = spaces[i];
         if (space !== undefined) passed.set(kid.id, space);
