@@ -802,6 +802,7 @@ function whole(size: number): AxisSpace {
 const EPS = 0.001;
 const FLEX_EPS = 1e-9;
 const NO_SIZE_LIMIT: SizeLimit = { min: 0, max: Infinity };
+const NO_OWN: readonly (OwnSize | undefined)[] = [];
 const NO_LIMITS: Limits = { w: null, h: null };
 const NONE_LAYOUT: FrameLayout = {
   dir: 'ltr',
@@ -3186,6 +3187,36 @@ function createEngine(
       space.bound === null
         ? null
         : Math.max(0, space.bound - fixed - layout.gap * Math.max(0, sizes.length - 1));
+    if (fillAt.some((i) => takesOwnSize((kids[i] as Kid).node)))
+      return measureWithOwn(kids, fillAt, sizes, axis, others, limits, left);
+    const fillLimits = fillAt.map((i) => limits[i] ?? NO_SIZE_LIMIT);
+    const weights = fillAt.map((i) => weightOf((kids[i] as Kid).node));
+    const asks = fillAt.map((i) =>
+      clampTo(
+        limits[i] ?? NO_SIZE_LIMIT,
+        Math.max(0, hugSize((kids[i] as Kid).node, axis, others?.[i], left)),
+      ),
+    );
+    const wanted = fillContent(fillLimits, weights, asks);
+    const shares = distributeFill(
+      fillLimits,
+      left === null ? wanted : Math.min(wanted, left),
+      weights,
+    );
+    let next = 0;
+    return sizes.map((s) => (s === 'fill' ? (shares[next++] ?? 0) : s));
+  };
+
+  /** `measureMain` with a `weightFill: false` child: it takes its own size within its share, the rest share what is left. */
+  const measureWithOwn = (
+    kids: readonly Kid[],
+    fillAt: readonly number[],
+    sizes: readonly (number | 'fill')[],
+    axis: Axis,
+    others: readonly number[] | null,
+    limits: readonly SizeLimit[],
+    left: number | null,
+  ): number[] => {
     const own = ownMeasured(kids, fillAt, axis, others, limits, left);
     const rest = fillAt.filter((i) => !own.has(i));
     const taken = [...own.values()].reduce((sum, v) => sum + v, 0);
@@ -3236,14 +3267,16 @@ function createEngine(
     others: readonly number[] | null,
     limits: readonly SizeLimit[],
     measured?: readonly number[],
-  ): (OwnSize | undefined)[] =>
-    kids.map((kid, i) => {
+  ): readonly (OwnSize | undefined)[] => {
+    if (!kids.some((kid) => takesOwnSize(kid.node))) return NO_OWN;
+    return kids.map((kid, i) => {
       if (sizes[i] !== 'fill' || !takesOwnSize(kid.node)) return undefined;
       const kept = measured?.[i];
       if (kept !== undefined) return () => kept;
       return (share) =>
         ownWithin(kid.node, axis, others?.[i], share, limits[i] ?? NO_SIZE_LIMIT);
     });
+  };
 
   /** Children's sizes on an axis; null `space.content` = the parent is being measured (hug). */
   const resolveAxis = (
@@ -4145,10 +4178,11 @@ function createEngine(
     axis: Axis,
     total: number | null,
     others: readonly number[] | null,
-  ): readonly number[] | undefined =>
-    total !== null && layout.main === axis
-      ? hugMeasured.get(frame)?.get(measuredKey(axis, total, others))
-      : undefined;
+  ): readonly number[] | undefined => {
+    if (total === null || layout.main !== axis || hugMeasured.size === 0)
+      return undefined;
+    return hugMeasured.get(frame)?.get(measuredKey(axis, total, others));
+  };
   /** Keeps the measured main sizes of a frame with a `weightFill: false` child (the others need no memory). */
   const rememberMeasured = (
     frame: FrameTemplate,
