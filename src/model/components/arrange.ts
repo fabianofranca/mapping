@@ -666,6 +666,9 @@ function imposedMain(
     const rest: LayoutChild = {
       ...c,
       weight: undefined,
+      weightFill: undefined,
+      ownMain: undefined,
+      spaceMain: undefined,
       minMain: undefined,
       maxMain: undefined,
     };
@@ -961,8 +964,9 @@ function ownShares(
     free,
     weighted.map((i) => children[i]?.weight ?? 1),
   );
+  const position = new Map(weighted.map((i, k) => [i, k] as const));
   return children.map((c, i) =>
-    c.weightFill === false ? (sizes[weighted.indexOf(i)] ?? 0) : undefined,
+    c.weightFill === false ? (sizes[position.get(i) ?? -1] ?? 0) : undefined,
   );
 }
 
@@ -978,7 +982,8 @@ export function settleOwnChildren(
   space: number,
 ): LayoutChild[] {
   if (layout.type !== 'row' && layout.type !== 'column') return [...children];
-  if (!children.some((c) => c.weightFill === false)) return [...children];
+  if (layout.wrap !== 'none' || !children.some((c) => c.weightFill === false))
+    return [...children];
   const row = layout.type === 'row';
   const shares = Number.isFinite(space)
     ? weightedShares(layout, row, space, children)

@@ -1169,10 +1169,11 @@ function arrangeOnce(
       contentMain: undefined,
       box: floors[i] as Rect,
     }));
+    const settled = settledInHug(layout, children, owner);
     return {
       slot,
-      children: settledInHug(layout, children, owner),
-      content: paddedContent(layout, settledInHug(layout, children, owner), null),
+      children: settled,
+      content: paddedContent(layout, settled, null),
       floor: paddedContent(layout, floored, null),
     };
   };

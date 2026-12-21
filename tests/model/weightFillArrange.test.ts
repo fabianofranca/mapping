@@ -118,6 +118,18 @@ const COMPONENTS: Record<string, Json> = {
     { gap: 0 },
   ),
   // A fixed 300-wide parent whose slot holds a `hug-row` (the space a `hug` parent is passed).
+  'hug-item-size': holder(
+    'hug-item-size',
+    { width: 300, height: 56 },
+    { sizing: { width: 'hug', height: 'hug' } },
+    { gap: 0, itemSize: 100 },
+  ),
+  'hug-wrap': holder(
+    'hug-wrap',
+    { width: 300, height: 56 },
+    { sizing: { width: 'hug', height: 'hug' } },
+    { gap: 0, wrap: 'wrap' },
+  ),
   'frame-300': holder('frame-300', { width: 300, height: 56 }, {}, { gap: 0 }),
   'frame-100': holder('frame-100', { width: 100, height: 56 }, {}, { gap: 0 }),
   'px-24': item('px-24', 24),
@@ -420,6 +432,8 @@ describe('weightFill: where it is ignored (decision 9)', () => {
   same('grid-box', 'a grid');
   same('none-box', 'a none slot');
   same('item-size', 'a slot with itemSize');
+  same('hug-item-size', 'a hug slot with itemSize');
+  same('hug-wrap', 'a hug slot with wrap');
 
   it('no weight at all: the same rects as without the key, no message', () => {
     const plain = arrange(withKids('row-300', [{ type: 'px-120' }, { type: 'px-24' }]));
