@@ -141,6 +141,7 @@ Mapping is a web app to mark rectangular areas on images, organize them into lay
 | 129 | R137 — Layer markers, "Show on canvas" and notices | `REPO` built (`npm run build` and `npm run build:mcp`), `REPO/tests/fixtures/layer-markers` (the shell copies it and applies it to a project), the shell with `jq`, `python3` and ImageMagick, the MCP over stdio (no section 6), Playwright over CDP and the app (`select_folder`, `accept_permission_prompt`); with its own visual pass | 30 min |
 | 130 | R139 — Material 3 v25: trailing controls, the chip's paint, the bottom bar notice and six Compose differences | `REPO` built (`npm run build:mcp`), `REPO/libraries/material3-compose` (the shell copies it and applies it to two projects), the shell with `jq`, `sha256sum` and ImageMagick, the MCP over stdio (no section 6); no app, no Playwright, no visual pass | 15 min |
 | 131 | R140 — Reading texts: the two image queries, the reading sentences and the information sentences | `REPO` built (`npm run build` and `npm run build:mcp`), `REPO/libraries/material3-compose` and `REPO/examples/full-example` (the shell copies them), the shell with `jq`, `python3` and `git`, the MCP over stdio (no section 6); no app, no visual pass | 8 min |
+| 132 | R141 — Child layout: the space in children order, the child's own keys and position, `fill-max`, text that wraps, and the container clip | `REPO` built (`npm run build` and `npm run build:mcp`), `REPO/tests/fixtures/child-layout` (the shell copies it and applies it to a project), the shell with `jq`, `python3` and ImageMagick, the MCP over stdio (no section 6), and for R141.15 and R141.16 Playwright over CDP and the app (`select_folder`, `accept_permission_prompt`) | 15 min |
 | on demand | RP — Installed app (PWA), in the **on-demand scripts (manual)** | main version or preview (`https:`) and the installable app; only when the owner asks | 15 min |
 | on demand | RF — `index.html` over `file://` (formerly R0.5), in the **on-demand scripts (manual)** | shell with access to GitHub Pages and the computer's Chrome; only when the owner asks | 10 min |
 | on demand | RA — Close the tab in the middle of a save (formerly R6.2), in the **on-demand scripts (manual)** | the `principal` folder and a `tela2.png`; only when the owner asks | 10 min |
@@ -148,7 +149,7 @@ Mapping is a web app to mark rectangular areas on images, organize them into lay
 | on demand | RT — Folder on an Android tablet, in the **on-demand scripts (manual)** | an Android tablet with Chrome and a real project folder; only when the owner asks | 15 min |
 | on demand | RQ — Concept question in a clean Claude Code session (formerly R3.6a), in the **on-demand scripts (manual)** | section 6, the `principal` from R1 moved into the test repository and a new Claude Code session; only when the owner asks | 5 min |
 
-The times are approximate (by number of steps); record the real time in the report. Without the MCP, do only step 2 of section 6 from row 4 (the test repository and the folders, without the `mapping-mcp.js`), run R3.1 to R3.5 and skip R3.6, R3.21, R3.23 and R5, marking them "not executed (no MCP)". The main scripts (R0 to R140) are made for the cloud agent to run **alone**. The **on-demand scripts (manual)**, today RP, RF, RA, RB, RT and RQ, are not part of the full round or the directed one: they run apart, in an on-demand session, only when the owner asks (end of section 8). The dependencies between the scripts are at the start of section 8. Section 9 (advanced manual testing) is a script of its own, after a full round without high or medium findings.
+The times are approximate (by number of steps); record the real time in the report. Without the MCP, do only step 2 of section 6 from row 4 (the test repository and the folders, without the `mapping-mcp.js`), run R3.1 to R3.5 and skip R3.6, R3.21, R3.23 and R5, marking them "not executed (no MCP)". The main scripts (R0 to R141) are made for the cloud agent to run **alone**. The **on-demand scripts (manual)**, today RP, RF, RA, RB, RT and RQ, are not part of the full round or the directed one: they run apart, in an on-demand session, only when the owner asks (end of section 8). The dependencies between the scripts are at the start of section 8. Section 9 (advanced manual testing) is a script of its own, after a full round without high or medium findings.
 
 What this guide **does not** test: whether a panel is easy to find or whether a text is clear to someone who has not read the documentation. That is left to people, in real use.
 
@@ -369,7 +370,7 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 - **[person]** marks the steps the cloud agent does not do alone (appendix A); whoever tests by hand can ignore the mark. The "or `action`" names the recipe that replaces the person in native dialogs (`select_folder`, `save_file`, `open_file`, `accept_permission_prompt`, `cancel_dialog`; each name is a recipe in appendix A, "Native dialogs in the cloud (Xvfb)") and the MCP client over stdio in the requests to Claude Code. In the main scripts no step is left without a substitute (a test checks).
 - **Who changes the guide: marked passages.** `round-guide.mjs` generates the guide with only the requested scripts (also by step range, `R6.3-R6.7`). A passage of this introduction or of appendix A that only certain scripts use goes between `<!-- roteiros: R12 R22 -->` and `<!-- /roteiros -->`, on their own lines; it only enters the guide if one of them is requested. Without a mark, it goes in all of them (when in doubt, do not mark).
 - **A project opens in View.** Before the first step that draws, moves, resizes, deletes or adds images, containers or components, choose **Edit** in the main bar (`edit(page)`, appendix A); reopening the project or reloading the page goes back to View. A step that fails only because **Edit** was forgotten is a script defect (cause `roteiro`). R62 tests the two modes.
-- **Rule for whoever changes the scripts (agents and people).** The main scripts (R0 to R140) are made for the cloud agent to run **alone**: every new or changed step needs a way for the cloud agent to do it (cloud recipe from appendix A, Playwright over CDP, shell or MCP client over stdio) and must say so in the Action.
+- **Rule for whoever changes the scripts (agents and people).** The main scripts (R0 to R141) are made for the cloud agent to run **alone**: every new or changed step needs a way for the cloud agent to do it (cloud recipe from appendix A, Playwright over CDP, shell or MCP client over stdio) and must say so in the Action.
 - **A step a test already covers: the `**Automated:**` mark.** In a main script's step row (never R0 or an on-demand script) the **Expected** cell, the last one, starts with ``**Automated:** `<test file>` › "<title>".`` and then the original text; several tests are separated by `; `, and a mark anywhere else is not a mark. `tests/tooling/testingAutomatedMarks.test.ts` fails on a missing file, a file CI does not run or an absent title.
 - **What the mark does.** `round-guide.mjs` skips a marked step (guide, `--grupos`, `--faixas` and `cloud.mjs passo`, which prints one line; `--include-automated` keeps it) and a script whose steps are all marked; numbering and cross-references stay.
 - **When a step gets the mark.** The test, read in its body, asserts **every** check of the Expected on the same surface (Screen: an e2e or a component test with the same text; Disk: a test that reads what is saved; Response: the same tool or function with the step's input; pixel: a probe of the same point) and CI runs it. A step whose state a later unmarked step needs stays unmarked, so what is left of a script runs alone. Whoever adds such a test may mark the step.
@@ -996,6 +997,11 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 <!-- roteiros: R140 -->
 
 - R140 uses a work folder `W140` with a workspace of its own (`W140/ws/projects`: `m3`, the Material 3 library applied to a project; `m3lib`, a copy of it; `full`, a copy of `REPO/examples/full-example`), the shell with `jq`, `python3` and `git`, the MCP over stdio (no section 6), no app. The steps follow in sequence after R140.1. It depends on no other script.
+
+<!-- /roteiros -->
+<!-- roteiros: R141 -->
+
+- R141 uses a work folder `W141` with a workspace of its own (`W141/ws/projects`: `cl`, the project built from `REPO/tests/fixtures/child-layout` by `scripts/testing/applied-project.mjs --batch`; `lib` to `lib4`, copies of the library), the shell with `jq`, `python3` and ImageMagick, the MCP over stdio (no section 6); R141.15 and R141.16 use the app on `W141/ws/projects/cl`. The steps follow in sequence after R141.1. It depends on no other script.
 
 <!-- /roteiros -->
 <!-- roteiros: R81 -->
@@ -10317,9 +10323,121 @@ d_same() { (cd "$PRJ" && find m3 full -type f | sort | xargs sha256sum) | diff -
 
 R140 leaves `W140` (the projects `m3` and `full`, the library copy `m3lib` and the helpers); no other script uses them.
 
+### R141 — Child layout: the space in children order, the child's own keys and position, `fill-max`, text that wraps, and the container clip
+
+**What it covers:** the delivery "Child layout" (#5491, epic `epic/child-layout`; MCP minor, project schema 34, component `formatVersion` 5, specialization `formatVersion` 45, proposal `formatVersion` 23), in one sequence over MCP stdio and the shell, plus two steps in the app. **A:** the space is passed in children order (two fixed 136 children in a 200 `row` with `gap` 8 are 136 and 56), a marking's own `weight`, `align` and `span`, the `$sibling.index` drawn, `columnWidth` with `justifyTracks`, `alignLines` and `maxLines` in a slot, `get_code_hints` with `position` and `layout.code`, and the library step `field-to-marking`. **B:** `fill-max` before a sibling (the sibling is left 1 px and `no space left for` warns) and in a `hug` parent (it counts by its content). **C:** a text that wraps (#5514 cases a and b): a `hug` text in a fixed column takes the column's width and its lines, a `fill` text in a `hug` column with `maxWidth` gives the column that width. **D:** a 20-item column taller than its container (the last items lie outside, no `rect-out-of-image`, the PNG is clipped at the edge) and, in the app, the selected outline past the edge.
+
+**Setup.** The shell with `jq`, `python3` and ImageMagick, Node, the MCP over stdio (appendix A; no section 6), and for R141.15 and R141.16 Playwright over CDP and the app (`select_folder`, `accept_permission_prompt`), in **English (US)** at 1280×720, light theme. `REPO` is the Mapping clone at the commit under test, built (`npm run build` and `npm run build:mcp`), and `W141` a work folder of its own, **outside any git work tree**. Everything is in `W141/ws/projects`, the server's root: `lib` (a copy of `REPO/tests/fixtures/child-layout/`, the library `child-layout`: `row`, `column`, `box`, `grid`, `flow`, `text` and `icon`, all at component `formatVersion` 5), `lib2` (the same library at version 2, with the `weight` field of `box` removed and the migration `field-to-marking`), `lib3` (`lib2` without the migration), `lib4` (`lib2` at specialization `formatVersion` 44) and `cl`, the project (the library applied, the screen `Screen` with a `row`, a `box` stack and a legacy `box` with a `weight` value, and the screen `Long` with a column of 20 boxes). The fixture's `row` and `box` have a second slot, `badge`, so that a child is stored in its slot `content` (a single-slot parent stores no slot). The helpers: `mcp` runs one MCP call and prints the response as JSON; `tree <node>` writes `W141/o.json`, the batch with a 400 × 400 screen `S` and the tree at its corner; `rects <ops file>` proposes the batch and prints the rectangles `[x, y, width, height]` of the proposal's markings, in order; `warns <ops file>` prints `[valid, [warning messages]]` of `plan_changes`; `B <width> [height] [fields] [own keys]` is a `box` node. The reads and the proposals write nothing to `mapping.json` (R141.17).
+
+Common block (R141.1 runs it):
+
+```bash
+export W141=<work folder>/r141 && rm -rf "$W141" && mkdir -p "$W141/ws/projects" "$W141/ws/scratch" "$W141/shots"
+export PRJ="$W141/ws/projects"
+(cd "$REPO" && npm run build:mcp > /dev/null)
+export MAPPING_MCP_ARGS="[\"$REPO/dist-mcp/mapping-mcp.js\",\"--root\",\"projects\",\"--scratch\",\"scratch\"]"
+call() { (cd "$W141/ws" && WS="$W141/ws" IMGDIR="$W141/shots" node "$REPO/scripts/testing/mcp-stdio-client.mjs" "$W141/call.json" 2> "$W141/err.txt"); }
+mcp() { printf '[{"name":"%s","args":%s}]' "$1" "$2" > "$W141/call.json"; call | sed "1,/^=== $1\$/d" | jq -r '.[0]' | jq -c .; }
+mcpi() { printf '[{"name":"%s","args":%s,"save":"%s"}]' "$1" "$2" "$3" > "$W141/call.json"; call | sed "1,/^=== $1\$/d" | jq -r '.[0]' | jq -c .; }
+rects() { mcp propose_changes "$(jq -c '{project:"cl",title:"R141",operations:.}' "$1")" > /dev/null
+  jq -c '[.changes[]|select(.entity=="marking")|.to.rect|[.x,.y,.width,.height]]' "$(ls -t "$PRJ"/cl/proposals/*/proposal.json | head -1)"; }
+warns() { mcp plan_changes "$(jq -c '{project:"cl",operations:.}' "$1")" | jq -c '[.valid,[.warnings[]?.message|gsub(" [0-9a-f]{8}";"")]]'; }
+SC='{"op":"add_container","as":"$s","name":"S","width":400,"height":400,"background":"#FFFFFF"}'
+tree() { echo "[$SC,{\"op\":\"create_tree\",\"container\":\"\$s\",\"at\":{\"x\":0,\"y\":0},\"tree\":$1}]" > "$W141/o.json"; }
+B() { echo "{\"type\":\"box\",\"values\":{\"width\":$1,\"height\":${2:-40}${3:+,$3}}${4:+,$4}}"; }
+LONG='Lorem ipsum dolor sit amet consectetur'
+cp -r "$REPO/tests/fixtures/child-layout" "$PRJ/lib"
+cp -r "$PRJ/lib" "$PRJ/lib2" && jq '.version=2 | (.layers[0].annotationTypes[]|select(.id=="box")|.fields) |= map(select(.key!="weight")) | .migrations=[{"from":1,"to":2,"steps":[{"op":"field-to-marking","type":"box","field":"weight","property":"weight"}]}]' "$PRJ/lib/child-layout.spec.json" > "$PRJ/lib2/child-layout.spec.json"
+cp -r "$PRJ/lib2" "$PRJ/lib3" && jq 'del(.migrations)' "$PRJ/lib2/child-layout.spec.json" > "$PRJ/lib3/child-layout.spec.json"
+cp -r "$PRJ/lib2" "$PRJ/lib4" && jq '.formatVersion=44' "$PRJ/lib2/child-layout.spec.json" > "$PRJ/lib4/child-layout.spec.json"
+python3 - "$W141/ops-base.json" <<'PY'
+import json, sys
+box = lambda w, h, **k: {"type": "box", "values": {"width": w, "height": h}, **k}
+slot = lambda **k: {"slot": "content", **k}
+ops = [
+  {"op": "add_container", "as": "$scr", "name": "Screen", "width": 360, "height": 400, "background": "#FFFFFF"},
+  {"op": "create_tree", "container": "$scr", "at": {"x": 0, "y": 0}, "tree": {"type": "row", "name": "Row", "children": [
+    box(40, 24, name="Weighted", **slot(weight=2, align="center")), box(40, 24, name="Plain", **slot())]}},
+  {"op": "create_tree", "container": "$scr", "at": {"x": 0, "y": 100}, "tree": {"type": "box", "name": "Stack", "values": {"width": 200, "height": 120}, "children": [
+    box(40, 24, name="Centered", **slot(align="center", justify="center"))]}},
+  {"op": "create_tree", "container": "$scr", "at": {"x": 0, "y": 250}, "tree": {"type": "box", "name": "Legacy", "values": {"width": 60, "height": 24, "weight": 3}}},
+  {"op": "add_container", "as": "$long", "name": "Long", "width": 200, "height": 300, "background": "#FFFFFF"},
+  {"op": "create_tree", "container": "$long", "at": {"x": 0, "y": 0}, "tree": {"type": "column", "name": "List", "children":
+    [box(136, 24) for _ in range(19)] + [box(136, 24, name="Last")]}},
+]
+json.dump(ops, open(sys.argv[1], "w"))
+PY
+node "$REPO/scripts/testing/applied-project.mjs" --library "$REPO/tests/fixtures/child-layout" --spec child-layout.spec.json --out "$PRJ/cl" --batch "$W141/ops-base.json" > /dev/null
+(cd "$PRJ" && sha256sum cl/mapping.json && find cl/specs -type f | sort | xargs sha256sum) > "$W141/base.txt"
+```
+
+Steps (the functions below are used by the steps):
+
+```bash
+ref_of() { mcp list_markings "{\"project\":\"cl\",\"container\":\"$1\"}" | jq -r ".markings[]|select(.name==\"$2\")|.ref"; }
+setup_check() { # R141.1
+  ls "$PRJ" | tr '\n' ' '; echo
+  mcp get_project '{"project":"cl"}' | jq -c '[.schemaVersion,.counts.containers,.counts.markings]'
+  mcp validate_library '{"path":"lib","level":3}' | jq -c '[.valid,.spec.formatVersion,.spec.types,.spec.components]'; }
+a_order() { tree "{\"type\":\"row\",\"children\":[$(B 136),$(B 136)]}"; rects "$W141/o.json"; } # R141.2
+a_own() { tree "{\"type\":\"row\",\"children\":[$(B 40 24 '' '"weight":1,"align":"center"'),$(B 40 24 '' '"weight":2,"align":"end"')]}"; rects "$W141/o.json"; } # R141.3
+a_grid() { # R141.4
+  tree "{\"type\":\"grid\",\"children\":[$(B 100),$(B 100),$(B 100)]}"; rects "$W141/o.json"
+  tree "{\"type\":\"grid\",\"children\":[$(B 100 40 '"mode":"fill"'),$(B 100 40 '"mode":"fill"' '"span":2')]}"; rects "$W141/o.json"; }
+a_sibling() { tree "{\"type\":\"row\",\"children\":[$(B 56),$(B 56),$(B 56)]}" # R141.5
+  mcpi render_container "$(jq -c '{project:"cl",ref:"$s",operations:.}' "$W141/o.json")" sibling.png | jq -c '[.format,.width,.height]'
+  for xy in 28,20 92,20 156,20; do convert "$W141/shots/sibling.png" -format "%[hex:p{$xy}] " info:; done; echo; }
+a_flow() { F="$(B 90 20),$(B 90 20),$(B 90 20)" # R141.6
+  tree "{\"type\":\"flow\",\"children\":[$F]}"; rects "$W141/o.json"
+  mcpi render_container "$(jq -c '{project:"cl",ref:"$s",operations:.}' "$W141/o.json")" flow3.png | jq -c .drawings
+  tree "{\"type\":\"flow\",\"values\":{\"maxLines\":1},\"children\":[$F]}"
+  mcpi render_container "$(jq -c '{project:"cl",ref:"$s",operations:.}' "$W141/o.json")" flow1.png | jq -c .drawings; }
+a_hints() { for n in Row Stack; do # R141.7
+  mcp get_code_hints "{\"project\":\"cl\",\"ref\":\"$(ref_of Screen $n)\",\"platform\":\"compose\"}" | jq -c '[.tree.children[]|{name,position,layout}]'; done; }
+a_migrate() { for l in lib2 lib3; do # R141.8
+  mcp plan_library_update "{\"project\":\"cl\",\"path\":\"$l\"}" | jq -c '[.decision,.refused,.missingMigrationsTotal,.lossesTotal,.stepsTotal,(.steps[0].step.op // null)]'; done
+  mcp validate_library '{"path":"lib4","level":1}' | jq -c '[.valid,[.errors[]|[.path,.message]]]'; }
+b_fillmax() { tree "{\"type\":\"row\",\"children\":[$(B 100 40 '"mode":"fill-max"'),$(B 50)]}"; rects "$W141/o.json"; warns "$W141/o.json"; } # R141.9
+b_hug() { tree '{"type":"row","values":{"fit":"hug"},"children":[{"type":"text","values":{"text":"Hello world","mode":"fill-max"}}]}'; rects "$W141/o.json"; warns "$W141/o.json"; } # R141.10
+c_wrap() { tree "{\"type\":\"column\",\"values\":{\"width\":100,\"fitHeight\":\"hug\"},\"children\":[{\"type\":\"text\",\"as\":\"\$t\",\"values\":{\"text\":\"$LONG\"}}]}" # R141.11
+  rects "$W141/o.json"; warns "$W141/o.json"
+  mcpi render_marking "$(jq -c '{project:"cl",ref:"$t",operations:.}' "$W141/o.json")" wrap.png | jq -c '[.format,.width,.height]'
+  tree "{\"type\":\"column\",\"values\":{\"width\":300,\"fitHeight\":\"hug\"},\"children\":[{\"type\":\"text\",\"values\":{\"text\":\"$LONG\"}}]}"; rects "$W141/o.json"; }
+c_max() { for m in ',"maxWidth":100' ''; do # R141.12
+  tree "{\"type\":\"column\",\"values\":{\"fit\":\"hug\",\"fitHeight\":\"hug\"$m},\"children\":[{\"type\":\"text\",\"values\":{\"text\":\"$LONG\",\"mode\":\"fill\"}}]}"; rects "$W141/o.json"; warns "$W141/o.json"; done; }
+d_long() { mcp list_markings '{"project":"cl","container":"Long"}' | jq -c '[.total,(.markings[1:4]|map(.rect.y)),(.markings[-1]|[.name,.rect.y,.rect.height])]' # R141.13
+  mcp plan_changes "{\"project\":\"cl\",\"operations\":[{\"op\":\"update_marking\",\"marking\":\"$(ref_of Long Last)\",\"name\":\"Last item\"}]}" | jq -c '[.valid,.issues.before,.issues.after,.issues.new]'; }
+d_clip() { L="$(mcp get_project '{"project":"cl"}' | jq -r '.containers[]|select(.name=="Long")|.ref')" # R141.14
+  mcpi render_container "{\"project\":\"cl\",\"ref\":\"$L\"}" long.png | jq -c '[.format,.width,.height,.drawings]'
+  for xy in 50,10 50,295 150,295; do convert "$W141/shots/long.png" -format "%[hex:p{$xy}] " info:; done; echo; }
+d_same() { (cd "$PRJ" && sha256sum cl/mapping.json && find cl/specs -type f | sort | xargs sha256sum) | diff - "$W141/base.txt" && echo same; } # R141.17
+```
+
+| Step | Action | Expected |
+| --- | --- | --- |
+| R141.1 | **Setup (shell).** Run the whole common block and the steps block, then `setup_check`. | **Disk:** `cl lib lib2 lib3 lib4`; `[34,2,27]` (schema 34, two screens, 27 markings); `[true,45,7,7]` (the fixture library is valid at level 3, specialization `formatVersion` 45, seven types with seven components). |
+| R141.2 | **A: the space in children order (MCP).** `a_order`. | **Response:** `[[0,0,200,56],[0,0,136,40],[144,0,56,40]]`: two fixed 136 children in a 200 `row` with `gap` 8 are 136 and 56 (the second one gets what is left after the first and the gap, 200 − 136 − 8). |
+| R141.3 | **A: the marking's own `weight` and `align` (MCP).** `a_own`. | **Response:** `[[0,0,200,56],[0,16,64,24],[72,32,128,24]]`: weights 1 and 2 share the 192 left after the gap (64 and 128), and `align` `center` and `end` put the children at `y` 16 and 32 of the 56 high `row`. |
+| R141.4 | **A: `columnWidth` with `justifyTracks`, and `span` (MCP).** `a_grid`. | **Response:** `[[0,0,328,200],[0,0,100,40],[114,0,100,40],[228,0,100,40]]` (three tracks of exactly 100 in 328, the 28 left spread between them by `space-between`) and `[[0,0,328,200],[0,0,100,40],[114,0,214,40]]` (the second child, `span` 2, covers two tracks and the gap: 100 + 8 + 100 + the 14 that `space-between` puts between the tracks). |
+| R141.5 | **A: `$sibling.first` and `$sibling.last` drawn (MCP).** `a_sibling`. | **Response:** `["png",400,400]` and `D32F2FFF EADDFFFF 1976D2FF`: the first of three siblings is painted red, the middle one lilac and the last blue (the box's fill reads its place among the siblings). |
+| R141.6 | **A: `alignLines` and `maxLines` in a slot (MCP).** `a_flow`. | **Response:** `[[0,0,200,120],[0,36,90,20],[98,36,90,20],[0,64,90,20]]` (two lines of 20 with 8 between them, centered in the 120 high box: the first at `y` 36) and `4`, then `3`: the PNG draws the `flow` and its three boxes, and with `maxLines` 1 it draws the `flow` and only the two boxes of the first line. |
+| R141.7 | **A: `position` and `layout` in `get_code_hints` (MCP).** `a_hints`. | **Response:** for `Row`, `Weighted` is `position` `{"index":0,"count":2,"first":true,"last":false}` with `layout` `{"parent":"row","align":"center","weight":2,"code":["Modifier.weight(2f)","Modifier.align(Alignment.CenterVertically)"]}` and `Plain` is index 1, last, with `layout` `{"parent":"row"}` (no own key, no code); for `Stack`, `Centered` is `{"parent":"none","align":"center","justify":"center","code":["Modifier.align(Alignment.Center)"]}`. |
+| R141.8 | **A: the library step `field-to-marking` (MCP).** `a_migrate`. | **Response:** `["update",false,0,0,1,"field-to-marking"]` (`lib2`: the update is not refused, no missing migration, no loss, one step) and `["update",true,1,0,0,null]` (`lib3`, the same library without the step: refused, one missing migration); and `[false,[["platforms[0].layout","only allowed with formatVersion 45"],["migrations[0].steps[0].op","only allowed with formatVersion 45"]]]` (`lib4`, at `formatVersion` 44). |
+| R141.9 | **B: `fill-max` before a sibling (MCP).** `b_fillmax`. | **Response:** `[[0,0,200,56],[0,0,200,40],[208,0,1,40]]` (the `fill-max` box takes the whole 200 and the sibling is left 1 px, after the gap) and `[true,["content larger than the box: frame","no space left for Box","the marking did not fit in the slot of S › Row: enlarge the component"]]` (the plan is valid and warns `no space left for Box`). |
+| R141.10 | **B: `fill-max` in a `hug` parent (MCP).** `b_hug`. | **Response:** `[[0,0,70,56],[0,0,70,17]]` (the `hug` row is as wide as its `fill-max` text, 70, not 1) and `[true,[]]`. |
+| R141.11 | **C: a `hug` text in a fixed column wraps (MCP).** `c_wrap`. | **Response:** `[[0,0,100,51],[0,0,100,51]]` and `[true,[]]` (the 38-character text is 100 wide and three lines high, 51, and the column that hugs its height follows), `["png",100,51]` (`render_marking` draws the three lines in 100 × 51), and `[[0,0,300,17],[0,0,246,17]]` (in a column 300 wide the same text is one line of 246). |
+| R141.12 | **C: a `fill` text in a `hug` column with `maxWidth` (MCP).** `c_max`. | **Response:** `[[0,0,100,51],[0,0,100,51]]` and `[true,[]]` (with `maxWidth` 100 the column is 100 wide, not its longest line), then `[[0,0,246,17],[0,0,246,17]]` and `[true,[]]` (without it, the single line of 246). |
+| R141.13 | **D: a column taller than its container (MCP).** `d_long`. | **Response:** `[21,[0,32,64],["Last",608,24]]` (the `List` and its 20 boxes, 32 apart; `Last` is at `y` 608 in a 300 high container and keeps its 24) and `[true,0,0,[]]` (a batch on that screen adds no issue: no `rect-out-of-image`). |
+| R141.14 | **D: the PNG is clipped at the container's edge (MCP).** `d_clip`. | **Response:** `["png",200,300,21]` (the PNG is the container's size and draws the 21 markings) and `D32F2FFF EADDFFFF FFFFFFFF` (the first box red at `y` 10, the tenth box, which crosses the edge, drawn up to it at `y` 295, and white beside it at `x` 150). |
+| R141.15 | **D: the outline past the edge (app).** At 1280 × 720, **Open folder** `$PRJ/cl` (`select_folder`; `accept_permission_prompt` if it asks), **Fit all**; select `Last` in the **Tree** (press **Esc** first, then click its row under `List`); read the `.canvas-host`'s `data-selection-box` (`x y width height`), `data-container-boxes` (the row of `Long`, `<id> x y width height scale`) and `data-viewport` (`x y scale`); capture ("Visual: outline past the edge"). Click an empty point of the canvas below `Long` and read `data-selection`. | **Screen:** `Last`'s selection box is whole and starts below the container: its `y` is greater than the container's bottom on the screen (`(y + height) × scale + viewport y`) and its height is 24 × the scale; the capture shows the outline past the container's edge, with no drawing of the box inside it. **Click:** the click outside the container selects nothing (`data-selection` is absent or does not name `Last`). The app writes nothing: **Saved** does not appear. |
+| R141.16 | **Visual pass (app).** In the app, on `Screen`, select each of `Row`, `Stack` and `Legacy`, and capture each ("Visual: Row", "Visual: Stack", "Visual: Legacy"); then on `Long` capture the clipped column ("Visual: clip") at **Fit all** and at 200%. Close the project. | **Screen:** `Row` shows the 40 wide box at 152 wide (its weight) and the plain box at its right edge, and the `Weighted` box centered vertically; `Stack` shows `Centered` in the middle of its 200 × 120; the colors are red, lilac and blue by place (R141.5); on `Long` the boxes are cut at the container's bottom edge, with no stripe or box beyond it. No overlapping text and no drawing outside its marking. |
+| R141.17 | **The reads write nothing (shell).** `d_same`. | **Shell:** `same` (`mapping.json` and the specialization files of `cl` are byte for byte what `base.txt` recorded: the proposals live in `cl/proposals` and are not read). |
+
+R141 leaves `W141` (the project `cl`, the libraries `lib` to `lib4` and the helpers); no other script uses them.
+
 ### On-demand scripts (manual)
 
-**Entry criterion.** The main test scripts (R0 to R140) are made for the cloud agent to run on its own. A test goes here when it needs the owner's interaction and is **not very relevant** (the rule is in the conventions at the start of this section). These test scripts **only run when the owner asks**, in an on-demand session: they never enter the full round or the directed one, and outside the requested session they do not even appear in the report. The codes and the content do not change. R0.5, R6.2 and R3.6a have already moved here (RF, RA and RQ), by the owner's decision, after not working on their own in a round without interaction.
+**Entry criterion.** The main test scripts (R0 to R141) are made for the cloud agent to run on its own. A test goes here when it needs the owner's interaction and is **not very relevant** (the rule is in the conventions at the start of this section). These test scripts **only run when the owner asks**, in an on-demand session: they never enter the full round or the directed one, and outside the requested session they do not even appear in the report. The codes and the content do not change. R0.5, R6.2 and R3.6a have already moved here (RF, RA and RQ), by the owner's decision, after not working on their own in a round without interaction.
 
 #### RP — Installed app (PWA)
 

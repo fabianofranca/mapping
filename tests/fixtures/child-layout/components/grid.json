@@ -1,0 +1,49 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 5,
+  "id": "grid",
+  "name": "Grid",
+  "description": "A grid of tracks exactly 100 wide, the leftover between them.",
+  "size": {
+    "width": 328,
+    "height": 200
+  },
+  "sizing": {
+    "width": {
+      "$switch": "fit",
+      "cases": {
+        "hug": "hug",
+        "fixed": 328
+      },
+      "default": 328
+    },
+    "height": 200
+  },
+  "template": {
+    "type": "frame",
+    "layout": {
+      "type": "none"
+    },
+    "fill": "#FFFFFF",
+    "clip": true,
+    "children": [
+      {
+        "type": "slot",
+        "anchors": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+        },
+        "layout": {
+          "type": "grid",
+          "columnWidth": 100,
+          "gap": 8,
+          "justifyTracks": "space-between"
+        },
+        "name": "content",
+        "id": "content"
+      }
+    ]
+  }
+}

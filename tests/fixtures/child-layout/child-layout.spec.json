@@ -1,0 +1,223 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 45,
+  "id": "child-layout",
+  "name": "Child layout",
+  "version": 1,
+  "platforms": [
+    {
+      "id": "compose",
+      "name": "Jetpack Compose",
+      "language": "kotlin",
+      "layout": {
+        "row": {
+          "weight": "Modifier.weight({weight}f)",
+          "align": "Modifier.align(Alignment.{align})"
+        },
+        "column": {
+          "weight": "Modifier.weight({weight}f)",
+          "align": "Modifier.align(Alignment.{align})"
+        },
+        "none": {
+          "align": "Modifier.align(Alignment.{place})"
+        },
+        "grid": {
+          "span": "GridItemSpan({span})"
+        },
+        "values": {
+          "row": {
+            "align": {
+              "start": "Top",
+              "center": "CenterVertically",
+              "end": "Bottom"
+            }
+          },
+          "column": {
+            "align": {
+              "start": "Start",
+              "center": "CenterHorizontally",
+              "end": "End"
+            }
+          },
+          "none": {
+            "place": {
+              "start-start": "TopStart",
+              "center-center": "Center",
+              "end-end": "BottomEnd"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "layers": [
+    {
+      "id": "child-layout",
+      "name": "Child layout",
+      "color": "#6750A4",
+      "annotationTypes": [
+        {
+          "id": "row",
+          "name": "Row",
+          "component": "components/row.json",
+          "fields": [
+            {
+              "key": "fit",
+              "label": "Width fit",
+              "type": "enum",
+              "default": "fixed",
+              "options": ["fixed", "hug"]
+            },
+            {
+              "key": "width",
+              "label": "Width",
+              "type": "number",
+              "default": 200
+            },
+            {
+              "key": "maxWidth",
+              "label": "Maximum width",
+              "type": "number"
+            }
+          ]
+        },
+        {
+          "id": "column",
+          "name": "Column",
+          "component": "components/column.json",
+          "fields": [
+            {
+              "key": "fit",
+              "label": "Width fit",
+              "type": "enum",
+              "default": "fixed",
+              "options": ["fixed", "hug"]
+            },
+            {
+              "key": "width",
+              "label": "Width",
+              "type": "number",
+              "default": 200
+            },
+            {
+              "key": "maxWidth",
+              "label": "Maximum width",
+              "type": "number"
+            },
+            {
+              "key": "height",
+              "label": "Height",
+              "type": "number",
+              "default": 120
+            },
+            {
+              "key": "fitHeight",
+              "label": "Height fit",
+              "type": "enum",
+              "default": "fixed",
+              "options": ["fixed", "hug"]
+            }
+          ]
+        },
+        {
+          "id": "box",
+          "name": "Box",
+          "component": "components/box.json",
+          "fields": [
+            {
+              "key": "width",
+              "label": "Width",
+              "type": "number",
+              "default": 136
+            },
+            {
+              "key": "height",
+              "label": "Height",
+              "type": "number",
+              "default": 40
+            },
+            {
+              "key": "mode",
+              "label": "Width mode",
+              "type": "enum",
+              "default": "px",
+              "options": ["px", "fill", "fill-max"]
+            },
+            {
+              "key": "weight",
+              "label": "Weight (legacy field)",
+              "type": "number"
+            }
+          ]
+        },
+        {
+          "id": "grid",
+          "name": "Grid",
+          "component": "components/grid.json",
+          "fields": [
+            {
+              "key": "fit",
+              "label": "Width fit",
+              "type": "enum",
+              "default": "fixed",
+              "options": ["fixed", "hug"]
+            }
+          ]
+        },
+        {
+          "id": "flow",
+          "name": "Flow",
+          "component": "components/flow.json",
+          "fields": [
+            {
+              "key": "fit",
+              "label": "Width fit",
+              "type": "enum",
+              "default": "fixed",
+              "options": ["fixed", "hug"]
+            },
+            {
+              "key": "maxLines",
+              "label": "Maximum lines",
+              "type": "number"
+            }
+          ]
+        },
+        {
+          "id": "text",
+          "name": "Text",
+          "component": "components/text.json",
+          "fields": [
+            {
+              "key": "text",
+              "label": "Text",
+              "type": "string",
+              "required": true
+            },
+            {
+              "key": "mode",
+              "label": "Width mode",
+              "type": "enum",
+              "default": "hug",
+              "options": ["hug", "fill", "fill-max"]
+            }
+          ],
+          "labelField": "text"
+        },
+        {
+          "id": "icon",
+          "name": "Icon",
+          "component": "components/icon.json",
+          "fields": [
+            {
+              "key": "name",
+              "label": "Icon",
+              "type": "string",
+              "default": "home"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

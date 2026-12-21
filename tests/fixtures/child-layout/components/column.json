@@ -1,0 +1,66 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 5,
+  "id": "column",
+  "name": "Column",
+  "description": "A column that scrolls: its children take the space in children order, 8 apart, and a long list is not limited on the main axis.",
+  "size": {
+    "width": 200,
+    "height": 120
+  },
+  "sizing": {
+    "width": {
+      "$switch": "fit",
+      "cases": {
+        "hug": "hug",
+        "fixed": {
+          "$field": "width",
+          "default": 200
+        }
+      },
+      "default": {
+        "$field": "width",
+        "default": 200
+      }
+    },
+    "height": {
+      "$switch": "fitHeight",
+      "cases": {
+        "hug": "hug"
+      },
+      "default": {
+        "$field": "height",
+        "default": 120
+      }
+    }
+  },
+  "template": {
+    "type": "frame",
+    "layout": {
+      "type": "none"
+    },
+    "fill": "#FFFFFF",
+    "clip": true,
+    "children": [
+      {
+        "type": "slot",
+        "anchors": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+        },
+        "layout": {
+          "type": "column",
+          "gap": 8,
+          "scroll": true
+        },
+        "name": "content",
+        "id": "content"
+      }
+    ],
+    "maxWidth": {
+      "$field": "maxWidth"
+    }
+  }
+}
