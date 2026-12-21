@@ -1,0 +1,59 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 46,
+  "id": "height-cut",
+  "name": "Height cut",
+  "version": 1,
+  "layers": [
+    {
+      "id": "height-cut",
+      "name": "Height cut",
+      "color": "#6750A4",
+      "annotationTypes": [
+        {
+          "id": "column",
+          "name": "Column",
+          "component": "components/column.json",
+          "fields": []
+        },
+        {
+          "id": "label-row",
+          "name": "Label row",
+          "component": "components/label-row.json",
+          "fields": [
+            {
+              "key": "width",
+              "label": "Width",
+              "type": "number",
+              "default": 120
+            },
+            {
+              "key": "height",
+              "label": "Height",
+              "type": "number",
+              "default": 24
+            },
+            {
+              "key": "label",
+              "label": "Label",
+              "type": "string"
+            },
+            {
+              "key": "labelMode",
+              "label": "Label width",
+              "type": "enum",
+              "default": "hug",
+              "options": ["hug", "fill"]
+            }
+          ]
+        },
+        {
+          "id": "stack",
+          "name": "Stack",
+          "component": "components/stack.json",
+          "fields": []
+        }
+      ]
+    }
+  ]
+}

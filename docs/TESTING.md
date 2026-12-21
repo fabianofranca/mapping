@@ -142,6 +142,7 @@ Mapping is a web app to mark rectangular areas on images, organize them into lay
 | 130 | R139 — Material 3 v25: trailing controls, the chip's paint, the bottom bar notice and six Compose differences | `REPO` built (`npm run build:mcp`), `REPO/libraries/material3-compose` (the shell copies it and applies it to two projects), the shell with `jq`, `sha256sum` and ImageMagick, the MCP over stdio (no section 6); no app, no Playwright, no visual pass | 15 min |
 | 131 | R140 — Reading texts: the two image queries, the reading sentences and the information sentences | `REPO` built (`npm run build` and `npm run build:mcp`), `REPO/libraries/material3-compose` and `REPO/examples/full-example` (the shell copies them), the shell with `jq`, `python3` and `git`, the MCP over stdio (no section 6); no app, no visual pass | 8 min |
 | 132 | R141 — Child layout: the space in children order, the child's own keys and position, `fill-max`, text that wraps, and the container clip | `REPO` built (`npm run build` and `npm run build:mcp`), `REPO/tests/fixtures/child-layout` (the shell copies it and applies it to a project), the shell with `jq`, `python3` and ImageMagick, the MCP over stdio (no section 6), and for R141.15 and R141.16 Playwright over CDP and the app (`select_folder`, `accept_permission_prompt`) | 15 min |
+| 133 | R142 — Child layout: the column cuts the height | `REPO` built (`npm run build:mcp`), `REPO/tests/fixtures/height-cut` (the shell copies it and applies it to a project), the shell with `jq` and ImageMagick, the MCP over stdio (no section 6); no app, no Playwright, no visual pass | 5 min |
 | on demand | RP — Installed app (PWA), in the **on-demand scripts (manual)** | main version or preview (`https:`) and the installable app; only when the owner asks | 15 min |
 | on demand | RF — `index.html` over `file://` (formerly R0.5), in the **on-demand scripts (manual)** | shell with access to GitHub Pages and the computer's Chrome; only when the owner asks | 10 min |
 | on demand | RA — Close the tab in the middle of a save (formerly R6.2), in the **on-demand scripts (manual)** | the `principal` folder and a `tela2.png`; only when the owner asks | 10 min |
@@ -149,7 +150,7 @@ Mapping is a web app to mark rectangular areas on images, organize them into lay
 | on demand | RT — Folder on an Android tablet, in the **on-demand scripts (manual)** | an Android tablet with Chrome and a real project folder; only when the owner asks | 15 min |
 | on demand | RQ — Concept question in a clean Claude Code session (formerly R3.6a), in the **on-demand scripts (manual)** | section 6, the `principal` from R1 moved into the test repository and a new Claude Code session; only when the owner asks | 5 min |
 
-The times are approximate (by number of steps); record the real time in the report. Without the MCP, do only step 2 of section 6 from row 4 (the test repository and the folders, without the `mapping-mcp.js`), run R3.1 to R3.5 and skip R3.6, R3.21, R3.23 and R5, marking them "not executed (no MCP)". The main scripts (R0 to R141) are made for the cloud agent to run **alone**. The **on-demand scripts (manual)**, today RP, RF, RA, RB, RT and RQ, are not part of the full round or the directed one: they run apart, in an on-demand session, only when the owner asks (end of section 8). The dependencies between the scripts are at the start of section 8. Section 9 (advanced manual testing) is a script of its own, after a full round without high or medium findings.
+The times are approximate (by number of steps); record the real time in the report. Without the MCP, do only step 2 of section 6 from row 4 (the test repository and the folders, without the `mapping-mcp.js`), run R3.1 to R3.5 and skip R3.6, R3.21, R3.23 and R5, marking them "not executed (no MCP)". The main scripts (R0 to R142) are made for the cloud agent to run **alone**. The **on-demand scripts (manual)**, today RP, RF, RA, RB, RT and RQ, are not part of the full round or the directed one: they run apart, in an on-demand session, only when the owner asks (end of section 8). The dependencies between the scripts are at the start of section 8. Section 9 (advanced manual testing) is a script of its own, after a full round without high or medium findings.
 
 What this guide **does not** test: whether a panel is easy to find or whether a text is clear to someone who has not read the documentation. That is left to people, in real use.
 
@@ -370,7 +371,7 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 - **[person]** marks the steps the cloud agent does not do alone (appendix A); whoever tests by hand can ignore the mark. The "or `action`" names the recipe that replaces the person in native dialogs (`select_folder`, `save_file`, `open_file`, `accept_permission_prompt`, `cancel_dialog`; each name is a recipe in appendix A, "Native dialogs in the cloud (Xvfb)") and the MCP client over stdio in the requests to Claude Code. In the main scripts no step is left without a substitute (a test checks).
 - **Who changes the guide: marked passages.** `round-guide.mjs` generates the guide with only the requested scripts (also by step range, `R6.3-R6.7`). A passage of this introduction or of appendix A that only certain scripts use goes between `<!-- roteiros: R12 R22 -->` and `<!-- /roteiros -->`, on their own lines; it only enters the guide if one of them is requested. Without a mark, it goes in all of them (when in doubt, do not mark).
 - **A project opens in View.** Before the first step that draws, moves, resizes, deletes or adds images, containers or components, choose **Edit** in the main bar (`edit(page)`, appendix A); reopening the project or reloading the page goes back to View. A step that fails only because **Edit** was forgotten is a script defect (cause `roteiro`). R62 tests the two modes.
-- **Rule for whoever changes the scripts (agents and people).** The main scripts (R0 to R141) are made for the cloud agent to run **alone**: every new or changed step needs a way for the cloud agent to do it (cloud recipe from appendix A, Playwright over CDP, shell or MCP client over stdio) and must say so in the Action.
+- **Rule for whoever changes the scripts (agents and people).** The main scripts (R0 to R142) are made for the cloud agent to run **alone**: every new or changed step needs a way for the cloud agent to do it (cloud recipe from appendix A, Playwright over CDP, shell or MCP client over stdio) and must say so in the Action.
 - **A step a test already covers: the `**Automated:**` mark.** In a main script's step row (never R0 or an on-demand script) the **Expected** cell, the last one, starts with ``**Automated:** `<test file>` › "<title>".`` and then the original text; several tests are separated by `; `, and a mark anywhere else is not a mark. `tests/tooling/testingAutomatedMarks.test.ts` fails on a missing file, a file CI does not run or an absent title.
 - **What the mark does.** `round-guide.mjs` skips a marked step (guide, `--grupos`, `--faixas` and `cloud.mjs passo`, which prints one line; `--include-automated` keeps it) and a script whose steps are all marked; numbering and cross-references stay.
 - **When a step gets the mark.** The test, read in its body, asserts **every** check of the Expected on the same surface (Screen: an e2e or a component test with the same text; Disk: a test that reads what is saved; Response: the same tool or function with the step's input; pixel: a probe of the same point) and CI runs it. A step whose state a later unmarked step needs stays unmarked, so what is left of a script runs alone. Whoever adds such a test may mark the step.
@@ -10618,9 +10619,72 @@ d_same() { (cd "$PRJ" && sha256sum cl/mapping.json && find cl/specs -type f | so
 
 R141 leaves `W141` (the project `cl`, the libraries `lib` to `lib4` and the helpers); no other script uses them.
 
+### R142 — Child layout: the column cuts the height
+
+**What it covers:** the stage "The column cuts the height" (#5611, epic `epic/column-height-cut`; no MCP, schema or format raise: the rule holds in every component version), in one sequence over MCP stdio and the shell, with no app. The template cuts the height as it cuts the width (the rule of #5491, "on each axis"): a `column` passes the space in children order, so the children taller than what is left are cut (decisions 1, 5, 6 and 7 of the stage). **A:** a `column` 100 high with two 40 px rects and a `hug` text of 3 lines (60 high) has 140 of content; the cut alone never gives `text larger than the box`, and the column gives `content larger than the box`, 40 px short. **B:** the drawing follows the cut: the rects fill 0 to 40 and 40 to 80, the text draws one line inside 80 to 100 and nothing is drawn below 100. **C:** a `row` of an `ellipsis` label and a 24 px icon in a narrow width: the label takes the space and the icon gets what is left, 0 here, as Compose's `Row` does (with `no space left for rect`), and with the `fill` label the icon keeps its 24. **D:** a `stack` whose `column` slot is 100 high with three child markings of 60: they are cut in children order to 60, 40 and 1 (the last child is cut), and a later operation that lays the screen out again gives the same rectangles.
+
+**Setup.** The shell with `jq` and ImageMagick, Node and the MCP over stdio (appendix A; no section 6); no app and no visual pass. `REPO` is the Mapping clone at the commit under test, built (`npm run build:mcp`), and `W142` a work folder of its own, **outside any git work tree**. Everything is in `W142/ws/projects`, the server's root: `lib` (a copy of `REPO/tests/fixtures/height-cut/`, the library `height-cut`: `column`, `label-row` and `stack`, all at component `formatVersion` 5) and `hc`, the project (the library applied and an empty screen). The helpers: `mcp` runs one MCP call and prints the response as JSON; `mcpi` is the same and saves the image of the response in `W142/shots`; `tree <node>` writes `W142/o.json`, the batch with a 400 × 400 white screen `S` and the tree at its corner; `rects <ops file>` proposes the batch and prints the rectangles `[x, y, width, height]` of the proposal's markings, in order; `warns <ops file>` prints `[valid, [warning messages]]` of `plan_changes`; `px <png> <x,y>...` prints the color of each pixel as hex. Nothing writes `mapping.json`: the reads and the proposals live in `hc/proposals`.
+
+Common block (R142.1 runs it):
+
+```bash
+export W142=<work folder>/r142 && rm -rf "$W142" && mkdir -p "$W142/ws/projects" "$W142/ws/scratch" "$W142/shots"
+export PRJ="$W142/ws/projects"
+(cd "$REPO" && npm run build:mcp > /dev/null)
+export MAPPING_MCP_ARGS="[\"$REPO/dist-mcp/mapping-mcp.js\",\"--root\",\"projects\",\"--scratch\",\"scratch\"]"
+call() { (cd "$W142/ws" && WS="$W142/ws" IMGDIR="$W142/shots" node "$REPO/scripts/testing/mcp-stdio-client.mjs" "$W142/call.json" 2> "$W142/err.txt"); }
+mcp() { printf '[{"name":"%s","args":%s}]' "$1" "$2" > "$W142/call.json"; call | sed "1,/^=== $1\$/d" | jq -r '.[0]' | jq -c .; }
+mcpi() { printf '[{"name":"%s","args":%s,"save":"%s"}]' "$1" "$2" "$3" > "$W142/call.json"; call | sed "1,/^=== $1\$/d" | jq -r '.[0]' | jq -c .; }
+rects() { mcp propose_changes "$(jq -c '{project:"hc",title:"R142",operations:.}' "$1")" > /dev/null
+  jq -c '[.changes[]|select(.entity=="marking")|.to.rect|[.x,.y,.width,.height]]' "$(ls -t "$PRJ"/hc/proposals/*/proposal.json | head -1)"; }
+warns() { mcp plan_changes "$(jq -c '{project:"hc",operations:.}' "$1")" | jq -c '[.valid,[.warnings[]?.message|gsub(" [0-9a-f]{8}";"")]]'; }
+px() { f="$1"; shift; for xy in "$@"; do convert "$f" -format "%[hex:p{$xy}] " info:; done; echo; }
+SC='{"op":"add_container","as":"$s","name":"S","width":400,"height":400,"background":"#FFFFFF"}'
+tree() { echo "[$SC,{\"op\":\"create_tree\",\"container\":\"\$s\",\"at\":{\"x\":0,\"y\":0},\"tree\":$1}]" > "$W142/o.json"; }
+cp -r "$REPO/tests/fixtures/height-cut" "$PRJ/lib"
+echo "[$SC]" > "$W142/ops-base.json"
+node "$REPO/scripts/testing/applied-project.mjs" --library "$REPO/tests/fixtures/height-cut" --spec height-cut.spec.json --out "$PRJ/hc" --batch "$W142/ops-base.json" > /dev/null
+```
+
+Steps (the functions below are used by the steps):
+
+```bash
+setup_check() { # R142.1
+  ls "$PRJ" | tr '\n' ' '; echo
+  mcp get_project '{"project":"hc"}' | jq -c '[.schemaVersion,.counts.containers,.counts.markings]'
+  mcp validate_library '{"path":"lib","level":3}' | jq -c '[.valid,.spec.formatVersion,.spec.types,.spec.components]'; }
+a_warn() { tree '{"type":"column"}' # R142.2
+  warns "$W142/o.json"
+  mcp plan_changes "$(jq -c '{project:"hc",operations:.}' "$W142/o.json")" | jq -c '[.issues.new[].issues[]|[.code,.missing]]'; }
+b_draw() { tree '{"type":"column","as":"$c"}' # R142.3
+  mcpi render_container "$(jq -c '{project:"hc",ref:"$s",operations:.}' "$W142/o.json")" cut.png | jq -c '[.format,.width,.height]'
+  px "$W142/shots/cut.png" 50,20 50,39 50,40 50,79 80,85
+  for g in 100x20+0+80 100x40+0+100 400x300+0+100; do convert "$W142/shots/cut.png" -crop "$g" +repage -format "%[fx:minima] " info:; done; echo; }
+c_row() { for m in hug fill; do # R142.4
+  jq -n --arg m "$m" '[{"op":"add_container","as":"$s","name":"S","width":400,"height":400,"background":"#FFFFFF"},{"op":"create_tree","container":"$s","at":{"x":0,"y":0},"tree":{"type":"label-row","as":"$r","values":{"labelMode":$m}}}]' > "$W142/o.json"
+  mcpi render_marking "$(jq -c '{project:"hc",ref:"$r",operations:.}' "$W142/o.json")" row-$m.png | jq -c '[.format,.width,.height]'
+  px "$W142/shots/row-$m.png" 100,12 118,12; warns "$W142/o.json"; done; }
+d_stack() { K='{"type":"label-row","values":{"height":60,"labelMode":"fill"},"slot":"content"}' # R142.5
+  jq -n --argjson k "$K" '[{"op":"add_container","as":"$s","name":"S","width":400,"height":400,"background":"#FFFFFF"},{"op":"create_tree","container":"$s","at":{"x":0,"y":0},"tree":{"type":"stack","as":"$st","children":[$k,$k,$k]}}]' > "$W142/o.json"
+  rects "$W142/o.json"
+  mcp get_tree "$(jq -c '{project:"hc",operations:.,ref:"$s"}' "$W142/o.json")" | jq -c '[.trees[0].tree.children|map(.values.height)]'
+  jq '. + [{"op":"update_marking","marking":"$st","name":"Renamed"}]' "$W142/o.json" > "$W142/o2.json"
+  rects "$W142/o2.json"; warns "$W142/o2.json"; }
+```
+
+| Step | Action | Expected |
+| --- | --- | --- |
+| R142.1 | **Setup (shell).** Run the whole common block and the steps block, then `setup_check`. | **Disk:** `hc lib`; `[34,1,0]` (schema 34, one screen, no marking); `[true,46,3,3]` (the fixture library is valid at level 3, specialization `formatVersion` 46, three types with three components). |
+| R142.2 | **A: the column's warnings (MCP).** `a_warn`. | **Response:** `[true,["content larger than the box: frame"]]` and `[["component-overflow",40]]`: the column of 100 holds 40, 40 and a 3-line text of 60, 40 more than it has; the cut alone gives no `text larger than the box`, and the column warns that its content is larger, 40 px short. |
+| R142.3 | **B: the cut drawing (MCP).** `b_draw`. | **Response:** `["png",400,400]`; `D32F2FFF D32F2FFF 1976D2FF 1976D2FF FFFFFFFF` (the first rect red from 0 to 40, the second blue from 40 to 80, and white beside the text at `y` 85) and `0 1 1` (the 80 to 100 band has dark pixels: the text draws one line there; the band 100 to 140 and the whole screen below 100 are white: the other two lines are not drawn). |
+| R142.4 | **C: the icon gets what is left (MCP).** `c_row`. | **Response:** for `hug`, `["png",120,24]`, `FFFFFFFF FFFFFFFF` (the long label takes the 120 and the icon gets 0: no purple at the right edge) and `[true,["no space left for rect","content larger than the box: frame"]]`; for `fill`, `["png",120,24]`, `6750A4FF 6750A4FF` (the icon keeps its 24 at the right edge, the label has the 96 left) and `[true,[]]`. |
+| R142.5 | **D: a stack's slot cuts its children (MCP).** `d_stack`. | **Response:** `[[0,0,100,100],[0,0,100,60],[0,60,100,40],[0,100,100,1]]` (the stack and its three children: 60, then 40 of what the slot has left, then the last one cut to 1 px at the slot's end); `[[60,60,60]]` (`get_tree` still reads the 60 each child was asked for: the cut is the layout's, not a stored value); then, after renaming the stack in the same batch (the screen laid out again), the same four rectangles `[[0,0,100,100],[0,0,100,60],[0,60,100,40],[0,100,100,1]]` and `[true,["content larger than the box: frame","Renamed: content is larger than the container","no space left for Label row","the marking did not fit in the slot of S › Renamed: enlarge the component"]]`. |
+
+R142 leaves `W142` (the project `hc`, the library `lib` and the helpers); no other script uses them.
+
 ### On-demand scripts (manual)
 
-**Entry criterion.** The main test scripts (R0 to R141) are made for the cloud agent to run on its own. A test goes here when it needs the owner's interaction and is **not very relevant** (the rule is in the conventions at the start of this section). These test scripts **only run when the owner asks**, in an on-demand session: they never enter the full round or the directed one, and outside the requested session they do not even appear in the report. The codes and the content do not change. R0.5, R6.2 and R3.6a have already moved here (RF, RA and RQ), by the owner's decision, after not working on their own in a round without interaction.
+**Entry criterion.** The main test scripts (R0 to R142) are made for the cloud agent to run on its own. A test goes here when it needs the owner's interaction and is **not very relevant** (the rule is in the conventions at the start of this section). These test scripts **only run when the owner asks**, in an on-demand session: they never enter the full round or the directed one, and outside the requested session they do not even appear in the report. The codes and the content do not change. R0.5, R6.2 and R3.6a have already moved here (RF, RA and RQ), by the owner's decision, after not working on their own in a round without interaction.
 
 #### RP — Installed app (PWA)
 
