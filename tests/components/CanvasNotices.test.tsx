@@ -3,7 +3,7 @@ import { cleanup, render, screen } from '@testing-library/preact';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act } from '@testing-library/preact';
 import { t } from '../../src/i18n';
-import { showToast } from '../../src/store/ui';
+import { carriedToast, carryToast, showToast } from '../../src/store/ui';
 import { EditorContext } from '../../src/ui/EditorContext';
 import { sampleProject } from '../model/fixtures';
 import { createHarness } from './harness';
@@ -178,5 +178,24 @@ describe('CanvasNotices — top of the canvas', () => {
       ),
     ).toBe(true);
     expect(container.querySelector('.canvas-overlay-foot')).toBeNull();
+  });
+});
+
+describe('CanvasNotices — the toast carried across a reopen (#5290, CL1 finding 2.2)', () => {
+  it('shows a toast queued before the editor existed, and consumes it', () => {
+    carryToast('Merge discarded');
+    const harness = createHarness(sampleProject());
+    mount(harness);
+    expect(harness.context.ui.toast.value).toBe('Merge discarded');
+    expect(carriedToast.value).toBeNull();
+  });
+
+  it('shows a toast queued while the editor is mounted', () => {
+    const harness = createHarness(sampleProject());
+    mount(harness);
+    expect(harness.context.ui.toast.value).toBeNull();
+    act(() => carryToast('Merge discarded'));
+    expect(harness.context.ui.toast.value).toBe('Merge discarded');
+    expect(carriedToast.value).toBeNull();
   });
 });

@@ -4,6 +4,7 @@ import { openMergeReview } from '../../../src/app/historyView';
 import { openProject } from '../../../src/app/controller';
 import { signal } from '@preact/signals';
 import { locale } from '../../../src/store/settings';
+import { carriedToast } from '../../../src/store/ui';
 import type { MergeInProgressState } from '../../../src/store/gitHistory';
 import type { MergePlan } from '../../../src/store/gitMerge';
 import { EditorContext } from '../../../src/ui/EditorContext';
@@ -329,6 +330,18 @@ describe('the notice', () => {
     await flush();
     expect(history.spies.discardMerge).toHaveBeenCalledTimes(1);
     expect(text()).not.toContain('Edits made since');
+  });
+
+  it('a discarded merge queues the "Merge discarded" toast for the reopened editor', async () => {
+    carriedToast.value = null;
+    const history = fakeHistory();
+    history.set.mergeInProgress(OWN);
+    render(<HistoryWindow history={history} />);
+    fireEvent.click(q('[data-merge-discard]') as HTMLElement);
+    fireEvent.click(q('[data-merge-discard-confirm]') as HTMLElement);
+    await flush();
+    // Discard reopens the project: the toast goes to the editor that opens, not to the one that closes.
+    expect(carriedToast.value).toBe('Merge discarded');
   });
 
   it('cancelling the confirmation discards nothing', () => {
