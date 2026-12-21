@@ -15,7 +15,12 @@
         "$has": "expandedHeight"
       },
       "then": {
-        "$field": "expandedHeight"
+        "$max": [
+          24,
+          {
+            "$field": "expandedHeight"
+          }
+        ]
       },
       "else": {
         "$switch": "style",
@@ -1451,7 +1456,12 @@
           "$has": "expandedHeight"
         },
         "then": {
-          "$field": "expandedHeight"
+          "$max": [
+            24,
+            {
+              "$field": "expandedHeight"
+            }
+          ]
         },
         "else": {
           "$switch": "style",
@@ -1486,8 +1496,13 @@
         "else": {
           "$min": [
             {
-              "$field": "collapsedHeight",
-              "default": 64
+              "$max": [
+                24,
+                {
+                  "$field": "collapsedHeight",
+                  "default": 64
+                }
+              ]
             },
             {
               "$var": "totalHeight"

@@ -1,8 +1,8 @@
 // Stage #5492, phase F3 (decision 45), selection group: the visual fields of Material 3's icon-button,
 // icon-toggle-button, switch, checkbox, slider and segmented-button change the drawing the way Compose's do when filled,
 // and an empty field draws exactly what the component drew before (compared with the component file at HEAD).
-import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
+import { GitUnavailableError, gitShowAtHead } from '../support/gitBaseline';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
 import type { SceneNode } from '../../src/model/components/scene';
 import { resolveTokens } from '../../src/model/components/tokens';
@@ -26,10 +26,7 @@ function headCatalog(ids: string[]) {
   const old = new Map<string, string>();
   for (const id of ids) {
     const path = `libraries/material3-compose/components/${id}.json`;
-    old.set(
-      `components/${id}.json`,
-      execFileSync('git', ['show', `HEAD:${path}`], { cwd: ROOT, encoding: 'utf8' }),
-    );
+    old.set(`components/${id}.json`, gitShowAtHead(path, ROOT));
   }
   return buildCatalog(
     files.map((f) => (old.has(f.path) ? { ...f, text: old.get(f.path) } : f)),

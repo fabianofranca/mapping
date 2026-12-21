@@ -188,6 +188,7 @@
         }
       }
     ],
+    "clip": false,
     "layout": {
       "type": "none"
     },

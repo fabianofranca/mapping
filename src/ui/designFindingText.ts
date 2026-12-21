@@ -39,3 +39,9 @@ const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export function citesRule(description: string, ruleId: string): boolean {
   return new RegExp(`(?<![\\w.-])${escape(ruleId)}(?![\\w-]|\\.\\w)`).test(description);
 }
+
+/** "1 already there · 1 check skipped": the counts line of a container in the review's Design group, singular at 1. */
+export const designCountsText = (existing: number, skipped: number): string =>
+  `${existing === 1 ? t('review.design.existingOne') : t('review.design.existing', { existing })} · ${
+    skipped === 1 ? t('review.design.skippedOne') : t('review.design.skipped', { skipped })
+  }`;

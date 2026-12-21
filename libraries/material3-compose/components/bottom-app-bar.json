@@ -98,13 +98,8 @@
             "default": 4
           },
           "bottom": {
-            "$if": {
-              "$has": "vertical"
-            },
-            "then": {
-              "$field": "vertical"
-            },
-            "else": 0
+            "$field": "vertical",
+            "default": 4
           }
         },
         "layout": {

@@ -3,7 +3,7 @@
   "formatVersion": 4,
   "id": "navigation-bar",
   "name": "Navigation bar",
-  "description": "80-high navigation bar in surface container, with one equal-width destination per line of Items (8 between them); the selected one carries the 56 \u00d7 32 indicator in secondary container.",
+  "description": "80-high navigation bar in surface container, with one equal-width destination per line of Items (8 between them); the selected one carries the 56 × 32 indicator in secondary container.",
   "size": {
     "width": 412,
     "height": 80
