@@ -1,0 +1,45 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 5,
+  "id": "text",
+  "name": "Text",
+  "description": "One text that wraps at the space it is given.",
+  "size": {
+    "width": 120,
+    "height": 24
+  },
+  "sizing": {
+    "width": {
+      "$switch": "mode",
+      "cases": {
+        "fill": "fill",
+        "fill-max": "fill-max"
+      },
+      "default": "hug"
+    },
+    "height": "hug"
+  },
+  "template": {
+    "type": "frame",
+    "layout": {
+      "type": "none"
+    },
+    "clip": true,
+    "children": [
+      {
+        "type": "text",
+        "name": "text",
+        "anchors": {
+          "left": 0,
+          "top": 0
+        },
+        "width": "hug",
+        "height": "hug",
+        "text": {
+          "$field": "text"
+        },
+        "color": "#1D1B20"
+      }
+    ]
+  }
+}

@@ -7,7 +7,7 @@
 
 ## Sincronização
 
-Sem impacto: no screen, token or component changed yet.
+Sem impacto: no screen, token or component changed. The two pending items above are all the delivery adds (A1 and D2); INT adds none.
 
 ## Ficou sem gravar
 

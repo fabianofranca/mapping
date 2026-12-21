@@ -1,0 +1,78 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 5,
+  "id": "box",
+  "name": "Box",
+  "description": "A fixed-size block (its fill shows its place among the siblings: first red, last blue, the others lilac), or a stack: a `none` slot places the children by `align` and `justify`.",
+  "size": {
+    "width": 136,
+    "height": 40
+  },
+  "sizing": {
+    "width": {
+      "$switch": "mode",
+      "cases": {
+        "fill": "fill",
+        "fill-max": "fill-max"
+      },
+      "default": {
+        "$field": "width",
+        "default": 136
+      }
+    },
+    "height": {
+      "$field": "height",
+      "default": 40
+    }
+  },
+  "template": {
+    "type": "frame",
+    "layout": {
+      "type": "none"
+    },
+    "fill": {
+      "$if": {
+        "$field": "$sibling.first"
+      },
+      "then": "#D32F2F",
+      "else": {
+        "$if": {
+          "$field": "$sibling.last"
+        },
+        "then": "#1976D2",
+        "else": "#EADDFF"
+      }
+    },
+    "clip": true,
+    "children": [
+      {
+        "type": "slot",
+        "anchors": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+        },
+        "layout": {
+          "type": "none"
+        },
+        "name": "content",
+        "id": "content"
+      },
+      {
+        "type": "slot",
+        "id": "badge",
+        "name": "badge",
+        "anchors": {
+          "right": 0,
+          "top": 0
+        },
+        "width": 16,
+        "height": 16,
+        "layout": {
+          "type": "none"
+        }
+      }
+    ]
+  }
+}
