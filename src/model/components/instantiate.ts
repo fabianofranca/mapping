@@ -1988,7 +1988,8 @@ function createEngine(
   const textWidthWithin = (node: TextTemplate, space: number | null): number => {
     const single = measureText(node).width;
     if (space === null || single <= space + WRAP_SLACK) return single;
-    return Math.max(space, textIntrinsic(node, 'min-content'));
+    // Remembered per node: every pass of a wrapping text asks for its widest word again.
+    return Math.max(space, intrinsicWidth(node, 'min-content'));
   };
 
   const frameHug = (
