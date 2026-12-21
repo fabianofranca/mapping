@@ -2632,7 +2632,7 @@ test.describe('fiel-g3: MC0 to MC4 in the app', () => {
     const r1 = await rectOf();
     expect(r1).toEqual({ x: 20, y: 20, width: 120, height: 40 });
     await expectSize(page, 120, 40);
-    const label = page.getByRole('textbox', { name: 'label', exact: true });
+    const label = page.getByRole('textbox', { name: 'contentText', exact: true });
     const longLabel = Array.from({ length: 20 }, () => 'H').join(' ');
     await label.fill(longLabel);
     await label.press('Enter');
