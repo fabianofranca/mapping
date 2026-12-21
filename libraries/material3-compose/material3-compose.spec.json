@@ -38610,7 +38610,7 @@
         {
           "type": "button",
           "where": {
-            "style": "filled"
+            "composable": "Button"
           }
         }
       ]
