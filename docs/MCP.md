@@ -567,7 +567,7 @@ Minor: `create_marking`, `update_marking` and the nodes of `create_tree`/`update
 Schema v35 and proposal `formatVersion` 24 add `weightFill` (a boolean: `false` makes a weighted child take only what it needs and shrink when the space runs out; absent or `true` takes its whole share) to the same four tools and the same reads (`get_marking`, `list_markings` rows, `get_tree` nodes; `null` clears it in `update_marking`). A non-boolean is `invalid-arguments` on that key. A proposal that carries it is written at `formatVersion` 24.
 
 - **What the layout does with it.** A `weightFill: false` child of a `row` or `column` takes `min(its own size, its share)` of the space by weight; what it leaves of the share is not given to a sibling and stays where the slot's `justify` places it. Without a `weight` the key is ignored.
-- **Code hints.** Each node of `get_code_hints` carries `layout.weightFill`, and a library's `platforms[].layout` writes it with `{weightFill}` (`Modifier.weight(1f, fill = false)`).
+- **Code hints.** A node of `get_code_hints` whose marking has the key carries `layout.weightFill`, and a library's `platforms[].layout` writes it with `{weightFill}` (`Modifier.weight(1f, fill = false)`).
 
 ### Change in 0.137.1 — Material 3 card enabled and disabled look (delivery #5619)
 

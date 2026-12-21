@@ -20,4 +20,12 @@ describe('the scripts of the guide follow SCHEMA_VERSION', () => {
     });
     expect(stale, `expected ${SCHEMA_VERSION}`).toEqual([]);
   });
+
+  // #5622 WF5: the quoted JSON form and `schema vN` slipped past the check above, so the bump left them behind.
+  it('no script row or setup line still names the previous version in JSON or status bar form', () => {
+    const previous = SCHEMA_VERSION - 1;
+    const form = new RegExp(`("schemaVersion": ${previous}|schema v${previous})(?!\\d)`);
+    const stale = guide.flatMap((line, i) => (form.test(line) ? [`line ${i + 1}`] : []));
+    expect(stale, `expected ${SCHEMA_VERSION}`).toEqual([]);
+  });
 });
