@@ -15,6 +15,9 @@
 // Fourth exception (A2 of #5441, decision 15): the sixteen hashes of the eight `switch` cases moved because the switch lays
 // out 48 tall (Compose's `minimumInteractiveComponentSize`) and draws its 52 × 32 visible switch centered: the image is
 // 200 × 48 (it was 200 × 32) and the switch moved 8 px down; the track, handle and colors are the same.
+// Fifth exception (CL1.6 of #5658): the eight hashes of the four `bottom-app-bar` cases with actions (`preview`, `one`,
+// `four`, `four-fab`) moved because an empty `vertical` now anchors the actions' `bottom` at 4, like `vertical` 4: the actions
+// are centered in the 80 px bar (2 px higher); the sizes and colors are the same.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
