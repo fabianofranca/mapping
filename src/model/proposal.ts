@@ -433,9 +433,10 @@ export function usesChildLayout(changes: readonly Change[]): boolean {
   return changes.some(
     (c) =>
       c.entity === 'marking' &&
-      ((c.field !== null && CHILD_LAYOUT_FIELDS.includes(c.field)) ||
-        hasChildLayout(c.to) ||
-        hasChildLayout(c.from)),
+      // A field counts by its name alone (an `anchor` value has its own `align`); only a whole marking is read.
+      (c.field !== null
+        ? CHILD_LAYOUT_FIELDS.includes(c.field)
+        : hasChildLayout(c.to) || hasChildLayout(c.from)),
   );
 }
 
