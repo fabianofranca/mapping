@@ -15,7 +15,8 @@ import {
 } from '../../src/model';
 import { parseComponent } from '../../src/model/components/parseComponent';
 import { walk, type TextNode } from '../../src/model/components/scene';
-import { siblingPositionOf, siblingPositions } from '../../src/model/siblingPosition';
+import { siblingPositionsOfList } from '../../src/model/components/sibling';
+import { siblingPositionOf } from '../../src/model/siblingPosition';
 import { emptyProject } from './fixtures';
 
 type Json = Record<string, unknown>;
@@ -183,7 +184,7 @@ function drawn(
   return out;
 }
 
-describe('siblingPositions', () => {
+describe('siblingPositionOf', () => {
   it('numbers the children of one slot from 0, in array order, with the last one marked', () => {
     const p = scene();
     expect(siblingPositionOf(p, 'L1')).toEqual({
@@ -215,21 +216,21 @@ describe('siblingPositions', () => {
     });
   });
 
-  it('gives a root nothing, and memoizes by the project', () => {
+  it('gives a root and an unknown marking nothing', () => {
     const p = scene();
     expect(siblingPositionOf(p, 'B')).toBeUndefined();
-    expect(siblingPositions(p)).toBe(siblingPositions(p));
+    expect(siblingPositionOf(p, 'none')).toBeUndefined();
   });
 
-  it('gives one marking the same position as the pass over the project, before and after a group grows', () => {
+  it('follows a group that grows, with what the list of its parent gives', () => {
     const before = scene();
     const grown = add(before, 'L4', 'item', { parentId: 'B', slot: 'left' });
-    for (const p of [before, grown])
-      for (const m of p.markings)
-        expect(siblingPositionOf(p, m.id)).toEqual(siblingPositions(p).get(m.id));
+    for (const p of [before, grown]) {
+      const all = siblingPositionsOfList(p.markings.filter((m) => m.parentId === 'B'));
+      for (const id of all.keys()) expect(siblingPositionOf(p, id)).toEqual(all.get(id));
+    }
     expect(siblingPositionOf(before, 'L3')?.last).toBe(true);
     expect(siblingPositionOf(grown, 'L3')?.last).toBe(false);
-    expect(siblingPositionOf(grown, 'none')).toBeUndefined();
   });
 });
 
