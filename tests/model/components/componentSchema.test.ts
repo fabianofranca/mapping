@@ -41,6 +41,16 @@ describe('component.schema.json', () => {
     expect(checkSchema(schema, node).length).toBeGreaterThan(0);
   });
 
+  it('accepts a boolean anchor.flip and rejects another type', () => {
+    const base = { ...clone(), formatVersion: 6 };
+    expect(
+      checkSchema(schema, { ...base, anchor: { side: 'bottom', flip: true } }),
+    ).toEqual([]);
+    expect(
+      checkSchema(schema, { ...base, anchor: { flip: 'yes' } }).length,
+    ).toBeGreaterThan(0);
+  });
+
   it('rejects an invalid node type', () => {
     const c = clone();
     (c.template as { children: Record<string, unknown>[] }).children[0] = {

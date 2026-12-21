@@ -22,6 +22,8 @@ export interface AnchorDefaultsUnits {
   readonly side?: AnchorSide;
   readonly align?: AnchorAlign;
   readonly offset?: { readonly main: number; readonly cross: number };
+  /** The component's `anchor.flip` (version 6): the snap uses the opposite side when the declared one passes the container. */
+  readonly flip?: boolean;
 }
 
 /** The complete anchor: side, alignment and offset in pixels of the space. */
@@ -29,6 +31,8 @@ export interface ResolvedMarkingAnchor {
   readonly side: AnchorSide;
   readonly align: AnchorAlign;
   readonly offset: { readonly main: number; readonly cross: number };
+  /** Only present (true) when the component declares `anchor.flip`; the side used then depends on the container. */
+  readonly flip?: boolean;
 }
 
 /**
@@ -45,6 +49,7 @@ export function fileAnchorDefaults(
   const { anchor } = file;
   if (anchor === undefined) return undefined;
   return {
+    ...(anchor.flip === undefined ? {} : { flip: anchor.flip }),
     ...(anchor.side === undefined ? {} : { side: anchor.side }),
     ...(anchor.align === undefined ? {} : { align: anchor.align }),
     ...(anchor.offset === undefined
