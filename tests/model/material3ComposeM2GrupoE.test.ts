@@ -8,6 +8,11 @@ import { drawIn, files, findText, solid } from '../support/material3Library';
 
 const catalog = buildCatalog(files);
 const MODES = ['light', 'dark'] as const;
+const COMPOSABLE = {
+  filled: 'Card',
+  elevated: 'ElevatedCard',
+  outlined: 'OutlinedCard',
+} as const;
 
 // Colors of the androidx tokens (ColorLightTokens / ColorDarkTokens), per mode.
 const CARD = {
@@ -35,7 +40,12 @@ describe('card (Card.kt, FilledCardTokens, ElevatedCardTokens, OutlinedCardToken
         const root = drawIn(
           catalog,
           entry,
-          { title: 'T', subtitle: 'S', supportingText: 'A', style },
+          {
+            title: 'T',
+            subtitle: 'S',
+            supportingText: 'A',
+            composable: COMPOSABLE[style],
+          },
           mode,
         ).root;
         if (root.type !== 'frame') throw new Error('root is not a frame');

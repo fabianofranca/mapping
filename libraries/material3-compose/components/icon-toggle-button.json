@@ -17,9 +17,9 @@
     "height": 48
   },
   "preview": {
-    "icon": "favorite",
+    "content": "favorite",
     "contentDescription": "Favorite",
-    "style": "filled",
+    "composable": "FilledIconToggleButton",
     "checked": "true",
     "enabled": "true"
   },
@@ -53,49 +53,29 @@
                 "$eq": ["enabled", "false"]
               },
               "then": {
-                "$switch": "style",
+                "$switch": "composable",
                 "cases": {
-                  "filled": {
-                    "$token": "on-surface"
-                  },
-                  "tonal": {
-                    "$token": "on-surface"
-                  }
+                  "FilledIconToggleButton": { "$token": "on-surface" },
+                  "FilledTonalIconToggleButton": { "$token": "on-surface" }
                 },
                 "default": "none"
               },
               "else": {
-                "$switch": "style",
+                "$switch": "composable",
                 "cases": {
-                  "filled": {
-                    "$if": {
-                      "$eq": ["checked", "true"]
-                    },
-                    "then": {
-                      "$token": "primary"
-                    },
-                    "else": {
-                      "$token": "surface-container"
-                    }
+                  "FilledIconToggleButton": {
+                    "$if": { "$eq": ["checked", "true"] },
+                    "then": { "$token": "primary" },
+                    "else": { "$token": "surface-container" }
                   },
-                  "tonal": {
-                    "$if": {
-                      "$eq": ["checked", "true"]
-                    },
-                    "then": {
-                      "$token": "secondary"
-                    },
-                    "else": {
-                      "$token": "secondary-container"
-                    }
+                  "FilledTonalIconToggleButton": {
+                    "$if": { "$eq": ["checked", "true"] },
+                    "then": { "$token": "secondary" },
+                    "else": { "$token": "secondary-container" }
                   },
-                  "outlined": {
-                    "$if": {
-                      "$eq": ["checked", "true"]
-                    },
-                    "then": {
-                      "$token": "inverse-surface"
-                    },
+                  "OutlinedIconToggleButton": {
+                    "$if": { "$eq": ["checked", "true"] },
+                    "then": { "$token": "inverse-surface" },
                     "else": "none"
                   }
                 },
@@ -125,7 +105,7 @@
             "visible": {
               "$and": [
                 {
-                  "$eq": ["style", "outlined"]
+                  "$eq": ["composable", "OutlinedIconToggleButton"]
                 },
                 {
                   "$not": {
@@ -148,7 +128,7 @@
                 "$var": "vColor"
               },
               "width": {
-                "$field": "width",
+                "$field": "borderWidth",
                 "default": 1
               }
             }
@@ -157,51 +137,27 @@
             "type": "rect",
             "name": "state",
             "fill": {
-              "$switch": "style",
+              "$switch": "composable",
               "cases": {
-                "standard": {
-                  "$if": {
-                    "$eq": ["checked", "true"]
-                  },
-                  "then": {
-                    "$token": "primary"
-                  },
-                  "else": {
-                    "$token": "on-surface-variant"
-                  }
+                "IconToggleButton": {
+                  "$if": { "$eq": ["checked", "true"] },
+                  "then": { "$token": "primary" },
+                  "else": { "$token": "on-surface-variant" }
                 },
-                "filled": {
-                  "$if": {
-                    "$eq": ["checked", "true"]
-                  },
-                  "then": {
-                    "$token": "on-primary"
-                  },
-                  "else": {
-                    "$token": "on-surface-variant"
-                  }
+                "FilledIconToggleButton": {
+                  "$if": { "$eq": ["checked", "true"] },
+                  "then": { "$token": "on-primary" },
+                  "else": { "$token": "on-surface-variant" }
                 },
-                "tonal": {
-                  "$if": {
-                    "$eq": ["checked", "true"]
-                  },
-                  "then": {
-                    "$token": "on-secondary"
-                  },
-                  "else": {
-                    "$token": "on-secondary-container"
-                  }
+                "FilledTonalIconToggleButton": {
+                  "$if": { "$eq": ["checked", "true"] },
+                  "then": { "$token": "on-secondary" },
+                  "else": { "$token": "on-secondary-container" }
                 },
-                "outlined": {
-                  "$if": {
-                    "$eq": ["checked", "true"]
-                  },
-                  "then": {
-                    "$token": "inverse-on-surface"
-                  },
-                  "else": {
-                    "$token": "on-surface-variant"
-                  }
+                "OutlinedIconToggleButton": {
+                  "$if": { "$eq": ["checked", "true"] },
+                  "then": { "$token": "inverse-on-surface" },
+                  "else": { "$token": "on-surface-variant" }
                 }
               },
               "default": {
@@ -244,7 +200,7 @@
           {
             "type": "icon",
             "name": {
-              "$field": "icon"
+              "$field": "content"
             },
             "width": 24,
             "height": 24,
@@ -256,56 +212,32 @@
                 "$token": "on-surface"
               },
               "else": {
-                "$switch": "style",
+                "$switch": "composable",
                 "cases": {
-                  "standard": {
-                    "$if": {
-                      "$eq": ["checked", "true"]
-                    },
-                    "then": {
-                      "$token": "primary"
-                    },
+                  "IconToggleButton": {
+                    "$if": { "$eq": ["checked", "true"] },
+                    "then": { "$token": "primary" },
                     "else": {
                       "$provided": "content-color",
-                      "default": {
-                        "$token": "on-surface"
-                      }
+                      "default": { "$token": "on-surface" }
                     }
                   },
-                  "filled": {
-                    "$if": {
-                      "$eq": ["checked", "true"]
-                    },
-                    "then": {
-                      "$token": "on-primary"
-                    },
-                    "else": {
-                      "$token": "on-surface-variant"
-                    }
+                  "FilledIconToggleButton": {
+                    "$if": { "$eq": ["checked", "true"] },
+                    "then": { "$token": "on-primary" },
+                    "else": { "$token": "on-surface-variant" }
                   },
-                  "tonal": {
-                    "$if": {
-                      "$eq": ["checked", "true"]
-                    },
-                    "then": {
-                      "$token": "on-secondary"
-                    },
-                    "else": {
-                      "$token": "on-secondary-container"
-                    }
+                  "FilledTonalIconToggleButton": {
+                    "$if": { "$eq": ["checked", "true"] },
+                    "then": { "$token": "on-secondary" },
+                    "else": { "$token": "on-secondary-container" }
                   },
-                  "outlined": {
-                    "$if": {
-                      "$eq": ["checked", "true"]
-                    },
-                    "then": {
-                      "$token": "inverse-on-surface"
-                    },
+                  "OutlinedIconToggleButton": {
+                    "$if": { "$eq": ["checked", "true"] },
+                    "then": { "$token": "inverse-on-surface" },
                     "else": {
                       "$provided": "content-color",
-                      "default": {
-                        "$token": "on-surface"
-                      }
+                      "default": { "$token": "on-surface" }
                     }
                   }
                 },
@@ -362,7 +294,7 @@
         }
       },
       "vColor": {
-        "$switch": "color",
+        "$switch": "borderColor",
         "cases": {
           "primary": {
             "$token": "primary"

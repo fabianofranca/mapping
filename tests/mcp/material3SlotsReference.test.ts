@@ -18,6 +18,9 @@
 // Fifth exception (CL1.6 of #5658): the eight hashes of the four `bottom-app-bar` cases with actions (`preview`, `one`,
 // `four`, `four-fab`) moved because an empty `vertical` now anchors the actions' `bottom` at 4, like `vertical` 4: the actions
 // are centered in the 80 px bar (2 px higher); the sizes and colors are the same.
+// Sixth exception (B2 of #5493, decision 23): the four `bottom-app-bar` cases with actions (`preview`, `one`, `four`,
+// `four-fab`) left the reference because `actionIcon1` to `actionIcon4` no longer exist: the actions are now `icon-button`
+// children of the `actions` slot, and these cases draw the bar alone. The other cases of the six types draw as before.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -32,9 +35,19 @@ const reference = JSON.parse(
   readFileSync(join(__dirname, '../fixtures/material3-slots-before.json'), 'utf8'),
 ) as Record<string, string>;
 
+const MOVED_TO_CHILDREN = new Set([
+  'bottom-app-bar/preview',
+  'bottom-app-bar/one',
+  'bottom-app-bar/four',
+  'bottom-app-bar/four-fab',
+]);
+const inReference = (key: string): boolean =>
+  !MOVED_TO_CHILDREN.has(key.split('/').slice(0, 2).join('/'));
+
 describe('the six slot types without children draw as the previous version (raster, no reference update)', () => {
   it('the reference covers every case of the six types, in light and dark', () => {
     expect(Object.keys(reference).sort()).toEqual(referenceKeys().sort());
+    expect(referenceKeys().filter((k) => !inReference(k))).toHaveLength(8);
     for (const id of SLOT_TYPES) expect(Object.keys(CASES[id]).length).toBeGreaterThan(3);
   });
 
@@ -42,6 +55,7 @@ describe('the six slot types without children draw as the previous version (rast
     it.each(Object.keys(CASES[id]))(`${id}: %s, light and dark`, (name) => {
       for (const mode of ['light', 'dark']) {
         const key = `${id}/${name}/${mode}`;
+        if (!inReference(key)) continue;
         expect(rasterOfKey(key), key).toBe(reference[key]);
       }
     });

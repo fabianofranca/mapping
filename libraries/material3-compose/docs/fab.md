@@ -6,30 +6,30 @@ Annotation type: `fab` (Components layer).
 
 ## Fields
 
-| Key                  | Label              | Type   | Required | Options                                                  | Default            | Description                                                                                                                                                                                                                   |
-| -------------------- | ------------------ | ------ | -------- | -------------------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `icon`               | icon               | icon   | yes      | name of an icon of the set (`home`, `search`, `person`…) | `add`              | Icon of the button.                                                                                                                                                                                                           |
-| `contentDescription` | contentDescription | string | no       |                                                          |                    | Accessibility text of the button.                                                                                                                                                                                             |
-| `size`               | size               | enum   | no       | `small`, `regular`, `large`                              | `regular`          | small (40 dp), regular (56 dp) or large (96 dp).                                                                                                                                                                              |
-| `containerColor`     | containerColor     | enum   | no       | `ColorScheme` roles                                      | `primaryContainer` | Theme color role used for the button background.                                                                                                                                                                              |
-| `interaction`        | interaction        | enum   | no       | `none`, `hovered`, `focused`, `pressed`                  | `none`             | Resting appearance of the interaction state: hovered, focused or pressed; none = no state layer. It only changes the drawing, it does not go in the code. The FAB has no disabled state (no enabled): the state always draws. |
+| Key                  | Label              | Type   | Required | Options                                                                          | Default                | Description                                                                                                                                                                                                                   |
+| -------------------- | ------------------ | ------ | -------- | -------------------------------------------------------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `content`            | content            | icon   | yes      | name of an icon of the set (`home`, `search`, `person`…)                         | `add`                  | Icon of the button.                                                                                                                                                                                                           |
+| `contentDescription` | contentDescription | string | no       |                                                                                  |                        | Accessibility text of the button.                                                                                                                                                                                             |
+| `composable`         | composable         | enum   | no       | `SmallFloatingActionButton`, `FloatingActionButton`, `LargeFloatingActionButton` | `FloatingActionButton` | The composable that draws it: SmallFloatingActionButton (40 dp), FloatingActionButton (56 dp) or LargeFloatingActionButton (96 dp).                                                                                           |
+| `containerColor`     | containerColor     | enum   | no       | `ColorScheme` roles                                                              | `primaryContainer`     | Theme color role used for the button background.                                                                                                                                                                              |
+| `interaction`        | interaction        | enum   | no       | `none`, `hovered`, `focused`, `pressed`                                          | `none`                 | Resting appearance of the interaction state: hovered, focused or pressed; none = no state layer. It only changes the drawing, it does not go in the code. The FAB has no disabled state (no enabled): the state always draws. |
 
 ## Compose
 
 - Symbol: `androidx.compose.material3.FloatingActionButton`
 - File (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/FloatingActionButton.kt`
-- The `size` field chooses the symbol; values without their own case use the base one.
+- The `composable` field chooses the symbol; values without their own case use the base one.
 
-| `size`           | size                   |
-| ---------------- | ---------------------- |
-| `regular` (base) | `FloatingActionButton` |
-| `small`          | small                  |
-| `large`          | large                  |
+| `composable`                  | symbol                      |
+| ----------------------------- | --------------------------- |
+| `FloatingActionButton` (base) | `FloatingActionButton`      |
+| `SmallFloatingActionButton`   | `SmallFloatingActionButton` |
+| `LargeFloatingActionButton`   | `LargeFloatingActionButton` |
 
 How the annotation becomes the call (the values below are examples; the parameter names and expressions are those of `params` and `values` in `code`):
 
 ```kotlin
-FloatingActionButton( // size small: SmallFloatingActionButton, large: LargeFloatingActionButton
+FloatingActionButton( // composable SmallFloatingActionButton or LargeFloatingActionButton changes the symbol
     onClick = { /* screen logic */ },
     containerColor = MaterialTheme.colorScheme.primaryContainer,
 ) {
@@ -39,16 +39,16 @@ FloatingActionButton( // size small: SmallFloatingActionButton, large: LargeFloa
 
 Notes from `code` (what the tool hands to the agent):
 
-> The icon goes in `content = { Icon(Icons.Filled.<icon>, contentDescription = <contentDescription>) }` and `onClick` connects to the screen logic. `size` swaps the composable (Small, regular, Large). Inside a Scaffold, the FAB goes in `floatingActionButton`. Since material3 1.4.0 the icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`.
+> The icon goes in `content = { Icon(Icons.Filled.<content>, contentDescription = <contentDescription>) }` and `onClick` connects to the screen logic. `composable` swaps the composable (Small, regular, Large). Inside a Scaffold, the FAB goes in `floatingActionButton`. Since material3 1.4.0 the icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`.
 
 ## Examples
 
-- **Add**: icon=add, contentDescription=Add, size=regular
-- **Small tertiary**: icon=edit, contentDescription=Edit, size=small, containerColor=tertiaryContainer
-- **Large**: icon=add, contentDescription=Add, size=large
-- **Hovered**: icon=add, contentDescription=Add, size=regular, interaction=hovered
-- **Focused**: icon=edit, contentDescription=Edit, size=small, containerColor=tertiaryContainer, interaction=focused
-- **Pressed**: icon=add, contentDescription=Add, size=large, interaction=pressed
+- **Add**: content=add, contentDescription=Add, composable=FloatingActionButton
+- **Small tertiary**: content=edit, contentDescription=Edit, composable=SmallFloatingActionButton, containerColor=tertiaryContainer
+- **Large**: content=add, contentDescription=Add, composable=LargeFloatingActionButton
+- **Hovered**: content=add, contentDescription=Add, composable=FloatingActionButton, interaction=hovered
+- **Focused**: content=edit, contentDescription=Edit, composable=SmallFloatingActionButton, containerColor=tertiaryContainer, interaction=focused
+- **Pressed**: content=add, contentDescription=Add, composable=LargeFloatingActionButton, interaction=pressed
 
 ## Fidelity
 
@@ -64,21 +64,21 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 **How the drawing follows Compose**
 
-- The regular is 56 with `corner-large`; the small, `corner-medium`; the large, `corner-extra-large` (the box comes from the marking, the drawing only picks the radius by the `size` field).
+- The regular is 56 with `corner-large`; the small, `corner-medium`; the large, `corner-extra-large` (the box comes from the marking, the drawing only picks the radius by the `composable` field).
 - The background color is the `containerColor` role (default `primary-container`), in both modes through the role's token. The icon uses the content color that `contentColorFor` returns for the role (`primary-container` -> `on-primary-container`, `primary` -> `on-primary`, `inverse-surface` -> `inverse-on-surface`, `surface-container-*` -> `on-surface`…); roles that Compose does not match fall back to `on-surface`, the theme's `LocalContentColor`.
-- The icon is the `icon` node of the library's set, which reads the `icon` field (`add`, the set's name); it is 24, and 36 in the large (`LargeIconSize` of the `Defaults`, which the `.kt` itself marks as different from the 32 token).
+- The icon is the `icon` node of the library's set, which reads the `content` field (`add`, the set's name); it is 24, and 36 in the large (`LargeIconSize` of the `Defaults`, which the `.kt` itself marks as different from the 32 token).
 - The shadow is that of elevation level 3 (`ContainerElevation`, 6 dp): the two level 3 shadows (point: `y` 1, `blur` 3; ambient: `y` 4, `blur` 8, `spread` 3; tokens `elevation-3-point` and `elevation-3-ambient`). Material 3 elevation values for the web: `elevation/internal/_elevation.scss` of `material-components/material-web` (version 2.5.0, commit `37aa14b843dcaeb3a46f898679fa6fcd109b1905`), a source outside Compose, which on Android hands the elevation to the platform and does not carry the numbers: point shadow in black at 30% and ambient shadow in black at 15%, with `y`, `blur` and `spread` per level (tokens `elevation-<n>-point` and `elevation-<n>-ambient`).
 
 - **Fields that change the drawing (an empty field draws exactly what the button drew before):**
-  - `shape` (`none`, `extraSmall`, `small`, `medium`, `large`, `extraLarge`) sets the corner radius (tokens `corner-none` to `corner-extra-large`) of the root, the `elevated shadow` node, the state layer and the shadow nodes; empty keeps the radius of the `size`.
+  - `shape` (`none`, `extraSmall`, `small`, `medium`, `large`, `extraLarge`) sets the corner radius (tokens `corner-none` to `corner-extra-large`) of the root, the `elevated shadow` node, the state layer and the shadow nodes; empty keeps the radius of the `composable`.
   - `contentColor` (a role) colors the icon in place of the `contentColorFor` of `containerColor`; the state layer still follows `containerColor`.
   - `defaultElevation`, `pressedElevation`, `focusedElevation` and `hoveredElevation` (dp): the field of the current `interaction` (`none` reads `defaultElevation`), when filled, replaces the built-in elevation (level 3, level 4 on hover) with the shadow of its level: above 0 and below 2 dp level 1, from 2 to below 4 level 2, from 4 to below 7 level 3, from 7 to below 10 level 4, 10 or more level 5 (the `state shadow level N` nodes, with the `elevation-N-point` and `elevation-N-ambient` tokens, drawn like the `surface`'s `shadowElevation`); 0 draws no shadow. The field of another state does not apply, and while the current state's field is empty the built-in elevations of this document stay.
 
 **Interaction state (`interaction` field)**
 
-The field chooses the resting appearance of a state, as `size` chooses the size; it does not go in the `code` or in the `variants`. The options are `none` and the states that the commit's `FabPrimaryContainerTokens.kt` defines: `hovered`, `focused` and `pressed` (there is no `Dragged*` in the FAB tokens, so there is no `dragged`). Compose's FAB has no `enabled`, so there is no disabled state: the state always draws.
+The field chooses the resting appearance of a state, as `composable` chooses the size; it does not go in the `code` or in the `variants`. The options are `none` and the states that the commit's `FabPrimaryContainerTokens.kt` defines: `hovered`, `focused` and `pressed` (there is no `Dragged*` in the FAB tokens, so there is no `dragged`). Compose's FAB has no `enabled`, so there is no disabled state: the state always draws.
 
-- **State layer:** the `state` node is a `rect` in the button's shape (the same as each `size`: `corner-medium`, `corner-large` or `corner-extra-large`), between the background and the icon, with the content color of the `containerColor` (the same as the icon: `on-primary-container` by default; `FocusedIconColor`, `HoveredIconColor` and `PressedIconColor` repeat `OnPrimaryContainer` on lines 25, 27 and 30 of `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/FabPrimaryContainerTokens.kt`) and `opacity` from the tokens `state-hover` (0.08), `state-focus` (0.10) and `state-pressed` (0.10), which mirror `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/StateTokens.kt` (lines 22 to 25: `HoverStateLayerOpacity`, `FocusStateLayerOpacity`, `PressedStateLayerOpacity`; `DraggedStateLayerOpacity` 0.16 is the `state-dragged`).
+- **State layer:** the `state` node is a `rect` in the button's shape (the same as each `composable`: `corner-medium`, `corner-large` or `corner-extra-large`), between the background and the icon, with the content color of the `containerColor` (the same as the icon: `on-primary-container` by default; `FocusedIconColor`, `HoveredIconColor` and `PressedIconColor` repeat `OnPrimaryContainer` on lines 25, 27 and 30 of `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/FabPrimaryContainerTokens.kt`) and `opacity` from the tokens `state-hover` (0.08), `state-focus` (0.10) and `state-pressed` (0.10), which mirror `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/StateTokens.kt` (lines 22 to 25: `HoverStateLayerOpacity`, `FocusStateLayerOpacity`, `PressedStateLayerOpacity`; `DraggedStateLayerOpacity` 0.16 is the `state-dragged`).
 - **Elevation per state** (`FabPrimaryContainerTokens.kt`, lines 23 to 29): hovered rises from level 3 to 4 (`HoveredContainerElevation = Level4`, line 26; `ElevationTokens.kt`, line 28: 8 dp); focused and pressed stay at level 3 (`FocusedContainerElevation` and `PressedContainerElevation`, lines 24 and 29). The shadow accepts a `$token`, but not an expression, so the level 4 one (the two shadows of `elevation-4-point` and `elevation-4-ambient`) belongs to a separate node (`elevated shadow`, with the same background and the same shape, visible only when hovered) and the container's shadow disappears in that state. Focused and pressed draw the same (same opacity, 0.10, and same level).
 
 **What still differs from Compose**

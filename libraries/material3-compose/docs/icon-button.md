@@ -6,31 +6,31 @@ Annotation type: `icon-button` (Components layer).
 
 ## Fields
 
-| Key                  | Label              | Type   | Required | Options                                                  | Default    | Description                                                                                                                                                                                                    |
-| -------------------- | ------------------ | ------ | -------- | -------------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `icon`               | icon               | icon   | yes      | name of an icon of the set (`home`, `search`, `person`…) | `favorite` | Icon of the button.                                                                                                                                                                                            |
-| `contentDescription` | contentDescription | string | no       |                                                          |            | Accessibility text of the button (goes in the Icon's `contentDescription`). Empty = no name for screen readers.                                                                                                |
-| `style`              | style              | enum   | no       | `standard`, `filled`, `tonal`, `outlined`                | `standard` | standard (IconButton), filled (FilledIconButton), tonal (FilledTonalIconButton) or outlined (OutlinedIconButton).                                                                                              |
-| `enabled`            | enabled            | enum   | no       | `true`, `false`                                          | `true`     | false disables the button.                                                                                                                                                                                     |
-| `interaction`        | interaction        | enum   | no       | `none`, `hovered`, `focused`, `pressed`                  | `none`     | Resting appearance of the interaction state: hovered, focused or pressed; none = no state layer. It only changes the drawing, it does not go in the code. With enabled false nothing is drawn (disabled wins). |
+| Key                  | Label              | Type   | Required | Options                                                                         | Default      | Description                                                                                                                                                                                                    |
+| -------------------- | ------------------ | ------ | -------- | ------------------------------------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `content`            | content            | icon   | yes      | name of an icon of the set (`home`, `search`, `person`…)                        | `favorite`   | Icon of the button.                                                                                                                                                                                            |
+| `contentDescription` | contentDescription | string | no       |                                                                                 |              | Accessibility text of the button (goes in the Icon's `contentDescription`). Empty = no name for screen readers.                                                                                                |
+| `composable`         | composable         | enum   | no       | `IconButton`, `FilledIconButton`, `FilledTonalIconButton`, `OutlinedIconButton` | `IconButton` | The composable that draws it: IconButton (standard), FilledIconButton, FilledTonalIconButton or OutlinedIconButton (OutlinedIconButton).                                                                       |
+| `enabled`            | enabled            | enum   | no       | `true`, `false`                                                                 | `true`       | false disables the button.                                                                                                                                                                                     |
+| `interaction`        | interaction        | enum   | no       | `none`, `hovered`, `focused`, `pressed`                                         | `none`       | Resting appearance of the interaction state: hovered, focused or pressed; none = no state layer. It only changes the drawing, it does not go in the code. With enabled false nothing is drawn (disabled wins). |
 
 ## Compose
 
 - Symbol: `androidx.compose.material3.IconButton`
 - File (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/IconButton.kt`
-- The `style` field chooses the symbol; values without their own case use the base one.
+- The `composable` field chooses the symbol; values without their own case use the base one.
 
-| `style`           | style        |
-| ----------------- | ------------ |
-| `standard` (base) | `IconButton` |
-| `filled`          | filled       |
-| `tonal`           | tonal        |
-| `outlined`        | outlined     |
+| `composable`            | symbol                  |
+| ----------------------- | ----------------------- |
+| `IconButton` (base)     | `IconButton`            |
+| `FilledIconButton`      | `FilledIconButton`      |
+| `FilledTonalIconButton` | `FilledTonalIconButton` |
+| `OutlinedIconButton`    | `OutlinedIconButton`    |
 
 How the annotation becomes the call (the values below are examples; the parameter names and expressions are those of `params` and `values` in `code`):
 
 ```kotlin
-IconButton( // style filled: FilledIconButton, tonal: FilledTonalIconButton, outlined: OutlinedIconButton
+IconButton( // composable FilledIconButton, FilledTonalIconButton or OutlinedIconButton changes the symbol
     onClick = { /* screen logic */ },
     enabled = true,
 ) {
@@ -40,16 +40,16 @@ IconButton( // style filled: FilledIconButton, tonal: FilledTonalIconButton, out
 
 Notes from `code` (what the tool hands to the agent):
 
-> `onClick` connects to the screen logic and the icon goes in `content = { Icon(Icons.Filled.<icon>, contentDescription = <contentDescription>) }` (without `contentDescription`, pass `null`). The container is 40 dp with a full shape; no style requires an opt-in. 1.4.0 does not ship the icons: the app adds `androidx.compose.material:material-icons-core` (or `-extended`) or uses a Material Symbol with `painterResource`.
+> `onClick` connects to the screen logic and the icon goes in `content = { Icon(Icons.Filled.<content>, contentDescription = <contentDescription>) }` (without `contentDescription`, pass `null`). The container is 40 dp with a full shape; no composable requires an opt-in. 1.4.0 does not ship the icons: the app adds `androidx.compose.material:material-icons-core` (or `-extended`) or uses a Material Symbol with `painterResource`.
 
 ## Examples
 
-- **Default**: icon=edit, contentDescription=Edit, style=standard
-- **Filled**: icon=add, contentDescription=Add, style=filled
-- **Disabled outlined**: icon=settings, contentDescription=Settings, style=outlined, enabled=false
-- **Hovered**: icon=edit, contentDescription=Edit, style=standard, interaction=hovered
-- **Focused**: icon=settings, contentDescription=Settings, style=outlined, interaction=focused
-- **Pressed**: icon=add, contentDescription=Add, style=tonal, interaction=pressed
+- **Default**: content=edit, contentDescription=Edit, composable=IconButton
+- **Filled**: content=add, contentDescription=Add, composable=FilledIconButton
+- **Disabled outlined**: content=settings, contentDescription=Settings, composable=OutlinedIconButton, enabled=false
+- **Hovered**: content=edit, contentDescription=Edit, composable=IconButton, interaction=hovered
+- **Focused**: content=settings, contentDescription=Settings, composable=OutlinedIconButton, interaction=focused
+- **Pressed**: content=add, contentDescription=Add, composable=FilledTonalIconButton, interaction=pressed
 
 ## Fidelity
 
@@ -63,12 +63,12 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 **How the drawing follows Compose**
 
-- A 40 by 40 container in the `corner-full` shape, with the 24 icon centered, drawn by the `icon` node (the set's name, as in `icon`).
+- A 40 by 40 container in the `corner-full` shape, with the 24 icon centered, drawn by the `icon` node (the set's name, as in `content`).
 - Standard: no background and an `on-surface` icon. Filled: `primary` / `on-primary`. Tonal: `secondary-container` / `on-secondary-container`. Outlined: no background, icon and 1 outline in `on-surface` (the commit's `outlinedIconButtonBorder` uses the content color, not the `outline-variant` token).
 - Disabled: filled and tonal become `on-surface` at 0.1 on the container; the icon and the outline go to 0.38 (`state-disabled-content`) over `on-surface`.
 - **Fields that change the drawing (an empty field draws exactly what the icon button drew before):**
   - `shape` (`none`, `extraSmall`, `small`, `medium`, `large`, `extraLarge`) sets the corner radius (tokens `corner-none` to `corner-extra-large`) of the `container`, the `outline` and the `state` layer; empty is `corner-full`.
-  - `width` (dp) is the border width of the **outlined** style (`BorderStroke(width, color)` of `OutlinedIconButton`); empty is 1. `color` (a role, no `custom`) is that border's color; empty is `on-surface`. Both change only the outline node, which only the outlined style draws; the disabled outline keeps its `state-disabled-content` opacity.
+  - `borderWidth` (dp) is the border width of the **outlined** composable (`BorderStroke(width, color)` of `OutlinedIconButton`); empty is 1. `borderColor` (a role, no `custom`) is that border's color; empty is `on-surface`. Both change only the outline node, which only the outlined style draws; the disabled outline keeps its `state-disabled-content` opacity.
 
 **Interaction state (`interaction` field)**
 
@@ -82,7 +82,7 @@ The field chooses the resting appearance of a state, as `enabled` chooses the di
 
 - No animated ripple and no transition between states (the drawing is a still frame). Compose defines no focus ring for this type at the pinned commit (none of its `*Tokens.kt` has `FocusIndicatorColor`): none is drawn.
 - The state layer of standard and outlined uses `on-surface-variant`, the color the tokens give to the state; the resting icon and outline stay in `on-surface` (the divergence above), so the layer does not have the same color as the icon in these two styles.
-- The content of `standard` and `outlined` is the `LocalContentColor` (`IconButtonDefaults.kt`, lines 44 and 515): the drawing reads the inherited content color (`on-surface` with no parent) when the button is enabled. `filled` and `tonal` have their own content (`on-primary`, `on-secondary-container`) and the disabled one follows `on-surface`: these do not inherit.
+- The content of `IconButton` and `OutlinedIconButton` is the `LocalContentColor` (`IconButtonDefaults.kt`, lines 44 and 515): the drawing reads the inherited content color (`on-surface` with no parent) when the button is enabled. `FilledIconButton` and `FilledTonalIconButton` have their own content (`on-primary`, `on-secondary-container`) and the disabled one follows `on-surface`: these do not inherit.
 - The disabled 0.1 on the container is literal in the component (the `state-disabled-container` token is 0.12).
 - `IconButton` has no container width parameter at the pinned commit (`smallContainerSize()` is 40 by 40), so the `Narrow` and `Wide` widths have no field.
 

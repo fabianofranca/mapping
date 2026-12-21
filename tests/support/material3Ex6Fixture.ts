@@ -7,6 +7,7 @@ import { absoluteBoxes, walk } from '../../src/model/components/scene';
 import type { PathNode, SceneNode } from '../../src/model/components/scene';
 import { drawIn, files, solid } from './material3Library';
 import { currentNodeName } from './material3OldNames';
+import { renameV1Values } from './material3Renames';
 import fixture from '../fixtures/material3-ex6-v1.json';
 
 export type Mode = 'light' | 'dark';
@@ -56,7 +57,8 @@ export function oldScenes(prefix: string): OldScene[] {
     .map(([key, s]) => ({
       key,
       id: s['id'] as string,
-      values: s['values'] as Values,
+      // B2 (#5564): the v1 values come under the Compose key names and the `composable` function names.
+      values: renameV1Values(s['id'] as string, s['values'] as Values) as Values,
       mode: s['mode'] as Mode,
       nodes: (s['nodes'] as string[]).map(parseNode),
     }));

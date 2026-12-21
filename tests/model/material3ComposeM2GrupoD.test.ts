@@ -48,7 +48,7 @@ const shadowsOf = (node: SceneNode) =>
 
 describe('M2 group D — fab, extended-fab and chip', () => {
   it('fab: 56 with corner-large (small 12, large 28), elevation 3, colors and icon by tokens', () => {
-    const regular = both('fab', { icon: 'add', size: 'regular' });
+    const regular = both('fab', { content: 'add', composable: 'FloatingActionButton' });
     expect(regular.light.root.width).toBe(56);
     expect(regular.light.root.height).toBe(56);
     expect(regular.light.root.type === 'frame' && regular.light.root.cornerRadius).toBe(
@@ -67,22 +67,26 @@ describe('M2 group D — fab, extended-fab and chip', () => {
       { color: AMBIENT, y: 4, blur: 8, spread: 3 },
     ]);
     const small = both('fab', {
-      icon: 'edit',
-      size: 'small',
+      content: 'edit',
+      composable: 'SmallFloatingActionButton',
       containerColor: 'tertiaryContainer',
     });
     expect(small.light.root.type === 'frame' && small.light.root.cornerRadius).toBe(12);
     expect(solid(small.dark.root.fills)).toBe('#633B48');
     expect(iconOf(small.dark, 'edit').color).toBe('#FFD8E4');
-    const large = both('fab', { icon: 'add', size: 'large' });
+    const large = both('fab', {
+      content: 'add',
+      composable: 'LargeFloatingActionButton',
+    });
     expect(large.light.root.type === 'frame' && large.light.root.cornerRadius).toBe(28);
     // FloatingActionButtonDefaults.LargeIconSize = 36 dp
     expect(iconOf(large.light, 'add').node?.width).toBe(36);
     // contentColorFor: surfaceVariant -> onSurfaceVariant, primary -> onPrimary
-    const variant = both('fab', { icon: 'add', containerColor: 'surfaceVariant' });
+    const variant = both('fab', { content: 'add', containerColor: 'surfaceVariant' });
     expect(iconOf(variant.dark, 'add').color).toBe('#CAC4D0');
     expect(
-      iconOf(both('fab', { icon: 'add', containerColor: 'primary' }).dark, 'add').color,
+      iconOf(both('fab', { content: 'add', containerColor: 'primary' }).dark, 'add')
+        .color,
     ).toBe('#381E72');
   });
 
@@ -125,7 +129,7 @@ describe('M2 group D — fab, extended-fab and chip', () => {
   it('chip: height 48 (the touch target, the 32 look inside), corner-small, colors by style in light and dark, label-large label and 18 icons', () => {
     const assist = both('chip', {
       label: 'Adicionar',
-      style: 'assist',
+      composable: 'AssistChip',
       leadingIcon: 'date_range',
     });
     expect(assist.light.root.height).toBe(48);
@@ -155,7 +159,7 @@ describe('M2 group D — fab, extended-fab and chip', () => {
     expect([aicon.x, abox.get(label(assist.light).id)!.x]).toEqual([8, 34]);
 
     // elevated: ElevatedContainerColor = surfaceContainerLow, level 1 elevation, no outline
-    const elevated = both('chip', { label: 'Map', style: 'assist-elevated' });
+    const elevated = both('chip', { label: 'Map', composable: 'ElevatedAssistChip' });
     expect(solid(paint(elevated.light).fills)).toBe('#F7F2FA');
     expect(solid(paint(elevated.dark).fills)).toBe('#1D1B20');
     expect(shadowsOf(paint(elevated.light))).toEqual([
@@ -165,7 +169,11 @@ describe('M2 group D — fab, extended-fab and chip', () => {
     expect(paint(elevated.light).stroke).toBeUndefined();
 
     // selected filter: secondaryContainer, no outline (SelectedOutlineWidth 0), onSecondaryContainer
-    const filter = both('chip', { label: 'Open', style: 'filter', selected: 'true' });
+    const filter = both('chip', {
+      label: 'Open',
+      composable: 'FilterChip',
+      selected: 'true',
+    });
     expect(solid(paint(filter.light).fills)).toBe('#E8DEF8');
     expect(solid(paint(filter.dark).fills)).toBe('#4A4458');
     expect(paint(filter.light).stroke).toBeUndefined();
@@ -173,14 +181,18 @@ describe('M2 group D — fab, extended-fab and chip', () => {
     expect(solid(label(filter.dark).fills)).toBe('#E8DEF8');
     expect(iconOf(filter.light, 'done').color).toBe('#1D192B');
     // unselected filter: onSurfaceVariant label, primary leading icon
-    const plain = both('chip', { label: 'Open', style: 'filter', leadingIcon: 'star' });
+    const plain = both('chip', {
+      label: 'Open',
+      composable: 'FilterChip',
+      leadingIcon: 'star',
+    });
     expect(solid(label(plain.dark).fills)).toBe('#CAC4D0');
     expect(iconOf(plain.light, 'star').color).toBe('#6750A4');
 
     // input: onSurfaceVariant trailing icon; padding 4 + 8 without a leading icon
     const input = both('chip', {
       label: 'ana@example.com',
-      style: 'input',
+      composable: 'InputChip',
       trailingIcon: 'close',
     });
     expect(iconOf(input.light, 'close').color).toBe('#49454F');
@@ -190,7 +202,7 @@ describe('M2 group D — fab, extended-fab and chip', () => {
     // disabled: onSurface at 0.38 on the content and 0.12 on the container and the outline
     const off = both('chip', {
       label: 'Map',
-      style: 'assist-elevated',
+      composable: 'ElevatedAssistChip',
       enabled: 'false',
     });
     expect(solid(label(off.dark).fills)).toBe('#E6E0E9');
@@ -199,7 +211,11 @@ describe('M2 group D — fab, extended-fab and chip', () => {
     const container = named(off.light.root, 'disabled container');
     expect(solid(container?.fills ?? [])).toBe('#1D1B20');
     expect(container?.opacity).toBe(0.12);
-    const outline = both('chip', { label: 'Map', style: 'assist', enabled: 'false' });
+    const outline = both('chip', {
+      label: 'Map',
+      composable: 'AssistChip',
+      enabled: 'false',
+    });
     const edge = named(outline.light.root, 'disabled outline');
     expect(solid(edge?.stroke?.paints ?? [])).toBe('#1D1B20');
     expect(edge?.opacity).toBe(0.12);
@@ -207,8 +223,8 @@ describe('M2 group D — fab, extended-fab and chip', () => {
 
   it('all combinations of style, selection, state and icons draw without warnings in light and dark', () => {
     const styles = [
-      ...['assist', 'assist-elevated', 'filter', 'filter-elevated'],
-      ...['input', 'suggestion', 'suggestion-elevated'],
+      ...['AssistChip', 'ElevatedAssistChip', 'FilterChip', 'ElevatedFilterChip'],
+      ...['InputChip', 'SuggestionChip', 'ElevatedSuggestionChip'],
     ];
     for (const mode of ['light', 'dark'] as const) {
       for (const style of styles) {
@@ -219,15 +235,30 @@ describe('M2 group D — fab, extended-fab and chip', () => {
               { leadingIcon: 'star' },
               { trailingIcon: 'close' },
             ]) {
-              const values = { label: 'Chip', style, selected, enabled, ...icons };
+              const values = {
+                label: 'Chip',
+                composable: style,
+                selected,
+                enabled,
+                ...icons,
+              };
               const d = drawIn(catalog, entryOf('chip'), values, mode);
               expect(d.warnings, JSON.stringify(values)).toEqual([]);
             }
           }
         }
       }
-      for (const size of ['small', 'regular', 'large']) {
-        const d = drawIn(catalog, entryOf('fab'), { icon: 'add', size }, mode);
+      for (const size of [
+        'SmallFloatingActionButton',
+        'FloatingActionButton',
+        'LargeFloatingActionButton',
+      ]) {
+        const d = drawIn(
+          catalog,
+          entryOf('fab'),
+          { content: 'add', composable: size },
+          mode,
+        );
         expect(d.warnings, size).toEqual([]);
       }
       for (const expanded of ['true', 'false']) {

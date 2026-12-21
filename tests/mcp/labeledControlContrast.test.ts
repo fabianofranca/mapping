@@ -32,11 +32,11 @@ const screen = (alias: string, name: string, background: unknown) => [
       children: [
         {
           type: 'material3-compose/button',
-          values: { label: 'Send', style: 'tonal' },
+          values: { contentText: 'Send', composable: 'FilledTonalButton' },
         },
         {
           type: 'material3-compose/button',
-          values: { label: 'Report a problem', style: 'outlined' },
+          values: { contentText: 'Report a problem', composable: 'OutlinedButton' },
         },
       ],
     },

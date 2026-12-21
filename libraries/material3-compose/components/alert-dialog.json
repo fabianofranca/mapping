@@ -13,13 +13,13 @@
     "height": "hug"
   },
   "preview": {
-    "style": "standard",
+    "composable": "AlertDialog",
     "title": "Discard draft?",
     "text": "The draft will be deleted and cannot be recovered.",
     "confirmButton": "Discard",
     "dismissButton": "Cancel",
     "icon": "delete",
-    "contentDescription": ""
+    "iconContentDescription": ""
   },
   "template": {
     "type": "frame",

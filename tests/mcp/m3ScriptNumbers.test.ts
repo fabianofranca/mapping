@@ -19,7 +19,7 @@ interface Planned {
 }
 
 const M3 = 'material3-compose';
-const BUTTON = { type: `${M3}/button`, values: { label: 'Button' } };
+const BUTTON = { type: `${M3}/button`, values: { contentText: 'Button' } };
 
 let base: string;
 let mcp: Connection;

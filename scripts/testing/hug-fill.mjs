@@ -8,7 +8,7 @@
 //   label `Ok`           -> 96  (the minimum)
 //   label `Settings`     -> 107 (its content)
 //   label of 40 letters  -> 136 (the maximum; the text is cut with an ellipsis)
-// With `two`, a second `fill` label (the `leadingIconDescription` field) goes after the first and the row
+// With `two`, a second `fill` label (the `leadingIconContentDescription` field) goes after the first and the row
 // gets one more gap (8). The frame measures the smallest width at which the equal split gives each label
 // its content, never below 96 nor above 136:
 //   `Ok` and `Ok`        -> 100
@@ -45,7 +45,7 @@ const chip = {
     children: [
       { type: 'rect', name: 'icon', width: 24, height: 24, fill: '#6750A4' },
       label('label'),
-      ...(two ? [label('leadingIconDescription')] : []),
+      ...(two ? [label('leadingIconContentDescription')] : []),
     ],
   },
 };

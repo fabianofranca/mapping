@@ -358,10 +358,16 @@ describe('dropdown-menu (MenuTokens.kt)', () => {
     hasEnabled: false,
     examples: FIELD_EXAMPLES,
     variants: [
-      { style: 'menu', expanded: 'true', items },
-      { style: 'exposed', expanded: 'false', label: 'Country', value: 'Brazil', items },
+      { composable: 'DropdownMenu', expanded: 'true', items },
       {
-        style: 'exposed',
+        composable: 'ExposedDropdownMenu',
+        expanded: 'false',
+        label: 'Country',
+        value: 'Brazil',
+        items,
+      },
+      {
+        composable: 'ExposedDropdownMenu',
         expanded: 'true',
         label: 'Language',
         value: 'Portuguese',
@@ -381,7 +387,7 @@ describe('dropdown-menu (MenuTokens.kt)', () => {
   it('the exposed field has the indicator of 2 in primary with focus', () => {
     for (const mode of MODES) {
       const v = {
-        style: 'exposed',
+        composable: 'ExposedDropdownMenu',
         expanded: 'false',
         label: 'Country',
         value: 'Brazil',
@@ -401,7 +407,7 @@ describe('dropdown-menu (MenuTokens.kt)', () => {
       const layers = (its: unknown[], interaction: string) =>
         visibleNamed(
           'dropdown-menu',
-          { style: 'menu', expanded: 'true', items: its, interaction },
+          { composable: 'DropdownMenu', expanded: 'true', items: its, interaction },
           mode,
           'state',
         );
@@ -410,14 +416,14 @@ describe('dropdown-menu (MenuTokens.kt)', () => {
       const none = items.map((r) => ({ ...r, selected: 'false' }));
       const base = json(
         'dropdown-menu',
-        { style: 'menu', expanded: 'true', items: none },
+        { composable: 'DropdownMenu', expanded: 'true', items: none },
         mode,
       );
       for (const interaction of FIELD_STATES)
         expect(
           json(
             'dropdown-menu',
-            { style: 'menu', expanded: 'true', items: none, interaction },
+            { composable: 'DropdownMenu', expanded: 'true', items: none, interaction },
             mode,
           ),
         ).toBe(base);
@@ -429,7 +435,12 @@ describe('dropdown-menu (MenuTokens.kt)', () => {
       const its = [{ ...row('Edit', 'edit', 'true'), enabled: 'false' }];
       const layers = visibleNamed(
         'dropdown-menu',
-        { style: 'menu', expanded: 'true', items: its, interaction: 'focused' },
+        {
+          composable: 'DropdownMenu',
+          expanded: 'true',
+          items: its,
+          interaction: 'focused',
+        },
         mode,
         'state',
       );
@@ -442,7 +453,7 @@ describe('dropdown-menu (MenuTokens.kt)', () => {
       const its = [{ ...row('Edit', 'edit', 'true'), enabled: 'false' }];
       const on = json(
         'dropdown-menu',
-        { style: 'menu', expanded: 'true', items: its },
+        { composable: 'DropdownMenu', expanded: 'true', items: its },
         mode,
       );
       expect(on.toLowerCase()).not.toContain(hex('secondary-container', mode));

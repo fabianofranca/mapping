@@ -129,7 +129,7 @@ function PropertiesTable({ fields }: { readonly fields: readonly CatalogField[] 
                   {field.key}
                 </code>
               </th>
-              <td>{field.label}</td>
+              <td>{field.label === field.key ? '' : field.label}</td>
               <td>{t(TYPE_LABEL[field.type])}</td>
               <td>{field.required ? t('catalog.page.yes') : ''}</td>
               <td>

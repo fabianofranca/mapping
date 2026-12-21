@@ -9,7 +9,12 @@ import { approximateMeasurer, instantiate } from '../../src/model/components/ins
 import { resolveTokens } from '../../src/model/components/tokens';
 import { defaultValues } from '../../src/model/libraryDrawing';
 import type { Paint, SceneNode, TextNode } from '../../src/model/components/scene';
-import { isV1Weight, renameV1Field, renameV1Values } from './material3Renames';
+import {
+  isV1Dropped,
+  isV1Weight,
+  renameV1Field,
+  renameV1Values,
+} from './material3Renames';
 
 export const ROOT = join(__dirname, '../../libraries/material3-compose');
 export const SPEC_FILE = 'material3-compose.spec.json';
@@ -314,7 +319,7 @@ const EX4_FIELDS: Record<string, string[]> = { 'date-picker': ['month', 'year'] 
 const MF5_FIELDS: Record<string, string[]> = {
   'date-picker': ['today'],
   chip: ['avatar'],
-  divider: ['color', 'insetStart', 'insetEnd'],
+  divider: ['color', 'paddingStart', 'paddingEnd'],
   'progress-indicator': ['trackColor', 'strokeCap'],
 };
 const MF5_EXAMPLES: Record<string, string[]> = {
@@ -351,8 +356,8 @@ export const IMPORTED_FIELDS: Record<string, string[]> = {
     'containerColor',
     'contentColor',
     'tonalElevation',
-    'horizontal',
-    'vertical',
+    'contentPaddingHorizontal',
+    'contentPaddingVertical',
   ],
   'bottom-sheet': [
     'sheetMaxWidth',
@@ -382,9 +387,9 @@ export const IMPORTED_FIELDS: Record<string, string[]> = {
     'hoveredElevation',
     'disabledElevation',
     'borderWidth',
-    'color',
-    'horizontal',
-    'vertical',
+    'borderColor',
+    'contentPaddingHorizontal',
+    'contentPaddingVertical',
   ],
   card: [
     'shape',
@@ -401,14 +406,14 @@ export const IMPORTED_FIELDS: Record<string, string[]> = {
     'draggedElevation',
     'disabledElevation',
     'borderWidth',
-    'color',
+    'borderColor',
   ],
   carousel: [
     'userScrollEnabled',
     'minSmallItemWidth',
     'maxSmallItemWidth',
-    'horizontal',
-    'vertical',
+    'contentPaddingHorizontal',
+    'contentPaddingVertical',
     'maxItemWidth',
   ],
   checkbox: [
@@ -435,8 +440,8 @@ export const IMPORTED_FIELDS: Record<string, string[]> = {
     'hoveredElevation',
     'draggedElevation',
     'disabledElevation',
-    'width',
-    'color',
+    'borderWidth',
+    'borderColor',
     'iconColor',
     'disabledLeadingIconColor',
     'disabledTrailingIconColor',
@@ -481,8 +486,8 @@ export const IMPORTED_FIELDS: Record<string, string[]> = {
     'containerColor',
     'tonalElevation',
     'shadowElevation',
-    'width',
-    'color',
+    'borderWidth',
+    'borderColor',
   ],
   'extended-fab': [
     'shape',
@@ -501,8 +506,8 @@ export const IMPORTED_FIELDS: Record<string, string[]> = {
     'hoveredElevation',
   ],
   'horizontal-pager': ['horizontal', 'vertical', 'beyondViewportPageCount'],
-  'icon-button': ['shape', 'width', 'color'],
-  'icon-toggle-button': ['shape', 'width', 'color'],
+  'icon-button': ['shape', 'borderWidth', 'borderColor'],
+  'icon-toggle-button': ['shape', 'borderWidth', 'borderColor'],
   image: ['alpha'],
   'lazy-column': ['horizontal', 'vertical', 'userScrollEnabled'],
   'lazy-row': ['horizontal', 'vertical', 'userScrollEnabled'],
@@ -730,8 +735,13 @@ const A4_FIELDS: Record<string, string[]> = {
   switch: ['thumbIcon'],
   'swipe-to-dismiss': ['icon'],
 };
+/** B2 (#5564): the label fields that follow the Compose `contentDescription` names. */
+const A4_RENAMED: Record<string, string[]> = {
+  chip: ['leadingIconContentDescription', 'trailingIconContentDescription'],
+  'bottom-app-bar': ['floatingActionButtonContentDescription'],
+};
 const a4Keys = (id: string): string[] =>
-  (A4_FIELDS[id] ?? []).map((k) => `${k}Description`);
+  A4_RENAMED[id] ?? (A4_FIELDS[id] ?? []).map((k) => `${k}Description`);
 /** The examples that A4 added (labeled and unlabeled actions of the top app bar, for the accessibility script). */
 const A4_EXAMPLES: Record<string, string[]> = {
   'top-app-bar': ['Labeled actions', 'Actions without a label'],
@@ -807,20 +817,13 @@ const FILL_OPTION: Record<string, string> = {
   width: 'fillMaxWidth',
   height: 'fillMaxHeight',
 };
-/** The values of a v1 preview or example in the new names (see `v1Renamed`). */
+/** The values of a v1 preview or example in the new names (see `v1Renamed`): run after `v1IconValues`, which reads the v1 keys. */
 export function renameValues(
   id: string,
   values: Record<string, unknown> | undefined,
 ): Record<string, unknown> | undefined {
   if (values === undefined) return undefined;
-  return Object.fromEntries(
-    Object.entries(values)
-      .filter(([k]) => k !== 'weight')
-      .map(([k, v]) => [
-        RENAMED_KEYS[id]?.[k] ?? k,
-        v === 'fill' && FILL_OPTION[k] !== undefined ? FILL_OPTION[k] : v,
-      ]),
-  );
+  return renameV1Values(id, values);
 }
 export function v1Renamed<T extends { fields: Raw[]; examples?: Raw[] }>(
   id: string,
@@ -841,8 +844,16 @@ export function v1Renamed<T extends { fields: Raw[]; examples?: Raw[] }>(
         ...(f.default === 'fill' && fill !== undefined ? { default: fill } : {}),
       };
     });
+  // The example values keep their v1 keys here: `v1WithEstados` reads the icons by them and renames them afterwards.
   const examples = type.examples?.map((e) =>
-    e.values === undefined ? e : { ...e, values: renameValues(id, e.values) },
+    e.values === undefined
+      ? e
+      : {
+          ...e,
+          values: Object.fromEntries(
+            Object.entries(e.values).filter(([k]) => k !== 'weight'),
+          ),
+        },
   );
   return { ...type, fields, ...(examples === undefined ? {} : { examples }) };
 }
@@ -860,7 +871,7 @@ export function v1WithEstados(
   const before = v1Renamed(id, beforeType as { fields: Raw[]; examples?: Raw[] });
   const noDefault = V1_NO_DEFAULT[id];
   const expectedFields = before.fields
-    .filter((f) => !isV1Weight(f))
+    .filter((f) => !isV1Weight(f) && !isV1Dropped(id, f))
     .map((f) => renameV1Field(id, f))
     .map(iconField)
     .map((f) => {

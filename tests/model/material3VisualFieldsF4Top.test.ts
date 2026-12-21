@@ -395,29 +395,43 @@ function itemBoxes(values: Values, size?: Size) {
   walk(carouselDraw(values, size).root, 0, 0);
   return out;
 }
+const COMPOSABLES = {
+  'multi-browse': 'HorizontalMultiBrowseCarousel',
+  uncontained: 'HorizontalUncontainedCarousel',
+  'centered-hero': 'HorizontalCenteredHeroCarousel',
+};
 const round = (n: number) => Math.round(n * 100) / 100;
 
 describe('carousel small item width (minSmallItemWidth, maxSmallItemWidth)', () => {
   it('multi-browse today: the small item is 40 wide at 360', () => {
-    const items = itemBoxes({ style: 'multi-browse' });
+    const items = itemBoxes({ composable: 'HorizontalMultiBrowseCarousel' });
     expect(round(items[items.length - 1]!.w)).toBe(40);
   });
   it('minSmallItemWidth raises the floor of the small item', () => {
-    const items = itemBoxes({ style: 'multi-browse', minSmallItemWidth: 52 });
+    const items = itemBoxes({
+      composable: 'HorizontalMultiBrowseCarousel',
+      minSmallItemWidth: 52,
+    });
     expect(round(items[items.length - 1]!.w)).toBe(52);
   });
   it('maxSmallItemWidth caps the small item', () => {
     const wide = { width: 440, height: 205 };
-    const base = itemBoxes({ style: 'multi-browse' }, wide);
+    const base = itemBoxes({ composable: 'HorizontalMultiBrowseCarousel' }, wide);
     const small = base[base.length - 1]!.w;
     expect(small).toBeGreaterThan(40);
-    const capped = itemBoxes({ style: 'multi-browse', maxSmallItemWidth: 42 }, wide);
+    const capped = itemBoxes(
+      { composable: 'HorizontalMultiBrowseCarousel', maxSmallItemWidth: 42 },
+      wide,
+    );
     expect(capped[capped.length - 1]!.w).toBeLessThanOrEqual(42);
   });
   it('centered-hero: the small items give way down to minSmallItemWidth', () => {
-    const items = itemBoxes({ style: 'centered-hero' });
+    const items = itemBoxes({ composable: 'HorizontalCenteredHeroCarousel' });
     expect(round(items[0]!.x)).toBe(48);
-    const moved = itemBoxes({ style: 'centered-hero', minSmallItemWidth: 52 });
+    const moved = itemBoxes({
+      composable: 'HorizontalCenteredHeroCarousel',
+      minSmallItemWidth: 52,
+    });
     expect(round(moved[0]!.x)).toBe(60);
     expect(round(moved[0]!.w)).toBe(round(items[0]!.w - 24));
   });
@@ -426,9 +440,12 @@ describe('carousel small item width (minSmallItemWidth, maxSmallItemWidth)', () 
 describe('carousel maxItemWidth', () => {
   it('centered-hero: a cap below the hero width adds large items that fit it', () => {
     const wide = { width: 480, height: 205 };
-    const uncapped = itemBoxes({ style: 'centered-hero' }, wide);
+    const uncapped = itemBoxes({ composable: 'HorizontalCenteredHeroCarousel' }, wide);
     expect(round(uncapped[0]!.w)).toBe(384);
-    const capped = itemBoxes({ style: 'centered-hero', maxItemWidth: 160 }, wide);
+    const capped = itemBoxes(
+      { composable: 'HorizontalCenteredHeroCarousel', maxItemWidth: 160 },
+      wide,
+    );
     expect(capped[0]!.w).toBeLessThanOrEqual(160);
     expect(capped[0]!.w).toBeGreaterThan(100);
     expect(capped.length).toBeGreaterThan(1);
@@ -436,48 +453,57 @@ describe('carousel maxItemWidth', () => {
   });
   it('a cap above the hero width changes nothing', () => {
     const wide = { width: 480, height: 205 };
-    expect(itemBoxes({ style: 'centered-hero', maxItemWidth: 1000 }, wide)).toEqual(
-      itemBoxes({ style: 'centered-hero' }, wide),
-    );
+    expect(
+      itemBoxes(
+        { composable: 'HorizontalCenteredHeroCarousel', maxItemWidth: 1000 },
+        wide,
+      ),
+    ).toEqual(itemBoxes({ composable: 'HorizontalCenteredHeroCarousel' }, wide));
   });
 });
 
 describe('carousel contentPadding (horizontal, vertical)', () => {
-  for (const style of ['multi-browse', 'uncontained', 'centered-hero'])
-    it(`${style}: vertical shrinks the item height and offsets it`, () => {
-      const items = itemBoxes({ style, vertical: 12 });
+  for (const composable of Object.values(COMPOSABLES))
+    it(`${composable}: vertical shrinks the item height and offsets it`, () => {
+      const items = itemBoxes({ composable, contentPaddingVertical: 12 });
       expect(items.length).toBeGreaterThan(0);
       for (const i of items) {
         expect(i.y).toBe(12);
         expect(i.h).toBe(205 - 24);
       }
     });
-  for (const style of ['multi-browse', 'uncontained', 'centered-hero'])
-    it(`${style}: horizontal starts the strip inset and lays the items out in the narrower width`, () => {
-      const items = itemBoxes({ style, horizontal: 16 });
-      const base = itemBoxes({ style });
+  for (const composable of Object.values(COMPOSABLES))
+    it(`${composable}: horizontal starts the strip inset and lays the items out in the narrower width`, () => {
+      const items = itemBoxes({ composable, contentPaddingHorizontal: 16 });
+      const base = itemBoxes({ composable });
       expect(round(items[0]!.x)).toBe(round(base[0]!.x + 16));
       const last = items[items.length - 1]!;
       expect(last.x + last.w).toBeLessThanOrEqual(360 - 16 + 0.01);
     });
   it('multi-browse: the arrangement is the one of the narrower width', () => {
-    const padded = itemBoxes({ style: 'multi-browse', horizontal: 20 });
-    const narrow = itemBoxes({ style: 'multi-browse' }, { width: 320, height: 205 });
+    const padded = itemBoxes({
+      composable: 'HorizontalMultiBrowseCarousel',
+      contentPaddingHorizontal: 20,
+    });
+    const narrow = itemBoxes(
+      { composable: 'HorizontalMultiBrowseCarousel' },
+      { width: 320, height: 205 },
+    );
     expect(padded.map((i) => round(i.w))).toEqual(narrow.map((i) => round(i.w)));
   });
 });
 
 describe('carousel empty fields draw what they drew before', () => {
   for (const mode of ['light', 'dark'] as const)
-    for (const style of ['multi-browse', 'uncontained', 'centered-hero'])
+    for (const composable of Object.values(COMPOSABLES))
       for (const width of [200, 360, 440, 600])
         for (const count of [1, 2, 3, 6])
-          it(`${mode} ${style} ${width} wide, ${count} items`, () => {
+          it(`${mode} ${composable} ${width} wide, ${count} items`, () => {
             expectSameAsBefore(
               'carousel',
               {
                 items: ITEMS(count),
-                style,
+                composable,
                 itemSpacing: 8,
                 preferredItemWidth: 186,
                 itemWidth: 140,

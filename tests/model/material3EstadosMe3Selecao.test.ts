@@ -95,8 +95,29 @@ describe('chip: interaction field', () => {
   const entry = findEntry(catalog, 'chip')!;
   exampleFor('chip', entry, ['hovered', 'focused', 'pressed', 'dragged']);
 
-  const draw = (values: Values, mode: 'light' | 'dark') =>
-    drawIn(catalog, entry, { label: 'Open now', ...values }, mode);
+  // B2 (#5564): the style keeps the table's short name, and the field that carries it is `composable`.
+  const COMPOSABLES: Record<string, string> = {
+    assist: 'AssistChip',
+    'assist-elevated': 'ElevatedAssistChip',
+    filter: 'FilterChip',
+    'filter-elevated': 'ElevatedFilterChip',
+    input: 'InputChip',
+    suggestion: 'SuggestionChip',
+    'suggestion-elevated': 'ElevatedSuggestionChip',
+  };
+  const draw = (values: Values, mode: 'light' | 'dark') => {
+    const { style, ...rest } = values as Record<string, unknown>;
+    return drawIn(
+      catalog,
+      entry,
+      {
+        label: 'Open now',
+        ...rest,
+        ...(style === undefined ? {} : { composable: COMPOSABLES[style as string] }),
+      } as Parameters<typeof drawIn>[2],
+      mode,
+    );
+  };
   const CASES: [string, string][] = [
     ['assist', 'false'],
     ['assist-elevated', 'false'],
@@ -246,8 +267,24 @@ describe('card: interaction field', () => {
   const entry = findEntry(catalog, 'card')!;
   exampleFor('card', entry, ['hovered', 'focused', 'pressed', 'dragged']);
 
-  const draw = (values: Values, mode: 'light' | 'dark') =>
-    drawIn(catalog, entry, { title: 'Rosa Beach', ...values }, mode);
+  const COMPOSABLES: Record<string, string> = {
+    filled: 'Card',
+    elevated: 'ElevatedCard',
+    outlined: 'OutlinedCard',
+  };
+  const draw = (values: Values, mode: 'light' | 'dark') => {
+    const { style, ...rest } = values as Record<string, unknown>;
+    return drawIn(
+      catalog,
+      entry,
+      {
+        title: 'Rosa Beach',
+        ...rest,
+        ...(style === undefined ? {} : { composable: COMPOSABLES[style as string] }),
+      } as Parameters<typeof drawIn>[2],
+      mode,
+    );
+  };
   const STYLES = ['filled', 'elevated', 'outlined'];
   const STATES = ['hovered', 'focused', 'pressed', 'dragged'];
 

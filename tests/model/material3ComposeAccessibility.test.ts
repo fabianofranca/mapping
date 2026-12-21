@@ -28,7 +28,7 @@ type Expected = { role: string; label?: string[]; required?: false };
 
 /** Decision 11: role and label per type (`icon-toggle-button` is `checkbox`: `Role.Checkbox` in `IconButton.kt`). */
 const ROLES: Record<string, Expected> = {
-  button: { role: 'button', label: ['label'] },
+  button: { role: 'button', label: ['contentText'] },
   'extended-fab': { role: 'button', label: ['text'] },
   fab: { role: 'button', label: ['contentDescription'] },
   'icon-button': { role: 'button', label: ['contentDescription'] },
@@ -76,11 +76,22 @@ type ExpectedPart = {
   required?: false;
 };
 
-const field = (key: string, role: string, required?: false): ExpectedPart => ({
+/** The label field of an icon field: `<field>Description`, or `<field>ContentDescription` where Compose names it so (B2 of #5564). */
+const descriptionKey = (id: string, key: string): string =>
+  (id === 'chip' && key.endsWith('Icon')) ||
+  (id === 'bottom-app-bar' && key === 'floatingActionButton')
+    ? `${key}ContentDescription`
+    : `${key}Description`;
+const field = (
+  key: string,
+  role: string,
+  required?: false,
+  label = `${key}Description`,
+): ExpectedPart => ({
   id: key,
   when: key,
   role,
-  label: [`${key}Description`],
+  label: [label],
   ...(required === undefined ? {} : { required }),
 });
 const row = (
@@ -101,17 +112,25 @@ const PARTS: Record<string, ExpectedPart[]> = {
   'top-app-bar': ['navigationIcon', 'actionIcon1', 'actionIcon2'].map((k) =>
     field(k, 'button'),
   ),
+  // B2 (#5564): the action icons are `icon-button` children of the `actions` slot, so only the FAB stays a part.
   'bottom-app-bar': [
-    ...['actionIcon1', 'actionIcon2', 'actionIcon3', 'actionIcon4'],
-    'floatingActionButton',
-  ].map((k) => field(k, 'button')),
+    field(
+      'floatingActionButton',
+      'button',
+      undefined,
+      'floatingActionButtonContentDescription',
+    ),
+  ],
   'text-field': [field('leadingIcon', 'image', false), field('trailingIcon', 'button')],
   'secure-text-field': [
     field('leadingIcon', 'image', false),
     field('trailingIcon', 'button'),
   ],
   'search-bar': [field('leadingIcon', 'image', false), field('trailingIcon', 'button')],
-  chip: [field('leadingIcon', 'image', false), field('trailingIcon', 'image', false)],
+  chip: [
+    field('leadingIcon', 'image', false, 'leadingIconContentDescription'),
+    field('trailingIcon', 'image', false, 'trailingIconContentDescription'),
+  ],
   switch: [field('thumbIcon', 'image', false)],
   'swipe-to-dismiss': [field('icon', 'image', false)],
   'alert-dialog': [
@@ -119,7 +138,7 @@ const PARTS: Record<string, ExpectedPart[]> = {
       id: 'icon',
       when: 'icon',
       role: 'image',
-      label: ['contentDescription'],
+      label: ['iconContentDescription'],
       required: false,
     },
   ],
@@ -135,10 +154,7 @@ const PARTS: Record<string, ExpectedPart[]> = {
 /** The new optional `string` fields (`<field>Description`) and the new columns (`iconDescription`). */
 const NEW_FIELDS: Record<string, string[]> = {
   'top-app-bar': ['navigationIcon', 'actionIcon1', 'actionIcon2'],
-  'bottom-app-bar': [
-    ...['actionIcon1', 'actionIcon2', 'actionIcon3', 'actionIcon4'],
-    'floatingActionButton',
-  ],
+  'bottom-app-bar': ['floatingActionButton'],
   'text-field': ['leadingIcon', 'trailingIcon'],
   'secure-text-field': ['leadingIcon', 'trailingIcon'],
   'search-bar': ['leadingIcon', 'trailingIcon'],
@@ -202,11 +218,11 @@ describe('Material 3 (Compose): accessibility of the library (A4, decision 11)',
   it('chip: the resolved role per style is checkbox for filter, filter-elevated and input, button for the rest', () => {
     const a = accessibilityOf('chip');
     expect(a?.role).toBe('button');
-    expect(a?.variants?.field).toBe('style');
-    const style = typeOf('chip').fields.find((f) => f.key === 'style');
+    expect(a?.variants?.field).toBe('composable');
+    const style = typeOf('chip').fields.find((f) => f.key === 'composable');
     const styles = style?.type === 'enum' ? style.options : [];
     expect(styles).toHaveLength(7);
-    const checkbox = ['filter', 'filter-elevated', 'input'];
+    const checkbox = ['FilterChip', 'ElevatedFilterChip', 'InputChip'];
     expect(Object.keys(a?.variants?.cases ?? {}).sort()).toEqual([...checkbox].sort());
     for (const style of styles) {
       const role = a?.variants?.cases[style]?.role ?? a?.role;
@@ -284,8 +300,8 @@ describe('Material 3 (Compose): the label fields and columns are new, optional a
     (id, keys) => {
       const type = typeOf(id);
       for (const key of keys) {
-        const f = find(type, `${key}Description`);
-        expect(f, `${id}.${key}Description`).toBeDefined();
+        const f = find(type, descriptionKey(id, key));
+        expect(f, `${id}.${descriptionKey(id, key)}`).toBeDefined();
         expect(f?.type).toBe('string');
         expect(f?.required ?? false).toBe(false);
         expect(

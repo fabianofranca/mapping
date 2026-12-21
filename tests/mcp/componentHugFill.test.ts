@@ -142,8 +142,8 @@ describe('hug-fill.mjs (R25: fill inside hug)', () => {
   });
 
   it('two labels: the width is the smallest at which the equal split gives each its content', async () => {
-    const width = (label: string, leadingIconDescription: string) =>
-      widthOf('m3-hug2-p', { label, leadingIconDescription }, 'create').then(
+    const width = (label: string, leadingIconContentDescription: string) =>
+      widthOf('m3-hug2-p', { label, leadingIconContentDescription }, 'create').then(
         (r) => r.width,
       );
     expect(await width('Ok', 'Ok')).toBe(98);
@@ -190,12 +190,12 @@ describe('hug-fill.mjs (R25: fill inside hug)', () => {
         background: '#FFFFFF',
       },
       ...pairs.map(
-        ([label, leadingIconDescription], i) =>
+        ([label, leadingIconContentDescription], i) =>
           ({
             op: 'create_marking',
             container: '$screen',
             rect: { x: 20, y: 10 + 50 * i, width: widths[i]!, height: 40 },
-            annotation: { type: TYPE, values: { label, leadingIconDescription } },
+            annotation: { type: TYPE, values: { label, leadingIconContentDescription } },
           }) as Operation,
       ),
     ];

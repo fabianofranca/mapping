@@ -267,36 +267,33 @@ describe('M4 group A — top-app-bar', () => {
 describe('M4 group A — bottom-app-bar', () => {
   it('80 bar (BottomAppBarTokens.ContainerHeight) in surface-container, with no shadow or shape', () => {
     for (const mode of MODES) {
-      const d = both('bottom-app-bar', { actionIcon1: 'check' })[mode];
+      const d = both('bottom-app-bar', {})[mode];
       expect(d.root.height).toBe(80);
       expect(fillOf(d, 'bottom app bar')).toBe(tok('surface-container', mode));
       expect(d.root.effects).toEqual([]);
     }
   });
 
-  it('48 actions from 4 from the left, centered in the 80 bar (top 16), 24 icons in on-surface', () => {
+  it('the actions are a slot of icon-button children: a row from 4 from the left, centered in the 80 bar (top 4)', () => {
+    const slot = entryOf('bottom-app-bar').type.slots?.find((x) => x.id === 'actions');
+    expect(slot?.accepts).toContain('icon-button');
     for (const mode of MODES) {
-      const d = both('bottom-app-bar', {
-        actionIcon1: 'home',
-        actionIcon2: 'search',
-        actionIcon3: 'person',
-        actionIcon4: 'settings',
+      const d = both('bottom-app-bar', {})[mode];
+      const area = box(d, 'actions');
+      expect([area.x, area.y, area.height]).toEqual([4, 4, 72]);
+      // the content padding of the bar moves the slot (contentPaddingHorizontal / contentPaddingVertical)
+      const padded = both('bottom-app-bar', {
+        contentPaddingHorizontal: 10,
+        contentPaddingVertical: 6,
       })[mode];
-      [4, 52, 100, 148].forEach((x, i) => {
-        const area = box(d, `action ${i + 1}`);
-        expect([area.x, area.y, area.width, area.height]).toEqual([x, 16, 48, 48]);
-        const icon = iconIn(d, `action ${i + 1}`)!;
-        expect([icon.box.width, icon.box.height]).toEqual([24, 24]);
-        expect(icon.box.x - area.x).toBe(12);
-        expect(icon.color).toBe(tok('on-surface', mode));
-      });
+      const moved = box(padded, 'actions');
+      expect([moved.x, moved.y, moved.height]).toEqual([10, 6, 68]);
     }
   });
 
   it('56 FAB in the large shape (16) in secondary-container, 16 from the right and 12 from the top, no shadow; on-secondary-container icon', () => {
     for (const mode of MODES) {
       const d = both('bottom-app-bar', {
-        actionIcon1: 'check',
         floatingActionButton: 'add',
       })[mode];
       const fab = box(d, 'floating button');
@@ -315,11 +312,10 @@ describe('M4 group A — bottom-app-bar', () => {
     }
   });
 
-  it('no FAB and no action: only the container; an icon outside the set warns', () => {
+  it('no FAB: only the container and the empty slots; an icon outside the set warns', () => {
     const empty = both('bottom-app-bar', {}).light;
     expect(named(empty, 'floating button')).toBeUndefined();
-    expect(named(empty, 'action 1')).toBeUndefined();
-    const bad = both('bottom-app-bar', { actionIcon1: 'Does-not-exist' }).light;
+    const bad = both('bottom-app-bar', { floatingActionButton: 'Does-not-exist' }).light;
     expect(bad.warnings.some((w) => /unknown icon/.test(w))).toBe(true);
   });
 });
@@ -329,7 +325,7 @@ describe('M4 group A — dropdown-menu', () => {
     ({ items: rows }) as unknown as Values;
   const menu = (extra: Record<string, unknown> = {}): Values =>
     ({
-      style: 'menu',
+      composable: 'DropdownMenu',
       expanded: 'true',
       items: [
         { text: 'Edit', leadingIcon: 'edit', trailingIcon: '', enabled: 'true' },
@@ -457,7 +453,11 @@ describe('M4 group A — dropdown-menu', () => {
     for (const mode of MODES) {
       const d = drawBox(
         'dropdown-menu',
-        menu({ style: 'exposed', label: 'Language', value: 'Portuguese' }),
+        menu({
+          composable: 'ExposedDropdownMenu',
+          label: 'Language',
+          value: 'Portuguese',
+        }),
         412,
         300,
         mode,
@@ -481,7 +481,12 @@ describe('M4 group A — dropdown-menu', () => {
   it('exposed: 12/16 label over the 16/24 value when there is a value; in body-large when empty', () => {
     const filled = drawBox(
       'dropdown-menu',
-      menu({ style: 'exposed', expanded: 'false', label: 'Country', value: 'Brazil' }),
+      menu({
+        composable: 'ExposedDropdownMenu',
+        expanded: 'false',
+        label: 'Country',
+        value: 'Brazil',
+      }),
       280,
       200,
     );
@@ -493,7 +498,12 @@ describe('M4 group A — dropdown-menu', () => {
     expect(solid(textIn(filled, 'value')!.fills)).toBe(tok('on-surface', 'light'));
     const empty = drawBox(
       'dropdown-menu',
-      menu({ style: 'exposed', expanded: 'false', label: 'Country', value: '' }),
+      menu({
+        composable: 'ExposedDropdownMenu',
+        expanded: 'false',
+        label: 'Country',
+        value: '',
+      }),
       280,
       200,
     );
@@ -505,7 +515,12 @@ describe('M4 group A — dropdown-menu', () => {
     for (const mode of MODES) {
       const closed = drawBox(
         'dropdown-menu',
-        menu({ style: 'exposed', expanded: 'false', label: 'Country', value: 'Brazil' }),
+        menu({
+          composable: 'ExposedDropdownMenu',
+          expanded: 'false',
+          label: 'Country',
+          value: 'Brazil',
+        }),
         280,
         200,
         mode,
@@ -518,7 +533,7 @@ describe('M4 group A — dropdown-menu', () => {
       expect(named(closed, 'menu')).toBeUndefined();
       const open = drawBox(
         'dropdown-menu',
-        menu({ style: 'exposed', label: 'Country', value: 'Brazil' }),
+        menu({ composable: 'ExposedDropdownMenu', label: 'Country', value: 'Brazil' }),
         280,
         300,
         mode,

@@ -189,7 +189,7 @@ describe('example zip with new components in the proposal', () => {
     const existing = shown?.annotations.find(
       (a) => a.markingId === idOf(SHOWCASE_NAMES.existing),
     );
-    expect(existing?.values?.label).toBe('New value');
+    expect(existing?.values?.contentText).toBe('New value');
 
     // Current: no component created; nothing written to specs/ before applying.
     h.review.setView('before');

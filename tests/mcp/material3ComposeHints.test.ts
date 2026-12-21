@@ -57,14 +57,14 @@ async function hintsOf(type: string, values: Record<string, unknown>) {
 
 describe('button elevation (decision 20)', () => {
   it('a filled button with nothing filled writes no elevation', async () => {
-    const out = await hintsOf('button', { label: 'Save', style: 'filled' });
+    const out = await hintsOf('button', { contentText: 'Save', composable: 'Button' });
     expect(out).not.toContain('levation');
   });
 
   it('a filled button with defaultElevation 2 writes the buttonElevation factory', async () => {
     const out = await hintsOf('button', {
-      label: 'Save',
-      style: 'filled',
+      contentText: 'Save',
+      composable: 'Button',
       defaultElevation: 2,
     });
     expect(out).toContain(
@@ -76,22 +76,31 @@ describe('button elevation (decision 20)', () => {
     expect(out).not.toContain('disabledElevation');
   });
 
-  it.each(['outlined', 'text'])('a %s button writes no elevation', async (style) => {
-    expect(await hintsOf('button', { label: 'Save', style })).not.toContain('levation');
-    const filled = await hintsOf('button', {
-      label: 'Save',
-      style,
-      defaultElevation: 2,
-      disabledElevation: 1,
-    });
-    expect(filled).not.toContain('levation');
-  });
+  it.each(['OutlinedButton', 'TextButton'])(
+    'a %s button writes no elevation',
+    async (composable) => {
+      expect(await hintsOf('button', { contentText: 'Save', composable })).not.toContain(
+        'levation',
+      );
+      const filled = await hintsOf('button', {
+        contentText: 'Save',
+        composable,
+        defaultElevation: 2,
+        disabledElevation: 1,
+      });
+      expect(filled).not.toContain('levation');
+    },
+  );
 
   it.each([
-    ['tonal', 'filledTonalButtonElevation'],
-    ['elevated', 'elevatedButtonElevation'],
-  ])('a %s button keeps its own factory', async (style, factory) => {
-    const out = await hintsOf('button', { label: 'Save', style, defaultElevation: 2 });
+    ['FilledTonalButton', 'filledTonalButtonElevation'],
+    ['ElevatedButton', 'elevatedButtonElevation'],
+  ])('a %s button keeps its own factory', async (composable, factory) => {
+    const out = await hintsOf('button', {
+      contentText: 'Save',
+      composable,
+      defaultElevation: 2,
+    });
     expect(out).toContain(factory);
   });
 });
@@ -110,9 +119,9 @@ describe('secure text field label (decision 21)', () => {
 
 describe('card enabled (decision 3 of #5619)', () => {
   it('a disabled card writes enabled = false, on each style', async () => {
-    for (const style of ['filled', 'elevated', 'outlined']) {
-      const out = await hintsOf('card', { title: 'Title', style, enabled: 'false' });
-      expect(out, style).toContain(
+    for (const composable of ['Card', 'ElevatedCard', 'OutlinedCard']) {
+      const out = await hintsOf('card', { title: 'Title', composable, enabled: 'false' });
+      expect(out, composable).toContain(
         '{"field":"enabled","name":"enabled","value":"false"}',
       );
     }
@@ -121,7 +130,7 @@ describe('card enabled (decision 3 of #5619)', () => {
     for (const enabled of [undefined, 'true']) {
       const out = await hintsOf('card', {
         title: 'Title',
-        style: 'elevated',
+        composable: 'ElevatedCard',
         ...(enabled === undefined ? {} : { enabled }),
       });
       expect(out).not.toContain('"enabled"');

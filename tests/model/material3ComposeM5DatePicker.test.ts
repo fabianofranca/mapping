@@ -41,13 +41,13 @@ const draw = (values: Values, mode: Mode = 'light'): Drawing =>
 const SINGLE: Values = {
   headline: 'Wed, Oct 15',
   displayedMonth: 'October 2025',
-  selection: 'single',
+  composable: 'DatePicker',
   selectedDay: 15,
 };
 const RANGE: Values = {
   headline: 'Oct 9 – Oct 16',
   displayedMonth: 'October 2025',
-  selection: 'range',
+  composable: 'DateRangePicker',
   rangeStartDay: 9,
   rangeEndDay: 16,
 };
@@ -184,7 +184,7 @@ describe('M5 date-picker — container and header (single mode)', () => {
   });
 
   it('default M3 title and headline when empty', () => {
-    const d = draw({ selection: 'single', displayedMonth: 'October 2025' });
+    const d = draw({ composable: 'DatePicker', displayedMonth: 'October 2025' });
     expect(textOf(d, NAMES.title)!.text).toBe('Select date');
     expect(textOf(d, NAMES.headline)!.text).toBe('Selected date');
   });
@@ -319,7 +319,7 @@ describe('M5 date-picker — day grid', () => {
     expect(markedOf(draw({ ...SINGLE, selectedDay: 31 }), '31')!.rect).toEqual([
       256, 420, 40, 40,
     ]);
-    const none = draw({ selection: 'single', displayedMonth: 'October 2025' });
+    const none = draw({ composable: 'DatePicker', displayedMonth: 'October 2025' });
     expect(markedAll(none)).toEqual([]);
     expect(bands(none)).toEqual([]);
   });

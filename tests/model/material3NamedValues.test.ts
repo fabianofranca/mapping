@@ -126,10 +126,25 @@ describe('Material 3 named values — parity with the loose tokens', () => {
     const now = allScenes();
     // C1 (#5619): the card's "Disabled" example (the eighth) did not exist when the scenes were recorded.
     const added = new Set(['card-ex7-light', 'card-ex7-dark']);
-    expect(Object.keys(now).filter((k) => !added.has(k))).toEqual(
-      Object.keys(before.scenes),
+    // B2 (#5564): the three scenes of the bottom app bar left the recording: `actionIcon1` to `actionIcon4` are gone
+    // (the actions are `icon-button` children now), so its examples draw no action icons, and "Four actions" and
+    // "One action and button" no longer exist ("Without floating button" is new).
+    const dropped = new Set(
+      ['light', 'dark'].flatMap((m) =>
+        [0, 1, 2].map((n) => `bottom-app-bar-ex${n}-${m}`),
+      ),
+    );
+    const newer = new Set([
+      ...added,
+      ...['light', 'dark'].flatMap((m) =>
+        [0, 1].map((n) => `bottom-app-bar-ex${n}-${m}`),
+      ),
+    ]);
+    expect(Object.keys(now).filter((k) => !newer.has(k))).toEqual(
+      Object.keys(before.scenes).filter((k) => !dropped.has(k)),
     );
     for (const [key, recorded] of Object.entries(before.scenes)) {
+      if (dropped.has(key)) continue;
       expect(
         withoutWeightCaption(
           withoutSlotWrappers(

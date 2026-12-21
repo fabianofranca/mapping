@@ -802,10 +802,14 @@ describe('g3: MC0 to MC3 through the MCP (the fiel project)', () => {
     };
     // (a) the Label goes to H and the Button stays 120x40.
     const a = await plan([
-      { op: 'update_annotation', annotation: buttonAnnotation, values: { label: 'H' } },
+      {
+        op: 'update_annotation',
+        annotation: buttonAnnotation,
+        values: { contentText: 'H' },
+      },
       { op: 'fit_marking', marking: buttonRef },
     ]);
-    expect(a['summary'][0]).toMatch(/fields label/);
+    expect(a['summary'][0]).toMatch(/fields contentText/);
     expect(a['summary'][1]).toMatch(
       /is already the size of its materialization \(120×40 px at \(20, 20\)\): nothing changes/,
     );
@@ -816,7 +820,7 @@ describe('g3: MC0 to MC3 through the MCP (the fiel project)', () => {
         container: 'Fit',
         annotation: {
           type: 'material3-compose/button',
-          values: { label: Array.from({ length: 20 }, () => 'H').join(' ') },
+          values: { contentText: Array.from({ length: 20 }, () => 'H').join(' ') },
         },
         as: '$new',
       },

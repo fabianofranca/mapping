@@ -137,7 +137,7 @@ const SKIP_CHILDREN = { 'time-picker': ['handle'] } as Record<string, string[]>;
  */
 const RECORDED_VALUES: Record<string, Record<string, Record<string, unknown>>> = {
   button: {
-    'Com ícone': { label: 'Adicionar' },
+    'Com ícone': { contentText: 'Adicionar' },
   },
   'extended-fab': {
     preview: { text: 'Criar' },

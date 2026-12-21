@@ -19,6 +19,7 @@ import {
 } from '../support/material3V1Text';
 import v1 from '../fixtures/material3-m4-v1.json';
 import { withoutFieldOnlyInCode } from '../support/fieldOnlyInCode';
+import { renameV1Values } from '../support/material3Renames';
 
 const M4 = [
   'top-app-bar',
@@ -78,10 +79,24 @@ describe('M4 — navigation and lists in format 4', () => {
       const now = component(id);
       const { actual, expected } = v1WithEstados(id, type, before);
       const types = fieldTypesOf(type);
-      expect(actual).toEqual(withCurrentText(expected, actual, types));
+      // B2 of #5493: the bottom app bar's "One action and button" example left with its action icons (they are
+      // `icon-button` children now).
+      const left = (e: { values?: Rec }): boolean =>
+        id === 'bottom-app-bar' && e.values?.['floatingActionButton'] === 'edit';
+      const wanted = withCurrentText(expected, actual, types) as {
+        examples?: { values?: Rec }[];
+      };
+      const wantedNow =
+        wanted.examples === undefined
+          ? wanted
+          : { ...wanted, examples: wanted.examples.filter((e) => !left(e)) };
+      expect(actual).toEqual(wantedNow);
       expect(withoutAddedPreview(id, now.preview)).toEqual(
         previewWithCurrentText(
-          v1IconValues((before as { fields: unknown[] }).fields, before.preview as Rec),
+          renameV1Values(
+            id,
+            v1IconValues((before as { fields: unknown[] }).fields, before.preview as Rec),
+          ),
           now.preview,
           types,
         ),

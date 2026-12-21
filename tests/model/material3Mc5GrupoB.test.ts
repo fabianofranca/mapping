@@ -316,8 +316,8 @@ const LONG_SUPPORT =
 const twoLineSupport = {
   headlineContent: 'Planning meeting',
   supportingContent: LONG_SUPPORT,
-  leadingIcon: 'date_range',
-  trailingContent: '12:30',
+  leadingContentIcon: 'date_range',
+  trailingContentText: '12:30',
 };
 
 describe('MC5 group B — list-item, a two-line supporting text makes the three-line item (ListItem.kt 191 to 330)', () => {
@@ -375,8 +375,8 @@ describe('MC5 group B — list-item, a two-line supporting text makes the three-
   it('2-line supporting text: the avatar is also pinned to the top (12)', () => {
     const { drawing } = drawFitted('list-item', {
       ...twoLineSupport,
-      leadingIcon: '',
-      leadingImage: 'https://example.com/ana.jpg',
+      leadingContentIcon: '',
+      leadingContentImage: 'https://example.com/ana.jpg',
     });
     const avatar = boxesOf(drawing, 'avatar')[0]!;
     near(avatar.y, 12);
@@ -390,8 +390,8 @@ describe('MC5 group B — list-item, a two-line supporting text makes the three-
         {
           headlineContent: 'Ana Souza',
           supportingContent: 'Shall we have lunch?',
-          leadingIcon: 'person',
-          trailingContent: '12:30',
+          leadingContentIcon: 'person',
+          trailingContentText: '12:30',
         },
         mode,
       );
@@ -417,7 +417,7 @@ describe('MC5 group B — list-item, a two-line supporting text makes the three-
       headlineContent: 'Meeting',
       overlineContent: 'Today',
       supportingContent: 'Room 3',
-      leadingIcon: 'date_range',
+      leadingContentIcon: 'date_range',
     });
     expect(box.height).toBe(88);
     near(iconBoxes(drawing)[0]!.y, 12);

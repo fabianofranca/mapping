@@ -75,13 +75,13 @@ describe('Material 3 (Compose): the library without sheets (decision 14 of #1079
   }, 30_000);
 
   it('the parameters the acceptance proof lists became fields, with no hand modeling', () => {
-    // `PaddingValues` expands into `horizontal`/`vertical` and `BorderStroke` into `borderWidth`/`borderColor`
+    // `PaddingValues` expands into `contentPaddingHorizontal`/`contentPaddingVertical` and `BorderStroke` into `borderWidth`/`borderColor`
     // (or `width`/`color`, when there is no collision); the field is born with the parameter name.
     const wanted: Record<string, string[]> = {
       button: [
         'shape',
-        'horizontal',
-        'vertical',
+        'contentPaddingHorizontal',
+        'contentPaddingVertical',
         'containerColor',
         'contentColor',
         'disabledContainerColor',
@@ -107,18 +107,18 @@ describe('Material 3 (Compose): the library without sheets (decision 14 of #1079
     expect(code?.calls).toMatchObject({
       colors: 'androidx.compose.material3.ButtonDefaults.buttonColors',
     });
-    expect(code?.variants?.cases.outlined?.calls).toMatchObject({
+    expect(code?.variants?.cases.OutlinedButton?.calls).toMatchObject({
       colors: 'androidx.compose.material3.ButtonDefaults.outlinedButtonColors',
     });
     expect(code?.params).toMatchObject({
       shape: 'shape',
       containerColor: 'colors.containerColor',
-      horizontal: 'contentPadding.horizontal',
-      vertical: 'contentPadding.vertical',
+      contentPaddingHorizontal: 'contentPadding.horizontal',
+      contentPaddingVertical: 'contentPadding.vertical',
     });
     expect(code?.formats).toMatchObject({
-      horizontal: '{value}.dp',
-      vertical: '{value}.dp',
+      contentPaddingHorizontal: '{value}.dp',
+      contentPaddingVertical: '{value}.dp',
     });
   });
 
@@ -238,25 +238,37 @@ describe('Material 3 (Compose): the drawing follows the imported fields (decisio
 
   it('button: containerColor and contentColor change the colors, and the disabled one wins', () => {
     for (const mode of ['light', 'dark'] as const) {
-      const base = draw('button', { label: 'Ok' }, mode);
-      const tertiary = draw('button', { label: 'Ok', containerColor: 'tertiary' }, mode);
+      const base = draw('button', { contentText: 'Ok' }, mode);
+      const tertiary = draw(
+        'button',
+        { contentText: 'Ok', containerColor: 'tertiary' },
+        mode,
+      );
       expect(fillOf(tertiary.root, 'container'), mode).toBeDefined();
       expect(fillOf(tertiary.root, 'container'), mode).not.toBe(
         fillOf(base.root, 'container'),
       );
-      const content = draw('button', { label: 'Ok', contentColor: 'error' }, mode);
+      const content = draw('button', { contentText: 'Ok', contentColor: 'error' }, mode);
       expect(textColor(content.root, NAMES.label), mode).not.toBe(
         textColor(base.root, NAMES.label),
       );
       expect(tertiary.warnings).toEqual([]);
       expect(content.warnings).toEqual([]);
     }
-    const light = draw('button', { label: 'Ok', containerColor: 'tertiary' }, 'light');
-    const dark = draw('button', { label: 'Ok', containerColor: 'tertiary' }, 'dark');
+    const light = draw(
+      'button',
+      { contentText: 'Ok', containerColor: 'tertiary' },
+      'light',
+    );
+    const dark = draw(
+      'button',
+      { contentText: 'Ok', containerColor: 'tertiary' },
+      'dark',
+    );
     expect(fillOf(light.root, 'container')).not.toBe(fillOf(dark.root, 'container'));
     const off = draw(
       'button',
-      { label: 'Ok', containerColor: 'tertiary', enabled: 'false' },
+      { contentText: 'Ok', containerColor: 'tertiary', enabled: 'false' },
       'light',
     );
     expect(fillOf(off.root, 'container')).not.toBe(fillOf(light.root, 'container'));
@@ -270,7 +282,7 @@ describe('Material 3 (Compose): the drawing follows the imported fields (decisio
       },
       'light',
     );
-    const offBase = draw('button', { label: 'Ok', enabled: 'false' }, 'light');
+    const offBase = draw('button', { contentText: 'Ok', enabled: 'false' }, 'light');
     expect(fillOf(offOwn.root, 'container')).not.toBe(fillOf(offBase.root, 'container'));
     expect(textColor(offOwn.root, NAMES.label)).not.toBe(
       textColor(offBase.root, NAMES.label),
@@ -278,18 +290,34 @@ describe('Material 3 (Compose): the drawing follows the imported fields (decisio
   });
 
   it('button: a small shape changes the radius and contentPadding changes the content box', () => {
-    const base = draw('button', { label: 'Ok' }, 'light');
-    const small = draw('button', { label: 'Ok', shape: 'small' }, 'light');
+    const base = draw('button', { contentText: 'Ok' }, 'light');
+    const small = draw('button', { contentText: 'Ok', shape: 'small' }, 'light');
     expect(radiusOf(small.root, 'container')).not.toEqual(
       radiusOf(base.root, 'container'),
     );
-    const wide = draw('button', { label: 'Ok', horizontal: 40 }, 'light');
-    const narrow = draw('button', { label: 'Ok', horizontal: 4 }, 'light');
+    const wide = draw(
+      'button',
+      { contentText: 'Ok', contentPaddingHorizontal: 40 },
+      'light',
+    );
+    const narrow = draw(
+      'button',
+      { contentText: 'Ok', contentPaddingHorizontal: 4 },
+      'light',
+    );
     expect(widthOf(wide.root, NAMES.content)).toBeGreaterThan(
       widthOf(narrow.root, NAMES.content) ?? 0,
     );
-    const tall = draw('button', { label: 'Ok', vertical: 20 }, 'light');
-    const flat = draw('button', { label: 'Ok', vertical: 2 }, 'light');
+    const tall = draw(
+      'button',
+      { contentText: 'Ok', contentPaddingVertical: 20 },
+      'light',
+    );
+    const flat = draw(
+      'button',
+      { contentText: 'Ok', contentPaddingVertical: 2 },
+      'light',
+    );
     const h = (r: SceneNode) => named(r, NAMES.content)?.height ?? 0;
     expect(h(tall.root)).toBeGreaterThan(h(flat.root));
   });
@@ -429,7 +457,7 @@ const DROPPED: readonly {
   { type: 'top-app-bar', kase: 'large', params: ['subtitle'], slots: [] },
   {
     type: 'chip',
-    kase: 'filter',
+    kase: 'FilterChip',
     params: [
       'leadingIconContentColor',
       'trailingIconContentColor',
@@ -440,7 +468,7 @@ const DROPPED: readonly {
   },
   {
     type: 'chip',
-    kase: 'filter-elevated',
+    kase: 'ElevatedFilterChip',
     params: [
       'leadingIconContentColor',
       'trailingIconContentColor',
@@ -451,7 +479,7 @@ const DROPPED: readonly {
   },
   {
     type: 'chip',
-    kase: 'input',
+    kase: 'InputChip',
     params: [
       'leadingIconContentColor',
       'trailingIconContentColor',
@@ -462,7 +490,7 @@ const DROPPED: readonly {
   },
   {
     type: 'chip',
-    kase: 'suggestion',
+    kase: 'SuggestionChip',
     params: [
       'leadingIconContentColor',
       'trailingIconContentColor',
@@ -473,7 +501,7 @@ const DROPPED: readonly {
   },
   {
     type: 'chip',
-    kase: 'suggestion-elevated',
+    kase: 'ElevatedSuggestionChip',
     params: [
       'leadingIconContentColor',
       'trailingIconContentColor',
@@ -482,10 +510,15 @@ const DROPPED: readonly {
     ],
     slots: [],
   },
-  { type: 'card', kase: 'elevated', params: ['borderWidth', 'color'], slots: [] },
+  {
+    type: 'card',
+    kase: 'ElevatedCard',
+    params: ['borderWidth', 'borderColor'],
+    slots: [],
+  },
   {
     type: 'bottom-sheet',
-    kase: 'standard',
+    kase: 'BottomSheetScaffold',
     params: ['sheetGesturesEnabled', 'shape', 'tonalElevation', 'scrimColor'],
     slots: [],
   },
@@ -498,7 +531,7 @@ const DROPPED: readonly {
   { type: 'progress-indicator', kase: 'linear', params: ['strokeWidth'], slots: [] },
   {
     type: 'alert-dialog',
-    kase: 'basic',
+    kase: 'BasicAlertDialog',
     params: [
       'confirmButton',
       'shape',
@@ -515,14 +548,14 @@ const DROPPED: readonly {
   },
   {
     type: 'dropdown-menu',
-    kase: 'exposed',
+    kase: 'ExposedDropdownMenu',
     params: [
       'shape',
       'containerColor',
       'tonalElevation',
       'shadowElevation',
-      'width',
-      'color',
+      'borderWidth',
+      'borderColor',
     ],
     slots: [],
   },
@@ -547,11 +580,16 @@ const DROPPED: readonly {
   },
   {
     type: 'carousel',
-    kase: 'uncontained',
+    kase: 'HorizontalUncontainedCarousel',
     params: ['preferredItemWidth', 'minSmallItemWidth', 'maxSmallItemWidth'],
     slots: [],
   },
-  { type: 'carousel', kase: 'centered-hero', params: ['preferredItemWidth'], slots: [] },
+  {
+    type: 'carousel',
+    kase: 'HorizontalCenteredHeroCarousel',
+    params: ['preferredItemWidth'],
+    slots: [],
+  },
 ];
 
 describe('Material 3 (Compose): the resolved code stays what the sheets gave (decision 36 of #5492)', () => {
@@ -639,7 +677,7 @@ describe('Material 3 (Compose): the resolved code stays what the sheets gave (de
         checked += 1;
       }
     }
-    expect(checked).toBe(49); // 48 + the button's `filled` case (B2, #5511)
+    expect(checked).toBe(48); // 49 before the badge lost its `style` field and its only case (B2, #5564)
     expect(withDrops).toHaveLength(20);
   });
 });

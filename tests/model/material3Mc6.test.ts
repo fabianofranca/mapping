@@ -218,7 +218,7 @@ describe('MC6 flow-row — Arrange breaks the children into lines (FlowLayout.kt
 
 describe('MC6 alert-dialog — the buttons break like the AlertDialogFlowRow (AlertDialog.kt)', () => {
   const base = {
-    style: 'standard',
+    composable: 'AlertDialog',
     title: 'Discard draft?',
     text: 'The draft will be deleted and cannot be recovered.',
     icon: '',
@@ -301,7 +301,12 @@ describe('MC6 dropdown-menu — the width by the widest item, between 112 and 28
     ...extra,
   });
   const menu = (items: ReturnType<typeof item>[], extra: Values = {}): Values =>
-    ({ style: 'menu', expanded: 'true', items, ...extra }) as unknown as Values;
+    ({
+      composable: 'DropdownMenu',
+      expanded: 'true',
+      items,
+      ...extra,
+    }) as unknown as Values;
   /** The width of an item text in the approximate measurer (label-large 14/20, weight 500, 0.1 tracking). */
   const textWidth = (label: string): number =>
     approximateMeasurer(
@@ -321,7 +326,7 @@ describe('MC6 dropdown-menu — the width by the widest item, between 112 and 28
     const entry = findEntry(buildCatalog(files), 'dropdown-menu')!;
     const sizing = entry.component!.sizing as { width: unknown };
     expect(sizing.width).toMatchObject({
-      $if: { $eq: ['style', 'exposed'] },
+      $if: { $eq: ['composable', 'ExposedDropdownMenu'] },
       then: 'fill',
       else: 'hug',
     });
@@ -385,7 +390,7 @@ describe('MC6 dropdown-menu — the width by the widest item, between 112 and 28
 
   it('the exposed field keeps the marking width (fill), without fitting the width', () => {
     const fit = fittedSize('dropdown-menu', {
-      style: 'exposed',
+      composable: 'ExposedDropdownMenu',
       expanded: 'true',
       label: 'Country',
       value: 'Brazil',

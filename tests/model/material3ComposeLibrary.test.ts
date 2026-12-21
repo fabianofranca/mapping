@@ -101,7 +101,7 @@ const SELF_DRAWN_ICONS = [
 const ICON_KEYS = [
   ...['icon', 'imageVector', 'navigationIcon', 'actionIcon1', 'actionIcon2'],
   ...['actionIcon3', 'actionIcon4', 'floatingActionButton'],
-  ...['leadingIcon', 'trailingIcon'],
+  ...['contentIcon', 'leadingContentIcon', 'trailingContentIcon'],
 ];
 
 const MATERIAL = 'androidx.compose.material3.';
@@ -112,13 +112,13 @@ const VARIANT_SYMBOLS: Record<
   { field: string; symbols: Record<string, string> }
 > = {
   button: {
-    field: 'style',
+    field: 'composable',
     symbols: {
-      filled: 'Button',
-      tonal: 'FilledTonalButton',
-      outlined: 'OutlinedButton',
-      text: 'TextButton',
-      elevated: 'ElevatedButton',
+      Button: 'Button',
+      FilledTonalButton: 'FilledTonalButton',
+      OutlinedButton: 'OutlinedButton',
+      TextButton: 'TextButton',
+      ElevatedButton: 'ElevatedButton',
     },
   },
   'top-app-bar': {
@@ -131,11 +131,11 @@ const VARIANT_SYMBOLS: Record<
     },
   },
   fab: {
-    field: 'size',
+    field: 'composable',
     symbols: {
-      small: 'SmallFloatingActionButton',
-      regular: 'FloatingActionButton',
-      large: 'LargeFloatingActionButton',
+      SmallFloatingActionButton: 'SmallFloatingActionButton',
+      FloatingActionButton: 'FloatingActionButton',
+      LargeFloatingActionButton: 'LargeFloatingActionButton',
     },
   },
   'text-field': {
@@ -151,41 +151,48 @@ const VARIANT_SYMBOLS: Record<
     },
   },
   chip: {
-    field: 'style',
+    field: 'composable',
     symbols: {
-      assist: 'AssistChip',
-      'assist-elevated': 'ElevatedAssistChip',
-      filter: 'FilterChip',
-      'filter-elevated': 'ElevatedFilterChip',
-      input: 'InputChip',
-      suggestion: 'SuggestionChip',
-      'suggestion-elevated': 'ElevatedSuggestionChip',
+      AssistChip: 'AssistChip',
+      ElevatedAssistChip: 'ElevatedAssistChip',
+      FilterChip: 'FilterChip',
+      ElevatedFilterChip: 'ElevatedFilterChip',
+      InputChip: 'InputChip',
+      SuggestionChip: 'SuggestionChip',
+      ElevatedSuggestionChip: 'ElevatedSuggestionChip',
     },
   },
   card: {
-    field: 'style',
-    symbols: { filled: 'Card', elevated: 'ElevatedCard', outlined: 'OutlinedCard' },
+    field: 'composable',
+    symbols: {
+      Card: 'Card',
+      ElevatedCard: 'ElevatedCard',
+      OutlinedCard: 'OutlinedCard',
+    },
   },
   'bottom-sheet': {
-    field: 'style',
-    symbols: { modal: 'ModalBottomSheet', standard: 'BottomSheetScaffold' },
+    field: 'composable',
+    symbols: {
+      ModalBottomSheet: 'ModalBottomSheet',
+      BottomSheetScaffold: 'BottomSheetScaffold',
+    },
   },
   'icon-button': {
-    field: 'style',
+    field: 'composable',
     symbols: {
-      standard: 'IconButton',
-      filled: 'FilledIconButton',
-      tonal: 'FilledTonalIconButton',
-      outlined: 'OutlinedIconButton',
+      IconButton: 'IconButton',
+      FilledIconButton: 'FilledIconButton',
+      FilledTonalIconButton: 'FilledTonalIconButton',
+      OutlinedIconButton: 'OutlinedIconButton',
     },
   },
   'icon-toggle-button': {
-    field: 'style',
+    field: 'composable',
     symbols: {
-      standard: 'IconToggleButton',
-      filled: 'FilledIconToggleButton',
-      tonal: 'FilledTonalIconToggleButton',
-      outlined: 'OutlinedIconToggleButton',
+      IconToggleButton: 'IconToggleButton',
+      FilledIconToggleButton: 'FilledIconToggleButton',
+      FilledTonalIconToggleButton: 'FilledTonalIconToggleButton',
+      OutlinedIconToggleButton: 'OutlinedIconToggleButton',
     },
   },
   'segmented-button': {
@@ -201,11 +208,13 @@ const VARIANT_SYMBOLS: Record<
     symbols: { bar: 'SearchBar', docked: 'DockedSearchBar' },
   },
   'date-picker': {
-    field: 'selection',
-    symbols: { single: 'DatePicker', range: 'DateRangePicker' },
+    field: 'composable',
+    symbols: {
+      DatePicker: 'DatePicker',
+      DateRangePicker: 'DateRangePicker',
+    },
   },
   'time-picker': { field: 'mode', symbols: { picker: 'TimePicker', input: 'TimeInput' } },
-  badge: { field: 'style', symbols: { small: 'Badge', large: 'Badge' } },
   tooltip: { field: 'style', symbols: { plain: 'PlainTooltip', rich: 'RichTooltip' } },
   'progress-indicator': {
     field: 'shape',
@@ -216,16 +225,25 @@ const VARIANT_SYMBOLS: Record<
     symbols: { filled: 'SecureTextField', outlined: 'OutlinedSecureTextField' },
   },
   divider: {
-    field: 'orientation',
-    symbols: { horizontal: 'HorizontalDivider', vertical: 'VerticalDivider' },
+    field: 'composable',
+    symbols: {
+      HorizontalDivider: 'HorizontalDivider',
+      VerticalDivider: 'VerticalDivider',
+    },
   },
   'alert-dialog': {
-    field: 'style',
-    symbols: { standard: 'AlertDialog', basic: 'BasicAlertDialog' },
+    field: 'composable',
+    symbols: {
+      AlertDialog: 'AlertDialog',
+      BasicAlertDialog: 'BasicAlertDialog',
+    },
   },
   'dropdown-menu': {
-    field: 'style',
-    symbols: { menu: 'DropdownMenu', exposed: 'ExposedDropdownMenuBox' },
+    field: 'composable',
+    symbols: {
+      DropdownMenu: 'DropdownMenu',
+      ExposedDropdownMenu: 'ExposedDropdownMenuBox',
+    },
   },
   'navigation-rail': {
     field: 'style',
@@ -253,11 +271,11 @@ const VARIANT_SYMBOLS: Record<
     },
   },
   carousel: {
-    field: 'style',
+    field: 'composable',
     symbols: {
-      'multi-browse': CAROUSEL + 'HorizontalMultiBrowseCarousel',
-      uncontained: CAROUSEL + 'HorizontalUncontainedCarousel',
-      'centered-hero': CAROUSEL + 'HorizontalCenteredHeroCarousel',
+      HorizontalMultiBrowseCarousel: CAROUSEL + 'HorizontalMultiBrowseCarousel',
+      HorizontalUncontainedCarousel: CAROUSEL + 'HorizontalUncontainedCarousel',
+      HorizontalCenteredHeroCarousel: CAROUSEL + 'HorizontalCenteredHeroCarousel',
     },
   },
 };
@@ -517,7 +535,7 @@ describe('Material 3 (Compose) library', () => {
     for (const [id, key] of [
       ['image', 'url'],
       ['card', 'media'],
-      ['list-item', 'leadingImage'],
+      ['list-item', 'leadingContentImage'],
     ] as const) {
       expect(typeOf(id).fields.find((f) => f.key === key)?.type, id).toBe('string');
       expect([3, 4, 5], id).toContain(findEntry(catalog, id)?.component?.formatVersion);
@@ -1502,8 +1520,8 @@ describe('reading direction and anchor in the Material 3 (Compose) library (R5, 
     it('the rtl list-item flips the trailing chevron and puts the leading icon on the right', () => {
       const values = {
         headlineContent: 'Meeting',
-        leadingIcon: 'date_range',
-        trailingIcon: 'keyboard_arrow_right',
+        leadingContentIcon: 'date_range',
+        trailingContentIcon: 'keyboard_arrow_right',
       };
       const ltr = drawWith('list-item', values);
       const rtl = drawWith('list-item', values, { direction: 'rtl' });
@@ -1656,8 +1674,8 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     },
     {
       type: 'badge',
-      field: 'count',
-      old: 'compose: the drawing applies no limit to the counter text; write the already truncated text (for example `99+`) in `count`',
+      field: 'content',
+      old: 'compose: the drawing applies no limit to the counter text; write the already truncated text (for example `99+`) in `content`',
     },
     {
       type: 'tooltip',
@@ -1993,7 +2011,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
         const d = drawIn(
           sharedCatalog,
           entry,
-          vals({ headlineContent: 'Wi-Fi', leadingIcon: 'settings' }),
+          vals({ headlineContent: 'Wi-Fi', leadingContentIcon: 'settings' }),
           mode,
         );
         expect([...walk(d.root)].filter((n) => /divider/i.test(n.name))).toEqual([]);
@@ -2036,7 +2054,12 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     it.each(['icon-button', 'icon-toggle-button'])(
       '%s: with shape, width and color empty the outline is 1 wide and the container round',
       (id) => {
-        const base = { icon: 'edit', style: 'outlined', checked: 'false' };
+        const base = {
+          content: 'edit',
+          composable:
+            id === 'icon-button' ? 'OutlinedIconButton' : 'OutlinedIconToggleButton',
+          checked: 'false',
+        };
         for (const mode of MODES) {
           const outline = first(
             drawIn(sharedCatalog, entryOf(id), vals(base), mode).root,
@@ -2050,7 +2073,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
               const d = drawIn(
                 sharedCatalog,
                 entryOf(id),
-                vals({ icon: 'edit', style: 'filled', checked }),
+                vals({ content: 'edit', composable: 'FilledIconToggleButton', checked }),
                 mode,
               );
               const c = d.root.children[0] as FrameNode;
@@ -2176,11 +2199,11 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     it('badge: the count text has no limit', () => {
       for (const mode of MODES) {
         const wide = texts(
-          drawFitted('badge', { style: 'large', count: '100000' }, mode).drawing.root,
+          drawFitted('badge', { content: '100000' }, mode).drawing.root,
           'number',
         )[0]!;
         const capped = texts(
-          drawFitted('badge', { style: 'large', count: '99+' }, mode).drawing.root,
+          drawFitted('badge', { content: '99+' }, mode).drawing.root,
           'number',
         )[0]!;
         expect(wide.text).toBe('100000');
@@ -2433,7 +2456,12 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
         const widths = (width: number) => {
           const d = drawAtBox(
             'carousel',
-            { style: 'multi-browse', preferredItemWidth: 186, itemSpacing: 8, items },
+            {
+              composable: 'HorizontalMultiBrowseCarousel',
+              preferredItemWidth: 186,
+              itemSpacing: 8,
+              items,
+            },
             mode,
             { width, height: 205 },
           );
@@ -2459,14 +2487,19 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       for (const mode of MODES) {
         const unc = drawAtBox(
           'carousel',
-          { style: 'uncontained', itemWidth: 140, itemSpacing: 12, items },
+          {
+            composable: 'HorizontalUncontainedCarousel',
+            itemWidth: 140,
+            itemSpacing: 12,
+            items,
+          },
           mode,
           { width: 360, height: 205 },
         );
         expect(named(unc.root, 'item').map((n) => n.width)).toEqual([140, 140, 56]);
         const hero = drawAtBox(
           'carousel',
-          { style: 'centered-hero', itemSpacing: 8, items },
+          { composable: 'HorizontalCenteredHeroCarousel', itemSpacing: 8, items },
           mode,
           { width: 360, height: 205 },
         );
