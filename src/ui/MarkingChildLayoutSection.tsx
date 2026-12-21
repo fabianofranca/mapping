@@ -17,17 +17,17 @@ import { usePrincipalOnly } from './PerspectivesSection';
 import { Property, PropertyGrid } from './PropertyGrid';
 
 // "In the parent" section of the Details (stage #5491, A1, decision 19): the child's own layout in its parent's
-// slot (Align, Justify, Weight, Span). Only a materialized child of a laid-out slot shows it, and each field only
+// slot (Align, Justify, Weight, Takes, Span). Only a materialized child of a laid-out slot shows it, and each field only
 // where the slot's layout reads it; what is stored on any other marking is kept and ignored.
 
-type FieldId = 'align' | 'justify' | 'weight' | 'span';
+type FieldId = 'align' | 'justify' | 'weight' | 'weightFill' | 'span';
 
 /** The fields the slot's layout reads (decision 19): Weight on a line, Span on a grid, Align and Justify as listed. */
 export function childLayoutFields(type: SlotFlow['type']): readonly FieldId[] {
   switch (type) {
     case 'row':
     case 'column':
-      return ['align', 'weight'];
+      return ['align', 'weight', 'weightFill'];
     case 'grid':
       return ['align', 'justify', 'span'];
     case 'none':
@@ -43,6 +43,8 @@ const ALIGN_LABELS: Readonly<Record<ChildAlign, TranslationKey>> = {
   stretch: 'childLayout.alignStretch',
 };
 const DEFAULT_ITEM = 'default';
+const WHOLE_SHARE = 'whole';
+const ONLY_NEEDS = 'needs';
 
 interface FieldProps {
   readonly marking: Marking;
@@ -120,15 +122,41 @@ function NumberField({
   );
 }
 
+/** "Takes" (stage #5622, decision 15): the whole share clears the key, only what it needs writes `false`; off without a weight. */
+function FillField({ marking, disabled, save }: FieldProps) {
+  const label = t('childLayout.takes');
+  const noWeight = marking.weight === undefined;
+  return (
+    <Property
+      label={label}
+      hint={t(noWeight ? 'childLayout.takesNeedsWeight' : 'childLayout.takesHint')}
+    >
+      <Segmented
+        label={label}
+        disabled={disabled || noWeight}
+        value={marking.weightFill === false ? ONLY_NEEDS : WHOLE_SHARE}
+        items={[
+          { id: WHOLE_SHARE, label: t('childLayout.takesWhole') },
+          { id: ONLY_NEEDS, label: t('childLayout.takesNeeds') },
+        ]}
+        onSelect={(id) => save({ weightFill: id === ONLY_NEEDS ? false : null })}
+      />
+    </Property>
+  );
+}
+
 const FIELD_LABELS: Readonly<Record<FieldId, TranslationKey>> = {
   align: 'childLayout.align',
   justify: 'childLayout.justify',
   weight: 'childLayout.weight',
+  weightFill: 'childLayout.takes',
   span: 'childLayout.span',
 };
 
 function valueLabel(field: FieldId, marking: Marking): string {
   const value = marking[field];
+  if (typeof value === 'boolean')
+    return t(value ? 'childLayout.takesWhole' : 'childLayout.takesNeeds');
   return typeof value === 'string' ? t(ALIGN_LABELS[value]) : String(value);
 }
 
@@ -139,6 +167,14 @@ function summaryOf(marking: Marking, fields: readonly FieldId[]): string {
       : [`${t(FIELD_LABELS[field])} ${valueLabel(field, marking)}`],
   );
   return parts.length === 0 ? t('childLayout.default') : parts.join(', ');
+}
+
+function ChildLayoutField(props: FieldProps & { readonly field: FieldId }) {
+  const { field } = props;
+  if (field === 'weightFill') return <FillField {...props} />;
+  if (field === 'weight' || field === 'span')
+    return <NumberField {...props} field={field} />;
+  return <AlignField {...props} field={field} />;
 }
 
 interface MarkingChildLayoutSectionProps {
@@ -175,13 +211,9 @@ export function MarkingChildLayoutSection({
       summary={summaryOf(marking, fields)}
     >
       <PropertyGrid>
-        {fields.map((field) =>
-          field === 'weight' || field === 'span' ? (
-            <NumberField key={field} field={field} {...props} />
-          ) : (
-            <AlignField key={field} field={field} {...props} />
-          ),
-        )}
+        {fields.map((field) => (
+          <ChildLayoutField key={field} field={field} {...props} />
+        ))}
       </PropertyGrid>
       {error && (
         <p class="field-error" role="alert">

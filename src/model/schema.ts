@@ -201,6 +201,8 @@ export const markingSchema = z.object({
   justify: z.enum(CHILD_ALIGN_VALUES).optional(),
   weight: finite.positive().optional(),
   span: z.number().int().min(1).optional(),
+  /** Whether a weighted child takes its whole share (v35): absent = `true`. */
+  weightFill: z.boolean().optional(),
   source: sourceSchema.nullable(),
   /** Anchor (v20); absent or `null` = no anchor. */
   anchor: anchorSchema.nullable().optional(),

@@ -2,3 +2,4 @@
 
 ## Adicionado
 
+- Schema v35: a marking carries `weightFill`, whether a weighted child takes its whole share (the default) or only what it needs and shrinks when the space runs out. Set in Details › In the parent (**Takes**), by `create_marking`/`update_marking`, the tree tools and proposals (`formatVersion` 24). Nothing reads it in the drawing yet (phase WF3).

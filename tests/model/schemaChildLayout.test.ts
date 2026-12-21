@@ -35,7 +35,7 @@ function open(text: string, p: Project) {
 
 describe('schema v34', () => {
   it('the version is 34 and the registry has the 33 → 34 migration', () => {
-    expect(SCHEMA_VERSION).toBe(34);
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(34);
     expect(migrations.get(33)).toBe(migrateFrom33To34);
   });
 

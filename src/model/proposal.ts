@@ -101,7 +101,7 @@ export const PROPOSAL_FORMAT_VERSION = 4;
  * mode).
  */
 export const PROPOSAL_FORMAT_VERSIONS = [
-  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
 ] as const;
 
 /**
@@ -418,7 +418,48 @@ export const PROPOSAL_LAYER_ICONS_FORMAT_VERSION = 22;
  */
 export const PROPOSAL_CHILD_LAYOUT_FORMAT_VERSION = 23;
 
+/**
+ * Proposal version that carries the marking's `weightFill` (stage #5622, WF1; provisional, 24 after `epic/child-layout`'s
+ * 23, the closing renumbers): the `weightFill` field of a marking change (`null` clears it) and the key in the value of a
+ * created or removed marking. An earlier reader would drop a created marking's key without a trace, so only 24
+ * represents it ("a weight fill only exists in formatVersion 24 or later"); creation and revision write it only when a
+ * change or a created marking carries the key. 24 includes what the earlier ones have and never goes down. Gate of every
+ * reader: this constant.
+ */
+export const PROPOSAL_WEIGHT_FILL_FORMAT_VERSION = 24;
+
 const CHILD_LAYOUT_FIELDS: readonly string[] = ['align', 'justify', 'weight', 'span'];
+
+function hasWeightFill(value: JsonValue): boolean {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const record = value as Readonly<Record<string, JsonValue>>;
+  return record.weightFill !== undefined && record.weightFill !== null;
+}
+
+/** Does the proposal carry a marking's `weightFill` (so that only `formatVersion` 24 represents it)? */
+export function usesWeightFill(changes: readonly Change[]): boolean {
+  return changes.some(
+    (c) =>
+      c.entity === 'marking' &&
+      (c.field === 'weightFill' || hasWeightFill(c.to) || hasWeightFill(c.from)),
+  );
+}
+
+/** `weightFill` exists from formatVersion 24: an earlier file with its field or key is refused. */
+function checkWeightFillVersion(
+  p: { readonly formatVersion: number; readonly changes: readonly Change[] },
+  add: AddIssue,
+): void {
+  if (p.formatVersion >= PROPOSAL_WEIGHT_FILL_FORMAT_VERSION) return;
+  p.changes.forEach((c, i) => {
+    if (usesWeightFill([c])) {
+      add(
+        ['changes', i, 'entity'],
+        `a weight fill only exists in formatVersion ${PROPOSAL_WEIGHT_FILL_FORMAT_VERSION} or later`,
+      );
+    }
+  });
+}
 
 function hasChildLayout(value: JsonValue): boolean {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
@@ -629,14 +670,27 @@ function iconsOrKeptVersion(
   return keptOrColumnsVersion(changes, current);
 }
 
-/** 21 (merge edit, only kept), 19 (reviewers, only kept), 18 (styles), 17 (perspectives) or 16 (the merge marker, never written by a creation or revision): the versions above the loop. */
+/** 24 (`weightFill`), then 23 (the child's own layout). */
+function layoutVersionFor(
+  changes: readonly Change[],
+  current: number,
+): (typeof PROPOSAL_FORMAT_VERSIONS)[number] | undefined {
+  if (current === PROPOSAL_WEIGHT_FILL_FORMAT_VERSION || usesWeightFill(changes)) {
+    return PROPOSAL_WEIGHT_FILL_FORMAT_VERSION;
+  }
+  if (current === PROPOSAL_CHILD_LAYOUT_FORMAT_VERSION || usesChildLayout(changes)) {
+    return PROPOSAL_CHILD_LAYOUT_FORMAT_VERSION;
+  }
+  return undefined;
+}
+
+/** 24 (`weightFill`), 23 (the child's own layout), then 21 (merge edit, only kept), 19 (reviewers, only kept), 18 (styles), 17 (perspectives) or 16 (the merge marker, never written by a creation or revision): the versions above the loop. */
 function newestVersionFor(
   changes: readonly Change[],
   current: number,
 ): (typeof PROPOSAL_FORMAT_VERSIONS)[number] | undefined {
-  if (current === PROPOSAL_CHILD_LAYOUT_FORMAT_VERSION || usesChildLayout(changes)) {
-    return PROPOSAL_CHILD_LAYOUT_FORMAT_VERSION;
-  }
+  const layout = layoutVersionFor(changes, current);
+  if (layout !== undefined) return layout;
   const kept = iconsOrKeptVersion(changes, current);
   if (kept !== undefined) return kept;
   if (current === PROPOSAL_STYLES_FORMAT_VERSION || usesStyles(changes)) {
@@ -827,6 +881,7 @@ export const MARKING_FIELDS = [
   'align',
   'justify',
   'weight',
+  'weightFill',
   'span',
 ] as const;
 /**
@@ -1213,6 +1268,8 @@ const markingFieldSchemas: Record<(typeof MARKING_FIELDS)[number], z.ZodType> = 
   align: z.enum(CHILD_ALIGN_VALUES).nullable(),
   justify: z.enum(CHILD_ALIGN_VALUES).nullable(),
   weight: z.number().finite().positive().nullable(),
+  // `weightFill` (formatVersion 24): `null` clears the key.
+  weightFill: z.boolean().nullable(),
   span: z.number().int().min(1).nullable(),
   // The stored structure (formatVersion 15): the parent (`null` = loose) and, in a slot, which one.
   parent: z.object({ parentId: id.nullable(), slot: id.optional() }).strict(),
@@ -1806,10 +1863,11 @@ export const proposalSchema = z
         z.literal(21),
         z.literal(22),
         z.literal(23),
+        z.literal(24),
       ],
       {
         error:
-          'must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22 or 23',
+          'must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23 or 24',
       },
     ),
     id: proposalId,
@@ -1907,6 +1965,7 @@ export const proposalSchema = z
     checkTagsVersion(p, add);
     checkLayerIconsVersion(p, add);
     checkChildLayoutVersion(p, add);
+    checkWeightFillVersion(p, add);
     const noteIds = new Set<string>();
     p.notes.forEach((n, i) => {
       if (noteIds.has(n.id)) add(['notes', i, 'id'], `duplicate id "${n.id}"`);
