@@ -193,6 +193,7 @@ export function updateSummary(impact: SpecUpdateImpact): string[] {
   if (impact.steps.length > 0) {
     const values = impact.steps.reduce((n, s) => n + s.values, 0);
     const refs = impact.steps.reduce((n, s) => n + s.refs, 0);
+    const markings = impact.steps.reduce((n, s) => n + s.markings, 0);
     const migration = [`migration in ${plural(impact.steps.length, 'step', 'steps')}`];
     if (values > 0) {
       migration.push(plural(values, 'value changed', 'values changed'));
@@ -211,6 +212,9 @@ export function updateSummary(impact: SpecUpdateImpact): string[] {
     }
     if (refs > 0) {
       migration.push(plural(refs, 'reference rewritten', 'references rewritten'));
+    }
+    if (markings > 0) {
+      migration.push(plural(markings, 'marking created', 'markings created'));
     }
     parts.push(migration.join(', '));
   }
@@ -320,6 +324,7 @@ function stepViews(refs: Refs, impact: SpecUpdateImpact): Json[] {
     deleted: s.deleted,
     refs: s.refs,
     unlinked: s.unlinked,
+    markings: s.markings,
     lossCount: s.losses.length,
     losses: s.losses.slice(0, MAX_STEP_LOSSES).map((l) => lossView(refs, l)),
   }));

@@ -292,7 +292,7 @@ describe('formatVersion 12: errors on the right step and invalid op', () => {
     expectIssue(
       spec,
       `${M0}.steps[0].op`,
-      'invalid "op"; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field", "add-field", "custom-columns", "section-rows" or "field-to-marking"',
+      'invalid "op"; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field", "add-field", "custom-columns", "section-rows", "field-to-marking", "rows-to-children", "fields-to-children" or "fields-to-anchor"',
     );
     expect(jsonValidator.safeParse(spec).success).toBe(false);
   });
@@ -304,7 +304,7 @@ describe('formatVersion 12: JSON schema', () => {
     expect(schema.properties.formatVersion.enum).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
       24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44,
-      45, 46,
+      45, 46, 47,
     ]);
     const ops = (schema.$defs.migrationStep.oneOf as Json[]).map(
       (s) => s.properties.op.const as string,
@@ -324,6 +324,9 @@ describe('formatVersion 12: JSON schema', () => {
       'custom-columns',
       'section-rows',
       'field-to-marking',
+      'rows-to-children',
+      'fields-to-children',
+      'fields-to-anchor',
     ]);
   });
 });

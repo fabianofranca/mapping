@@ -1598,6 +1598,53 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
       })(s)
     ),
   ],
+  // Steps that create markings (formatVersion 47, delivery #5493, A1)
+  [
+    'spec.childTypeNoComponent',
+    (s) => (
+      (s.formatVersion = 47),
+      steps({
+        op: 'rows-to-children',
+        type: 't',
+        field: 'gone',
+        slot: 'a',
+        childType: 'u',
+        columns: {},
+      })(s)
+    ),
+  ],
+  [
+    'spec.slotNotOfType',
+    (s) => (
+      (s.formatVersion = 47),
+      (type(s).slots = [{ id: 'a' }]),
+      (type(s, 1).component = 'components/u.json'),
+      steps({
+        op: 'rows-to-children',
+        type: 't',
+        field: 'gone',
+        slot: 'zz',
+        childType: 'u',
+        columns: {},
+      })(s)
+    ),
+  ],
+  [
+    'spec.slotNotAccepting',
+    (s) => (
+      (s.formatVersion = 47),
+      (type(s).slots = [{ id: 'a', accepts: ['t'] }]),
+      (type(s, 1).component = 'components/u.json'),
+      steps({
+        op: 'rows-to-children',
+        type: 't',
+        field: 'gone',
+        slot: 'a',
+        childType: 'u',
+        columns: {},
+      })(s)
+    ),
+  ],
   [
     'spec.layoutType',
     (s) => (

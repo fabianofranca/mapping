@@ -47,6 +47,12 @@ import {
 import { specWarnings } from './specWarnings';
 import { missingMigrations } from './specVersions';
 import {
+  consumedKeys,
+  isChildStep,
+  stepConsumes,
+  type ChildStep,
+} from './specMigrationChecks';
+import {
   drawingIssueSteps,
   type DrawingContext,
   type DrawingSteps,
@@ -189,6 +195,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
+
+/** The path, inside a step that creates markings, of the field `key` it consumes. */
+function childKeyPath(step: ChildStep, key: string): string {
+  if (step.op === 'fields-to-anchor') return `fields.${key}`;
+  if (step.op === 'fields-to-children') return 'groups';
+  return key === step.field ? 'field' : `parentFields.${key}`;
+}
 
 /** Walks the types in the specialization's order, with each one's path. */
 function eachType(
@@ -1216,7 +1229,7 @@ function addFieldReference(
     .some(
       (s) =>
         (s.op === 'remove-field' && s.type === step.type && s.field === step.field) ||
-        (s.op === 'field-to-marking' && s.type === step.type && s.field === step.field) ||
+        stepConsumes(s, step.type, step.field) ||
         (s.op === 'rename-field' && s.type === step.type && s.from === step.field),
     );
   if (!cleared)
@@ -1286,6 +1299,22 @@ function migrationReferences(
           typeId: step.type,
           version: previous.version,
         });
+      }
+    } else if (isChildStep(step)) {
+      const fields = oldType(step, at);
+      for (const key of consumedKeys(step)) {
+        if (fields !== undefined && !fields.has(key)) {
+          out.warning(
+            specPath,
+            `${at}.${childKeyPath(step, key)}`,
+            'library.fieldNotInVersion',
+            {
+              key,
+              typeId: step.type,
+              version: previous.version,
+            },
+          );
+        }
       }
     } else if (step.op === 'add-field') {
       const fields = before.get(renamedFrom.get(step.type) ?? step.type);

@@ -438,7 +438,7 @@ export const templatePtBR: {
   'model.spec.migrationModeRemoveType': 'use "convert" ou "delete"',
   'model.spec.migrationModeRemoveRole': 'use "clear" ou "unlink"',
   'model.spec.migrationOpInvalid':
-    '"op" inválido; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field", "add-field", "custom-columns", "section-rows" ou "field-to-marking"',
+    '"op" inválido; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field", "add-field", "custom-columns", "section-rows", "field-to-marking", "rows-to-children", "fields-to-children" ou "fields-to-anchor"',
   'model.spec.notEmptyList': 'não pode ser vazia',
   'model.spec.copyFieldWhenValue': 'deve ser texto, número ou uma lista não vazia deles',
   'model.spec.copyFieldWhenKind':
@@ -454,6 +454,10 @@ export const templatePtBR: {
   // Layout por plataforma (`platforms[].layout`, `formatVersion` 46)
   'model.spec.fieldToMarkingValues':
     '"values" só vale para as propriedades "align" e "justify"',
+  'model.spec.childTypeNoComponent':
+    '"{typeId}" não desenha um componente e não pode ser uma marcação filha',
+  'model.spec.slotNotOfType': '"{slot}" não é um slot do tipo "{typeId}"',
+  'model.spec.slotNotAccepting': 'o slot "{slot}" de "{typeId}" não aceita "{childType}"',
   'model.spec.fieldToMarkingTarget': '"{value}" não é start, center, end nem stretch',
   'model.spec.layoutType':
     'tipo de layout "{key}" desconhecido; use row, column, grid ou none',
