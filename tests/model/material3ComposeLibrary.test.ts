@@ -375,11 +375,11 @@ describe('Material 3 (Compose) library', () => {
     );
   }, 30_000);
 
-  it('is formatVersion 45, version 25, with tokens in light and dark modes and the compose platform in androidx pinned at the commit', () => {
+  it('is formatVersion 45, version 26, with tokens in light and dark modes and the compose platform in androidx pinned at the commit', () => {
     expect(spec).toMatchObject({
       formatVersion: 45,
       id: 'material3-compose',
-      version: 25,
+      version: 26,
       icons: 'icons/material-icons.json',
     });
     expect(spec.tokens?.modes).toEqual(['light', 'dark']);
