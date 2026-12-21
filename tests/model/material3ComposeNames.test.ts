@@ -43,9 +43,9 @@ describe('Material 3 names (B1): version and format', () => {
     expect(spec.version).toBe(27);
   });
 
-  it('has one migration entry from each of the versions 23 to 25 that ends at 26', () => {
-    for (const from of [23, 24, 25]) {
-      const entry = spec.migrations?.find((m) => m.from === from && m.to === 26);
+  it('has one migration entry from each of the versions 23 to 26 that ends at 27', () => {
+    for (const from of [23, 24, 25, 26]) {
+      const entry = spec.migrations?.find((m) => m.from === from && m.to === 27);
       expect(entry, `from ${from}`).toBeDefined();
     }
   });

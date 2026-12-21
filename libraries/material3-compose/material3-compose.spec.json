@@ -12921,7 +12921,7 @@
             },
             {
               "key": "enabled",
-              "label": "Enabled",
+              "label": "enabled",
               "type": "enum",
               "default": "true",
               "options": ["true", "false"],
