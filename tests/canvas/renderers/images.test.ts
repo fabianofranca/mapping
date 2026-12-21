@@ -12,7 +12,14 @@ import {
   type Project,
   type ProjectSpecialization,
 } from '../../../src/model';
-import { canvasProject, editorFor, frameOf, installFakeCanvas, TOKENS } from '../harness';
+import {
+  canvasProject,
+  editorFor,
+  fakeContext,
+  frameOf,
+  installFakeCanvas,
+  TOKENS,
+} from '../harness';
 
 vi.mock('../../../src/model/containerBackground', async (original) => {
   const actual =
@@ -99,6 +106,49 @@ describe('ImageRenderer', () => {
     expect(node?.placeholder.visible()).toBe(true);
     // No warning: it is neither a missing nor a broken image, only a transition frame.
     expect(node?.label.visible()).toBe(false);
+  });
+
+  // Decision 6 of #5670: the node can already hold a bitmap when the display closes it (the
+  // close comes on a frame, whoever draws it may have been requested before). The draw-time guard
+  // skips a closed bitmap, whatever the timing.
+  it('draws nothing with a bitmap that closed after the node got it, and still draws an open one', () => {
+    const drawImage = vi.fn((image: { width: number; height: number }) => {
+      if (image.width === 0 && image.height === 0) {
+        throw new Error('InvalidStateError: The image source is detached');
+      }
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
+      this: HTMLCanvasElement,
+    ) {
+      const context = fakeContext(this);
+      (context as unknown as { drawImage: unknown }).drawImage = drawImage;
+      return context;
+    } as unknown as typeof HTMLCanvasElement.prototype.getContext);
+    try {
+      // The layer's canvas takes its context when it is created, so after the spy.
+      const { layer, renderer, editor } = setup();
+      const bitmap = { width: 1000, height: 800, close: () => undefined };
+      const bitmaps = new Map([
+        [
+          'images/a.jpg',
+          { status: 'ready' as const, bitmap: bitmap as unknown as ImageBitmap },
+        ],
+      ]);
+      renderer.render(frameOf(editor, { bitmaps }));
+      layer.draw();
+      expect(drawImage).toHaveBeenCalledTimes(1);
+      expect(drawImage.mock.calls[0]?.[0]).toBe(bitmap);
+
+      drawImage.mockClear();
+      // The display closed it on a frame; the node still holds it and nothing re-rendered.
+      bitmap.width = 0;
+      bitmap.height = 0;
+      expect(() => layer.draw()).not.toThrow();
+      expect(drawImage).not.toHaveBeenCalled();
+    } finally {
+      // Back to the file's fake context.
+      installFakeCanvas();
+    }
   });
 
   it('missing image: dashed warning border and message with the file', () => {

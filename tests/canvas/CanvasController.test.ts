@@ -339,6 +339,22 @@ describe('CanvasController', () => {
     controller.destroy();
   });
 
+  // #5670: Preact removes the editor's DOM and runs the effect cleanup (`destroy`) later; a frame that
+  // was already requested falls in between and drew on the stage of a detached host, with the bitmaps
+  // the History view's display had just closed (`drawImage … The image source is detached`).
+  it('does not draw a pending frame once its host left the document, before it is destroyed', () => {
+    const { container, controller, actions } = setup();
+    flush();
+    const { stage } = controller as unknown as { stage: Konva.Stage };
+    const size = vi.spyOn(stage, 'size');
+    // A change asks for a frame; the host leaves the document before the frame runs.
+    actions.removeContainer('I2');
+    container.remove();
+    flush();
+    expect(size).not.toHaveBeenCalled();
+    controller.destroy();
+  });
+
   it('publishes zoom, image area and cursor in image pixels (B8, P3 and P4)', () => {
     const { container, controller, view } = setup();
     flush();
