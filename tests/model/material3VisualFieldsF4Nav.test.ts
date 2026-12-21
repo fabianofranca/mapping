@@ -7,6 +7,7 @@ import { buildCatalog, findEntry } from '../../src/model/catalog';
 import type { SceneNode } from '../../src/model/components/scene';
 import { resolveTokens } from '../../src/model/components/tokens';
 import { drawIn, files, solid, typeOf } from '../support/material3Library';
+import { layoutNavigation } from '../support/material3NavLayout';
 
 type Mode = 'light' | 'dark';
 type Values = Record<string, unknown>;
@@ -109,7 +110,7 @@ const items = [
 // ---------------------------------------------------------------------------------------------------------------
 describe('navigation-rail', () => {
   const sheet = (values: Values, mode: Mode = 'light') =>
-    named(draw('navigation-rail', { items, ...values }, mode).root, 'rail sheet')[0]!;
+    named(draw('navigation-rail', { ...values }, mode).root, 'rail sheet')[0]!;
   const RAIL = { style: 'rail' };
   const WIDE_E = { style: 'wide', initialValue: 'Expanded' };
   const WIDE_C = { style: 'wide', initialValue: 'Collapsed' };
@@ -177,7 +178,7 @@ describe('navigation-rail', () => {
 
   describe('hideOnCollapse', () => {
     const shown = (values: Values) =>
-      named(draw('navigation-rail', { items, ...values }).root, 'rail sheet').some(
+      named(draw('navigation-rail', { ...values }).root, 'rail sheet').some(
         (n) => n.visible,
       );
     it('true hides the collapsed modal rail (it slides off the screen)', () => {
@@ -193,10 +194,20 @@ describe('navigation-rail', () => {
   });
 
   describe('expandedHeaderTopPadding', () => {
-    const top = (values: Values) => {
-      const { root } = draw('navigation-rail', { items, ...values });
-      return absPos(root, named(root, 'destination')[0]!)!.y;
-    };
+    // The destinations are child markings: the first one's top, in the container, after the layout of the tree.
+    const top = (values: Values) =>
+      layoutNavigation(
+        'navigation-rail',
+        values,
+        items.map((row) => ({
+          type:
+            values.style === 'rail'
+              ? 'navigation-rail-item'
+              : 'wide-navigation-rail-item',
+          values: row,
+        })),
+        { width: 220, height: 400 },
+      ).kidRects[0]!.y;
     it.each([8, 24, 40])(
       '%s dp moves the destinations down on the expanded modal',
       (dp) => {
@@ -219,7 +230,7 @@ describe('navigation-rail', () => {
       'modalScrimColor',
     ])('%s draws as before', (field) => {
       for (const base of [RAIL, WIDE_E, MODAL_E, MODAL_C])
-        expectSameAsBefore('navigation-rail', { items, ...base, [field]: 'error' });
+        expectSameAsBefore('navigation-rail', { ...base, [field]: 'error' });
     });
   });
 
@@ -227,15 +238,14 @@ describe('navigation-rail', () => {
     for (const style of ['rail', 'wide', 'modal-wide'])
       for (const initialValue of ['Expanded', 'Collapsed'])
         for (const interaction of ['none', 'hovered'])
-          for (const alwaysShowLabel of ['true', 'false'])
-            for (const mode of ['light', 'dark'] as const)
-              it(`${style} ${initialValue} ${interaction} labels:${alwaysShowLabel} (${mode})`, () => {
-                expectSameAsBefore(
-                  'navigation-rail',
-                  { items, style, initialValue, interaction, alwaysShowLabel },
-                  mode,
-                );
-              });
+          for (const mode of ['light', 'dark'] as const)
+            it(`${style} ${initialValue} ${interaction} (${mode})`, () => {
+              expectSameAsBefore(
+                'navigation-rail',
+                { style, initialValue, interaction },
+                mode,
+              );
+            });
   });
 });
 

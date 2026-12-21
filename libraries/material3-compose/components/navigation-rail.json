@@ -26,7 +26,16 @@
       {
         "type": "frame",
         "name": "rail sheet",
-        "width": "hug",
+        "width": {
+          "$if": {
+            "$and": [
+              { "$not": { "$eq": ["style", "rail"] } },
+              { "$not": { "$eq": ["initialValue", "Collapsed"] } }
+            ]
+          },
+          "then": "fill",
+          "else": "hug"
+        },
         "height": "fill",
         "minWidth": {
           "$if": {

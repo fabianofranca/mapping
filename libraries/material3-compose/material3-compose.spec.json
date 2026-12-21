@@ -26219,6 +26219,27 @@
                 "style": "modal-wide",
                 "initialValue": "Expanded"
               }
+            },
+            {
+              "name": "Hovered",
+              "values": {
+                "style": "rail",
+                "interaction": "hovered"
+              }
+            },
+            {
+              "name": "Focused",
+              "values": {
+                "style": "rail",
+                "interaction": "focused"
+              }
+            },
+            {
+              "name": "Pressed",
+              "values": {
+                "style": "rail",
+                "interaction": "pressed"
+              }
             }
           ],
           "notices": [
@@ -26552,10 +26573,6 @@
                   "EqualWeight": "ShortNavigationBarArrangement.EqualWeight",
                   "Centered": "ShortNavigationBarArrangement.Centered"
                 },
-                "iconPosition": {
-                  "Top": "NavigationItemIconPosition.Top",
-                  "Start": "NavigationItemIconPosition.Start"
-                },
                 "containerColor": {
                   "primary": "MaterialTheme.colorScheme.primary",
                   "onPrimary": "MaterialTheme.colorScheme.onPrimary",
@@ -26650,6 +26667,27 @@
               "name": "Centered",
               "values": {
                 "arrangement": "Centered"
+              }
+            },
+            {
+              "name": "Hovered",
+              "values": {
+                "arrangement": "EqualWeight",
+                "interaction": "hovered"
+              }
+            },
+            {
+              "name": "Focused",
+              "values": {
+                "arrangement": "EqualWeight",
+                "interaction": "focused"
+              }
+            },
+            {
+              "name": "Pressed",
+              "values": {
+                "arrangement": "EqualWeight",
+                "interaction": "pressed"
               }
             }
           ],
@@ -26965,6 +27003,30 @@
               "name": "Permanent without headline",
               "values": {
                 "style": "permanent"
+              }
+            },
+            {
+              "name": "Hovered",
+              "values": {
+                "style": "modal",
+                "headline": "Mapping",
+                "interaction": "hovered"
+              }
+            },
+            {
+              "name": "Focused",
+              "values": {
+                "style": "modal",
+                "headline": "Mapping",
+                "interaction": "focused"
+              }
+            },
+            {
+              "name": "Pressed",
+              "values": {
+                "style": "modal",
+                "headline": "Mapping",
+                "interaction": "pressed"
               }
             }
           ],

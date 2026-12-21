@@ -584,11 +584,41 @@ function cf13(dir: string): void {
   for (const l of sp['layers'])
     for (const t of l.annotationTypes)
       if (t.id === 'navigation-bar') {
+        // A4 of #5493: the swapped bar draws the rows of an `items` table, not the `navigation-bar-item` children.
+        delete t.slots;
+        if (t.code?.compose?.slots !== undefined) delete t.code.compose.slots;
+        if (!t.fields.some((f: Doc) => f['key'] === 'items'))
+          t.fields.unshift({
+            key: 'items',
+            label: 'items',
+            type: 'table',
+            columns: [
+              { key: 'label', label: 'Label', type: 'string' },
+              { key: 'icon', label: 'Icon', type: 'icon' },
+              { key: 'iconDescription', label: 'Icon description', type: 'string' },
+              {
+                key: 'selected',
+                label: 'Selected',
+                type: 'enum',
+                options: ['true', 'false'],
+              },
+            ],
+          });
         t.fields = t.fields.filter((f: Doc) => f['key'] !== 'interaction');
         t.examples = t.examples.filter(
           (e: Doc) => (e['values'] || {}).interaction === undefined,
         );
+        // The table has no rows by default now: the examples carry two, so the grid has columns.
+        for (const e of t.examples)
+          e['values'] = {
+            ...(e['values'] || {}),
+            items: [{ label: 'A' }, { label: 'B' }],
+          };
       }
+  for (const m of sp['migrations'] ?? [])
+    m.steps = m.steps.filter(
+      (st: Doc) => !(st['op'] === 'rows-to-children' && st['type'] === 'navigation-bar'),
+    );
   writeJson(sf, sp);
   dropPatterns(dir);
 }

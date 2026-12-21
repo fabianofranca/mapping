@@ -6,7 +6,7 @@
   "description": "One destination of the wide navigation rail: collapsed, the icon above the label (64 high); expanded, the icon beside the label in a 56 pill (20 from the edge). The rail says which one (`railExpanded`, from its initial value).",
   "size": {
     "width": 220,
-    "height": 56
+    "height": 64
   },
   "sizing": {
     "width": "fill",
@@ -25,8 +25,7 @@
       "type": "column",
       "padding": {
         "$if": {
-          "$field": "$slot.railExpanded",
-          "default": 1
+          "$field": "$slot.railExpanded"
         },
         "then": [0, 20],
         "else": 0
@@ -40,8 +39,7 @@
         "height": 64,
         "visible": {
           "$not": {
-            "$field": "$slot.railExpanded",
-            "default": 1
+            "$field": "$slot.railExpanded"
           }
         },
         "layout": {
@@ -200,8 +198,7 @@
         "width": "hug",
         "height": 56,
         "visible": {
-          "$field": "$slot.railExpanded",
-          "default": 1
+          "$field": "$slot.railExpanded"
         },
         "cornerRadius": {
           "$token": "corner-full"

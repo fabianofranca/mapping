@@ -35,7 +35,9 @@ const reference = JSON.parse(
 describe('the six slot types without children draw as the previous version (raster, no reference update)', () => {
   it('the reference covers every case of the six types, in light and dark', () => {
     expect(Object.keys(reference).sort()).toEqual(referenceKeys().sort());
-    for (const id of SLOT_TYPES) expect(Object.keys(CASES[id]).length).toBeGreaterThan(3);
+    for (const id of SLOT_TYPES)
+      // the drawer keeps three cases since A4 (#5493) (its `items` case moved to the item type)
+      expect(Object.keys(CASES[id]).length).toBeGreaterThanOrEqual(3);
   });
 
   for (const id of SLOT_TYPES) {

@@ -11,6 +11,7 @@ import {
   TAG_FIELD_PREFIX,
   columnsKey,
   placeholderKey,
+  sizeKey,
   tagsKey,
 } from './components/expressions';
 import { tagsOfSet } from './tags';
@@ -660,7 +661,21 @@ export function slotOffersFor(
       component: mc.component,
       slotOffers: scope,
     });
-    scope = extendProvided(scope, slotOffersOf(mc.component, values));
+    // `$size` in a `provide` is the ancestor's own size, in component units (what its drawing reads).
+    const rect = projectIndex(p).markings.get(mc.annotation.markingId)?.rect;
+    const density = effectiveDensity(
+      p,
+      projectIndex(p).markings.get(mc.annotation.markingId)?.containerId ?? null,
+    );
+    const sized =
+      rect === undefined
+        ? values
+        : {
+            ...values,
+            [sizeKey('width')]: rect.width / density,
+            [sizeKey('height')]: rect.height / density,
+          };
+    scope = extendProvided(scope, slotOffersOf(mc.component, sized));
   }
   return scope;
 }

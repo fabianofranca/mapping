@@ -274,10 +274,8 @@ const MISSING_TODAY: string[] = [
   // `copy-field` migration step and its `when` (formatVersion 19, stage #2164, CF1): the examples and libraries
   // carry no migrations with it in this stage; covered by tests/model/specCopyField.test.ts.
   'spec:migrations[].steps[].op=copy-field',
-  'spec:migrations[].steps[].when',
   // Steps that create markings (formatVersion 47, delivery #5493, A1): the Material 3 library adopts them in A4 to A6;
   // covered by tests/model/migrationChildren.test.ts.
-  'spec:migrations[].steps[].op=rows-to-children',
   'spec:migrations[].steps[].op=fields-to-children',
   'spec:migrations[].steps[].op=fields-to-anchor',
   'spec:migrations[].steps[].anchor',
@@ -294,8 +292,6 @@ const MISSING_TODAY: string[] = [
   'spec:migrations[].steps[].anchor.side=top',
   'spec:migrations[].steps[].fields',
   'spec:migrations[].steps[].groups',
-  'spec:migrations[].steps[].parentFields',
-  'spec:migrations[].steps[].slot',
   'spec:migrations[].steps[].property=align',
   'spec:migrations[].steps[].property=justify',
   'spec:migrations[].steps[].property=span',

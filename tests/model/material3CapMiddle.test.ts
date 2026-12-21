@@ -23,10 +23,13 @@ const LABELS: Record<string, Group[]> = {
   chip: [{ names: ['label'] }],
   tabs: [{ names: ['label'], fill: true }],
   'segmented-button': [{ names: ['label'], fill: true }],
-  'navigation-bar': [{ names: ['label'] }],
-  'navigation-rail': [{ names: ['label'] }],
-  'short-navigation-bar': [{ names: ['label'] }],
-  'navigation-drawer': [{ names: ['title', 'label', 'badge'] }],
+  // A4 of #5493: each destination is a child type of its own, so the labels moved to the item components
+  'navigation-bar-item': [{ names: ['label'] }],
+  'navigation-rail-item': [{ names: ['label'] }],
+  'wide-navigation-rail-item': [{ names: ['label'] }],
+  'short-navigation-bar-item': [{ names: ['label'] }],
+  'navigation-drawer': [{ names: ['title'] }],
+  'navigation-drawer-item': [{ names: ['label', 'badge'] }],
   badge: [{ names: ['number'] }],
   snackbar: [{ names: ['action label'], fill: true }],
   // MC5 (#1033): the text button grows with the label (hug height), so the label no longer fills the box height

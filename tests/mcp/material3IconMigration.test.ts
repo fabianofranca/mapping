@@ -44,7 +44,8 @@ function iconFields(spec: Spec): { type: string; path: string[] }[] {
 
 describe('the 35 icon fields (decision 14 of #5319)', () => {
   it('are all `icon`, with no suggestions and a snake_case default', () => {
-    expect(iconFields(spec23)).toHaveLength(35);
+    // A4 (#5493): the four `items.icon` columns became the `icon` field of the five item types (35 - 4 + 5 = 36).
+    expect(iconFields(spec23)).toHaveLength(36);
     const text = readFileSync(join(LIB, 'material3-compose.spec.json'), 'utf8');
     expect(text).not.toContain('"suggestions"');
     expect(spec23.version).toBe(27);
@@ -100,10 +101,16 @@ describe('a v22 project updated to v23', () => {
     // `rocket` is a name of the set: kept. `Rocket` is not a name and not a Compose one: kept as it is.
     expect(v('T2')).toMatchObject({ leadingIcon: 'rocket', trailingIcon: 'Rocket' });
     expect(v('T3').leadingIcon ?? null).toBeNull();
-    const items = v('N1').items as { cells?: Record<string, unknown> }[] | undefined;
-    const cells = (items ?? []).map((r) => JSON.stringify(r));
-    expect(cells[0]).toContain('"email"');
-    expect(cells[1]).not.toContain('"email"');
+    // A4 (#5493): the rows of `items` became `navigation-bar-item` children (24 → 27), the icon already mapped.
+    const kids = out.project.markings.filter(
+      (m) => m.parentId === annotationOf(out.project, 'N1').markingId,
+    );
+    expect(kids).toHaveLength(2);
+    const icons = kids.map(
+      (m) => out.project.annotations.find((a) => a.markingId === m.id)?.values?.['icon'],
+    );
+    expect(icons[0]).toBe('email');
+    expect(icons[1] ?? null).toBeNull();
     expect(out.losses).toEqual([]);
   });
 

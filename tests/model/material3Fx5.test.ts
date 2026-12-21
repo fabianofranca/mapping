@@ -158,7 +158,8 @@ const RING: { id: string; values: Record<string, unknown>; node?: string }[] = [
       ],
     },
   },
-  { id: 'navigation-drawer', values: { style: 'modal', headline: 'Mapping' } },
+  // A4 (#5493): the drawer's ring moved to its destination, which gets `interaction` from the slot.
+  { id: 'navigation-drawer-item', values: { label: 'Inbox', selected: 'true' } },
 ];
 
 // pt-BR kept: node names of libraries/material3-compose are Portuguese data
@@ -181,12 +182,17 @@ describe('focus ring on interaction: focused (A15, by stroke.offset)', () => {
     it(`${label}: the secondary ring of 3, offset 2, outside the shape in focused, and none in none`, () => {
       for (const mode of MODES) {
         const base = { ...(entryOf(id).previewValues ?? {}), ...values };
-        const none = drawIn(catalog, entryOf(id), { ...base, interaction: 'none' }, mode);
+        const none = drawIn(
+          catalog,
+          entryOf(id),
+          { ...base, interaction: 'none', '$slot.interaction': 'none' },
+          mode,
+        );
         expect(rings(none.root), `${label} ${mode} none`).toEqual([]);
         const focused = drawIn(
           catalog,
           entryOf(id),
-          { ...base, interaction: 'focused' },
+          { ...base, interaction: 'focused', '$slot.interaction': 'focused' },
           mode,
         );
         const found = rings(focused.root);

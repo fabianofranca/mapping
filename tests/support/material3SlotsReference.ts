@@ -216,13 +216,7 @@ export const CASES: Record<SlotType, Record<string, Record<string, unknown>>> = 
   'navigation-drawer': {
     default: {},
     headline: { headline: 'Mail' },
-    items: {
-      headline: 'Mail',
-      items: [
-        { label: 'Inbox', icon: 'home', selected: 'true' },
-        { label: 'Sent', icon: 'send' },
-      ],
-    },
+    // A4 (#5493): the `items` case left with the table; the destinations are children (`navigation-drawer-item`).
     focused: { headline: 'Mail', interaction: 'focused' },
   },
 };
