@@ -1599,6 +1599,32 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
     ),
   ],
   [
+    'spec.fieldToMarkingBoolean',
+    (s) => (
+      (s.formatVersion = 47),
+      steps({
+        op: 'field-to-marking',
+        type: 't',
+        field: 'gone',
+        property: 'weightFill',
+        values: { a: 'zz' },
+      })(s)
+    ),
+  ],
+  [
+    'spec.layoutWeightFillValue',
+    (s) => (
+      (s.formatVersion = 47),
+      (s.platforms = [
+        {
+          id: 'a',
+          name: 'A',
+          layout: { values: { row: { weightFill: { maybe: 'x' } } } },
+        },
+      ])
+    ),
+  ],
+  [
     'spec.layoutType',
     (s) => (
       (s.formatVersion = 46),
