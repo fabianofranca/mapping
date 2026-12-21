@@ -5,6 +5,8 @@ import { valuesWithoutColors } from '../../../../src/model/design/audit/stock';
 import { SCREEN_LIBRARIES } from '../../../support/screenLibraries';
 import { drawingOf, sceneScreen, solid, text, type SceneSpec } from './scenes';
 import type { Rect } from '../../../../src/model';
+import { containerBackgroundColor } from '../../../../src/model/containerBackground';
+import { catalogSurface, type Catalog } from '../../../../src/model/catalog';
 
 // A finding the same instance drawn alone also has is the library's (stage #5441, decision 24): it leaves the
 // project's answers. What the agent typed (a free color) and what the screen puts behind it stay.
@@ -15,6 +17,12 @@ const FAINT_STROKE = {
   stroke: { paints: [solid('#e0e0e0')], width: 1 },
 } as never;
 const DARK = '#222222';
+
+/** The screen on the library's own surface token (a background the agent did not choose). */
+const onSurface = (p: Project): Project => ({
+  ...p,
+  containers: p.containers.map((c) => ({ ...c, background: { $token: 'surface' } })),
+});
 
 /** A project whose button type also declares a `color` field, set on the i-th instance from `colors[i]`. */
 const withColorField =
@@ -142,21 +150,25 @@ describe('the instance drawn alone', () => {
   });
 
   it('drops a finding the instance drawn alone also has in another drawing mode', () => {
-    // The library draws this text pale in `dark` only: the screen and the copy alone both fail there, so it is the library's.
+    // The library draws this text dim in `dark` only: the screen (on the library's surface) and the copy alone both fail there, so it is the library's.
     const pale = (id: string, rect: Rect) =>
       drawingOf(
         id,
-        [text('t', 'fixed', { style: { fontSize: 14 }, fills: [solid('#938f99')] })],
+        [text('t', 'fixed', { style: { fontSize: 14 }, fills: [solid('#3a3a3a')] })],
         rect,
       );
-    const built = sceneScreen(UI, [
-      {
-        key: 'a',
-        children: [
-          text('t', 'fixed', { style: { fontSize: 14 }, fills: [solid('#000000')] }),
-        ],
-      },
-    ]);
+    const built = sceneScreen(
+      UI,
+      [
+        {
+          key: 'a',
+          children: [
+            text('t', 'fixed', { style: { fontSize: 14 }, fills: [solid('#000000')] }),
+          ],
+        },
+      ],
+      { project: onSurface },
+    );
     const rectOf = (p: Project, id: string) => p.markings.find((m) => m.id === id)!.rect;
     const darkOf = (p: Project) =>
       new Map(
@@ -261,5 +273,127 @@ describe('valuesWithoutColors', () => {
         rows: [{ _id: 'r1', tint: '#000', name: 'n' }],
       }),
     ).toEqual({ label: 'x', rows: [{ _id: 'r1', name: 'n' }] });
+  });
+});
+
+// The surface of the library (stage #5492, decisions 20 to 22): in each drawing mode the copy sits on the library's
+// `surface` (else `background`) of that mode, white with none; a default-color part's contrast is the library's.
+
+const M3_TOKENS = {
+  modes: ['light', 'dark'],
+  values: {
+    background: { light: '#FEF7FF', dark: '#141218' },
+    surface: { light: '#FEF7FF', dark: '#141218' },
+  },
+} as never;
+
+const withTokens =
+  (tokens: unknown = M3_TOKENS) =>
+  (project: Project): Project => ({
+    ...project,
+    specializations: project.specializations.map((s) => ({
+      ...s,
+      spec: s.spec === null ? null : { ...s.spec, tokens: tokens as never },
+    })),
+  });
+
+/** The background of the copy's container in each mode the audit drew it in, `undefined` for the effective one. */
+function copyBackgrounds(background: string | null, tokens?: unknown) {
+  const built = sceneScreen(UI, [{ key: 'a', children: [], rootPaint: FAINT_STROKE }], {
+    background,
+    project: tokens === null ? (p) => p : withTokens(tokens),
+  });
+  const seen = new Map<string, string | null>();
+  const draw = drawer();
+  auditContainer(built.project, built.containerId, {
+    drawings: built.drawings,
+    catalog: built.catalog,
+    checks: ['contrast-parts-low'],
+    modes: [{ mode: { mode: 'dark' }, drawings: built.drawings }],
+    drawStock: (p, mode) => {
+      const stock = p.containers.find((c) => c.id.startsWith('stock:'))!;
+      seen.set(
+        mode === undefined ? 'effective' : (mode.mode ?? ''),
+        containerBackgroundColor(p, stock.id, mode),
+      );
+      return draw(p);
+    },
+  });
+  return seen;
+}
+
+describe('the surface of the library', () => {
+  it('puts the copy on the surface of the library in each mode', () => {
+    const seen = copyBackgrounds('#ffffff');
+    const catalog = { library: { tokens: M3_TOKENS } } as unknown as Catalog;
+    expect(seen.get('effective')).toBe(catalogSurface(catalog, undefined)!.toUpperCase());
+    expect(seen.get('effective')).toBe('#FEF7FF');
+    expect(seen.get('dark')).toBe(catalogSurface(catalog, 'dark')!.toUpperCase());
+    expect(seen.get('dark')).toBe('#141218');
+  });
+
+  it('keeps white without a library surface', () => {
+    const seen = copyBackgrounds('#ffffff', { modes: ['light'], values: {} });
+    expect(seen.get('effective')).toBe('#FFFFFF');
+  });
+
+  it('falls back to the background token without a surface one', () => {
+    const seen = copyBackgrounds('#ffffff', {
+      modes: ['light', 'dark'],
+      values: { background: { light: '#FEF7FF', dark: '#141218' } },
+    });
+    expect(seen.get('dark')).toBe('#141218');
+  });
+
+  it('leaves a default-color part on the library surface without a finding, and keeps it on white', () => {
+    // The default drawing paints a part #E6E0E9 that fails against white but not against the library's surface.
+    const part = { fills: [solid('#ece6f0')] } as never;
+    const audit = (background: string) => {
+      const built = sceneScreen(UI, [{ key: 'a', children: [], rootPaint: part }], {
+        background,
+        project: withTokens(),
+      });
+      return auditContainer(built.project, built.containerId, {
+        drawings: built.drawings,
+        catalog: built.catalog,
+        checks: ['contrast-parts-low'],
+        drawStock: (p) =>
+          new Map(
+            p.markings
+              .filter((m) => m.id.startsWith('stock:'))
+              .map((m) => [m.id, drawingOf(m.id, [], m.rect, new Map(), part)]),
+          ),
+      });
+    };
+    expect(audit('#FEF7FF').findings).toEqual([]);
+    expect(audit('#ffffff').findings.length).toBeGreaterThan(0);
+  });
+});
+
+describe('the colors the copy leaves out', () => {
+  const tokens = new Set(['primary', 'onprimary', 'scrim']);
+  const fields = [
+    { key: 'color', type: 'enum', options: ['primary', 'onPrimary', 'scrim', 'custom'] },
+    { key: 'size', type: 'enum', options: ['small', 'large'] },
+    { key: 'free', type: 'color' },
+  ] as never;
+
+  it('drops the enum of the library color tokens as well as a color field, and keeps another enum', () => {
+    expect(
+      valuesWithoutColors(
+        fields,
+        { color: 'scrim', size: 'large', free: '#cccccc' },
+        tokens,
+      ),
+    ).toEqual({ size: 'large' });
+  });
+
+  it('keeps an enum named color that is not made of color tokens', () => {
+    const status = [
+      { key: 'color', type: 'enum', options: ['success', 'danger'] },
+    ] as never;
+    expect(valuesWithoutColors(status, { color: 'danger' }, tokens)).toEqual({
+      color: 'danger',
+    });
   });
 });

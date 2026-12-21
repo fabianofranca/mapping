@@ -2,8 +2,8 @@
 // Guard against design-tool names (decision 8 of stage #3816): the core, the docs and the
 // examples say "a design tool" and use neutral example values. This test walks the versioned
 // text files and fails, with `path:line` and the fix, on a line that names a design tool, unless
-// the file, the folder or the line is in `tests/tooling/designToolAllowlist.ts` (only the
-// signature extractor's reader is an exception, decision 2).
+// the file, the folder or the line is in `tests/tooling/designToolAllowlist.ts` (no exception
+// is left in the line list).
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -28,8 +28,8 @@ const SUBSTRING_NAMES = /figma|penpot|zeplin|invision/i;
 const WHOLE_WORD_NAMES = /(?<![\p{L}\p{N}])(?:framer|canva|adobe xd)(?![\p{L}\p{N}])/iu;
 
 const FIX =
-  "write 'a design tool' or a neutral value (`design-tool`); for the signature extractor's " +
-  'reader, add an exception with the reason in tests/tooling/designToolAllowlist.ts';
+  "write 'a design tool' or a neutral value (`design-tool`); for a real exception, " +
+  'add one with the reason in tests/tooling/designToolAllowlist.ts';
 
 export interface GuardFile {
   readonly path: string;

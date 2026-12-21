@@ -25,7 +25,6 @@ import {
   type ExternalDoc,
 } from './docFiles';
 import { packageCodeView } from './codeViews';
-import { packageSignatureReader } from './signatureFiles';
 import { Refs } from './items';
 import { typeSlotsView } from './slotViews';
 import { parseSelect, pickSelected } from './select';
@@ -802,7 +801,6 @@ async function componentAnswer(
           project === null
             ? null
             : { refs: new Refs(project), files: new LocalFileChecker(roots.workDir) },
-          packageSignatureReader(source),
         );
   const hint =
     external?.hint ??

@@ -178,18 +178,6 @@ export default defineConfig({
         },
       },
       {
-        // Signature extractor (stage #1079, S3): pure Node, like the MCP server.
-        test: {
-          name: 'signature',
-          environment: 'node',
-          env: testEnv,
-          include: ['tests/signature/**/*.test.ts'],
-          // Generates dist-mcp/mapping-signature.{js,mjs} once: the CLI tests run those files.
-          globalSetup: ['tests/signature/globalSetup.ts'],
-          testTimeout: 30_000,
-        },
-      },
-      {
         // The queue tooling tests (`painel.py`, the queue skills' text; decision 18 of #4717): pure Node, in their own
         // job (`queue-tests`), which CI skips on a PR that touches no queue or process file. The `app` project
         // excludes the same list, so every file runs once. A file that needs the DOM starts with
@@ -220,7 +208,6 @@ export default defineConfig({
             // Runs in the `mcp` project (the server's text measurer).
             'tests/examples/exampleMaterialized.test.ts',
             'tests/tooling/screenBuilderSkill.test.ts',
-            'tests/signature/**',
             'tests/build/**',
             'tests/viewer/react*.test.tsx',
             // Runs in the `queue` project.

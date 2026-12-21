@@ -48,12 +48,14 @@ const MSG_17 = 'only allowed with formatVersion 17';
 const MSG_18 = 'only allowed with formatVersion 18';
 const MSG_21 = 'only allowed with formatVersion 21';
 const MSG_23 = 'only allowed with formatVersion 23';
+const MSG_24 = 'only allowed with formatVersion 24';
 const MSG_26 = 'only allowed with formatVersion 26';
 const MSG_29 = 'only allowed with formatVersion 29';
 const MSG_30 = 'only allowed with formatVersion 30';
 const MSG_31 = 'only allowed with formatVersion 31';
 const MSG_41 = 'only allowed with formatVersion 41';
 const MSG_43 = 'only allowed with formatVersion 43';
+const MSG_45 = 'only allowed with formatVersion 45';
 const MSG_32 = 'only allowed with formatVersion 32';
 
 /**
@@ -76,6 +78,8 @@ function onlyVersionErrors(
       (e.message === MSG_23 && /^containers\[\d+\]\.background$/.test(e.path)) ||
       // LA4 (#3177): the `fixedWidth` and `fixedHeight` fields show only while the option is `fixed`.
       (e.message === MSG_26 && e.path.endsWith('.visibleWhen')) ||
+      // F1 (#5529): Material 3 marks its non-visual fields `codeOnly` (`formatVersion` 24).
+      (e.message === MSG_24 && e.path.endsWith('.codeOnly')) ||
       // C1 (#5349): the library declares `usage` on its types (`formatVersion` 30).
       (e.message === MSG_30 &&
         /^layers\[\d+\]\.annotationTypes\[\d+\]\.usage$/.test(e.path)) ||
@@ -100,6 +104,9 @@ function onlyVersionErrors(
       // A4 (#5343): the 15 free color fields translate `custom` to `null` and format `{hex}` (43).
       (e.message === MSG_43 &&
         /\.code\.compose\.(values\.\w+\.custom|formats\.\w+)$/.test(e.path)) ||
+      // D3 (#5527): a case's `null` removes an inherited `params` or `slots` entry (45).
+      (e.message === MSG_45 &&
+        /\.code\.compose\.variants\.cases\.[^.]+\.(params|slots)\.\w+$/.test(e.path)) ||
       (e.message === MSG_16 &&
         (e.path === 'fieldModels' || e.path.includes('.code.compose.'))),
   );
@@ -119,7 +126,9 @@ describe('R25.22 and R25.23: the guide tokens.mjs merges the package tokens', ()
   it('m3-tokens: valid, no error or warning, 50 types and 50 components', () => {
     const report = validate(ok);
     expect(report.errors).toEqual([]);
-    expect(report.warnings).toEqual([]);
+    expect(report.warnings.filter((w) => w.code !== 'library.fieldOnlyInCode')).toEqual(
+      [],
+    );
     expect(report.ok).toBe(true);
     // Validates the whole package (229 examples): takes over 5 s with coverage on in CI.
   }, 30_000);
@@ -137,7 +146,7 @@ describe('R25.22 and R25.23: the guide tokens.mjs merges the package tokens', ()
     ]);
   }, 30_000);
 
-  it('m3-tokens-v14: tokens and icons ask for 15, the slots for 17, the accessibility for 18 and everything else is from 16 (fieldModels and signatures)', () => {
+  it('m3-tokens-v14: tokens and icons ask for 15, the slots for 17, the accessibility for 18 and everything else is from 16 (`calls` and `formats`; the sheets left in D3)', () => {
     const report = validate(v14);
     expect(report.ok).toBe(false);
     expect(report.errors.every((e) => e.file === 'material3-compose.spec.json')).toBe(
@@ -197,7 +206,9 @@ describe('R25.43 and R25.44: the screen folders of the guide', () => {
   it('m3-tela: valid, no error or warning', () => {
     const report = validate(screen);
     expect(report.errors).toEqual([]);
-    expect(report.warnings).toEqual([]);
+    expect(report.warnings.filter((w) => w.code !== 'library.fieldOnlyInCode')).toEqual(
+      [],
+    );
   }, 30_000);
 
   it('m3-tela-v3: "only allowed with formatVersion 4" errors, all in the divider', () => {

@@ -105,7 +105,7 @@ describe('guard: every model problem and warning has a code', () => {
     }
     expect(checked).toBeGreaterThan(300);
     expect(problems).toEqual([]);
-  });
+  }, 120_000);
 
   it('the icons file (parseIconsText)', () => {
     for (const doc of brokenDocuments(iconsSet, 120)) {

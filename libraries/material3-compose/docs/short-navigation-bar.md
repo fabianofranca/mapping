@@ -90,6 +90,7 @@ The field chooses the resting appearance of a state; it does not go into the `co
 
 - **State layer:** the `state` node is a `rect` the size of the indicator, on top of it and with the `corner-full` radius — the 56 × 32 one of the icon above the label, or the 40 pill of the icon beside it —, in the color of the ripple with no color of its own, the bar `contentColor`, `on-surface`. The opacity comes from the `state-hover` (0.08), `state-focus` (0.10) and `state-pressed` (0.10) tokens.
 - **Item of the state:** it applies to the selected item (decision 6 of the stage); with no selected item nothing changes. Compose draws the state on the item that the mouse, focus or touch reaches; choosing "the first one" would need the item index in the `repeat` (#897), and an item index field is out of scope. The state examples carry the `items` of the `preview`: in the Catalog the example draws the destinations, with the state layer on the selected item.
+- **Fields that change the drawing (an empty field draws exactly what the short navigation bar drew before):** `containerColor` replaces the bar's `surface-container` with the role. `contentColor` only sets the `LocalContentColor` of the bar's `Surface`: the destinations take their own item colors, so it changes nothing in this drawing.
 
 **What still differs from Compose**
 

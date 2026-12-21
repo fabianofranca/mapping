@@ -1,24 +1,9 @@
 import type { SpecCode, SpecField } from './spec';
-import {
-  inheritedOutsideCase,
-  slotsOutsideSignature,
-  type ExpandModels,
-} from './signatures/codeLink';
-import type { Signature } from './signatures/types';
 import type { JsonValue } from './types';
 
 // `resolveCode` (formatVersion 9): the only place that applies the `variants` case to the `code` of
 // a platform. Every per-annotation `code` reader (get_code_hints, find_by_code, the
 // "Definition" in Details, get_marking) goes through it. Pure function, no browser.
-
-/**
- * What `resolveCode` needs to read the case's own signature sheet: `read` gives the sheet cited by a `signature`
- * (or `null` if it is not available) and `models` is the platform's `fieldModels`. Without it, nothing is left out.
- */
-export interface CaseSheets {
-  readonly read: (ref: string) => Signature | null;
-  readonly models?: ExpandModels | undefined;
-}
 
 /** Value of the `variants.field` that chooses the case (the annotation's, else the field's enum `default`), or `undefined`. */
 export function chosenValue(
@@ -52,41 +37,34 @@ export function chosenCase<C>(
 /**
  * The `code` of a platform for an annotation: the base with the `variants` case for the value of the
  * annotation in the chosen field (or the field's `default`) applied. The case's `symbol`, `path` and `notes`
- * replace the base's, and in `formatVersion` 16 so do `signature` and `ignore`; `params`,
- * `values`, `rows`, `calls`, `formats` and `slots` are added to them, key by key (the case's `calls` replaces the base's
- * for the same parameter: `ButtonDefaults.outlinedButtonColors`). Without `variants` returns the
- * `code` itself; never returns `variants`. With `sheets`, a case with its own readable `signature` does not inherit the
- * base `params` and `slots` its sheet lacks (`inheritedOutsideCase`, `slotsOutsideSignature`); without it, or with a case without its own sheet, the result is
- * the one above.
+ * replace the base's; `params`, `values`, `rows`, `calls`, `formats` and `slots` are added to them, key by key (the
+ * case's `calls` replaces the base's for the same parameter: `ButtonDefaults.outlinedButtonColors`), and a `null` in
+ * the case's `params` or `slots` (`SPEC_NO_SIGNATURES_FORMAT_VERSION`) removes the base's entry for that key. Without
+ * `variants` returns the `code` itself; never returns `variants`.
  */
 export function resolveCode(
   code: SpecCode,
   values: Readonly<Record<string, JsonValue>> | null | undefined,
   fields: readonly SpecField[],
-  sheets?: CaseSheets,
 ): SpecCode {
   const { variants, ...base } = code;
   if (variants === undefined) return code;
   const kase = chosenCase(variants, values, fields);
   if (kase === undefined) return base;
-  return applyCase(base, kase, sheets);
+  return applyCase(base, kase);
 }
 
-/** The case's `symbol`, `path`, `notes`, `signature` and `ignore` replace; the rest is added, key by key. */
+/** The case's `symbol`, `path` and `notes` replace; the rest is added, key by key. */
 function applyCase(
-  from: SpecCode,
+  base: SpecCode,
   kase: NonNullable<SpecCode['variants']>['cases'][string],
-  sheets: CaseSheets | undefined,
 ): SpecCode {
-  const { symbol, path, notes, signature, ignore } = kase;
-  const base = withoutInherited(from, kase, sheets);
-  return {
+  const { symbol, path, notes } = kase;
+  const code: SpecCode = {
     ...base,
     ...(symbol === undefined ? {} : { symbol }),
     ...(path === undefined ? {} : { path }),
     ...(notes === undefined ? {} : { notes }),
-    ...(signature === undefined ? {} : { signature }),
-    ...(ignore === undefined ? {} : { ignore }),
     ...merged(base, kase, 'params'),
     ...merged(base, kase, 'calls'),
     ...merged(base, kase, 'formats'),
@@ -95,57 +73,28 @@ function applyCase(
     // A case's `rows` entry replaces the base's for the same table key (`SPEC_ROWS_ICONS_FORMAT_VERSION`).
     ...(kase.rows === undefined ? {} : { rows: { ...base.rows, ...kase.rows } }),
   };
-}
-
-/** `{ key: { ...base[key], ...kase[key] } }` when the case brings the key; otherwise nothing. */
-function merged<K extends 'params' | 'calls' | 'formats' | 'slots'>(
-  base: SpecCode,
-  kase: { readonly [P in K]?: Record<string, string> | undefined },
-  key: K,
-): { [P in K]?: Record<string, string> } {
-  const own = kase[key];
-  return own === undefined
-    ? {}
-    : ({ [key]: { ...base[key], ...own } } as { [P in K]?: Record<string, string> });
+  // A `null` that removed the last entry leaves no empty map behind.
+  for (const key of ['params', 'slots'] as const) {
+    if (code[key] !== undefined && Object.keys(code[key]).length === 0) delete code[key];
+  }
+  return code;
 }
 
 /**
- * The base without the `params` and `slots` the case's own sheet lacks (`inheritedOutsideCase`,
- * `slotsOutsideSignature`); the base itself without a sheet. The case's own entries always stay.
+ * `{ key: { ...base[key], ...kase[key] } }` when the case brings the key, without the entries the case sets to `null`;
+ * otherwise nothing.
  */
-function withoutInherited(
+function merged<K extends 'params' | 'calls' | 'formats' | 'slots'>(
   base: SpecCode,
-  kase: NonNullable<SpecCode['variants']>['cases'][string],
-  sheets: CaseSheets | undefined,
-): SpecCode {
-  const sheet =
-    kase.signature === undefined ? null : (sheets?.read(kase.signature) ?? null);
-  if (sheet === null) return base;
-  const params = withoutKeys(
-    base.params,
-    new Set(inheritedOutsideCase(base, kase, sheet, sheets?.models).map((o) => o.field)),
-  );
-  const own = kase.slots ?? {};
-  const inherited = Object.fromEntries(
-    Object.entries(base.slots ?? {}).filter(([id]) => !Object.hasOwn(own, id)),
-  );
-  const slots = withoutKeys(
-    base.slots,
-    new Set(slotsOutsideSignature(sheet, inherited).map((o) => o.id)),
-  );
-  return {
-    ...base,
-    ...(params === undefined ? {} : { params }),
-    ...(slots === undefined ? {} : { slots }),
-  };
-}
-
-/** The map without the `left` keys (`undefined` stays `undefined`). */
-function withoutKeys(
-  map: Readonly<Record<string, string>> | undefined,
-  left: ReadonlySet<string>,
-): Record<string, string> | undefined {
-  if (map === undefined || left.size === 0)
-    return map === undefined ? undefined : { ...map };
-  return Object.fromEntries(Object.entries(map).filter(([key]) => !left.has(key)));
+  kase: { readonly [P in K]?: Readonly<Record<string, string | null>> | undefined },
+  key: K,
+): { [P in K]?: Record<string, string> } {
+  const own = kase[key];
+  if (own === undefined) return {};
+  const map: Record<string, string> = { ...base[key] };
+  for (const [name, value] of Object.entries(own)) {
+    if (value === null) delete map[name];
+    else map[name] = value;
+  }
+  return { [key]: map } as { [P in K]?: Record<string, string> };
 }

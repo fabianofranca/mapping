@@ -10,6 +10,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import autoMirroredFixture from '../fixtures/material3-automirrored-filled.json';
 import { validateLibrary } from '../../src/model/library';
 import { SPEC_FILE, files } from '../support/material3Library';
+import { withoutFieldOnlyInCode } from '../support/fieldOnlyInCode';
 
 interface IconSet {
   format: string;
@@ -297,7 +298,7 @@ describe('the committed Material Icons Filled set', () => {
       expect(icon.paths.length).toBeGreaterThan(0);
     const report = validateLibrary({ files, specPath: SPEC_FILE });
     expect(report.errors).toEqual([]);
-    expect(report.warnings).toEqual([]);
+    expect(withoutFieldOnlyInCode(report.warnings)).toEqual([]);
   }, 30_000);
 
   it('has every one of the 164 names of before, and the four the delivery adds', () => {

@@ -300,7 +300,7 @@ function buildWorkspace(ctx) {
     }),
     'workspaceAssets.mjs',
   );
-  for (const name of ['mapping-mcp.js', 'mapping-signature.mjs']) {
+  for (const name of ['mapping-mcp.js']) {
     cpSync(path.join(REPO, 'dist-mcp', name), path.join(release, name));
     const hash = createHash('sha256')
       .update(readFileSync(path.join(release, name)))

@@ -111,6 +111,7 @@ The field chooses the resting look of a state; it does not go into the `code` or
 
 - `content` is the `drawerContent` parameter that fills the sheet (`NavigationDrawer.kt`, cited above; the compose commit is `5113b82a4ed6416d6344efa50e41db8cb65928ff`): the children follow the items inside the sheet (`ModalDrawerSheet`, `DismissibleDrawerSheet` or `PermanentDrawerSheet`), as wide as the sheet and as high as they are (hug). It is not the screen's content, which is the `content` of the Compose drawer itself.
 - Without children the slot takes no room and the drawing is the one of before. `get_code_hints` writes the children inside the `drawerContent`, after the `NavigationDrawerItem` calls.
+- **Scrim:** `scrimColor` belongs to the `ModalNavigationDrawer`, which paints it over the screen content outside the sheet; the component draws only the sheet, so the field changes nothing in this drawing.
 
 **What still differs from Compose**
 

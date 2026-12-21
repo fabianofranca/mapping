@@ -78,8 +78,28 @@
     "height": 400
   },
   "progress-indicator": {
-    "width": { "$if": { "$eq": ["shape", "linear"] }, "then": "fill", "else": 40 },
-    "height": { "$if": { "$eq": ["shape", "linear"] }, "then": 4, "else": 40 }
+    "width": {
+      "$if": {
+        "$eq": ["shape", "linear"]
+      },
+      "then": "fill",
+      "else": 40
+    },
+    "height": {
+      "$if": {
+        "$eq": ["shape", "linear"]
+      },
+      "then": {
+        "$if": {
+          "$has": "strokeWidth"
+        },
+        "then": {
+          "$field": "strokeWidth"
+        },
+        "else": 4
+      },
+      "else": 40
+    }
   },
   "radio-button": {
     "width": "fill",
@@ -116,14 +136,27 @@
   "top-app-bar": {
     "width": "fill",
     "height": {
-      "$switch": "style",
-      "cases": {
-        "small": 64,
-        "center": 64,
-        "medium": 112,
-        "large": 152
+      "$if": {
+        "$has": "expandedHeight"
       },
-      "default": 64
+      "then": {
+        "$max": [
+          24,
+          {
+            "$field": "expandedHeight"
+          }
+        ]
+      },
+      "else": {
+        "$switch": "style",
+        "cases": {
+          "small": 64,
+          "center": 64,
+          "medium": 112,
+          "large": 152
+        },
+        "default": 64
+      }
     }
   }
 }

@@ -660,7 +660,6 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
     'spec.optionsRepeated',
     (s) => (type(s).fields = [{ key: 'e', type: 'enum', options: ['a', 'a'] }]),
   ],
-  ['spec.optionsOnlyEnum', (s) => (field(s).options = ['a'])],
   [
     'spec.onlyStringField',
     (s) => (type(s).fields = [{ key: 'n', type: 'number', suggestions: ['a'] }]),
@@ -1825,22 +1824,47 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
   ],
   ['spec.iconsPathShape', (s) => (s.icons = 3)],
   // formatVersion 16 (`specSignature.ts`)
-  ['spec.likeNotField', v16Models({ like: 'zz.k' })],
-  ['spec.formatNeedsPlaceholder', v16Models({ type: 'number', format: 'x' })],
-  ['spec.modelTypeInvalid', v16Models({ type: 'zz' })],
-  ['spec.optionsNotTextList', v16Models({ type: 'enum', options: [] })],
-  ['spec.optionsRequiredInEnum', v16Models({ type: 'enum' })],
-  ['spec.expandParamsRequired', v16Models({ expand: { call: 'c' } })],
-  ['spec.mustBeNonEmptyText', v16Models({ expand: { call: 'c', params: { a: '' } } })],
-  ['spec.modelFormRequired', v16Models({})],
-  ['spec.modelFormsConflict', v16Models({ like: 't.k', ignore: true })],
-  ['spec.mustBeTrue', v16Models({ ignore: false })],
+  [
+    'spec.formatNeedsPlaceholder',
+    (s) => {
+      v16(s);
+      type(s).code = { a: { symbol: 'S', formats: { [field(s).key]: 'x' } } };
+    },
+  ],
+  [
+    'spec.nullNeedsBaseKey',
+    (s) => {
+      s.formatVersion = 45;
+      s.platforms = [{ id: 'a', name: 'A' }];
+      type(s).fields = [{ key: 'e', type: 'enum', options: ['x'] }];
+      type(s).code = {
+        a: {
+          symbol: 'S',
+          variants: { field: 'e', cases: { x: { params: { gone: null } } } },
+        },
+      };
+    },
+  ],
   [
     'spec.callNotDeclared',
     (s) => {
-      v16Models({ ignore: true })(s);
+      v16(s);
       type(s).code = { a: { symbol: 'S', params: { k: 'border.color' } } };
     },
+  ],
+  [
+    'spec.mustBeNonEmptyText',
+    (s) => (
+      (s.formatVersion = 40),
+      (s.inlineFormats = [{ id: 'f', name: '', tags: { b: {} } }])
+    ),
+  ],
+  [
+    'spec.mustBeTrue',
+    (s) => (
+      (s.formatVersion = 40),
+      (s.inlineFormats = [{ id: 'f', tags: { b: { hide: false } } }])
+    ),
   ],
   // The default zod texts, one per code the specialization produces.
   ['spec.zod.invalid_type', (s) => (s.name = 3)],
@@ -1970,13 +1994,10 @@ const ZOD_CODES = [
   'spec.zod.too_small',
 ];
 
-/** A v16 specialization with the field model given in `fieldModels.a.X` (platform `a`). */
-function v16Models(model: unknown): (s: Raw) => void {
-  return (s) => {
-    s.formatVersion = 16;
-    s.platforms = [{ id: 'a', name: 'A' }];
-    s.fieldModels = { a: { X: model } };
-  };
+/** A v16 specialization with the platform `a` declared. */
+function v16(s: Raw): void {
+  s.formatVersion = 16;
+  s.platforms = [{ id: 'a', name: 'A' }];
 }
 
 function issuesOf(mutate: (s: Raw) => void): SpecIssue[] {

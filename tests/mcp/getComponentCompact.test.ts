@@ -39,12 +39,12 @@ const size = (value: unknown): number => Buffer.byteLength(JSON.stringify(value)
 const chars = (value: unknown): number => JSON.stringify(value).length;
 
 // Sizes of the reference library's responses on `main` (the numbers of "What was measured" of #4074).
-// The chip and top-app-bar sizes follow A3 of #5319 (icon fields without `suggestions`); the chip's follows A2 of #5441 (the `visible` frame, +166).
+// The chip and top-app-bar sizes follow A3 of #5319 (icon fields without `suggestions`); the chip's follows A2 of #5441 (the `visible` frame, +166); F3 of #5492 draws the chip and switch visual fields (chip 114278 to 158195, switch 89047 to 97183). CL1.3 of #5658 floors the expanded and collapsed heights at 24 (top-app-bar 61688 to 61876).
 const MAIN_SIZE: Record<string, number> = {
-  chip: 114_493,
-  'date-picker': 117_838,
-  switch: 89_253,
-  'top-app-bar': 61_104,
+  chip: 158_195,
+  'date-picker': 142_760,
+  switch: 97_183,
+  'top-app-bar': 61_876,
 };
 
 /** `optionSets` expanded back into the fields: what `main` answered. */

@@ -8,31 +8,11 @@ import {
 } from './slotsWorkspace';
 
 // `get_code_hints` with the named slots (stage #1080, SL5, decision 11): the child markings go inside the
-// argument of the slot they sit in (`{ name, slot, trailing?, children }`), after the value arguments, out of
+// argument of the slot they sit in (`{ name, slot, children }`), after the value arguments, out of
 // the node's `children`; the default-content fields of a filled slot leave the `args`; with the slots empty the
-// answer is the one of before. `trailing` comes from the signature sheet (#1079): the last parameter.
+// answer is the one of before.
 
 type Doc = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-
-const SIGNATURE = JSON.stringify({
-  format: 'mapping-signature',
-  formatVersion: 1,
-  source: {
-    kind: 'code',
-    platform: 'compose',
-    language: 'kotlin',
-    symbol: 'demo.Bar',
-    path: 'Bar.kt',
-    extractor: 'agent',
-  },
-  params: [
-    { name: 'title', role: 'value', type: 'String', value: { kind: 'text' } },
-    { name: 'navLabel', role: 'value', type: 'String', value: { kind: 'text' } },
-    { name: 'actionLabel', role: 'value', type: 'String', value: { kind: 'text' } },
-    { name: 'navigationIcon', role: 'slot', type: '@Composable () -> Unit' },
-    { name: 'trailingContent', role: 'slot', type: '@Composable () -> Unit' },
-  ],
-});
 
 const OPTIONS: SlotsOptions = {
   tweak: (spec: Doc) => {
@@ -46,7 +26,6 @@ const OPTIONS: SlotsOptions = {
       compose: {
         symbol: 'demo.Bar',
         path: 'Bar.kt',
-        signature: 'signatures/bar.compose.json',
         params,
         slots: { actions: 'trailingContent' },
       },
@@ -57,7 +36,6 @@ const OPTIONS: SlotsOptions = {
       web: { symbol: 'demo-pin', params: { label: 'label' } },
     };
   },
-  files: { 'signatures/bar.compose.json': SIGNATURE },
 };
 
 let ws: Workspace;
@@ -157,14 +135,7 @@ describe('get_code_hints with named slots', () => {
     expect(childNames(slotArgs(doc)[0]!)).toEqual(['a1']);
   });
 
-  it('trailing comes from the signature sheet: only the last parameter', async () => {
-    const doc = await hints('both');
-    const [nav, trailing] = slotArgs(doc);
-    expect(nav!.trailing).toBeUndefined();
-    expect(trailing!.trailing).toBe(true);
-  });
-
-  it('without the sheet there is no trailing, and the parameter is the slot id', async () => {
+  it('on a platform without `code.slots` the parameter is the slot id and there is no trailing', async () => {
     const doc = await hints('both', 'web');
     expect(slotArgs(doc).map((a) => [a.name, a.slot, a.trailing])).toEqual([
       ['navigationIcon', 'navigationIcon', undefined],
@@ -184,28 +155,11 @@ describe('get_code_hints with named slots', () => {
   });
 });
 
-// A `variants` case with its own sheet (stage #2361, SL1): the case's `slots` are added to the base's, and the base
-// slot its sheet lacks is not inherited.
-const sheetOf = (symbol: string, path: string, slots: string[]): string =>
-  JSON.stringify({
-    format: 'mapping-signature',
-    formatVersion: 1,
-    source: {
-      kind: 'code',
-      platform: 'compose',
-      language: 'kotlin',
-      symbol,
-      path,
-      extractor: 'agent',
-    },
-    params: [
-      { name: 'title', role: 'value', type: 'String', value: { kind: 'text' } },
-      ...slots.map((name) => ({ name, role: 'slot', type: '@Composable () -> Unit' })),
-    ],
-  });
-
+// A `variants` case that removes a base slot with `null` (formatVersion 45): the case's `slots` are added to the
+// base's, and the base slot it sets to `null` is not inherited.
 const VARIANTS: SlotsOptions = {
   tweak: (spec: Doc) => {
+    spec.formatVersion = 45;
     spec.platforms = [{ id: 'compose', name: 'Compose', language: 'kotlin' }];
     const types: Doc[] = spec.layers[0].annotationTypes;
     const bar = types.find((t) => t.id === 'bar')!;
@@ -219,7 +173,6 @@ const VARIANTS: SlotsOptions = {
       compose: {
         symbol: 'demo.Bar',
         path: 'demo/Bar.kt',
-        signature: 'signatures/bar.compose.json',
         params: { title: 'title' },
         slots: { actions: 'trailingContent' },
         variants: {
@@ -228,8 +181,7 @@ const VARIANTS: SlotsOptions = {
             center: {
               symbol: 'demo.CenterBar',
               path: 'demo/CenterBar.kt',
-              signature: 'signatures/bar.center.compose.json',
-              slots: { navigationIcon: 'leading' },
+              slots: { navigationIcon: 'leading', actions: null },
             },
           },
         },
@@ -238,16 +190,6 @@ const VARIANTS: SlotsOptions = {
     types.find((t) => t.id === 'pin')!.code = {
       compose: { symbol: 'demo.Pin', params: { label: 'label' } },
     };
-  },
-  files: {
-    'signatures/bar.compose.json': sheetOf('demo.Bar', 'demo/Bar.kt', [
-      'navigationIcon',
-      'trailingContent',
-    ]),
-    'signatures/bar.center.compose.json': sheetOf('demo.CenterBar', 'demo/CenterBar.kt', [
-      'leading',
-      'actions',
-    ]),
   },
 };
 
@@ -275,11 +217,9 @@ describe('get_code_hints with the slots of a variants case', () => {
     }, VARIANTS);
   });
 
-  it('a center bar names its slot arguments by the case sheet; the base slot it lacks is not inherited', async () => {
+  it('a center bar names its slot arguments by the case; the base slot it sets to null is not inherited', async () => {
     const doc = await hints('center');
-    expect(doc.tree.annotations[0].symbol ?? doc.tree.annotations[0].code?.symbol).toBe(
-      'demo.CenterBar',
-    );
+    expect(doc.codes[doc.tree.annotations[0].code].symbol).toBe('demo.CenterBar');
     expect(slotArgs(doc).map((a) => [a.name, a.slot])).toEqual([
       ['leading', 'navigationIcon'],
       ['actions', 'actions'],

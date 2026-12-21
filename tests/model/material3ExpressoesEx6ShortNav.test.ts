@@ -298,12 +298,27 @@ describe('EX6 short-navigation-bar — regression against the scenes from before
 /**
  * Each `$switch` with more than 12 cases (the icon name one no longer exists: the icon fields read the field directly) and each `$eq` over a `number` field of the type.
  */
-function offenders(id: 'short-navigation-bar') {
-  const numberFields = new Set(
-    typeOf(id)
-      .fields.filter((f) => f.type === 'number')
-      .map((f) => f.key),
+/**
+ * The one table over 12 cases that is allowed: the 36 color roles of `containerColor` (F4 of #5492), a field's options
+ * mapped to their tokens. It has to be exactly that: the `containerColor` switch, 36 cases, each one a plain `$token`.
+ */
+function isColorRoleTable(
+  obj: Record<string, unknown>,
+  cases: Record<string, unknown>,
+): boolean {
+  const values = Object.values(cases);
+  return (
+    obj['$switch'] === 'containerColor' &&
+    values.length === 36 &&
+    values.every((v) => {
+      const keys = typeof v === 'object' && v !== null ? Object.keys(v) : [];
+      return keys.length === 1 && keys[0] === '$token';
+    })
   );
+}
+
+/** The offenders of one component tree (`root`): `numberFields` are the type's number fields. */
+function scanOffenders(root: unknown, numberFields: ReadonlySet<string>, name: string) {
   const found: string[] = [];
   const visit = (value: unknown, path: string): void => {
     if (Array.isArray(value)) return value.forEach((v, i) => visit(v, `${path}[${i}]`));
@@ -312,20 +327,60 @@ function offenders(id: 'short-navigation-bar') {
     const cases = obj['cases'];
     if ('$switch' in obj && typeof cases === 'object' && cases !== null) {
       const count = Object.keys(cases).length;
-      if (count > 12) found.push(`${path}: $switch of ${count} cases`);
+      if (count > 12 && !isColorRoleTable(obj, cases as Record<string, unknown>))
+        found.push(`${path}: $switch of ${count} cases`);
     }
     const eq = obj['$eq'];
     if (Array.isArray(eq) && typeof eq[0] === 'string' && numberFields.has(eq[0]))
       found.push(`${path}: $eq over the number field ${eq[0]}`);
     for (const [k, v] of Object.entries(obj)) visit(v, `${path}.${k}`);
   };
-  visit(JSON.parse(text(`components/${id}.json`)), id);
+  visit(root, name);
   return found;
+}
+
+function offenders(id: 'short-navigation-bar') {
+  const numberFields = new Set(
+    typeOf(id)
+      .fields.filter((f) => f.type === 'number')
+      .map((f) => f.key),
+  );
+  return scanOffenders(JSON.parse(text(`components/${id}.json`)), numberFields, id);
 }
 
 describe('EX6 short-navigation-bar — without enumerated tables', () => {
   it('there is no $switch with more than 12 cases nor $eq over a number field', () => {
     expect(offenders('short-navigation-bar')).toEqual([]);
+  });
+
+  it('a stray $switch of more than 12 cases on containerColor is caught; the 36-role token table is not', () => {
+    const table = (n: number, value: unknown) =>
+      Object.fromEntries(Array.from({ length: n }, (_, i) => [`c${i}`, value]));
+    const none = new Set<string>();
+    expect(
+      scanOffenders(
+        { $switch: 'containerColor', cases: table(36, { $token: 'primary' }) },
+        none,
+        'ok',
+      ),
+    ).toEqual([]);
+    expect(
+      scanOffenders({ $switch: 'containerColor', cases: table(20, 4) }, none, 'x'),
+    ).toEqual(['x: $switch of 20 cases']);
+    expect(
+      scanOffenders(
+        { $switch: 'containerColor', cases: table(36, { $token: 'a', x: 1 }) },
+        none,
+        'y',
+      ),
+    ).toEqual(['y: $switch of 36 cases']);
+    expect(
+      scanOffenders(
+        { $switch: 'containerColor', cases: table(37, { $token: 'a' }) },
+        none,
+        'z',
+      ),
+    ).toEqual(['z: $switch of 37 cases']);
   });
 
   it('the destination slice is a computation from $size and $rows, with no list of cases', () => {

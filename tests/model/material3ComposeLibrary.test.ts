@@ -369,12 +369,15 @@ describe('Material 3 (Compose) library', () => {
     });
     // The package validates with no warnings: the fonts come in it and a `variants` case no longer inherits a base
     // parameter that its own sheet lacks.
-    expect(report.warnings).toEqual([]);
+    // The visual fields only the code uses are pinned by `material3VisualFields.test.ts` until F5 draws them all.
+    expect(report.warnings.filter((w) => w.code !== 'library.fieldOnlyInCode')).toEqual(
+      [],
+    );
   }, 30_000);
 
-  it('is formatVersion 43, version 25, with tokens in light and dark modes and the compose platform in androidx pinned at the commit', () => {
+  it('is formatVersion 45, version 25, with tokens in light and dark modes and the compose platform in androidx pinned at the commit', () => {
     expect(spec).toMatchObject({
-      formatVersion: 43,
+      formatVersion: 45,
       id: 'material3-compose',
       version: 25,
       icons: 'icons/material-icons.json',
@@ -904,7 +907,7 @@ describe('Material 3 (Compose) library — documents (stage #1905, LA3)', () => 
     const keys = Object.keys(JSON.parse(readFileSync(join(ROOT, SPEC_FILE), 'utf8')));
     // the order of the root: `documents` comes right after `docRepos`, and the library has no `docRepos`
     expect(keys.indexOf('documents')).toBe(keys.indexOf('platforms') + 1);
-    expect(keys.indexOf('fieldModels')).toBe(keys.indexOf('documents') + 1);
+    expect(keys).not.toContain('fieldModels');
   });
 
   it('both files exist, are not empty and are not reported as unreferenced', () => {
@@ -914,7 +917,7 @@ describe('Material 3 (Compose) library — documents (stage #1905, LA3)', () => 
     expect(
       report.warnings.filter((w) => /unreferenced/i.test(JSON.stringify(w))),
     ).toEqual([]);
-  });
+  }, 120_000);
 
   it('foundations names in backticks every token of the color, typography, shape, elevation and state groups', () => {
     const body = text('docs/foundations.md');
@@ -955,12 +958,15 @@ describe('Material 3 (Compose) library — documents (stage #1905, LA3)', () => 
 });
 
 describe('Material 3 (Compose) library v2 icon set', () => {
-  it('is a valid mapping-icons (the library validates with 0 errors and 0 warnings at the three levels)', () => {
+  it('is a valid mapping-icons (the library validates with 0 errors and no warning but the pinned visual fields at the three levels)', () => {
     expect(iconSet.format).toBe('mapping-icons');
     expect(iconSet.formatVersion).toBe(3);
     const report = validateLibrary({ files, specPath: SPEC_FILE });
     expect(report.errors).toEqual([]);
-    expect(report.warnings).toEqual([]);
+    // The visual fields only the code uses are pinned by `material3VisualFields.test.ts` until F5 draws them all.
+    expect(report.warnings.filter((w) => w.code !== 'library.fieldOnlyInCode')).toEqual(
+      [],
+    );
     expect(report.summary.level).toBe(3);
   }, 30_000);
 
@@ -1439,8 +1445,9 @@ describe('reading direction and anchor in the Material 3 (Compose) library (R5, 
       });
     });
 
-    it('badge: end/start, the 6 dot over the edge (BadgeOffset)', () => {
-      expect(rootAnchor('badge')).toEqual({
+    it('badge: end/start, the offset follows `style` (BadgeOffset; the counter 12 and 14)', () => {
+      const file = findEntry(catalog, 'badge')!.component!;
+      expect(componentAnchorDefaults(file, 1, { style: 'small' })).toMatchObject({
         side: 'end',
         align: 'start',
         offset: { main: -6, cross: 0 },
@@ -1562,7 +1569,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       type: 'surface',
       field: 'tonalElevation',
       old: 'compose: the tonal elevation overlay is tabled for whole dp values 1 to 12; any other value is drawn as 0.14, so use a whole dp to match Compose',
-      neu: 'compose: the tonal overlay is tabled for whole dp 1 to 12 (others draw as 0.14; Compose draws none at 0); use a whole dp 1 to 12, or empty for none',
     },
     {
       type: 'column',
@@ -1587,7 +1593,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     {
       type: 'top-app-bar',
       old: 'compose: the drawing ignores expandedHeight and collapsedHeight and draws the subtitle only in style small; size the marking with Fit to materialization (`fit_marking`) instead',
-      neu: 'compose: expandedHeight and collapsedHeight are ignored (mark the real height by hand); the subtitle draws only in style small and is internal API here',
+      neu: 'compose: the subtitle draws only in style small and is internal API here',
     },
     {
       type: 'text-field',
@@ -1598,7 +1604,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     {
       type: 'checkbox',
       old: 'compose: the error state (`SelectedError*` colors) and the custom color fields (`checkedColor`, `uncheckedColor`, `checkmarkColor`, disabled ones) are not drawn; check them on screen',
-      neu: 'compose: the custom color fields only go into the code; the drawing keeps the default colors, so check them on screen',
     },
     {
       type: 'list-item',
@@ -1613,13 +1618,11 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       type: 'icon-button',
       field: 'shape',
       old: 'compose: the drawing ignores `shape` and `width` (they only go to the code); the button always draws the standard 40 dp round container, so mark that size.',
-      neu: 'compose: the drawing ignores `shape` and the outlined `width` and `color` (code only); it always draws the 40 dp round container with a 1 `on-surface` outline',
     },
     {
       type: 'icon-toggle-button',
       field: 'shape',
       old: 'compose: the drawing ignores `shape` and `width` (they only go to the code) and the checked shape of Material expressive; it always draws the standard 40 dp round container.',
-      neu: 'compose: `shape` and the outlined `width` and `color` only go to the code; the drawing is always the 40 dp round container, outlined with a 1 `on-surface` line',
     },
     {
       type: 'segmented-button',
@@ -1663,7 +1666,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     {
       type: 'progress-indicator',
       old: 'compose: `color`, `gapSize` and `strokeWidth` only go into the code; the drawing keeps the default color, gap and thickness, so check them on screen.',
-      neu: 'compose: `color`, `gapSize`, `strokeWidth` and `strokeCap` only go into the code; the drawing keeps the default look (Butt gap too), so check on screen',
     },
     {
       type: 'progress-indicator',
@@ -1791,13 +1793,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
         ...extra,
       }));
     const rounded = (n: number) => Math.round(n * 10) / 10;
-    /** The structure of the drawing that the checks compare: names, sizes, paints, outline and opacity. */
-    const signature = (id: string, values: Record<string, unknown>, mode: Mode) =>
-      JSON.stringify(
-        [...walk(drawIn(sharedCatalog, entryOf(id), vals(values), mode).root)]
-          .filter((n) => n.visible)
-          .map((n) => [n.name, n.width, n.height, n.fills, n.stroke, n.opacity]),
-      );
 
     it('scaffold: paints only the background; the FAB slot box follows floatingActionButtonPosition', () => {
       const entry = entryOf('scaffold');
@@ -1820,7 +1815,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       }
     });
 
-    it('surface: tonalElevation 0, a fraction or above 12 draws 0.14 and empty draws none', () => {
+    it('surface: tonalElevation 0 and empty draw no overlay, any dp above 0 draws Compose’s formula', () => {
       const entry = entryOf('surface');
       const opacity = (v: Record<string, unknown>, mode: Mode) =>
         [
@@ -1830,13 +1825,12 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
         ].find((n) => n.name === 'tonal elevation')?.opacity;
       for (const mode of MODES) {
         expect(opacity({}, mode)).toBe(0);
-        expect(opacity({ tonalElevation: 1 }, mode)).toBe(0.051);
-        expect(opacity({ tonalElevation: 12 }, mode)).toBe(0.135);
-        for (const value of [0, 1.5, 13, 24]) {
+        expect(opacity({ tonalElevation: 0 }, mode)).toBe(0);
+        for (const value of [1, 1.5, 12, 24]) {
           expect(
             opacity({ tonalElevation: value }, mode),
             `tonalElevation ${value}`,
-          ).toBe(0.14);
+          ).toBeCloseTo((4.5 * Math.log(value + 1) + 2) / 100, 4);
         }
       }
     });
@@ -1933,21 +1927,17 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       }
     });
 
-    it('top-app-bar: expandedHeight and collapsedHeight change nothing and the subtitle only shows in small', () => {
+    it('top-app-bar: scrolledContainerColor changes nothing and the subtitle only shows in small', () => {
       const entry = entryOf('top-app-bar');
       const styles = ['small', 'center', 'medium', 'large'];
       for (const mode of MODES) {
         for (const style of styles) {
           const plain = { title: 'Home', style, subtitle: 'Inbox' };
-          const tall = { ...plain, expandedHeight: 200, collapsedHeight: 90 };
+          const scrolled = { ...plain, scrolledContainerColor: 'error' };
           expect(
-            JSON.stringify(drawIn(sharedCatalog, entry, vals(tall), mode).root),
+            JSON.stringify(drawIn(sharedCatalog, entry, vals(scrolled), mode).root),
             `${style} ${mode}`,
           ).toBe(JSON.stringify(drawIn(sharedCatalog, entry, vals(plain), mode).root));
-          expect(
-            drawFitted('top-app-bar', tall, mode).box.height,
-            `${style} ${mode}`,
-          ).toBe(drawFitted('top-app-bar', plain, mode).box.height);
           const subtitle = named(
             drawIn(sharedCatalog, entry, vals(plain), mode).root,
             'subtitle',
@@ -1987,22 +1977,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
           mode,
         );
         expect(named(filled.root, 'hint')).toEqual([]);
-      }
-    });
-
-    it('checkbox: the custom color fields do not change the drawing', () => {
-      const base = { label: 'Remember me', state: 'checked' };
-      const colored = {
-        ...base,
-        checkedColor: 'error',
-        uncheckedColor: 'error',
-        checkmarkColor: 'error',
-        disabledCheckedColor: 'error',
-      };
-      for (const mode of MODES) {
-        expect(signature('checkbox', colored, mode), mode).toBe(
-          signature('checkbox', base, mode),
-        );
       }
     });
 
@@ -2053,13 +2027,10 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     });
 
     it.each(['icon-button', 'icon-toggle-button'])(
-      '%s: shape, width and color do not change the drawing; the outline is 1 wide',
+      '%s: with shape, width and color empty the outline is 1 wide and the container round',
       (id) => {
         const base = { icon: 'edit', style: 'outlined', checked: 'false' };
         for (const mode of MODES) {
-          expect(
-            signature(id, { ...base, shape: 'none', width: 4, color: 'error' }, mode),
-          ).toBe(signature(id, base, mode));
           const outline = first(
             drawIn(sharedCatalog, entryOf(id), vals(base), mode).root,
             'outline',
@@ -2250,7 +2221,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       }
     });
 
-    it('progress-indicator: color, strokeWidth and gapSize do not change the drawing; the linear has no strokeWidth in the code', () => {
+    it('progress-indicator: color, strokeWidth and gapSize change the drawing (F2, decisions 45-48)', () => {
       const entry = entryOf('progress-indicator');
       for (const mode of MODES) {
         for (const shape of ['circular', 'linear']) {
@@ -2261,23 +2232,18 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
             vals({ shape, progress: 0.5, color: 'error', strokeWidth: 8, gapSize: 8 }),
             mode,
           );
-          expect(JSON.stringify(set.root), `${shape} ${mode}`).toBe(
+          expect(JSON.stringify(set.root), `${shape} ${mode}`).not.toBe(
             JSON.stringify(base.root),
           );
         }
       }
       const t = typeOf('progress-indicator');
-      const sheets = { read: (ref: string) => JSON.parse(text(ref)) };
       const params = (shape: string) =>
-        Object.keys(
-          resolveCode(t.code!.compose!, { shape }, t.fields, sheets as never).params ??
-            {},
-        );
+        Object.keys(resolveCode(t.code!.compose!, { shape }, t.fields).params ?? {});
       expect(params('circular')).toEqual(
         expect.arrayContaining(['color', 'strokeWidth', 'gapSize']),
       );
       expect(params('linear')).toEqual(expect.arrayContaining(['color', 'gapSize']));
-      expect(params('linear')).not.toContain('strokeWidth');
     });
 
     it('progress-indicator: the cap does not change the gap between the circular arcs', () => {

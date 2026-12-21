@@ -5,6 +5,7 @@ import { lookOfType } from '../../src/model/arrowLook';
 import { typeAppliesTo } from '../../src/model/spec';
 import { validateLibrary } from '../../src/model/library';
 import { SPEC_FILE, files, spec, text, types } from '../support/material3Library';
+import { withoutFieldOnlyInCode } from '../support/fieldOnlyInCode';
 
 const flow = spec.layers.find((l) => l.id === 'flow');
 const transition = types.find((t) => t.id === 'transition');
@@ -95,6 +96,6 @@ describe('the Transition type of the Material 3 (Compose) library', () => {
   it('validates with no error or warning', () => {
     const report = validateLibrary({ files, specPath: SPEC_FILE });
     expect(report.errors).toEqual([]);
-    expect(report.warnings).toEqual([]);
+    expect(withoutFieldOnlyInCode(report.warnings)).toEqual([]);
   }, 30_000);
 });

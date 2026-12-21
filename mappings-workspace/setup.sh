@@ -33,7 +33,7 @@
 #   MAPPING_RAW_BASE       replaces https://raw.githubusercontent.com/fabianofranca/mapping/main
 #   MAPPING_SETUP_UPDATED  =1 prevents a second self-update cycle (the script sets it)
 #
-# Touches: tools/mapping-mcp.js(.sha256), tools/mapping-signature.mjs(.sha256), .agents/skills/spec-author, .claude/skills/spec-author,
+# Touches: tools/mapping-mcp.js(.sha256) (and removes a leftover tools/mapping-signature.mjs(.sha256)), .agents/skills/spec-author, .claude/skills/spec-author,
 # .agents/skills/watch-conversations, .claude/skills/watch-conversations,
 # .agents/skills/screen-builder, .claude/skills/screen-builder,
 # tools/libraries.json and the official libraries under specializations/<id>/ (only the ones asked for, or already registered; a copy you
@@ -112,7 +112,6 @@ HAVE_BLOCK=0
 HAVE_WATCHER=0
 HAVE_WATCH_SKILL=0
 HAVE_SCREEN_SKILL=0
-HAVE_EXTRACTOR=0
 # Download state (see `download` and `fetch_file`): HTTP code, curl stderr and failure class.
 DL_CODE=""
 DL_ERR=""
@@ -287,7 +286,6 @@ download_all() {
   if fetch_optional watch-comments.mjs; then HAVE_WATCHER=1; fi
   if fetch_optional watch-conversations.SKILL.md; then HAVE_WATCH_SKILL=1; fi
   if fetch_optional screen-builder.SKILL.md; then HAVE_SCREEN_SKILL=1; fi
-  if fetch_optional mapping-signature.mjs; then HAVE_EXTRACTOR=1; fi
   if fetch_optional SKILL.md; then
     SKILL_FROM="release ${TAG:-latest}"
   else
@@ -305,7 +303,6 @@ verify_all() {
   [ "$HAVE_WATCHER" = 0 ] || verify watch-comments.mjs
   [ "$HAVE_WATCH_SKILL" = 0 ] || verify watch-conversations.SKILL.md
   [ "$HAVE_SCREEN_SKILL" = 0 ] || verify screen-builder.SKILL.md
-  [ "$HAVE_EXTRACTOR" = 0 ] || verify mapping-signature.mjs
   [ "$SKILL_FROM" = "main (old release)" ] || verify SKILL.md
 }
 
@@ -407,23 +404,14 @@ install_watcher() {
   [ "$HAVE_WATCHER" = 0 ] || cp "$TMP/watch-comments.mjs" watch-comments.mjs
 }
 
-# --- signature extractor --------------------------------------------------------------------
+# --- signature extractor (removed) ----------------------------------------------------------
 
-# Managed file in tools/, like the server: overwritten by the release version, no backup.
-install_extractor() {
-  if [ "$HAVE_EXTRACTOR" = 0 ]; then
-    EXTRACTOR_SUMMARY="not updated (release without the extractor)"
-    return 0
-  elif [ ! -f tools/mapping-signature.mjs ]; then
-    EXTRACTOR_SUMMARY="installed"
-  elif cmp -s "$TMP/mapping-signature.mjs" tools/mapping-signature.mjs; then
-    EXTRACTOR_SUMMARY="no change"
-  else
-    EXTRACTOR_SUMMARY="updated"
+# The extractor left the release (stage #5492, phase D1): a copy installed by an older setup is deleted.
+remove_extractor() {
+  if [ -f tools/mapping-signature.mjs ] || [ -f tools/mapping-signature.mjs.sha256 ]; then
+    rm -f tools/mapping-signature.mjs tools/mapping-signature.mjs.sha256
+    EXTRACTOR_SUMMARY="removed"
   fi
-  mkdir -p tools
-  cp "$TMP/mapping-signature.mjs" tools/mapping-signature.mjs
-  cp "$TMP/mapping-signature.mjs.sha256" tools/mapping-signature.mjs.sha256
 }
 
 # --- official libraries ------------------------------------------------------------------------
@@ -479,7 +467,7 @@ install_one_library() {
   esac
 }
 
-# Runs after the server and the extractor (it needs the checked server). The folder follows the rule of ensure_folders.
+# Runs after the server (it needs the checked server). The folder follows the rule of ensure_folders.
 install_libraries() {
   local folder=specializations id registered=""
   [ ! -e especializacoes ] || [ -e specializations ] || folder=especializacoes
@@ -688,7 +676,7 @@ main() {
   install_watch_skill
   install_screen_skill
   install_watcher
-  install_extractor
+  remove_extractor
   install_libraries
   install_merge_driver
   update_agents
@@ -698,7 +686,7 @@ main() {
   echo "Screen skill: $SCREEN_SKILL_SUMMARY"
   echo "AGENTS.md: $AGENTS_SUMMARY"
   echo "Watcher: $WATCHER_SUMMARY"
-  echo "Extractor: $EXTRACTOR_SUMMARY"
+  [ -z "$EXTRACTOR_SUMMARY" ] || echo "Extractor: $EXTRACTOR_SUMMARY"
   echo "Libraries: $LIBRARIES_SUMMARY"
   echo "Merge driver: $MERGE_SUMMARY"
   [ "$LIBRARIES_FAILED" = 0 ] || die "some libraries were not installed or updated (see the warnings above); everything else was done."

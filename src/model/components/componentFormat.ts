@@ -171,7 +171,7 @@ export type Expr<T> =
       };
     }
   /**
-   * Number only (v4): arithmetic and trigonometric operations (`$sin`/`$cos` in degrees). An
+   * Number only (v4): arithmetic, trigonometric (`$sin`/`$cos` in degrees) and logarithmic (`$ln`, `$log`) operations. An
    * operand without a value (empty, non-numeric text, division by zero) makes the operation
    * produce no value.
    */
@@ -189,6 +189,8 @@ export type Expr<T> =
   | { readonly $clamp: readonly [Expr<number>, Expr<number>, Expr<number>] }
   | { readonly $sin: Expr<number> }
   | { readonly $cos: Expr<number> }
+  | { readonly $ln: Expr<number> }
+  | { readonly $log: readonly [Expr<number>, Expr<number>] }
   /**
    * Text operations (v4, TX1 of #3288). A character is a grapheme cluster ("e" + U+0301, a family emoji and a flag
    * are one each; code points where `Intl.Segmenter` does not exist). The text operand is read as a `$concat` part:
@@ -1376,13 +1378,14 @@ export {
 /**
  * How the type prefers to touch the anchor (v4, only at the file's root): the defaults of `side`,
  * `align` and `offset` of a marking that declares an anchor without stating them. All optional:
- * absent ones are `top`, `center` and `{ main: 0, cross: 0 }`. `offset` is in component UNITS (the
+ * absent ones are `top`, `center` and `{ main: 0, cross: 0 }`. `offset` is a number or a numeric expression (evaluated with the
+ * instance's values; an empty or non-finite result counts as 0), in component UNITS (the
  * container's density converts it to pixels when applying); see `componentAnchorDefaults`.
  */
 export interface ComponentAnchor {
   readonly side?: AnchorSide;
   readonly align?: AnchorAlign;
-  readonly offset?: { readonly main?: number; readonly cross?: number };
+  readonly offset?: { readonly main?: Expr<number>; readonly cross?: Expr<number> };
 }
 
 export interface ComponentFile {

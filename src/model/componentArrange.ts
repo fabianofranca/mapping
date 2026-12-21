@@ -495,6 +495,7 @@ function workingAnchor(
   component: ComponentFile,
   rects: ReadonlyMap<string, Rect>,
   fallback: (id: string) => Rect | undefined,
+  values: FieldValues | undefined,
 ): InstanceAnchor | undefined {
   const { anchor } = marking;
   const rect = rects.get(marking.id);
@@ -507,6 +508,7 @@ function workingAnchor(
     side: anchor.side,
     component,
     density: 1,
+    ...(values === undefined ? {} : { values }),
   });
 }
 
@@ -649,10 +651,16 @@ function arrangeOnce(
     const mc = markingComponent(p, catalog, id);
     return mc === null
       ? undefined
-      : workingAnchor(index.markings.get(id) as Marking, mc.component, rects, (to) => {
-          const target = index.markings.get(to);
-          return target === undefined ? undefined : rectToUnits(target.rect, density);
-        });
+      : workingAnchor(
+          index.markings.get(id) as Marking,
+          mc.component,
+          rects,
+          (to) => {
+            const target = index.markings.get(to);
+            return target === undefined ? undefined : rectToUnits(target.rect, density);
+          },
+          drawingValues(p, mc.annotation, mc.type).values,
+        );
   };
   const labelOf = (id: string): string => {
     const marking = index.markings.get(id) as Marking;

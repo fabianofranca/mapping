@@ -1,6 +1,6 @@
 // Merges the new value into the raw JSON keeping the file's key order (`zod` reorders the root's
 // keys): the raw keys stay where they are, the new ones go to the end, the ones that left drop out.
-// Lists merge by position. Serves `plan_signature_import`, which returns the specialization in the file.
+// Lists merge by position. Serves `plan_tokens_import`, which returns the specialization in the file.
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);

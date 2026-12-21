@@ -1027,7 +1027,6 @@ describe('resources and instructions', () => {
       'mapping-docs://FORMAT.md',
       'mapping-docs://MODEL.md',
       'mapping-docs://PLUGIN-FORMAT.md',
-      'mapping-docs://SIGNATURE-FORMAT.md',
       'mapping-docs://SPEC-FORMAT.md',
       'mapping-docs://TREE-FORMAT.md',
     ]);
@@ -1038,7 +1037,6 @@ describe('resources and instructions', () => {
       'FORMAT.md',
       'MODEL.md',
       'PLUGIN-FORMAT.md',
-      'SIGNATURE-FORMAT.md',
       'SPEC-FORMAT.md',
       'TREE-FORMAT.md',
     ]) {
@@ -1125,7 +1123,6 @@ describe('resources and instructions', () => {
       'open_thread',
       'plan_changes',
       'plan_library_update',
-      'plan_signature_import',
       'plan_tokens_import',
       'post_message',
       'propose_changes',
@@ -1166,7 +1163,6 @@ describe('resources and instructions', () => {
         'validate_specialization',
         'validate_library',
         'plan_library_update',
-        'plan_signature_import',
         'plan_tokens_import',
         'export_tokens',
         'list_components',

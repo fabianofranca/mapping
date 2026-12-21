@@ -260,9 +260,16 @@ const MISSING_TODAY: string[] = [
   'spec:origins[].valueSource.path',
   'spec:origins[].valueSource.values',
   'spec:origins[].valueSource=literal',
-  // `sources[].signature` (formatVersion 16, stage #1079): Material 3 covers `fieldModels`, `signature`, `ignore`, `calls`,
-  // `formats` and the importer notices (S5); `sources[].signature` is covered by tests/model/specV16.test.ts and
-  // tests/model/librarySignature.test.ts.
+  // The signature sheet keys (formatVersion 16 to 44, stage #1079): from formatVersion 45 (delivery #5492, D2 and D3) no
+  // library or example declares `fieldModels`, `signature`, `ignore` (in a `code` entry or a `variants` case) or
+  // `sources[].signature`, and no `pending` notice comes from the importer any more; they are still parsed below 45 and
+  // covered by tests/model/specV16.test.ts and tests/model/specNoSheets.test.ts.
+  'spec:fieldModels',
+  'spec:layers[].annotationTypes[].code{}.ignore',
+  'spec:layers[].annotationTypes[].code{}.signature',
+  'spec:layers[].annotationTypes[].code{}.variants.cases{}.ignore',
+  'spec:layers[].annotationTypes[].code{}.variants.cases{}.signature',
+  'spec:layers[].annotationTypes[].notices[].kind=pending',
   'spec:layers[].annotationTypes[].sources[].signature',
   // `copy-field` migration step and its `when` (formatVersion 19, stage #2164, CF1): the examples and libraries
   // carry no migrations with it in this stage; covered by tests/model/specCopyField.test.ts.
@@ -283,7 +290,6 @@ const MISSING_TODAY: string[] = [
   // `repeat.layout` do, in L5); `span` has an example since the Uneven grid of `drawing-extras` (stage #1903, DX6);
   // covered by tests/model/components/gridInstantiate.test.ts, gridParse.test.ts,
   // gridSlot.test.ts and by script R25.
-  'spec:layers[].annotationTypes[].code{}.variants.cases{}.slots',
   // `accessibility` (formatVersion 18, stage #1081): the Material 3 library adopts it in A4 and covers all but
   // these three: the root declares `expanded` (no example of the root `visual`), the types declare `visual` where
   // Compose does not expand (no type-level `expanded` of its own: it is inherited) and none opts out with
