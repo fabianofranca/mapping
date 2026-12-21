@@ -3,7 +3,7 @@
   "formatVersion": 5,
   "id": "lazy-column",
   "name": "LazyColumn",
-  "description": "Vertical list that composes only the visible items: the children are stacked, with spacing and contentPadding.",
+  "description": "Vertical list that composes only the visible items: the children are stacked, with verticalArrangementSpacedBy and contentPadding.",
   "size": {
     "width": 360,
     "height": 400

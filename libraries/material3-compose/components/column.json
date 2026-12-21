@@ -3,7 +3,7 @@
   "formatVersion": 5,
   "id": "column",
   "name": "Column",
-  "description": "Compose column: children stack in order, with the spacing, padding and alignments of the fields.",
+  "description": "Compose column: children stack in order, with verticalArrangementSpacedBy, padding and alignments of the fields.",
   "size": {
     "width": 380,
     "height": 200

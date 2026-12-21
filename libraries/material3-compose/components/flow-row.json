@@ -3,7 +3,7 @@
   "formatVersion": 5,
   "id": "flow-row",
   "name": "FlowRow",
-  "description": "Row that wraps to the next line when space runs out: the children line up, with spacing, verticalSpacing, max per row, max rows and padding.",
+  "description": "Row that wraps to the next line when space runs out: the children line up, with horizontalArrangementSpacedBy, verticalArrangementSpacedBy, max per row, max rows and padding.",
   "size": {
     "width": 360,
     "height": 96

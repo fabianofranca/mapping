@@ -67,5 +67,5 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 - The alignment acts when the slot is laid out: a child moved by hand stays where it was dropped until the next layout. Compose aligns at every measurement.
 - The per-child `Modifier.align(...)` (`BoxScope.align`, `Box.kt` line 249) does not exist: `contentAlignment` applies to all the children; for a child outside the rule, leave `TopStart` and position it by hand.
-- `weight` only shows in the label: the layout does not read the children's fields (the format's `weight` belongs to template nodes).
+- The marking's own `weight` is not a field of this type: the child's `weight` belongs to the marking and is written as `Modifier.weight(...)` by the library's `layout`.
 - `propagateMinConstraints` is a field and code, but the drawing does not use it; the parent's minimum constraints are not fields of the type.

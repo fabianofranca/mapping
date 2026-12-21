@@ -3,7 +3,7 @@
   "formatVersion": 5,
   "id": "row",
   "name": "Row",
-  "description": "Compose row: the children are lined up in order, with spacing, padding and the alignments of the fields.",
+  "description": "Compose row: the children are lined up in order, with horizontalArrangementSpacedBy, padding and the alignments of the fields.",
   "size": {
     "width": 380,
     "height": 48
