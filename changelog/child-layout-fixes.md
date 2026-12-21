@@ -1,4 +1,4 @@
-# Child layout fixes — 2026-12-21 (épico `epic/child-layout-fixes`, PR #0, MCP 0.138.1)
+# Child layout fixes — 2026-12-21 (épico `epic/child-layout-fixes`, PR #5719, MCP 0.138.1)
 
 ## Corrigido
 
