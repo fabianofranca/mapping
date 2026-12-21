@@ -66,8 +66,8 @@ for (const subject of ['First version', 'Second page', 'Rename banner']) {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(String(error)));
     page.on('console', (message) => {
-      // The read error itself is reported once, by design (`reportError`); only a canvas error counts.
-      if (message.type() === 'error' && !message.text().includes('[history.refresh]'))
+      // The read error itself is reported once, by design (`reportError`); only a canvas error counts (every read error is logged under a `[history.*]` tag).
+      if (message.type() === 'error' && !message.text().startsWith('[history.'))
         errors.push(message.text());
     });
     await installGitFixture(page, pages);
