@@ -255,9 +255,8 @@ export function updateSpecialization(
   if (run.created.length === 0) return applyNatureChanges(p, project, options);
   // The markings the migration created are materialized from the start: their parent and slot are stored, not read
   // from the geometry, so the nature pass keeps the parent and the slot is written back after it.
-  const knownParents = new Map(options.knownParents ?? []);
-  for (const m of run.created)
-    if (m.parentId !== null) knownParents.set(m.id, m.parentId);
+  const knownParents = new Map<string, string | null>(options.knownParents ?? []);
+  for (const m of run.created) knownParents.set(m.id, m.parentId);
   const settled = applyNatureChanges(p, project, { ...options, knownParents });
   const stored = new Map(run.created.map((m) => [m.id, m] as const));
   return {

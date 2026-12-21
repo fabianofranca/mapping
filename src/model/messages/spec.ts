@@ -276,7 +276,8 @@ export const specMessages = {
   'spec.childTypeNoComponent':
     '"{typeId}" does not draw a component, so it cannot be a child marking',
   'spec.slotNotOfType': '"{slot}" is not a slot of the type "{typeId}"',
-  'spec.slotNotAccepting': 'the slot "{slot}" of "{typeId}" does not accept "{childType}"',
+  'spec.slotNotAccepting':
+    'the slot "{slot}" of "{typeId}" does not accept "{childType}"',
   'spec.fieldToMarkingTarget': '"{value}" is not one of start, center, end or stretch',
   'spec.layoutType': 'unknown layout type "{key}"; use row, column, grid or none',
   'spec.layoutKey': 'unknown layout key "{key}"; use weight, align, justify or span',

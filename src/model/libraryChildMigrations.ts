@@ -229,6 +229,15 @@ function dataRows(value: JsonValue | undefined): Record<string, JsonValue>[] {
   );
 }
 
+/** The section rows of the table: their title has no child to go to, so the step reports it as a loss. */
+function sectionRows(value: JsonValue | undefined): Record<string, JsonValue>[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (row): row is Record<string, JsonValue> =>
+      isRecord(row) && '_section' in row && typeof row._id === 'string',
+  );
+}
+
 /** The cells of a row that no column mapped, as losses (the `_id` is the row's, not a cell). */
 function unmappedCells(
   a: Annotation,
@@ -254,6 +263,11 @@ function rowsToChildren(
   const values = a.values ?? {};
   const rows = dataRows(values[step.field]);
   const parentFields = step.parentFields ?? {};
+  for (const row of sectionRows(values[step.field])) {
+    build.losses.push(
+      ...lossOf(a, step.type, `${step.field}._section`, row._section, row._id as string),
+    );
+  }
   rows.forEach((row) => {
     const cells = mappedValues(row, step.columns);
     const inherited = mappedValues(values, parentFields);
@@ -431,8 +445,7 @@ function toChildren(
 
 /** The new marking of `fields-to-anchor`: the source's space, parent, slot, place and layout, with an identity of its own. */
 function placeholderFor(source: Marking, id: string): Marking {
-  const { anchor: _anchor, source: _source, ...rest } = source;
-  void _anchor;
+  const { source: _source, ...rest } = source;
   void _source;
   return { ...rest, id, name: null, needsReview: false, source: null };
 }
@@ -473,6 +486,7 @@ function fieldsToAnchor(
   const replaced = new Map<string, Marking[]>();
   let moved = 0;
   for (const { annotation: a, marking } of found) {
+    if (replaced.has(marking.id)) continue; // one source marking is split once, whatever it holds
     const ids = { marking: newId(), annotation: newId() };
     const carried = mappedValues(a.values ?? {}, step.fields);
     moved += carried.moved;

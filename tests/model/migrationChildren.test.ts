@@ -636,3 +636,44 @@ describe('the update impact counts the markings', () => {
     expect(impact.steps.map((s) => s.markings)).toEqual([3, 0, 0]);
   });
 });
+
+describe('review fixes', () => {
+  it('a section row’s title is reported as a loss, not dropped silently', () => {
+    const seed: Seed = {
+      ...LIST,
+      values: { items: [{ _id: 's1', _section: 'Group' }, row('r1', { text: 'Home' })] },
+    };
+    const out = run(project([seed]), ROWS);
+    expect(out.losses).toContainEqual(
+      expect.objectContaining({ field: 'items._section', rowId: 's1', value: 'Group' }),
+    );
+  });
+
+  it('two annotations of the type on one marking split it once', () => {
+    const menu = (id: string): Seed => ({
+      id,
+      marking: 'M2',
+      type: 'menu',
+      values: { label: id },
+    });
+    const out = run(project([menu('A1'), menu('A2')]), ANCHOR);
+    const ids = new Set(out.project.markings.map((m) => m.id));
+    expect(out.created).toHaveLength(1);
+    expect(
+      out.project.annotations
+        .filter((a) => a.type?.typeId === 'field')
+        .every((a) => ids.has(a.markingId)),
+    ).toBe(true);
+  });
+
+  it('a source with no parent keeps the new marking loose through updateSpecialization', () => {
+    const updated = updateSpecialization(
+      project([{ id: 'A1', marking: 'M2', type: 'menu', values: { label: 'x' } }]),
+      next(ROWS, GROUPS, ANCHOR),
+      { newId: idGen('U') },
+    );
+    const made = updated.markings.find((m) => !['M1', 'M2'].includes(m.id));
+    expect(made?.parentId).toBeNull();
+    expect(made?.containerId).toBe('I1');
+  });
+});
