@@ -165,6 +165,23 @@ describe('decision 8: in a hug parent', () => {
     expect(widths(inner(root))).toEqual([50, 50]);
     expect(inner(root).width).toBe(100);
   });
+
+  it.each([
+    [20, 100],
+    [150, 10],
+    [30, 70],
+  ])(
+    'a fill-the-share sibling gets what is left after a kept child (%i, %i)',
+    (kept, other) => {
+      const { root, warnings } = draw(
+        hugRow([own(kept, { weight: 1, weightFill: false }), own(other, { weight: 1 })]),
+        300,
+      );
+      expect(widths(inner(root))).toEqual([kept, other]);
+      expect(inner(root).width).toBe(kept + other);
+      expect(warnings).toEqual([]);
+    },
+  );
 });
 
 describe('decision 11: text', () => {

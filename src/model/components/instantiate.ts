@@ -3277,15 +3277,30 @@ function createEngine(
     axis: Axis,
     others: readonly number[] | null,
     limits: readonly SizeLimit[],
-    measured?: readonly number[],
   ): readonly (OwnSize | undefined)[] => {
     if (!kids.some((kid) => takesOwnSize(kid.node))) return NO_OWN;
     return kids.map((kid, i) => {
       if (sizes[i] !== 'fill' || !takesOwnSize(kid.node)) return undefined;
-      const kept = measured?.[i];
-      if (kept !== undefined) return () => kept;
       return (share) =>
         ownWithin(kid.node, axis, others?.[i], share, limits[i] ?? NO_SIZE_LIMIT);
+    });
+  };
+
+  /**
+   * A `hug` frame's second pass: each `weightFill: false` child on the main axis keeps the size the measuring pass
+   * gave, as a fixed one, so the other weighted children split only what it leaves (decision 8 of #5622).
+   */
+  const keptAsFixed = (
+    layout: FrameLayout,
+    kids: readonly Kid[],
+    axis: Axis,
+    sizes: readonly (number | 'fill')[],
+    measured: readonly number[] | undefined,
+  ): readonly (number | 'fill')[] => {
+    if (measured === undefined || layout.main !== axis) return sizes;
+    return sizes.map((size, i) => {
+      if (size !== 'fill' || !takesOwnSize((kids[i] as Kid).node)) return size;
+      return measured[i] ?? size;
     });
   };
 
@@ -3300,15 +3315,9 @@ function createEngine(
     bleeds?: readonly Bleed[],
   ): number[] => {
     const limits = kids.map((kid) => limitOf(kid.node, axis));
-    const { sizes, asked } = sizesInOrder(
-      layout,
-      kids,
-      axis,
-      space,
-      others,
-      bleeds,
-      limits,
-    );
+    const ordered = sizesInOrder(layout, kids, axis, space, others, bleeds, limits);
+    const sizes = keptAsFixed(layout, kids, axis, ordered.sizes, space.measured);
+    const asked = keptAsFixed(layout, kids, axis, ordered.asked, space.measured);
     const tolerance = kidsTolerance(kids, space.content);
     if (layout.main === axis && space.content === null)
       return measureMain(layout, kids, axis, space, others, sizes, limits);
@@ -3323,7 +3332,7 @@ function createEngine(
         weightsFor(kids, sizes),
         kids.map(isIntended),
         asked,
-        ownSizes(kids, sizes, axis, others, limits, space.measured),
+        ownSizes(kids, sizes, axis, others, limits),
       );
     }
     const numbers = sizes.map((s) => (s === 'fill' ? 0 : s));

@@ -6,6 +6,7 @@ import {
   parseSpec,
   runLibraryMigrations,
   SPEC_CHILD_LAYOUT_FORMAT_VERSION,
+  SPEC_FORMAT_VERSION,
   SPEC_WEIGHT_FILL_FORMAT_VERSION,
   type Marking,
   type Project,
@@ -14,6 +15,7 @@ import {
   type SpecMigrationStep,
   type TypedValues,
 } from '../../src/model';
+import { DOC_RESOURCES } from '../../mcp/docs';
 import { annotationOf, libProject, libSpec } from './libraryMigrationFixtures';
 import { idGen } from './specFixtures';
 
@@ -203,5 +205,20 @@ describe('field-to-marking weightFill: coverage and data', () => {
     );
     expect(marking(out.project, 'M1').weightFill).toBeUndefined();
     expect(out.losses.map((l) => l.reason)).toEqual(['removed-field']);
+  });
+});
+
+describe('the schema title and the MCP resource name the version', () => {
+  it('the title of docs/spec.schema.json lists every specialization version', () => {
+    const { title } = JSON.parse(readFileSync('docs/spec.schema.json', 'utf8')) as {
+      title: string;
+    };
+    const listed = title.match(/\d+/g)?.map(Number) ?? [];
+    expect(listed).toEqual(Array.from({ length: SPEC_FORMAT_VERSION }, (_, i) => i + 1));
+  });
+
+  it('the spec-format resource describes {weightFill}', () => {
+    const resource = DOC_RESOURCES.find((d) => d.name === 'spec-format');
+    expect(resource?.description).toContain('{weightFill}');
   });
 });

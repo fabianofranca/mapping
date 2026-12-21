@@ -1,4 +1,4 @@
-# A child that takes only what it needs and shrinks when space runs out (Compose weight fill = false, CSS flex 0 1 auto, Flutter Flexible loose) — [Não lançado] (épico `epic/weight-fill`, PR #5677, MCP 0.139.0, schema v35)
+# A child that takes only what it needs and shrinks when space runs out (Compose weight fill = false, CSS flex 0 1 auto, Flutter Flexible loose) — 2026-12-21 (épico `epic/weight-fill`, PR #5677, MCP 0.139.0, schema v35)
 
 ## Adicionado
 
@@ -10,3 +10,4 @@
 ## Corrigido
 
 - `get_code_hints` returns `layout` on the children of a component with a single slot, which store no `slot` (CL1 of #5622).
+- A `hug` row or column that mixes a `weightFill: false` child with other weighted children no longer squeezes them or overflows its box (closing of #5622).
