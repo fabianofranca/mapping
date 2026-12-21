@@ -3,14 +3,23 @@
  * reads (`$provided`). Pure functions over the component and the already resolved values; whoever
  * walks the tree (the drawing cache, the viewer's and the lab's screen) uses these.
  */
-import type {
-  ComponentFile,
-  ComponentNodeTemplate,
-  FrameTemplate,
-  SlotTemplate,
-  TemplateNode,
+import {
+  COMPONENT_FORMAT_VERSION_SLOT_VALUES,
+  type ComponentFile,
+  type ComponentNodeTemplate,
+  type FrameTemplate,
+  type SlotTemplate,
+  type FieldValues,
+  type TemplateNode,
 } from './componentFormat';
-import { formatNumber, toNumber, type ProvidedValues } from './expressions';
+import {
+  evaluate,
+  formatNumber,
+  slotKey,
+  SLOT_PREFIX,
+  toNumber,
+  type ProvidedValues,
+} from './expressions';
 import { componentSlots } from './slots';
 import { isColorValue, isIconValue } from '../specStyles';
 import { isFormatColor } from './tokens';
@@ -201,3 +210,80 @@ const framesCache = new WeakMap<
   TemplateNode,
   ReadonlyMap<ComponentNodeTemplate, readonly FrameTemplate[]>
 >();
+
+// ---------------------------------------------------------------------------------------
+// `$slot.<name>` (format 6, A2 of #5493): everything a slot's `provide` offers, read by the children by name
+// ---------------------------------------------------------------------------------------
+
+const slotReadsCache = new WeakMap<ComponentFile, readonly string[]>();
+
+/** The `provide` names that a string cites as `$slot.<name>` (the whole string is the field name). */
+function slotNameOf(text: unknown): string | undefined {
+  if (typeof text !== 'string' || !text.startsWith(SLOT_PREFIX)) return undefined;
+  const name = text.slice(SLOT_PREFIX.length);
+  return name === '' ? undefined : name;
+}
+
+/** Every `$slot.<name>` cited as a field, switch key or condition operand anywhere in the JSON. */
+function collectSlotNames(node: unknown, names: Set<string>): void {
+  if (typeof node === 'string') {
+    const name = slotNameOf(node);
+    if (name !== undefined) names.add(name);
+    return;
+  }
+  if (typeof node !== 'object' || node === null) return;
+  for (const value of Array.isArray(node) ? node : Object.values(node))
+    collectSlotNames(value, names);
+}
+
+/**
+ * The names the component reads with `$slot.<name>` (template, `sizing`, `weight`), without repetition and sorted.
+ * Memoized per component. Below `formatVersion` 6 the pseudo-fields do not exist: nothing is read.
+ */
+export function slotReads(component: ComponentFile): readonly string[] {
+  const hit = slotReadsCache.get(component);
+  if (hit !== undefined) return hit;
+  const names = new Set<string>();
+  if (component.formatVersion >= COMPONENT_FORMAT_VERSION_SLOT_VALUES)
+    collectSlotNames(component, names);
+  const result = names.size === 0 ? NO_NAMES : [...names].sort();
+  slotReadsCache.set(component, result);
+  return result;
+}
+
+/**
+ * The reserved values (`$slot.<name>`) the component receives from what its ancestors offer: only the names it
+ * reads, and only those some ancestor offers (the others stay absent, so an expression takes its `default`).
+ */
+export function slotFieldValues(
+  component: ComponentFile,
+  offers: ProvidedValues,
+): FieldValues {
+  const names = slotReads(component);
+  if (names.length === 0) return {};
+  const out: Record<string, string | number> = {};
+  for (const name of names) {
+    const value = Object.hasOwn(offers, name) ? offers[name] : undefined;
+    if (value !== undefined) out[slotKey(name)] = value;
+  }
+  return out;
+}
+
+/**
+ * What a marking's own slots offer: each `provide` of the component's providing slot evaluated with the marking's
+ * values (a finite number, or a text that is not blank; nothing else offers). `undefined` when it offers nothing.
+ */
+export function slotOffersOf(
+  component: ComponentFile,
+  values: FieldValues,
+): ProvidedValues | undefined {
+  const provide = providingSlot(component)?.provide;
+  if (provide === undefined) return undefined;
+  const out: Record<string, string | number> = {};
+  for (const [name, expr] of Object.entries(provide)) {
+    const value = evaluate<unknown>(expr, values, undefined);
+    if (typeof value === 'number' && Number.isFinite(value)) out[name] = value;
+    else if (typeof value === 'string' && value.trim() !== '') out[name] = value;
+  }
+  return Object.keys(out).length === 0 ? undefined : out;
+}
