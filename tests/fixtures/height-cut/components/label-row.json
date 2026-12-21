@@ -1,0 +1,59 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 5,
+  "id": "label-row",
+  "name": "Label row",
+  "description": "A row of a one-line label that ends in an ellipsis and a 24 px icon. The label takes the space and the icon gets what is left (0 when nothing is), as Compose's Row does; with the `fill` label the icon keeps 24. The `height` field gives a stack child its own height.",
+  "size": {
+    "width": 120,
+    "height": 24
+  },
+  "sizing": {
+    "width": {
+      "$field": "width",
+      "default": 120
+    },
+    "height": {
+      "$field": "height",
+      "default": 24
+    }
+  },
+  "template": {
+    "type": "frame",
+    "fill": "#FFFFFF",
+    "clip": true,
+    "layout": {
+      "type": "row"
+    },
+    "children": [
+      {
+        "type": "text",
+        "text": {
+          "$field": "label",
+          "default": "A label that is much longer than the row"
+        },
+        "width": {
+          "$switch": "labelMode",
+          "cases": {
+            "fill": "fill"
+          },
+          "default": "hug"
+        },
+        "color": "#000000",
+        "font": {
+          "size": 14,
+          "weight": 400,
+          "lineHeight": 20,
+          "wrap": "none",
+          "ellipsis": true
+        }
+      },
+      {
+        "type": "rect",
+        "width": 24,
+        "height": 24,
+        "fill": "#6750A4"
+      }
+    ]
+  }
+}
