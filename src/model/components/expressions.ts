@@ -290,6 +290,24 @@ export function isSiblingFieldName(name: string): boolean {
   return name.startsWith(SIBLING_PREFIX);
 }
 
+/** The prefix of the slot pseudo-fields (`$slot.<name>`, what the nearest ancestor marking's slot offers; v6, stage #5493). */
+export const SLOT_PREFIX = '$slot.';
+
+/** Is the name that of a slot pseudo-field (valid or not: the prefix is enough)? */
+export function isSlotFieldName(name: string): boolean {
+  return name.startsWith(SLOT_PREFIX);
+}
+
+/** Can the name be a slot pseudo-field: `$slot.` and then a `provide` name (letters, digits, `_` and `-`)? */
+export function isSlotFieldShape(name: string): boolean {
+  return /^[A-Za-z0-9_-]+$/.test(name.slice(SLOT_PREFIX.length));
+}
+
+/** The reserved key under which the engine delivers what an ancestor's slot offers by `name`. */
+export function slotKey(name: string): string {
+  return `${SLOT_PREFIX}${name}`;
+}
+
 export const AUTHOR_PREFIX = '$author.';
 export const EDITOR_PREFIX = '$editor.';
 
@@ -319,10 +337,11 @@ const RESERVED_NAME_TESTS: readonly ((name: string) => boolean)[] = [
   isContainerFieldName,
   isStyleFieldName,
   isSiblingFieldName,
+  isSlotFieldName,
   isAuthorshipFieldName,
 ];
 
-/** A name that is not a type field: the `repeat` index or a pseudo-field the engine delivers (`$anchor.*`, `$container.*`, `$style.name`, `$sibling.*`, `$author.*`, `$editor.*`). */
+/** A name that is not a type field: the `repeat` index or a pseudo-field the engine delivers (`$anchor.*`, `$container.*`, `$style.name`, `$sibling.*`, `$slot.*`, `$author.*`, `$editor.*`). */
 export function isReservedFieldName(name: string): boolean {
   return (
     name === INDEX_FIELD ||

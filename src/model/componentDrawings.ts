@@ -53,7 +53,7 @@ import {
   type ComponentCatalog,
   type MarkingComponent,
 } from './componentCatalog';
-import { drawingValues } from './componentValues';
+import { drawingValues, slotOffersFor } from './componentValues';
 import {
   withContainer,
   sameContainer,
@@ -1532,7 +1532,11 @@ export function createDrawingCache(): DrawingCache {
         mc.type,
         { ...DEFAULT_LABEL_TEXTS, untitled },
         people,
-        { placeholders, component: mc.component },
+        {
+          placeholders,
+          component: mc.component,
+          slotOffers: slotOffersFor(p, componentOf, marking.id, mc.component),
+        },
       );
       // A component with no slot has no assignment, but a child that stores a slot gets `slot-missing`.
       const own = screen ? NO_CHILDREN : (children.get(marking.id) ?? NO_CHILDREN);

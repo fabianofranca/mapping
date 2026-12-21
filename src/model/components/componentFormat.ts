@@ -42,8 +42,15 @@ export const COMPONENT_FORMAT_VERSION_FIDELITY = 4;
  * back with `invalid value in width: fill-max`.
  */
 export const COMPONENT_FORMAT_VERSION_LAYOUT = 5;
+/**
+ * Version 6 (`component (provisional)`, the Material 3 Compose parity stage #5493, A2) adds the `$slot.<name>` pseudo-fields:
+ * a slot's `provide` offers every value (number, text, color) to its child markings, and the child reads
+ * `{ "$field": "$slot.<name>" }` in any position. The nearest ancestor marking that offers the name wins; empty with none.
+ * `$slot.*` in an earlier version is the error `only allowed with formatVersion 6`.
+ */
+export const COMPONENT_FORMAT_VERSION_SLOT_VALUES = 6;
 /** Accepted versions. */
-export const COMPONENT_FORMAT_VERSIONS = [1, 2, 3, 4, 5] as const;
+export const COMPONENT_FORMAT_VERSIONS = [1, 2, 3, 4, 5, 6] as const;
 export type ComponentFormatVersion = (typeof COMPONENT_FORMAT_VERSIONS)[number];
 
 // ---------------------------------------------------------------------------------------

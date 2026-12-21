@@ -13,6 +13,7 @@ import {
   COMPONENT_FORMAT_VERSIONS,
   COMPONENT_FORMAT_VERSION_FIDELITY,
   COMPONENT_FORMAT_VERSION_LAYOUT,
+  COMPONENT_FORMAT_VERSION_SLOT_VALUES,
   DIRECTIONS,
   IMAGE_FITS_V4,
   SCREEN_ANCHORS,
@@ -46,6 +47,8 @@ import {
   isContainerFieldName,
   isStyleFieldName,
   isSiblingFieldName,
+  isSlotFieldName,
+  isSlotFieldShape,
   SIBLING_FIELDS,
   AUTHORSHIP_FIELDS,
   isAuthorshipFieldName,
@@ -2680,6 +2683,8 @@ function nestedRepeatIssues(version: unknown, template: unknown): ComponentIssue
 /** The error for every key, node or expression that only exists in formatVersion 4. */
 const V4_ONLY_MESSAGE = 'only allowed with formatVersion 4';
 
+const V6_ONLY_MESSAGE = `only allowed with formatVersion ${COMPONENT_FORMAT_VERSION_SLOT_VALUES}`;
+
 const V5_ONLY_MESSAGE = `only allowed with formatVersion ${COMPONENT_FORMAT_VERSION_LAYOUT}`;
 
 /**
@@ -3616,6 +3621,39 @@ function siblingFieldIssues(
 }
 
 /**
+ * `$slot.*` (what the nearest ancestor marking's slot offers, A2 of #5493): before 6 `only allowed with formatVersion 6`;
+ * in 6 the name after the prefix must be shaped like a `provide` name (another is `field does not exist: $slot.`). Which
+ * names an ancestor offers is not known here (it depends on the marking tree). Walks the template and the `sizing`
+ * (valid there too).
+ */
+function slotFieldIssues(
+  version: unknown,
+  root: unknown,
+  rootPath: string,
+): ComponentIssue[] {
+  const out: ComponentIssue[] = [];
+  const v6 =
+    typeof version === 'number' && version >= COMPONENT_FORMAT_VERSION_SLOT_VALUES;
+  const walk = (node: unknown, at: string): void => {
+    if (Array.isArray(node)) return node.forEach((n, i) => walk(n, `${at}[${i}]`));
+    if (!isRecord(node)) return;
+    for (const [key, value] of Object.entries(node)) {
+      const here = join(at, key);
+      const cited = citedField(key, value);
+      if (cited !== undefined && isSlotFieldName(cited.name)) {
+        const where = `${here}${cited.suffix}`;
+        if (!v6) addIssue(out, where, V6_ONLY_MESSAGE);
+        else if (!isSlotFieldShape(cited.name))
+          addIssue(out, where, `field does not exist: ${cited.name}`);
+      }
+      walk(value, here);
+    }
+  };
+  walk(root, rootPath);
+  return out;
+}
+
+/**
  * `$author.*` and `$editor.*` (the marking's creator and last editor, decision 22 of #4196): before 4 `only allowed with
  * formatVersion 4`; in 4 only the six names exist (another, such as `$author.photo`, is `field does not exist`). Walks the
  * template and the `sizing` (valid there too).
@@ -3896,6 +3934,7 @@ function checkRootWeight(value: unknown, version: unknown, out: Ctx): void {
   out.issues.push(...containerFieldIssues(version, value, 'weight'));
   out.issues.push(...styleFieldIssues(version, value, 'weight'));
   out.issues.push(...siblingFieldIssues(version, value, 'weight'));
+  out.issues.push(...slotFieldIssues(version, value, 'weight'));
   out.issues.push(...authorshipFieldIssues(version, value, 'weight'));
 }
 
@@ -4065,6 +4104,7 @@ function collectIssues(
       issues.push(...containerFieldIssues(version, input.sizing, 'sizing'));
       issues.push(...styleFieldIssues(version, input.sizing, 'sizing'));
       issues.push(...siblingFieldIssues(version, input.sizing, 'sizing'));
+      issues.push(...slotFieldIssues(version, input.sizing, 'sizing'));
       issues.push(...authorshipFieldIssues(version, input.sizing, 'sizing'));
     }
   }
@@ -4153,6 +4193,7 @@ function collectIssues(
     issues.push(...containerFieldIssues(version, template, 'template'));
     issues.push(...styleFieldIssues(version, template, 'template'));
     issues.push(...siblingFieldIssues(version, template, 'template'));
+    issues.push(...slotFieldIssues(version, template, 'template'));
     issues.push(...authorshipFieldIssues(version, template, 'template'));
     if (version === 1 || version === 2) {
       for (const node of nodesOfTypes(template, 'template', ['image'])) {
