@@ -56,6 +56,7 @@ const MSG_31 = 'only allowed with formatVersion 31';
 const MSG_41 = 'only allowed with formatVersion 41';
 const MSG_43 = 'only allowed with formatVersion 43';
 const MSG_45 = 'only allowed with formatVersion 45';
+const MSG_46 = 'only allowed with formatVersion 46';
 const MSG_32 = 'only allowed with formatVersion 32';
 
 /**
@@ -107,6 +108,10 @@ function onlyVersionErrors(
       // D3 (#5527): a case's `null` removes an inherited `params` or `slots` entry (45).
       (e.message === MSG_45 &&
         /\.code\.compose\.variants\.cases\.[^.]+\.(params|slots)\.\w+$/.test(e.path)) ||
+      // The package declares `platforms[].layout` and a migration step of a later operation (`formatVersion` 46).
+      (e.message === MSG_46 &&
+        (/^platforms\[\d+\]\.layout$/.test(e.path) ||
+          /^migrations\[\d+\]\.steps\[\d+\]\.op$/.test(e.path))) ||
       (e.message === MSG_16 &&
         (e.path === 'fieldModels' || e.path.includes('.code.compose.'))),
   );

@@ -6,12 +6,12 @@ Annotation type: `snackbar` (layer Components).
 
 ## Fields
 
-| Key               | Label              | Type   | Required | Options         | Default | Description                                                                                                                                                    |
-| ----------------- | ------------------ | ------ | -------- | --------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `message`         | Message            | string | yes      |                 |         | Snackbar text.                                                                                                                                                 |
-| `actionLabel`     | Action             | string | no       |                 |         | Action button text. Empty = no action.                                                                                                                         |
-| `dismissAction`   | Dismiss button     | enum   | no       | `true`, `false` | `false` | true shows the dismiss button (Close icon) after the action.                                                                                                   |
-| `actionOnNewLine` | Action on new line | enum   | no       | `true`, `false` | `false` | true puts the action below the message, for long texts (with one line of text the rectangle height goes from 48 to 92; the 68 is the single row of two lines). |
+| Key               | Label           | Type   | Required | Options         | Default | Description                                                                                                                                                    |
+| ----------------- | --------------- | ------ | -------- | --------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `message`         | message         | string | yes      |                 |         | Snackbar text.                                                                                                                                                 |
+| `actionLabel`     | actionLabel     | string | no       |                 |         | Action button text. Empty = no action.                                                                                                                         |
+| `dismissAction`   | dismissAction   | enum   | no       | `true`, `false` | `false` | true shows the dismiss button (Close icon) after the action.                                                                                                   |
+| `actionOnNewLine` | actionOnNewLine | enum   | no       | `true`, `false` | `false` | true puts the action below the message, for long texts (with one line of text the rectangle height goes from 48 to 92; the 68 is the single row of two lines). |
 
 ## Compose
 

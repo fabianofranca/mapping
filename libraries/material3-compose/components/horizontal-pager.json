@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 4,
+  "formatVersion": 5,
   "id": "horizontal-pager",
   "name": "HorizontalPager",
   "description": "Pages side by side with horizontal scrolling: each child is a page, with pageSpacing and contentPadding.",
@@ -13,7 +13,7 @@
       "$switch": "width",
       "cases": {
         "wrap": "hug",
-        "fill": "fill",
+        "fillMaxWidth": "fill-max",
         "fixed": {
           "$field": "fixedWidth"
         }
@@ -24,7 +24,7 @@
       "$switch": "height",
       "cases": {
         "wrap": "hug",
-        "fill": "fill",
+        "fillMaxHeight": "fill-max",
         "fixed": {
           "$field": "fixedHeight"
         }
@@ -32,7 +32,6 @@
       "default": "hug"
     }
   },
-  "weight": { "$field": "weight" },
   "preview": {
     "contentPadding": 0,
     "pageSpacing": 8,
@@ -40,8 +39,7 @@
     "userScrollEnabled": "true",
     "reverseLayout": "false",
     "width": "wrap",
-    "height": "wrap",
-    "weight": null
+    "height": "wrap"
   },
   "template": {
     "type": "frame",
@@ -65,20 +63,6 @@
             {
               "$field": "height",
               "default": "wrap"
-            },
-            {
-              "$if": {
-                "$has": "weight"
-              },
-              "then": {
-                "$concat": [
-                  " · weight ",
-                  {
-                    "$field": "weight"
-                  }
-                ]
-              },
-              "else": ""
             },
             {
               "$if": {
@@ -134,10 +118,10 @@
           "padding": [
             {
               "$if": {
-                "$has": "vertical"
+                "$has": "contentPaddingVertical"
               },
               "then": {
-                "$field": "vertical"
+                "$field": "contentPaddingVertical"
               },
               "else": {
                 "$field": "contentPadding",
@@ -146,10 +130,10 @@
             },
             {
               "$if": {
-                "$has": "horizontal"
+                "$has": "contentPaddingHorizontal"
               },
               "then": {
-                "$field": "horizontal"
+                "$field": "contentPaddingHorizontal"
               },
               "else": {
                 "$field": "contentPadding",

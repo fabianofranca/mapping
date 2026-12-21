@@ -9,6 +9,7 @@ import { approximateMeasurer, instantiate } from '../../src/model/components/ins
 import { resolveTokens } from '../../src/model/components/tokens';
 import { defaultValues } from '../../src/model/libraryDrawing';
 import type { Paint, SceneNode, TextNode } from '../../src/model/components/scene';
+import { isV1Weight, renameV1Field, renameV1Values } from './material3Renames';
 
 export const ROOT = join(__dirname, '../../libraries/material3-compose');
 export const SPEC_FILE = 'material3-compose.spec.json';
@@ -793,6 +794,56 @@ function withoutTableValues(fields: readonly Raw[], example: Raw): Raw {
 }
 
 /**
+ * B1 of #5493 (library version 26): the frozen v1 fixtures predate the rename. The weight field moved to the marking, the
+ * width/height option `fill` became `fillMaxWidth`/`fillMaxHeight`, and some field keys were renamed (`RENAMED_KEYS`).
+ * The v1 side is brought to the new names before it is compared with the library.
+ */
+export const RENAMED_KEYS: Record<string, Record<string, string>> = {};
+const FILL_OPTION: Record<string, string> = {
+  width: 'fillMaxWidth',
+  height: 'fillMaxHeight',
+};
+/** The values of a v1 preview or example in the new names (see `v1Renamed`). */
+export function renameValues(
+  id: string,
+  values: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+  if (values === undefined) return undefined;
+  return Object.fromEntries(
+    Object.entries(values)
+      .filter(([k]) => k !== 'weight')
+      .map(([k, v]) => [
+        RENAMED_KEYS[id]?.[k] ?? k,
+        v === 'fill' && FILL_OPTION[k] !== undefined ? FILL_OPTION[k] : v,
+      ]),
+  );
+}
+export function v1Renamed<T extends { fields: Raw[]; examples?: Raw[] }>(
+  id: string,
+  type: T,
+): T {
+  const fields = type.fields
+    .filter((f) => f.key !== 'weight')
+    .map((f) => {
+      const key = f.key === undefined ? undefined : (RENAMED_KEYS[id]?.[f.key] ?? f.key);
+      const options = (f as Raw & { options?: string[] }).options;
+      const fill = f.key === undefined ? undefined : FILL_OPTION[f.key];
+      return {
+        ...f,
+        ...(key === undefined ? {} : { key }),
+        ...(options !== undefined && fill !== undefined
+          ? { options: options.map((o) => (o === 'fill' ? fill : o)) }
+          : {}),
+        ...(f.default === 'fill' && fill !== undefined ? { default: fill } : {}),
+      };
+    });
+  const examples = type.examples?.map((e) =>
+    e.values === undefined ? e : { ...e, values: renameValues(id, e.values) },
+  );
+  return { ...type, fields, ...(examples === undefined ? {} : { examples }) };
+}
+
+/**
  * Compares the fields and the examples of a type with those of v1, without what the Material 3 with states stage added
  * (the `interaction` field and the examples that use it, and the examples of the ME2 limits) (the text is compared masked, see `TEXT_PLACEHOLDER`).
  */
@@ -802,27 +853,31 @@ export function v1WithEstados(
   beforeType: unknown,
 ): { actual: unknown; expected: unknown } {
   const now = nowType as { fields: Raw[]; examples?: Raw[] };
-  const before = beforeType as { fields: Raw[]; examples?: Raw[] };
+  const before = v1Renamed(id, beforeType as { fields: Raw[]; examples?: Raw[] });
   const noDefault = V1_NO_DEFAULT[id];
-  const expectedFields = before.fields.map(iconField).map((f) => {
-    if (id === 'slider' && f.key !== undefined && f.key in SLIDER_NUMBERS) {
-      const nowField = now.fields.find((n) => n.key === f.key);
-      return {
-        key: f.key,
-        label: (f as Raw & { label?: string }).label,
-        type: 'number',
-        default: SLIDER_NUMBERS[f.key],
-        description: nowField?.description,
-      };
-    }
-    if (f.key !== undefined && f.key === noDefault) {
-      const { default: _dropped, ...rest } = f as Raw & { default?: unknown };
-      void _dropped;
-      const nowField = now.fields.find((n) => n.key === f.key);
-      return { ...rest, description: nowField?.description };
-    }
-    return f;
-  });
+  const expectedFields = before.fields
+    .filter((f) => !isV1Weight(f))
+    .map((f) => renameV1Field(id, f))
+    .map(iconField)
+    .map((f) => {
+      if (id === 'slider' && f.key !== undefined && f.key in SLIDER_NUMBERS) {
+        const nowField = now.fields.find((n) => n.key === f.key);
+        return {
+          key: f.key,
+          label: (f as Raw & { label?: string }).label,
+          type: 'number',
+          default: SLIDER_NUMBERS[f.key],
+          description: nowField?.description,
+        };
+      }
+      if (f.key !== undefined && f.key === noDefault) {
+        const { default: _dropped, ...rest } = f as Raw & { default?: unknown };
+        void _dropped;
+        const nowField = now.fields.find((n) => n.key === f.key);
+        return { ...rest, description: nowField?.description };
+      }
+      return f;
+    });
   const isState = (e: Raw): boolean => e.values?.interaction !== undefined;
   const actualFields = now.fields
     .filter(
@@ -831,6 +886,9 @@ export function v1WithEstados(
         // LA4 (#3177): the Fixed width (dp) and Fixed height (dp) fields that the width/height options use.
         f.key !== 'fixedWidth' &&
         f.key !== 'fixedHeight' &&
+        // The per-axis content padding the lazy lists and the pager gained next to `contentPadding`.
+        f.key !== 'contentPaddingHorizontal' &&
+        f.key !== 'contentPaddingVertical' &&
         !EX4_FIELDS[id]?.includes(f.key as string) &&
         !MF5_FIELDS[id]?.includes(f.key as string) &&
         !IMPORTED_FIELDS[id]?.includes(f.key as string) &&
@@ -856,7 +914,12 @@ export function v1WithEstados(
     )
     .map((e) => withoutA4Values(id, withoutTableValues(now.fields, e)));
   const v1Examples = (before.examples ?? []).map((e) =>
-    e.values === undefined ? e : { ...e, values: v1IconValues(before.fields, e.values) },
+    e.values === undefined
+      ? e
+      : {
+          ...e,
+          values: renameV1Values(id, v1IconValues(before.fields, e.values)),
+        },
   );
   const expectedExamples =
     id === 'slider'

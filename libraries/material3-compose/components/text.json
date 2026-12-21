@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 4,
+  "formatVersion": 5,
   "id": "text",
   "name": "Text",
   "description": "Material 3 text with one of the 15 typography roles, color and alignment (theme tokens, light and dark, in Roboto); when empty, shows the measurements.",
@@ -13,7 +13,7 @@
       "$switch": "width",
       "cases": {
         "wrap": "hug",
-        "fill": "fill",
+        "fillMaxWidth": "fill-max",
         "fixed": {
           "$field": "fixedWidth"
         }
@@ -24,7 +24,7 @@
       "$switch": "height",
       "cases": {
         "wrap": "hug",
-        "fill": "fill",
+        "fillMaxHeight": "fill-max",
         "fixed": {
           "$field": "fixedHeight"
         }
@@ -32,7 +32,6 @@
       "default": "hug"
     }
   },
-  "weight": { "$field": "weight" },
   "preview": {
     "text": "Section title",
     "style": "bodyLarge",
@@ -40,8 +39,7 @@
     "textAlign": "Start",
     "maxLines": null,
     "width": "wrap",
-    "height": "wrap",
-    "weight": null
+    "height": "wrap"
   },
   "template": {
     "type": "frame",
@@ -542,20 +540,6 @@
             {
               "$field": "height",
               "default": "wrap"
-            },
-            {
-              "$if": {
-                "$has": "weight"
-              },
-              "then": {
-                "$concat": [
-                  " · weight ",
-                  {
-                    "$field": "weight"
-                  }
-                ]
-              },
-              "else": ""
             },
             {
               "$if": {

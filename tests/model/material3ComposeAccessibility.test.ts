@@ -158,22 +158,25 @@ const NEW_COLUMNS: Record<string, string> = {
 const accessibilityOf = (id: string) => typeAccessibility(spec, typeOf(id));
 
 describe('Material 3 (Compose): accessibility of the library (A4, decision 11)', () => {
-  it('is formatVersion 45, at least version 18, with the root touch target 48 x 48 expanded', () => {
-    expect(spec.formatVersion).toBe(45);
+  it('is formatVersion 47, at least version 18, with the root touch target 48 x 48 expanded', () => {
+    expect(spec.formatVersion).toBe(47);
     expect(spec.version).toBeGreaterThanOrEqual(18);
     expect(spec.accessibility).toEqual({
       touchTarget: { width: 48, height: 48, mode: 'expanded' },
     });
   });
 
-  it('adds no migration step for accessibility: the earlier ones stop at 22 and the only new entry is the icon one (22 to 23)', () => {
+  it('adds no migration step for accessibility: the earlier ones stop at 22 and the new entries are the icon one (22 to 23) and the rename ones (23, 24 and 25 to 26)', () => {
     expect(spec.migrations?.map((m) => [m.from, m.to])).toEqual([
       [1, 22],
       [2, 22],
       [3, 22],
       [4, 22],
       [5, 22],
-      [22, 23], // versions 24 and 25 (the Scaffold column; no sheets) have no migration step
+      [22, 23],
+      [23, 26], // versions 24 and 25 (the Scaffold column; no sheets) have no step of their own
+      [24, 26],
+      [25, 26],
     ]);
     for (const migration of (spec.migrations ?? []).filter((m) => m.to === 22))
       expect(migration.steps.every((s) => s.op === 'fill-field')).toBe(true);

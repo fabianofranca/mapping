@@ -32,6 +32,22 @@ const SLOT_WRAPPERS: Record<string, readonly string[]> = {
 const withoutSlotWrappers = (id: string, nodes: readonly string[]): string[] =>
   nodes.filter((line) => !(SLOT_WRAPPERS[id] ?? []).includes(line.split('|')[1] ?? ''));
 
+/** The sizing words the labels of the recorded scenes carry: `fill` is `fillMaxWidth`/`fillMaxHeight` since the rename (#5493). */
+const legacySizing = (nodes: readonly string[]): string[] =>
+  nodes.map((line) => line.replace(/fillMax(?:Width|Height)/g, 'fill'));
+
+/**
+ * The `measurements` caption of a spacer no longer ends with `· weight N` (the weight left the type for the marking, #5493), so
+ * its text and the width of its centered box differ from the recording: both sides compare it without them.
+ */
+const withoutWeightCaption = (nodes: readonly string[]): string[] =>
+  nodes.map((line) => {
+    const parts = line.split('|');
+    if (parts[1] !== 'measurements') return line;
+    parts[2] = '';
+    return parts.join('|').replace(/ · weight \d+/, '');
+  });
+
 /** A2 (#5441): the old height of each control that now lays out at 48, with the old root's width kept for the others. */
 const TOUCH_HEIGHT: Record<string, number> = {
   button: 40,
@@ -111,9 +127,14 @@ describe('Material 3 named values — parity with the loose tokens', () => {
     expect(Object.keys(now)).toEqual(Object.keys(before.scenes));
     for (const [key, recorded] of Object.entries(before.scenes)) {
       expect(
-        withoutSlotWrappers(now[key]!.id, undoTouchTarget(now[key]!.id, now[key]!.nodes)),
+        withoutWeightCaption(
+          withoutSlotWrappers(
+            now[key]!.id,
+            undoTouchTarget(now[key]!.id, legacySizing(now[key]!.nodes)),
+          ),
+        ),
         key,
-      ).toEqual(recorded.nodes);
+      ).toEqual(withoutWeightCaption(recorded.nodes));
     }
   });
 

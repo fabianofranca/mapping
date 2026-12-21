@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 4,
+  "formatVersion": 5,
   "id": "lazy-vertical-grid",
   "name": "LazyVerticalGrid",
   "description": "Vertical grid that composes only the visible cells: the children stay where their rectangle says; contentPadding insets the content.",
@@ -13,7 +13,7 @@
       "$switch": "width",
       "cases": {
         "wrap": "hug",
-        "fill": "fill",
+        "fillMaxWidth": "fill-max",
         "fixed": {
           "$field": "fixedWidth"
         }
@@ -24,7 +24,7 @@
       "$switch": "height",
       "cases": {
         "wrap": "hug",
-        "fill": "fill",
+        "fillMaxHeight": "fill-max",
         "fixed": {
           "$field": "fixedHeight"
         }
@@ -32,18 +32,14 @@
       "default": "hug"
     }
   },
-  "weight": {
-    "$field": "weight"
-  },
   "preview": {
     "columns": 2,
-    "minColumnWidth": null,
-    "verticalSpacing": 8,
-    "horizontalSpacing": 8,
+    "minSize": null,
+    "verticalArrangementSpacedBy": 8,
+    "horizontalArrangementSpacedBy": 8,
     "contentPadding": 16,
     "width": "wrap",
-    "height": "wrap",
-    "weight": null
+    "height": "wrap"
   },
   "template": {
     "type": "frame",
@@ -69,20 +65,6 @@
             {
               "$field": "height",
               "default": "wrap"
-            },
-            {
-              "$if": {
-                "$has": "weight"
-              },
-              "then": {
-                "$concat": [
-                  " · weight ",
-                  {
-                    "$field": "weight"
-                  }
-                ]
-              },
-              "else": ""
             }
           ]
         },
@@ -91,7 +73,7 @@
           "columns": {
             "$if": {
               "$not": {
-                "$has": "minColumnWidth"
+                "$has": "minSize"
               }
             },
             "then": {
@@ -100,23 +82,23 @@
             }
           },
           "minColumnWidth": {
-            "$field": "minColumnWidth"
+            "$field": "minSize"
           },
           "gap": {
-            "$field": "horizontalSpacing",
+            "$field": "horizontalArrangementSpacedBy",
             "default": 0
           },
           "lineGap": {
-            "$field": "verticalSpacing",
+            "$field": "verticalArrangementSpacedBy",
             "default": 0
           },
           "padding": [
             {
               "$if": {
-                "$has": "vertical"
+                "$has": "contentPaddingVertical"
               },
               "then": {
-                "$field": "vertical"
+                "$field": "contentPaddingVertical"
               },
               "else": {
                 "$field": "contentPadding",
@@ -125,10 +107,10 @@
             },
             {
               "$if": {
-                "$has": "horizontal"
+                "$has": "contentPaddingHorizontal"
               },
               "then": {
-                "$field": "horizontal"
+                "$field": "contentPaddingHorizontal"
               },
               "else": {
                 "$field": "contentPadding",

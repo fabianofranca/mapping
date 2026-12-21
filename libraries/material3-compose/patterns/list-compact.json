@@ -13,8 +13,8 @@
         "type": "lazy-column",
         "slot": "content",
         "values": {
-          "width": "fill",
-          "height": "fill"
+          "width": "fillMaxWidth",
+          "height": "fillMaxHeight"
         },
         "children": [
           {

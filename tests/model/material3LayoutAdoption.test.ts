@@ -1,6 +1,6 @@
 // L5 (#1101, decisions 24 and 25 of #1078): Material 3 (Compose) adopts the engine's new layout.
 //  - `box`: the `none` slot aligned by `contentAlignment` (Arrange puts the child where Compose puts it);
-//  - `lazy-vertical-grid`: the `grid` slot with `columns`/`minColumnWidth` and the spacings;
+//  - `lazy-vertical-grid`: the `grid` slot with `columns`/`minSize` and the spacings;
 //  - `segmented-button`: the segments in a grid of equal columns (the `IntrinsicSize.Min`);
 //  - `row`, `column`, `lazy-column`, `lazy-row` and the lazy grid: the slot with `clip`.
 import { describe, expect, it } from 'vitest';
@@ -103,9 +103,9 @@ describe('lazy-vertical-grid: Arrange puts the children in a grid', () => {
       'lazy-vertical-grid',
       { x: 20, y: 20, width: 360, height: 400 },
       // LA4: the default width is `wrap` (the grid hugs its cells); these tests lay out a 360 px grid.
-      { width: 'fill', ...values },
+      { width: 'fillMaxWidth', ...values },
       n,
-      // A `fill` grid takes the room to the image edge: the image ends where the 360 px grid does.
+      // A `fillMaxWidth` grid takes the room to the image edge: the image ends where the 360 px grid does.
       380,
     );
     return arrangeMarking(p, catalog, 'C', approximateMeasurer).project;
@@ -116,12 +116,12 @@ describe('lazy-vertical-grid: Arrange puts the children in a grid', () => {
       return [r.x, r.y];
     });
 
-  it('columns 2: 5 children in 3 rows, with horizontalSpacing and verticalSpacing', () => {
+  it('columns 2: 5 children in 3 rows, with horizontalArrangementSpacedBy and verticalArrangementSpacedBy', () => {
     const p = arrange({
       columns: 2,
-      minColumnWidth: null,
-      horizontalSpacing: 8,
-      verticalSpacing: 12,
+      minSize: null,
+      horizontalArrangementSpacedBy: 8,
+      verticalArrangementSpacedBy: 12,
       contentPadding: 0,
     });
     // Columns of (360 − 8) / 2 = 176: the second starts at 20 + 184; rows of 48 + 12.
@@ -134,12 +134,12 @@ describe('lazy-vertical-grid: Arrange puts the children in a grid', () => {
     ]);
   });
 
-  it('minColumnWidth 100 (Adaptive): floor((360 + 8) / 108) = 3 columns', () => {
+  it('minSize 100 (Adaptive): floor((360 + 8) / 108) = 3 columns', () => {
     const p = arrange({
       columns: 2,
-      minColumnWidth: 100,
-      horizontalSpacing: 8,
-      verticalSpacing: 12,
+      minSize: 100,
+      horizontalArrangementSpacedBy: 8,
+      verticalArrangementSpacedBy: 12,
       contentPadding: 0,
     });
     // Three columns of (360 − 16) / 3 ≈ 114.7: step of 122.7.
@@ -155,8 +155,8 @@ describe('lazy-vertical-grid: Arrange puts the children in a grid', () => {
   it('the slot is a grid and the label no longer summarizes Fixed/Adaptive', () => {
     const layout = layoutOf('lazy-vertical-grid');
     expect(layout.type).toBe('grid');
-    expect(layout.gap).toMatchObject({ $field: 'horizontalSpacing' });
-    expect(layout.lineGap).toMatchObject({ $field: 'verticalSpacing' });
+    expect(layout.gap).toMatchObject({ $field: 'horizontalArrangementSpacedBy' });
+    expect(layout.lineGap).toMatchObject({ $field: 'verticalArrangementSpacedBy' });
     const label = JSON.stringify(slotOf('lazy-vertical-grid').label);
     expect(label).not.toMatch(/Fixed|Adaptive/);
   });

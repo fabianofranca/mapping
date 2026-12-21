@@ -8,6 +8,7 @@ import {
   drawIn,
   files,
   text,
+  renameValues,
   v1IconValues,
   v1WithEstados,
   COMPOSE_SIZES,
@@ -48,7 +49,7 @@ const shared = buildCatalog(files);
 describe('M5 — surfaces and selectors in format 4', () => {
   it.each(M5)('%s is format 4, with no literal color and no literal family', (id) => {
     const raw = text(`components/${id}.json`);
-    expect(component(id).formatVersion).toBe(4);
+    expect([4, 5]).toContain(component(id).formatVersion);
     expect(raw).not.toMatch(/"family"/);
     expect(raw).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(raw).not.toMatch(/rgba?\(/);
@@ -69,7 +70,10 @@ describe('M5 — surfaces and selectors in format 4', () => {
       expect(actual).toEqual(withCurrentText(expected, actual, types));
       expect(now.preview).toEqual(
         previewWithCurrentText(
-          v1IconValues((before as { fields: Rec[] }).fields, before.preview as Rec),
+          renameValues(
+            id,
+            v1IconValues((before as { fields: Rec[] }).fields, before.preview as Rec),
+          ),
           now.preview,
           types,
         ),
@@ -107,7 +111,7 @@ describe('M5 — surfaces and selectors in format 4', () => {
     expect(ids).toHaveLength(50);
     for (const id of ids) {
       const raw = text(`components/${id}.json`);
-      expect(component(id).formatVersion, id).toBe(4);
+      expect([4, 5], id).toContain(component(id).formatVersion);
       expect(raw, id).not.toMatch(/"family"/);
       expect(raw, id).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
       expect(raw, id).not.toMatch(/rgba?\(/);

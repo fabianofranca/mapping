@@ -6,16 +6,16 @@ Annotation type: `top-app-bar` (layer Components).
 
 ## Fields
 
-| Key                         | Label                       | Type   | Required | Options                                                  | Default | Description                                                                                                                               |
-| --------------------------- | --------------------------- | ------ | -------- | -------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `title`                     | Title                       | string | yes      |                                                          |         | Screen title.                                                                                                                             |
-| `style`                     | Style                       | enum   | no       | `small`, `center`, `medium`, `large`                     | `small` | small, center (centered title), medium or large (large title on two lines).                                                               |
-| `navigationIcon`            | Navigation icon             | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         | Icon on the left (Menu or ArrowBack, for example). Empty = no icon.                                                                       |
-| `navigationIconDescription` | Navigation icon description | string | no       | free text                                                |         | Accessible name of the navigation icon (it is an action): what a screen reader reads ("Search", "Open the menu"). Empty = a pending item. |
-| `actionIcon1`               | Action 1                    | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         | First action icon on the right. Empty = no action.                                                                                        |
-| `actionIcon1Description`    | Action 1 description        | string | no       | free text                                                |         | Accessible name of action 1 (it is an action): what a screen reader reads ("Search", "Open the menu"). Empty = a pending item.            |
-| `actionIcon2`               | Action 2                    | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         | Second action icon on the right. Empty = no action.                                                                                       |
-| `actionIcon2Description`    | Action 2 description        | string | no       | free text                                                |         | Accessible name of action 2 (it is an action): what a screen reader reads ("Search", "Open the menu"). Empty = a pending item.            |
+| Key                         | Label                     | Type   | Required | Options                                                  | Default | Description                                                                                                                               |
+| --------------------------- | ------------------------- | ------ | -------- | -------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`                     | title                     | string | yes      |                                                          |         | Screen title.                                                                                                                             |
+| `style`                     | style                     | enum   | no       | `small`, `center`, `medium`, `large`                     | `small` | small, center (centered title), medium or large (large title on two lines).                                                               |
+| `navigationIcon`            | navigationIcon            | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         | Icon on the left (Menu or ArrowBack, for example). Empty = no icon.                                                                       |
+| `navigationIconDescription` | navigationIconDescription | string | no       | free text                                                |         | Accessible name of the navigation icon (it is an action): what a screen reader reads ("Search", "Open the menu"). Empty = a pending item. |
+| `actionIcon1`               | actionIcon1               | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         | First action icon on the right. Empty = no action.                                                                                        |
+| `actionIcon1Description`    | actionIcon1Description    | string | no       | free text                                                |         | Accessible name of action 1 (it is an action): what a screen reader reads ("Search", "Open the menu"). Empty = a pending item.            |
+| `actionIcon2`               | actionIcon2               | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         | Second action icon on the right. Empty = no action.                                                                                       |
+| `actionIcon2Description`    | actionIcon2Description    | string | no       | free text                                                |         | Accessible name of action 2 (it is an action): what a screen reader reads ("Search", "Open the menu"). Empty = a pending item.            |
 
 ## Compose
 
@@ -23,12 +23,12 @@ Annotation type: `top-app-bar` (layer Components).
 - File (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/AppBar.kt`
 - The `style` field chooses the symbol; values without their own case use the base one.
 
-| `style`        | Symbol                   |
-| -------------- | ------------------------ |
-| `small` (base) | `TopAppBar`              |
-| `center`       | `CenterAlignedTopAppBar` |
-| `medium`       | `MediumTopAppBar`        |
-| `large`        | `LargeTopAppBar`         |
+| `style`        | style       |
+| -------------- | ----------- |
+| `small` (base) | `TopAppBar` |
+| `center`       | center      |
+| `medium`       | medium      |
+| `large`        | large       |
 
 How the annotation becomes the call (the values below are examples; the parameter names and expressions are those of `params` and `values` in `code`):
 

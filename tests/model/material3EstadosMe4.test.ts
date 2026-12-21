@@ -84,7 +84,7 @@ function interactionSuite({
     it('is an optional enum with the options of the tokens, default none, outside the code', () => {
       expect(field).toMatchObject({
         key: 'interaction',
-        label: 'Interaction',
+        label: 'interaction',
         type: 'enum',
         default: 'none',
         options: ['none', ...states],

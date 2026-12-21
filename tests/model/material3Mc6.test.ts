@@ -1,5 +1,5 @@
 // MC6 (#1034, stage #898): the Material 3 (Compose) library breaks into lines where Compose breaks and measures by the
-// content where Compose measures (decisions 21 and 22): the `flow-row` with `wrap`, `lineGap` (`verticalSpacing`),
+// content where Compose measures (decisions 21 and 22): the `flow-row` with `wrap`, `lineGap` (`verticalArrangementSpacedBy`),
 // `maxPerLine` (`maxItemsInEachRow`) and `maxLines`; the `alert-dialog` buttons with `wrap-reverse` (the
 // `AlertDialogFlowRow`: the confirm button goes above when it does not fit) and the `dropdown-menu` width by the widest
 // item (`IntrinsicSize.Max`), between 112 and 280. The tests were seen failing before the library changed.
@@ -83,7 +83,11 @@ describe('MC6 flow-row — Arrange breaks the children into lines (FlowLayout.kt
         parentId: null,
         typeId: 'flow-row',
         rect: rect(100, 100, 200, 300),
-        values: { spacing: 8, verticalSpacing: 12, ...values },
+        values: {
+          horizontalArrangementSpacedBy: 8,
+          verticalArrangementSpacedBy: 12,
+          ...values,
+        },
       },
       approximateMeasurer,
     );
@@ -108,7 +112,7 @@ describe('MC6 flow-row — Arrange breaks the children into lines (FlowLayout.kt
     arrangeMarking(crowd(values), catalog, 'F', approximateMeasurer);
   const at = (p: Project, id: string): Rect => p.markings.find((m) => m.id === id)!.rect;
 
-  it('five 56-wide children in a width of 200 give 3 + 2 lines, with the spacing and the verticalSpacing', () => {
+  it('five 56-wide children in a width of 200 give 3 + 2 lines, with horizontalArrangementSpacedBy and verticalArrangementSpacedBy', () => {
     const { project, warnings } = arranged();
     expect([1, 2, 3].map((i) => at(project, `K${i}`))).toEqual([
       rect(100, 100, 56, 56),
@@ -122,8 +126,8 @@ describe('MC6 flow-row — Arrange breaks the children into lines (FlowLayout.kt
     expect(warnings).toEqual([]);
   });
 
-  it('the verticalSpacing is the space between the lines', () => {
-    const { project } = arranged({ verticalSpacing: 30 });
+  it('verticalArrangementSpacedBy is the space between the lines', () => {
+    const { project } = arranged({ verticalArrangementSpacedBy: 30 });
     expect(at(project, 'K4').y).toBe(100 + 56 + 30);
     expect(at(project, 'K1').y).toBe(100);
   });
@@ -172,7 +176,7 @@ describe('MC6 flow-row — Arrange breaks the children into lines (FlowLayout.kt
         annotationId: 'A_F',
         typeId: 'flow-row',
         rect: rect(10, 540, 200, 100),
-        values: { spacing: 8, verticalSpacing: 12 },
+        values: { horizontalArrangementSpacedBy: 8, verticalArrangementSpacedBy: 12 },
       },
       approximateMeasurer,
     );

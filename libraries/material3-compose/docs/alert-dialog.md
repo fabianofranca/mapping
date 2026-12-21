@@ -6,15 +6,15 @@ Annotation type: `alert-dialog` (Components layer).
 
 ## Fields
 
-| Key                  | Label            | Type   | Required | Options                                                  | Default    | Description                                                                                                                                          |
-| -------------------- | ---------------- | ------ | -------- | -------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `style`              | Style            | enum   | no       | `standard`, `basic`                                      | `standard` | standard (AlertDialog, with title, text and buttons) or basic (BasicAlertDialog, only the window: the content is built by hand and requires opt-in). |
-| `title`              | Title            | string | no       |                                                          |            | Dialog title. Empty = no title (hint "Title" while the whole dialog is empty).                                                                       |
-| `text`               | Text             | string | no       |                                                          |            | Supporting text with the details. Empty = no text (hint "Supporting text" while the whole dialog is empty).                                          |
-| `confirmButton`      | Confirm button   | string | yes      |                                                          |            | Label of the button that confirms the action (required in AlertDialog; hint "Confirm" while the whole dialog is empty).                              |
-| `dismissButton`      | Dismiss button   | string | no       |                                                          |            | Label of the button that dismisses the dialog. Empty = only the confirm button.                                                                      |
-| `icon`               | Icon             | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |            | Icon above the title. Empty = no icon.                                                                                                               |
-| `contentDescription` | Icon description | string | no       |                                                          |            | Accessibility text of the icon (goes into the Icon's `contentDescription`). Empty = decorative icon.                                                 |
+| Key                  | Label              | Type   | Required | Options                                                  | Default    | Description                                                                                                                                          |
+| -------------------- | ------------------ | ------ | -------- | -------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `style`              | style              | enum   | no       | `standard`, `basic`                                      | `standard` | standard (AlertDialog, with title, text and buttons) or basic (BasicAlertDialog, only the window: the content is built by hand and requires opt-in). |
+| `title`              | title              | string | no       |                                                          |            | Dialog title. Empty = no title (hint "Title" while the whole dialog is empty).                                                                       |
+| `text`               | text               | string | no       |                                                          |            | Supporting text with the details. Empty = no text (hint "Supporting text" while the whole dialog is empty).                                          |
+| `confirmButton`      | confirmButton      | string | yes      |                                                          |            | Label of the button that confirms the action (required in AlertDialog; hint "Confirm" while the whole dialog is empty).                              |
+| `dismissButton`      | dismissButton      | string | no       |                                                          |            | Label of the button that dismisses the dialog. Empty = only the confirm button.                                                                      |
+| `icon`               | icon               | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |            | Icon above the title. Empty = no icon.                                                                                                               |
+| `contentDescription` | contentDescription | string | no       |                                                          |            | Accessibility text of the icon (goes into the Icon's `contentDescription`). Empty = decorative icon.                                                 |
 
 ## Compose
 
@@ -22,10 +22,10 @@ Annotation type: `alert-dialog` (Components layer).
 - File (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/AlertDialog.kt`
 - The `style` field chooses the symbol; values without their own case use the base one.
 
-| `style`           | Symbol             |
-| ----------------- | ------------------ |
-| `standard` (base) | `AlertDialog`      |
-| `basic`           | `BasicAlertDialog` |
+| `style`           | style         |
+| ----------------- | ------------- |
+| `standard` (base) | `AlertDialog` |
+| `basic`           | basic         |
 
 How the annotation becomes the call (the values below are examples; the parameter names and expressions are those of `params` and `values` in the `code`):
 

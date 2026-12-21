@@ -6,21 +6,21 @@ Annotation type: `short-navigation-bar` (layer Components).
 
 ## Fields
 
-| Key            | Label         | Type  | Required | Options                                 | Default       | Description                                                                                                                                                                                                                                                                                      |
-| -------------- | ------------- | ----- | -------- | --------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `items`        | Items         | table | yes      | see Columns below                       |               | One destination per row, in the order they appear in the bar (three to five with the icon on top; up to six with the icon beside).                                                                                                                                                               |
-| `arrangement`  | Arrangement   | enum  | no       | `EqualWeight`, `Centered`               | `EqualWeight` | EqualWeight splits the width equally (narrow screens); Centered groups the items in the middle (medium screens; the drawing takes 60%, 70%, 80% or 90% of the width with 3, 4, 5 or 6 items, and each item grows up to width/items when the content is larger).                                  |
-| `iconPosition` | Icon position | enum  | no       | `Top`, `Start`                          | `Top`         | Top puts the icon above the label; Start puts the icon beside it (an item parameter, the same in all of them).                                                                                                                                                                                   |
-| `interaction`  | Interaction   | enum  | no       | `none`, `hovered`, `focused`, `pressed` | `none`        | Resting appearance of the interaction state of the selected item: hovered, focused or pressed; none = no state layer. It only changes the drawing and does not go into the code. The type has no disabled state (no enabled): the state is always drawn. With no selected item, nothing changes. |
+| Key            | Label        | Type  | Required | Options                                 | Default       | Description                                                                                                                                                                                                                                                                                      |
+| -------------- | ------------ | ----- | -------- | --------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `items`        | items        | table | yes      | see Columns below                       |               | One destination per row, in the order they appear in the bar (three to five with the icon on top; up to six with the icon beside).                                                                                                                                                               |
+| `arrangement`  | arrangement  | enum  | no       | `EqualWeight`, `Centered`               | `EqualWeight` | EqualWeight splits the width equally (narrow screens); Centered groups the items in the middle (medium screens; the drawing takes 60%, 70%, 80% or 90% of the width with 3, 4, 5 or 6 items, and each item grows up to width/items when the content is larger).                                  |
+| `iconPosition` | iconPosition | enum  | no       | `Top`, `Start`                          | `Top`         | Top puts the icon above the label; Start puts the icon beside it (an item parameter, the same in all of them).                                                                                                                                                                                   |
+| `interaction`  | interaction  | enum  | no       | `none`, `hovered`, `focused`, `pressed` | `none`        | Resting appearance of the interaction state of the selected item: hovered, focused or pressed; none = no state layer. It only changes the drawing and does not go into the code. The type has no disabled state (no enabled): the state is always drawn. With no selected item, nothing changes. |
 
 Columns of `items` (one row per item):
 
-| Key               | Label            | Type   | Required | Options                                                  | Default |
-| ----------------- | ---------------- | ------ | -------- | -------------------------------------------------------- | ------- |
-| `label`           | Label            | string | yes      |                                                          |         |
-| `icon`            | Icon             | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         |
-| `iconDescription` | Icon description | string | no       | free text                                                |         |
-| `selected`        | Selected         | enum   | no       | `true`, `false`                                          | `false` |
+| Key               | Label           | Type   | Required | Options                                                  | Default |
+| ----------------- | --------------- | ------ | -------- | -------------------------------------------------------- | ------- |
+| `label`           | label           | string | yes      |                                                          |         |
+| `icon`            | icon            | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         |
+| `iconDescription` | iconDescription | string | no       | free text                                                |         |
+| `selected`        | selected        | enum   | no       | `true`, `false`                                          | `false` |
 
 ## Compose
 

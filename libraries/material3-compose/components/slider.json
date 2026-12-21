@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 4,
+  "formatVersion": 5,
   "id": "slider",
   "name": "Slider",
   "description": "44 slider: 16 track in secondary container, active segment in primary and a 4 × 44 handle with a 6 gap (SliderTokens). The values are numbers from 0 to 1; with steps the handle goes to the nearest step and the ticks are exactly those of steps; when they do not fit (less than 1 of space between centers, or more than 1000 ticks), each segment becomes a 4 strip. In range there are two handles.",
@@ -13,17 +13,14 @@
       "$switch": "width",
       "cases": {
         "wrap": "hug",
-        "fill": "fill",
+        "fillMaxWidth": "fill-max",
         "fixed": {
           "$field": "fixedWidth"
         }
       },
-      "default": "fill"
+      "default": "fill-max"
     },
     "height": 48
-  },
-  "weight": {
-    "$field": "weight"
   },
   "preview": {
     "type": "single",

@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 4,
+  "formatVersion": 5,
   "id": "image",
   "name": "Image",
   "description": "Foundation Image (no Material token): remote image (https URL) with Compose's contentScale (Crop, Fit, FillBounds, FillWidth, FillHeight, Inside and None) over the surface variant background; without a URL, it shows the description and the measures.",
@@ -13,7 +13,7 @@
       "$switch": "width",
       "cases": {
         "wrap": 160,
-        "fill": "fill",
+        "fillMaxWidth": "fill-max",
         "fixed": {
           "$field": "fixedWidth"
         }
@@ -24,7 +24,7 @@
       "$switch": "height",
       "cases": {
         "wrap": 120,
-        "fill": "fill",
+        "fillMaxHeight": "fill-max",
         "fixed": {
           "$field": "fixedHeight"
         }
@@ -32,14 +32,12 @@
       "default": 120
     }
   },
-  "weight": { "$field": "weight" },
   "preview": {
     "url": "https://example.com/photo.jpg",
     "contentDescription": "Photo",
     "contentScale": "Fit",
     "width": "wrap",
-    "height": "wrap",
-    "weight": null
+    "height": "wrap"
   },
   "template": {
     "type": "frame",
@@ -273,20 +271,6 @@
             {
               "$field": "height",
               "default": "wrap"
-            },
-            {
-              "$if": {
-                "$has": "weight"
-              },
-              "then": {
-                "$concat": [
-                  " · weight ",
-                  {
-                    "$field": "weight"
-                  }
-                ]
-              },
-              "else": ""
             }
           ]
         },

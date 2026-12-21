@@ -72,7 +72,7 @@ function checkField(id: string, descriptionPattern: RegExp) {
   const field = type.fields.find((f) => f.key === 'interaction');
   expect(field).toMatchObject({
     key: 'interaction',
-    label: 'Interaction',
+    label: 'interaction',
     type: 'enum',
     default: 'none',
     options: ['none', 'hovered', 'focused', 'pressed'],

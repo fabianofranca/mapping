@@ -25,7 +25,11 @@ function screen(typeId: 'lazy-column' | 'lazy-vertical-grid', values: object): P
     markingId: 'G',
     typeId,
     rect: { x: 0, y: 0, width: 1182, height: 2560 },
-    values: { width: 'fill', height: 'fill', ...values } as NewComponentArgs['values'],
+    values: {
+      width: 'fillMaxWidth',
+      height: 'fillMaxHeight',
+      ...values,
+    } as NewComponentArgs['values'],
   });
   for (const id of CARDS)
     p = put(p, {
@@ -34,7 +38,7 @@ function screen(typeId: 'lazy-column' | 'lazy-vertical-grid', values: object): P
       parentId: 'G',
       rect: { x: 147, y: 46, width: 1035, height: 299 },
       values: {
-        width: 'fill',
+        width: 'fillMaxWidth',
         title: id,
         subtitle: 'Subtitle',
         supportingText: 'Supporting text',
@@ -57,8 +61,8 @@ describe('LazyColumn: the cards take the content width', () => {
 describe('LazyVerticalGrid: the cards take their cell', () => {
   const laid = screen('lazy-vertical-grid', {
     columns: 2,
-    verticalSpacing: 16,
-    horizontalSpacing: 16,
+    verticalArrangementSpacedBy: 16,
+    horizontalArrangementSpacedBy: 16,
     contentPadding: 16,
   });
 
@@ -87,7 +91,10 @@ describe('nested fill containers settle in one layout', () => {
       markingId: 'S',
       typeId: 'scaffold',
       rect: { x: 0, y: 0, width: 600, height: 800 },
-      values: { width: 'fill', height: 'fill' } as NewComponentArgs['values'],
+      values: {
+        width: 'fillMaxWidth',
+        height: 'fillMaxHeight',
+      } as NewComponentArgs['values'],
     });
     p = put(p, {
       markingId: 'L',
@@ -96,8 +103,8 @@ describe('nested fill containers settle in one layout', () => {
       slot: 'content',
       rect: { x: 0, y: 0, width: 10, height: 10 },
       values: {
-        width: 'fill',
-        height: 'fill',
+        width: 'fillMaxWidth',
+        height: 'fillMaxHeight',
         contentPadding: 16,
       } as NewComponentArgs['values'],
     });
@@ -107,7 +114,7 @@ describe('nested fill containers settle in one layout', () => {
       parentId: 'L',
       rect: { x: 0, y: 0, width: 10, height: 10 },
       values: {
-        width: 'fill',
+        width: 'fillMaxWidth',
         title: 'Card',
         subtitle: 'Subtitle',
         supportingText: 'Supporting text',

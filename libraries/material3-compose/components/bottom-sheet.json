@@ -3,7 +3,7 @@
   "formatVersion": 4,
   "id": "bottom-sheet",
   "name": "Bottom sheet",
-  "description": "Bottom sheet on surface container low, top corners of 28, 32 \u00d7 4 handle in a 48 area, title and one 56 ListItem per row; modal has no shadow (the scrim belongs to the composable), standard has the level 1 shadow and a minimum height of sheetPeekHeight.",
+  "description": "Bottom sheet on surface container low, top corners of 28, 32 × 4 handle in a 48 area, title and one 56 ListItem per row; modal has no shadow (the scrim belongs to the composable), standard has the level 1 shadow and a minimum height of sheetPeekHeight.",
   "size": {
     "width": 412,
     "height": 320

@@ -6,13 +6,13 @@ Annotation type: `fab` (Components layer).
 
 ## Fields
 
-| Key                  | Label        | Type   | Required | Options                                                  | Default            | Description                                                                                                                                                                                                                   |
-| -------------------- | ------------ | ------ | -------- | -------------------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `icon`               | Icon         | icon   | yes      | name of an icon of the set (`home`, `search`, `person`…) | `add`              | Icon of the button.                                                                                                                                                                                                           |
-| `contentDescription` | Description  | string | no       |                                                          |                    | Accessibility text of the button.                                                                                                                                                                                             |
-| `size`               | Size         | enum   | no       | `small`, `regular`, `large`                              | `regular`          | small (40 dp), regular (56 dp) or large (96 dp).                                                                                                                                                                              |
-| `containerColor`     | Button color | enum   | no       | `ColorScheme` roles                                      | `primaryContainer` | Theme color role used for the button background.                                                                                                                                                                              |
-| `interaction`        | Interaction  | enum   | no       | `none`, `hovered`, `focused`, `pressed`                  | `none`             | Resting appearance of the interaction state: hovered, focused or pressed; none = no state layer. It only changes the drawing, it does not go in the code. The FAB has no disabled state (no enabled): the state always draws. |
+| Key                  | Label              | Type   | Required | Options                                                  | Default            | Description                                                                                                                                                                                                                   |
+| -------------------- | ------------------ | ------ | -------- | -------------------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `icon`               | icon               | icon   | yes      | name of an icon of the set (`home`, `search`, `person`…) | `add`              | Icon of the button.                                                                                                                                                                                                           |
+| `contentDescription` | contentDescription | string | no       |                                                          |                    | Accessibility text of the button.                                                                                                                                                                                             |
+| `size`               | size               | enum   | no       | `small`, `regular`, `large`                              | `regular`          | small (40 dp), regular (56 dp) or large (96 dp).                                                                                                                                                                              |
+| `containerColor`     | containerColor     | enum   | no       | `ColorScheme` roles                                      | `primaryContainer` | Theme color role used for the button background.                                                                                                                                                                              |
+| `interaction`        | interaction        | enum   | no       | `none`, `hovered`, `focused`, `pressed`                  | `none`             | Resting appearance of the interaction state: hovered, focused or pressed; none = no state layer. It only changes the drawing, it does not go in the code. The FAB has no disabled state (no enabled): the state always draws. |
 
 ## Compose
 
@@ -20,11 +20,11 @@ Annotation type: `fab` (Components layer).
 - File (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/FloatingActionButton.kt`
 - The `size` field chooses the symbol; values without their own case use the base one.
 
-| `size`           | Symbol                      |
-| ---------------- | --------------------------- |
-| `regular` (base) | `FloatingActionButton`      |
-| `small`          | `SmallFloatingActionButton` |
-| `large`          | `LargeFloatingActionButton` |
+| `size`           | size                   |
+| ---------------- | ---------------------- |
+| `regular` (base) | `FloatingActionButton` |
+| `small`          | small                  |
+| `large`          | large                  |
 
 How the annotation becomes the call (the values below are examples; the parameter names and expressions are those of `params` and `values` in `code`):
 

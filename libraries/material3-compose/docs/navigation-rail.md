@@ -6,22 +6,22 @@ Annotation type: `navigation-rail` (Components layer).
 
 ## Fields
 
-| Key               | Label             | Type  | Required | Options                                 | Default    | Description                                                                                                                                                                                                                                                                        |
-| ----------------- | ----------------- | ----- | -------- | --------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `items`           | Items             | table | yes      | see Columns below                       |            | One destination per row, in the order they appear in the rail, from top to bottom.                                                                                                                                                                                                 |
-| `style`           | Style             | enum  | no       | `rail`, `wide`, `modal-wide`            | `rail`     | rail (NavigationRail, 80 wide), wide (WideNavigationRail, collapsed or expanded) or modal-wide (ModalWideNavigationRail, which expands over the screen).                                                                                                                           |
-| `initialValue`    | Initial state     | enum  | no       | `Collapsed`, `Expanded`                 | `Expanded` | Only for wide and modal-wide: Expanded shows the icon beside the label; Collapsed, the icon above it (rememberWideNavigationRailState).                                                                                                                                            |
-| `alwaysShowLabel` | Always show label | enum  | no       | `true`, `false`                         | `true`     | Only for rail: false shows the label only on the selected destination.                                                                                                                                                                                                             |
-| `interaction`     | Interaction       | enum  | no       | `none`, `hovered`, `focused`, `pressed` | `none`     | Resting look of the selected item's interaction state: hovered, focused or pressed; none = no state layer. It only changes the drawing, it does not go into the code. The type has no disabled state (no enabled): the state always draws. With no selected item, nothing changes. |
+| Key               | Label           | Type  | Required | Options                                 | Default    | Description                                                                                                                                                                                                                                                                        |
+| ----------------- | --------------- | ----- | -------- | --------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `items`           | items           | table | yes      | see Columns below                       |            | One destination per row, in the order they appear in the rail, from top to bottom.                                                                                                                                                                                                 |
+| `style`           | style           | enum  | no       | `rail`, `wide`, `modal-wide`            | `rail`     | rail (NavigationRail, 80 wide), wide (WideNavigationRail, collapsed or expanded) or modal-wide (ModalWideNavigationRail, which expands over the screen).                                                                                                                           |
+| `initialValue`    | initialValue    | enum  | no       | `Collapsed`, `Expanded`                 | `Expanded` | Only for wide and modal-wide: Expanded shows the icon beside the label; Collapsed, the icon above it (rememberWideNavigationRailState).                                                                                                                                            |
+| `alwaysShowLabel` | alwaysShowLabel | enum  | no       | `true`, `false`                         | `true`     | Only for rail: false shows the label only on the selected destination.                                                                                                                                                                                                             |
+| `interaction`     | interaction     | enum  | no       | `none`, `hovered`, `focused`, `pressed` | `none`     | Resting look of the selected item's interaction state: hovered, focused or pressed; none = no state layer. It only changes the drawing, it does not go into the code. The type has no disabled state (no enabled): the state always draws. With no selected item, nothing changes. |
 
 Columns of `items` (one row per item):
 
-| Key               | Label            | Type   | Required | Options                                                  | Default |
-| ----------------- | ---------------- | ------ | -------- | -------------------------------------------------------- | ------- |
-| `label`           | Label            | string | yes      |                                                          |         |
-| `icon`            | Icon             | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         |
-| `iconDescription` | Icon description | string | no       | free text                                                |         |
-| `selected`        | Selected         | enum   | no       | `true`, `false`                                          | `false` |
+| Key               | Label           | Type   | Required | Options                                                  | Default |
+| ----------------- | --------------- | ------ | -------- | -------------------------------------------------------- | ------- |
+| `label`           | label           | string | yes      |                                                          |         |
+| `icon`            | icon            | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         |
+| `iconDescription` | iconDescription | string | no       | free text                                                |         |
+| `selected`        | selected        | enum   | no       | `true`, `false`                                          | `false` |
 
 ## Compose
 
@@ -29,11 +29,11 @@ Columns of `items` (one row per item):
 - File (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/NavigationRail.kt`
 - The `style` field chooses the symbol; values without a case of their own use the base one.
 
-| `style`       | Symbol                                                                                   |
-| ------------- | ---------------------------------------------------------------------------------------- |
-| `rail` (base) | `NavigationRail` (items `NavigationRailItem`)                                            |
-| `wide`        | `WideNavigationRail` (file `WideNavigationRail.kt`; items `WideNavigationRailItem`)      |
-| `modal-wide`  | `ModalWideNavigationRail` (file `WideNavigationRail.kt`; items `WideNavigationRailItem`) |
+| `style`       | style                                         |
+| ------------- | --------------------------------------------- |
+| `rail` (base) | `NavigationRail` (items `NavigationRailItem`) |
+| `wide`        | wide                                          |
+| `modal-wide`  | modal-wide                                    |
 
 How the annotation becomes the call (the values below are examples; the parameter names and the expressions are those of `params` and `values` in `code`):
 

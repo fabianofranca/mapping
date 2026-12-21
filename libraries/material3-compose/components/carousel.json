@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 4,
+  "formatVersion": 5,
   "id": "carousel",
   "name": "Carousel",
   "description": "Horizontal carousel of items with an image and an optional label, one item per row of Items: multi-browse (large, medium and small items that follow the marking width), uncontained (fixed-width items) and centered-hero (one large item between two small ones). Sizes are those of the Compose strategy at the start of the scroll; scrolling does not exist.",
@@ -13,7 +13,7 @@
       "$switch": "width",
       "cases": {
         "wrap": "hug",
-        "fill": "fill",
+        "fillMaxWidth": "fill-max",
         "fixed": {
           "$field": "fixedWidth"
         }
@@ -24,16 +24,13 @@
       "$switch": "height",
       "cases": {
         "wrap": 205,
-        "fill": "fill",
+        "fillMaxHeight": "fill-max",
         "fixed": {
           "$field": "fixedHeight"
         }
       },
       "default": 205
     }
-  },
-  "weight": {
-    "$field": "weight"
   },
   "preview": {
     "items": [
@@ -54,9 +51,8 @@
     "preferredItemWidth": 186,
     "itemWidth": 186,
     "itemSpacing": 8,
-    "width": "fill",
-    "height": "fixed",
-    "weight": null
+    "width": "fillMaxWidth",
+    "height": "fixed"
   },
   "template": {
     "type": "frame",

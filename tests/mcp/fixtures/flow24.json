@@ -101,8 +101,9 @@
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -187,8 +188,9 @@
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -281,8 +283,9 @@
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -367,8 +370,9 @@
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -461,8 +465,9 @@
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -547,8 +552,9 @@
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -641,8 +647,9 @@
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -727,8 +734,9 @@
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -821,8 +829,9 @@
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -907,8 +916,9 @@
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -1001,8 +1011,9 @@
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -1087,8 +1098,9 @@
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -1181,8 +1193,9 @@
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -1267,8 +1280,9 @@
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -1361,8 +1375,9 @@
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -1447,8 +1462,9 @@
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -1541,8 +1557,9 @@
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -1627,8 +1644,9 @@
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -1721,8 +1739,9 @@
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -1807,8 +1826,9 @@
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -1901,8 +1921,9 @@
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -1987,8 +2008,9 @@
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -2081,8 +2103,9 @@
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -2167,8 +2190,9 @@
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
