@@ -25625,7 +25625,7 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Preferred color for the content inside a modal wide navigation rail. Empty = the Material 3 default (the content color matching `modalContainerColor`).",
+              "description": "Preferred color for the content inside a modal wide navigation rail. Empty = the Material 3 default (the content color of the modal container).",
               "codeOnly": true
             },
             {
