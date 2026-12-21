@@ -39,10 +39,10 @@ const size = (value: unknown): number => Buffer.byteLength(JSON.stringify(value)
 const chars = (value: unknown): number => JSON.stringify(value).length;
 
 // Sizes of the reference library's responses on `main` (the numbers of "What was measured" of #4074).
-// The chip and top-app-bar sizes follow A3 of #5319 (icon fields without `suggestions`); the chip's follows A2 of #5441 (the `visible` frame, +166); F3 of #5492 draws the chip and switch visual fields (chip 114278 to 158195, switch 89047 to 97183). CL1.3 of #5658 floors the expanded and collapsed heights at 24 (top-app-bar 61688 to 61876).
+// The chip and top-app-bar sizes follow A3 of #5319 (icon fields without `suggestions`); the chip's follows A2 of #5441 (the `visible` frame, +166); F3 of #5492 draws the chip and switch visual fields (chip 114278 to 158195, switch 89047 to 97183). CL1.3 of #5658 floors the expanded and collapsed heights at 24 (top-app-bar 61688 to 61876). B2 of #5564 renames the composable selectors (chip 158065 to 160307, date-picker 142749 to 143293).
 const MAIN_SIZE: Record<string, number> = {
-  chip: 158_065,
-  'date-picker': 142_749,
+  chip: 160_307,
+  'date-picker': 143_293,
   switch: 97_089,
   'top-app-bar': 61_791,
 };
@@ -101,12 +101,14 @@ describe('get_component compact by default (the reference material3-compose)', (
     }
   });
 
-  it('a short enum (style, 7 options) stays inline', async () => {
+  it('a short enum (composable, 7 options) stays inline', async () => {
     const answer = await get('chip');
-    const style = (answer.fields as FieldView[]).find((f) => f.key === 'style')!;
-    expect(style.options).toHaveLength(7);
-    expect(style.optionSet).toBeUndefined();
-    expect(style.optionCount).toBeUndefined();
+    const composable = (answer.fields as FieldView[]).find(
+      (f) => f.key === 'composable',
+    )!;
+    expect(composable.options).toHaveLength(7);
+    expect(composable.optionSet).toBeUndefined();
+    expect(composable.optionCount).toBeUndefined();
   });
 
   it.each(Object.keys(MAIN_SIZE))(

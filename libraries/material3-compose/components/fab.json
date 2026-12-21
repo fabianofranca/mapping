@@ -8,9 +8,9 @@
   "minSize": { "width": 40, "height": 40 },
   "sizing": { "width": 56, "height": 56 },
   "preview": {
-    "icon": "add",
+    "content": "add",
     "contentDescription": "Add",
-    "size": "regular",
+    "composable": "FloatingActionButton",
     "containerColor": "primaryContainer"
   },
   "template": {
@@ -248,11 +248,19 @@
       },
       {
         "type": "icon",
-        "name": { "$field": "icon" },
-        "width": { "$if": { "$eq": ["size", "large"] }, "then": 36, "else": 24 },
-        "height": { "$if": { "$eq": ["size", "large"] }, "then": 36, "else": 24 },
+        "name": { "$field": "content" },
+        "width": {
+          "$if": { "$eq": ["composable", "LargeFloatingActionButton"] },
+          "then": 36,
+          "else": 24
+        },
+        "height": {
+          "$if": { "$eq": ["composable", "LargeFloatingActionButton"] },
+          "then": 36,
+          "else": 24
+        },
         "color": { "$var": "tint" },
-        "visible": { "$has": "icon" },
+        "visible": { "$has": "content" },
         "anchors": { "centerX": true, "centerY": true }
       }
     ],
@@ -268,10 +276,10 @@
           "extraLarge": { "$token": "corner-extra-large" }
         },
         "default": {
-          "$switch": "size",
+          "$switch": "composable",
           "cases": {
-            "small": { "$token": "corner-medium" },
-            "large": { "$token": "corner-extra-large" }
+            "SmallFloatingActionButton": { "$token": "corner-medium" },
+            "LargeFloatingActionButton": { "$token": "corner-extra-large" }
           },
           "default": { "$token": "corner-large" }
         }

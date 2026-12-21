@@ -42,10 +42,10 @@ function iconFields(spec: Spec): { type: string; path: string[] }[] {
   return found;
 }
 
-describe('the 35 icon fields (decision 14 of #5319)', () => {
+describe('the 31 icon fields (decision 14 of #5319; 35 before B2 of #5493 turned the bottom bar actions into children)', () => {
   it('are all `icon`, with no suggestions and a snake_case default', () => {
-    // A4 (#5493): the four `items.icon` columns became the `icon` field of the five item types (35 - 4 + 5 = 36).
-    expect(iconFields(spec23)).toHaveLength(36);
+    // A4 (#5493): the four `items.icon` columns became the `icon` field of the five item types (32 after B2 and A4).
+    expect(iconFields(spec23)).toHaveLength(32);
     const text = readFileSync(join(LIB, 'material3-compose.spec.json'), 'utf8');
     expect(text).not.toContain('"suggestions"');
     expect(spec23.version).toBe(27);

@@ -489,7 +489,10 @@ describe('M5 group B — carousel', () => {
 
   it('items with a 28 corner (MaterialTheme.shapes.extraLarge, maskClip), clipped, with the image placeholder in surface-container-highest', () => {
     for (const mode of MODES) {
-      const d = both('carousel', withItems({ style: 'multi-browse' }))[mode];
+      const d = both(
+        'carousel',
+        withItems({ composable: 'HorizontalMultiBrowseCarousel' }),
+      )[mode];
       const [first] = itemsOf(d);
       expect(radiusOf(first)).toBe(num('corner-extra-large'));
       expect((first as { clip: boolean }).clip).toBe(true);
@@ -502,7 +505,11 @@ describe('M5 group B — carousel', () => {
     for (const mode of MODES) {
       const d = both(
         'carousel',
-        withItems({ style: 'multi-browse', preferredItemWidth: 150, itemSpacing: 12 }),
+        withItems({
+          composable: 'HorizontalMultiBrowseCarousel',
+          preferredItemWidth: 150,
+          itemSpacing: 12,
+        }),
       )[mode];
       const boxes = itemsOf(d).map((n) => absOf(d, n));
       expect(boxes.map((b) => b.width)).toEqual([148, 148, 40]);
@@ -514,7 +521,11 @@ describe('M5 group B — carousel', () => {
   it('uncontained: the item width is the itemWidth, from the edge', () => {
     const d = both(
       'carousel',
-      withItems({ style: 'uncontained', itemWidth: 140, itemSpacing: 12 }),
+      withItems({
+        composable: 'HorizontalUncontainedCarousel',
+        itemWidth: 140,
+        itemSpacing: 12,
+      }),
     ).light;
     expect(itemsOf(d).map((n) => absOf(d, n).x)).toEqual([0, 152, 304]);
     // L2 (#1078): the third item crosses the right edge (304 + 140 > 360) and gets only the width that is left
@@ -525,7 +536,7 @@ describe('M5 group B — carousel', () => {
     // #1504: the Arrangement fit (Arrangement.kt, 198 to 206) shrinks the small ones down to the minimum of 40
     const d = both(
       'carousel',
-      withItems({ style: 'centered-hero', itemSpacing: 8 }),
+      withItems({ composable: 'HorizontalCenteredHeroCarousel', itemSpacing: 8 }),
     ).light;
     const boxes = itemsOf(d).map((n) => absOf(d, n));
     expect(boxes[0]!.width).toBe(360 - 2 * 40 - 2 * 8);
@@ -534,8 +545,14 @@ describe('M5 group B — carousel', () => {
   });
 
   it('label over the item: label-large in a fixed color in both modes, over the veil in a bottom-to-top gradient, from scrim with alpha 0.55 (solid up to 75%) to 0 at the top (library choice for the 4.5:1 contrast, see material3CarouselRotulo.test.ts)', () => {
-    const light = both('carousel', withItems({ style: 'multi-browse' })).light;
-    const dark = both('carousel', withItems({ style: 'multi-browse' })).dark;
+    const light = both(
+      'carousel',
+      withItems({ composable: 'HorizontalMultiBrowseCarousel' }),
+    ).light;
+    const dark = both(
+      'carousel',
+      withItems({ composable: 'HorizontalMultiBrowseCarousel' }),
+    ).dark;
     for (const [mode, d] of [
       ['light', light],
       ['dark', dark],
@@ -564,7 +581,7 @@ describe('M5 group B — carousel', () => {
     expect(tok('secondary-fixed', 'light')).toBe(tok('secondary-fixed', 'dark'));
     const bare = both('carousel', {
       items: items(2, false),
-      style: 'multi-browse',
+      composable: 'HorizontalMultiBrowseCarousel',
     } as Values).light;
     expect(named(bare, NAMES.veil)).toBeUndefined();
   });

@@ -12,8 +12,8 @@ import {
 
 // B1 of #5319 (decision 16): `card`, `list-item`, `alert-dialog` and `navigation-drawer` hold child markings in content
 // slots. `create_tree` puts the children in the slot asked for, `get_code_hints` places them in the Compose parameter
-// the type's `code.compose.slots` names (`content`, `trailingContent`, `text`, `drawerContent`), and a list item with
-// nothing in `leading` still draws its `leadingIcon`.
+// the type's `code.compose.slots` names (`content`, `trailingContentText`, `text`, `drawerContent`), and a list item with
+// nothing in `leading` still draws its `leadingContentIcon`.
 
 const M3: ScreenLibrary = {
   id: 'material3-compose',
@@ -77,8 +77,8 @@ const TREES: Record<
   },
   'alert-dialog': {
     tree: node('alert-dialog', { title: 'Discard draft?' }, undefined, [
-      node('button', { label: 'Keep' }, 'content'),
-      node('button', { label: 'Discard' }, 'content'),
+      node('button', { contentText: 'Keep' }, 'content'),
+      node('button', { contentText: 'Discard' }, 'content'),
     ]),
     slot: 'content',
     parameter: 'text',
@@ -144,12 +144,12 @@ describe('list-item: a slot with no child still draws the field', () => {
     const plain = renderCase('list-item', { headlineContent: 'Inbox' }, 'light');
     const leading = renderCase(
       'list-item',
-      { headlineContent: 'Inbox', leadingIcon: 'home' },
+      { headlineContent: 'Inbox', leadingContentIcon: 'home' },
       'light',
     );
     const trailing = renderCase(
       'list-item',
-      { headlineContent: 'Inbox', trailingIcon: 'check' },
+      { headlineContent: 'Inbox', trailingContentIcon: 'check' },
       'light',
     );
     expect(leading.raster.data).not.toEqual(plain.raster.data);

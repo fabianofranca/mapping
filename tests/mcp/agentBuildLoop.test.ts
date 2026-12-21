@@ -58,7 +58,7 @@ const probe = (container: string, glyph: string) => ({
   tree: {
     type: 'material3-compose/column',
     children: [
-      { type: BUTTON, values: { label: `Up ${glyph}` } },
+      { type: BUTTON, values: { contentText: `Up ${glyph}` } },
       // Three texts in the surface color on a white screen: the same contrast finding on each, which the batch groups.
       ...[1, 2, 3].map(() => ({
         type: 'material3-compose/text',

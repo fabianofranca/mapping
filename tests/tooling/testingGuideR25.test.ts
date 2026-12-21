@@ -120,6 +120,12 @@ function onlyVersionErrors(
       (e.message === MSG_46 &&
         (/^platforms\[\d+\]\.layout$/.test(e.path) ||
           /^migrations\[\d+\]\.steps\[\d+\]\.op$/.test(e.path))) ||
+      // B2 (#5564): the migrations that turn fields into child markings (`fields-to-children`, `formatVersion` 47).
+      (e.message === 'only allowed with formatVersion 47' &&
+        /^migrations\[\d+\]\.steps\[\d+\]\.op$/.test(e.path)) ||
+      // B2 (#5564): below 43 the `map-values` steps (A3) are not understood, so the field they name before its rename (`icon`, `leadingIcon`...) is not found.
+      (/^".+" is not a field of the type ".+"$/.test(e.message) &&
+        /^migrations\[\d+\]\.steps\[\d+\]\.field$/.test(e.path)) ||
       (e.message === MSG_16 &&
         (e.path === 'fieldModels' || e.path.includes('.code.compose.'))),
   );

@@ -37,7 +37,7 @@
     "subtitle": "Santa Catarina",
     "supportingText": "Sunny weekend.",
     "media": "https://example.com/praia.jpg",
-    "style": "elevated"
+    "composable": "ElevatedCard"
   },
   "template": {
     "type": "frame",
@@ -78,7 +78,7 @@
                   {
                     "$and": [
                       {
-                        "$eq": ["style", "elevated"]
+                        "$eq": ["composable", "ElevatedCard"]
                       },
                       {
                         "$not": {
@@ -117,10 +117,10 @@
                       {
                         "$or": [
                           {
-                            "$eq": ["style", "filled"]
+                            "$eq": ["composable", "Card"]
                           },
                           {
-                            "$eq": ["style", "outlined"]
+                            "$eq": ["composable", "OutlinedCard"]
                           }
                         ]
                       },
@@ -168,7 +168,7 @@
                   {
                     "$and": [
                       {
-                        "$eq": ["style", "elevated"]
+                        "$eq": ["composable", "ElevatedCard"]
                       },
                       {
                         "$not": {
@@ -207,10 +207,10 @@
                       {
                         "$or": [
                           {
-                            "$eq": ["style", "filled"]
+                            "$eq": ["composable", "Card"]
                           },
                           {
-                            "$eq": ["style", "outlined"]
+                            "$eq": ["composable", "OutlinedCard"]
                           }
                         ]
                       },
@@ -535,7 +535,7 @@
             {
               "$and": [
                 {
-                  "$eq": ["style", "elevated"]
+                  "$eq": ["composable", "ElevatedCard"]
                 },
                 {
                   "$and": [
@@ -588,10 +588,10 @@
                 {
                   "$or": [
                     {
-                      "$eq": ["style", "filled"]
+                      "$eq": ["composable", "Card"]
                     },
                     {
-                      "$eq": ["style", "outlined"]
+                      "$eq": ["composable", "OutlinedCard"]
                     }
                   ]
                 },
@@ -653,7 +653,7 @@
             {
               "$and": [
                 {
-                  "$eq": ["style", "elevated"]
+                  "$eq": ["composable", "ElevatedCard"]
                 },
                 {
                   "$and": [
@@ -995,7 +995,7 @@
             },
             {
               "$not": {
-                "$eq": ["style", "outlined"]
+                "$eq": ["composable", "OutlinedCard"]
               }
             }
           ]
@@ -1120,14 +1120,10 @@
             }
           },
           "default": {
-            "$switch": "style",
+            "$switch": "composable",
             "cases": {
-              "elevated": {
-                "$token": "surface"
-              },
-              "outlined": {
-                "$token": "surface"
-              }
+              "ElevatedCard": { "$token": "surface" },
+              "OutlinedCard": { "$token": "surface" }
             },
             "default": {
               "$token": "surface-variant",
@@ -1254,14 +1250,10 @@
             }
           },
           "default": {
-            "$switch": "style",
+            "$switch": "composable",
             "cases": {
-              "elevated": {
-                "$token": "surface-container-low"
-              },
-              "outlined": {
-                "$token": "surface"
-              }
+              "ElevatedCard": { "$token": "surface-container-low" },
+              "OutlinedCard": { "$token": "surface" }
             },
             "default": {
               "$token": "surface-container-highest"
@@ -1508,11 +1500,11 @@
               "$eq": ["enabled", "false"]
             },
             {
-              "$eq": ["style", "outlined"]
+              "$eq": ["composable", "OutlinedCard"]
             },
             {
               "$not": {
-                "$has": "color"
+                "$has": "borderColor"
               }
             },
             {
@@ -1533,7 +1525,7 @@
           "$if": {
             "$or": [
               {
-                "$eq": ["style", "outlined"]
+                "$eq": ["composable", "OutlinedCard"]
               },
               {
                 "$has": "borderWidth"
@@ -1542,10 +1534,10 @@
           },
           "then": {
             "$if": {
-              "$has": "color"
+              "$has": "borderColor"
             },
             "then": {
-              "$switch": "color",
+              "$switch": "borderColor",
               "cases": {
                 "primary": {
                   "$token": "primary"
@@ -1803,7 +1795,7 @@
             "$and": [
               {
                 "$not": {
-                  "$eq": ["style", "outlined"]
+                  "$eq": ["composable", "OutlinedCard"]
                 }
               },
               {
@@ -2054,7 +2046,7 @@
             "$and": [
               {
                 "$not": {
-                  "$eq": ["style", "outlined"]
+                  "$eq": ["composable", "OutlinedCard"]
                 }
               },
               {

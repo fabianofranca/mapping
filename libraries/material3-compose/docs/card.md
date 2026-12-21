@@ -6,19 +6,19 @@ Annotation type: `card` (Components layer).
 
 ## Fields
 
-| Key              | Label          | Type   | Required | Options                                            | Default  | Description                                                                                                                                                                                                                               |
-| ---------------- | -------------- | ------ | -------- | -------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `title`          | title          | string | yes      |                                                    |          | Card title.                                                                                                                                                                                                                               |
-| `subtitle`       | subtitle       | string | no       |                                                    |          | Supporting line below the title.                                                                                                                                                                                                          |
-| `supportingText` | supportingText | string | no       |                                                    |          | Supporting paragraph of the card.                                                                                                                                                                                                         |
-| `media`          | media          | string | no       |                                                    |          | https:// address of the image at the top of the card. Empty = no image.                                                                                                                                                                   |
-| `style`          | style          | enum   | no       | `filled`, `elevated`, `outlined`                   | `filled` | filled (Card), elevated or outlined.                                                                                                                                                                                                      |
-| `interaction`    | interaction    | enum   | no       | `none`, `hovered`, `focused`, `pressed`, `dragged` | `none`   | Still appearance of the interaction state: hovered, focused, pressed or dragged; none = no state layer. Only changes the drawing, does not enter the code. With enabled false no state layer or state elevation is drawn (disabled wins). |
-| `enabled`        | enabled        | enum   | no       | `true`, `false`                                    | `true`   | false disables the card (the clickable overload, with `onClick`).                                                                                                                                                                         |
-| `width`          | width          | enum   | no       | `wrap`, `fillMaxWidth`, `fixed`                    | `wrap`   | wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth.                                                                                                                                              |
-| `fixedWidth`     | fixedWidth     | number | no       |                                                    |          | Width in dp when Width is fixed. Dragging the marking's edge writes it.                                                                                                                                                                   |
-| `height`         | height         | enum   | no       | `wrap`, `fillMaxHeight`, `fixed`                   | `wrap`   | wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight.                                                                                                                                           |
-| `fixedHeight`    | fixedHeight    | number | no       |                                                    |          | Height in dp when Height is fixed. Dragging the marking's edge writes it.                                                                                                                                                                 |
+| Key              | Label          | Type   | Required | Options                                            | Default | Description                                                                                                                                                                                                                               |
+| ---------------- | -------------- | ------ | -------- | -------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`          | title          | string | yes      |                                                    |         | Card title.                                                                                                                                                                                                                               |
+| `subtitle`       | subtitle       | string | no       |                                                    |         | Supporting line below the title.                                                                                                                                                                                                          |
+| `supportingText` | supportingText | string | no       |                                                    |         | Supporting paragraph of the card.                                                                                                                                                                                                         |
+| `media`          | media          | string | no       |                                                    |         | https:// address of the image at the top of the card. Empty = no image.                                                                                                                                                                   |
+| `composable`     | composable     | enum   | no       | `Card`, `ElevatedCard`, `OutlinedCard`             | `Card`  | The composable that draws it: Card (filled), ElevatedCard or OutlinedCard.                                                                                                                                                                |
+| `interaction`    | interaction    | enum   | no       | `none`, `hovered`, `focused`, `pressed`, `dragged` | `none`  | Still appearance of the interaction state: hovered, focused, pressed or dragged; none = no state layer. Only changes the drawing, does not enter the code. With enabled false no state layer or state elevation is drawn (disabled wins). |
+| `enabled`        | enabled        | enum   | no       | `true`, `false`                                    | `true`  | false disables the card (the clickable overload, with `onClick`).                                                                                                                                                                         |
+| `width`          | width          | enum   | no       | `wrap`, `fillMaxWidth`, `fixed`                    | `wrap`  | wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth.                                                                                                                                              |
+| `fixedWidth`     | fixedWidth     | number | no       |                                                    |         | Width in dp when Width is fixed. Dragging the marking's edge writes it.                                                                                                                                                                   |
+| `height`         | height         | enum   | no       | `wrap`, `fillMaxHeight`, `fixed`                   | `wrap`  | wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight.                                                                                                                                           |
+| `fixedHeight`    | fixedHeight    | number | no       |                                                    |         | Height in dp when Height is fixed. Dragging the marking's edge writes it.                                                                                                                                                                 |
 
 The color fields `containerColor` and `contentColor` each also take `custom`, with the `<key>Custom`-style sibling field (`containerColorCustom`, `contentColorCustom`): a free `#RRGGBB` written as `Color(0xFFRRGGBB)` in the code, and it replaces the role argument (never both). The drawing follows them (see "How the drawing follows Compose").
 
@@ -26,18 +26,18 @@ The color fields `containerColor` and `contentColor` each also take `custom`, wi
 
 - Symbol: `androidx.compose.material3.Card`
 - File (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Card.kt`
-- The `style` field chooses the symbol; values without their own case use the base one.
+- The `composable` field chooses the symbol; values without their own case use the base one.
 
-| `style`         | style    |
-| --------------- | -------- |
-| `filled` (base) | `Card`   |
-| `elevated`      | elevated |
-| `outlined`      | outlined |
+| `composable`   | symbol         |
+| -------------- | -------------- |
+| `Card` (base)  | `Card`         |
+| `ElevatedCard` | `ElevatedCard` |
+| `OutlinedCard` | `OutlinedCard` |
 
 How the annotation becomes the call (the values below are examples; the parameter names and expressions are those of `params` and `values` in the `code`):
 
 ```kotlin
-Card(    // style elevated: ElevatedCard, outlined: OutlinedCard
+Card(    // composable ElevatedCard or OutlinedCard changes the symbol
     modifier = Modifier.fillMaxWidth(),
 ) {
     Column {
@@ -47,7 +47,7 @@ Card(    // style elevated: ElevatedCard, outlined: OutlinedCard
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxWidth(),
         )
-        Text("Praia do Rosa")                  // title
+        Text("Rosa Beach")                  // title
         Text("October 12 to 18")               // subtitle
         Text("Sunny weekend.")                 // supportingText
     }
@@ -60,14 +60,14 @@ Notes from the `code` (what the tool hands to the agent):
 
 ## Examples
 
-- **Simple card**: title=Weekly summary, subtitle=October 12 to 18, supportingText=You completed 8 of 10 tasks., style=filled, width=fillMaxWidth
-- **With image**: title=Praia do Rosa, supportingText=Sunny weekend., media=https://example.com/praia.jpg, style=elevated, width=fillMaxWidth
-- **Outlined**: title=Free plan, style=outlined, width=fillMaxWidth
-- **Hovered**: title=Weekly summary, subtitle=October 12 to 18, style=elevated, width=fillMaxWidth, interaction=hovered
-- **Focused**: title=Free plan, style=outlined, width=fillMaxWidth, interaction=focused
-- **Pressed**: title=Weekly summary, subtitle=October 12 to 18, style=filled, width=fillMaxWidth, interaction=pressed
-- **Dragged**: title=Praia do Rosa, supportingText=Sunny weekend., style=elevated, width=fillMaxWidth, interaction=dragged
-- **Disabled**: title=Rosa Beach, supportingText=Sunny weekend., style=elevated, enabled=false, width=fillMaxWidth
+- **Simple card**: title=Week summary, subtitle=October 12 to 18, supportingText=You completed 8 of 10 tasks., composable=Card, width=fillMaxWidth
+- **With image**: title=Rosa Beach, supportingText=Sunny weekend., media=https://example.com/praia.jpg, composable=ElevatedCard, width=fillMaxWidth
+- **Outlined**: title=Free plan, composable=OutlinedCard, width=fillMaxWidth
+- **Hovered**: title=Week summary, subtitle=October 12 to 18, composable=ElevatedCard, width=fillMaxWidth, interaction=hovered
+- **Focused**: title=Free plan, composable=OutlinedCard, width=fillMaxWidth, interaction=focused
+- **Pressed**: title=Week summary, subtitle=October 12 to 18, composable=Card, width=fillMaxWidth, interaction=pressed
+- **Dragged**: title=Rosa Beach, supportingText=Sunny weekend., composable=ElevatedCard, width=fillMaxWidth, interaction=dragged
+- **Disabled**: title=Rosa Beach, supportingText=Sunny weekend., composable=ElevatedCard, enabled=false, width=fillMaxWidth
 
 ## Fidelity
 
@@ -91,7 +91,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
   - `containerColor` (`custom` reads `containerColorCustom`) replaces the style's fill on the root and on every node that repeats it (the shadow nodes).
   - `contentColor` (`custom` reads `contentColorCustom`) colors the title, the subtitle and the supporting text and is the `content-color` that the `content` slot provides to its children; empty provides nothing.
   - `defaultElevation`, `pressedElevation`, `focusedElevation`, `hoveredElevation` and `draggedElevation` (dp): the field of the current `interaction` (`none` reads `defaultElevation`), when filled, replaces the style's built-in elevation with the shadow of its level, drawn like the `surface`'s `shadowElevation`: above 0 and below 2 dp level 1, from 2 to below 4 level 2, from 4 to below 7 level 3, from 7 to below 10 level 4, 10 or more level 5 (the `state shadow level N` nodes, with the `elevation-N-point` and `elevation-N-ambient` tokens); 0 draws no shadow. The field of another state does not apply, and while the current state's field is empty the elevations of the previous section stay.
-  - `borderWidth` (dp) replaces the 1 dp stroke of the outlined style and, in any style, draws a border of that width; `color` (a role, no `custom`) is its color, `outline-variant` by default (`on-surface` when focused, as the outlined card). Only `color`, on an outlined card, recolors the 1 dp stroke; on the other styles it needs `borderWidth`. The border follows `shape` and the shadow nodes repeat it.
+  - `borderWidth` (dp) replaces the 1 dp stroke of the `OutlinedCard` and, with any composable, draws a border of that width; `borderColor` (a role, no `custom`) is its color, `outline-variant` by default (`on-surface` when focused, as the outlined card). Only `borderColor`, on an outlined card, recolors the 1 dp stroke; on the other composables it needs `borderWidth`. The border follows `shape` and the shadow nodes repeat it.
   - `enabled` `false` draws the disabled look of `Card.kt` (lines 484 to 607 `cardColors`, `elevatedCardColors`, `outlinedCardColors` and their `default*CardColors`; lines 614 to 622 `outlinedCardBorder`; lines 640 to 730 `CardElevation`; `FilledCardTokens`, `ElevatedCardTokens` and `OutlinedCardTokens`, lines 27 to 29): the container is `disabledContainerColor` as given, else `filled` draws `surface-variant` at 0.38 over `surface-container-highest` and `elevated` and `outlined` draw `surface`; the content (`title`, `subtitle`, `supportingText` and the `content-color` offered to `content`) is `disabledContentColor` as given, else the enabled content color (the `contentColor` field when filled, else `on-surface`) at 0.38 on `filled` and `elevated`, and `on-surface` at 0.38 on `outlined` (`outlinedCardColors` does not read `contentColor` here); the `media` image is not dimmed; the shadow is `disabledElevation` as given, else `filled` 0, `elevated` Level1 and `outlined` 0; an `outlined` card with `borderWidth` and `color` empty draws `outline` at 0.12 over `surface-container-low`, 1 wide, and a filled border field is drawn as given. Disabled wins over `interaction`: no state layer, focus ring or state elevation. With `enabled` `true` or empty the drawing is what it was. Limit: a `contentColor` of `custom` is dimmed on the card's own texts but offered undimmed to `content`.
 - The `Surface` clips the content to the shape; the drawing root also clips, so the media at the top gets the card's rounded corners.
 - Remote media (the format's `image`) sits on `surface-container-highest` while it does not load; it is the app's image loader (`AsyncImage`) that fetches it, outside androidx.

@@ -40,9 +40,12 @@ const column = (children: unknown[]) => ({
 });
 const glyphButton = (glyph: string) => ({
   type: BUTTON,
-  values: { label: `Up ${glyph}` },
+  values: { contentText: `Up ${glyph}` },
 });
-const badIcon = { type: BUTTON, values: { label: 'Go', icon: 'no_such_icon' } };
+const badIcon = {
+  type: BUTTON,
+  values: { contentText: 'Go', contentIcon: 'no_such_icon' },
+};
 const text = (t: string) => ({ type: TEXT, values: { text: t } });
 
 async function plan(operations: unknown[]): Promise<Doc> {

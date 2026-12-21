@@ -66,7 +66,7 @@ describe('card shape', () => {
       const expected = Number(tokens()[token]);
       const { root } = draw('card', {
         ...base,
-        style: 'elevated',
+        composable: 'ElevatedCard',
         interaction: 'focused',
         shape,
       });
@@ -91,7 +91,7 @@ describe('card container color', () => {
   it('an enum role replaces the style fill (light and dark)', () => {
     for (const mode of ['light', 'dark'] as const) {
       expect(
-        fillOf({ style: 'outlined', containerColor: 'primaryContainer' }, mode),
+        fillOf({ composable: 'OutlinedCard', containerColor: 'primaryContainer' }, mode),
       ).toBe(tokens(mode)['primary-container']);
     }
   });
@@ -103,7 +103,7 @@ describe('card container color', () => {
   it('every node that repeats the fill follows (shadow level rects)', () => {
     const { root } = draw('card', {
       ...base,
-      style: 'elevated',
+      composable: 'ElevatedCard',
       interaction: 'hovered',
       containerColor: 'tertiary',
     });
@@ -111,8 +111,10 @@ describe('card container color', () => {
     expect(solid(rect.fills)).toBe(tokens()['tertiary']);
   });
   it('empty keeps the style fill', () => {
-    expect(fillOf({ style: 'elevated' })).toBe(tokens()['surface-container-low']);
-    expect(fillOf({ style: 'outlined' })).toBe(tokens()['surface']);
+    expect(fillOf({ composable: 'ElevatedCard' })).toBe(
+      tokens()['surface-container-low'],
+    );
+    expect(fillOf({ composable: 'OutlinedCard' })).toBe(tokens()['surface']);
     expect(fillOf({})).toBe(tokens()['surface-container-highest']);
   });
 });
@@ -158,27 +160,29 @@ describe('card elevation by state', () => {
     hovered: 'hoveredElevation',
     dragged: 'draggedElevation',
   };
-  for (const style of ['filled', 'elevated', 'outlined']) {
+  for (const style of ['Card', 'ElevatedCard', 'OutlinedCard']) {
     for (const [interaction, key] of Object.entries(field)) {
       for (const dp of [1, 3, 5, 8, 12]) {
         it(`${style} ${interaction}: ${key} ${dp} draws the level of ${dp} dp`, () => {
           const got = shadows(
-            draw('card', { ...base, style, interaction, [key]: dp }).root,
+            draw('card', { ...base, composable: style, interaction, [key]: dp }).root,
           );
           expect(onlyBlurs(got)).toEqual(onlyBlurs(levelOf(dp)));
         });
       }
       it(`${style} ${interaction}: ${key} 0 draws no shadow`, () => {
         expect(
-          shadows(draw('card', { ...base, style, interaction, [key]: 0 }).root),
+          shadows(
+            draw('card', { ...base, composable: style, interaction, [key]: 0 }).root,
+          ),
         ).toEqual([]);
       });
     }
   }
   it('another state field does not apply (hovered elevation, interaction none, elevated: today)', () => {
-    const today = shadows(draw('card', { ...base, style: 'elevated' }).root);
+    const today = shadows(draw('card', { ...base, composable: 'ElevatedCard' }).root);
     const got = shadows(
-      draw('card', { ...base, style: 'elevated', hoveredElevation: 12 }).root,
+      draw('card', { ...base, composable: 'ElevatedCard', hoveredElevation: 12 }).root,
     );
     expect(got).toEqual(today);
   });
@@ -205,34 +209,36 @@ describe('card border', () => {
   const colorOf = (s: ReturnType<typeof stroke>) =>
     s === undefined ? undefined : solid(s.paints);
   it('borderWidth replaces the outlined stroke width', () => {
-    expect(stroke({ style: 'outlined', borderWidth: 3 })?.width).toBe(3);
-    expect(colorOf(stroke({ style: 'outlined', borderWidth: 3 }))).toBe(
+    expect(stroke({ composable: 'OutlinedCard', borderWidth: 3 })?.width).toBe(3);
+    expect(colorOf(stroke({ composable: 'OutlinedCard', borderWidth: 3 }))).toBe(
       tokens()['outline-variant'],
     );
   });
   it('borderWidth draws a border on any style, outline-variant by default', () => {
-    for (const style of ['filled', 'elevated']) {
-      const s = stroke({ style, borderWidth: 2 });
+    for (const style of ['Card', 'ElevatedCard']) {
+      const s = stroke({ composable: style, borderWidth: 2 });
       expect(s?.width).toBe(2);
       expect(colorOf(s)).toBe(tokens()['outline-variant']);
     }
   });
   it('color sets the border color', () => {
-    const s = stroke({ style: 'filled', borderWidth: 2, color: 'error' });
+    const s = stroke({ composable: 'Card', borderWidth: 2, borderColor: 'error' });
     expect(colorOf(s)).toBe(tokens()['error']);
-    expect(colorOf(stroke({ style: 'outlined', color: 'primary' }))).toBe(
+    expect(colorOf(stroke({ composable: 'OutlinedCard', borderColor: 'primary' }))).toBe(
       tokens()['primary'],
     );
   });
   it('empty keeps today (outlined 1 dp outline-variant, none otherwise)', () => {
-    expect(stroke({ style: 'outlined' })?.width).toBe(1);
-    expect(colorOf(stroke({ style: 'outlined' }))).toBe(tokens()['outline-variant']);
-    expect(colorOf(stroke({ style: 'filled' }))).toBeUndefined();
+    expect(stroke({ composable: 'OutlinedCard' })?.width).toBe(1);
+    expect(colorOf(stroke({ composable: 'OutlinedCard' }))).toBe(
+      tokens()['outline-variant'],
+    );
+    expect(colorOf(stroke({ composable: 'Card' }))).toBeUndefined();
   });
   it('the dragged outlined shadow rect keeps the border width too', () => {
     const { root } = draw('card', {
       ...base,
-      style: 'outlined',
+      composable: 'OutlinedCard',
       interaction: 'dragged',
       borderWidth: 4,
     });
@@ -245,7 +251,7 @@ describe('card border', () => {
 
 // C1 of #5619 (decisions 2 to 5): the card's `enabled` and the disabled look of Compose 1.4.0's `Card.kt`.
 describe('card enabled and the disabled look', () => {
-  const styles = ['filled', 'elevated', 'outlined'] as const;
+  const styles = ['Card', 'ElevatedCard', 'OutlinedCard'] as const;
   const modes = ['light', 'dark'] as const;
   const off: Values = { enabled: 'false' };
   const channels = (hex: string): number[] => {
@@ -289,7 +295,7 @@ describe('card enabled and the disabled look', () => {
       const t = tokens(mode);
       it('filled empty: surface-variant at 0.38 over surface-container-highest', () => {
         expectNear(
-          fillOf({ ...off, style: 'filled' }, mode),
+          fillOf({ ...off, composable: 'Card' }, mode),
           over(
             String(t['surface-variant']),
             0.38,
@@ -298,19 +304,22 @@ describe('card enabled and the disabled look', () => {
         );
       });
       it('elevated and outlined empty: surface', () => {
-        for (const style of ['elevated', 'outlined'])
-          expect(fillOf({ ...off, style }, mode)).toBe(t['surface']);
+        for (const style of ['ElevatedCard', 'OutlinedCard'])
+          expect(fillOf({ ...off, composable: style }, mode)).toBe(t['surface']);
       });
       it('a filled disabledContainerColor is drawn as given, on every style', () => {
         for (const style of styles)
           expect(
-            fillOf({ ...off, style, disabledContainerColor: 'tertiaryContainer' }, mode),
+            fillOf(
+              { ...off, composable: style, disabledContainerColor: 'tertiaryContainer' },
+              mode,
+            ),
           ).toBe(t['tertiary-container']);
       });
       it('containerColor does not apply when disabled', () => {
-        expect(fillOf({ ...off, style: 'elevated', containerColor: 'error' }, mode)).toBe(
-          t['surface'],
-        );
+        expect(
+          fillOf({ ...off, composable: 'ElevatedCard', containerColor: 'error' }, mode),
+        ).toBe(t['surface']);
       });
     });
   }
@@ -319,8 +328,8 @@ describe('card enabled and the disabled look', () => {
     const t = tokens();
     const dim = (n: SceneNode) => (n as { opacity?: number }).opacity ?? 1;
     it('empty: on-surface at 0.38 on every text (filled and elevated, contentColor empty)', () => {
-      for (const style of ['filled', 'elevated']) {
-        const nodes = texts(draw('card', { ...base, ...off, style }).root);
+      for (const style of ['Card', 'ElevatedCard']) {
+        const nodes = texts(draw('card', { ...base, ...off, composable: style }).root);
         expect(nodes.length).toBe(3);
         for (const n of nodes) {
           expect(solid(n.fills as never)).toBe(t['on-surface']);
@@ -329,15 +338,21 @@ describe('card enabled and the disabled look', () => {
       }
     });
     it('empty with a contentColor: filled and elevated dim the field, outlined does not read it', () => {
-      for (const style of ['filled', 'elevated'])
+      for (const style of ['Card', 'ElevatedCard'])
         for (const n of texts(
-          draw('card', { ...base, ...off, style, contentColor: 'error' }).root,
+          draw('card', { ...base, ...off, composable: style, contentColor: 'error' })
+            .root,
         )) {
           expect(solid(n.fills as never)).toBe(t['error']);
           expect(dim(n)).toBeCloseTo(0.38, 2);
         }
       for (const n of texts(
-        draw('card', { ...base, ...off, style: 'outlined', contentColor: 'error' }).root,
+        draw('card', {
+          ...base,
+          ...off,
+          composable: 'OutlinedCard',
+          contentColor: 'error',
+        }).root,
       )) {
         expect(solid(n.fills as never)).toBe(t['on-surface']);
         expect(dim(n)).toBeCloseTo(0.38, 2);
@@ -346,7 +361,12 @@ describe('card enabled and the disabled look', () => {
     it('a filled disabledContentColor is drawn as given (not dimmed)', () => {
       for (const style of styles)
         for (const n of texts(
-          draw('card', { ...base, ...off, style, disabledContentColor: 'tertiary' }).root,
+          draw('card', {
+            ...base,
+            ...off,
+            composable: style,
+            disabledContentColor: 'tertiary',
+          }).root,
         )) {
           expect(solid(n.fills as never)).toBe(t['tertiary']);
           expect(dim(n)).toBe(1);
@@ -364,14 +384,16 @@ describe('card enabled and the disabled look', () => {
 
   describe('elevation', () => {
     it('empty: filled 0, elevated Level1, outlined 0', () => {
-      expect(shadows(draw('card', { ...base, ...off, style: 'filled' }).root)).toEqual(
-        [],
-      );
-      expect(shadows(draw('card', { ...base, ...off, style: 'outlined' }).root)).toEqual(
+      expect(shadows(draw('card', { ...base, ...off, composable: 'Card' }).root)).toEqual(
         [],
       );
       expect(
-        onlyBlurs(shadows(draw('card', { ...base, ...off, style: 'elevated' }).root)),
+        shadows(draw('card', { ...base, ...off, composable: 'OutlinedCard' }).root),
+      ).toEqual([]);
+      expect(
+        onlyBlurs(
+          shadows(draw('card', { ...base, ...off, composable: 'ElevatedCard' }).root),
+        ),
       ).toEqual(onlyBlurs(levelOf(1)));
     });
     it('a filled disabledElevation gives that level, on every style', () => {
@@ -380,7 +402,12 @@ describe('card enabled and the disabled look', () => {
           expect(
             onlyBlurs(
               shadows(
-                draw('card', { ...base, ...off, style, disabledElevation: dp }).root,
+                draw('card', {
+                  ...base,
+                  ...off,
+                  composable: style,
+                  disabledElevation: dp,
+                }).root,
               ),
             ),
           ).toEqual(onlyBlurs(levelOf(dp)));
@@ -388,7 +415,12 @@ describe('card enabled and the disabled look', () => {
     it('disabledElevation 0 draws no shadow, even on elevated', () => {
       expect(
         shadows(
-          draw('card', { ...base, ...off, style: 'elevated', disabledElevation: 0 }).root,
+          draw('card', {
+            ...base,
+            ...off,
+            composable: 'ElevatedCard',
+            disabledElevation: 0,
+          }).root,
         ),
       ).toEqual([]);
     });
@@ -397,7 +429,7 @@ describe('card enabled and the disabled look', () => {
         draw('card', {
           ...base,
           ...off,
-          style: 'filled',
+          composable: 'Card',
           defaultElevation: 8,
           hoveredElevation: 8,
         }).root,
@@ -410,7 +442,7 @@ describe('card enabled and the disabled look', () => {
     for (const mode of modes) {
       it(`empty: outline at 0.12 over surface-container-low, 1 wide (${mode})`, () => {
         const t = tokens(mode);
-        const s = strokeOf({ ...off, style: 'outlined' }, mode);
+        const s = strokeOf({ ...off, composable: 'OutlinedCard' }, mode);
         expect(s?.width).toBe(1);
         expectNear(
           solid(s!.paints),
@@ -420,26 +452,34 @@ describe('card enabled and the disabled look', () => {
     }
     it('a filled border field is drawn as given', () => {
       const t = tokens();
-      const withColor = strokeOf({ ...off, style: 'outlined', color: 'primary' });
+      const withColor = strokeOf({
+        ...off,
+        composable: 'OutlinedCard',
+        borderColor: 'primary',
+      });
       expect(solid(withColor!.paints)).toBe(t['primary']);
       expect(withColor?.width).toBe(1);
-      const withWidth = strokeOf({ ...off, style: 'outlined', borderWidth: 3 });
+      const withWidth = strokeOf({ ...off, composable: 'OutlinedCard', borderWidth: 3 });
       expect(withWidth?.width).toBe(3);
       expect(solid(withWidth!.paints)).toBe(t['outline-variant']);
     });
     it('filled and elevated cards still have no border', () => {
-      for (const style of ['filled', 'elevated'])
-        expect(strokeOf({ ...off, style })).toBeUndefined();
+      for (const style of ['Card', 'ElevatedCard'])
+        expect(strokeOf({ ...off, composable: style })).toBeUndefined();
     });
   });
 
   describe('interaction', () => {
     it('is ignored when disabled: the drawing equals the resting disabled one', () => {
       for (const style of styles) {
-        const rest = JSON.stringify(draw('card', { ...base, ...off, style }).root);
+        const rest = JSON.stringify(
+          draw('card', { ...base, ...off, composable: style }).root,
+        );
         for (const interaction of ['hovered', 'focused', 'pressed', 'dragged'])
           expect(
-            JSON.stringify(draw('card', { ...base, ...off, style, interaction }).root),
+            JSON.stringify(
+              draw('card', { ...base, ...off, composable: style, interaction }).root,
+            ),
             `${style} ${interaction}`,
           ).toBe(rest);
       }
@@ -458,11 +498,15 @@ describe('card enabled and the disabled look', () => {
             'dragged',
           ]) {
             const plain = JSON.stringify(
-              draw('card', { ...base, style, interaction }, mode),
+              draw('card', { ...base, composable: style, interaction }, mode),
             );
             expect(
               JSON.stringify(
-                draw('card', { ...base, style, interaction, enabled: 'true' }, mode),
+                draw(
+                  'card',
+                  { ...base, composable: style, interaction, enabled: 'true' },
+                  mode,
+                ),
               ),
             ).toBe(plain);
           }

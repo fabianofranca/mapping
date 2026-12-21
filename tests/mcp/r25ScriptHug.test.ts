@@ -330,8 +330,8 @@ describe('R25.134 to R25.135: a fill label in a hug frame (HC5)', () => {
         height: 200,
         background: '#FFFFFF',
       },
-      ...pairs.map(([label, leadingIconDescription], i) =>
-        noRect('Two', `Chip ${i}`, { label, leadingIconDescription }),
+      ...pairs.map(([label, leadingIconContentDescription], i) =>
+        noRect('Two', `Chip ${i}`, { label, leadingIconContentDescription }),
       ),
     ];
     const plan = await call('plan_changes', { project: 'fiel-hug2', operations });
@@ -426,7 +426,7 @@ describe('R25.131 and R25.133: the chip hug library and the MCP numbers', () => 
       expect(reply.data['valid'], id).toBe(true);
       expect(reply.data['errors'], id).toEqual([]);
       expect(reply.data['summary'], id).toMatchObject({ types: 56, components: 55 });
-      // The test drawing of `m3-hug2` also draws the chip's `leadingIconDescription` (a `codeOnly` field since F1 of
+      // The test drawing of `m3-hug2` also draws the chip's `leadingIconContentDescription` (a `codeOnly` field since F1 of
       // #5492): that `library.codeOnlyDrawn` is the fixture's, not what this step checks.
       const warnings = withoutFieldOnlyInCode(reply.data['warnings'] as Issue[]).filter(
         (w) => !w.message.includes('is marked codeOnly but the drawing'),

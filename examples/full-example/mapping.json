@@ -1349,7 +1349,7 @@
       },
       "values": {
         "label": "Wi-Fi",
-        "style": "filter",
+        "composable": "FilterChip",
         "selected": "true",
         "enabled": "true"
       },
@@ -1368,7 +1368,7 @@
       },
       "values": {
         "label": "Bluetooth",
-        "style": "filter",
+        "composable": "FilterChip",
         "selected": "false",
         "enabled": "true"
       },
@@ -1387,7 +1387,7 @@
       },
       "values": {
         "label": "Mobile data",
-        "style": "filter",
+        "composable": "FilterChip",
         "selected": "false",
         "enabled": "true"
       },
@@ -1503,7 +1503,7 @@
         "title": "Pro plan",
         "subtitle": "Renews on Nov 12",
         "supportingText": "You have access to all screens and to export.",
-        "style": "outlined"
+        "composable": "OutlinedCard"
       },
       "entries": []
     },
@@ -1519,8 +1519,8 @@
         "typeId": "button"
       },
       "values": {
-        "label": "Manage",
-        "style": "tonal",
+        "contentText": "Manage",
+        "composable": "FilledTonalButton",
         "enabled": "true"
       },
       "entries": []
@@ -1537,8 +1537,8 @@
         "typeId": "button"
       },
       "values": {
-        "label": "Save",
-        "style": "filled",
+        "contentText": "Save",
+        "composable": "Button",
         "enabled": "true"
       },
       "entries": []
@@ -1593,7 +1593,7 @@
         "title": "Order #1024",
         "subtitle": "Delivered on Oct 12",
         "supportingText": "2 items · $189.90",
-        "style": "filled"
+        "composable": "Card"
       },
       "entries": []
     },
@@ -1611,8 +1611,8 @@
       "values": {
         "headlineContent": "Blue T-shirt",
         "supportingContent": "Size M · 1 pc",
-        "leadingIcon": "shopping_cart",
-        "trailingIcon": "keyboard_arrow_right"
+        "leadingContentIcon": "shopping_cart",
+        "trailingContentIcon": "keyboard_arrow_right"
       },
       "entries": []
     },
@@ -1630,8 +1630,8 @@
       "values": {
         "headlineContent": "Black cap",
         "supportingContent": "One size · 1 pc",
-        "leadingIcon": "shopping_cart",
-        "trailingIcon": "keyboard_arrow_right"
+        "leadingContentIcon": "shopping_cart",
+        "trailingContentIcon": "keyboard_arrow_right"
       },
       "entries": []
     },
@@ -1647,8 +1647,8 @@
         "typeId": "button"
       },
       "values": {
-        "label": "Order again",
-        "style": "tonal",
+        "contentText": "Order again",
+        "composable": "FilledTonalButton",
         "enabled": "true"
       },
       "entries": []
@@ -1665,9 +1665,9 @@
         "typeId": "fab"
       },
       "values": {
-        "icon": "add",
+        "content": "add",
         "contentDescription": "Help",
-        "size": "regular",
+        "composable": "FloatingActionButton",
         "containerColor": "primaryContainer"
       },
       "entries": []

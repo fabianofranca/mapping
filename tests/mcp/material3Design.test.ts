@@ -78,7 +78,7 @@ describe('material3-compose design guidance', () => {
       expect.arrayContaining([
         expect.objectContaining({ type: 'fab' }),
         expect.objectContaining({ type: 'extended-fab' }),
-        expect.objectContaining({ type: 'button', where: { style: ['filled'] } }),
+        expect.objectContaining({ type: 'button', where: { composable: ['Button'] } }),
       ]),
     );
   });
@@ -112,14 +112,14 @@ describe('material3-compose design guidance', () => {
         op: 'create_marking',
         annotation: {
           type: 'material3-compose/button',
-          values: { label: 'Save', style: 'filled' },
+          values: { contentText: 'Save', composable: 'Button' },
         },
         container: '$s',
         rect: { x: 8, y: 100, width: 120, height: 40 },
       },
       {
         op: 'create_marking',
-        annotation: { type: 'material3-compose/fab', values: { icon: 'add' } },
+        annotation: { type: 'material3-compose/fab', values: { content: 'add' } },
         container: '$s',
         rect: { x: 280, y: 560, width: 56, height: 56 },
       },

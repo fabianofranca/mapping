@@ -6,32 +6,32 @@ Annotation type: `icon-toggle-button` (Components layer).
 
 ## Fields
 
-| Key                  | Label              | Type   | Required | Options                                                  | Default    | Description                                                                                                                                                                                                    |
-| -------------------- | ------------------ | ------ | -------- | -------------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `icon`               | icon               | icon   | yes      | name of an icon of the set (`home`, `search`, `person`…) | `favorite` | Icon of the button.                                                                                                                                                                                            |
-| `contentDescription` | contentDescription | string | no       |                                                          |            | Accessibility text of the button (goes in the Icon's `contentDescription`). Empty = no name for screen readers.                                                                                                |
-| `style`              | style              | enum   | no       | `standard`, `filled`, `tonal`, `outlined`                | `standard` | standard (IconToggleButton), filled (FilledIconToggleButton), tonal (FilledTonalIconToggleButton) or outlined (OutlinedIconToggleButton).                                                                      |
-| `checked`            | checked            | enum   | no       | `true`, `false`                                          | `false`    | true turns the button on (the style's selection color).                                                                                                                                                        |
-| `enabled`            | enabled            | enum   | no       | `true`, `false`                                          | `true`     | false disables the button.                                                                                                                                                                                     |
-| `interaction`        | interaction        | enum   | no       | `none`, `hovered`, `focused`, `pressed`                  | `none`     | Resting appearance of the interaction state: hovered, focused or pressed; none = no state layer. It only changes the drawing, it does not go in the code. With enabled false nothing is drawn (disabled wins). |
+| Key                  | Label              | Type   | Required | Options                                                                                                 | Default            | Description                                                                                                                                                                                                    |
+| -------------------- | ------------------ | ------ | -------- | ------------------------------------------------------------------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `content`            | content            | icon   | yes      | name of an icon of the set (`home`, `search`, `person`…)                                                | `favorite`         | Icon of the button.                                                                                                                                                                                            |
+| `contentDescription` | contentDescription | string | no       |                                                                                                         |                    | Accessibility text of the button (goes in the Icon's `contentDescription`). Empty = no name for screen readers.                                                                                                |
+| `composable`         | composable         | enum   | no       | `IconToggleButton`, `FilledIconToggleButton`, `FilledTonalIconToggleButton`, `OutlinedIconToggleButton` | `IconToggleButton` | The composable that draws it: IconToggleButton (standard), FilledIconToggleButton, FilledTonalIconToggleButton or OutlinedIconToggleButton (OutlinedIconToggleButton).                                         |
+| `checked`            | checked            | enum   | no       | `true`, `false`                                                                                         | `false`            | true turns the button on (the style's selection color).                                                                                                                                                        |
+| `enabled`            | enabled            | enum   | no       | `true`, `false`                                                                                         | `true`             | false disables the button.                                                                                                                                                                                     |
+| `interaction`        | interaction        | enum   | no       | `none`, `hovered`, `focused`, `pressed`                                                                 | `none`             | Resting appearance of the interaction state: hovered, focused or pressed; none = no state layer. It only changes the drawing, it does not go in the code. With enabled false nothing is drawn (disabled wins). |
 
 ## Compose
 
 - Symbol: `androidx.compose.material3.IconToggleButton`
 - File (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/IconButton.kt`
-- The `style` field chooses the symbol; values without their own case use the base one.
+- The `composable` field chooses the symbol; values without their own case use the base one.
 
-| `style`           | style              |
-| ----------------- | ------------------ |
-| `standard` (base) | `IconToggleButton` |
-| `filled`          | filled             |
-| `tonal`           | tonal              |
-| `outlined`        | outlined           |
+| `composable`                  | symbol                        |
+| ----------------------------- | ----------------------------- |
+| `IconToggleButton` (base)     | `IconToggleButton`            |
+| `FilledIconToggleButton`      | `FilledIconToggleButton`      |
+| `FilledTonalIconToggleButton` | `FilledTonalIconToggleButton` |
+| `OutlinedIconToggleButton`    | `OutlinedIconToggleButton`    |
 
 How the annotation becomes the call (the values below are examples; the parameter names and expressions are those of `params` and `values` in `code`):
 
 ```kotlin
-IconToggleButton( // style filled: FilledIconToggleButton, tonal: FilledTonalIconToggleButton, outlined: OutlinedIconToggleButton
+IconToggleButton( // composable FilledIconToggleButton, FilledTonalIconToggleButton or OutlinedIconToggleButton changes the symbol
     checked = checked,
     onCheckedChange = { checked = it },
     enabled = true,
@@ -42,16 +42,16 @@ IconToggleButton( // style filled: FilledIconToggleButton, tonal: FilledTonalIco
 
 Notes from `code` (what the tool hands to the agent):
 
-> `onCheckedChange` connects to the screen logic and the icon goes in `content = { Icon(Icons.Filled.<icon>, contentDescription = <contentDescription>) }`. It is customary to swap the icon when checked (for example `Icons.Filled.Favorite` checked and `Icons.Outlined.FavoriteBorder` unchecked): the drawing uses the same `icon` in both states. No style requires an opt-in. 1.4.0 does not ship the icons: the app adds `androidx.compose.material:material-icons-core` (or `-extended`) or uses a Material Symbol with `painterResource`.
+> `onCheckedChange` connects to the screen logic and the icon goes in `content = { Icon(Icons.Filled.<content>, contentDescription = <contentDescription>) }`. It is customary to swap the icon when checked (for example `Icons.Filled.Favorite` checked and `Icons.Outlined.FavoriteBorder` unchecked): the drawing uses the same `icon` in both states. No style requires an opt-in. 1.4.0 does not ship the icons: the app adds `androidx.compose.material:material-icons-core` (or `-extended`) or uses a Material Symbol with `painterResource`.
 
 ## Examples
 
-- **Off**: icon=favorite, contentDescription=Favorite, style=standard, checked=false
-- **Filled on**: icon=favorite, contentDescription=Favorite, style=filled, checked=true
-- **Outlined on**: icon=notifications, contentDescription=Notifications, style=outlined, checked=true
-- **Hovered**: icon=favorite, contentDescription=Favorite, style=filled, checked=true, interaction=hovered
-- **Focused**: icon=notifications, contentDescription=Notifications, style=outlined, checked=false, interaction=focused
-- **Pressed**: icon=favorite, contentDescription=Favorite, style=tonal, checked=true, interaction=pressed
+- **Off**: content=favorite, contentDescription=Favorite, composable=IconToggleButton, checked=false
+- **Filled on**: content=favorite, contentDescription=Favorite, composable=FilledIconToggleButton, checked=true
+- **Outlined on**: content=notifications, contentDescription=Notifications, composable=OutlinedIconToggleButton, checked=true
+- **Hovered**: content=favorite, contentDescription=Favorite, composable=FilledIconToggleButton, checked=true, interaction=hovered
+- **Focused**: content=notifications, contentDescription=Notifications, composable=OutlinedIconToggleButton, checked=false, interaction=focused
+- **Pressed**: content=favorite, contentDescription=Favorite, composable=FilledTonalIconToggleButton, checked=true, interaction=pressed
 
 ## Fidelity
 
@@ -73,7 +73,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 - Disabled: filled and tonal become `on-surface` at 0.1 on the container (checked or not); the icon and the outline go to 0.38 (`state-disabled-content`) over `on-surface`. In the disabled outlined the container is transparent also when checked, as in `defaultOutlinedIconToggleButtonColors`.
 - **Fields that change the drawing (an empty field draws exactly what the icon toggle button drew before):**
   - `shape` (`none`, `extraSmall`, `small`, `medium`, `large`, `extraLarge`) sets the corner radius (tokens `corner-none` to `corner-extra-large`) of the `container`, the `outline` and the `state` layer; empty is `corner-full`.
-  - `width` (dp) is the border width of the **outlined** style (`BorderStroke(width, color)` of `OutlinedIconButton`); empty is 1. `color` (a role, no `custom`) is that border's color; empty is `on-surface`. Both change only the outline node, which only the outlined style draws (unchecked only: checked outlined has no outline); the disabled outline keeps its `state-disabled-content` opacity.
+  - `borderWidth` (dp) is the border width of the **outlined** composable (`BorderStroke(width, color)` of `OutlinedIconButton`); empty is 1. `borderColor` (a role, no `custom`) is that border's color; empty is `on-surface`. Both change only the outline node, which only the outlined style draws (unchecked only: checked outlined has no outline); the disabled outline keeps its `state-disabled-content` opacity.
 
 **Interaction state (`interaction` field)**
 
@@ -87,7 +87,7 @@ The field chooses the resting appearance of a state, as `enabled` chooses the di
 
 - No animated ripple and no transition between states or animation of the color swap (the drawing is a still frame). Compose defines no focus ring for this type at the pinned commit (none of its `*Tokens.kt` has `FocusIndicatorColor`): none is drawn.
 - The state layer of unchecked standard and outlined uses `on-surface-variant`, the color the tokens give to the state; the resting icon and outline stay in `on-surface`, so the layer does not have the same color as the icon in these two cases.
-- The content of unchecked `standard` and unchecked `outlined` is the `LocalContentColor` (`IconButtonDefaults.kt`, lines 166 and 638): the drawing reads the inherited content color (`on-surface` with no parent) when the button is enabled. When checked, `filled` and `tonal` have their own content; the disabled one follows `on-surface`: these do not inherit.
+- The content of unchecked `IconToggleButton` and unchecked `OutlinedIconToggleButton` is the `LocalContentColor` (`IconButtonDefaults.kt`, lines 166 and 638): the drawing reads the inherited content color (`on-surface` with no parent) when the button is enabled. When checked, `FilledIconToggleButton` and `FilledTonalIconToggleButton` have their own content; the disabled one follows `on-surface`: these do not inherit.
 - The disabled 0.1 on the container is literal in the component (the `state-disabled-container` token is 0.12).
 - Compose draws the same `shape` checked and unchecked: `IconToggleButtonImpl` (`IconButton.kt` lines 316 to 350) takes a single `shape`, and nothing reads the `SelectedContainerShape*` tokens (`SmallIconButtonTokens.kt` lines 34 and 35) at the pinned commit. `IconToggleButton` has no container width parameter, so the `Narrow` and `Wide` widths have no field.
 

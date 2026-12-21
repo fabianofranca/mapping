@@ -366,7 +366,7 @@ describe('M4 group C — list-item', () => {
   it('one line at 56: title centered, 24 leading icon 16 from the edge and title 16 from the icon', () => {
     const d = both(
       'list-item',
-      { headlineContent: 'Wi-Fi', leadingIcon: 'settings' },
+      { headlineContent: 'Wi-Fi', leadingContentIcon: 'settings' },
       size(H1),
     );
     for (const mode of ['light', 'dark'] as const) {
@@ -400,8 +400,8 @@ describe('M4 group C — list-item', () => {
       {
         headlineContent: 'Ana Souza',
         supportingContent: "Let's have lunch?",
-        trailingContent: '12:30',
-        leadingImage: 'https://example.com/ana.jpg',
+        trailingContentText: '12:30',
+        leadingContentImage: 'https://example.com/ana.jpg',
       },
       size(H2),
     );
@@ -445,8 +445,8 @@ describe('M4 group C — list-item', () => {
         overlineContent: 'Today',
         headlineContent: 'Planning meeting',
         supportingContent: 'Room 3, with the product team.',
-        leadingIcon: 'settings',
-        trailingIcon: 'info',
+        leadingContentIcon: 'settings',
+        trailingContentIcon: 'info',
       },
       size(H3),
     );
@@ -494,7 +494,7 @@ describe('M4 group C — list-item', () => {
       );
     const d = draw(
       'list-item',
-      { headlineContent: long, leadingIcon: 'settings' },
+      { headlineContent: long, leadingContentIcon: 'settings' },
       'light',
       size(H1),
     );
@@ -583,7 +583,7 @@ describe('M4 group C — list-item', () => {
   it('40 avatar with CornerFull and primary-container placeholder (ListItemLeadingAvatarSize, Color and Shape)', () => {
     const d = both(
       'list-item',
-      { headlineContent: 'Ana', leadingImage: 'https://example.com/a.jpg' },
+      { headlineContent: 'Ana', leadingContentImage: 'https://example.com/a.jpg' },
       size(H1),
     );
     for (const mode of ['light', 'dark'] as const) {

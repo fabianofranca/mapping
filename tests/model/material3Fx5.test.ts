@@ -219,7 +219,7 @@ describe('focus ring on interaction: focused (A15, by stroke.offset)', () => {
         entryOf('card'),
         {
           ...(entryOf('card').previewValues ?? {}),
-          style: 'outlined',
+          composable: 'OutlinedCard',
           interaction: 'focused',
         },
         mode,

@@ -93,19 +93,37 @@ describe('button elevation by state', () => {
     focused: 'focusedElevation',
     hovered: 'hoveredElevation',
   };
-  for (const style of ['filled', 'tonal', 'elevated', 'outlined', 'text']) {
+  for (const style of [
+    'Button',
+    'FilledTonalButton',
+    'ElevatedButton',
+    'OutlinedButton',
+    'TextButton',
+  ]) {
     for (const [interaction, key] of Object.entries(field)) {
       for (const dp of FILLED_ELEVATIONS) {
         it(`${style} ${interaction}: ${key} ${dp} draws the level of ${dp} dp`, () => {
           const got = shadows(
-            draw('button', { label: 'Go', style, interaction, [key]: dp }).root,
+            draw('button', {
+              contentText: 'Go',
+              composable: style,
+              interaction,
+              [key]: dp,
+            }).root,
           );
           expect(onlyBlurs(got)).toEqual(onlyBlurs(levelOf(dp)));
         });
       }
       it(`${style} ${interaction}: ${key} 0 draws no shadow`, () => {
         expect(
-          shadows(draw('button', { label: 'Go', style, interaction, [key]: 0 }).root),
+          shadows(
+            draw('button', {
+              contentText: 'Go',
+              composable: style,
+              interaction,
+              [key]: 0,
+            }).root,
+          ),
         ).toEqual([]);
       });
     }
@@ -113,8 +131,8 @@ describe('button elevation by state', () => {
       it(`${style} disabled: disabledElevation ${dp} draws the level of ${dp} dp`, () => {
         const got = shadows(
           draw('button', {
-            label: 'Go',
-            style,
+            contentText: 'Go',
+            composable: style,
             enabled: 'false',
             disabledElevation: dp,
           }).root,
@@ -123,12 +141,14 @@ describe('button elevation by state', () => {
       });
     }
     it(`${style}: the field of another state does not apply`, () => {
-      const today = shadows(draw('button', { label: 'Go', style }).root);
+      const today = shadows(
+        draw('button', { contentText: 'Go', composable: style }).root,
+      );
       expect(
         shadows(
           draw('button', {
-            label: 'Go',
-            style,
+            contentText: 'Go',
+            composable: style,
             hoveredElevation: 12,
             pressedElevation: 12,
             disabledElevation: 12,
@@ -136,13 +156,13 @@ describe('button elevation by state', () => {
         ),
       ).toEqual(today);
       const disabled = shadows(
-        draw('button', { label: 'Go', style, enabled: 'false' }).root,
+        draw('button', { contentText: 'Go', composable: style, enabled: 'false' }).root,
       );
       expect(
         shadows(
           draw('button', {
-            label: 'Go',
-            style,
+            contentText: 'Go',
+            composable: style,
             enabled: 'false',
             defaultElevation: 12,
             hoveredElevation: 12,
@@ -155,14 +175,18 @@ describe('button elevation by state', () => {
     expect(
       onlyBlurs(
         shadows(
-          draw('button', { label: 'Go', style: 'elevated', interaction: 'hovered' }).root,
+          draw('button', {
+            contentText: 'Go',
+            composable: 'ElevatedButton',
+            interaction: 'hovered',
+          }).root,
         ),
       ),
     ).toEqual(onlyBlurs(levelOf(2)));
   });
   it('the shadow follows the shape', () => {
     const { root } = draw('button', {
-      label: 'Go',
+      contentText: 'Go',
       defaultElevation: 3,
       shape: 'extraLarge',
     });
@@ -177,7 +201,7 @@ describe('button elevation by state', () => {
 describe('button border', () => {
   const stroke = (values: Values) => {
     const rect = named(
-      draw('button', { label: 'Go', ...values }).root,
+      draw('button', { contentText: 'Go', ...values }).root,
       'outline',
     )[0] as unknown as { stroke?: { width: number; paints: never } } | undefined;
     return rect?.stroke;
@@ -185,14 +209,14 @@ describe('button border', () => {
   const colorOf = (s: ReturnType<typeof stroke>) =>
     s === undefined ? undefined : solid(s.paints);
   it('borderWidth replaces the outlined stroke width', () => {
-    expect(stroke({ style: 'outlined', borderWidth: 3 })?.width).toBe(3);
-    expect(colorOf(stroke({ style: 'outlined', borderWidth: 3 }))).toBe(
+    expect(stroke({ composable: 'OutlinedButton', borderWidth: 3 })?.width).toBe(3);
+    expect(colorOf(stroke({ composable: 'OutlinedButton', borderWidth: 3 }))).toBe(
       tokens()['outline-variant'],
     );
   });
   it('borderWidth draws a border on any style, outline-variant by default', () => {
-    for (const style of ['filled', 'tonal', 'elevated', 'text']) {
-      const s = stroke({ style, borderWidth: 2 });
+    for (const style of ['Button', 'FilledTonalButton', 'ElevatedButton', 'TextButton']) {
+      const s = stroke({ composable: style, borderWidth: 2 });
       expect(s?.width, style).toBe(2);
       expect(colorOf(s), style).toBe(tokens()['outline-variant']);
     }
@@ -202,25 +226,32 @@ describe('button border', () => {
       const rect = named(
         draw(
           'button',
-          { label: 'Go', style: 'filled', borderWidth: 2, color: 'error' },
+          {
+            contentText: 'Go',
+            composable: 'Button',
+            borderWidth: 2,
+            borderColor: 'error',
+          },
           mode,
         ).root,
         'outline',
       )[0] as unknown as { stroke: { paints: never } };
       expect(solid(rect.stroke.paints)).toBe(tokens(mode)['error']);
     }
-    expect(colorOf(stroke({ style: 'outlined', color: 'primary' }))).toBe(
-      tokens()['primary'],
-    );
+    expect(
+      colorOf(stroke({ composable: 'OutlinedButton', borderColor: 'primary' })),
+    ).toBe(tokens()['primary']);
   });
   it('a color alone does not draw a border on a filled button', () => {
-    expect(stroke({ style: 'filled', color: 'primary' })).toBeUndefined();
+    expect(stroke({ composable: 'Button', borderColor: 'primary' })).toBeUndefined();
   });
   it('empty keeps today (outlined 1 dp outline-variant, none otherwise)', () => {
-    expect(stroke({ style: 'outlined' })?.width).toBe(1);
-    expect(colorOf(stroke({ style: 'outlined' }))).toBe(tokens()['outline-variant']);
-    for (const style of ['filled', 'tonal', 'elevated', 'text'])
-      expect(stroke({ style }), style).toBeUndefined();
+    expect(stroke({ composable: 'OutlinedButton' })?.width).toBe(1);
+    expect(colorOf(stroke({ composable: 'OutlinedButton' }))).toBe(
+      tokens()['outline-variant'],
+    );
+    for (const style of ['Button', 'FilledTonalButton', 'ElevatedButton', 'TextButton'])
+      expect(stroke({ composable: style }), style).toBeUndefined();
   });
 });
 
@@ -236,12 +267,12 @@ describe('button shape on every radius node', () => {
   for (const [shape, token] of cases) {
     it(`${shape} sets the corner of container, outline, state and shadows to ${token}`, () => {
       const scenes: Values[] = [
-        { style: 'elevated', interaction: 'hovered' },
-        { style: 'outlined', interaction: 'focused', focusedElevation: 3 },
+        { composable: 'ElevatedButton', interaction: 'hovered' },
+        { composable: 'OutlinedButton', interaction: 'focused', focusedElevation: 3 },
       ];
       const names = new Set<string>();
       for (const scene of scenes) {
-        const { root } = draw('button', { label: 'Go', shape, ...scene });
+        const { root } = draw('button', { contentText: 'Go', shape, ...scene });
         for (const n of all(root).filter((x) =>
           /^(container|outline|state|elevated shadow|state shadow level \d)$/.test(
             x.name,
@@ -264,13 +295,25 @@ describe('button shape on every radius node', () => {
 
 describe('button empty fields draw what they drew before', () => {
   for (const mode of ['light', 'dark'] as const)
-    for (const style of ['filled', 'tonal', 'elevated', 'outlined', 'text'])
+    for (const style of [
+      'Button',
+      'FilledTonalButton',
+      'ElevatedButton',
+      'OutlinedButton',
+      'TextButton',
+    ])
       for (const enabled of ['true', 'false'])
         for (const interaction of ['none', 'hovered', 'focused', 'pressed'])
           it(`${mode} ${style} enabled ${enabled} ${interaction}`, () => {
             expectSameAsBefore(
               'button',
-              { label: 'Go', icon: 'add', style, enabled, interaction },
+              {
+                contentText: 'Go',
+                contentIcon: 'add',
+                composable: style,
+                enabled,
+                interaction,
+              },
               mode,
             );
           });
@@ -283,7 +326,7 @@ const FAB_ELEVATION: Record<string, string> = {
   hovered: 'hoveredElevation',
 };
 const fabBase: Record<string, Values> = {
-  fab: { icon: 'add' },
+  fab: { content: 'add' },
   'extended-fab': { text: 'Create', icon: 'add' },
 };
 const iconColor = (root: SceneNode) =>
@@ -389,31 +432,45 @@ for (const id of ['fab', 'extended-fab']) {
 describe('fab shape per size and content color', () => {
   it('empty keeps the shape of each size', () => {
     const t = tokens();
-    expect(radius(draw('fab', { icon: 'add', size: 'small' }).root)).toBe(
-      Number(t['corner-medium']),
-    );
-    expect(radius(draw('fab', { icon: 'add', size: 'regular' }).root)).toBe(
-      Number(t['corner-large']),
-    );
-    expect(radius(draw('fab', { icon: 'add', size: 'large' }).root)).toBe(
-      Number(t['corner-extra-large']),
-    );
+    expect(
+      radius(
+        draw('fab', { content: 'add', composable: 'SmallFloatingActionButton' }).root,
+      ),
+    ).toBe(Number(t['corner-medium']));
+    expect(
+      radius(draw('fab', { content: 'add', composable: 'FloatingActionButton' }).root),
+    ).toBe(Number(t['corner-large']));
+    expect(
+      radius(
+        draw('fab', { content: 'add', composable: 'LargeFloatingActionButton' }).root,
+      ),
+    ).toBe(Number(t['corner-extra-large']));
   });
   it('a shape overrides the size shape', () => {
-    expect(radius(draw('fab', { icon: 'add', size: 'large', shape: 'none' }).root)).toBe(
-      Number(tokens()['corner-none']),
-    );
+    expect(
+      radius(
+        draw('fab', {
+          content: 'add',
+          composable: 'LargeFloatingActionButton',
+          shape: 'none',
+        }).root,
+      ),
+    ).toBe(Number(tokens()['corner-none']));
   });
   it('the state layer follows containerColor, not contentColor', () => {
     const root = draw('fab', {
-      icon: 'add',
+      content: 'add',
       interaction: 'hovered',
       contentColor: 'error',
     }).root;
     expect(fillOf(named(root, 'state')[0]!)).toBe(tokens()['on-primary-container']);
   });
-  for (const size of ['small', 'regular', 'large'])
-    it(`${size}: empty draws what it drew before`, () => {
-      expectSameAsBefore('fab', { icon: 'add', size, interaction: 'hovered' });
+  for (const composable of [
+    'SmallFloatingActionButton',
+    'FloatingActionButton',
+    'LargeFloatingActionButton',
+  ])
+    it(`${composable}: empty draws what it drew before`, () => {
+      expectSameAsBefore('fab', { content: 'add', composable, interaction: 'hovered' });
     });
 });

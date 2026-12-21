@@ -39,7 +39,7 @@ const probe = (container: string, glyph: string, n = 0, color = 'onSurface') => 
   tree: {
     type: 'material3-compose/column',
     children: [
-      { type: 'material3-compose/button', values: { label: `Up ${glyph}` } },
+      { type: 'material3-compose/button', values: { contentText: `Up ${glyph}` } },
       ...Array.from({ length: n }, () => ({
         type: 'material3-compose/text',
         values: { text: 'Same', color },
@@ -109,7 +109,7 @@ describe('fix phase CL1 of #4002', () => {
           type: 'material3-compose/column',
           children: [
             { type: 'material3-compose/text', values: { text: 'Plain one' } },
-            { type: 'material3-compose/button', values: { label: 'Up ●' } },
+            { type: 'material3-compose/button', values: { contentText: 'Up ●' } },
             { type: 'material3-compose/text', values: { text: 'Plain two' } },
           ],
         },

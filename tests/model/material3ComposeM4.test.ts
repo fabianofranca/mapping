@@ -19,6 +19,7 @@ import {
 } from '../support/material3V1Text';
 import v1 from '../fixtures/material3-m4-v1.json';
 import { withoutFieldOnlyInCode } from '../support/fieldOnlyInCode';
+import { renameV1Values } from '../support/material3Renames';
 
 const M4 = [
   'top-app-bar',
@@ -102,7 +103,18 @@ describe('M4 — navigation and lists in format 4', () => {
       const v1Type = nav ? { ...type, examples: [] } : type;
       const { actual, expected } = v1WithEstados(id, v1Type, v1Before);
       const types = fieldTypesOf(type);
-      expect(actual).toEqual(withCurrentText(expected, actual, types));
+      // B2 of #5493: the bottom app bar's "One action and button" example left with its action icons (they are
+      // `icon-button` children now).
+      const left = (e: { values?: Rec }): boolean =>
+        id === 'bottom-app-bar' && e.values?.['floatingActionButton'] === 'edit';
+      const wanted = withCurrentText(expected, actual, types) as {
+        examples?: { values?: Rec }[];
+      };
+      const wantedNow =
+        wanted.examples === undefined
+          ? wanted
+          : { ...wanted, examples: wanted.examples.filter((e) => !left(e)) };
+      expect(actual).toEqual(wantedNow);
       if (nav) {
         // The examples of the parent only set fields v1 set in its examples (the text and the added variants differ).
         const v1Keys = new Set(
@@ -119,7 +131,10 @@ describe('M4 — navigation and lists in format 4', () => {
         : (before.preview as Rec);
       expect(withoutAddedPreview(id, now.preview)).toEqual(
         previewWithCurrentText(
-          v1IconValues((v1Before as { fields: unknown[] }).fields, v1Preview),
+          renameV1Values(
+            id,
+            v1IconValues((v1Before as { fields: unknown[] }).fields, v1Preview),
+          ),
           now.preview,
           types,
         ),

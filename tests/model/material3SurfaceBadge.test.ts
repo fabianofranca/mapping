@@ -1,5 +1,5 @@
 // A2 (#5504, stage #5492): Material 3's `surface` draws Compose's tonal overlay by `$ln` and the
-// `badge` root anchor offset follows `style`.
+// `badge` root anchor offset follows `content`.
 import { describe, expect, it } from 'vitest';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
 import { componentAnchorDefaults } from '../../src/model/components/anchor';
@@ -39,15 +39,16 @@ describe('surface: the tonal overlay is Compose’s formula', () => {
   });
 });
 
-describe('badge: the anchor offset follows `style`', () => {
+describe('badge: the anchor offset follows `content`', () => {
   const file = () => findEntry(catalog, 'badge')!.component!;
-  const offset = (style: string) => componentAnchorDefaults(file(), 1, { style }).offset;
+  const offset = (values: Record<string, string>) =>
+    componentAnchorDefaults(file(), 1, values).offset;
 
-  it('large: main −12, cross −2', () => {
-    expect(offset('large')).toEqual({ main: -12, cross: -2 });
+  it('with content (the counter): main −12, cross −2', () => {
+    expect(offset({ content: '3' })).toEqual({ main: -12, cross: -2 });
   });
-  it('small: main −6, cross 0', () => {
-    expect(offset('small')).toEqual({ main: -6, cross: 0 });
+  it('without content (the dot): main −6, cross 0', () => {
+    expect(offset({})).toEqual({ main: -6, cross: 0 });
   });
 });
 

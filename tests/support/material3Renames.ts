@@ -18,6 +18,135 @@ export const V1_FIELD_RENAMES: Record<string, Record<string, string>> = {
     spacing: 'horizontalArrangementSpacedBy',
     verticalSpacing: 'verticalArrangementSpacedBy',
   },
+  // B2 (#5564): the Compose names (the `style`/`size`/`selection`/`orientation` selectors became `composable`).
+  button: {
+    label: 'contentText',
+    icon: 'contentIcon',
+    style: 'composable',
+    color: 'borderColor',
+    horizontal: 'contentPaddingHorizontal',
+    vertical: 'contentPaddingVertical',
+  },
+  fab: { icon: 'content', size: 'composable' },
+  chip: {
+    style: 'composable',
+    leadingIconDescription: 'leadingIconContentDescription',
+    trailingIconDescription: 'trailingIconContentDescription',
+    width: 'borderWidth',
+    color: 'borderColor',
+  },
+  card: { style: 'composable', color: 'borderColor' },
+  'list-item': {
+    leadingIcon: 'leadingContentIcon',
+    leadingImage: 'leadingContentImage',
+    trailingContent: 'trailingContentText',
+    trailingIcon: 'trailingContentIcon',
+  },
+  'bottom-sheet': { style: 'composable' },
+  'icon-button': {
+    icon: 'content',
+    style: 'composable',
+    width: 'borderWidth',
+    color: 'borderColor',
+  },
+  'icon-toggle-button': {
+    icon: 'content',
+    style: 'composable',
+    width: 'borderWidth',
+    color: 'borderColor',
+  },
+  'date-picker': { selection: 'composable' },
+  divider: {
+    orientation: 'composable',
+    inset: 'paddingHorizontal',
+    insetStart: 'paddingStart',
+    insetEnd: 'paddingEnd',
+  },
+  badge: { count: 'content' },
+  'bottom-app-bar': {
+    floatingActionButtonDescription: 'floatingActionButtonContentDescription',
+    horizontal: 'contentPaddingHorizontal',
+    vertical: 'contentPaddingVertical',
+  },
+  carousel: {
+    style: 'composable',
+    horizontal: 'contentPaddingHorizontal',
+    vertical: 'contentPaddingVertical',
+  },
+  'dropdown-menu': { style: 'composable', width: 'borderWidth', color: 'borderColor' },
+  'alert-dialog': { style: 'composable', contentDescription: 'iconContentDescription' },
+};
+
+/** The v1 fields the library no longer has (they became child markings or were removed), per component id. */
+export const V1_DROPPED_FIELDS: Record<string, readonly string[]> = {
+  badge: ['style'],
+  'bottom-app-bar': [
+    'actionIcon1',
+    'actionIcon1Description',
+    'actionIcon2',
+    'actionIcon2Description',
+    'actionIcon3',
+    'actionIcon3Description',
+    'actionIcon4',
+    'actionIcon4Description',
+  ],
+};
+
+const iconButtonValues = (suffix: string): Record<string, string> => ({
+  standard: suffix,
+  filled: `Filled${suffix}`,
+  tonal: `FilledTonal${suffix}`,
+  outlined: `Outlined${suffix}`,
+});
+
+/** Value renames of the fields that became a `composable` selector: v1 key → v1 value → the function name. */
+export const V1_VALUE_RENAMES: Record<string, Record<string, Record<string, string>>> = {
+  button: {
+    style: {
+      filled: 'Button',
+      tonal: 'FilledTonalButton',
+      outlined: 'OutlinedButton',
+      text: 'TextButton',
+      elevated: 'ElevatedButton',
+    },
+  },
+  fab: {
+    size: {
+      small: 'SmallFloatingActionButton',
+      regular: 'FloatingActionButton',
+      large: 'LargeFloatingActionButton',
+    },
+  },
+  chip: {
+    style: {
+      assist: 'AssistChip',
+      'assist-elevated': 'ElevatedAssistChip',
+      filter: 'FilterChip',
+      'filter-elevated': 'ElevatedFilterChip',
+      input: 'InputChip',
+      suggestion: 'SuggestionChip',
+      'suggestion-elevated': 'ElevatedSuggestionChip',
+    },
+  },
+  card: { style: { filled: 'Card', elevated: 'ElevatedCard', outlined: 'OutlinedCard' } },
+  'bottom-sheet': {
+    style: { modal: 'ModalBottomSheet', standard: 'BottomSheetScaffold' },
+  },
+  'icon-button': { style: iconButtonValues('IconButton') },
+  'icon-toggle-button': { style: iconButtonValues('IconToggleButton') },
+  'date-picker': { selection: { single: 'DatePicker', range: 'DateRangePicker' } },
+  divider: {
+    orientation: { horizontal: 'HorizontalDivider', vertical: 'VerticalDivider' },
+  },
+  carousel: {
+    style: {
+      'multi-browse': 'HorizontalMultiBrowseCarousel',
+      uncontained: 'HorizontalUncontainedCarousel',
+      'centered-hero': 'HorizontalCenteredHeroCarousel',
+    },
+  },
+  'dropdown-menu': { style: { menu: 'DropdownMenu', exposed: 'ExposedDropdownMenu' } },
+  'alert-dialog': { style: { standard: 'AlertDialog', basic: 'BasicAlertDialog' } },
 };
 
 const FILL_OPTION: Record<string, string> = {
@@ -25,8 +154,11 @@ const FILL_OPTION: Record<string, string> = {
   height: 'fillMaxHeight',
 };
 
-const renameValue = (key: string, value: unknown): unknown =>
-  value === 'fill' && key in FILL_OPTION ? FILL_OPTION[key] : value;
+const renameValue = (id: string, key: string, value: unknown): unknown => {
+  const named = V1_VALUE_RENAMES[id]?.[key];
+  if (named !== undefined && typeof value === 'string') return named[value] ?? value;
+  return value === 'fill' && key in FILL_OPTION ? FILL_OPTION[key] : value;
+};
 
 /** A v1 field as the library declares it now (no `weight`: see `isV1Weight`). */
 export function renameV1Field(id: string, field: Raw): Raw {
@@ -38,20 +170,24 @@ export function renameV1Field(id: string, field: Raw): Raw {
     out.key = renamed;
     out.label = renamed;
   }
-  if (Array.isArray(field.options) && key in FILL_OPTION)
-    out.options = field.options.map((o) => renameValue(key, o));
-  if ('default' in field) out.default = renameValue(key, field.default);
+  if (Array.isArray(field.options) && (key in FILL_OPTION || V1_VALUE_RENAMES[id]?.[key]))
+    out.options = field.options.map((o) => renameValue(id, key, o));
+  if ('default' in field) out.default = renameValue(id, key, field.default);
   return out;
 }
 
 export const isV1Weight = (field: Raw): boolean => field.key === 'weight';
 
+/** A v1 field the library no longer has (see `V1_DROPPED_FIELDS`). */
+export const isV1Dropped = (id: string, field: Raw): boolean =>
+  V1_DROPPED_FIELDS[id]?.includes(field.key as string) === true;
+
 /** The values of a v1 example with the renamed keys and options; `weight` is dropped. */
 export function renameV1Values(id: string, values: Raw | undefined): Raw {
   const out: Raw = {};
   for (const [k, v] of Object.entries(values ?? {})) {
-    if (k === 'weight') continue;
-    out[V1_FIELD_RENAMES[id]?.[k] ?? k] = renameValue(k, v);
+    if (k === 'weight' || V1_DROPPED_FIELDS[id]?.includes(k)) continue;
+    out[V1_FIELD_RENAMES[id]?.[k] ?? k] = renameValue(id, k, v);
   }
   return out;
 }

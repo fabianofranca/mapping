@@ -67,6 +67,16 @@ const iconColor = (n: SceneNode) => fillOf(all(n).find((c) => c.type === 'path')
 // ---------------------------------------------------------------------------------------------------------------
 describe.each(['icon-button', 'icon-toggle-button'])('%s', (id) => {
   const base: Values = id === 'icon-toggle-button' ? { checked: 'false' } : {};
+  /** The composable of an old `style`: IconButton, FilledIconButton, FilledTonalIconButton, OutlinedIconButton. */
+  const composableOf = (style: string): string => {
+    const prefix = {
+      standard: '',
+      filled: 'Filled',
+      tonal: 'FilledTonal',
+      outlined: 'Outlined',
+    }[style];
+    return `${prefix}${id === 'icon-toggle-button' ? 'IconToggleButton' : 'IconButton'}`;
+  };
   const cases: [string, string][] = [
     ['none', 'corner-none'],
     ['extraSmall', 'corner-extra-small'],
@@ -83,7 +93,7 @@ describe.each(['icon-button', 'icon-toggle-button'])('%s', (id) => {
       const expected = Number(tokens()[token]);
       const { root } = draw(id, {
         ...base,
-        style: 'outlined',
+        composable: composableOf('outlined'),
         interaction: 'focused',
         shape,
       });
@@ -94,16 +104,24 @@ describe.each(['icon-button', 'icon-toggle-button'])('%s', (id) => {
   }
   it('shape empty keeps the full corner', () => {
     const expected = Number(tokens()['corner-full']);
-    const { root } = draw(id, { ...base, style: 'outlined', interaction: 'focused' });
+    const { root } = draw(id, {
+      ...base,
+      composable: composableOf('outlined'),
+      interaction: 'focused',
+    });
     for (const n of cornerNodes(root)) expect(radius(n), n.name).toBe(expected);
   });
 
   it.each([1, 3, 0.5])('width %s is the outlined border width', (width) => {
-    const { root } = draw(id, { ...base, style: 'outlined', width });
+    const { root } = draw(id, {
+      ...base,
+      composable: composableOf('outlined'),
+      borderWidth: width,
+    });
     expect(strokeOf(named(root, 'outline')[0]!)!.width).toBe(width);
   });
   it('width empty keeps the 1 dp border', () => {
-    const { root } = draw(id, { ...base, style: 'outlined' });
+    const { root } = draw(id, { ...base, composable: composableOf('outlined') });
     expect(strokeOf(named(root, 'outline')[0]!)!.width).toBe(1);
   });
   it.each(MODES)(
@@ -112,7 +130,12 @@ describe.each(['icon-button', 'icon-toggle-button'])('%s', (id) => {
       for (const enabled of ['true', 'false']) {
         const { root } = draw(
           id,
-          { ...base, style: 'outlined', enabled, color: 'error' },
+          {
+            ...base,
+            composable: composableOf('outlined'),
+            enabled,
+            borderColor: 'error',
+          },
           mode,
         );
         expect(strokeOf(named(root, 'outline')[0]!)!.paints[0]!.color).toBe(
@@ -122,7 +145,7 @@ describe.each(['icon-button', 'icon-toggle-button'])('%s', (id) => {
     },
   );
   it('color empty keeps the on-surface border', () => {
-    const { root } = draw(id, { ...base, style: 'outlined' });
+    const { root } = draw(id, { ...base, composable: composableOf('outlined') });
     expect(strokeOf(named(root, 'outline')[0]!)!.paints[0]!.color).toBe(
       tokens()['on-surface'],
     );
@@ -130,19 +153,24 @@ describe.each(['icon-button', 'icon-toggle-button'])('%s', (id) => {
   it.each(['standard', 'filled', 'tonal'])(
     'width and color apply only to the outlined style (%s draws as before)',
     (style) => {
-      const plain = draw(id, { ...base, style });
-      expect(draw(id, { ...base, style, width: 4, color: 'error' }).root).toEqual(
-        plain.root,
-      );
+      const plain = draw(id, { ...base, composable: composableOf(style) });
+      expect(
+        draw(id, {
+          ...base,
+          composable: composableOf(style),
+          borderWidth: 4,
+          borderColor: 'error',
+        }).root,
+      ).toEqual(plain.root);
     },
   );
   it('outlined with a filled width and color: the toggle outline is only drawn unchecked', () => {
     if (id !== 'icon-toggle-button') return;
     const { root } = draw(id, {
-      style: 'outlined',
+      composable: composableOf('outlined'),
       checked: 'true',
-      width: 4,
-      color: 'error',
+      borderWidth: 4,
+      borderColor: 'error',
     });
     expect(named(root, 'outline')).toHaveLength(0);
   });
@@ -152,7 +180,13 @@ describe.each(['icon-button', 'icon-toggle-button'])('%s', (id) => {
     for (const enabled of ['true', 'false'])
       for (const interaction of ['none', 'hovered', 'focused', 'pressed'])
         for (const checked of id === 'icon-toggle-button' ? ['true', 'false'] : ['false'])
-          matrix.push({ ...base, style, enabled, interaction, checked });
+          matrix.push({
+            ...base,
+            composable: composableOf(style),
+            enabled,
+            interaction,
+            checked,
+          });
   it.each(MODES)('empty fields draw exactly what it drew before (%s)', (mode) => {
     for (const v of matrix) sameAsBefore(id, v, mode);
   });

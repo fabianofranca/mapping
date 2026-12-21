@@ -456,7 +456,7 @@ if (version >= 4) {
         {
           type: 'text',
           name: 'rotulo',
-          text: { $field: 'label', default: '' },
+          text: { $field: 'contentText', default: '' },
           color: '#FFFFFF',
           width: 'fill',
           height: 'hug',
@@ -468,10 +468,10 @@ if (version >= 4) {
       minSize: { width: 48, height: 40 },
       sizing: { height: 'hug' },
       preview: {
-        label: 'H H H',
-        style: 'filled',
+        contentText: 'H H H',
+        composable: 'Button',
         enabled: 'true',
-        icon: '',
+        contentIcon: '',
       },
     },
   );

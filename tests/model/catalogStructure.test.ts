@@ -105,13 +105,18 @@ describe('structure preview of empty layout containers', () => {
   it.each([
     'top-app-bar',
     'bottom-sheet',
-    'bottom-app-bar',
     'switch',
     'swipe-to-dismiss',
     'lazy-column',
     'pull-to-refresh',
   ])('%s draws as before', (id) => {
     expect(samples(draw(id).root)).toHaveLength(0);
+  });
+
+  it('bottom-app-bar draws sample blocks only in its `actions` row slot', () => {
+    // B2 (#5564): the four `actionIcon` fields became icon-button children of the `actions` slot.
+    const { root } = draw('bottom-app-bar');
+    expect(samples(root)).toHaveLength(3);
   });
 
   it('a marking on the canvas has no blocks', () => {

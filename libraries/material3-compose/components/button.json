@@ -26,7 +26,12 @@
       "default": "hug"
     }
   },
-  "preview": { "label": "Save", "style": "filled", "enabled": "true", "icon": null },
+  "preview": {
+    "contentText": "Save",
+    "composable": "Button",
+    "enabled": "true",
+    "contentIcon": null
+  },
   "template": {
     "type": "frame",
     "name": "button",
@@ -58,7 +63,7 @@
                 { "$not": { "$gt": [{ "$var": "eSet" }, 0] } },
                 {
                   "$and": [
-                    { "$eq": ["style", "elevated"] },
+                    { "$eq": ["composable", "ElevatedButton"] },
                     { "$eq": ["interaction", "hovered"] },
                     { "$not": { "$eq": ["enabled", "false"] } }
                   ]
@@ -200,8 +205,8 @@
                   "surfaceContainerHighest": { "$token": "surface-container-highest" }
                 },
                 "default": {
-                  "$switch": "style",
-                  "cases": { "outlined": "none", "text": "none" },
+                  "$switch": "composable",
+                  "cases": { "OutlinedButton": "none", "TextButton": "none" },
                   "default": { "$token": "on-surface" }
                 }
               },
@@ -246,11 +251,11 @@
                   "surfaceContainerHighest": { "$token": "surface-container-highest" }
                 },
                 "default": {
-                  "$switch": "style",
+                  "$switch": "composable",
                   "cases": {
-                    "filled": { "$token": "primary" },
-                    "tonal": { "$token": "secondary-container" },
-                    "elevated": { "$token": "surface-container-low" }
+                    "Button": { "$token": "primary" },
+                    "FilledTonalButton": { "$token": "secondary-container" },
+                    "ElevatedButton": { "$token": "surface-container-low" }
                   },
                   "default": "none"
                 }
@@ -262,8 +267,10 @@
                 "$if": { "$has": "disabledContainerColor" },
                 "then": 1,
                 "else": {
-                  "$switch": "style",
-                  "cases": { "tonal": { "$token": "state-disabled-container" } },
+                  "$switch": "composable",
+                  "cases": {
+                    "FilledTonalButton": { "$token": "state-disabled-container" }
+                  },
                   "default": { "$token": "state-disabled-container-filled" }
                 }
               },
@@ -284,7 +291,7 @@
                             "$or": [
                               {
                                 "$and": [
-                                  { "$eq": ["style", "elevated"] },
+                                  { "$eq": ["composable", "ElevatedButton"] },
                                   { "$not": { "$eq": ["interaction", "hovered"] } }
                                 ]
                               },
@@ -292,8 +299,8 @@
                                 "$and": [
                                   {
                                     "$or": [
-                                      { "$eq": ["style", "filled"] },
-                                      { "$eq": ["style", "tonal"] }
+                                      { "$eq": ["composable", "Button"] },
+                                      { "$eq": ["composable", "FilledTonalButton"] }
                                     ]
                                   },
                                   { "$eq": ["interaction", "hovered"] }
@@ -322,7 +329,7 @@
                             "$or": [
                               {
                                 "$and": [
-                                  { "$eq": ["style", "elevated"] },
+                                  { "$eq": ["composable", "ElevatedButton"] },
                                   { "$not": { "$eq": ["interaction", "hovered"] } }
                                 ]
                               },
@@ -330,8 +337,8 @@
                                 "$and": [
                                   {
                                     "$or": [
-                                      { "$eq": ["style", "filled"] },
-                                      { "$eq": ["style", "tonal"] }
+                                      { "$eq": ["composable", "Button"] },
+                                      { "$eq": ["composable", "FilledTonalButton"] }
                                     ]
                                   },
                                   { "$eq": ["interaction", "hovered"] }
@@ -355,7 +362,10 @@
             "fill": "none",
             "cornerRadius": { "$var": "raio" },
             "visible": {
-              "$or": [{ "$eq": ["style", "outlined"] }, { "$has": "borderWidth" }]
+              "$or": [
+                { "$eq": ["composable", "OutlinedButton"] },
+                { "$has": "borderWidth" }
+              ]
             },
             "opacity": {
               "$if": { "$eq": ["enabled", "false"] },
@@ -368,11 +378,11 @@
             "type": "rect",
             "name": "state",
             "fill": {
-              "$switch": "style",
+              "$switch": "composable",
               "cases": {
-                "filled": { "$token": "on-primary" },
-                "tonal": { "$token": "on-secondary-container" },
-                "outlined": { "$token": "on-surface-variant" }
+                "Button": { "$token": "on-primary" },
+                "FilledTonalButton": { "$token": "on-secondary-container" },
+                "OutlinedButton": { "$token": "on-surface-variant" }
               },
               "default": { "$token": "primary" }
             },
@@ -404,17 +414,22 @@
               "type": "row",
               "gap": 8,
               "padding": {
-                "$if": { "$or": [{ "$has": "horizontal" }, { "$has": "vertical" }] },
+                "$if": {
+                  "$or": [
+                    { "$has": "contentPaddingHorizontal" },
+                    { "$has": "contentPaddingVertical" }
+                  ]
+                },
                 "then": 0,
                 "else": {
-                  "$if": { "$has": "icon" },
+                  "$if": { "$has": "contentIcon" },
                   "then": {
-                    "$if": { "$eq": ["style", "text"] },
+                    "$if": { "$eq": ["composable", "TextButton"] },
                     "then": [8, 16, 8, 12],
                     "else": [8, 24, 8, 16]
                   },
                   "else": {
-                    "$if": { "$eq": ["style", "text"] },
+                    "$if": { "$eq": ["composable", "TextButton"] },
                     "then": [8, 12],
                     "else": [8, 24]
                   }
@@ -427,18 +442,31 @@
               {
                 "type": "frame",
                 "name": "leading inset",
-                "visible": { "$or": [{ "$has": "horizontal" }, { "$has": "vertical" }] },
+                "visible": {
+                  "$or": [
+                    { "$has": "contentPaddingHorizontal" },
+                    { "$has": "contentPaddingVertical" }
+                  ]
+                },
                 "width": {
-                  "$max": [0, { "$sub": [{ "$field": "horizontal", "default": 24 }, 8] }]
+                  "$max": [
+                    0,
+                    {
+                      "$sub": [{ "$field": "contentPaddingHorizontal", "default": 24 }, 8]
+                    }
+                  ]
                 },
                 "height": {
-                  "$add": [{ "$mul": [{ "$field": "vertical", "default": 8 }, 2] }, 24]
+                  "$add": [
+                    { "$mul": [{ "$field": "contentPaddingVertical", "default": 8 }, 2] },
+                    24
+                  ]
                 },
                 "children": []
               },
               {
                 "type": "icon",
-                "name": { "$field": "icon" },
+                "name": { "$field": "contentIcon" },
                 "width": 18,
                 "height": 18,
                 "color": {
@@ -484,8 +512,8 @@
                       "surfaceContainerHighest": { "$token": "surface-container-highest" }
                     },
                     "default": {
-                      "$switch": "style",
-                      "cases": { "tonal": { "$token": "on-surface" } },
+                      "$switch": "composable",
+                      "cases": { "FilledTonalButton": { "$token": "on-surface" } },
                       "default": { "$token": "on-surface-variant" }
                     }
                   },
@@ -530,13 +558,13 @@
                       "surfaceContainerHighest": { "$token": "surface-container-highest" }
                     },
                     "default": {
-                      "$switch": "style",
+                      "$switch": "composable",
                       "cases": {
-                        "filled": { "$token": "on-primary" },
-                        "tonal": { "$token": "on-secondary-container" },
-                        "outlined": { "$token": "on-surface-variant" },
-                        "elevated": { "$token": "primary" },
-                        "text": { "$token": "primary" }
+                        "Button": { "$token": "on-primary" },
+                        "FilledTonalButton": { "$token": "on-secondary-container" },
+                        "OutlinedButton": { "$token": "on-surface-variant" },
+                        "ElevatedButton": { "$token": "primary" },
+                        "TextButton": { "$token": "primary" }
                       },
                       "default": { "$token": "on-primary" }
                     }
@@ -547,12 +575,12 @@
                   "then": { "$token": "state-disabled-content" },
                   "else": 1
                 },
-                "visible": { "$has": "icon" }
+                "visible": { "$has": "contentIcon" }
               },
               {
                 "type": "text",
                 "name": "label",
-                "text": { "$field": "label", "default": "Label" },
+                "text": { "$field": "contentText", "default": "Label" },
                 "font": { "$token": "label-large", "verticalAlign": "cap-middle" },
                 "color": {
                   "$if": { "$eq": ["enabled", "false"] },
@@ -597,8 +625,8 @@
                       "surfaceContainerHighest": { "$token": "surface-container-highest" }
                     },
                     "default": {
-                      "$switch": "style",
-                      "cases": { "tonal": { "$token": "on-surface" } },
+                      "$switch": "composable",
+                      "cases": { "FilledTonalButton": { "$token": "on-surface" } },
                       "default": { "$token": "on-surface-variant" }
                     }
                   },
@@ -643,13 +671,13 @@
                       "surfaceContainerHighest": { "$token": "surface-container-highest" }
                     },
                     "default": {
-                      "$switch": "style",
+                      "$switch": "composable",
                       "cases": {
-                        "filled": { "$token": "on-primary" },
-                        "tonal": { "$token": "on-secondary-container" },
-                        "outlined": { "$token": "on-surface-variant" },
-                        "elevated": { "$token": "primary" },
-                        "text": { "$token": "primary" }
+                        "Button": { "$token": "on-primary" },
+                        "FilledTonalButton": { "$token": "on-secondary-container" },
+                        "OutlinedButton": { "$token": "on-surface-variant" },
+                        "ElevatedButton": { "$token": "primary" },
+                        "TextButton": { "$token": "primary" }
                       },
                       "default": { "$token": "on-primary" }
                     }
@@ -666,14 +694,14 @@
                   "$sub": [
                     { "$size": "width" },
                     {
-                      "$if": { "$has": "icon" },
+                      "$if": { "$has": "contentIcon" },
                       "then": {
-                        "$if": { "$eq": ["style", "text"] },
+                        "$if": { "$eq": ["composable", "TextButton"] },
                         "then": 54,
                         "else": 66
                       },
                       "else": {
-                        "$if": { "$eq": ["style", "text"] },
+                        "$if": { "$eq": ["composable", "TextButton"] },
                         "then": 24,
                         "else": 48
                       }
@@ -684,12 +712,25 @@
               {
                 "type": "frame",
                 "name": "trailing inset",
-                "visible": { "$or": [{ "$has": "horizontal" }, { "$has": "vertical" }] },
+                "visible": {
+                  "$or": [
+                    { "$has": "contentPaddingHorizontal" },
+                    { "$has": "contentPaddingVertical" }
+                  ]
+                },
                 "width": {
-                  "$max": [0, { "$sub": [{ "$field": "horizontal", "default": 24 }, 8] }]
+                  "$max": [
+                    0,
+                    {
+                      "$sub": [{ "$field": "contentPaddingHorizontal", "default": 24 }, 8]
+                    }
+                  ]
                 },
                 "height": {
-                  "$add": [{ "$mul": [{ "$field": "vertical", "default": 8 }, 2] }, 24]
+                  "$add": [
+                    { "$mul": [{ "$field": "contentPaddingVertical", "default": 8 }, 2] },
+                    24
+                  ]
                 },
                 "children": []
               }
@@ -756,11 +797,11 @@
             "surfaceContainerHighest": { "$token": "surface-container-highest" }
           },
           "default": {
-            "$switch": "style",
+            "$switch": "composable",
             "cases": {
-              "filled": { "$token": "primary" },
-              "tonal": { "$token": "secondary-container" },
-              "elevated": { "$token": "surface-container-low" }
+              "Button": { "$token": "primary" },
+              "FilledTonalButton": { "$token": "secondary-container" },
+              "ElevatedButton": { "$token": "surface-container-low" }
             },
             "default": "none"
           }
@@ -794,9 +835,9 @@
       },
       "bw": { "$field": "borderWidth", "default": 1 },
       "bcor": {
-        "$if": { "$has": "color" },
+        "$if": { "$has": "borderColor" },
         "then": {
-          "$switch": "color",
+          "$switch": "borderColor",
           "cases": {
             "primary": { "$token": "primary" },
             "onPrimary": { "$token": "on-primary" },

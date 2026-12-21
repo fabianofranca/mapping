@@ -25,6 +25,16 @@ const datePicker = findEntry(catalog, 'date-picker')!;
 const timePicker = findEntry(catalog, 'time-picker')!;
 const drawDate = (v: Values, mode: Mode = 'light'): Drawing =>
   drawIn(catalog, datePicker, v, mode);
+/** The recorded scenes carry the v1 `selection` field, which the date-picker now calls `composable`. */
+const drawOldDate = (v: Values, mode: Mode = 'light'): Drawing => {
+  const { selection, ...rest } = v as Values & { selection?: string };
+  return drawDate(
+    selection === undefined
+      ? rest
+      : { ...rest, composable: selection === 'range' ? 'DateRangePicker' : 'DatePicker' },
+    mode,
+  );
+};
 const drawTime = (v: Values, mode: Mode = 'light'): Drawing =>
   drawIn(catalog, timePicker, v, mode);
 
@@ -83,7 +93,7 @@ function shownDays(d: Drawing): Map<number, number[]> {
 function expectMonth(year: number, month: number, values: Values = {}) {
   const d = drawDate({
     displayedMonth: 'x',
-    selection: 'single',
+    composable: 'DatePicker',
     ...values,
     month,
     year,
@@ -137,7 +147,7 @@ describe('EX4 date-picker — the calendar from month and year', () => {
     for (const values of [{}, { month: 2 }, { year: 2028 }] as Values[]) {
       const d = drawDate({
         displayedMonth: 'October 2025',
-        selection: 'single',
+        composable: 'DatePicker',
         ...values,
       });
       const grid = gridOf(d);
@@ -160,7 +170,7 @@ describe('EX4 date-picker — the calendar from month and year', () => {
     ]);
     const none = drawDate({
       displayedMonth: 'x',
-      selection: 'single',
+      composable: 'DatePicker',
       month: 2,
       year: 2028,
       selectedDay: 30,
@@ -171,7 +181,7 @@ describe('EX4 date-picker — the calendar from month and year', () => {
   it('the range crosses weeks: the band goes from the center of the start day to that of the end day, row by row', () => {
     const d = drawDate({
       displayedMonth: 'x',
-      selection: 'range',
+      composable: 'DateRangePicker',
       month: 2,
       year: 2028,
       rangeStartDay: 3,
@@ -222,7 +232,7 @@ describe('EX4 date-picker — interaction (the chosen item)', () => {
   it('without a state, no state layer draws', () => {
     expect(
       named(
-        drawDate({ displayedMonth: 'x', selection: 'single', selectedDay: 15 }),
+        drawDate({ displayedMonth: 'x', composable: 'DatePicker', selectedDay: 15 }),
         'state',
       ),
     ).toEqual([]);
@@ -230,7 +240,7 @@ describe('EX4 date-picker — interaction (the chosen item)', () => {
       named(
         drawDate({
           displayedMonth: 'x',
-          selection: 'single',
+          composable: 'DatePicker',
           selectedDay: 15,
           interaction: 'none',
         }),
@@ -243,7 +253,7 @@ describe('EX4 date-picker — interaction (the chosen item)', () => {
     for (const mode of ['light', 'dark'] as const) {
       for (const [interaction, token] of STATES) {
         const d = drawDate(
-          { displayedMonth: 'x', selection: 'single', selectedDay: 15, interaction },
+          { displayedMonth: 'x', composable: 'DatePicker', selectedDay: 15, interaction },
           mode,
         );
         const layers = named(d, 'state');
@@ -260,7 +270,7 @@ describe('EX4 date-picker — interaction (the chosen item)', () => {
   it('range: applies to the start day', () => {
     const d = drawDate({
       displayedMonth: 'x',
-      selection: 'range',
+      composable: 'DateRangePicker',
       rangeStartDay: 9,
       rangeEndDay: 16,
       interaction: 'focused',
@@ -276,7 +286,7 @@ describe('EX4 date-picker — interaction (the chosen item)', () => {
   it('without a choice, day 1, in on-surface', () => {
     const d = drawDate({
       displayedMonth: 'x',
-      selection: 'single',
+      composable: 'DatePicker',
       interaction: 'hovered',
     });
     const layers = named(d, 'state');
@@ -685,7 +695,7 @@ describe('EX4 regression — the scenes from before the tables, within ≤ 0.5 p
     for (const [key, value] of Object.entries(scenes)) {
       if (!key.startsWith('date-')) continue;
       const scene = value as Scene;
-      const d = compareScene(scene, drawDate);
+      const d = compareScene(scene, drawOldDate);
       const rows = bandRows(d);
       expect(Object.keys(rows).sort(), `${key} bands`).toEqual(
         Object.keys(scene.bands).sort(),

@@ -36,9 +36,9 @@ const FULL = {
   headlineContent: 'Ana Souza',
   overlineContent: 'Overline',
   supportingContent: 'Shall we get lunch?',
-  leadingIcon: 'person',
-  trailingContent: '12:30',
-  trailingIcon: 'star',
+  leadingContentIcon: 'person',
+  trailingContentText: '12:30',
+  trailingContentIcon: 'star',
 };
 
 describe('list-item: filled color fields draw the role', () => {
@@ -184,20 +184,21 @@ describe('list-item: empty fields draw as today', () => {
 });
 
 describe('badge: container and content colors', () => {
+  // B2: `style` is gone; a badge with `content` is the counter, one without is the dot.
   const styles = ['small', 'large'];
+  const content = (style: string) => (style === 'large' ? { content: '3' } : {});
   for (const mode of MODES) {
     for (const style of styles) {
       const shape = style === 'large' ? 'counter' : 'dot';
       it(`containerColor fills the ${shape} (${mode})`, () => {
-        const d = draw('badge', { count: '3', style, containerColor: 'primary' }, mode);
+        const d = draw('badge', { ...content(style), containerColor: 'primary' }, mode);
         expect(solid(named(d.root, shape)!.fills)).toBe(color('primary', mode));
       });
       it(`containerColor custom reads containerColorCustom (${shape}, ${mode})`, () => {
         const d = draw(
           'badge',
           {
-            count: '3',
-            style,
+            ...content(style),
             containerColor: 'custom',
             containerColorCustom: '#1E88E5',
           },
@@ -207,19 +208,14 @@ describe('badge: container and content colors', () => {
       });
     }
     it(`contentColor colors the number (${mode})`, () => {
-      const d = draw(
-        'badge',
-        { count: '3', style: 'large', contentColor: 'tertiary' },
-        mode,
-      );
+      const d = draw('badge', { content: '3', contentColor: 'tertiary' }, mode);
       expect(textColor(d.root, 'number')).toBe(color('tertiary', mode));
     });
     it(`contentColor custom reads contentColorCustom (${mode})`, () => {
       const d = draw(
         'badge',
         {
-          count: '3',
-          style: 'large',
+          content: '3',
           contentColor: 'custom',
           contentColorCustom: '#43A047',
         },
@@ -244,8 +240,7 @@ describe('badge: container and content colors', () => {
         const d = draw(
           'badge',
           {
-            count: '3',
-            style: 'large',
+            content: '3',
             containerColor: role,
             containerColorCustom: '#1E88E5',
           },
@@ -258,8 +253,7 @@ describe('badge: container and content colors', () => {
       const d = draw(
         'badge',
         {
-          count: '3',
-          style: 'large',
+          content: '3',
           containerColor: 'primary',
           contentColor: 'tertiary',
         },
@@ -268,10 +262,10 @@ describe('badge: container and content colors', () => {
       expect(textColor(d.root, 'number')).toBe(color('tertiary', mode));
     });
     it(`empty fields keep error / on-error (${mode})`, () => {
-      const large = draw('badge', { count: '3', style: 'large' }, mode);
+      const large = draw('badge', { content: '3' }, mode);
       expect(solid(named(large.root, 'counter')!.fills)).toBe(color('error', mode));
       expect(textColor(large.root, 'number')).toBe(color('on-error', mode));
-      const small = draw('badge', { count: '3', style: 'small' }, mode);
+      const small = draw('badge', {}, mode);
       expect(solid(named(small.root, 'dot')!.fills)).toBe(color('error', mode));
     });
   }

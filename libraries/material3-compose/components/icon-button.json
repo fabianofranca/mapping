@@ -17,9 +17,9 @@
     "height": 48
   },
   "preview": {
-    "icon": "favorite",
+    "content": "favorite",
     "contentDescription": "Favorite",
-    "style": "standard",
+    "composable": "IconButton",
     "enabled": "true"
   },
   "template": {
@@ -52,26 +52,18 @@
                 "$eq": ["enabled", "false"]
               },
               "then": {
-                "$switch": "style",
+                "$switch": "composable",
                 "cases": {
-                  "filled": {
-                    "$token": "on-surface"
-                  },
-                  "tonal": {
-                    "$token": "on-surface"
-                  }
+                  "FilledIconButton": { "$token": "on-surface" },
+                  "FilledTonalIconButton": { "$token": "on-surface" }
                 },
                 "default": "none"
               },
               "else": {
-                "$switch": "style",
+                "$switch": "composable",
                 "cases": {
-                  "filled": {
-                    "$token": "primary"
-                  },
-                  "tonal": {
-                    "$token": "secondary-container"
-                  }
+                  "FilledIconButton": { "$token": "primary" },
+                  "FilledTonalIconButton": { "$token": "secondary-container" }
                 },
                 "default": "none"
               }
@@ -97,7 +89,7 @@
               "$var": "radius"
             },
             "visible": {
-              "$eq": ["style", "outlined"]
+              "$eq": ["composable", "OutlinedIconButton"]
             },
             "opacity": {
               "$if": {
@@ -113,7 +105,7 @@
                 "$var": "vColor"
               },
               "width": {
-                "$field": "width",
+                "$field": "borderWidth",
                 "default": 1
               }
             }
@@ -122,14 +114,10 @@
             "type": "rect",
             "name": "state",
             "fill": {
-              "$switch": "style",
+              "$switch": "composable",
               "cases": {
-                "filled": {
-                  "$token": "on-primary"
-                },
-                "tonal": {
-                  "$token": "on-secondary-container"
-                }
+                "FilledIconButton": { "$token": "on-primary" },
+                "FilledTonalIconButton": { "$token": "on-secondary-container" }
               },
               "default": {
                 "$token": "on-surface-variant"
@@ -171,7 +159,7 @@
           {
             "type": "icon",
             "name": {
-              "$field": "icon"
+              "$field": "content"
             },
             "width": 24,
             "height": 24,
@@ -183,14 +171,10 @@
                 "$token": "on-surface"
               },
               "else": {
-                "$switch": "style",
+                "$switch": "composable",
                 "cases": {
-                  "filled": {
-                    "$token": "on-primary"
-                  },
-                  "tonal": {
-                    "$token": "on-secondary-container"
-                  }
+                  "FilledIconButton": { "$token": "on-primary" },
+                  "FilledTonalIconButton": { "$token": "on-secondary-container" }
                 },
                 "default": {
                   "$provided": "content-color",
@@ -245,7 +229,7 @@
         }
       },
       "vColor": {
-        "$switch": "color",
+        "$switch": "borderColor",
         "cases": {
           "primary": {
             "$token": "primary"

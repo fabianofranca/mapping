@@ -244,7 +244,7 @@ function multiBrowseWidths(
 // ---------------------------------------------------------------------------------------------
 
 const multi = (n: number, extra: Values = {}): Values => ({
-  style: 'multi-browse',
+  composable: 'HorizontalMultiBrowseCarousel',
   preferredItemWidth: 186,
   itemSpacing: 8,
   items: rows(n),
@@ -397,7 +397,7 @@ describe('EX6 carousel — multi-browse by the width of the marking', () => {
 describe('EX6 carousel — uncontained', () => {
   it('items of size itemWidth from the edge, with the spacing between them (Keylines.kt 161 to 200)', () => {
     const d = drawAt(360, {
-      style: 'uncontained',
+      composable: 'HorizontalUncontainedCarousel',
       itemWidth: 140,
       itemSpacing: 12,
       items: rows(3),
@@ -411,7 +411,7 @@ describe('EX6 carousel — uncontained', () => {
     ]);
     const wide = itemBoxes(
       drawAt(600, {
-        style: 'uncontained',
+        composable: 'HorizontalUncontainedCarousel',
         itemWidth: 100,
         itemSpacing: 0,
         items: rows(4),
@@ -426,7 +426,7 @@ describe('EX6 carousel — uncontained', () => {
 // ---------------------------------------------------------------------------------------------
 
 const heroValues = (n: number, spacing = 8): Values => ({
-  style: 'centered-hero',
+  composable: 'HorizontalCenteredHeroCarousel',
   itemSpacing: spacing,
   items: rows(n),
 });

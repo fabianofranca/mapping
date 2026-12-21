@@ -1,5 +1,5 @@
 // MF5 (stage #899): today's day in the `date-picker` and the variants as a field (`avatar` of the `chip`, `contentScale` of the
-// `image`, `color`/`insetStart`/`insetEnd` of the `divider`, `trackColor`/`strokeCap` of the `progress-indicator`).
+// `image`, `color`/`paddingStart`/`paddingEnd` of the `divider`, `trackColor`/`strokeCap` of the `progress-indicator`).
 import { describe, expect, it } from 'vitest';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
 import type { Spec } from '../../src/model/spec';
@@ -55,7 +55,7 @@ describe('MF5: version and additive update', () => {
     const added: [string, string[]][] = [
       ['date-picker', ['today']],
       ['chip', ['avatar']],
-      ['divider', ['color', 'insetStart', 'insetEnd']],
+      ['divider', ['color', 'paddingStart', 'paddingEnd']],
       ['progress-indicator', ['trackColor', 'strokeCap']],
     ];
     const previous = JSON.parse(JSON.stringify(spec)) as Spec;
@@ -79,7 +79,7 @@ describe('MF5: version and additive update', () => {
 });
 
 describe('MF5: today in the date-picker (decision 19)', () => {
-  const base = { selection: 'single', displayedMonth: 'October 2025' };
+  const base = { composable: 'DatePicker', displayedMonth: 'October 2025' };
 
   it('without month/year, today gets the 1 outline in primary and the number in primary', () => {
     for (const mode of ['light', 'dark'] as const) {
@@ -128,7 +128,7 @@ describe('MF5: today in the date-picker (decision 19)', () => {
 
   it('in the range, today when it is an end of the range counts as the selection', () => {
     const d = draw('date-picker', {
-      selection: 'range',
+      composable: 'DateRangePicker',
       displayedMonth: 'October 2025',
       rangeStartDay: 9,
       rangeEndDay: 16,
@@ -136,7 +136,7 @@ describe('MF5: today in the date-picker (decision 19)', () => {
     });
     expect(visibleOf(d.root, 'today outline')).toHaveLength(0);
     const e = draw('date-picker', {
-      selection: 'range',
+      composable: 'DateRangePicker',
       displayedMonth: 'October 2025',
       rangeStartDay: 9,
       rangeEndDay: 16,
@@ -147,7 +147,7 @@ describe('MF5: today in the date-picker (decision 19)', () => {
 
   it('today inside the band gets the outline, but the number follows the band color (dayContentColor, DatePicker.kt 936 to 950)', () => {
     const d = draw('date-picker', {
-      selection: 'range',
+      composable: 'DateRangePicker',
       displayedMonth: 'October 2025',
       rangeStartDay: 9,
       rangeEndDay: 16,
@@ -189,7 +189,7 @@ describe('MF5: today in the date-picker (decision 19)', () => {
 describe('MF5: chip avatar (decision 20)', () => {
   const input = {
     label: 'ana@example.com',
-    style: 'input',
+    composable: 'InputChip',
     trailingIcon: 'Close',
     avatar: 'https://example.com/ana.png',
   };
@@ -222,7 +222,7 @@ describe('MF5: chip avatar (decision 20)', () => {
       visibleOf(draw('chip', { ...input, avatar: undefined }).root, 'avatar'),
     ).toHaveLength(0);
     expect(
-      visibleOf(draw('chip', { ...input, style: 'filter' }).root, 'avatar'),
+      visibleOf(draw('chip', { ...input, composable: 'FilterChip' }).root, 'avatar'),
     ).toHaveLength(0);
   });
 
@@ -284,26 +284,28 @@ describe('MF5: divider with color and inset per end (decision 20)', () => {
     }
   });
 
-  it('insetStart and insetEnd inset each end; the inset applies to both when both are empty', () => {
+  it('paddingStart and paddingEnd inset each end; the inset applies to both when both are empty', () => {
     expect(ends({})).toEqual([0, 0]);
-    expect(ends({ inset: 16 })).toEqual([16, 16]);
-    expect(ends({ insetStart: 16 })).toEqual([16, 0]);
-    expect(ends({ insetEnd: 24 })).toEqual([0, 24]);
-    expect(ends({ insetStart: 8, insetEnd: 24 })).toEqual([8, 24]);
-    // with one of the two filled, the `inset` does not apply to the empty end
-    expect(ends({ inset: 16, insetStart: 4 })).toEqual([4, 0]);
+    expect(ends({ paddingHorizontal: 16 })).toEqual([16, 16]);
+    expect(ends({ paddingStart: 16 })).toEqual([16, 0]);
+    expect(ends({ paddingEnd: 24 })).toEqual([0, 24]);
+    expect(ends({ paddingStart: 8, paddingEnd: 24 })).toEqual([8, 24]);
+    // with one of the two filled, the `paddingHorizontal` does not apply to the empty end
+    expect(ends({ paddingHorizontal: 16, paddingStart: 4 })).toEqual([4, 0]);
     // a filled 0 is not empty: the per-end inset applies
-    expect(ends({ inset: 16, insetStart: 0, insetEnd: 0 })).toEqual([0, 0]);
+    expect(ends({ paddingHorizontal: 16, paddingStart: 0, paddingEnd: 0 })).toEqual([
+      0, 0,
+    ]);
   });
 
   it('in vertical the insets apply at the top (start) and at the bottom (end)', () => {
-    const l = line({ orientation: 'vertical', insetStart: 10, insetEnd: 20 });
+    const l = line({ composable: 'VerticalDivider', paddingStart: 10, paddingEnd: 20 });
     expect(l.transform[5]).toBe(10);
-    // the end cap has the height of insetEnd
+    // the end cap has the height of paddingEnd
     const root = draw('divider', {
-      orientation: 'vertical',
-      insetStart: 10,
-      insetEnd: 20,
+      composable: 'VerticalDivider',
+      paddingStart: 10,
+      paddingEnd: 20,
     }).root;
     // The default box is 16 high: the end cap is cut to what the start inset leaves, 16 - 10 = 6
     // (HC1 of #5611, the height cut). HC2: Compose's VerticalDivider (Divider.kt:77-89) has no inset parameters, so the
@@ -417,7 +419,7 @@ describe('MF5: the code carries the parameter when the field is filled (decision
   });
   it('the avatar and the per-end inset appear in the code notes', () => {
     expect(JSON.stringify(typeOf('chip').code)).toMatch(/avatar = \{/);
-    expect(JSON.stringify(typeOf('divider').code)).toMatch(/insetStart/);
+    expect(JSON.stringify(typeOf('divider').code)).toMatch(/paddingStart/);
   });
 });
 
@@ -447,8 +449,8 @@ describe('MF5: new examples (decision 22)', () => {
       entryOf(id).examples.find((e) => e.name === name)?.values ?? {};
     expect(values('date-picker', "Today's day")).toHaveProperty('today');
     expect(values('chip', 'With avatar')).toHaveProperty('avatar');
-    expect(values('divider', 'Inset per end')).toHaveProperty('insetStart');
-    expect(values('divider', 'Inset per end')).toHaveProperty('insetEnd');
+    expect(values('divider', 'Inset per end')).toHaveProperty('paddingStart');
+    expect(values('divider', 'Inset per end')).toHaveProperty('paddingEnd');
     expect(values('progress-indicator', 'Colored track and butt cap')).toHaveProperty(
       'trackColor',
     );
@@ -463,9 +465,9 @@ describe('MF5: final test of the stage (the new fields do not touch what MF4 lef
   const opaque = (c: string | undefined) => c !== undefined && /^#[0-9a-f]{6}$/i.test(c);
 
   it('the touched types draw, without the new fields, the same as before (no new field changes the default)', () => {
-    // Without `today`, `avatar`, `color`, `insetStart`, `insetEnd`, `trackColor` and `strokeCap`, the default drawing
+    // Without `today`, `avatar`, `color`, `paddingStart`, `paddingEnd`, `trackColor` and `strokeCap`, the default drawing
     // has the color, the inset, the track and the cap from before.
-    const divider = draw('divider', { inset: 12 }).root;
+    const divider = draw('divider', { paddingHorizontal: 12 }).root;
     expect(visibleOf(divider, 'line')[0]!.transform[4]).toBe(12);
     expect(solid(visibleOf(divider, 'line')[0]!.fills)).toBe(
       rgb(t('light')['outline-variant'] as string),
@@ -475,7 +477,7 @@ describe('MF5: final test of the stage (the new fields do not touch what MF4 lef
       rgb(t('light')['secondary-container'] as string),
     );
     expect(
-      visibleOf(draw('chip', { style: 'input', label: 'a' }).root, 'avatar'),
+      visibleOf(draw('chip', { composable: 'InputChip', label: 'a' }).root, 'avatar'),
     ).toEqual([]);
   });
 
@@ -486,7 +488,9 @@ describe('MF5: final test of the stage (the new fields do not touch what MF4 lef
       const inherited = instantiateProvided(mode);
       expect(solid(inherited)).toBe(rgb(t(mode)['on-primary'] as string));
       // two shadows on the elevated card
-      expect(draw('card', { style: 'elevated' }, mode).root.effects).toHaveLength(2);
+      expect(
+        draw('card', { composable: 'ElevatedCard' }, mode).root.effects,
+      ).toHaveLength(2);
       // the outline gap of the outlined text-field with a value
       const outline = findAll(
         draw('text-field', { style: 'outlined', label: 'E-mail', value: 'a@b.c' }, mode)

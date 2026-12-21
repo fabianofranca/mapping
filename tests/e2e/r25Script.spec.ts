@@ -2632,7 +2632,7 @@ test.describe('fiel-g3: MC0 to MC4 in the app', () => {
     const r1 = await rectOf();
     expect(r1).toEqual({ x: 20, y: 20, width: 120, height: 40 });
     await expectSize(page, 120, 40);
-    const label = page.getByRole('textbox', { name: 'label', exact: true });
+    const label = page.getByRole('textbox', { name: 'contentText', exact: true });
     const longLabel = Array.from({ length: 20 }, () => 'H').join(' ');
     await label.fill(longLabel);
     await label.press('Enter');
@@ -3687,7 +3687,7 @@ test.describe('fiel-hug2: two fill labels side by side (the app)', () => {
     for (const [i, [label, second, expected]] of pairs.entries()) {
       await addFromPalette(page, 'Two', 'Chip', 20, 10 + 50 * i, M3);
       await g6TypeField(page, 'label', label);
-      await g6TypeField(page, 'leadingIconDescription', second);
+      await g6TypeField(page, 'leadingIconContentDescription', second);
       const raw = await settled(page, G6_HUG2);
       const rect = g6Markings(raw)[i]!.rect;
       expect(rect.height).toBe(40);
