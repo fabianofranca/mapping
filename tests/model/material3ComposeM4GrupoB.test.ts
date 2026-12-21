@@ -4,43 +4,110 @@
 // commit 5113b82a. The expected colors come from the specialization tokens (light and dark); the geometry,
 // from the Compose constants (dp = component px).
 import { describe, expect, it } from 'vitest';
-import { buildCatalog, findEntry } from '../../src/model/catalog';
-import { approximateMeasurer, instantiate } from '../../src/model/components/instantiate';
+import { approximateMeasurer } from '../../src/model/components/instantiate';
 import { absoluteBoxes, walk } from '../../src/model/components/scene';
 import type { PathNode, SceneNode, TextNode } from '../../src/model/components/scene';
-import { resolveTokens } from '../../src/model/components/tokens';
-import { defaultValues } from '../../src/model/libraryDrawing';
-import { files, solid, plainTokens } from '../support/material3Library';
+import {
+  addComponentMarking,
+  addContainer,
+  applySpecialization,
+  createDrawingCache,
+  layoutAfterOperation,
+  type Project,
+} from '../../src/model';
+import { catalog as projectCatalog, spec } from '../support/material3Adoption';
+import { solid, plainTokens } from '../support/material3Library';
+import { emptyProject } from './fixtures';
 
-const catalog = buildCatalog(files);
-const entryOf = (id: string) => findEntry(catalog, id)!;
-type Values = Parameters<typeof instantiate>[1];
+type Values = Record<string, unknown>;
 type Mode = 'light' | 'dark';
 const MODES: readonly Mode[] = ['light', 'dark'];
 
-/** Draws the component in a `width` × `height` box (the default is its own `size`). */
-function draw(
-  id: string,
-  values: Values,
+/** What the helpers read of a drawing: the roots to look in (the parent and each destination). */
+type Drawing = { root: SceneNode; parts: readonly SceneNode[] };
+/** The box of every drawn node (the ids repeat from one drawing to the next, the nodes do not). */
+const boxByNode = new WeakMap<
+  SceneNode,
+  { x: number; y: number; width: number; height: number }
+>();
+
+/**
+ * A4 of #5493: the destinations are child markings of the bar, rail or drawer. The parent and its children are put in
+ * a project, laid out as the store does, and drawn in the container's space (the parent at 0, 0): `parts` holds the
+ * drawn roots (the parent and each destination), `kids` the roots of the destinations in order.
+ */
+function scene(
+  parentId: string,
+  parentValues: Values,
+  kids: readonly { type: string; values: Values }[],
+  box: { width: number; height: number },
   mode: Mode = 'light',
-  box?: { width: number; height: number },
 ) {
-  const entry = entryOf(id);
-  const library = catalog.library!;
-  const size = box ?? entry.component!.size;
-  const drawing = instantiate(
-    entry.component!,
-    { ...defaultValues(entry.type), ...values },
-    { x: 0, y: 0, ...size },
-    {
-      measure: approximateMeasurer,
-      tokens: resolveTokens(library.tokens, {}, mode),
-      ...(library.icons === undefined ? {} : { icons: library.icons }),
-    },
+  let n = 0;
+  const empty = applySpecialization(emptyProject(), spec, {
+    newId: () => `LS${++n}`,
+    packageSpecName: 'material3-compose.spec.json',
+  });
+  const base = addContainer(empty, {
+    id: 'I1',
+    file: null,
+    width: box.width,
+    height: box.height,
+  } as never);
+  const put = (
+    p: Project,
+    id: string,
+    typeId: string,
+    values: Values,
+    parent: string | null,
+  ) =>
+    addComponentMarking(
+      p,
+      projectCatalog,
+      {
+        markingId: id,
+        annotationId: `A_${id}`,
+        containerId: 'I1',
+        parentId: parent,
+        specId: spec.id,
+        typeId,
+        rect:
+          parent === null
+            ? { x: 0, y: 0, ...box }
+            : { x: 0, y: 0, width: 40, height: Math.min(40, box.height) },
+        values: values as never,
+      },
+      approximateMeasurer,
+    );
+  let p = put(base, 'P', parentId, parentValues, null);
+  kids.forEach((k, i) => {
+    p = put(p, `K${i}`, k.type, k.values, 'P');
+  });
+  p = layoutAfterOperation(base, p, projectCatalog, approximateMeasurer).project;
+  const drawings = createDrawingCache()(
+    { ...p, drawingMode: { mode } },
+    projectCatalog,
+    approximateMeasurer,
+    0,
   );
-  return { ...drawing, boxes: absoluteBoxes(drawing.root) };
+  const parentRect = p.markings.find((m) => m.id === 'P')!.rect;
+  const parts = ['P', ...kids.map((_, i) => `K${i}`)].map((id) => drawings.get(id)!.root);
+  for (const root of parts) {
+    const boxes = absoluteBoxes(root);
+    for (const node of walk(root)) boxByNode.set(node, boxes.get(node.id)!);
+  }
+  return {
+    root: parts[0]!,
+    parentRect,
+    parts: parts as readonly SceneNode[],
+    kids: parts.slice(1),
+    boxes: new Map<string, never>(),
+    warnings: [
+      ...drawings.get('P')!.warnings,
+      ...kids.flatMap((_, i) => drawings.get(`K${i}`)!.warnings),
+    ],
+  };
 }
-type Drawing = ReturnType<typeof draw>;
 
 const tokens = plainTokens;
 /** Value of the specialization token in the mode (color or number). */
@@ -53,14 +120,16 @@ const num = (name: string): number => tokens[name] as number;
 /** All visible nodes with the name, in drawing order. */
 const all = (d: Drawing, name: string): SceneNode[] => {
   const found: SceneNode[] = [];
-  for (const node of walk(d.root))
-    if (node.name === name && node.visible) found.push(node);
+  for (const root of d.parts)
+    for (const node of walk(root))
+      if (node.name === name && node.visible) found.push(node);
   return found;
 };
 const named = (d: Drawing, name: string): SceneNode | undefined => all(d, name)[0];
 const at = (d: Drawing, node: SceneNode | undefined) => {
   if (node === undefined) throw new Error('missing node');
-  const b = d.boxes.get(node.id)!;
+  void d;
+  const b = boxByNode.get(node)!;
   return { x: b.x, y: b.y, w: b.width, h: b.height };
 };
 const fillOf = (node: SceneNode | undefined) => solid(node?.fills ?? []);
@@ -96,11 +165,20 @@ const ITEMS_5 = [
   { label: 'Settings', icon: 'settings', selected: 'false' },
 ];
 const BAR = { width: 412, height: 80 };
+/** The destinations as child markings of `type`, each with the `extra` values (the fields the item type owns). */
+const asKids = (type: string, rows: readonly Values[], extra: Values = {}) =>
+  rows.map((values) => ({ type, values: { ...values, ...extra } }));
 
 describe('M4 group B — navigation-bar', () => {
+  const bar = (
+    rows: readonly Values[] = ITEMS,
+    mode: Mode = 'light',
+    extra: Values = {},
+  ) => scene('navigation-bar', {}, asKids('navigation-bar-item', rows, extra), BAR, mode);
+
   it('80 container (TallContainerHeight) in surface-container, with no shadow and no corner (Elevation Level0)', () => {
     for (const mode of MODES) {
-      const d = draw('navigation-bar', { items: ITEMS }, mode, BAR);
+      const d = bar(ITEMS, mode);
       expect(at(d, d.root)).toMatchObject({ w: 412, h: 80 });
       expect(fillOf(d.root)).toBe(tok('surface-container', mode));
       expect(d.root.effects).toEqual([]);
@@ -109,28 +187,25 @@ describe('M4 group B — navigation-bar', () => {
   });
 
   it('destinations of equal width (weight 1) with 8 of space between them (NavigationBarItemHorizontalPadding)', () => {
-    const three = draw('navigation-bar', { items: ITEMS }, 'light', BAR);
-    expect(
-      all(three, 'destination').map((n) => [at(three, n).x, at(three, n).w]),
-    ).toEqual([
+    const three = bar();
+    expect(three.kids.map((n) => [at(three, n).x, at(three, n).w])).toEqual([
       [0, 132],
       [140, 132],
       [280, 132],
     ]);
-    const five = draw('navigation-bar', { items: ITEMS_5 }, 'light', BAR);
-    const widths = all(five, 'destination').map((n) => at(five, n).w);
-    expect(widths).toEqual([76, 76, 76, 76, 76]);
-    expect(at(five, all(five, 'destination')[4]).x).toBe(4 * 84);
+    const five = bar(ITEMS_5);
+    expect(five.kids.map((n) => at(five, n).w)).toEqual([76, 76, 76, 76, 76]);
+    expect(at(five, five.kids[4]).x).toBe(4 * 84);
   });
 
   it('selected indicator: 56 × 32 (ActiveIndicatorWidth/Height) in secondary-container, full shape, 12 from the top', () => {
     for (const mode of MODES) {
-      const d = draw('navigation-bar', { items: ITEMS }, mode, BAR);
+      const d = bar(ITEMS, mode);
       const [selected, other] = all(d, 'indicator');
-      const bar = at(d, all(d, 'destination')[0]);
+      const dest = at(d, d.kids[0]);
       const ind = at(d, selected);
       expect([ind.w, ind.h]).toEqual([56, 32]);
-      expect(ind.x).toBe(bar.x + (bar.w - 56) / 2);
+      expect(ind.x).toBe(dest.x + (dest.w - 56) / 2);
       // contentVerticalPadding = (80 - (24 + 4 + 4 + 16)) / 2 = 16, minus the vertical breathing room of 4
       expect(ind.y).toBe(12);
       expect(radiusOf(selected)).toBeGreaterThanOrEqual(16);
@@ -141,7 +216,7 @@ describe('M4 group B — navigation-bar', () => {
 
   it('24 icon centered in the indicator: on-secondary-container when selected, on-surface-variant on the others', () => {
     for (const mode of MODES) {
-      const d = draw('navigation-bar', { items: ITEMS }, mode, BAR);
+      const d = bar(ITEMS, mode);
       const home = named(d, 'home');
       const ind = at(d, all(d, 'indicator')[0]);
       expect(at(d, home)).toEqual({ x: ind.x + 16, y: ind.y + 4, w: 24, h: 24 });
@@ -153,44 +228,47 @@ describe('M4 group B — navigation-bar', () => {
 
   it('label in label-medium, 4 below the indicator (y = 48): secondary when selected and on-surface-variant on the others', () => {
     for (const mode of MODES) {
-      const d = draw('navigation-bar', { items: ITEMS }, mode, BAR);
+      const d = bar(ITEMS, mode);
       const [first, second] = all(d, 'label');
       expect(fontOf(first)).toEqual(typo('label-medium'));
       expect(at(d, first).y).toBe(48);
       expect(at(d, first).h).toBe(16);
       expect(fillOf(first)).toBe(tok('secondary', mode));
       expect(fillOf(second)).toBe(tok('on-surface-variant', mode));
-      const dest = at(d, all(d, 'destination')[0]);
+      const dest = at(d, d.kids[0]);
       expect(at(d, first).x + at(d, first).w / 2).toBeCloseTo(dest.x + dest.w / 2, 5);
     }
   });
 
-  it('alwaysShowLabel=false: the label disappears on unselected ones and their icon is centered in height (y = 28)', () => {
-    const d = draw(
-      'navigation-bar',
-      { items: ITEMS, alwaysShowLabel: 'false' },
-      'light',
-      BAR,
-    );
+  it('alwaysShowLabel=false (on each destination): the label disappears on unselected ones and their icon is centered in height (y = 28)', () => {
+    const d = bar(ITEMS, 'light', { alwaysShowLabel: 'false' });
     expect(all(d, 'label')).toHaveLength(1);
     expect(at(d, named(d, 'home')).y).toBe(16);
     expect(at(d, named(d, 'search')).y).toBe(28);
-    const without = draw(
-      'navigation-bar',
-      { items: ITEMS, alwaysShowLabel: 'true' },
-      'light',
-      BAR,
-    );
+    const without = bar(ITEMS, 'light', { alwaysShowLabel: 'true' });
     expect(all(without, 'label')).toHaveLength(3);
   });
 });
 
 describe('M4 group B — short-navigation-bar', () => {
   const SHORT = { width: 412, height: 64 };
+  const short = (
+    values: Values = {},
+    mode: Mode = 'light',
+    extra: Values = {},
+    box = SHORT,
+  ) =>
+    scene(
+      'short-navigation-bar',
+      values,
+      asKids('short-navigation-bar-item', ITEMS, extra),
+      box,
+      mode,
+    );
 
   it('64 container (NavigationBarTokens.ContainerHeight) in surface-container, with no shadow', () => {
     for (const mode of MODES) {
-      const d = draw('short-navigation-bar', { items: ITEMS }, mode, SHORT);
+      const d = short({}, mode);
       expect(at(d, d.root)).toMatchObject({ w: 412, h: 64 });
       expect(fillOf(d.root)).toBe(tok('surface-container', mode));
       expect(d.root.effects).toEqual([]);
@@ -200,28 +278,27 @@ describe('M4 group B — short-navigation-bar', () => {
   // HC2 of #5611: matches Compose, ShortNavigationBar.kt:406,419,425-431 (width / itemsCount, no gap; Compose divides in
   // whole pixels, so `toBeCloseTo` here is a sub-pixel approximation).
   it('EqualWeight: the destinations split the width equally, with no space between them', () => {
-    const d = draw('short-navigation-bar', { items: ITEMS, arrangement: 'EqualWeight' });
+    const d = short({ arrangement: 'EqualWeight' });
     const w = 412 / 3;
-    const items = all(d, 'destination').map((n) => at(d, n));
-    items.forEach((i) => expect(i.w).toBeCloseTo(w, 6));
-    items.forEach((i, k) => expect(i.x).toBeCloseTo(k * w, 6));
+    const items = d.kids.map((n) => at(d, n));
+    expect(items).toHaveLength(3);
+    // the layout rounds to whole pixels: each width is within 1 of width / 3 and they tile the bar with no gap
+    items.forEach((i) => expect(Math.abs(i.w - w)).toBeLessThan(1));
+    expect(items[0]!.x).toBe(0);
+    items.slice(1).forEach((i, k) => expect(i.x).toBe(items[k]!.x + items[k]!.w));
+    expect(items[2]!.x + items[2]!.w).toBe(412);
   });
 
   it('icon on top: 56 × 32 indicator 6 from the top (TopIconItemVerticalPadding), label 4 below, in label-medium', () => {
     for (const mode of MODES) {
-      const d = draw(
-        'short-navigation-bar',
-        { items: ITEMS, iconPosition: 'Top' },
-        mode,
-        SHORT,
-      );
+      const d = short({}, mode, { iconPosition: 'Top' });
       const [selected, other] = all(d, 'indicator');
       const ind = at(d, selected);
       expect([ind.w, ind.h, ind.y]).toEqual([56, 32, 6]);
       expect(radiusOf(selected)).toBeGreaterThanOrEqual(16);
       expect(fillOf(selected)).toBe(tok('secondary-container', mode));
       expect(fillOf(other)).toBeUndefined();
-      const dest = at(d, all(d, 'destination')[0]);
+      const dest = at(d, d.kids[0]);
       expect(ind.x).toBeCloseTo(dest.x + (dest.w - 56) / 2, 5);
       const home = at(d, named(d, 'home'));
       expect(home).toMatchObject({ w: 24, h: 24, y: 10 });
@@ -237,12 +314,7 @@ describe('M4 group B — short-navigation-bar', () => {
 
   it('icon on the side: 40 pill (16 of padding, 4 between icon and label), full shape, centered in height', () => {
     for (const mode of MODES) {
-      const d = draw(
-        'short-navigation-bar',
-        { items: ITEMS, iconPosition: 'Start' },
-        mode,
-        SHORT,
-      );
+      const d = short({}, mode, { iconPosition: 'Start' });
       const [selected, other] = all(d, 'indicator');
       const pill = at(d, selected);
       expect([pill.h, pill.y]).toEqual([40, 12]);
@@ -262,24 +334,39 @@ describe('M4 group B — short-navigation-bar', () => {
   });
 
   it('Centered: groups the destinations at the center, with equal margins on both sides', () => {
-    const d = draw('short-navigation-bar', { items: ITEMS, arrangement: 'Centered' });
-    const items = all(d, 'destination').map((n) => at(d, n));
+    const d = short({ arrangement: 'Centered' });
+    const items = d.kids.map((n) => at(d, n));
+    expect(items).toHaveLength(3);
     const left = items[0]!.x;
     const right = 412 - (items[2]!.x + items[2]!.w);
     expect(left).toBeGreaterThan(0);
-    expect(right).toBeCloseTo(left, 5);
-    const equal = draw('short-navigation-bar', {
-      items: ITEMS,
-      arrangement: 'EqualWeight',
-    });
-    expect(at(equal, all(equal, 'destination')[0]).x).toBe(0);
+    // whole pixels: the two margins differ by at most 1
+    expect(Math.abs(right - left)).toBeLessThanOrEqual(1);
+    const equal = short({ arrangement: 'EqualWeight' });
+    expect(at(equal, equal.kids[0]).x).toBe(0);
   });
 });
 
 describe('M4 group B — navigation-rail', () => {
   const RAIL = { width: 220, height: 400 };
-  const rail = (values: Values, mode: Mode = 'light') =>
-    draw('navigation-rail', { items: ITEMS, ...values }, mode, RAIL);
+  const rail = (
+    values: Values,
+    mode: Mode = 'light',
+    extra: Values = {},
+    rows: readonly Values[] = ITEMS,
+    box = RAIL,
+  ) =>
+    scene(
+      'navigation-rail',
+      values,
+      asKids(
+        values.style === 'rail' ? 'navigation-rail-item' : 'wide-navigation-rail-item',
+        rows,
+        extra,
+      ),
+      box,
+      mode,
+    );
 
   it('narrow rail: 80 sheet in surface, 4 vertical padding and 56 destinations with 4 between them', () => {
     for (const mode of MODES) {
@@ -288,9 +375,7 @@ describe('M4 group B — navigation-rail', () => {
       expect(at(d, sheet)).toMatchObject({ x: 0, y: 0, w: 80, h: 400 });
       expect(fillOf(sheet)).toBe(tok('surface', mode));
       expect(radiusOf(sheet)).toBe(0);
-      expect(
-        all(d, 'destination').map((n) => [at(d, n).y, at(d, n).h, at(d, n).w]),
-      ).toEqual([
+      expect(d.kids.map((n) => [at(d, n).y, at(d, n).h, at(d, n).w])).toEqual([
         [4, 56, 80],
         [64, 56, 80],
         [124, 56, 80],
@@ -317,8 +402,8 @@ describe('M4 group B — navigation-rail', () => {
     }
   });
 
-  it('alwaysShowLabel=false: the label disappears on unselected ones and the icon is centered in the 56 destination (y = 16)', () => {
-    const d = rail({ style: 'rail', alwaysShowLabel: 'false' });
+  it('alwaysShowLabel=false (on each destination): the label disappears on unselected ones and the icon is centered in the 56 destination (y = 16)', () => {
+    const d = rail({ style: 'rail' }, 'light', { alwaysShowLabel: 'false' });
     expect(all(d, 'label')).toHaveLength(1);
     expect(at(d, named(d, 'home')).y).toBe(4 + 4);
     expect(at(d, named(d, 'search')).y).toBe(64 + 16);
@@ -330,9 +415,7 @@ describe('M4 group B — navigation-rail', () => {
       const sheet = named(d, 'rail sheet');
       expect(at(d, sheet)).toMatchObject({ w: 96, h: 400 });
       expect(fillOf(sheet)).toBe(tok('surface', mode));
-      expect(
-        all(d, 'destination').map((n) => [at(d, n).y, at(d, n).h, at(d, n).w]),
-      ).toEqual([
+      expect(d.kids.map((n) => [at(d, n).y, at(d, n).h, at(d, n).w])).toEqual([
         [44, 64, 96],
         [112, 64, 96],
         [180, 64, 96],
@@ -349,7 +432,7 @@ describe('M4 group B — navigation-rail', () => {
       const sheet = named(d, 'rail sheet');
       expect(at(d, sheet)).toMatchObject({ w: 220, h: 400 });
       expect(fillOf(sheet)).toBe(tok('surface', mode));
-      expect(all(d, 'destination').map((n) => [at(d, n).y, at(d, n).h])).toEqual([
+      expect(d.kids.map((n) => [at(d, n).y, at(d, n).h])).toEqual([
         [44, 56],
         [100, 56],
         [156, 56],
@@ -375,7 +458,7 @@ describe('M4 group B — navigation-rail', () => {
 
   // HC2 of #5611: matches Compose, WideNavigationRail.kt:263,336,340-362 (width = min(360, pill + 20 + 20)).
   it('width follows the content: wide expanded grows up to 360 (ContainerWidthMaximum), and the collapsed one stays at 96', () => {
-    const items = [
+    const rows = [
       {
         label: 'A very long label for the navigation rail destination',
         icon: 'home',
@@ -383,10 +466,12 @@ describe('M4 group B — navigation-rail', () => {
       },
     ];
     const big = { width: 500, height: 400 };
-    const drawn = (values: Values) =>
-      draw('navigation-rail', { items, ...values }, 'light', big);
+    const drawn = (values: Values) => rail(values, 'light', {}, rows, big);
     const sheetWidth = (d: Drawing) => at(d, named(d, 'rail sheet')).w;
     const open = drawn({ style: 'wide', initialValue: 'Expanded' });
+    // the marking hugs its destination (the layout of the materialized tree): 360, not the 500 it started at
+    expect(open.parentRect.width).toBe(360);
+    expect(drawn({ style: 'wide', initialValue: 'Collapsed' }).parentRect.width).toBe(96);
     const pill = at(open, named(open, 'indicator'));
     // pill + 20 on each side (ItemHorizontalPadding) would exceed 360: the rail stops at the maximum
     expect(pill.x + pill.w + 20).toBeGreaterThanOrEqual(360);
@@ -415,18 +500,16 @@ describe('M4 group B — navigation-rail', () => {
 describe('M4 group B — navigation-drawer', () => {
   const DRAWER = { width: 360, height: 400 };
   const drawer = (values: Values, mode: Mode = 'light') =>
-    draw(
+    scene(
       'navigation-drawer',
-      {
-        items: [
-          { label: 'Inbox', icon: 'email', selected: 'true', badge: '24' },
-          { label: 'Favorites', icon: 'favorite', selected: 'false', badge: '' },
-          { label: 'Settings', icon: 'settings', selected: 'false', badge: '' },
-        ],
-        ...values,
-      },
-      mode,
+      { headline: '', ...values },
+      asKids('navigation-drawer-item', [
+        { label: 'Inbox', icon: 'email', selected: 'true', badge: '24' },
+        { label: 'Favorites', icon: 'favorite', selected: 'false', badge: '' },
+        { label: 'Settings', icon: 'settings', selected: 'false', badge: '' },
+      ]),
       DRAWER,
+      mode,
     );
 
   it('modal: surface-container-low with end corners of 16 (CornerLargeEnd); dismissible and permanent: surface, no corner', () => {
@@ -477,11 +560,13 @@ describe('M4 group B — navigation-drawer', () => {
   it('badge at the end of the item (24 of padding on the right), in the color of the label and in label-large', () => {
     for (const mode of MODES) {
       const d = drawer({ style: 'modal' }, mode);
-      const badge = named(d, 'badge');
+      // `badge` also names the slot and its frame: the text is the badge that draws
+      const texts = all(d, 'badge').filter((n) => n.type === 'text');
+      expect(texts).toHaveLength(1);
+      const badge = texts[0];
       expect(at(d, badge).x + at(d, badge).w).toBe(360 - 12 - 24);
       expect(fontOf(badge)).toEqual(typo('label-large'));
       expect(fillOf(badge)).toBe(tok('on-secondary-container', mode));
-      expect(all(d, 'badge')).toHaveLength(1);
     }
   });
 

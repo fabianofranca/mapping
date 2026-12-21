@@ -70,11 +70,11 @@ describe('example project zip', () => {
     expect(parsed?.ok && parsed.migratedFrom).toBeNull();
   });
 
-  it('has 4 containers, 32 markings, 42 annotations, 10 layers and 4 specializations', async () => {
+  it('has 4 containers, 35 markings, 45 annotations, 10 layers and 4 specializations', async () => {
     const { project } = await readExample();
     expect(project.containers).toHaveLength(4);
-    expect(project.markings).toHaveLength(32); // 31 on the screens + the floating note of the notes library
-    expect(project.annotations).toHaveLength(42);
+    expect(project.markings).toHaveLength(35); // 34 on the screens + the floating note of the notes library
+    expect(project.annotations).toHaveLength(45);
     expect(project.layers).toHaveLength(10); // + Notes (the free layer became Questions) and Layout M3
     expect(project.specializations).toHaveLength(4);
   });

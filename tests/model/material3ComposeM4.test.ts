@@ -32,6 +32,19 @@ const M4 = [
   'list-item',
   'dropdown-menu',
 ];
+// A4 of #5493: the destinations of these four are child markings now; `items`, `alwaysShowLabel` and `iconPosition`
+// moved to the item types (`material3NavigationItems.test.ts`), and the examples no longer repeat them.
+const NAV_PARENTS = [
+  'navigation-bar',
+  'short-navigation-bar',
+  'navigation-rail',
+  'navigation-drawer',
+];
+const MOVED_TO_ITEMS = ['items', 'alwaysShowLabel', 'iconPosition'];
+const withoutMoved = (values: Rec | undefined): Rec =>
+  Object.fromEntries(
+    Object.entries(values ?? {}).filter(([k]) => !MOVED_TO_ITEMS.includes(k)),
+  );
 const BAD_WARNING =
   // pt-BR kept: 'não cabe' is the pt-BR text of the warning emitted by src/model
   /não cabe|text larger than the box|unknown icon|stretched icon|does not exist in the specialization tokens/i;
@@ -77,7 +90,18 @@ describe('M4 — navigation and lists in format 4', () => {
       const before = (v1.components as Record<string, Rec>)[id]!;
       const type = rawTypes[id]!;
       const now = component(id);
-      const { actual, expected } = v1WithEstados(id, type, before);
+      const nav = NAV_PARENTS.includes(id);
+      const v1Before = nav
+        ? {
+            ...before,
+            fields: (before.fields as Rec[]).filter(
+              (f) => !MOVED_TO_ITEMS.includes(f.key as string),
+            ),
+            examples: [],
+          }
+        : before;
+      const v1Type = nav ? { ...type, examples: [] } : type;
+      const { actual, expected } = v1WithEstados(id, v1Type, v1Before);
       const types = fieldTypesOf(type);
       // B2 of #5493: the bottom app bar's "One action and button" example left with its action icons (they are
       // `icon-button` children now).
@@ -91,11 +115,25 @@ describe('M4 — navigation and lists in format 4', () => {
           ? wanted
           : { ...wanted, examples: wanted.examples.filter((e) => !left(e)) };
       expect(actual).toEqual(wantedNow);
+      if (nav) {
+        // The examples of the parent only set fields v1 set in its examples (the text and the added variants differ).
+        const v1Keys = new Set(
+          ((before.examples ?? []) as { values?: Rec }[]).flatMap((e) =>
+            Object.keys(withoutMoved(e.values)),
+          ),
+        );
+        for (const e of (type.examples ?? []) as { values?: Rec }[])
+          for (const k of Object.keys(e.values ?? {}))
+            expect(k === 'interaction' || v1Keys.has(k), k).toBe(true);
+      }
+      const v1Preview = nav
+        ? withoutMoved(before.preview as Rec)
+        : (before.preview as Rec);
       expect(withoutAddedPreview(id, now.preview)).toEqual(
         previewWithCurrentText(
           renameV1Values(
             id,
-            v1IconValues((before as { fields: unknown[] }).fields, before.preview as Rec),
+            v1IconValues((v1Before as { fields: unknown[] }).fields, v1Preview),
           ),
           now.preview,
           types,

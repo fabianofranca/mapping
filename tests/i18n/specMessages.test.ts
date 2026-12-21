@@ -1291,6 +1291,10 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
   ],
   ['spec.migrationOpInvalid', steps({ op: 'zz' })],
   [
+    'spec.migrationPropertyInvalid',
+    steps({ op: 'field-to-marking', type: 't', field: 'k', property: 'zz' }),
+  ],
+  [
     'spec.notEmptyList',
     (s) => ((s.version = 2), (s.migrations = [{ from: 1, to: 2, steps: [] }])),
   ],

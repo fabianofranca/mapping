@@ -495,7 +495,13 @@ describe('a child of a slot hidden by `visible` stays in it (#1978, option A)', 
 // code hints are in `tests/mcp/material3ContentSlots.test.ts`.
 const CONTENT: Record<
   string,
-  readonly { id: string; parameter: string; max?: number; fallback: boolean }[]
+  readonly {
+    id: string;
+    parameter: string;
+    max?: number;
+    fallback: boolean;
+    accepts?: readonly string[];
+  }[]
 > = {
   card: [{ id: 'content', parameter: 'content', fallback: false }],
   'list-item': [
@@ -503,7 +509,14 @@ const CONTENT: Record<
     { id: 'trailing', parameter: 'trailingContent', max: 1, fallback: true },
   ],
   'alert-dialog': [{ id: 'content', parameter: 'text', fallback: false }],
-  'navigation-drawer': [{ id: 'content', parameter: 'drawerContent', fallback: false }],
+  'navigation-drawer': [
+    {
+      id: 'content',
+      parameter: 'drawerContent',
+      fallback: false,
+      accepts: ['navigation-drawer-item', 'divider', 'text'],
+    },
+  ],
 };
 const FOUR = Object.keys(CONTENT);
 
@@ -514,7 +527,13 @@ describe('the four content-slot types declare their slots (decision 16 of #5319)
     for (const want of CONTENT[id]!) {
       const slot = slots.find((s) => s.id === want.id)!;
       expect(slot.max, `${id}.${want.id} max`).toBe(want.max);
-      expect(slot.accepts, `${id}.${want.id} accepts`).toBeUndefined();
+      if (want.accepts === undefined) {
+        expect(slot.accepts, `${id}.${want.id} accepts`).toBeUndefined();
+      } else {
+        expect([...(slot.accepts ?? [])], `${id}.${want.id} accepts`).toEqual(
+          want.accepts,
+        );
+      }
     }
     expect(componentOf(id).formatVersion).toBeGreaterThanOrEqual(4);
     for (const slot of typeOf(id).slots ?? []) expect(slot.name, slot.id).toBeTruthy();
@@ -545,7 +564,9 @@ describe('the four content-slot types declare their slots (decision 16 of #5319)
   it.each(FOUR)('%s: the document cites the slot with the pinned commit', (id) => {
     const doc = readFileSync(join(ROOT, 'docs', `${id}.md`), 'utf8');
     const fidelity = doc.slice(doc.search(/^#+ .*Fidelity/im));
-    expect(fidelity, id).toMatch(/Slots \(named, B1 of #5319\)/);
+    // The drawer's slot is documented in its own `## Slots` section (A4 of #5493), not under B1's bold heading.
+    if (id === 'navigation-drawer') expect(doc, id).toMatch(/^## Slots/m);
+    else expect(fidelity, id).toMatch(/Slots \(named, B1 of #5319\)/);
     expect(fidelity, id).toMatch(/5113b82a4ed6416d6344efa50e41db8cb65928ff/);
   });
 

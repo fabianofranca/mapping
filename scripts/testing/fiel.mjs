@@ -550,6 +550,36 @@ if (version >= 4)
   for (const layer of spec.layers)
     for (const type of layer.annotationTypes)
       if (type.id === 'top-app-bar') delete type.slots;
+// The swapped `navigation-bar` draws the rows of an `items` table, not child markings: it gets the table back and loses
+// the `content` slot (A4 of #5493 moved the destinations to the `navigation-bar-item` children).
+for (const layer of spec.layers)
+  for (const type of layer.annotationTypes)
+    if (type.id === 'navigation-bar') {
+      delete type.slots;
+      if (type.code?.compose?.slots !== undefined) delete type.code.compose.slots;
+      if (!type.fields.some((f) => f.key === 'items'))
+        type.fields.unshift({
+          key: 'items',
+          label: 'items',
+          type: 'table',
+          columns: [
+            { key: 'label', label: 'Label', type: 'string' },
+            { key: 'icon', label: 'Icon', type: 'icon' },
+            { key: 'iconDescription', label: 'Icon description', type: 'string' },
+            {
+              key: 'selected',
+              label: 'Selected',
+              type: 'enum',
+              options: ['true', 'false'],
+            },
+          ],
+        });
+    }
+// The steps that turn the table's rows into children belong to the real type, not to this swapped one.
+for (const migration of spec.migrations ?? [])
+  migration.steps = migration.steps.filter(
+    (s) => !(s.op === 'rows-to-children' && s.type === 'navigation-bar'),
+  );
 // The `button`'s long-label example only fits the adjusted size, and the proof at `size` warns (MC3).
 for (const layer of spec.layers)
   for (const type of layer.annotationTypes)

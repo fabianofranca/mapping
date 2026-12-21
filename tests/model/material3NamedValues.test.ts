@@ -8,7 +8,10 @@ import { MODES, allScenes, resolvedTokens } from '../support/material3NamedValue
 
 interface Before {
   readonly removed: Record<string, Record<string, string | number>>;
-  readonly scenes: Record<string, { nodes: string[] }>;
+  readonly scenes: Record<
+    string,
+    { id: string; example: string; mode: string; nodes: string[] }
+  >;
 }
 const before = fixture as unknown as Before;
 
@@ -125,36 +128,71 @@ describe('Material 3 named values — parity with the loose tokens', () => {
   it('every example draws the recorded scene, in light and dark', () => {
     const now = allScenes();
     // C1 (#5619): the card's "Disabled" example (the eighth) did not exist when the scenes were recorded.
-    const added = new Set(['card-ex7-light', 'card-ex7-dark']);
-    // B2 (#5564): the three scenes of the bottom app bar left the recording: `actionIcon1` to `actionIcon4` are gone
-    // (the actions are `icon-button` children now), so its examples draw no action icons, and "Four actions" and
-    // "One action and button" no longer exist ("Without floating button" is new).
-    const dropped = new Set(
-      ['light', 'dark'].flatMap((m) =>
-        [0, 1, 2].map((n) => `bottom-app-bar-ex${n}-${m}`),
-      ),
-    );
-    const newer = new Set([
-      ...added,
-      ...['light', 'dark'].flatMap((m) =>
-        [0, 1].map((n) => `bottom-app-bar-ex${n}-${m}`),
-      ),
+    // A4 (#5493): the four navigation parents lost their `items`-table examples (the destinations are children of
+    // the new item types now), and the five item types come with examples of their own.
+    const ITEM_TYPES = [
+      'navigation-bar-item',
+      'short-navigation-bar-item',
+      'navigation-rail-item',
+      'wide-navigation-rail-item',
+      'navigation-drawer-item',
+    ];
+    const PARENTS = new Set([
+      'navigation-bar',
+      'navigation-rail',
+      'short-navigation-bar',
+      'navigation-drawer',
     ]);
-    expect(Object.keys(now).filter((k) => !newer.has(k))).toEqual(
-      Object.keys(before.scenes).filter((k) => !dropped.has(k)),
-    );
-    for (const [key, recorded] of Object.entries(before.scenes)) {
-      if (dropped.has(key)) continue;
-      expect(
-        withoutWeightCaption(
-          withoutSlotWrappers(
-            now[key]!.id,
-            undoTouchTarget(now[key]!.id, legacySizing(now[key]!.nodes)),
-          ),
-        ),
-        key,
-      ).toEqual(withoutWeightCaption(recorded.nodes));
+    // B2 (#5564): the bottom app bar's scenes left the recording: `actionIcon1` to `actionIcon4` are gone (the
+    // actions are `icon-button` children now), so its examples draw no action icons and are not compared.
+    const BAB = 'bottom-app-bar';
+    const isNew = (k: string): boolean =>
+      k.startsWith('card-ex7-') ||
+      PARENTS.has(now[k]!.id) ||
+      now[k]!.id === BAB ||
+      ITEM_TYPES.some((t) => k.startsWith(`${t}-ex`));
+    // The parents' examples are renumbered: they are matched with the recording by id, name and mode.
+    const recordedOf = (key: string): Before['scenes'][string] | undefined => {
+      const now1 = now[key]!;
+      if (now1.id === BAB) return undefined;
+      if (!PARENTS.has(now1.id)) return before.scenes[key];
+      return Object.values(before.scenes).find(
+        (r) => r.id === now1.id && r.example === now1.example && r.mode === now1.mode,
+      );
+    };
+    const fresh = Object.keys(now).filter((k) => recordedOf(k) === undefined);
+    expect(fresh.filter((k) => !isNew(k))).toEqual([]);
+    expect(fresh.filter((k) => !k.startsWith('card-ex7-')).length).toBeGreaterThan(0);
+    for (const key of Object.keys(before.scenes)) {
+      if (PARENTS.has(before.scenes[key]!.id) || before.scenes[key]!.id === BAB) continue;
+      expect(key in now, `${key} is still drawn`).toBe(true);
     }
+    let compared = 0;
+    for (const key of Object.keys(now)) {
+      const recorded = recordedOf(key);
+      if (recorded === undefined) continue;
+      compared++;
+      const drawn = withoutWeightCaption(
+        withoutSlotWrappers(
+          now[key]!.id,
+          undoTouchTarget(now[key]!.id, legacySizing(now[key]!.nodes)),
+        ),
+      );
+      const wanted = withoutWeightCaption(recorded.nodes);
+      if (!PARENTS.has(now[key]!.id)) {
+        expect(drawn, key).toEqual(wanted);
+        continue;
+      }
+      // The example no longer carries the `items` rows (they are child markings now, drawn by the item types), so the
+      // parent draws only its own nodes: each one equals a recorded line, in order, and the destinations are gone.
+      const rest = [...wanted];
+      for (const line of drawn.filter((l) => !/\|(destinations|content)\|/.test(l))) {
+        const at = rest.indexOf(line);
+        expect(at, `${key}: ${line}`).toBeGreaterThanOrEqual(0);
+        rest.splice(0, at + 1);
+      }
+    }
+    expect(compared).toBeGreaterThan(400);
   });
 
   it('each composite field equals the removed loose token, in both modes', () => {

@@ -115,8 +115,6 @@
   "navigation-drawer/default/dark": "360x400:8c01823b30a287e182a200e186248a2bf29df471",
   "navigation-drawer/headline/light": "360x400:4f5624e1e9afd76990fbc4c50ac7ceb353982daf",
   "navigation-drawer/headline/dark": "360x400:3ac96e11b6fbf06537199503d8f765973fe4cd1f",
-  "navigation-drawer/items/light": "360x400:039946aa27ce5ec81e1483dec6ea6304bc7673f8",
-  "navigation-drawer/items/dark": "360x400:7832369d5deac596f1a9c9b1ff138ea329965661",
   "navigation-drawer/focused/light": "360x400:4f5624e1e9afd76990fbc4c50ac7ceb353982daf",
   "navigation-drawer/focused/dark": "360x400:3ac96e11b6fbf06537199503d8f765973fe4cd1f"
 }

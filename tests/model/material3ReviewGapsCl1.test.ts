@@ -141,7 +141,8 @@ describe('search-bar elevation nodes (CL1.8)', () => {
 
 describe('navigation bars descriptions (CL1.10)', () => {
   it('write the multiplication sign itself, not the \\u00d7 escape', () => {
-    for (const id of ['short-navigation-bar', 'navigation-bar']) {
+    // A4 (#5493): the destinations moved to the item types, so the sign lives in their descriptions now.
+    for (const id of ['short-navigation-bar-item', 'navigation-bar-item']) {
       const text = readFileSync(
         `libraries/material3-compose/components/${id}.json`,
         'utf8',

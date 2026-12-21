@@ -49,6 +49,16 @@ const ROLES: Record<string, Expected> = {
   'short-navigation-bar': { role: 'navigation' },
   'navigation-rail': { role: 'navigation' },
   'navigation-drawer': { role: 'navigation' },
+  // A4 of #5493: each destination is a child marking, so the old `items` row part became the role of its own type
+  ...Object.fromEntries(
+    [
+      ...['navigation-bar-item', 'short-navigation-bar-item', 'navigation-rail-item'],
+      ...['wide-navigation-rail-item', 'navigation-drawer-item'],
+    ].map((id): [string, Expected] => [
+      id,
+      { role: 'tab', label: ['label', 'iconContentDescription'] },
+    ]),
+  ),
 };
 
 /** Types that the audit does not read by themselves (they have no `role`; their parts, if any, are still audited). */
@@ -142,10 +152,6 @@ const PARTS: Record<string, ExpectedPart[]> = {
       required: false,
     },
   ],
-  'navigation-bar': [NAVIGATION_ITEM],
-  'short-navigation-bar': [NAVIGATION_ITEM],
-  'navigation-rail': [NAVIGATION_ITEM],
-  'navigation-drawer': [NAVIGATION_ITEM],
   tabs: [{ ...NAVIGATION_ITEM, id: 'tab' }],
   'dropdown-menu': [row('item', 'items', 'menuitem', ['text'])],
   'segmented-button': [row('option', 'options', 'radio', ['label', 'iconDescription'])],
@@ -163,10 +169,6 @@ const NEW_FIELDS: Record<string, string[]> = {
   'swipe-to-dismiss': ['icon'],
 };
 const NEW_COLUMNS: Record<string, string> = {
-  'navigation-bar': 'items',
-  'short-navigation-bar': 'items',
-  'navigation-rail': 'items',
-  'navigation-drawer': 'items',
   tabs: 'items',
   'segmented-button': 'options',
 };
@@ -464,7 +466,9 @@ describe('Material 3 (Compose): the Fidelity cites the Compose and the roadmap i
 
   it('the types touched have a Fidelity that says the unit is the dp', () => {
     const touched = [
-      ...Object.keys(ROLES).filter((id) => ROLES[id]?.role !== 'navigation'),
+      ...Object.keys(ROLES).filter(
+        (id) => ROLES[id]?.role !== 'navigation' && !id.endsWith('-item'),
+      ),
       ...Object.keys(PARTS),
     ];
     for (const id of new Set(touched)) {

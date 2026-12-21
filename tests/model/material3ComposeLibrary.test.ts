@@ -62,7 +62,8 @@ const LAYERS: Record<string, string[]> = {
   content: ['text', 'icon', 'image'],
   components: [
     ...['top-app-bar', 'button', 'fab', 'extended-fab', 'text-field', 'switch'],
-    ...['checkbox', 'chip', 'card', 'list-item', 'navigation-bar', 'bottom-sheet'],
+    ...['checkbox', 'chip', 'card', 'list-item', 'navigation-bar'],
+    ...['navigation-bar-item', 'bottom-sheet'],
     ...[
       'icon-button',
       'icon-toggle-button',
@@ -73,7 +74,9 @@ const LAYERS: Record<string, string[]> = {
     ...['search-bar', 'date-picker', 'time-picker', 'badge', 'snackbar', 'tooltip'],
     ...['progress-indicator', 'secure-text-field'],
     ...['divider', 'alert-dialog', 'dropdown-menu', 'navigation-rail'],
-    ...['short-navigation-bar', 'navigation-drawer', 'tabs', 'bottom-app-bar'],
+    ...['navigation-rail-item', 'wide-navigation-rail-item', 'short-navigation-bar'],
+    ...['short-navigation-bar-item', 'navigation-drawer', 'navigation-drawer-item'],
+    ...['tabs', 'bottom-app-bar'],
     ...['carousel', 'pull-to-refresh', 'swipe-to-dismiss'],
   ],
   flow: ['transition'],
@@ -356,7 +359,7 @@ describe('Material 3 (Compose) library', () => {
         f.path.startsWith('docs/') &&
         !LIBRARY_DOCUMENTS.some((id) => f.path === `docs/${id}.md`),
     );
-    expect(docs).toHaveLength(51);
+    expect(docs).toHaveLength(56);
     for (const doc of docs) {
       const body = text(doc.path);
       // the translation of the docs words it in three ways ("the container density converts [it] to", "the container's density")
@@ -367,12 +370,12 @@ describe('Material 3 (Compose) library', () => {
     }
   });
 
-  it('has 51 types in the layout, content, components and flow layers, in order', () => {
+  it('has 56 types in the layout, content, components and flow layers, in order', () => {
     expect(spec.layers.map((l) => l.id)).toEqual(Object.keys(LAYERS));
     for (const layer of spec.layers) {
       expect(layer.annotationTypes.map((t) => t.id)).toEqual(LAYERS[layer.id]);
     }
-    expect(types).toHaveLength(51);
+    expect(types).toHaveLength(56);
   });
 
   it('validates with no error or warning at the three levels', () => {
@@ -381,9 +384,9 @@ describe('Material 3 (Compose) library', () => {
     expect(report.ok).toBe(true);
     expect(report.summary).toMatchObject({
       level: 3,
-      types: 51,
-      components: 50,
-      docs: 53,
+      types: 56,
+      components: 55,
+      docs: 58,
     });
     // The package validates with no warnings: the fonts come in it and a `variants` case no longer inherits a base
     // parameter that its own sheet lacks.
@@ -542,17 +545,21 @@ describe('Material 3 (Compose) library', () => {
     }
   });
 
-  it('navigation-bar and bottom-sheet repeat the table rows (component with repeat)', () => {
+  it('bottom-sheet repeats the table rows (component with repeat); the navigation parents do not, their items are children', () => {
     const catalog = sharedCatalog;
-    for (const id of [
-      ...['navigation-bar', 'bottom-sheet', 'dropdown-menu', 'navigation-rail'],
-      ...['short-navigation-bar', 'navigation-drawer', 'tabs', 'carousel'],
-    ]) {
+    for (const id of [...['bottom-sheet', 'dropdown-menu', 'tabs', 'carousel']]) {
       expect(findEntry(catalog, id)?.component?.formatVersion, id).toBeGreaterThanOrEqual(
         2,
       );
       expect(text(`components/${id}.json`), id).toContain('"type": "repeat"');
     }
+    // A4 of #5493: each destination is a child marking of its own type, so no navigation component repeats rows
+    for (const id of [
+      ...['navigation-bar', 'short-navigation-bar', 'navigation-rail'],
+      ...['navigation-drawer', 'navigation-bar-item', 'short-navigation-bar-item'],
+      ...['navigation-rail-item', 'wide-navigation-rail-item', 'navigation-drawer-item'],
+    ])
+      expect(text(`components/${id}.json`), id).not.toContain('"type": "repeat"');
   });
 
   it('every values example of a type with repeat over a table field brings the rows (decision 25 of #897)', () => {
@@ -589,9 +596,7 @@ describe('Material 3 (Compose) library', () => {
     }
     expect(checked.sort()).toEqual(
       [
-        ...['bottom-sheet', 'carousel', 'dropdown-menu', 'navigation-bar'],
-        ...['navigation-drawer', 'navigation-rail', 'segmented-button'],
-        ...['short-navigation-bar', 'tabs'],
+        ...['bottom-sheet', 'carousel', 'dropdown-menu', 'segmented-button', 'tabs'],
       ].sort(),
     );
   });
@@ -1712,7 +1717,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       neu: 'compose: the drawing has no scrim or `header`, and `modal-wide` draws only the sheet; mark them as separate markings and pass `header` in the code.',
     },
     {
-      type: 'short-navigation-bar',
+      type: 'short-navigation-bar-item',
       field: 'iconPosition',
       old: 'compose: with `Start` and 5 or 6 items the pill is wider than its item and overflows it (the drawing neither clips nor abbreviates); use the icon on top or fewer items.',
       neu: 'compose: with `Start` the pill is the label plus 60 wide and overflows its item when the label exceeds item width minus 60; Compose wraps it; shorten labels',
@@ -2345,12 +2350,12 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
         const d = drawAtBox(
           'navigation-rail',
           {
-            items: itemsOf(['Home', 'Search', 'Profile']),
             style: 'modal-wide',
             initialValue: 'Expanded',
           },
           mode,
-          { width: 360, height: 300 },
+          // the expanded sheet fills the marking, which the materialized layout hugs to its destinations (220 at least)
+          { width: 220, height: 300 },
         );
         const all = [...walk(d.root)];
         expect(all.filter((n) => /scrim|header|menu/i.test(n.name))).toEqual([]);
@@ -2361,36 +2366,32 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
 
     // HC2 of #5611: matches Compose, ShortNavigationBar.kt:406,419 (the item is fixed to width / itemsCount) and
     // NavigationItem.kt:685-697 (the pill is constrained to the item), so 412 / 4 = 103.
-    it('short-navigation-bar: with Start the pill is the label plus 60 and overflows its item when the label is wide', () => {
+    it('short-navigation-bar-item: with Start the pill is the label plus 60 and overflows its item when the label is wide', () => {
       const labels = ['Home', 'Search', 'Profile', 'Saved', 'Settings'];
       for (const mode of MODES) {
         const overflow = (n: number) => {
-          const d = drawAtBox(
-            'short-navigation-bar',
-            {
-              items: itemsOf(labels.slice(0, n)),
-              arrangement: 'EqualWeight',
-              iconPosition: 'Start',
-            },
-            mode,
-            { width: 412, height: 64 },
-          );
-          const boxes = absoluteBoxes(d.root);
-          const items = named(d.root, 'destination');
-          const pills = named(d.root, 'indicator');
-          expect(items).toHaveLength(n);
-          // The pill (a hug frame) is cut to the item's width (C1), so "overflows" is "reaches it".
-          const wider = pills.filter((p, i) => p.width >= items[i]!.width - 0.001);
-          for (const [i, item] of items.entries()) {
-            expect(item.width, `${n} items`).toBeCloseTo(412 / n, 3);
-            const label = texts(item, 'label')[0]!;
-            expect(pills[i]!.width, `${n} items`).toBeCloseTo(
-              Math.min(label.width + 60, 412 / n),
+          // A4 of #5493: each destination is its own marking; the bar spreads them to width / itemsCount, so each
+          // item is drawn alone on a box of 412 / n.
+          const item = 412 / n;
+          const results = labels.slice(0, n).map((label) => {
+            const d = drawAtBox(
+              'short-navigation-bar-item',
+              { label, icon: 'home', selected: 'true', iconPosition: 'Start' },
+              mode,
+              { width: item, height: 64 },
+            );
+            const pills = named(d.root, 'indicator');
+            expect(pills, `${n} items`).toHaveLength(1);
+            expect(d.root.width, `${n} items`).toBeCloseTo(item, 3);
+            const text = texts(d.root, 'label')[0]!;
+            expect(pills[0]!.width, `${n} items`).toBeCloseTo(
+              Math.min(text.width + 60, item),
               3,
             );
-            expect(boxes.get(item.id)).toBeDefined();
-          }
-          return wider.length > 0;
+            // The pill (a hug frame) is cut to the item's width (C1), so "overflows" is "reaches it".
+            return pills[0]!.width >= item - 0.001;
+          });
+          return results.some(Boolean);
         };
         expect(overflow(3), `3 items ${mode}`).toBe(false);
         expect(overflow(4), `4 items ${mode}`).toBe(true);
@@ -2398,20 +2399,22 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       }
     });
 
-    it('navigation-drawer: the sheet takes the marking width and the items fill it', () => {
+    it('navigation-drawer: the sheet takes the marking width and an item fills its own marking', () => {
       for (const mode of MODES) {
         for (const width of [200, 300, 360, 500]) {
-          const d = drawAtBox(
-            'navigation-drawer',
-            { items: itemsOf(['Inbox', 'Sent']), style: 'modal' },
-            mode,
-            { width, height: 400 },
-          );
+          const d = drawAtBox('navigation-drawer', { style: 'modal' }, mode, {
+            width,
+            height: 400,
+          });
           expect(d.root.width, `${width}`).toBe(width);
-          expect(
-            named(d.root, 'destination').map((n) => n.width),
-            `${width}`,
-          ).toEqual([width - 24, width - 24]);
+          // An item is its own marking (A4 of #5493): the one the bar spreads takes the width of its marking.
+          const item = drawAtBox(
+            'navigation-drawer-item',
+            { label: 'Inbox', icon: 'email', selected: 'true' },
+            mode,
+            { width: width - 24, height: 56 },
+          );
+          expect(item.root.width, `${width}`).toBe(width - 24);
           expect([...walk(d.root)].filter((n) => /scrim/i.test(n.name))).toEqual([]);
         }
       }

@@ -85,15 +85,13 @@ const TREES: Record<
     inside: ['button', 'button'],
   },
   'navigation-drawer': {
-    tree: node(
-      'navigation-drawer',
-      { headline: 'Mail', items: [{ label: 'Inbox', icon: 'home' }] },
-      undefined,
-      [node('text', { text: 'Storage 80%' }, 'content')],
-    ),
+    tree: node('navigation-drawer', { headline: 'Mail' }, undefined, [
+      node('navigation-drawer-item', { label: 'Inbox', icon: 'home' }, 'content'),
+      node('text', { text: 'Storage 80%' }, 'content'),
+    ]),
     slot: 'content',
     parameter: 'drawerContent',
-    inside: ['text'],
+    inside: ['navigation-drawer-item', 'text'],
   },
 };
 

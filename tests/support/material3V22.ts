@@ -108,12 +108,47 @@ export function asVersion22(spec: Spec): Spec {
         .concat(removedFields(t)),
     })),
   }));
+  // A4 (#5493): version 22 had no item types; the four parents carried an `items` table instead of children.
+  const itemsTable = (type: string): SpecField =>
+    ({
+      key: 'items',
+      type: 'table',
+      columns: [
+        { key: 'label', type: 'string' },
+        revert(type, { key: 'icon', type: 'icon' } as SpecField, 'items.icon'),
+        { key: 'selected', type: 'enum', options: ['true', 'false'] },
+      ],
+    }) as SpecField;
+  const PARENTS = [
+    'navigation-bar',
+    'short-navigation-bar',
+    'navigation-rail',
+    'navigation-drawer',
+  ];
+  const isItem = (id: string): boolean => /navigation-(bar|rail|drawer)-item$/.test(id);
+  const withItems = (t: SpecAnnotationType): SpecAnnotationType => {
+    const out: SpecAnnotationType = { ...t };
+    if (t.usage?.related !== undefined)
+      out.usage = { ...t.usage, related: t.usage.related.filter((id) => !isItem(id)) };
+    if (!PARENTS.includes(t.id)) return out;
+    out.fields = [itemsTable(t.id), ...(t.fields ?? [])];
+    // the item types did not exist: the content slot (if any) accepted anything
+    if (t.slots !== undefined)
+      out.slots = t.slots.map((slot) => ({ ...slot, accepts: undefined }));
+    return out;
+  };
   return {
     ...spec,
     version: 22,
     layers: layers.map((l) => ({
       ...l,
-      annotationTypes: l.annotationTypes.map((t) => oldIconType(t)),
+      annotationTypes: l.annotationTypes
+        .filter(
+          (t) =>
+            !t.id.endsWith('-navigation-bar-item') &&
+            !/navigation-(bar|rail|drawer)-item$/.test(t.id),
+        )
+        .map((t) => oldIconType(withItems(t))),
     })),
     // a v22 spec cannot carry a migration beyond 22
     migrations: (spec.migrations ?? []).filter((m) => m.to <= 22),
