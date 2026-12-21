@@ -571,6 +571,19 @@ export interface LayoutChild {
    * `grid` and `none` ignore it.
    */
   readonly weight?: number | undefined;
+  /**
+   * The weight's `weightFill: false` (stage #5622, decision 7): the weighted child takes only what it needs within its
+   * share, `min(ownMain, share)`; what it leaves of the share stays in the slot (its `justify` places it) and goes to
+   * no sibling. Absent (the default `true`) the child takes its whole share.
+   */
+  readonly weightFill?: false | undefined;
+  /** A `weightFill: false` child's own size on the main axis (what it needs, within its floor and its ceiling). */
+  readonly ownMain?: number | undefined;
+  /**
+   * The space the slot passes the child on its main axis when the caller fixed it (a `hug` slot's `weightFill: false`
+   * child, decision 8): its share of the space the slot was passed, which the child's own measure is bounded by.
+   */
+  readonly spaceMain?: number | undefined;
   /** The weighted child's floor on the main axis (default 0); the layout and what the slot asks count it. */
   readonly minMain?: number | undefined;
   /** The weighted child's ceiling on the main axis (default none). */
@@ -668,18 +681,17 @@ function withMain(child: LayoutChild, row: boolean, size: number): LayoutChild {
 }
 
 /**
- * The line's children with each weighted child at the size its share gives: the free main-axis space
- * (the content minus the main sizes of the others minus the `gap`s) shared by weight, each child
- * between its floor and its ceiling. A line without a weighted child comes back as it is.
+ * The shares of the weighted children of a line (`undefined` for the others): the free main-axis space (`content` minus
+ * the main sizes of the unweighted ones minus the `gap`s) shared by weight, each between its floor and its ceiling.
  */
-function growWeighted(
+function weightedShares(
   layout: ResolvedSlotLayout,
   row: boolean,
   content: number,
   line: readonly LayoutChild[],
-): LayoutChild[] {
+): (number | undefined)[] {
   const weighted = line.flatMap((c, i) => (c.weight === undefined ? [] : [i]));
-  if (weighted.length === 0) return [...line];
+  if (weighted.length === 0) return line.map(() => undefined);
   const taken = line.reduce(
     (sum, c) => sum + (c.weight === undefined ? mainOf(c, row) : 0),
     0,
@@ -693,9 +705,37 @@ function growWeighted(
     free,
     weighted.map((i) => line[i]?.weight ?? 1),
   );
-  return line.map((c, i) => {
+  return line.map((_, i) => {
     const at = weighted.indexOf(i);
-    return at < 0 ? c : withMain(c, row, shares[at] ?? 0);
+    return at < 0 ? undefined : (shares[at] ?? 0);
+  });
+}
+
+/**
+ * What a weighted child takes of its `share`: the whole share, or, with `weightFill: false` (decision 7 of #5622), its
+ * own size within it. The leftover is never given to a sibling.
+ */
+function takenOf(child: LayoutChild, share: number, row: boolean): number {
+  if (child.weightFill !== false) return share;
+  const own = child.ownMain ?? (row ? child.box.width : child.box.height);
+  return Math.min(own, share);
+}
+
+/**
+ * The line's children with each weighted child at the size its share gives: the free main-axis space
+ * (the content minus the main sizes of the others minus the `gap`s) shared by weight, each child
+ * between its floor and its ceiling. A line without a weighted child comes back as it is.
+ */
+function growWeighted(
+  layout: ResolvedSlotLayout,
+  row: boolean,
+  content: number,
+  line: readonly LayoutChild[],
+): LayoutChild[] {
+  const shares = weightedShares(layout, row, content, line);
+  return line.map((c, i) => {
+    const share = shares[i];
+    return share === undefined ? c : withMain(c, row, takenOf(c, share, row));
   });
 }
 
@@ -862,13 +902,16 @@ function spacesOf(
     (scrolled !== undefined && !mainScrolls) ||
     !(row ? limited.height : limited.width);
   let left = geometry.mainContent;
-  return children.map((c) => {
+  // A `weightFill: false` child is passed its share (decision 7 of #5622); the shares come from what the unweighted
+  // children leave, so they are known after the walk over them.
+  const shares = ownShares(layout, geometry, children, wrapped);
+  return children.map((c, i) => {
     const room = wrapped
       ? geometry.mainContent
       : c.weight === undefined
         ? left
-        : undefined;
-    const main = mainOpen || room === undefined ? undefined : Math.max(least, room);
+        : shares[i];
+    const main = mainSpaceOf(c, room, mainOpen, least);
     if (c.weight === undefined) left -= takenBy(c, row, left);
     left -= layout.gap;
     const cross =
@@ -876,6 +919,83 @@ function spacesOf(
         ? undefined
         : Math.max(least, geometry.crossContent);
     return row ? { width: main, height: cross } : { width: cross, height: main };
+  });
+}
+
+/** The main space a child is passed: the one its caller fixed, else `room` (none where the main axis is open). */
+function mainSpaceOf(
+  c: LayoutChild,
+  room: number | undefined,
+  mainOpen: boolean,
+  least: number,
+): number | undefined {
+  if (c.spaceMain !== undefined) return Math.max(least, c.spaceMain);
+  return mainOpen || room === undefined ? undefined : Math.max(least, room);
+}
+
+/**
+ * The share of each `weightFill: false` child (`undefined` for the rest, and everywhere with `wrap`: each line has its
+ * whole width): the space the unweighted children leave, in children order, shared by weight.
+ */
+function ownShares(
+  layout: ResolvedSlotLayout,
+  geometry: SlotGeometry,
+  children: readonly LayoutChild[],
+  wrapped: boolean,
+): (number | undefined)[] {
+  const none = children.map(() => undefined);
+  if (wrapped || !children.some((c) => c.weightFill === false)) return none;
+  const { row } = geometry;
+  let left = geometry.mainContent;
+  for (const c of children) {
+    if (c.weight === undefined) left -= takenBy(c, row, left);
+    left -= layout.gap;
+  }
+  const free = left + layout.gap;
+  const weighted = children.flatMap((c, i) => (c.weight === undefined ? [] : [i]));
+  const sizes = shareByWeight(
+    weighted.map((i) => ({
+      min: children[i]?.minMain ?? 0,
+      max: children[i]?.maxMain ?? Infinity,
+    })),
+    free,
+    weighted.map((i) => children[i]?.weight ?? 1),
+  );
+  return children.map((c, i) =>
+    c.weightFill === false ? (sizes[weighted.indexOf(i)] ?? 0) : undefined,
+  );
+}
+
+/**
+ * A `hug` slot's `weightFill: false` children (decision 8 of #5622): each takes its own size within its share of the
+ * `space` the slot was passed on the main axis (`Infinity`: unbounded, where it takes its own size), after the unweighted
+ * children and the `gap`s, shared over all the weighted ones. The child then counts as an unweighted one of that size,
+ * and its own measure is bounded by the share (`spaceMain`).
+ */
+export function settleOwnChildren(
+  layout: ResolvedSlotLayout,
+  children: readonly LayoutChild[],
+  space: number,
+): LayoutChild[] {
+  if (layout.type !== 'row' && layout.type !== 'column') return [...children];
+  if (!children.some((c) => c.weightFill === false)) return [...children];
+  const row = layout.type === 'row';
+  const shares = Number.isFinite(space)
+    ? weightedShares(layout, row, space, children)
+    : children.map((c) => (c.weightFill === false ? Infinity : undefined));
+  return children.map((c, i) => {
+    const share = shares[i];
+    if (c.weightFill !== false || share === undefined) return c;
+    const settled: LayoutChild = {
+      ...c,
+      weight: undefined,
+      weightFill: undefined,
+      ownMain: undefined,
+      minMain: undefined,
+      maxMain: undefined,
+      spaceMain: Number.isFinite(share) ? share : undefined,
+    };
+    return withMain(settled, row, takenOf(c, share, row));
   });
 }
 
