@@ -481,24 +481,26 @@ function allAnnotations(node: BlueprintNode): BlueprintAnnotation[] {
 }
 
 /**
- * `notices` of the type for `get_code_hints`: the notices of the type, fields and columns, by
- * severity, each with its place (`key`, `column`). Empty (without the key) if there is no notice; it does not
- * filter by platform (the guide says to ignore another platform's prefix).
+ * The notices of the type for `get_code_hints`: of the type, fields and columns, by severity, each with its place
+ * (`key`, `column`). It does not filter by platform (the guide says to ignore another platform's prefix).
  */
-function noticesJson(type: SpecAnnotationType): Json {
+function noticeItems(type: SpecAnnotationType): Json[] {
   const placed = placedTypeNotices(type);
-  if (placed.length === 0) return {};
   const sorted = [...placed].sort((a, b) => compareNotices(a.notice, b.notice));
-  return {
-    notices: sorted.map(({ notice, key, column }) => ({
-      kind: notice.kind,
-      message: notice.message,
-      ...(notice.since === undefined ? {} : { since: notice.since }),
-      ...(notice.ref === undefined ? {} : { ref: notice.ref }),
-      ...(key === undefined ? {} : { key }),
-      ...(column === undefined ? {} : { column }),
-    })),
-  };
+  return sorted.map(({ notice, key, column }) => ({
+    kind: notice.kind,
+    message: notice.message,
+    ...(notice.since === undefined ? {} : { since: notice.since }),
+    ...(notice.ref === undefined ? {} : { ref: notice.ref }),
+    ...(key === undefined ? {} : { key }),
+    ...(column === undefined ? {} : { column }),
+  }));
+}
+
+/** `notices` of a type in `types`: empty (without the key) if the type has no notice. */
+function noticesJson(type: SpecAnnotationType): Json {
+  const notices = noticeItems(type);
+  return notices.length === 0 ? {} : { notices };
 }
 
 /** The `layout` of the platform in the first applied specialization that declares one. */
@@ -556,6 +558,9 @@ export async function codeHintsView(
     ),
   ];
   const types: Record<string, Json> = {};
+  // A selection that keeps the tree and drops `types` still brings the notices of the types in the tree (decision 30).
+  const treeNotices: Record<string, Json[]> = {};
+  const wantsTreeNotices = selection !== undefined && wanted('tree') && !wanted('types');
   // Type with `variants`: the block of each (type, case) goes once in `codes`, and each annotation names it
   // (`code`), because the `symbol`, `path`, `params` and `notes` in `types` are the base's.
   const codes: Record<string, Json> = {};
@@ -570,6 +575,10 @@ export async function codeHintsView(
     const type = resolvedType?.type;
     const entry = type?.code?.[platformId];
     if (!resolvedType || !type || !entry) continue;
+    if (wantsTreeNotices && !Object.hasOwn(treeNotices, key)) {
+      const notices = noticeItems(type);
+      if (notices.length > 0) treeNotices[key] = notices;
+    }
     if (wanted('types') && !Object.hasOwn(types, key)) {
       types[key] = {
         name: a.type,
@@ -630,7 +639,8 @@ export async function codeHintsView(
         })
       : {},
   };
-  return selectTree(answer, selection);
+  const picked = selectTree(answer, selection);
+  return Object.keys(treeNotices).length > 0 ? { ...picked, treeNotices } : picked;
 }
 
 /**
