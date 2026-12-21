@@ -107,3 +107,24 @@ describe('secure text field label (decision 21)', () => {
     },
   );
 });
+
+describe('card enabled (decision 3 of #5619)', () => {
+  it('a disabled card writes enabled = false, on each style', async () => {
+    for (const style of ['filled', 'elevated', 'outlined']) {
+      const out = await hintsOf('card', { title: 'Title', style, enabled: 'false' });
+      expect(out, style).toContain(
+        '{"field":"enabled","name":"enabled","value":"false"}',
+      );
+    }
+  });
+  it('an enabled card writes no enabled', async () => {
+    for (const enabled of [undefined, 'true']) {
+      const out = await hintsOf('card', {
+        title: 'Title',
+        style: 'elevated',
+        ...(enabled === undefined ? {} : { enabled }),
+      });
+      expect(out).not.toContain('"enabled"');
+    }
+  });
+});

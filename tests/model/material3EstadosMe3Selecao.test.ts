@@ -251,9 +251,9 @@ describe('card: interaction field', () => {
   const STYLES = ['filled', 'elevated', 'outlined'];
   const STATES = ['hovered', 'focused', 'pressed', 'dragged'];
 
-  it('this type has no enabled, so the interaction always draws', () => {
-    expect(typeOf('card').fields.some((f) => f.key === 'enabled')).toBe(false);
-    expect(interactionField('card')?.description).toMatch(/no enabled/);
+  it('this type has enabled, and a disabled card wins over the interaction (C1, #5619)', () => {
+    expect(typeOf('card').fields.some((f) => f.key === 'enabled')).toBe(true);
+    expect(interactionField('card')?.description).toMatch(/disabled wins/);
   });
 
   it.each(STYLES.flatMap((s) => MODES.map((m) => [s, m] as const)))(

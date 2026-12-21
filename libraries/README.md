@@ -24,7 +24,11 @@ The properties of each declaration (each row of **Properties**) are reference ta
 
 ## Material 3 (Compose)
 
-Specialization `formatVersion` 45, library `version` 25 (`id` `material3-compose`) that maps the Material Design 3 components (baseline, light **and dark** theme) to Jetpack Compose: each type carries the composable in `code` (`symbol` and `path`), the variants in `variants` (an `outlined` button becomes `OutlinedButton`) and, in `notes`, how to build the slots. It is the ready-to-use library; a frozen copy of an old package, in `tests/fixtures/material3/`, is the fixed base of some tests.
+Specialization `formatVersion` 45, library `version` 26 (`id` `material3-compose`) that maps the Material Design 3 components (baseline, light **and dark** theme) to Jetpack Compose: each type carries the composable in `code` (`symbol` and `path`), the variants in `variants` (an `outlined` button becomes `OutlinedButton`) and, in `notes`, how to build the slots. It is the ready-to-use library; a frozen copy of an old package, in `tests/fixtures/material3/`, is the fixed base of some tests.
+
+**Version 26 (delivery #5619, C1).** What the version changes, with no `migrations` entry (a new optional `enum` field with a default and the removal of `codeOnly` move no data):
+
+- **The `card` has `enabled` and draws its disabled look.** `enabled` `false` (next to `interaction`) draws, as Compose 1.4.0's clickable `Card`, `ElevatedCard` and `OutlinedCard` do, the disabled container, content color, elevation and (outlined) border; a filled `disabledContainerColor`, `disabledContentColor` or `disabledElevation` is drawn as given and they are no longer `codeOnly`. `get_code_hints` writes `enabled = false` for a disabled card and nothing for an enabled one. A new "Disabled" example shows it. list-item's three disabled colors (`ListItem` never reads them) and lazy-vertical-grid's `reverseLayout` stay `codeOnly`.
 
 **Version 25 (delivery #5492, D3).** What the version changes, with no `migrations` entry (nothing in a project's data moves):
 

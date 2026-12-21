@@ -121,7 +121,7 @@ describe('a v22 project of material3-compose updated to v23 and then built on', 
         path: 'v23/material3-compose',
       }),
     );
-    expect(plan).toMatchObject({ from: 22, to: 25, decision: 'update', refused: false });
+    expect(plan).toMatchObject({ from: 22, to: 26, decision: 'update', refused: false });
     expect(plan.validation.errors).toEqual([]);
     expect(withoutFieldOnlyInCode(plan.validation.warnings)).toEqual([]);
     expect(plan.lossesTotal ?? 0).toBe(0);
@@ -136,7 +136,7 @@ describe('a v22 project of material3-compose updated to v23 and then built on', 
     updated = acceptAllAndApply(dir, proposed.proposal.id);
     expect(
       updated.specializations.find((s) => s.id === 'material3-compose')?.version,
-    ).toBe(25);
+    ).toBe(26);
     const values = (n: number) =>
       annotationOf(updated, `ffffffff-0000-4000-8000-00000000000${n}`).values ?? {};
     expect(values(1)).toMatchObject({
