@@ -314,6 +314,10 @@ const MISSING_TODAY: string[] = [
   'spec:layers[].annotationTypes[].accessibility.touchTarget.spacing',
   'component:node.repeat.maxPerLine',
   'component:node.repeat.maxLines',
+  // `weightFill` (formatVersion 6, stage #5622, WF2): no distributed library opts a child out of filling its
+  // weight share yet; covered by tests/model/components/weightFillTemplate.test.ts and weightFillLayoutScreen.test.ts.
+  'component:node.weightFill',
+  'component:root.weightFill',
   'component:run.weight',
   'component:run.italic',
   'component:run.color',
