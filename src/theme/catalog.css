@@ -264,9 +264,6 @@
 
 .catalog-table td:nth-child(2) {
   white-space: normal;
-  /* A label that repeats a long key (Compose names such as `contentPaddingHorizontal`) breaks
-     instead of widening the table beyond the dialog. */
-  overflow-wrap: anywhere;
 }
 
 .catalog-table td:last-child {

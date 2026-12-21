@@ -31,11 +31,11 @@ Columns of `items` (one row per item):
 - File (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/carousel/Carousel.kt`
 - The `composable` field chooses the symbol; values without their own case use the base one.
 
-| `composable`                           | symbol                           |
-| -------------------------------------- | -------------------------------- |
-| `HorizontalMultiBrowseCarousel` (base) | `HorizontalMultiBrowseCarousel`  |
-| `HorizontalUncontainedCarousel`        | `HorizontalUncontainedCarousel`  |
-| `HorizontalCenteredHeroCarousel`       | `HorizontalCenteredHeroCarousel` |
+Each `composable` value is the symbol it calls:
+
+- `HorizontalMultiBrowseCarousel` (base)
+- `HorizontalUncontainedCarousel`
+- `HorizontalCenteredHeroCarousel`
 
 All three require `@OptIn(ExperimentalMaterial3Api::class)` in the pinned commit (`CarouselState` and `CarouselItemScope` are also experimental).
 

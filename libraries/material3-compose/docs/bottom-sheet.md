@@ -6,13 +6,13 @@ Annotation type: `bottom-sheet` (Components layer).
 
 ## Fields
 
-| Key               | Label           | Type   | Required | Options                                   | Default            | Description                                                                               |
-| ----------------- | --------------- | ------ | -------- | ----------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------- |
-| `title`           | title           | string | no       |                                           |                    | Title at the top of the sheet.                                                            |
-| `composable`      | composable      | enum   | no       | `ModalBottomSheet`, `BottomSheetScaffold` | `ModalBottomSheet` | The composable that draws it: ModalBottomSheet (modal) or BottomSheetScaffold (standard). |
-| `dragHandle`      | dragHandle      | enum   | no       | `true`, `false`                           | `true`             | false removes the handle at the top of the sheet.                                         |
-| `sheetPeekHeight` | sheetPeekHeight | number | no       |                                           | `56`               | Visible height of the collapsed sheet in dp. Only applies with `BottomSheetScaffold`.     |
-| `items`           | items           | table  | no       | see Columns below                         |                    | Sheet actions, one per row.                                                               |
+| Key               | Label           | Type   | Required | Options                                   | Default            | Description                                                                                         |
+| ----------------- | --------------- | ------ | -------- | ----------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------------- |
+| `title`           | title           | string | no       |                                           |                    | Title at the top of the sheet.                                                                      |
+| `composable`      | composable      | enum   | no       | `ModalBottomSheet`, `BottomSheetScaffold` | `ModalBottomSheet` | The composable that draws it: ModalBottomSheet (modal) or BottomSheetScaffold (standard).           |
+| `dragHandle`      | dragHandle      | enum   | no       | `true`, `false`                           | `true`             | false removes the handle at the top of the sheet.                                                   |
+| `sheetPeekHeight` | sheetPeekHeight | number | no       |                                           | `56`               | Visible height of the collapsed sheet in dp. Only applies when `composable` is BottomSheetScaffold. |
+| `items`           | items           | table  | no       | see Columns below                         |                    | Sheet actions, one per row.                                                                         |
 
 Columns of `items` (one row per item):
 
@@ -27,10 +27,10 @@ Columns of `items` (one row per item):
 - File (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/ModalBottomSheet.kt`
 - The `composable` field chooses the symbol; values without their own case use the base one.
 
-| `composable`              | symbol                |
-| ------------------------- | --------------------- |
-| `ModalBottomSheet` (base) | `ModalBottomSheet`    |
-| `BottomSheetScaffold`     | `BottomSheetScaffold` |
+Each `composable` value is the symbol it calls:
+
+- `ModalBottomSheet` (base)
+- `BottomSheetScaffold`
 
 How the annotation becomes the call (the values below are examples; the parameter names and expressions are those of `params` and `values` in the `code`):
 
