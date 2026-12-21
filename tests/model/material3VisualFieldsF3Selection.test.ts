@@ -2,7 +2,7 @@
 // icon-toggle-button, switch, checkbox, slider and segmented-button change the drawing the way Compose's do when filled,
 // and an empty field draws exactly what the component drew before (compared with the component file at HEAD).
 import { describe, expect, it } from 'vitest';
-import { GitUnavailableError, gitShowAtHead } from '../support/gitBaseline';
+import { gitShowAtHead } from '../support/gitBaseline';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
 import type { SceneNode } from '../../src/model/components/scene';
 import { resolveTokens } from '../../src/model/components/tokens';

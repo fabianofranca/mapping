@@ -24,6 +24,7 @@ export function gitShowAtHead(path: string, cwd?: string): string {
       throw new GitUnavailableError(`git is unavailable: ${stderr.trim() || e.code}`);
     throw new Error(
       `git show HEAD:${path} failed (${stderr.trim() || String(e.code)}): the baseline of the empty-field comparison is missing`,
+      { cause: error },
     );
   }
   if (text.trim() === '')
