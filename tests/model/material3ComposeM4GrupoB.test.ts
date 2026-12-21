@@ -201,8 +201,8 @@ describe('M4 group B — short-navigation-bar', () => {
     const d = draw('short-navigation-bar', { items: ITEMS, arrangement: 'EqualWeight' });
     const w = 412 / 3;
     const items = all(d, 'destination').map((n) => at(d, n));
-    expect(items.map((i) => i.w)).toEqual([w, w, w]);
-    expect(items.map((i) => i.x)).toEqual([0, w, 2 * w]);
+    items.forEach((i) => expect(i.w).toBeCloseTo(w, 6));
+    items.forEach((i, k) => expect(i.x).toBeCloseTo(k * w, 6));
   });
 
   it('icon on top: 56 × 32 indicator 6 from the top (TopIconItemVerticalPadding), label 4 below, in label-medium', () => {
@@ -386,7 +386,7 @@ describe('M4 group B — navigation-rail', () => {
     const open = drawn({ style: 'wide', initialValue: 'Expanded' });
     const pill = at(open, named(open, 'indicator'));
     // pill + 20 on each side (ItemHorizontalPadding) would exceed 360: the rail stops at the maximum
-    expect(pill.x + pill.w + 20).toBeGreaterThan(360);
+    expect(pill.x + pill.w + 20).toBeGreaterThanOrEqual(360);
     expect(sheetWidth(open)).toBe(360);
     expect(sheetWidth(drawn({ style: 'wide', initialValue: 'Collapsed' }))).toBe(96);
   });

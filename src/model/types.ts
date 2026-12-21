@@ -6,7 +6,7 @@ import type { AuthorStamp } from './authorship';
 // Types of the `mapping.json` (schema v32). See docs/FORMAT.md. Everything is `readonly`: the model is immutable and
 // the operations always return a new project.
 
-export const SCHEMA_VERSION = 33;
+export const SCHEMA_VERSION = 34;
 /** Drawing mode (v24): axis → entry of the specializations' `tokens` (the same shape as a token selection). */
 export type DrawingModeMap = TokenSelection;
 
@@ -219,6 +219,16 @@ export interface Marking {
    * a container. Never together with `floating`. Absent reads as `false`.
    */
   readonly decorative: boolean;
+  /**
+   * The child's own layout in its parent's slot (v34, stage #5491, decision 18): where it sits on the cross axis
+   * (`align`) and on the other one (`justify`), its share of the free main-axis space (`weight`, Compose
+   * `Modifier.weight`) and the tracks it covers in a grid (`span`). All optional, absent by default and written only
+   * when set; valid on any marking, read only on a materialized child of a laid-out slot (elsewhere kept and ignored).
+   */
+  readonly align?: ChildAlign;
+  readonly justify?: ChildAlign;
+  readonly weight?: number;
+  readonly span?: number;
   /** Identity in the source system (v8); `null` = no source. */
   readonly source: ExternalSource | null;
   /**
@@ -237,6 +247,10 @@ export interface Marking {
    */
   readonly edited?: AuthorStamp;
 }
+
+/** The values of a marking's own `align` and `justify` (v34). */
+export const CHILD_ALIGN_VALUES = ['start', 'center', 'end', 'stretch'] as const;
+export type ChildAlign = (typeof CHILD_ALIGN_VALUES)[number];
 
 /** Side of a marking where the arrow attaches (v13). */
 export type ArrowSide = 'top' | 'right' | 'bottom' | 'left';

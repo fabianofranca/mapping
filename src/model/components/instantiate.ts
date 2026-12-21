@@ -101,6 +101,7 @@ import type { Box } from './box';
 import { PERSON_DRAWING_COLORS } from '../personDrawingColors';
 import {
   BLEND_MODES,
+  COMPONENT_FORMAT_VERSION_LAYOUT,
   IMAGE_FITS_V4,
   STROKE_SIDES,
   isMarkdownItem,
@@ -175,7 +176,7 @@ import { applyGaps } from './strokeGaps';
 import { approximateExtents, lineBaseline, type CapMetrics } from './baseline';
 import { withMeasureMemo } from './measureCache';
 import { WRAP_SLACK } from './textWrap';
-import { TEXT_MIN_TOLERANCE, textTolerance } from './textTolerance';
+import { textTolerance } from './textTolerance';
 import {
   applyTokens,
   defaultFontFamily,
@@ -203,12 +204,13 @@ import {
   maxCellOf,
   needsNaturals,
   slotTrackGeometry,
+  fixedTrackList,
   isTrackAbsent,
   numericValue,
   validTrack,
   type GridTracks,
 } from './gridPlan';
-import { breakLines, stackLines } from './wrapLines';
+import { breakLines, stackLines, stackLinesAligned } from './wrapLines';
 import { isPackageImagePath } from './imagePath';
 import {
   layoutRuns,
@@ -730,6 +732,8 @@ interface FrameLayout {
   readonly lineGap: number;
   readonly maxPerLine?: number | undefined;
   readonly maxLines?: number | undefined;
+  /** `layout.alignLines` (v5; only with `wrap`): the cross leftover between and around the lines. */
+  readonly alignLines?: LayoutJustify | undefined;
   /** The grid tracks (`kind: 'grid'`); `lineGap` is the space between flow lines. */
   readonly grid?: GridTracks | undefined;
 }
@@ -758,6 +762,11 @@ interface AxisSpace {
   readonly content: number | null;
   /** Limit available during measuring (null `content`); null = no known limit. */
   readonly bound: number | null;
+  /**
+   * What is left of the parent's content for this child (rule item 1 of #5491): the space a `hug`
+   * child wraps and measures within. Absent = the whole content (or `bound`).
+   */
+  readonly limit?: number;
 }
 
 /** Available limit per axis to measure a `hug` frame (null = unknown). */
@@ -1648,10 +1657,14 @@ function createEngine(
   // --- sizes ------------------------------------------------------------------------------
 
   const sizeMemo = new Map<TemplateNode, Partial<Record<Axis, SizeSpec>>>();
+  /** The nodes and axes whose size is `fill-max` (the spec reads `fill`, see `resolveSpec`). */
+  const fillMaxNodes = new Map<TemplateNode, Set<Axis>>();
 
   /** The size; `min-content`/`max-content` only exist in formatVersion 4 (before it, coming from an expression, they are an invalid value). */
   const parseVersionedSize = (value: unknown): SizeSpec | undefined => {
     const parsed = parseSizeSpec(value);
+    if (parsed === 'fill-max' && original.formatVersion < COMPONENT_FORMAT_VERSION_LAYOUT)
+      return undefined;
     return isIntrinsicSize(parsed) && original.formatVersion < 4 ? undefined : parsed;
   };
 
@@ -1664,6 +1677,13 @@ function createEngine(
     const parsed = parseVersionedSize(value);
     const fromData = parsed === 'hug' || isIntrinsicSize(parsed);
     return node.type === 'polyline' && fromData ? undefined : parsed;
+  };
+
+  /** `fill-max` is `fill` everywhere but on the ordered main axis of a row or column (`kidSize`): remember it and read `fill`. */
+  const noteFillMax = (node: TemplateNode, axis: Axis): SizeSpec => {
+    const axes = fillMaxNodes.get(node) ?? new Set<Axis>();
+    fillMaxNodes.set(node, axes.add(axis));
+    return 'fill';
   };
 
   const resolveSpec = (node: TemplateNode, axis: Axis): SizeSpec => {
@@ -1680,7 +1700,7 @@ function createEngine(
     if (value === undefined || value === null) return fallback();
     const spec = sizeOfNode(node, value);
     if (spec === undefined) invalidValue(axis === 'w' ? 'width' : 'height', value);
-    return spec ?? fallback();
+    return spec === 'fill-max' ? noteFillMax(node, axis) : (spec ?? fallback());
   };
 
   const specOf = (node: TemplateNode, axis: Axis): SizeSpec => {
@@ -1759,7 +1779,7 @@ function createEngine(
   /** The row wrapping of a `row`/`column` frame (v4); without `wrap` (or `none`) the other three keys do not apply. */
   const wrapOf = (
     spec: LayoutSpec,
-  ): Pick<FrameLayout, 'wrap' | 'lineGap' | 'maxPerLine' | 'maxLines'> => {
+  ): Pick<FrameLayout, 'wrap' | 'lineGap' | 'maxPerLine' | 'maxLines' | 'alignLines'> => {
     const none = { wrap: 'none', lineGap: 0 } as const;
     if (original.formatVersion < 4) return none;
     const wrap = checked(spec.wrap, LAYOUT_WRAPS, 'none', 'layout.wrap');
@@ -1769,7 +1789,24 @@ function createEngine(
       lineGap: Math.max(0, num(spec.lineGap, 0)),
       maxPerLine: countOf(spec.maxPerLine, 'layout.maxPerLine'),
       maxLines: countOf(spec.maxLines, 'layout.maxLines'),
+      ...alignLinesOf(spec),
     };
+  };
+
+  /** The v5 keys (`alignLines`, `justifyTracks`): one of the six `justify` values; `start` is the same as no key. */
+  const spreadOf = (
+    expr: Expr<LayoutJustify> | undefined,
+    label: string,
+  ): LayoutJustify | undefined => {
+    if (expr === undefined || original.formatVersion < COMPONENT_FORMAT_VERSION_LAYOUT)
+      return undefined;
+    const value = checked(expr, LAYOUT_JUSTIFIES, 'start', label);
+    return value === 'start' ? undefined : value;
+  };
+
+  const alignLinesOf = (spec: LayoutSpec): { alignLines?: LayoutJustify } => {
+    const align = spreadOf(spec.alignLines, 'layout.alignLines');
+    return align === undefined ? {} : { alignLines: align };
   };
 
   /** The `none` layout: `align` (vertical) and `justify` (horizontal) only apply in formatVersion 4. */
@@ -1791,10 +1828,7 @@ function createEngine(
     const list = entry.field === 'count' ? parseTrackList(value) : undefined;
     if (list !== undefined) return { count: list.length, list, vertical: entry.vertical };
     const valid = validTrack(entry.field, value);
-    if (valid !== undefined)
-      return entry.field === 'count'
-        ? { count: valid, vertical: entry.vertical }
-        : { min: valid, vertical: entry.vertical };
+    if (valid !== undefined) return { [entry.field]: valid, vertical: entry.vertical };
     invalidValue(`layout.${entry.key}`, value);
     return { count: 1, vertical: entry.vertical };
   };
@@ -1805,12 +1839,15 @@ function createEngine(
    * present one (invalid: a single track, with the warning); no key = one column.
    */
   const gridTracksOf = (spec: LayoutSpec): GridTracks => {
-    const present = TRACK_KEYS.filter((entry) => spec[entry.key] !== undefined).map(
-      (entry) => ({
-        entry,
-        value: ev<unknown>(spec[entry.key] as Expr<unknown>, undefined),
-      }),
-    );
+    const present = TRACK_KEYS.filter(
+      (entry) =>
+        spec[entry.key] !== undefined &&
+        (entry.field !== 'fixed' ||
+          original.formatVersion >= COMPONENT_FORMAT_VERSION_LAYOUT),
+    ).map((entry) => ({
+      entry,
+      value: ev<unknown>(spec[entry.key] as Expr<unknown>, undefined),
+    }));
     const chosen = present.find((p) => !isTrackAbsent(p.value)) ?? present[0];
     return chosen ? trackOf(chosen.entry, chosen.value) : { count: 1, vertical: true };
   };
@@ -1827,8 +1864,21 @@ function createEngine(
     reverse: bool(spec.reverse, false),
     wrap: 'none',
     lineGap: Math.max(0, num(spec.lineGap, 0)),
-    grid: gridTracksOf(spec),
+    grid: gridExtrasOf(spec, gridTracksOf(spec)),
   });
+
+  /** `justifyTracks` and `reverseLines` (v5) joined to the tracks. */
+  const gridExtrasOf = (spec: LayoutSpec, tracks: GridTracks): GridTracks => {
+    const justify = spreadOf(spec.justifyTracks, 'layout.justifyTracks');
+    const reverse =
+      original.formatVersion >= COMPONENT_FORMAT_VERSION_LAYOUT &&
+      bool(spec.reverseLines, false);
+    return {
+      ...tracks,
+      ...(justify === undefined ? {} : { justify }),
+      ...(reverse ? { reverseLines: true } : {}),
+    };
+  };
 
   /** The `row`/`column` gap: a negative one overlaps the children from formatVersion 4; before it counts as 0, and the grid always does. */
   const flowGapOf = (expr: Expr<number> | undefined): number => {
@@ -1919,9 +1969,26 @@ function createEngine(
   const textHeight = (node: TextTemplate, otherSize: number | undefined): number => {
     const spec = specOf(node, 'w');
     const hug = spec === 'hug' || spec === 'max-content';
+    // A `hug` text wraps only where its single line does not fit the width it was given.
+    const wraps =
+      otherSize !== undefined &&
+      otherSize < measureText(node).width - WRAP_SLACK &&
+      spec !== 'max-content';
     const wrap =
-      hug && !(otherSize !== undefined && isCutByMax(node)) ? undefined : otherSize;
+      hug && !wraps && !(otherSize !== undefined && isCutByMax(node))
+        ? undefined
+        : otherSize;
     return paddedTextHeight(node, measureText(node, wrap).height, wrap);
+  };
+
+  /**
+   * A text's width within `space` (rule item 2 of #5491, decision 30): its single line when that
+   * fits, else `min(single line, space)` once it wraps; a word wider than the space keeps its width.
+   */
+  const textWidthWithin = (node: TextTemplate, space: number | null): number => {
+    const single = measureText(node).width;
+    if (space === null || single <= space + WRAP_SLACK) return single;
+    return Math.max(space, textIntrinsic(node, 'min-content'));
   };
 
   const frameHug = (
@@ -1953,7 +2020,7 @@ function createEngine(
   ): number => {
     switch (node.type) {
       case 'text':
-        return axis === 'w' ? measureText(node).width : textHeight(node, otherSize);
+        return axis === 'w' ? textWidthWithin(node, bound) : textHeight(node, otherSize);
       case 'frame':
         return frameHug(node, axis, otherSize, bound);
       case 'path':
@@ -1978,7 +2045,7 @@ function createEngine(
   ): number => {
     const natural =
       node.type === 'text' && axis === 'w'
-        ? measureText(node, bound).width
+        ? textWidthWithin(node, bound)
         : hugSize(node, axis, otherSize, bound);
     return Math.min(bound, Math.max(0, natural));
   };
@@ -2517,7 +2584,10 @@ function createEngine(
   ): number => {
     const stretched = stretchesKid(layout, axis, anchors);
     if (stretched && space.content !== null) return space.content;
-    return Math.max(0, hugSize(node, axis, otherSize, space.content ?? space.bound));
+    return Math.max(
+      0,
+      hugSize(node, axis, otherSize, space.limit ?? space.content ?? space.bound),
+    );
   };
 
   const fillKid = (
@@ -2624,10 +2694,12 @@ function createEngine(
       tracks.count ??
       (mode === 'min-content' ? 1 : spans.reduce((sum, span) => sum + span, 0));
     const { cells } = placeCells(spans, count);
-    const track = Math.max(
-      maxCellOf(cells, parts, layout.gap),
-      mode === 'min-content' ? (tracks.min ?? 0) : 0,
-    );
+    const track =
+      tracks.fixed ??
+      Math.max(
+        maxCellOf(cells, parts, layout.gap),
+        mode === 'min-content' ? (tracks.min ?? 0) : 0,
+      );
     return Math.max(1, count) * track + layout.gap * Math.max(0, count - 1);
   };
 
@@ -2698,6 +2770,28 @@ function createEngine(
       ? intrinsicWidth(node, mode)
       : Math.max(0, hugSize(node, axis, otherSize, space.content ?? space.bound));
 
+  /**
+   * A `fill` child's size: `fill` (a share) on the main axis, or the whole space left when the node is an unweighted
+   * `fill-max` in a row or column without `wrap` with a known content; otherwise what the cross axis gives.
+   */
+  const fillKidSize = (
+    kid: Kid,
+    axis: Axis,
+    space: AxisSpace,
+    otherSize: number | undefined,
+    layout: FrameLayout,
+    anchors: ResolvedAnchors | undefined,
+  ): number | 'fill' => {
+    const { node } = kid;
+    if (layout.main !== axis) return fillKid(node, axis, space, otherSize, anchors);
+    const left = space.content === null ? undefined : space.limit;
+    const takesAll =
+      layout.wrap === 'none' &&
+      fillMaxNodes.get(node)?.has(axis) === true &&
+      !hasWeight(node);
+    return takesAll && left !== undefined ? left : 'fill';
+  };
+
   const kidSize = (
     kid: Kid,
     axis: Axis,
@@ -2716,10 +2810,7 @@ function createEngine(
     if (early !== undefined) return early;
     if (isIntrinsicSize(spec)) return intrinsicKid(node, axis, spec, otherSize, space);
     if (spec === 'hug') return hugKid(node, axis, space, otherSize, layout, anchors);
-    if (spec === 'fill')
-      return layout.main === axis
-        ? 'fill'
-        : fillKid(node, axis, space, otherSize, anchors);
+    if (spec === 'fill') return fillKidSize(kid, axis, space, otherSize, layout, anchors);
     return percentKid(spec, space);
   };
 
@@ -2727,6 +2818,7 @@ function createEngine(
    * The weight of a `fill` child (`weight`, v4): a finite number > 0; absent counts as 1 and an
    * invalid one (coming from an expression) is ignored with the warning `invalid value in weight: <value>`.
    */
+  const hasWeight = (node: TemplateNode): boolean => node.weight !== undefined;
   const weightMemo = new Map<TemplateNode, number>();
   const weightOf = (node: TemplateNode): number => {
     const known = weightMemo.get(node);
@@ -2807,15 +2899,20 @@ function createEngine(
     tolerance: number,
     weights: readonly number[] = [],
     intended: readonly boolean[] = [],
+    asked: readonly (number | 'fill')[] = sizes,
   ): number[] => {
     const fixed = sizes.reduce<number>((sum, s) => sum + (s === 'fill' ? 0 : s), 0);
     let free = 0;
     if (content !== null) {
       const remaining = content - fixed - layout.gap * Math.max(0, sizes.length - 1);
+      const wanted =
+        content -
+        asked.reduce<number>((sum, s) => sum + (s === 'fill' ? 0 : s), 0) -
+        layout.gap * Math.max(0, sizes.length - 1);
       const kept = intended.includes(true)
-        ? mainRemaining(sizes, layout.gap, content, intended)
-        : remaining;
-      warnFit(nodeName(frame), -remaining, -kept, tolerance);
+        ? mainRemaining(asked, layout.gap, content, intended)
+        : wanted;
+      warnFit(nodeName(frame), -wanted, -kept, tolerance);
       free = Math.max(0, remaining);
     }
     const shares = distributeFill(
@@ -2844,34 +2941,106 @@ function createEngine(
     }, -Infinity);
 
   /**
-   * The `ellipsis` text that fits by shrinking (like the `min-width: 0` of a flex item with
-   * `text-overflow`): on a line of known width that exceeds the box, it yields the excess in
-   * proportion to its size and the `…` cuts the rest inside the box, instead of the line running
-   * past the neighboring segment. Only `ellipsis` text shrinks; without it (or without an excess)
-   * the sizes stay as they are.
+   * Does the space cut this child (rule item 2 of #5491)? A px or `hug` child takes at most the
+   * space it is passed; the floors yield to it. `fill`, `%` and the intrinsic sizes are not cut here.
    */
-  const shrinkEllipsis = (
-    kids: readonly Kid[],
-    sizes: readonly (number | 'fill')[],
-    layout: FrameLayout,
-    content: number,
-    tolerance: number,
-  ): (number | 'fill')[] => {
-    const shrinkable = kids.map(
-      (kid, i) =>
+  const cutBySpace = (kid: Kid, axis: Axis): boolean => {
+    const spec = specOf(kid.node, axis);
+    // A `hug` text already wrapped at its space: a word wider than it keeps its width, unless the
+    // `…` cuts it (an `ellipsis` text never goes past its space).
+    if (spec === 'hug')
+      return !(
         kid.node.type === 'text' &&
-        typeof sizes[i] === 'number' &&
-        textFont(kid.node as TextTemplate).ellipsis === true,
-    );
-    const total = sizes.reduce<number>((sum, s) => sum + (s === 'fill' ? 0 : s), 0);
-    const excess = total + layout.gap * Math.max(0, sizes.length - 1) - content;
-    const pool = sizes.reduce<number>(
-      (sum, s, i) => sum + (shrinkable[i] === true ? (s as number) : 0),
-      0,
-    );
-    if (excess <= tolerance || pool <= 0) return [...sizes];
-    const cut = Math.min(excess, pool) / pool;
-    return sizes.map((s, i) => (shrinkable[i] === true ? (s as number) * (1 - cut) : s));
+        axis === 'w' &&
+        textFont(kid.node as TextTemplate).ellipsis !== true
+      );
+    return typeof spec === 'number';
+  };
+
+  /** What is left of the space for a child after `taken` (null: no known space, or not a flow). */
+  const spaceLeft = (space: AxisSpace, flows: boolean, taken: number): number | null => {
+    const avail = space.content ?? space.bound;
+    return avail === null || !flows ? null : Math.max(0, avail - taken);
+  };
+
+  /** Is the node a text that an `…` cuts on purpose? */
+  const isEllipsisText = (node: TemplateNode): boolean =>
+    node.type === 'text' && textFont(node as TextTemplate).ellipsis === true;
+
+  /**
+   * Rule item 2 of #5491: no space was left for the child and it asks for more (a `fill-max` one asks for the whole space).
+   */
+  const warnNoSpace = (
+    kid: Kid,
+    axis: Axis,
+    space: AxisSpace,
+    size: number,
+    left: number | null,
+    got: number,
+  ): void => {
+    if (left === null || left > 0 || got > 0) return;
+    const asks = fillMaxNodes.get(kid.node)?.has(axis)
+      ? (space.content ?? space.bound ?? 0)
+      : size;
+    if (asks > 0) warn('engine.noSpaceLeft', { name: nodeName(kid.node) });
+  };
+
+  /** The size of a child cut to the space it gets, if the rule cuts it on `w`. */
+  const cutTo = (kid: Kid, size: number, left: number): number =>
+    cutBySpace(kid, 'w') ? Math.min(size, left) : size;
+
+  /** A child's size after the cut (`cut`) and what the warning follows (`ask`: the cut informs, it never hides the overflow, except an `…` text). */
+  const settleKid = (
+    kid: Kid,
+    size: number,
+    axis: Axis,
+    left: number | null,
+  ): { cut: number; ask: number } => {
+    const cut = left !== null && axis === 'w' ? cutTo(kid, size, left) : size;
+    return { cut, ask: isEllipsisText(kid.node) ? cut : size };
+  };
+
+  /**
+   * The children's sizes on `axis` in children order (rule item 1 of #5491): on the main axis of a
+   * `row`/`column` without `wrap`, each unweighted child gets what is left of the content after the
+   * earlier ones and the gaps up to it; on the cross axis (and with `wrap`), the whole content. A px
+   * or `hug` child is cut to its space, and a `hug` text wraps within it. The `fill` (weighted)
+   * children are set aside: `resolveMain` shares what is left among them.
+   */
+  const sizesInOrder = (
+    layout: FrameLayout,
+    kids: readonly Kid[],
+    axis: Axis,
+    space: AxisSpace,
+    others: readonly number[] | null,
+    bleeds: readonly Bleed[] | undefined,
+    limits: readonly SizeLimit[],
+  ): { sizes: (number | 'fill')[]; asked: (number | 'fill')[] } => {
+    const flows = layout.kind === 'row' || layout.kind === 'column';
+    const ordered = flows && layout.main === axis && layout.wrap === 'none';
+    let used = 0;
+    const asked: (number | 'fill')[] = [];
+    const sizes = kids.map((kid, i): number | 'fill' => {
+      const kidSpace = bledSpace(space, bleeds?.[i], kid.node, axis);
+      const left = spaceLeft(kidSpace, flows, ordered ? used + layout.gap * i : 0);
+      const given = left === null ? kidSpace : { ...kidSpace, limit: left };
+      const size = kidSize(kid, axis, given, others?.[i], layout);
+      if (size === 'fill') {
+        asked.push(size);
+        return size;
+      }
+      const { cut, ask } = settleKid(
+        kid,
+        clampTo(limits[i] ?? NO_SIZE_LIMIT, size),
+        axis,
+        left,
+      );
+      warnNoSpace(kid, axis, kidSpace, size, ordered ? left : null, cut);
+      asked.push(ask);
+      if (ordered) used += cut;
+      return cut;
+    });
+    return { sizes, asked };
   };
 
   /** Are the `fill` shares at `free` each at least what that `fill` asks for? */
@@ -2982,35 +3151,37 @@ function createEngine(
     bleeds?: readonly Bleed[],
   ): number[] => {
     const limits = kids.map((kid) => limitOf(kid.node, axis));
-    const sizes = kids.map((kid, i): number | 'fill' => {
-      const kidSpace = bledSpace(space, bleeds?.[i], kid.node, axis);
-      const size = kidSize(kid, axis, kidSpace, others?.[i], layout);
-      return size === 'fill' ? size : clampTo(limits[i] ?? NO_SIZE_LIMIT, size);
-    });
+    const { sizes, asked } = sizesInOrder(
+      layout,
+      kids,
+      axis,
+      space,
+      others,
+      bleeds,
+      limits,
+    );
     const tolerance = kidsTolerance(kids, space.content);
     if (layout.main === axis && space.content === null)
       return measureMain(layout, kids, axis, space, others, sizes, limits);
     if (layout.main === axis) {
-      const fitted =
-        axis === 'w' && space.content !== null
-          ? shrinkEllipsis(kids, sizes, layout, space.content, TEXT_MIN_TOLERANCE)
-          : sizes;
       return resolveMain(
         frame,
         layout,
-        fitted,
+        sizes,
         limits,
         space.content,
         tolerance,
-        weightsFor(kids, fitted),
+        weightsFor(kids, sizes),
         kids.map(isIntended),
+        asked,
       );
     }
     const numbers = sizes.map((s) => (s === 'fill' ? 0 : s));
+    const askedNumbers = asked.map((s) => (s === 'fill' ? 0 : s));
     if (space.content !== null) {
       const content = space.content;
       // A child that ignores padding is checked against the frame's box on that side.
-      const checked = numbers.map((n, i) => n - bleedTotal(bleeds?.[i]));
+      const checked = askedNumbers.map((n, i) => n - bleedTotal(bleeds?.[i]));
       const keep = (skip: boolean): number =>
         crossWidest(
           layout,
@@ -3449,10 +3620,17 @@ function createEngine(
       space,
       (used) => mainKnown ?? used + padAxis(layout, main),
     );
-    const stacked = stackLines(
+    const stacked = stackLinesAligned(
       lines.map((line) => line.extent),
       layout.lineGap,
       layout.wrap === 'wrap-reverse',
+      {
+        align: layout.alignLines,
+        content:
+          known[cross] === null
+            ? null
+            : Math.max(0, (known[cross] ?? 0) - padAxis(layout, cross)),
+      },
     );
     const crossStart = row ? layout.pad.top : layout.pad.left;
     const crossSize = known[cross] ?? stacked.total + padAxis(layout, cross);
@@ -3612,6 +3790,7 @@ function createEngine(
     const geometry = slotTrackGeometry(list, cells, naturals, known, {
       count: list.length,
       gap: layout.gap,
+      justify: layout.grid?.justify,
     });
     const total = space.known[axis] ?? geometry.used + padAxis(layout, axis);
     const extents = cells.map((cell) => geometry.spanOf(cell.track, cell.span));
@@ -3682,7 +3861,9 @@ function createEngine(
     axis: Axis,
     others: readonly number[] | null,
   ): GridAxis => {
-    const list = space.layout.grid?.list;
+    const grid = space.layout.grid;
+    const list =
+      grid?.fixed === undefined ? grid?.list : fixedTrackList(space.count, grid.fixed);
     return list === undefined
       ? solveEqualTracks(space, axis, others)
       : solveTrackList(space, axis, others, list);
@@ -3697,8 +3878,9 @@ function createEngine(
     const { layout, kids, cells } = space;
     const natural = kids.map((_, i) => gridKidSize(space, i, axis, null, others));
     const extents = lineExtents(cells, space.lines, natural);
-    const stacked = stackLines(extents, layout.lineGap, false);
     const content = gridContent(space, axis);
+    const reversed = layout.grid?.reverseLines === true;
+    const stacked = stackLines(extents, layout.lineGap, reversed);
     if (content !== null) {
       const kept = kids.some(isIntended)
         ? stackLines(

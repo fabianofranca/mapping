@@ -27,6 +27,7 @@ import {
 import { type ResolvedTokens, substituteTokens } from './tokens';
 import { describeValue, isIntrinsicSize, parseSizeSpec } from './layoutValues';
 import { numericValue } from './gridPlan';
+import { COMPONENT_FORMAT_VERSION_LAYOUT } from './componentFormat';
 
 export type SizingAxis = 'width' | 'height';
 
@@ -34,8 +35,11 @@ export type SizingAxis = 'width' | 'height';
 export type SizingSource = 'size' | 'literal' | 'expression';
 
 export interface ResolvedAxis {
-  readonly spec: InstanceSizeSpec;
+  /** `fill-max` reads as `fill` here: whoever lays out a flow's main axis in order reads `fillMax`. */
+  readonly spec: Exclude<InstanceSizeSpec, 'fill-max'>;
   readonly source: SizingSource;
+  /** The axis is `fill-max` (v5): the whole space the parent passes, in children order, never as a weight. */
+  readonly fillMax?: true;
 }
 
 export interface ResolvedSizing {
@@ -45,10 +49,13 @@ export interface ResolvedSizing {
   readonly messages: readonly ModelMessage[];
 }
 
-function plainSpec(value: unknown): InstanceSizeSpec | undefined {
+function plainSpec(value: unknown, fillMax: boolean): InstanceSizeSpec | undefined {
   const spec = parseSizeSpec(value);
+  // `fill-max` only exists from formatVersion 5; before it, coming from an expression, it is an invalid value.
+  if (spec === 'fill-max' && !fillMax) return undefined;
   // `sizing` has no percentage (`"50%"`): it is an invalid value.
-  const known = spec === 'fill' || spec === 'hug' || isIntrinsicSize(spec);
+  const known =
+    spec === 'fill' || spec === 'fill-max' || spec === 'hug' || isIntrinsicSize(spec);
   return typeof spec === 'string' && !known ? undefined : spec;
 }
 
@@ -76,6 +83,11 @@ function withReserved(values: FieldValues, reserved: ReservedValues): FieldValue
   };
 }
 
+/** An axis as the layout reads it: `fill-max` is `fill` plus the `fillMax` flag. */
+function axisOf(spec: InstanceSizeSpec, source: SizingSource): ResolvedAxis {
+  return spec === 'fill-max' ? { spec: 'fill', source, fillMax: true } : { spec, source };
+}
+
 /**
  * The component's `sizing`, evaluated with `values`; an axis without `sizing` takes the `size`.
  * A `$token` of an axis becomes the value of `tokens` (the drawing mode's table; without it, the
@@ -91,16 +103,17 @@ export function resolveSizing(
 ): ResolvedSizing {
   const messages: ModelMessage[] = [];
   const scope = reserved === undefined ? values : withReserved(values, reserved);
+  const hasFillMax = component.formatVersion >= COMPONENT_FORMAT_VERSION_LAYOUT;
   const axis = (name: SizingAxis): ResolvedAxis => {
     const raw: Expr<InstanceSizeSpec> | undefined = component.sizing?.[name];
     const size: ResolvedAxis = { spec: component.size[name], source: 'size' };
     if (raw === undefined) return size;
-    if (typeof raw !== 'object') return { spec: raw, source: 'literal' };
+    if (typeof raw !== 'object') return axisOf(raw, 'literal');
     const resolved = substituteTokens(raw, tokens ?? {}) as Expr<unknown> | undefined;
     const value =
       resolved === undefined ? undefined : evaluate<unknown>(resolved, scope, undefined);
-    const spec = plainSpec(value);
-    if (spec !== undefined) return { spec, source: 'expression' };
+    const spec = plainSpec(value, hasFillMax);
+    if (spec !== undefined) return axisOf(spec, 'expression');
     // An empty `$field` axis takes the current size (the layout writes it into the field, decision 15 of #3136):
     // it is not an invalid value.
     if (value === undefined && landingField(resolved, scope) !== undefined) return size;

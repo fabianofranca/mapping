@@ -1,0 +1,33 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 5,
+  "id": "icon",
+  "name": "Icon",
+  "description": "A 24 px icon.",
+  "size": {
+    "width": 24,
+    "height": 24
+  },
+  "sizing": {
+    "width": 24,
+    "height": 24
+  },
+  "template": {
+    "type": "frame",
+    "layout": {
+      "type": "none"
+    },
+    "clip": false,
+    "children": [
+      {
+        "type": "icon",
+        "name": {
+          "$field": "name"
+        },
+        "width": "fill",
+        "height": "fill",
+        "color": "#1D1B20"
+      }
+    ]
+  }
+}

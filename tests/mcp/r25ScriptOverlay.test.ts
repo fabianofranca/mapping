@@ -622,7 +622,7 @@ describe('R25.108 to R25.116: the grid and weights library (CF13)', () => {
       ).toHaveLength(1);
     has(
       'components/card.json',
-      'layout: give exactly one of columns, minColumnWidth, rows and minRowHeight',
+      'layout: give exactly one of columns, minColumnWidth, columnWidth, rows, minRowHeight and rowHeight',
     );
     has('components/lazy-column.json', 'span: only valid on a child of a grid layout');
     has(

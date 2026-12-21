@@ -27,6 +27,7 @@ export const modelMessagesEnUS = {
   // Arrange (src/model/componentArrange.ts)
   'model.arrange.overflow': '{label}: content is larger than the container',
   'model.arrange.outside': '{label}: does not fit in {where}',
+  'model.arrange.noSpace': 'no space left for {label}',
   // References in the drawing values (src/model/componentValues.ts)
   'model.value.refBroken': 'broken reference: {key}',
   'model.value.refCycle': 'reference cycle: {key}',
@@ -62,6 +63,7 @@ export const modelMessagesPtBR: Record<keyof typeof modelMessagesEnUS, string> =
   'model.catalog.invalidProblem': '{at}{reason}',
   'model.arrange.overflow': '{label}: conteúdo maior que o container',
   'model.arrange.outside': '{label}: não cabe em {where}',
+  'model.arrange.noSpace': 'sem espaço para {label}',
   'model.value.refBroken': 'referência quebrada: {key}',
   'model.value.refCycle': 'referência em ciclo: {key}',
   'model.value.refDeep': 'referência em mais de um nível: {key}',

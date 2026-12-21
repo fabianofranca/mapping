@@ -300,7 +300,8 @@ describe('R25.61 to R25.66: the measured import (CF11)', () => {
         .filter((i) => i.code === 'component-overflow');
       expect(overflow).toHaveLength(1);
       expect(overflow[0]).toMatchObject({ kind: 'content', node: 'button' });
-      expect(overflow[0]!.missing).toBeGreaterThan(60);
+      // The label wraps inside the space it gets (C1), so what is missing is height, not the old width.
+      expect(overflow[0]!.missing).toBeGreaterThan(0);
       expect(overflow[0]!.missing).toBeLessThan(120);
       for (const [width, height] of [
         [240, 40],

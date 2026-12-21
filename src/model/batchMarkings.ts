@@ -1,4 +1,5 @@
 import { checkAnchorTarget, setMarkingAnchor, setNewMarkingAnchor } from './anchors';
+import { setChildLayout, type ChildLayoutPatch } from './childLayout';
 import type { BatchColumns } from './batchAnnotations';
 import {
   ignoredSizeNote,
@@ -61,6 +62,7 @@ import { setMarkingParent } from './structure';
 import { typeSlots } from './specSlots';
 import type {
   AnnotationTypeRef,
+  ChildAlign,
   ContainerBackground,
   ExternalSource,
   JsonValue,
@@ -236,6 +238,11 @@ export interface CreateMarkingArgs {
    * (`false` without a type).
    */
   readonly decorative?: boolean | undefined;
+  /** The child's own layout (stage #5491): stored only when given; read by the layout on a child of a laid-out slot. */
+  readonly align?: ChildAlign | undefined;
+  readonly justify?: ChildAlign | undefined;
+  readonly weight?: number | undefined;
+  readonly span?: number | undefined;
   readonly annotation?:
     | {
         readonly type: string;
@@ -1173,7 +1180,22 @@ export function createBatchMarking(
   checkCreateArgs(args);
   const target = resolveTarget(ctx, p, args);
   const { ctx: placing, args: placed } = withPosition(ctx, args, target);
-  return createPlaced(placing, p, placed, target);
+  const made = createPlaced(placing, p, placed, target);
+  const layout = childLayoutOf(args);
+  if (layout === null) return made;
+  const project = setChildLayout(made.project, made.markingId, layout);
+  return { ...made, project, marking: findCreated(project, made.markingId) };
+}
+
+/** The child's own layout keys of a creation, or `null` when it carries none. */
+function childLayoutOf(args: CreateMarkingArgs): ChildLayoutPatch | null {
+  const layout = {
+    ...(args.align === undefined ? {} : { align: args.align }),
+    ...(args.justify === undefined ? {} : { justify: args.justify }),
+    ...(args.weight === undefined ? {} : { weight: args.weight }),
+    ...(args.span === undefined ? {} : { span: args.span }),
+  };
+  return Object.keys(layout).length === 0 ? null : layout;
 }
 
 /**
@@ -1293,6 +1315,11 @@ export interface UpdateMarkingArgs {
   readonly move?: { readonly dx: number; readonly dy: number } | undefined;
   readonly floating?: boolean | undefined;
   readonly decorative?: boolean | undefined;
+  /** The child's own layout (stage #5491): `null` clears a key, an absent key stays. */
+  readonly align?: ChildAlign | null | undefined;
+  readonly justify?: ChildAlign | null | undefined;
+  readonly weight?: number | null | undefined;
+  readonly span?: number | null | undefined;
   /** The new container (`null`: the canvas); it needs `rect` in the new space's pixels. */
   readonly container?: string | null | undefined;
   readonly rect?: Rect | undefined;
@@ -1407,6 +1434,26 @@ function applyFlags(
     project = setMarkingLocked(project, id, true);
     changes.push('lock');
   }
+  return project;
+}
+
+/** `align`, `justify`, `weight` and `span` (`null` clears one): the child's own layout, not geometry. */
+function applyChildLayout(
+  p: Project,
+  id: string,
+  args: UpdateMarkingArgs,
+  changes: string[],
+): Project {
+  const patch: ChildLayoutPatch = {
+    ...(args.align === undefined ? {} : { align: args.align }),
+    ...(args.justify === undefined ? {} : { justify: args.justify }),
+    ...(args.weight === undefined ? {} : { weight: args.weight }),
+    ...(args.span === undefined ? {} : { span: args.span }),
+  };
+  const keys = Object.keys(patch);
+  if (keys.length === 0) return p;
+  const project = setChildLayout(p, id, patch);
+  if (project !== p) changes.push(`own layout ${keys.join(', ')}`);
   return project;
 }
 
@@ -1563,6 +1610,7 @@ export function updateBatchMarking(
   if (asked.anchor !== undefined) {
     project = applyAnchor(ctx, project, id, asked.anchor, changes);
   }
+  project = applyChildLayout(project, id, asked, changes);
   project = applyFlags(project, id, asked, changes, 'after');
   return { project, changes, notes };
 }

@@ -1,0 +1,53 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 5,
+  "id": "flow",
+  "name": "Flow",
+  "description": "A row that wraps; the lines are centered when the box is taller.",
+  "size": {
+    "width": 200,
+    "height": 120
+  },
+  "sizing": {
+    "width": {
+      "$switch": "fit",
+      "cases": {
+        "hug": "hug",
+        "fixed": 200
+      },
+      "default": 200
+    },
+    "height": 120
+  },
+  "template": {
+    "type": "frame",
+    "layout": {
+      "type": "none"
+    },
+    "fill": "#FFFFFF",
+    "clip": true,
+    "children": [
+      {
+        "type": "slot",
+        "anchors": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+        },
+        "layout": {
+          "type": "row",
+          "wrap": "wrap",
+          "gap": 8,
+          "lineGap": 8,
+          "alignLines": "center",
+          "maxLines": {
+            "$field": "maxLines"
+          }
+        },
+        "name": "content",
+        "id": "content"
+      }
+    ]
+  }
+}

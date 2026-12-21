@@ -68,8 +68,8 @@ const entry = (extra: Json = {}): Json => ({
 
 describe('the version', () => {
   it('is 33, the last of the accepted list', () => {
-    expect(SPEC_FORMAT_VERSION).toBe(45);
-    expect(SPEC_FORMAT_VERSIONS[SPEC_FORMAT_VERSIONS.length - 1]).toBe(45);
+    expect(SPEC_FORMAT_VERSION).toBe(46);
+    expect(SPEC_FORMAT_VERSIONS[SPEC_FORMAT_VERSIONS.length - 1]).toBe(46);
   });
 
   it('refuses patterns below 32, at the key', () => {

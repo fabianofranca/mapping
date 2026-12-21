@@ -32,6 +32,7 @@ import { Notice } from './Notice';
 import { keepFocusAfterAction } from './focus';
 import { imageLabel, markingErrorMessage, markingLabel } from './labels';
 import { MarkingAnchorSection } from './MarkingAnchorSection';
+import { MarkingChildLayoutSection } from './MarkingChildLayoutSection';
 import { MarkingPicker } from './MarkingPicker';
 import { editOnlyTitle } from './editOnly';
 import { MovePageControl } from './MovePageControl';
@@ -316,6 +317,13 @@ export function MarkingPanel({
       sectionKind={materialized ? 'materializedAnchor' : 'anchor'}
     />
   );
+  const childLayoutSection = (
+    <MarkingChildLayoutSection
+      project={project}
+      marking={marking}
+      readOnly={structural}
+    />
+  );
   const annotationsPanel = (
     <AnnotationsPanel
       project={project}
@@ -390,6 +398,7 @@ export function MarkingPanel({
           {markingSection}
           {errorNotice}
           {anchorSection}
+          {childLayoutSection}
         </>
       ) : (
         <>

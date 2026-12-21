@@ -31,7 +31,7 @@ const kids = (n: number, width = 50, height = 30) =>
   Array.from({ length: n }, () => kid(width, height));
 
 describe('resolveSlotLayout with grid', () => {
-  it('reads columns, minColumnWidth, rows and minRowHeight', () => {
+  it('reads columns, minColumnWidth, columnWidth, rows, minRowHeight and rowHeight', () => {
     expect(resolve({ columns: 3 })).toMatchObject({
       type: 'grid',
       grid: { count: 3, orientation: 'vertical' },
@@ -337,7 +337,10 @@ function comp(id: string, template: object, extra: object = {}): ComponentFile {
 }
 
 /** Library with `fixed` (100×40), `filler` (fill × fill) and `grid` (grid slot with the given layout). */
-function gridLibrary(slotLayout: Record<string, unknown>): Library {
+function gridLibrary(
+  slotLayout: Record<string, unknown>,
+  sizing: Record<string, unknown> = { width: 'fill', height: 'hug' },
+): Library {
   const components = [
     comp('fixed', {}),
     comp('small', {}, { size: { width: 30, height: 10 } }),
@@ -354,7 +357,7 @@ function gridLibrary(slotLayout: Record<string, unknown>): Library {
           },
         ],
       },
-      { sizing: { width: 'fill', height: 'hug' } },
+      { sizing },
     ),
   ];
   const spec = {
@@ -406,7 +409,12 @@ const node = (id: string, typeId: string, children: LayoutNode[] = []): LayoutNo
   children,
 });
 
-function run(slotLayout: Record<string, unknown>, children: LayoutNode[], width = 320) {
+function run(
+  slotLayout: Record<string, unknown>,
+  children: LayoutNode[],
+  width = 320,
+  sizing?: Record<string, unknown>,
+) {
   const result = layoutScreen(
     {
       id: 's',
@@ -416,7 +424,7 @@ function run(slotLayout: Record<string, unknown>, children: LayoutNode[], width 
       background: '#FFF',
       roots: [{ node: node('g', 'grid', children) }],
     },
-    gridLibrary(slotLayout),
+    gridLibrary(slotLayout, sizing),
     approximateMeasurer,
   );
   const at = (id: string) => {
@@ -531,5 +539,51 @@ describe('layoutScreen with an aligned none slot (L5)', () => {
     ]);
     expect(at('a').x).toBe(290);
     expect(at('b').x).toBe(220);
+  });
+});
+
+describe('layoutScreen with the grid and flow keys of A5 (decision 23 of #5491)', () => {
+  const kids3 = () => [1, 2, 3].map((n) => node(`k${n}`, 'fixed'));
+
+  it('columnWidth 100 with gap 5 in 320: 3 tracks of 100 and the leftover stays at the end', () => {
+    const { at } = run({ type: 'grid', columnWidth: 100, gap: 5 }, kids3());
+    expect([1, 2, 3].map((n) => at(`k${n}`).x)).toEqual([0, 105, 210]);
+    expect(at('k3').width).toBe(100);
+  });
+
+  it('justifyTracks: space-between puts the 10 left between the tracks', () => {
+    const { at } = run(
+      { type: 'grid', columnWidth: 100, gap: 5, justifyTracks: 'space-between' },
+      kids3(),
+    );
+    expect([1, 2, 3].map((n) => at(`k${n}`).x)).toEqual([0, 110, 220]);
+  });
+
+  it('reverseLines puts the last line first, each line keeping its order', () => {
+    const { at } = run({ type: 'grid', columns: 2, reverseLines: true }, kids3());
+    expect(at('k3')).toMatchObject({ x: 0, y: 0 });
+    expect(at('k1')).toMatchObject({ x: 0, y: 40 });
+    expect(at('k2')).toMatchObject({ x: 160, y: 40 });
+  });
+
+  it('alignLines: center centers the flow lines of a wrap in a slot taller than them', () => {
+    const fill = { width: 'fill', height: 'fill' };
+    const wrap = { type: 'row', wrap: 'wrap', gap: 0, alignLines: 'center' };
+    const { at } = run(
+      wrap,
+      [1, 2, 3, 4].map((n) => node(`k${n}`, 'fixed')),
+      320,
+      fill,
+    );
+    // Two lines of 40 in the 600 of the screen: 520 left, 260 above.
+    expect([at('k1').y, at('k4').y]).toEqual([260, 300]);
+  });
+
+  it('maxLines in a wrap slot warns the children outside it', () => {
+    const { result } = run(
+      { type: 'row', wrap: 'wrap', maxLines: 1 },
+      [1, 2, 3, 4].map((n) => node(`k${n}`, 'fixed')),
+    );
+    expect(result.warnings).toContain('1 children outside maxLines: g');
   });
 });

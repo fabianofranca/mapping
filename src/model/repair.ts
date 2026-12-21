@@ -11,6 +11,7 @@ import {
   snapPlacement,
   toCanvasRect,
 } from './geometry';
+import { mayLieOutside } from './edgeRule';
 import { IMAGE_GAP } from './containers';
 import { DEFAULT_PAGE_NAME } from './migrations';
 import { withoutSlot } from './settleStructure';
@@ -307,7 +308,11 @@ function repairRound(
         rect,
       };
       record(out, 'made-root', 'floating-in-container', 'marking', m);
-    } else if (image && has('marking', m.id, 'rect-out-of-image')) {
+    } else if (
+      image &&
+      has('marking', m.id, 'rect-out-of-image') &&
+      !mayLieOutside(p, m)
+    ) {
       const rect = clipToImage(m.rect, image);
       if (!rect) {
         record(out, 'removed', 'rect-out-of-image', 'marking', m);
