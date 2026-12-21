@@ -102,6 +102,7 @@ export interface FakeHistory extends GitHistory {
     prepareMerge: ReturnType<typeof vi.fn>;
     discardMerge: ReturnType<typeof vi.fn>;
     concludeMerge: ReturnType<typeof vi.fn>;
+    addPendingConclusion: ReturnType<typeof vi.fn>;
     commitMerge: ReturnType<typeof vi.fn>;
     readHeadProject: ReturnType<typeof vi.fn>;
   };
@@ -129,6 +130,7 @@ export function fakeHistory(
   const mergeInProgress = signal<MergeInProgressState | null>(null);
   const switching = signal<SwitchProgress | null>(null);
   const endedMerges = signal<ReadonlySet<string>>(new Set());
+  const pendingConclusions = signal<readonly { id: string; own: boolean }[]>([]);
   const branchActionsBlocked = computed(() => mergeInProgress.value !== null);
   const spies = {
     connect: vi.fn(() => Promise.resolve()),
@@ -159,6 +161,11 @@ export function fakeHistory(
     prepareMerge: vi.fn(() => Promise.resolve({ status: 'error' })),
     discardMerge: vi.fn(() => Promise.resolve({ status: 'discarded' })),
     concludeMerge: vi.fn(() => Promise.resolve({ status: 'concluded' })),
+    addPendingConclusion: vi.fn((id: string, own: boolean) => {
+      if (!pendingConclusions.value.some((c) => c.id === id)) {
+        pendingConclusions.value = [...pendingConclusions.value, { id, own }];
+      }
+    }),
     commitMerge: vi.fn(() =>
       Promise.resolve({ status: 'committed', hash: HASHES[0], branch: 'main' }),
     ),
@@ -180,6 +187,7 @@ export function fakeHistory(
     canWrite,
     mergeInProgress,
     endedMerges,
+    pendingConclusions,
     branchActionsBlocked,
     switching,
     repo: () => null,

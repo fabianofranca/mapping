@@ -572,6 +572,10 @@ Minor: one tool leaves, `get_code_hints` changes its answer and its selection, `
 - **Component expressions (A1).** `$ln` and `$log` are two numeric operations and `anchor.offset.main`/`.cross` of the component root take a numeric expression, read by the drawing, the snap and a new instance (component `formatVersion` 4, no raise; an older server refuses the new keys at their path).
 - **Material 3 (Compose), library version 25 at `formatVersion` 45 (A2, D3, F1 to F5).** The library has no signature sheet, `signature`, `ignore` or `fieldModels` key, `surface` draws Compose's tonal overlay by `$ln`, the `badge` offset follows `style`, and the visual fields of its types change the drawing when filled. A project on library 25 from 0.135.3 reads the same type and field ids: nothing migrates.
 
+### Change in 0.135.4 — the merge proposal's folder (delivery #5290)
+
+No tool, argument or error code changes; schema (33) and formats (proposal `formatVersion` 21) unchanged. Only the agent guide changes: before `git add` on a merge proposal's project folder, check that `proposals/<id>/` is gone. If it is still there, the app is asking the person to connect the repository folder (or the folder is committed, and the app never deletes it).
+
 ### Change in 0.135.3 — side effects of #5441 on Material 3 and the hug slot (delivery #5511)
 
 No tool, argument or error code changes; schema (33) and formats (specialization `formatVersion` 43, component 4) unchanged.

@@ -14,6 +14,7 @@ import { INCOMING_REVIEW_ID } from '../../store/mergeIncoming';
 import { BREAKPOINTS } from '../../theme/breakpoints';
 import { Button } from '../controls';
 import { useEditor } from '../EditorContext';
+import { noteRestoreEnded } from '../history/RestoredNotice';
 import { useProjectHistory } from '../history/useMergeInProgress';
 import { useMergeEnd } from './mergeEnd';
 import { Icon } from '../icons';
@@ -224,13 +225,20 @@ function useConcludeWhenEnded(
   commit: (open: boolean) => void,
 ) {
   const running = useRef<string | null>(null);
+  const ready = history?.connection.value.status === 'ready';
   const target = mergeToConclude(history?.mergeInProgress.value ?? null, p);
   const wanted = target?.id ?? null;
   useEffect(() => {
     if (history === null || target === null || running.current === target.id) return;
     running.current = target.id;
+    // The repository cannot be read: keep the ended review for when it connects (stage #5290, B2).
+    if (!ready) {
+      history.addPendingConclusion(target.id, target.own);
+      return;
+    }
     void history.concludeMerge(target.id, target.own).then((result) => {
-      if (result.status === 'concluded') {
+      // `kept` (a committed folder) is as done as `concluded`: the own merge goes on to its commit.
+      if (result.status === 'concluded' || result.status === 'kept') {
         if (target.own) commit(true);
       } else {
         running.current = null;
@@ -240,16 +248,34 @@ function useConcludeWhenEnded(
   }, [wanted]);
 }
 
-/** The ended review of the merge in progress: the app's own (named by `MERGE_MSG`) or a terminal merge's proposal. */
+/**
+ * The ended review of a merge proposal (decision 13 of stage #5290): every ended merge proposal concludes
+ * (at once while the History is `ready`, from the pending list otherwise), with a merge in progress or not. Only the app's own merge in progress
+ * that names it gets the resolved line and the commit dialog (`own`).
+ */
 function mergeToConclude(
   progress: MergeInProgressState | null,
   p: Proposal | null,
 ): { readonly id: string; readonly own: boolean } | null {
-  if (progress === null || p === null || p.status === 'open') return null;
-  if (progress.ownMerge)
-    return progress.proposalId === p.id ? { id: p.id, own: true } : null;
-  const terminal = reviewOrigin(p) === 'merge' && p.id !== INCOMING_REVIEW_ID;
-  return terminal ? { id: p.id, own: false } : null;
+  if (p === null || p.status === 'open') return null;
+  // The proposal the app's own merge in progress names is its own, whatever its origin says.
+  if (progress !== null && progress.ownMerge && progress.proposalId === p.id)
+    return { id: p.id, own: true };
+  // A restore ends like a merge with no line (stage #5290, decisions 7 and 13): the folder goes unless committed.
+  const origin = reviewOrigin(p);
+  const ends =
+    (origin === 'merge' || origin === 'restore') && p.id !== INCOMING_REVIEW_ID;
+  return ends ? { id: p.id, own: false } : null;
+}
+
+/** A restore review that ends `applied` raises the restored notice (stage #5290, E2, decision 20), once. */
+function useRestoredNoticeWhenApplied(history: GitHistory | null, p: Proposal | null) {
+  const noted = useRef<string | null>(null);
+  useEffect(() => {
+    if (p === null || p.status !== 'applied' || noted.current === p.id) return;
+    noted.current = p.id;
+    noteRestoreEnded(p, history);
+  }, [history, p]);
 }
 
 /** What the bar of the in-memory merge review offers: Discard merge and Conclude merge… (the commit dialog). */
@@ -291,6 +317,7 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
     mergeCommitRequested.value = open ? history : null;
   };
   useConcludeWhenEnded(history, p, setCommitting);
+  useRestoredNoticeWhenApplied(history, p);
   const incoming = p?.id === INCOMING_REVIEW_ID;
   useCloseWhenMergeEnds(history, incoming, onExit);
   if (!p) return null;
