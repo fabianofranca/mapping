@@ -1,4 +1,4 @@
-# Material 3 like Compose (épico `epic/m3-compose-parity`)
+# Material 3 like Compose — [Não lançado] (épico `epic/m3-compose-parity`)
 
 ## Pendências
 
