@@ -2985,9 +2985,15 @@ function createEngine(
     if (asks > 0) warn('engine.noSpaceLeft', { name: nodeName(kid.node) });
   };
 
-  /** The size of a child cut to the space it gets, if the rule cuts it on `w`. */
-  const cutTo = (kid: Kid, size: number, left: number): number =>
-    cutBySpace(kid, 'w') ? Math.min(size, left) : size;
+  /** The size of a child cut to the space it gets, if the rule cuts it on `axis`. */
+  const cutTo = (kid: Kid, size: number, left: number, axis: Axis): number =>
+    cutBySpace(kid, axis) ? Math.min(size, left) : size;
+
+  /**
+   * The height a text asked for before the space cut it (decision 6 of #5611): `text larger than
+   * the box` compares the lines with it, so the cut alone never gives that warning.
+   */
+  const askedHeights = new WeakMap<TemplateNode, number>();
 
   /** A child's size after the cut (`cut`) and what the warning follows (`ask`: the cut informs, it never hides the overflow, except an `…` text). */
   const settleKid = (
@@ -2996,7 +3002,11 @@ function createEngine(
     axis: Axis,
     left: number | null,
   ): { cut: number; ask: number } => {
-    const cut = left !== null && axis === 'w' ? cutTo(kid, size, left) : size;
+    const cut = left !== null ? cutTo(kid, size, left, axis) : size;
+    if (axis === 'h' && kid.node.type === 'text') {
+      if (cut < size) askedHeights.set(kid.node, size);
+      else askedHeights.delete(kid.node);
+    }
     return { cut, ask: isEllipsisText(kid.node) ? cut : size };
   };
 
@@ -3026,6 +3036,7 @@ function createEngine(
       const given = left === null ? kidSpace : { ...kidSpace, limit: left };
       const size = kidSize(kid, axis, given, others?.[i], layout);
       if (size === 'fill') {
+        askedHeights.delete(kid.node);
         asked.push(size);
         return size;
       }
@@ -4991,7 +5002,7 @@ function createEngine(
   ): SceneNode => {
     const font = fittedFont(node, w);
     const style = textStyleOf(node, font, baselineTopOf(node, w));
-    const { text, extra } = textContent(node, id, font, w, h);
+    const { text, extra } = textContent(node, id, font, w, askedHeights.get(node) ?? h);
     const color = str(node.color, '#000000');
     const stroke = strokeOf(node.stroke, 'inside', 1);
     const result: TextNode = {

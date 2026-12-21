@@ -2,4 +2,5 @@
 
 ## Alterado
 
-- Stage #5611: in progress; the entries are added phase by phase.
+- Stage #5611, HC1 (#5612): the template cuts the height as it cuts the width: a `column` without `wrap` passes and cuts the height in children order, a `row` cuts its children's height to its content, and a text cut on the height draws the lines that fit; `text larger than the box` compares the lines with the height the text asked for, so the cut alone never gives it (the column gives `content larger than the box`). A `hug` frame cut to its space now warns `content larger than the box` itself (the inner frame, for example `content` of a button), where the outer frame warned before. Projects list "Size differs from its materialization" for the cut sizes until fitted.
+- Stage #5611: HC2 and HC3 add their entries.

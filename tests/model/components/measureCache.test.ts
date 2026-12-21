@@ -190,7 +190,8 @@ describe('textMemo and the width', () => {
     const { root } = instantiate(
       component(tpl),
       {},
-      { x: 0, y: 0, width: 100, height: 120 },
+      // Tall enough for the wrapped text: a shorter box now cuts its height (HC1 of #5611).
+      { x: 0, y: 0, width: 100, height: 200 },
       { measure },
     );
     // More than one limit (the natural one and the box one) and none measured twice.

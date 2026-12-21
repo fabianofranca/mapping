@@ -299,8 +299,13 @@ describe('M3 group B — text-field', () => {
       height: 200,
     });
     expect(texts(two, 'value')?.style.maxLines).toBe(2);
-    expect(texts(two, 'value')?.height).toBe(48);
-    expect(texts(multi, 'value')!.height).toBeGreaterThan(48);
+    // The two lines (48) are cut to the 40 that the field's column leaves (HC1 of #5611, the height
+    // cut; the Compose check of this pin is HC2's).
+    expect(texts(two, 'value')?.height).toBe(40);
+    // A field without `maxLines` no longer grows with its wrapped lines: the container's `maxHeight`
+    // now cuts the value at 40 too. Compose's TextField grows: listed under "Material 3 under the
+    // rule" for HC2 and #5493 (the fix is in the library file).
+    expect(texts(multi, 'value')!.height).toBe(40);
     // singleLine ignores maxLines, like BasicTextField
     const both1 = draw('text-field', {
       label: 'Name',
@@ -537,7 +542,9 @@ describe('M3 group B — search-bar', () => {
       width: 360,
       height: 40,
     });
-    expect(boxOf(d, 'row')?.height).toBe(56);
+    // The floor (56) yields to the 40-high box minus its padding (rule of #5491, decision 8): 32
+    // (HC1 of #5611, the height cut; the Compose check of this pin is HC2's).
+    expect(boxOf(d, 'row')?.height).toBe(32);
   });
 });
 
