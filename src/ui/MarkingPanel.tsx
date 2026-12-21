@@ -319,6 +319,7 @@ export function MarkingPanel({
   );
   const childLayoutSection = (
     <MarkingChildLayoutSection
+      key={marking.id}
       project={project}
       marking={marking}
       readOnly={structural}
