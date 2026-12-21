@@ -3,7 +3,7 @@
   "formatVersion": 4,
   "id": "short-navigation-bar",
   "name": "Short navigation bar",
-  "description": "Short navigation bar of 64 in surface container, with one destination per row of Items; icon above the label (56 \u00d7 32 indicator) or beside it (40 pill); when centered, the items are grouped in the middle (20% margin on each side with 3 items, 15% with 4, 10% with 5 and 5% with 6, as in Compose; the item grows up to width / items if the content is wider).",
+  "description": "Short navigation bar of 64 in surface container, with one destination per row of Items; icon above the label (56 × 32 indicator) or beside it (40 pill); when centered, the items are grouped in the middle (20% margin on each side with 3 items, 15% with 4, 10% with 5 and 5% with 6, as in Compose; the item grows up to width / items if the content is wider).",
   "size": {
     "width": 412,
     "height": 64

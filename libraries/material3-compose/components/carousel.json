@@ -264,14 +264,19 @@
                   ]
                 },
                 {
-                  "$add": [
+                  "$max": [
+                    1,
                     {
-                      "$field": "preferredItemWidth",
-                      "default": 186
-                    },
-                    {
-                      "$field": "itemSpacing",
-                      "default": 8
+                      "$add": [
+                        {
+                          "$field": "preferredItemWidth",
+                          "default": 186
+                        },
+                        {
+                          "$field": "itemSpacing",
+                          "default": 8
+                        }
+                      ]
                     }
                   ]
                 }
@@ -360,14 +365,19 @@
                   ]
                 },
                 {
-                  "$add": [
+                  "$max": [
+                    1,
                     {
-                      "$field": "preferredItemWidth",
-                      "default": 186
-                    },
-                    {
-                      "$field": "itemSpacing",
-                      "default": 8
+                      "$add": [
+                        {
+                          "$field": "preferredItemWidth",
+                          "default": 186
+                        },
+                        {
+                          "$field": "itemSpacing",
+                          "default": 8
+                        }
+                      ]
                     }
                   ]
                 }
@@ -464,14 +474,19 @@
                   ]
                 },
                 {
-                  "$add": [
+                  "$max": [
+                    1,
                     {
-                      "$field": "preferredItemWidth",
-                      "default": 186
-                    },
-                    {
-                      "$field": "itemSpacing",
-                      "default": 8
+                      "$add": [
+                        {
+                          "$field": "preferredItemWidth",
+                          "default": 186
+                        },
+                        {
+                          "$field": "itemSpacing",
+                          "default": 8
+                        }
+                      ]
                     }
                   ]
                 }
@@ -705,7 +720,12 @@
                   {
                     "$add": [
                       {
-                        "$field": "maxItemWidth"
+                        "$max": [
+                          1,
+                          {
+                            "$field": "maxItemWidth"
+                          }
+                        ]
                       },
                       {
                         "$field": "itemSpacing",
@@ -731,6 +751,10 @@
         "width": "fill",
         "anchors": {
           "left": {
+            "$field": "horizontal",
+            "default": 0
+          },
+          "right": {
             "$field": "horizontal",
             "default": 0
           },

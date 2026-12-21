@@ -2,7 +2,7 @@ import { t } from '../../i18n';
 import { projectIndex, type DesignFinding, type Project } from '../../model';
 import type { ProposalDesignEntry } from '../../store/designAudit';
 import { DesignFindingRow } from '../DesignFindingRow';
-import { citesRule, findingMessage } from '../designFindingText';
+import { citesRule, designCountsText, findingMessage } from '../designFindingText';
 import { Section } from '../DetailsSection';
 import { useEditor } from '../EditorContext';
 import { imageLabel, markingLabel } from '../labels';
@@ -63,7 +63,7 @@ function ContainerEntry({
         ))}
       </ul>
       <p class="muted review-design-counts">
-        {t('review.design.counts', { existing: entry.existing, skipped: entry.skipped })}
+        {designCountsText(entry.existing, entry.skipped)}
       </p>
     </div>
   );

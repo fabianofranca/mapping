@@ -274,7 +274,7 @@ describe('M4 group A — bottom-app-bar', () => {
     }
   });
 
-  it('48 actions from 4 from the left, centered in the 76 row (top padding 4), 24 icons in on-surface', () => {
+  it('48 actions from 4 from the left, centered in the 80 bar (top 16), 24 icons in on-surface', () => {
     for (const mode of MODES) {
       const d = both('bottom-app-bar', {
         actionIcon1: 'home',
@@ -284,7 +284,7 @@ describe('M4 group A — bottom-app-bar', () => {
       })[mode];
       [4, 52, 100, 148].forEach((x, i) => {
         const area = box(d, `action ${i + 1}`);
-        expect([area.x, area.y, area.width, area.height]).toEqual([x, 18, 48, 48]);
+        expect([area.x, area.y, area.width, area.height]).toEqual([x, 16, 48, 48]);
         const icon = iconIn(d, `action ${i + 1}`)!;
         expect([icon.box.width, icon.box.height]).toEqual([24, 24]);
         expect(icon.box.x - area.x).toBe(12);

@@ -223,7 +223,8 @@ describe('focus ring on interaction: focused (A15, by stroke.offset)', () => {
   });
 
   it('the root clip widens 5 on each side in focused when the root clips, and does not widen in none', () => {
-    for (const id of ['card', 'list-item']) {
+    // The card's root no longer clips (CL1.1 of #5658: its state shadow is drawn outside the box), so only the list item does.
+    for (const id of ['list-item']) {
       const none = drawIn(
         catalog,
         entryOf(id),

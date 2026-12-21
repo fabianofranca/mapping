@@ -1,8 +1,8 @@
 // F4 (stage #5492, decisions 45 to 48): the visual fields of Material 3's `bottom-app-bar`, `navigation-bar` and
 // `short-navigation-bar` change the drawing like Compose's `BottomAppBar`, `NavigationBar` and `ShortNavigationBar`, and an
 // empty field draws exactly what the component drew before.
-import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
+import { GitUnavailableError, gitShowAtHead } from '../support/gitBaseline';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
 import type { SceneNode } from '../../src/model/components/scene';
 import { validateLibrary } from '../../src/model/library';
@@ -26,16 +26,13 @@ function beforeCatalog() {
       files.map((f) => {
         const id = IDS.find((x) => f.path === `components/${x}.json`);
         if (id === undefined) return f;
-        const text = execFileSync(
-          'git',
-          ['show', `HEAD:libraries/material3-compose/components/${id}.json`],
-          { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
-        );
+        const text = gitShowAtHead(`libraries/material3-compose/components/${id}.json`);
         return { ...f, text };
       }),
     );
-  } catch {
-    return null;
+  } catch (error) {
+    if (error instanceof GitUnavailableError) return null;
+    throw error;
   }
 }
 const before = beforeCatalog();
