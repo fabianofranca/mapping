@@ -1,0 +1,35 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 5,
+  "id": "stack",
+  "name": "Stack",
+  "description": "A 100 by 100 white box whose `column` slot is 100 high: children taller than the slot are cut in children order.",
+  "size": {
+    "width": 100,
+    "height": 100
+  },
+  "template": {
+    "type": "frame",
+    "fill": "#FFFFFF",
+    "clip": true,
+    "layout": {
+      "type": "none"
+    },
+    "children": [
+      {
+        "type": "slot",
+        "name": "content",
+        "id": "content",
+        "anchors": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+        },
+        "layout": {
+          "type": "column"
+        }
+      }
+    ]
+  }
+}
