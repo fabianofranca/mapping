@@ -1,4 +1,4 @@
-# Review bar keeps a committed merge proposal's folder — [Não lançado] (épico `epic/merge-restore-cleanup`)
+# Review bar keeps a committed merge proposal's folder — 2026-12-21 (épico `epic/merge-restore-cleanup`)
 
 ## Pendências
 
@@ -8,7 +8,7 @@
 
 ## Sincronização
 
-Not yet written.
+Gravado no artefato **Mapping** on 2026-12-21: version 180. Written to the `Notice` guide (`components/Notice/README.md`), a new "merge and restore notices over the canvas" paragraph covering `ConnectToConcludeNotice`, `MergeReviewNotice` (with its alert-dialog confirmation), `RestoredNotice` and `RestoreReviewNotice`. All three pending items recorded; text only, no token, no preview, no DS file deleted. The index was read right before and its `lastChange` filled in.
 
 ## Ficou sem gravar
 
