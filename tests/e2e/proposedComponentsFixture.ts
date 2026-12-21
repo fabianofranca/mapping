@@ -187,7 +187,7 @@ export async function fixtureZip(): Promise<Buffer> {
         specId,
         typeId: 'button',
         center: { x: 180, y },
-        values: { label: 'Pay' },
+        values: { contentText: 'Pay' },
       },
       approximateMeasurer,
     );
@@ -285,7 +285,7 @@ export function showcase(): Showcase {
     );
 
   const base = renameMarking(
-    button(baseProject(counter), 'N0', 'material3-compose', 60, { label: 'Old' }),
+    button(baseProject(counter), 'N0', 'material3-compose', 60, { contentText: 'Old' }),
     'N0',
     SHOWCASE_NAMES.existing,
   );
@@ -294,14 +294,26 @@ export function showcase(): Showcase {
     newId: () => `LS${++counter.n}`,
     packageSpecName: 'm3new.spec.json',
   });
-  after = setFieldValue(after, 'A_N0', 'label', 'New value');
+  after = setFieldValue(after, 'A_N0', 'contentText', 'New value');
   const creations: readonly [string, string, string, number, Record<string, string>][] = [
-    ['N1', SHOWCASE_NAMES.pending, 'material3-compose', 140, { label: 'Pending' }],
-    ['N2', SHOWCASE_NAMES.accepted, 'material3-compose', 220, { label: 'Accepted' }],
-    ['N3', SHOWCASE_NAMES.rejected, 'material3-compose', 300, { label: 'Rejected' }],
+    ['N1', SHOWCASE_NAMES.pending, 'material3-compose', 140, { contentText: 'Pending' }],
+    [
+      'N2',
+      SHOWCASE_NAMES.accepted,
+      'material3-compose',
+      220,
+      { contentText: 'Accepted' },
+    ],
+    [
+      'N3',
+      SHOWCASE_NAMES.rejected,
+      'material3-compose',
+      300,
+      { contentText: 'Rejected' },
+    ],
     ['N4', SHOWCASE_NAMES.invalid, 'material3-compose', 380, { label: INVALID_LABEL }],
-    ['N5', SHOWCASE_NAMES.noLabel, 'material3-compose', 460, { label: '' }],
-    ['N6', SHOWCASE_NAMES.package, 'm3new', 540, { label: 'From package' }],
+    ['N5', SHOWCASE_NAMES.noLabel, 'material3-compose', 460, { contentText: '' }],
+    ['N6', SHOWCASE_NAMES.package, 'm3new', 540, { contentText: 'From package' }],
   ];
   for (const [id, name, specId, y, values] of creations) {
     // The Invalid is a `text-field` (the `button` and the `chip`, with a root without layout and content that hugs the text, do not give

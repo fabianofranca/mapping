@@ -80,7 +80,7 @@ const batchOf = (menuExtra: Record<string, unknown>): Operation[] => [
     annotation: {
       type: 'material3-compose/dropdown-menu',
       values: {
-        style: 'menu',
+        composable: 'DropdownMenu',
         expanded: 'true',
         items: [
           { text: 'Edit', leadingIcon: 'edit' },
@@ -194,7 +194,7 @@ describe('create_marking: the preview only fills in what the batch does not prov
         make('$sn', 'snackbar', { message: 'Hi', actionLabel: '' }),
         make('$cd', 'card', {
           title: 'Title',
-          style: 'elevated',
+          composable: 'ElevatedCard',
           subtitle: '',
           supportingText: '',
           media: '',

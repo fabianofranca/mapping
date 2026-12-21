@@ -107,7 +107,7 @@ const make = (
   }) as Operation;
 
 const OPS: Operation[] = [
-  make('$button', 'button', { label: 'Save the changes now' }),
+  make('$button', 'button', { contentText: 'Save the changes now' }),
   make('$snack', 'snackbar', {
     message: 'The file was saved to the shared folder and the team was told about it',
     actionLabel: 'Undo',

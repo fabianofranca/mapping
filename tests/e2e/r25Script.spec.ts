@@ -3687,7 +3687,7 @@ test.describe('fiel-hug2: two fill labels side by side (the app)', () => {
     for (const [i, [label, second, expected]] of pairs.entries()) {
       await addFromPalette(page, 'Two', 'Chip', 20, 10 + 50 * i, M3);
       await g6TypeField(page, 'label', label);
-      await g6TypeField(page, 'leadingIconDescription', second);
+      await g6TypeField(page, 'leadingIconContentDescription', second);
       const raw = await settled(page, G6_HUG2);
       const rect = g6Markings(raw)[i]!.rect;
       expect(rect.height).toBe(40);

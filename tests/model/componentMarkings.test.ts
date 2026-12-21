@@ -1143,7 +1143,7 @@ describe("preview: 'required' fills only the required fields without a default (
     expect(values.subtitle ?? null).toBeNull();
     expect(values.supportingText ?? null).toBeNull();
     expect(values.media ?? null).toBeNull();
-    expect(values.style).toBe('filled');
+    expect(values.composable).toBe('Card');
   });
 
   it("fills the snackbar's message and leaves actionLabel empty", () => {
