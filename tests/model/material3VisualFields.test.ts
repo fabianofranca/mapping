@@ -5,7 +5,7 @@
 // F2 to F5 drew the visual fields of every type; none is left, so Material 3 validates with no `fieldOnlyInCode` warning.
 import { describe, expect, it } from 'vitest';
 import { validateLibrary } from '../../src/model/library';
-import { SPEC_FILE, files } from '../support/material3Library';
+import { SPEC_FILE, files, typeOf } from '../support/material3Library';
 
 describe('Material 3: the visual fields only the code uses (F1 of #5492)', () => {
   const report = validateLibrary({ files, specPath: SPEC_FILE });
@@ -24,5 +24,27 @@ describe('Material 3: the visual fields only the code uses (F1 of #5492)', () =>
 
   it('warns library.fieldOnlyInCode for no field: every visual field is drawn or codeOnly', () => {
     expect(Object.fromEntries(byType)).toEqual({});
+  });
+
+  // C1 of #5619 (decision 5): the card draws its disabled look, so its three disabled fields are no longer code only;
+  // `ListItem` never reads the disabled colors and the grid's `reverseLayout` waits for #5493: those four stay code only.
+  const codeOnlyKeys = (id: string) =>
+    typeOf(id)
+      .fields.filter((f) => (f as unknown as { codeOnly?: boolean }).codeOnly === true)
+      .map((f) => f.key);
+  it('the card disabled fields are drawn (not codeOnly)', () => {
+    const keys = codeOnlyKeys('card');
+    for (const key of ['disabledContainerColor', 'disabledContentColor', 'disabledElevation'])
+      expect(keys).not.toContain(key);
+  });
+  it('list-item disabled colors and lazy-vertical-grid reverseLayout stay codeOnly', () => {
+    expect(codeOnlyKeys('list-item')).toEqual(
+      expect.arrayContaining([
+        'disabledHeadlineColor',
+        'disabledLeadingIconColor',
+        'disabledTrailingIconColor',
+      ]),
+    );
+    expect(codeOnlyKeys('lazy-vertical-grid')).toContain('reverseLayout');
   });
 });
