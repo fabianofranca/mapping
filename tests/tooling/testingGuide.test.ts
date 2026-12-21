@@ -588,7 +588,7 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
     });
 
     it('the cloud prompt lists the scripts up to R71', () => {
-      expect(prompt).toContain('R0 to R141');
+      expect(prompt).toContain('R0 to R142');
     });
   });
 
@@ -607,9 +607,9 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
       expect(guide).toContain('`material3-compose.zip` (R17)');
     });
 
-    it('has steps R17.1 to R17.60, in order, and none depends on the owner', () => {
+    it('has steps R17.1 to R17.62, in order, and none depends on the owner', () => {
       const codes = [...stepActions(r17).keys()];
-      expect(codes).toEqual(Array.from({ length: 60 }, (_, i) => `R17.${i + 1}`));
+      expect(codes).toEqual(Array.from({ length: 62 }, (_, i) => `R17.${i + 1}`));
       expect(/without a substitute/i.test(r17)).toBe(false);
       expect(r17).not.toContain('[person]');
     });
@@ -657,7 +657,7 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
     });
 
     it('the cloud prompt lists the scripts up to R71', () => {
-      expect(prompt).toContain('R0 to R141');
+      expect(prompt).toContain('R0 to R142');
     });
   });
 
@@ -733,11 +733,11 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
     });
 
     it('the cloud prompt lists the scripts up to R71', () => {
-      expect(prompt).toContain('R0 to R141');
+      expect(prompt).toContain('R0 to R142');
     });
 
     it('the full-round order enumeration ends at R71, like the heading', () => {
-      expect(prompt).toContain('R5, R8 and R9 to R141.');
+      expect(prompt).toContain('R5, R8 and R9 to R142.');
       expect(prompt).not.toContain('R9 to R27');
     });
   });

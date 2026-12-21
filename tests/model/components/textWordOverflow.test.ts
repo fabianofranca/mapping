@@ -44,7 +44,9 @@ describe('a word wider than the text box warns', () => {
 
   it('button "Customize layout" at 58 × 40 keeps the content warning and gains the label one', () => {
     const made = drawBox('button', { label: 'Customize layout' }, 58, 40);
-    expect(made.warnings).toContain('content larger than the box: button');
+    // The `content` row (a `hug` frame in `visible`) is cut to the box and its label no longer fits
+    // it: the content warning is on `content` (HC1 of #5611; before the height cut, on `button`).
+    expect(made.warnings).toContain('content larger than the box: content');
     expect(tooBig(made.warnings)).toEqual(['text larger than the box: label']);
   });
 });
