@@ -22,13 +22,13 @@ const roleToken = (role: string) => role.replace(/[A-Z]/g, (c) => `-${c.toLowerC
 const roleColor = (role: string, mode: Mode = 'light') => tokens(mode)[roleToken(role)];
 
 const STYLES = [
-  'assist',
-  'assist-elevated',
-  'filter',
-  'filter-elevated',
-  'input',
-  'suggestion',
-  'suggestion-elevated',
+  'AssistChip',
+  'ElevatedAssistChip',
+  'FilterChip',
+  'ElevatedFilterChip',
+  'InputChip',
+  'SuggestionChip',
+  'ElevatedSuggestionChip',
 ] as const;
 const INTERACTIONS = ['none', 'hovered', 'focused', 'pressed', 'dragged'] as const;
 const icons: Values = { label: 'Chip', leadingIcon: 'home', trailingIcon: 'close' };
@@ -538,13 +538,13 @@ describe('an empty field draws exactly what the chip drew before', () => {
         for (const selected of ['false', 'true'])
           for (const enabled of ['true', 'false'])
             for (const interaction of INTERACTIONS) {
-              if (set === 'avatar' && style !== 'input') continue;
+              if (set === 'avatar' && style !== 'InputChip') continue;
               if (mode === 'dark' && set !== 'icons') continue;
               const expected = HASHES[at++]!;
               it(`${mode} ${set} ${style} selected ${selected} enabled ${enabled} ${interaction}`, () => {
                 const values: Values = {
                   label: 'Chip',
-                  style,
+                  composable: style,
                   selected,
                   enabled,
                   interaction,
@@ -576,11 +576,14 @@ describe('chip shape', () => {
   ];
   /** Draws that between them show every node that repeats the radius. */
   const draws = (extra: Values) => [
-    draw({ ...icons, style: 'assist-elevated', interaction: 'focused', ...extra }).root,
-    draw({ ...icons, style: 'assist-elevated', interaction: 'hovered', ...extra }).root,
-    draw({ ...icons, style: 'assist-elevated', interaction: 'dragged', ...extra }).root,
-    draw({ ...icons, style: 'assist-elevated', enabled: 'false', ...extra }).root,
-    draw({ ...icons, style: 'assist', enabled: 'false', ...extra }).root,
+    draw({ ...icons, composable: 'ElevatedAssistChip', interaction: 'focused', ...extra })
+      .root,
+    draw({ ...icons, composable: 'ElevatedAssistChip', interaction: 'hovered', ...extra })
+      .root,
+    draw({ ...icons, composable: 'ElevatedAssistChip', interaction: 'dragged', ...extra })
+      .root,
+    draw({ ...icons, composable: 'ElevatedAssistChip', enabled: 'false', ...extra }).root,
+    draw({ ...icons, composable: 'AssistChip', enabled: 'false', ...extra }).root,
     draw({
       ...icons,
       interaction: 'pressed',
@@ -630,17 +633,23 @@ describe('chip container color', () => {
     fillOf(first(draw({ label: 'Chip', ...values }, mode).root, 'visible'));
   for (const mode of ['light', 'dark'] as const) {
     it(`containerColor fills the enabled flat and elevated chips (${mode})`, () => {
-      for (const style of ['assist', 'assist-elevated', 'suggestion', 'filter', 'input'])
+      for (const style of [
+        'AssistChip',
+        'ElevatedAssistChip',
+        'SuggestionChip',
+        'FilterChip',
+        'InputChip',
+      ])
         expect(
-          visibleFill({ style, containerColor: 'primaryContainer' }, mode),
+          visibleFill({ composable: style, containerColor: 'primaryContainer' }, mode),
           style,
         ).toBe(roleColor('primaryContainer', mode));
     });
     it(`selectedContainerColor fills the selected filter and input (${mode})`, () => {
-      for (const style of ['filter', 'filter-elevated', 'input'])
+      for (const style of ['FilterChip', 'ElevatedFilterChip', 'InputChip'])
         expect(
           visibleFill(
-            { style, selected: 'true', selectedContainerColor: 'tertiary' },
+            { composable: style, selected: 'true', selectedContainerColor: 'tertiary' },
             mode,
           ),
           style,
@@ -655,27 +664,31 @@ describe('chip container color', () => {
       'inversePrimary',
       'scrim',
     ])
-      expect(visibleFill({ style: 'assist', containerColor: role })).toBe(
+      expect(visibleFill({ composable: 'AssistChip', containerColor: role })).toBe(
         roleColor(role),
       );
   });
   it('containerColor does not apply to a selected filter or input (Compose uses the selected color)', () => {
-    for (const style of ['filter', 'filter-elevated', 'input'])
+    for (const style of ['FilterChip', 'ElevatedFilterChip', 'InputChip'])
       expect(
-        visibleFill({ style, selected: 'true', containerColor: 'error' }),
+        visibleFill({ composable: style, selected: 'true', containerColor: 'error' }),
         style,
       ).toBe(tokens()['secondary-container']);
   });
   it('selectedContainerColor does not apply to an unselected chip or to assist and suggestion', () => {
     expect(
-      visibleFill({ style: 'filter', selectedContainerColor: 'error' }),
-    ).toBeUndefined();
-    expect(
-      visibleFill({ style: 'assist', selected: 'true', selectedContainerColor: 'error' }),
+      visibleFill({ composable: 'FilterChip', selectedContainerColor: 'error' }),
     ).toBeUndefined();
     expect(
       visibleFill({
-        style: 'suggestion',
+        composable: 'AssistChip',
+        selected: 'true',
+        selectedContainerColor: 'error',
+      }),
+    ).toBeUndefined();
+    expect(
+      visibleFill({
+        composable: 'SuggestionChip',
         selected: 'true',
         selectedContainerColor: 'error',
       }),
@@ -684,14 +697,14 @@ describe('chip container color', () => {
   it('every node that repeats the fill follows (hover and drag shadow nodes, state shadow nodes)', () => {
     const hovered = draw({
       label: 'Chip',
-      style: 'assist-elevated',
+      composable: 'ElevatedAssistChip',
       interaction: 'hovered',
       containerColor: 'tertiary',
     }).root;
     expect(fillOf(first(hovered, 'level 2 shadow'))).toBe(tokens()['tertiary']);
     const dragged = draw({
       label: 'Chip',
-      style: 'filter',
+      composable: 'FilterChip',
       selected: 'true',
       interaction: 'dragged',
       selectedContainerColor: 'error',
@@ -699,7 +712,7 @@ describe('chip container color', () => {
     expect(fillOf(first(dragged, 'level 4 shadow'))).toBe(tokens()['error']);
     const stated = draw({
       label: 'Chip',
-      style: 'assist',
+      composable: 'AssistChip',
       containerColor: 'primary',
       elevation: 6,
     }).root;
@@ -714,22 +727,25 @@ describe('chip container color', () => {
     for (const mode of ['light', 'dark'] as const)
       it(`disabledContainerColor replaces the 12% on-surface, at full opacity (${mode})`, () => {
         for (const style of [
-          'assist',
-          'assist-elevated',
-          'filter',
-          'input',
-          'suggestion-elevated',
+          'AssistChip',
+          'ElevatedAssistChip',
+          'FilterChip',
+          'InputChip',
+          'ElevatedSuggestionChip',
         ]) {
-          const node = container({ style, disabledContainerColor: 'secondary' }, mode)!;
+          const node = container(
+            { composable: style, disabledContainerColor: 'secondary' },
+            mode,
+          )!;
           expect(node, style).toBeDefined();
           expect(fillOf(node), style).toBe(roleColor('secondary', mode));
           expect(node.opacity, style).toBe(1);
         }
       });
     it('disabledSelectedContainerColor colors the selected filter and input', () => {
-      for (const style of ['filter', 'filter-elevated', 'input']) {
+      for (const style of ['FilterChip', 'ElevatedFilterChip', 'InputChip']) {
         const node = container({
-          style,
+          composable: style,
           selected: 'true',
           disabledSelectedContainerColor: 'error',
         })!;
@@ -739,32 +755,37 @@ describe('chip container color', () => {
     });
     it('disabledContainerColor does not apply when selected (filter, input) and the selected one not when unselected', () => {
       const selected = container({
-        style: 'filter',
+        composable: 'FilterChip',
         selected: 'true',
         disabledContainerColor: 'error',
       })!;
       expect(fillOf(selected)).toBe(tokens()['on-surface']);
       expect(selected.opacity).toBe(Number(tokens()['state-disabled-container']));
       expect(
-        container({ style: 'filter', disabledSelectedContainerColor: 'error' }),
+        container({ composable: 'FilterChip', disabledSelectedContainerColor: 'error' }),
       ).toBeUndefined();
       expect(
         container({
-          style: 'assist',
+          composable: 'AssistChip',
           selected: 'true',
           disabledSelectedContainerColor: 'error',
         }),
       ).toBeUndefined();
     });
     it('the enabled color does not apply when disabled', () => {
-      expect(container({ style: 'assist', containerColor: 'error' })).toBeUndefined();
-      const node = container({ style: 'assist-elevated', containerColor: 'error' })!;
+      expect(
+        container({ composable: 'AssistChip', containerColor: 'error' }),
+      ).toBeUndefined();
+      const node = container({
+        composable: 'ElevatedAssistChip',
+        containerColor: 'error',
+      })!;
       expect(fillOf(node)).toBe(tokens()['on-surface']);
     });
     it('a flat chip keeps its outline next to the filled container', () => {
       const root = draw({
         label: 'Chip',
-        style: 'assist',
+        composable: 'AssistChip',
         enabled: 'false',
         disabledContainerColor: 'error',
       }).root;
@@ -779,15 +800,19 @@ describe('chip label color', () => {
   for (const mode of ['light', 'dark'] as const) {
     it(`labelColor colors the enabled label in every style (${mode})`, () => {
       for (const style of STYLES)
-        expect(fillOf(label({ style, labelColor: 'error' }, mode)), style).toBe(
-          roleColor('error', mode),
-        );
+        expect(
+          fillOf(label({ composable: style, labelColor: 'error' }, mode)),
+          style,
+        ).toBe(roleColor('error', mode));
     });
     it(`selectedLabelColor colors the selected filter and input label (${mode})`, () => {
-      for (const style of ['filter', 'filter-elevated', 'input'])
+      for (const style of ['FilterChip', 'ElevatedFilterChip', 'InputChip'])
         expect(
           fillOf(
-            label({ style, selected: 'true', selectedLabelColor: 'tertiary' }, mode),
+            label(
+              { composable: style, selected: 'true', selectedLabelColor: 'tertiary' },
+              mode,
+            ),
           ),
           style,
         ).toBe(roleColor('tertiary', mode));
@@ -795,7 +820,7 @@ describe('chip label color', () => {
     it(`disabledLabelColor colors the disabled label at full opacity (${mode})`, () => {
       for (const style of STYLES) {
         const node = label(
-          { style, enabled: 'false', disabledLabelColor: 'primary' },
+          { composable: style, enabled: 'false', disabledLabelColor: 'primary' },
           mode,
         );
         expect(fillOf(node), style).toBe(roleColor('primary', mode));
@@ -805,23 +830,33 @@ describe('chip label color', () => {
   }
   it('labelColor does not apply when selected (filter, input) or disabled', () => {
     expect(
-      fillOf(label({ style: 'filter', selected: 'true', labelColor: 'error' })),
+      fillOf(label({ composable: 'FilterChip', selected: 'true', labelColor: 'error' })),
     ).toBe(tokens()['on-secondary-container']);
-    const off = label({ style: 'assist', enabled: 'false', labelColor: 'error' });
+    const off = label({
+      composable: 'AssistChip',
+      enabled: 'false',
+      labelColor: 'error',
+    });
     expect(fillOf(off)).toBe(tokens()['on-surface']);
     expect(off.opacity).toBe(Number(tokens()['state-disabled-content']));
   });
   it('selectedLabelColor does not apply when unselected, disabled or in assist and suggestion', () => {
-    expect(fillOf(label({ style: 'filter', selectedLabelColor: 'error' }))).toBe(
+    expect(fillOf(label({ composable: 'FilterChip', selectedLabelColor: 'error' }))).toBe(
       tokens()['on-surface-variant'],
     );
     expect(
-      fillOf(label({ style: 'assist', selected: 'true', selectedLabelColor: 'error' })),
+      fillOf(
+        label({
+          composable: 'AssistChip',
+          selected: 'true',
+          selectedLabelColor: 'error',
+        }),
+      ),
     ).toBe(tokens()['on-surface']);
     expect(
       fillOf(
         label({
-          style: 'filter',
+          composable: 'FilterChip',
           selected: 'true',
           enabled: 'false',
           selectedLabelColor: 'error',
@@ -830,14 +865,16 @@ describe('chip label color', () => {
     ).toBe(tokens()['on-surface']);
   });
   it('disabledLabelColor does not apply when enabled', () => {
-    expect(fillOf(label({ style: 'assist', disabledLabelColor: 'error' }))).toBe(
+    expect(fillOf(label({ composable: 'AssistChip', disabledLabelColor: 'error' }))).toBe(
       tokens()['on-surface'],
     );
   });
   it('empty keeps the style label color', () => {
-    expect(fillOf(label({ style: 'assist' }))).toBe(tokens()['on-surface']);
-    expect(fillOf(label({ style: 'suggestion' }))).toBe(tokens()['on-surface-variant']);
-    const off = label({ style: 'assist', enabled: 'false' });
+    expect(fillOf(label({ composable: 'AssistChip' }))).toBe(tokens()['on-surface']);
+    expect(fillOf(label({ composable: 'SuggestionChip' }))).toBe(
+      tokens()['on-surface-variant'],
+    );
+    const off = label({ composable: 'AssistChip', enabled: 'false' });
     expect(off.opacity).toBe(Number(tokens()['state-disabled-content']));
   });
 });
@@ -851,8 +888,8 @@ describe('chip icon colors', () => {
     icon: 'lead' | 'trail';
   };
   const name = { lead: 'home', trail: 'close' } as const;
-  const ASSIST = ['assist', 'assist-elevated'];
-  const FILTER = ['filter', 'filter-elevated'];
+  const ASSIST = ['AssistChip', 'ElevatedAssistChip'];
+  const FILTER = ['FilterChip', 'ElevatedFilterChip'];
   const rows: Row[] = [
     // ChipColors (assist): the two icons have their own parameters.
     {
@@ -888,42 +925,42 @@ describe('chip icon colors', () => {
     { field: 'iconColor', styles: FILTER, selected: false, enabled: true, icon: 'trail' },
     {
       field: 'selectedLeadingIconColor',
-      styles: [...FILTER, 'input'],
+      styles: [...FILTER, 'InputChip'],
       selected: true,
       enabled: true,
       icon: 'lead',
     },
     {
       field: 'selectedTrailingIconColor',
-      styles: [...FILTER, 'input'],
+      styles: [...FILTER, 'InputChip'],
       selected: true,
       enabled: true,
       icon: 'trail',
     },
     {
       field: 'disabledLeadingIconColor',
-      styles: [...FILTER, 'input'],
+      styles: [...FILTER, 'InputChip'],
       selected: false,
       enabled: false,
       icon: 'lead',
     },
     {
       field: 'disabledLeadingIconColor',
-      styles: [...FILTER, 'input'],
+      styles: [...FILTER, 'InputChip'],
       selected: true,
       enabled: false,
       icon: 'lead',
     },
     {
       field: 'disabledTrailingIconColor',
-      styles: [...FILTER, 'input'],
+      styles: [...FILTER, 'InputChip'],
       selected: false,
       enabled: false,
       icon: 'trail',
     },
     {
       field: 'disabledTrailingIconColor',
-      styles: [...FILTER, 'input'],
+      styles: [...FILTER, 'InputChip'],
       selected: true,
       enabled: false,
       icon: 'trail',
@@ -931,14 +968,14 @@ describe('chip icon colors', () => {
     // InputChipColors: the two icons have their own parameters.
     {
       field: 'leadingIconColor',
-      styles: ['input'],
+      styles: ['InputChip'],
       selected: false,
       enabled: true,
       icon: 'lead',
     },
     {
       field: 'trailingIconColor',
-      styles: ['input'],
+      styles: ['InputChip'],
       selected: false,
       enabled: true,
       icon: 'trail',
@@ -946,14 +983,14 @@ describe('chip icon colors', () => {
     // SuggestionChip: a single icon.
     {
       field: 'iconContentColor',
-      styles: ['suggestion', 'suggestion-elevated'],
+      styles: ['SuggestionChip', 'ElevatedSuggestionChip'],
       selected: false,
       enabled: true,
       icon: 'lead',
     },
     {
       field: 'disabledIconContentColor',
-      styles: ['suggestion', 'suggestion-elevated'],
+      styles: ['SuggestionChip', 'ElevatedSuggestionChip'],
       selected: false,
       enabled: false,
       icon: 'lead',
@@ -961,7 +998,7 @@ describe('chip icon colors', () => {
   ];
   const valuesOf = (style: string, row: Row, extra: Values = {}): Values => ({
     ...icons,
-    style,
+    composable: style,
     selected: row.selected ? 'true' : 'false',
     enabled: row.enabled ? 'true' : 'false',
     ...extra,
@@ -977,68 +1014,82 @@ describe('chip icon colors', () => {
           const other = row.icon === 'lead' ? 'trail' : 'lead';
           const base = draw(valuesOf(style, row), mode).root;
           const sharedIcon = row.field === 'iconColor';
-          const hasOther = !(other === 'trail' && style.startsWith('suggestion'));
+          const hasOther = !(other === 'trail' && style.includes('Suggestion'));
           if (!sharedIcon && hasOther)
             expect(iconColor(root, name[other])).toBe(iconColor(base, name[other]));
         });
   it('a field that does not belong to the style or the state changes nothing', () => {
     const none: [Values, string][] = [
       [
-        { style: 'filter', leadingIconContentColor: 'error' },
+        { composable: 'FilterChip', leadingIconContentColor: 'error' },
         'filter has no leadingIconContentColor',
       ],
       [
-        { style: 'filter', trailingIconContentColor: 'error' },
+        { composable: 'FilterChip', trailingIconContentColor: 'error' },
         'filter has no trailingIconContentColor',
       ],
       [
-        { style: 'input', iconColor: 'error' },
+        { composable: 'InputChip', iconColor: 'error' },
         'input has leadingIconColor and trailingIconColor',
       ],
-      [{ style: 'assist', iconColor: 'error' }, 'assist has no iconColor'],
-      [{ style: 'assist', leadingIconColor: 'error' }, 'assist has no leadingIconColor'],
+      [{ composable: 'AssistChip', iconColor: 'error' }, 'assist has no iconColor'],
       [
-        { style: 'suggestion', leadingIconContentColor: 'error' },
+        { composable: 'AssistChip', leadingIconColor: 'error' },
+        'assist has no leadingIconColor',
+      ],
+      [
+        { composable: 'SuggestionChip', leadingIconContentColor: 'error' },
         'suggestion has iconContentColor',
       ],
-      [{ style: 'suggestion', iconColor: 'error' }, 'suggestion has no iconColor'],
       [
-        { style: 'assist', selected: 'true', selectedLeadingIconColor: 'error' },
+        { composable: 'SuggestionChip', iconColor: 'error' },
+        'suggestion has no iconColor',
+      ],
+      [
+        { composable: 'AssistChip', selected: 'true', selectedLeadingIconColor: 'error' },
         'assist is not selectable',
       ],
-      [{ style: 'filter', selectedLeadingIconColor: 'error' }, 'unselected'],
+      [{ composable: 'FilterChip', selectedLeadingIconColor: 'error' }, 'unselected'],
       [
-        { style: 'filter', selected: 'true', iconColor: 'error' },
+        { composable: 'FilterChip', selected: 'true', iconColor: 'error' },
         'selected uses the selected colors',
       ],
       [
-        { style: 'input', selected: 'true', leadingIconColor: 'error' },
+        { composable: 'InputChip', selected: 'true', leadingIconColor: 'error' },
         'selected uses the selected colors',
       ],
       [
-        { style: 'assist', disabledLeadingIconColor: 'error', enabled: 'false' },
+        { composable: 'AssistChip', disabledLeadingIconColor: 'error', enabled: 'false' },
         'assist uses disabledLeadingIconContentColor',
       ],
       [
-        { style: 'filter', disabledLeadingIconContentColor: 'error', enabled: 'false' },
+        {
+          composable: 'FilterChip',
+          disabledLeadingIconContentColor: 'error',
+          enabled: 'false',
+        },
         'filter uses disabledLeadingIconColor',
       ],
       [
-        { style: 'suggestion', disabledLeadingIconColor: 'error', enabled: 'false' },
+        {
+          composable: 'SuggestionChip',
+          disabledLeadingIconColor: 'error',
+          enabled: 'false',
+        },
         'suggestion uses disabledIconContentColor',
       ],
-      [{ style: 'assist', disabledLeadingIconContentColor: 'error' }, 'enabled'],
-      [{ style: 'filter', disabledLeadingIconColor: 'error' }, 'enabled'],
+      [{ composable: 'AssistChip', disabledLeadingIconContentColor: 'error' }, 'enabled'],
+      [{ composable: 'FilterChip', disabledLeadingIconColor: 'error' }, 'enabled'],
       [
-        { style: 'assist', leadingIconContentColor: 'error', enabled: 'false' },
+        { composable: 'AssistChip', leadingIconContentColor: 'error', enabled: 'false' },
         'disabled uses the disabled colors',
       ],
       [
-        { style: 'filter', iconColor: 'error', enabled: 'false' },
+        { composable: 'FilterChip', iconColor: 'error', enabled: 'false' },
         'disabled uses the disabled colors',
       ],
       [
-        { style: 'suggestion', iconContentColor: 'error', enabled: 'false' },
+        { composable: 'SuggestionChip', iconContentColor: 'error', enabled: 'false' },
         'disabled uses the disabled colors',
       ],
     ];
@@ -1056,7 +1107,11 @@ describe('chip icon colors', () => {
   it('the suggestion has no trailing icon, so trailingIconContentColor draws nothing', () => {
     expect(
       named(
-        draw({ ...icons, style: 'suggestion', trailingIconContentColor: 'error' }).root,
+        draw({
+          ...icons,
+          composable: 'SuggestionChip',
+          trailingIconContentColor: 'error',
+        }).root,
         'close',
       ),
     ).toEqual([]);
@@ -1064,14 +1119,14 @@ describe('chip icon colors', () => {
   it('the check of a selected filter without leadingIcon is its leading icon', () => {
     const root = draw({
       label: 'Chip',
-      style: 'filter',
+      composable: 'FilterChip',
       selected: 'true',
       selectedLeadingIconColor: 'error',
     }).root;
     expect(iconColor(root, 'done')).toBe(tokens()['error']);
   });
   it('the disabled icon keeps 38% when its disabled field is empty', () => {
-    const root = draw({ ...icons, style: 'assist', enabled: 'false' }).root;
+    const root = draw({ ...icons, composable: 'AssistChip', enabled: 'false' }).root;
     expect(iconOpacity(root, 'home')).toBe(Number(tokens()['state-disabled-content']));
     expect(iconColor(root, 'home')).toBe(tokens()['on-surface']);
   });
@@ -1090,24 +1145,32 @@ describe('chip elevation by state', () => {
     for (const [interaction, key] of Object.entries(field)) {
       for (const dp of [1, 3, 5, 8, 12]) {
         it(`${style} ${interaction}: ${key} ${dp} draws the level of ${dp} dp`, () => {
-          const got = shadows(draw({ ...base, style, interaction, [key]: dp }).root);
+          const got = shadows(
+            draw({ ...base, composable: style, interaction, [key]: dp }).root,
+          );
           expect(onlyBlurs(got)).toEqual(onlyBlurs(levelOf(dp)));
         });
       }
       it(`${style} ${interaction}: ${key} 0 draws no shadow`, () => {
-        expect(shadows(draw({ ...base, style, interaction, [key]: 0 }).root)).toEqual([]);
+        expect(
+          shadows(draw({ ...base, composable: style, interaction, [key]: 0 }).root),
+        ).toEqual([]);
       });
     }
     for (const dp of [1, 3, 5, 8, 12])
       it(`${style} disabled: disabledElevation ${dp} draws the level of ${dp} dp`, () => {
         const got = shadows(
-          draw({ ...base, style, enabled: 'false', disabledElevation: dp }).root,
+          draw({ ...base, composable: style, enabled: 'false', disabledElevation: dp })
+            .root,
         );
         expect(onlyBlurs(got)).toEqual(onlyBlurs(levelOf(dp)));
       });
     it(`${style} disabled: disabledElevation 0 draws no shadow`, () => {
       expect(
-        shadows(draw({ ...base, style, enabled: 'false', disabledElevation: 0 }).root),
+        shadows(
+          draw({ ...base, composable: style, enabled: 'false', disabledElevation: 0 })
+            .root,
+        ),
       ).toEqual([]);
     });
   }
@@ -1119,7 +1182,7 @@ describe('chip elevation by state', () => {
       ).toEqual(onlyBlurs(levelOf(dp)));
   });
   it('another state field does not apply: today stays', () => {
-    const today = shadows(draw({ ...base, style: 'assist-elevated' }).root);
+    const today = shadows(draw({ ...base, composable: 'ElevatedAssistChip' }).root);
     for (const key of [
       'pressedElevation',
       'focusedElevation',
@@ -1128,16 +1191,22 @@ describe('chip elevation by state', () => {
       'disabledElevation',
     ])
       expect(
-        shadows(draw({ ...base, style: 'assist-elevated', [key]: 12 }).root),
+        shadows(draw({ ...base, composable: 'ElevatedAssistChip', [key]: 12 }).root),
         key,
       ).toEqual(today);
     expect(
       shadows(
-        draw({ ...base, style: 'assist-elevated', interaction: 'hovered', elevation: 12 })
-          .root,
+        draw({
+          ...base,
+          composable: 'ElevatedAssistChip',
+          interaction: 'hovered',
+          elevation: 12,
+        }).root,
       ),
     ).toEqual(
-      shadows(draw({ ...base, style: 'assist-elevated', interaction: 'hovered' }).root),
+      shadows(
+        draw({ ...base, composable: 'ElevatedAssistChip', interaction: 'hovered' }).root,
+      ),
     );
   });
   it('disabled ignores the interaction fields and an enabled chip ignores disabledElevation', () => {
@@ -1145,7 +1214,7 @@ describe('chip elevation by state', () => {
       shadows(
         draw({
           ...base,
-          style: 'assist',
+          composable: 'AssistChip',
           enabled: 'false',
           interaction: 'hovered',
           hoveredElevation: 8,
@@ -1153,7 +1222,7 @@ describe('chip elevation by state', () => {
       ),
     ).toEqual([]);
     expect(
-      shadows(draw({ ...base, style: 'assist', disabledElevation: 8 }).root),
+      shadows(draw({ ...base, composable: 'AssistChip', disabledElevation: 8 }).root),
     ).toEqual([]);
   });
   it('a filled field replaces the built-in elevation of the style (elevated chip hovered, filled 8)', () => {
@@ -1162,7 +1231,7 @@ describe('chip elevation by state', () => {
         shadows(
           draw({
             ...base,
-            style: 'assist-elevated',
+            composable: 'ElevatedAssistChip',
             interaction: 'hovered',
             hoveredElevation: 8,
           }).root,
@@ -1195,64 +1264,94 @@ describe('chip border', () => {
   const drawn = (s: ReturnType<typeof stroke>) =>
     s !== undefined && s.width > 0 && colorOf(s) !== undefined;
   it('width replaces the 1 dp stroke of the unselected flat chips', () => {
-    for (const style of ['assist', 'filter', 'input', 'suggestion']) {
-      expect(stroke({ style, width: 3 })?.width, style).toBe(3);
-      expect(colorOf(stroke({ style, width: 3 })), style).toBe(
+    for (const style of ['AssistChip', 'FilterChip', 'InputChip', 'SuggestionChip']) {
+      expect(stroke({ composable: style, borderWidth: 3 })?.width, style).toBe(3);
+      expect(colorOf(stroke({ composable: style, borderWidth: 3 })), style).toBe(
         tokens()['outline-variant'],
       );
     }
   });
   it('width draws a border on the elevated and selected chips too, outline-variant by default', () => {
-    for (const style of ['assist-elevated', 'filter-elevated', 'suggestion-elevated']) {
-      expect(stroke({ style, width: 2 })?.width, style).toBe(2);
-      expect(colorOf(stroke({ style, width: 2 })), style).toBe(
+    for (const style of [
+      'ElevatedAssistChip',
+      'ElevatedFilterChip',
+      'ElevatedSuggestionChip',
+    ]) {
+      expect(stroke({ composable: style, borderWidth: 2 })?.width, style).toBe(2);
+      expect(colorOf(stroke({ composable: style, borderWidth: 2 })), style).toBe(
         tokens()['outline-variant'],
       );
     }
-    for (const style of ['filter', 'input']) {
-      expect(stroke({ style, selected: 'true', width: 2 })?.width, style).toBe(2);
-      expect(colorOf(stroke({ style, selected: 'true', width: 2 })), style).toBe(
-        tokens()['outline-variant'],
-      );
+    for (const style of ['FilterChip', 'InputChip']) {
+      expect(
+        stroke({ composable: style, selected: 'true', borderWidth: 2 })?.width,
+        style,
+      ).toBe(2);
+      expect(
+        colorOf(stroke({ composable: style, selected: 'true', borderWidth: 2 })),
+        style,
+      ).toBe(tokens()['outline-variant']);
     }
   });
   it('color sets the border color', () => {
-    expect(colorOf(stroke({ style: 'assist', color: 'primary' }))).toBe(
+    expect(colorOf(stroke({ composable: 'AssistChip', borderColor: 'primary' }))).toBe(
       tokens()['primary'],
     );
-    expect(colorOf(stroke({ style: 'assist-elevated', width: 2, color: 'error' }))).toBe(
-      tokens()['error'],
-    );
     expect(
-      colorOf(stroke({ style: 'input', selected: 'true', width: 2, color: 'tertiary' })),
+      colorOf(
+        stroke({
+          composable: 'ElevatedAssistChip',
+          borderWidth: 2,
+          borderColor: 'error',
+        }),
+      ),
+    ).toBe(tokens()['error']);
+    expect(
+      colorOf(
+        stroke({
+          composable: 'InputChip',
+          selected: 'true',
+          borderWidth: 2,
+          borderColor: 'tertiary',
+        }),
+      ),
     ).toBe(tokens()['tertiary']);
   });
   it('color wins over the focus color, and in dark mode follows the mode', () => {
     expect(
-      colorOf(stroke({ style: 'assist', interaction: 'focused', color: 'error' })),
+      colorOf(
+        stroke({
+          composable: 'AssistChip',
+          interaction: 'focused',
+          borderColor: 'error',
+        }),
+      ),
     ).toBe(tokens()['error']);
     const dark = first(
-      draw({ label: 'Chip', style: 'assist', color: 'primary' }, 'dark').root,
+      draw({ label: 'Chip', composable: 'AssistChip', borderColor: 'primary' }, 'dark')
+        .root,
       'visible',
     );
     expect(colorOf(strokeOf(dark))).toBe(tokens('dark')['primary']);
   });
   it('color alone does not draw a border where the style has none (it needs width, like the card)', () => {
-    expect(drawn(stroke({ style: 'assist-elevated', color: 'error' }))).toBe(false);
-    expect(drawn(stroke({ style: 'filter', selected: 'true', color: 'error' }))).toBe(
-      false,
-    );
+    expect(
+      drawn(stroke({ composable: 'ElevatedAssistChip', borderColor: 'error' })),
+    ).toBe(false);
+    expect(
+      drawn(stroke({ composable: 'FilterChip', selected: 'true', borderColor: 'error' })),
+    ).toBe(false);
   });
   it('width 0 draws no border', () => {
-    expect(drawn(stroke({ style: 'assist', width: 0 }))).toBe(false);
+    expect(drawn(stroke({ composable: 'AssistChip', borderWidth: 0 }))).toBe(false);
   });
   it('the dragged shadow node keeps the border width and color', () => {
     const root = draw({
       label: 'Chip',
-      style: 'assist',
+      composable: 'AssistChip',
       interaction: 'dragged',
-      width: 4,
-      color: 'error',
+      borderWidth: 4,
+      borderColor: 'error',
     }).root;
     const rect = first(root, 'level 4 shadow');
     expect(strokeOf(rect)?.width).toBe(4);
@@ -1261,10 +1360,10 @@ describe('chip border', () => {
   it('the state shadow nodes keep the border width and color', () => {
     const root = draw({
       label: 'Chip',
-      style: 'assist',
+      composable: 'AssistChip',
       elevation: 3,
-      width: 4,
-      color: 'error',
+      borderWidth: 4,
+      borderColor: 'error',
     }).root;
     const rect = first(root, 'state shadow level 2');
     expect(strokeOf(rect)?.width).toBe(4);
@@ -1273,23 +1372,25 @@ describe('chip border', () => {
   it('width sizes the disabled outline too', () => {
     const root = draw({
       label: 'Chip',
-      style: 'assist',
+      composable: 'AssistChip',
       enabled: 'false',
-      width: 3,
+      borderWidth: 3,
     }).root;
     expect(strokeOf(first(root, 'disabled outline'))?.width).toBe(3);
     const elevated = draw({
       label: 'Chip',
-      style: 'assist-elevated',
+      composable: 'ElevatedAssistChip',
       enabled: 'false',
-      width: 3,
+      borderWidth: 3,
     }).root;
     expect(strokeOf(first(elevated, 'disabled outline'))?.width).toBe(3);
   });
   it('empty keeps today (flat 1 dp outline-variant, none on elevated and selected)', () => {
-    expect(stroke({ style: 'assist' })?.width).toBe(1);
-    expect(colorOf(stroke({ style: 'assist' }))).toBe(tokens()['outline-variant']);
-    expect(drawn(stroke({ style: 'assist-elevated' }))).toBe(false);
-    expect(drawn(stroke({ style: 'filter', selected: 'true' }))).toBe(false);
+    expect(stroke({ composable: 'AssistChip' })?.width).toBe(1);
+    expect(colorOf(stroke({ composable: 'AssistChip' }))).toBe(
+      tokens()['outline-variant'],
+    );
+    expect(drawn(stroke({ composable: 'ElevatedAssistChip' }))).toBe(false);
+    expect(drawn(stroke({ composable: 'FilterChip', selected: 'true' }))).toBe(false);
   });
 });

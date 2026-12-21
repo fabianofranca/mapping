@@ -191,10 +191,16 @@ describe('MF4: inherited content color (decision 14)', () => {
       iconNode(root).map((n) => solidOf(n) ?? n.stroke?.paints[0]?.type);
     expect(new Set(colors(icon.root))).toEqual(new Set([t['on-primary']]));
     for (const [id, values] of [
-      ['icon-button', { icon: 'edit', style: 'standard' }],
-      ['icon-button', { icon: 'edit', style: 'outlined' }],
-      ['icon-toggle-button', { icon: 'edit', style: 'standard', checked: 'false' }],
-      ['icon-toggle-button', { icon: 'edit', style: 'outlined', checked: 'false' }],
+      ['icon-button', { content: 'edit', composable: 'IconButton' }],
+      ['icon-button', { content: 'edit', composable: 'OutlinedIconButton' }],
+      [
+        'icon-toggle-button',
+        { content: 'edit', composable: 'IconToggleButton', checked: 'false' },
+      ],
+      [
+        'icon-toggle-button',
+        { content: 'edit', composable: 'OutlinedIconToggleButton', checked: 'false' },
+      ],
     ] as [string, Values][]) {
       const drawn = draw(id, values, 'light', provided);
       expect(new Set(colors(drawn.root)), `${id} ${String(values.style)}`).toEqual(
@@ -206,9 +212,14 @@ describe('MF4: inherited content color (decision 14)', () => {
       );
     }
     // The filled style has its own content (on-primary / on-surface-variant): it does not inherit.
-    const filled = draw('icon-button', { icon: 'edit', style: 'filled' }, 'light', {
-      'content-color': '#123456',
-    });
+    const filled = draw(
+      'icon-button',
+      { content: 'edit', composable: 'FilledIconButton' },
+      'light',
+      {
+        'content-color': '#123456',
+      },
+    );
     expect(colors(filled.root)).not.toContain('#123456');
   });
 });
@@ -282,7 +293,7 @@ describe('MF4: two shadows per level (decision 15)', () => {
   });
 
   it('the elevated card draws both shadows, the point one on top, and the outlined one without hover has no color', () => {
-    const elevated = draw('card', { style: 'elevated' }).root;
+    const elevated = draw('card', { composable: 'ElevatedCard' }).root;
     expect(elevated.effects).toHaveLength(2);
     const t = tokens('light');
     const [point, ambient] = elevated.effects;

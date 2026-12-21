@@ -39,7 +39,7 @@
             "type": "bottom-sheet",
             "values": {
               "title": "Notes",
-              "style": "standard",
+              "composable": "BottomSheetScaffold",
               "sheetPeekHeight": 96,
               "items": [
                 {

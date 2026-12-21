@@ -1,23 +1,20 @@
 # Bottom app bar
 
-Bar at the bottom of the screen with up to four icon actions and, optionally, a floating action button (FAB) embedded on the right. In a Scaffold it goes in bottomBar.
+Bar at the bottom of the screen with icon actions (`icon-button` children of the `actions` slot) and, optionally, a floating action button (FAB) embedded on the right. In a Scaffold it goes in bottomBar.
 
 Annotation type: `bottom-app-bar` (Components layer).
 
 ## Fields
 
-| Key                               | Label                           | Type   | Required | Options                                                  | Default | Description                                                                                                                               |
-| --------------------------------- | ------------------------------- | ------ | -------- | -------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `actionIcon1`                     | actionIcon1                     | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         | First action icon, on the left. Empty = no action.                                                                                        |
-| `actionIcon1Description`          | actionIcon1Description          | string | no       | free text                                                |         | Accessible name of action 1 (it is an action): what a screen reader reads ("Search", "Open the menu"). Empty = a pending item.            |
-| `actionIcon2`                     | actionIcon2                     | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         | Second action icon. Empty = no action.                                                                                                    |
-| `actionIcon2Description`          | actionIcon2Description          | string | no       | free text                                                |         | Accessible name of action 2 (it is an action): what a screen reader reads ("Search", "Open the menu"). Empty = a pending item.            |
-| `actionIcon3`                     | actionIcon3                     | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         | Third action icon. Empty = no action.                                                                                                     |
-| `actionIcon3Description`          | actionIcon3Description          | string | no       | free text                                                |         | Accessible name of action 3 (it is an action): what a screen reader reads ("Search", "Open the menu"). Empty = a pending item.            |
-| `actionIcon4`                     | actionIcon4                     | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         | Fourth action icon. Empty = no action.                                                                                                    |
-| `actionIcon4Description`          | actionIcon4Description          | string | no       | free text                                                |         | Accessible name of action 4 (it is an action): what a screen reader reads ("Search", "Open the menu"). Empty = a pending item.            |
-| `floatingActionButton`            | floatingActionButton            | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         | Icon of the FAB embedded on the right (floatingActionButton parameter). Empty = no FAB.                                                   |
-| `floatingActionButtonDescription` | floatingActionButtonDescription | string | no       | free text                                                |         | Accessible name of the floating button (it is an action): what a screen reader reads ("Search", "Open the menu"). Empty = a pending item. |
+| Key                                      | Label                                  | Type   | Required | Options                                                  | Default | Description                                                                                                                                                      |
+| ---------------------------------------- | -------------------------------------- | ------ | -------- | -------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `floatingActionButton`                   | floatingActionButton                   | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         | Icon of the FAB embedded on the right (floatingActionButton parameter). Empty = no FAB.                                                                          |
+| `floatingActionButtonContentDescription` | floatingActionButtonContentDescription | string | no       | free text                                                |         | Accessible name of the floating button (it is an action): what a screen reader reads ("Search", "Open the menu"). Empty = a pending item. Only goes in the code. |
+| `tonalElevation`                         | tonalElevation                         | number | no       |                                                          |         | Tonal elevation of the bar, in dp (draws the overlay only when `containerColor` is `surface`).                                                                   |
+| `contentPaddingHorizontal`               | contentPaddingHorizontal               | number | no       |                                                          |         | Horizontal content padding, in dp (4 by default).                                                                                                                |
+| `contentPaddingVertical`                 | contentPaddingVertical                 | number | no       |                                                          |         | Vertical content padding, in dp (4 by default).                                                                                                                  |
+
+The color fields `containerColor` and `contentColor` also exist (see "Fields that change the drawing"). The actions are not fields: each action is an `icon-button` (or `icon-toggle-button` or `icon`) child marking in the `actions` slot, and the `actionIcon1` to `actionIcon4` fields and their descriptions no longer exist; each action's accessible name is the `contentDescription` of its own `icon-button`.
 
 ## Compose
 
@@ -31,6 +28,7 @@ Scaffold(
     bottomBar = {
         BottomAppBar(
             actions = {
+                // one call per `icon-button` child in the `actions` slot
                 IconButton(onClick = { /* screen logic */ }) {
                     Icon(Icons.Filled.Check, contentDescription = "Done")
                 }
@@ -54,13 +52,12 @@ Scaffold(
 
 Notes from the `code` (what the tool hands to the agent):
 
-> Stable overload `BottomAppBar(actions = { … }, floatingActionButton = { … })`, without `scrollBehavior` (the overload with `scrollBehavior` requires `@OptIn(ExperimentalMaterial3Api::class)` and is not used here). Each filled `actionIcon1` to `actionIcon4` becomes an `IconButton(onClick = …) { Icon(Icons.Filled.<actionIconN>, contentDescription = …) }` inside `actions = { … }` (a `RowScope`, from left to right). With `floatingActionButton` filled in, `floatingActionButton = { FloatingActionButton(onClick = …, containerColor = BottomAppBarDefaults.bottomAppBarFabColor, elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation()) { Icon(Icons.Filled.<floatingActionButton>, contentDescription = …) } }`; empty = omit the parameter. Inside a Scaffold, the bar goes in `bottomBar`. The height (80, plus the system navigation bar) belongs to the component: width and position come from the `Modifier`. Since material3 1.4.0 the icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) are in `Icons.AutoMirrored.Filled`.
+> Stable overload `BottomAppBar(actions = { … }, floatingActionButton = { … })`, without `scrollBehavior` (the overload with `scrollBehavior` requires `@OptIn(ExperimentalMaterial3Api::class)` and is not used here). Each child marking in the `actions` slot (an `icon-button`, an `icon-toggle-button` or an `icon`) becomes its own call inside `actions = { … }` (a `RowScope`, from left to right). With `floatingActionButton` filled in, `floatingActionButton = { FloatingActionButton(onClick = …, containerColor = BottomAppBarDefaults.bottomAppBarFabColor, elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation()) { Icon(Icons.Filled.<floatingActionButton>, contentDescription = …) } }`; empty = omit the parameter. Inside a Scaffold, the bar goes in `bottomBar`. The height (80, plus the system navigation bar) belongs to the component: width and position come from the `Modifier`. Since material3 1.4.0 the icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) are in `Icons.AutoMirrored.Filled`.
 
 ## Examples
 
-- **With floating button**: actionIcon1=check, actionIcon1Description=Done, actionIcon2=edit, actionIcon2Description=Edit, actionIcon3=favorite, actionIcon3Description=Favorite, floatingActionButton=add, floatingActionButtonDescription=Add
-- **Four actions**: actionIcon1=home, actionIcon1Description=Home, actionIcon2=search, actionIcon2Description=Search, actionIcon3=person, actionIcon3Description=Profile, actionIcon4=settings, actionIcon4Description=Settings
-- **One action and button**: actionIcon1=search, actionIcon1Description=Search, floatingActionButton=edit, floatingActionButtonDescription=Edit
+- **With floating button**: floatingActionButton=add, floatingActionButtonContentDescription=Add
+- **Without floating button**: (no values)
 
 ## Fidelity
 
@@ -77,20 +74,20 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 - 80 bar (`BottomAppBarTokens.ContainerHeight`) in `surface-container`, with no shape (`CornerNone`) and no shadow: the default `tonalElevation` is 0 and the bar's `Surface` has no `shadowElevation`.
 - Actions: 48 areas starting 4 from the left (`BottomAppBarHorizontalPadding`), side by side, centered in the 76 row (80 minus the 4 on top from the `contentPadding`), hence 18 from the top; 24 icons in `on-surface` (the `contentColorFor(surface-container)`).
 - Embedded FAB: 56 by 56 in the `corner-large` shape (16), in `secondary-container` (`bottomAppBarFabColor`), with no shadow (`bottomAppBarFabElevation()` is 0), with the 24 icon in `on-secondary-container` (`contentColorFor`), 12 from the top (4 of top padding plus `FABVerticalPadding` 8) and 16 from the right (4 plus `FABHorizontalPadding` 12).
-- **Fields that change the drawing (an empty field draws exactly what the bottom app bar drew before):** `containerColor` replaces the bar's `surface-container` with the role (the action icons then take `contentColorFor` that role, like Compose's default `contentColor`); `contentColor` colors the 24 action icons with the role (the embedded FAB keeps its own colors); `tonalElevation` draws the surface tint over the bar, at the opacity `(4.5 × ln(dp + 1) + 2) / 100`, only when `containerColor` is `surface` (Compose applies the overlay only to `ColorScheme.surface`) and not at 0 or empty; `horizontal` and `vertical` are the `contentPadding`: `horizontal` is the left margin of the actions (4 by default) and, added to 12, the FAB's right distance (16 by default), `vertical` is the actions' top and bottom margin and, added to 8, the FAB's top (12 by default). Empty `vertical` and `vertical` 4 draw the same bar: the actions are centered in the 80 (their center at 40, like the FAB's), with the same 4 margin above and below.
+- **Fields that change the drawing (an empty field draws exactly what the bottom app bar drew before):** `containerColor` replaces the bar's `surface-container` with the role (the action icons then take `contentColorFor` that role, like Compose's default `contentColor`); `contentColor` colors the 24 action icons with the role (the embedded FAB keeps its own colors); `tonalElevation` draws the surface tint over the bar, at the opacity `(4.5 × ln(dp + 1) + 2) / 100`, only when `containerColor` is `surface` (Compose applies the overlay only to `ColorScheme.surface`) and not at 0 or empty; `contentPaddingHorizontal` and `contentPaddingVertical` are the `contentPadding`: `contentPaddingHorizontal` is the left margin of the actions (4 by default) and, added to 12, the FAB's right distance (16 by default), `contentPaddingVertical` is the actions' top and bottom margin and, added to 8, the FAB's top (12 by default). Empty `contentPaddingVertical` and `contentPaddingVertical` 4 draw the same bar: the actions are centered in the 80 (their center at 40, like the FAB's), with the same 4 margin above and below.
 
 **Slots (named, `formatVersion` 17)**
 
 - `actions` (`RowScope.() -> Unit`, `AppBar.kt` lines 1035 to 1133) is a slot with the `icon-button`, `icon-toggle-button` and `icon` types, a hug box of 76 high starting 4 from the left; `floatingActionButton` (`() -> Unit`, same lines) is a 56 by 56 slot, 12 from the top and 16 from the right, that takes one `fab` or `extended-fab`. The compose commit is `5113b82a4ed6416d6344efa50e41db8cb65928ff`.
-- A child marking in a slot replaces its default content: with a child in `actions` the `actionIcon1` to `actionIcon4` icons are not drawn, with a child in `floatingActionButton` the FAB of the field is not drawn, and the `get_code_hints` writes `actions = { ... }` and `floatingActionButton = { ... }` with the children, with no `actionIconN`. Without children the drawing is the one of before.
+- A child marking in a slot replaces its default content: the actions exist only as `icon-button` children of `actions` (there is no `actionIconN` field to draw a default icon), with a child in `floatingActionButton` the FAB of the field is not drawn, and `get_code_hints` writes `actions = { ... }` and `floatingActionButton = { ... }` with the children. Without children in `actions` the bar draws no action.
 - A child's `weight` (Compose's `RowScope.weight`) shares the slot's free width, as the layout applies it; the `Row` of weight 1 that shrinks what exceeds the space stays a limit (see below).
 
 **What still differs from Compose**
 
 - The height of 80 does not add the system navigation bar (the bottom `windowInsets`) or the collapse on scroll (`scrollBehavior`).
 - No pressed, focus and hover states on the actions and the FAB, and no minimum 48 touch target beyond the action's own area.
-- The default content of `actions` draws up to four 48 icons (the fields) and those that exceed the space before the FAB do not shrink like the `Row` of weight 1.
+- The `actions` children that exceed the space before the FAB do not shrink like the `Row` of weight 1.
 - The icons are only those of the library set (`icons`); the `Icons.Filled` of the same name, without the mirroring ones (`AutoMirrored`).
 - The FAB of the `floatingActionButton` field is always the regular 56 one; the `fab` and `extended-fab` markings go in the slot (an `ExtendedFloatingActionButton`, for example).
 
-**Accessibility** (stage #1081; the unit is the dp, 1 dp = 1 component unit): the type has no `accessibility.role` of its own; `actionIcon1` to `actionIcon4` and the `floatingActionButton` are `button` parts, each named by its optional description field (`actionIcon1Description` and so on, `floatingActionButtonDescription`). An icon without a description is a pending item on its part (`accessible-label-missing`).
+**Accessibility** (stage #1081; the unit is the dp, 1 dp = 1 component unit): the type has no `accessibility.role` of its own; the `floatingActionButton` is a `button` part named by its optional `floatingActionButtonContentDescription` field, and each action is the `icon-button` child in `actions`, which answers for its own accessible name. A floating button without a description is a pending item on its part (`accessible-label-missing`).

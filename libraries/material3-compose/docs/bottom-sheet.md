@@ -6,13 +6,13 @@ Annotation type: `bottom-sheet` (Components layer).
 
 ## Fields
 
-| Key               | Label           | Type   | Required | Options             | Default | Description                                                                      |
-| ----------------- | --------------- | ------ | -------- | ------------------- | ------- | -------------------------------------------------------------------------------- |
-| `title`           | title           | string | no       |                     |         | Title at the top of the sheet.                                                   |
-| `style`           | style           | enum   | no       | `modal`, `standard` | `modal` | modal (ModalBottomSheet) or standard (BottomSheetScaffold).                      |
-| `dragHandle`      | dragHandle      | enum   | no       | `true`, `false`     | `true`  | false removes the handle at the top of the sheet.                                |
-| `sheetPeekHeight` | sheetPeekHeight | number | no       |                     | `56`    | Visible height of the collapsed sheet in dp. Only applies in the standard style. |
-| `items`           | items           | table  | no       | see Columns below   |         | Sheet actions, one per row.                                                      |
+| Key               | Label           | Type   | Required | Options                                   | Default            | Description                                                                               |
+| ----------------- | --------------- | ------ | -------- | ----------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------- |
+| `title`           | title           | string | no       |                                           |                    | Title at the top of the sheet.                                                            |
+| `composable`      | composable      | enum   | no       | `ModalBottomSheet`, `BottomSheetScaffold` | `ModalBottomSheet` | The composable that draws it: ModalBottomSheet (modal) or BottomSheetScaffold (standard). |
+| `dragHandle`      | dragHandle      | enum   | no       | `true`, `false`                           | `true`             | false removes the handle at the top of the sheet.                                         |
+| `sheetPeekHeight` | sheetPeekHeight | number | no       |                                           | `56`               | Visible height of the collapsed sheet in dp. Only applies with `BottomSheetScaffold`.     |
+| `items`           | items           | table  | no       | see Columns below                         |                    | Sheet actions, one per row.                                                               |
 
 Columns of `items` (one row per item):
 
@@ -25,12 +25,12 @@ Columns of `items` (one row per item):
 
 - Symbol: `androidx.compose.material3.ModalBottomSheet`
 - File (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/ModalBottomSheet.kt`
-- The `style` field chooses the symbol; values without their own case use the base one.
+- The `composable` field chooses the symbol; values without their own case use the base one.
 
-| `style`        | style              |
-| -------------- | ------------------ |
-| `modal` (base) | `ModalBottomSheet` |
-| `standard`     | standard           |
+| `composable`              | symbol                |
+| ------------------------- | --------------------- |
+| `ModalBottomSheet` (base) | `ModalBottomSheet`    |
+| `BottomSheetScaffold`     | `BottomSheetScaffold` |
 
 How the annotation becomes the call (the values below are examples; the parameter names and expressions are those of `params` and `values` in the `code`):
 
@@ -53,7 +53,7 @@ fun Sheet(onDismiss: () -> Unit) {
     }
 }
 
-// style standard: BottomSheetScaffold
+// composable BottomSheetScaffold
 BottomSheetScaffold(
     scaffoldState = rememberBottomSheetScaffoldState(),
     sheetPeekHeight = 96.dp,
@@ -67,12 +67,12 @@ Notes from the `code` (what the tool hands to the agent):
 
 > Requires @OptIn(ExperimentalMaterial3Api::class). `onDismissRequest` and `sheetState = rememberModalBottomSheetState()` connect to the screen logic, and the scrim is drawn by the composable itself. The `content` (a Column) carries the `title` in a `Text` with `MaterialTheme.typography.titleLarge` and, for each row of `items`, `ListItem(headlineContent = { Text(<label>) }, leadingContent = { Icon(Icons.Filled.<icon>, contentDescription = null) })`. With `dragHandle` set to `false`, pass `dragHandle = null`.
 
-`standard` variant: Requires @OptIn(ExperimentalMaterial3Api::class). The sheet content goes in `sheetContent = { … }` (a Column with the `title` and the `items`, as in the modal) and `sheetPeekHeight = <sheetPeekHeight>.dp`; the screen content behind the sheet goes in `content = { innerPadding -> … }`. With `dragHandle` set to `false`, pass `sheetDragHandle = null`; `scaffoldState = rememberBottomSheetScaffoldState()` connects to the screen logic.
+`BottomSheetScaffold` variant: Requires @OptIn(ExperimentalMaterial3Api::class). The sheet content goes in `sheetContent = { … }` (a Column with the `title` and the `items`, as in the modal) and `sheetPeekHeight = <sheetPeekHeight>.dp`; the screen content behind the sheet goes in `content = { innerPadding -> … }`. With `dragHandle` set to `false`, pass `sheetDragHandle = null`; `scaffoldState = rememberBottomSheetScaffoldState()` connects to the screen logic.
 
 ## Examples
 
-- **Modal**: title=Share, style=modal, dragHandle=true
-- **Collapsed standard**: title=Details, style=standard, sheetPeekHeight=96
+- **Modal**: title=Share, composable=ModalBottomSheet, dragHandle=true
+- **Collapsed standard**: title=Details, composable=BottomSheetScaffold, sheetPeekHeight=96
 
 ## Fidelity
 
@@ -95,7 +95,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 - Each item paints the `ListItem` default container, `surface` (`ListTokens.kt` line 27, `ListItem.kt` line 593), as Compose does without `colors`: a strip slightly lighter than the `surface-container-low` sheet in light and darker in dark. Whoever passes `ListItemDefaults.colors(containerColor = Color.Transparent)` does not see the strip, and the type has no field for that.
 - Maximum width of 640 (`SheetMaxWidth`, the root's `maxWidth`) and, in the standard, a minimum height of `sheetPeekHeight` (`requiredHeightIn(min = peekHeight)`, the root's `minHeight` read from the field). The modal has no minimum height.
 - Single-line label centered by the capital letter (`cap-middle`): the `label` node of each item (the `title` stays as it is) uses `font.verticalAlign: "cap-middle"` and stays `hug` in height, because the parent also measures by the text; the text box is the line, centered in the parent. Compose's `Text` centers by the font's line box (ascent and descent); the drawing centers the capital height in the box, and with Roboto the two coincide to within 1 px.
-- **Fields that change the drawing (an empty field draws exactly what the bottom sheet drew before):** each style reads its own pair of Compose parameters, as the code does: the `modal` one (`ModalBottomSheet`) reads `shape`, `containerColor`, `contentColor` and `tonalElevation`, and the `standard` one (`BottomSheetScaffold`) reads `sheetShape`, `sheetContainerColor`, `sheetContentColor`, `sheetTonalElevation` and `sheetShadowElevation`; the other style's fields change nothing. `shape` and `sheetShape` replace the top corners of 28 and the square bottom ones with the chosen corner on the four sides (Compose takes the whole shape). `containerColor` and `sheetContainerColor` replace the `surface-container-low` fill. `contentColor` and `sheetContentColor` color the title, the only `Text` that takes the `LocalContentColor`: empty, they follow the container, as `contentColorFor` does (`on-primary` over `primary`, `on-surface` by default), and the items keep their own `ListItem` colors. `tonalElevation` and `sheetTonalElevation` draw the `surface-tint` overlay at the opacity `(4.5 × ln(dp + 1) + 2) / 100` when the container color is `surface`, with the sheet's corners (none for another color, empty or 0). `sheetShadowElevation` draws the two shadows of the level that the dp falls in (up to 1 dp the level 1, then 2, 3, 4 and 5 from 2, 4, 7 and 10 dp) in the standard sheet and none at 0 dp; empty keeps level 1, and the modal sheet has no shadow field. `sheetMaxWidth` replaces the 640 ceiling of the root `maxWidth`. `scrimColor` is `codeOnly`: the scrim is a film over the whole screen that `ModalBottomSheet` draws around the sheet, outside the component's box, so the drawing cannot show it.
+- **Fields that change the drawing (an empty field draws exactly what the bottom sheet drew before):** each `composable` reads its own pair of Compose parameters, as the code does: the `ModalBottomSheet` one reads `shape`, `containerColor`, `contentColor` and `tonalElevation`, and the `BottomSheetScaffold` one reads `sheetShape`, `sheetContainerColor`, `sheetContentColor`, `sheetTonalElevation` and `sheetShadowElevation`; the other composable's fields change nothing. `shape` and `sheetShape` replace the top corners of 28 and the square bottom ones with the chosen corner on the four sides (Compose takes the whole shape). `containerColor` and `sheetContainerColor` replace the `surface-container-low` fill. `contentColor` and `sheetContentColor` color the title, the only `Text` that takes the `LocalContentColor`: empty, they follow the container, as `contentColorFor` does (`on-primary` over `primary`, `on-surface` by default), and the items keep their own `ListItem` colors. `tonalElevation` and `sheetTonalElevation` draw the `surface-tint` overlay at the opacity `(4.5 × ln(dp + 1) + 2) / 100` when the container color is `surface`, with the sheet's corners (none for another color, empty or 0). `sheetShadowElevation` draws the two shadows of the level that the dp falls in (up to 1 dp the level 1, then 2, 3, 4 and 5 from 2, 4, 7 and 10 dp) in the standard sheet and none at 0 dp; empty keeps level 1, and the modal sheet has no shadow field. `sheetMaxWidth` replaces the 640 ceiling of the root `maxWidth`. `scrimColor` is `codeOnly`: the scrim is a film over the whole screen that `ModalBottomSheet` draws around the sheet, outside the component's box, so the drawing cannot show it.
 
 **Slots (named, `formatVersion` 17)**
 

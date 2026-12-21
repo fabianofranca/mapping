@@ -73,9 +73,6 @@ const ITEMS = [
 ];
 const BASE: Record<string, Values> = {
   'bottom-app-bar': {
-    actionIcon1: 'check',
-    actionIcon2: 'edit',
-    actionIcon3: 'favorite',
     floatingActionButton: 'add',
   },
   'navigation-bar': { items: ITEMS },
@@ -127,24 +124,12 @@ for (const id of ['bottom-app-bar', 'navigation-bar']) {
   });
 }
 
+// The action icons are `icon-button` children of the `actions` slot (each draws its own color), so `contentColor`
+// colors nothing the bar draws itself: it is a code-only parameter.
 describe('bottom-app-bar contentColor', () => {
-  const iconColors = (values: Values, mode: Mode = 'light') =>
-    all(draw('bottom-app-bar', { ...BASE['bottom-app-bar'], ...values }, mode).root)
-      .filter((n) => n.type === 'path' && n.visible)
-      .map(fillOf);
-  it('a role colors the action icons and the FAB keeps its own color', () => {
-    for (const mode of ['light', 'dark'] as const) {
-      const got = iconColors({ contentColor: 'error' }, mode);
-      expect(got.filter((c) => c === tokens(mode)['error'])).toHaveLength(3);
-      expect(got).toContain(tokens(mode)['on-secondary-container']);
-    }
-  });
-  it('empty keeps on-surface; a container color alone gives its content color', () => {
-    expect(iconColors({})[0]).toBe(tokens()['on-surface']);
-    expect(iconColors({ containerColor: 'primary' })[0]).toBe(tokens()['on-primary']);
-    expect(iconColors({ containerColor: 'primary', contentColor: 'error' })[0]).toBe(
-      tokens()['error'],
-    );
+  it('is a code-only field of the type', () => {
+    const field = typeOf('bottom-app-bar').fields.find((f) => f.key === 'contentColor');
+    expect(field?.codeOnly).toBe(true);
   });
 });
 
@@ -163,13 +148,13 @@ describe('bottom-app-bar horizontal and vertical (contentPadding)', () => {
     expect(d.fabLeft).toBe(w - 16 - 56);
   });
   it('horizontal moves the actions and the FAB', () => {
-    const d = at({ horizontal: 20 });
+    const d = at({ contentPaddingHorizontal: 20 });
     const e = at({});
     expect(d.left).toBe(20);
     expect(d.fabLeft).toBe(e.fabLeft - 16);
   });
   it('vertical moves the actions down and the FAB', () => {
-    const d = at({ vertical: 10 });
+    const d = at({ contentPaddingVertical: 10 });
     const e = at({});
     expect(d.fabTop).toBe(18);
     expect(d.top).not.toBe(e.top);

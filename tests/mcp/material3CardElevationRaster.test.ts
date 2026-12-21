@@ -43,8 +43,8 @@ function below(values: Record<string, unknown>): number[] {
 
 describe('card shadow in the raster (CL1.1)', () => {
   it('defaultElevation 12 paints a shadow below the card, longer than the plain elevated one', () => {
-    const plain = below({ title: 'T', style: 'elevated' });
-    const high = below({ title: 'T', style: 'elevated', defaultElevation: 12 });
+    const plain = below({ title: 'T', composable: 'ElevatedCard' });
+    const high = below({ title: 'T', composable: 'ElevatedCard', defaultElevation: 12 });
     const reach = (px: number[]) => px.filter((v) => v < 250).length;
     expect(reach(plain)).toBeGreaterThan(0);
     expect(high[2]).toBeLessThan(255);

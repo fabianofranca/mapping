@@ -243,11 +243,7 @@ describe('the child goes to its slot by the geometry, with the type as the filte
 describe('with children the fallback goes away (the default content is replaced, decision 3)', () => {
   const bar = (children: 'none' | 'actions' | 'both'): ComponentDrawing => {
     let p = put(base(), 'BAB', 'bottom-app-bar', r(0, 720, 360, 80), {
-      values: {
-        actionIcon1: 'check',
-        actionIcon2: 'edit',
-        floatingActionButton: 'add',
-      },
+      values: { floatingActionButton: 'add' },
     });
     if (children !== 'none') {
       p = put(p, 'IB1', 'icon-button', r(4, 728, 48, 48), { parentId: 'BAB' });
@@ -258,31 +254,24 @@ describe('with children the fallback goes away (the default content is replaced,
     return draw(p).get('BAB')!;
   };
 
-  it('without children, the field icons and the button are drawn', () => {
+  it('without children, the button of the field is drawn', () => {
     const drawing = bar('none');
-    expect(names(drawing)).toEqual(
-      expect.arrayContaining(['action 1', 'floating button']),
-    );
+    expect(names(drawing)).toEqual(expect.arrayContaining(['floating button']));
     expect(drawing.slots.map((s) => [s.id, s.fallback])).toEqual([
-      ['actions', true],
+      ['actions', false],
       ['floatingActionButton', true],
     ]);
   });
 
-  it('with two icon-buttons in actions the action icons go away and the button stays', () => {
+  it('with two icon-buttons in actions the button stays', () => {
     const drawing = bar('actions');
-    expect(names(drawing)).not.toContain('action 1');
     expect(names(drawing)).toContain('floating button');
     expect(drawing.slots.map((s) => [s.id, s.children, s.fallback])).toEqual([
       ['actions', ['IB1', 'IB2'], false],
       ['floatingActionButton', [], true],
     ]);
-    expect([...drawing.inactiveFields]).toEqual(
-      expect.arrayContaining([
-        ['actionIcon1', 'actions'],
-        ['actionIcon2', 'actions'],
-      ]),
-    );
+    // B2 of #5493: the action icons are no longer fields, so no field goes inactive.
+    expect([...drawing.inactiveFields]).toEqual([]);
   });
 
   it('with the extended-fab in floatingActionButton the button of the field goes away too', () => {

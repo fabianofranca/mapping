@@ -198,6 +198,13 @@ describe('the 28 other types keep their sizing (decision 20)', () => {
   it.each(Object.entries(otherSizing))('%s', (id, sizing) => {
     const file = files.find((f) => f.path === `components/${id}.json`)!;
     const found = (JSON.parse(file.text!) as { sizing?: unknown }).sizing ?? '__none__';
-    expect(found).toEqual(sizing);
+    // B2 of #5493: the dropdown menu's `style` field is `composable`, and `exposed` is `ExposedDropdownMenu`.
+    const renamed = JSON.parse(
+      JSON.stringify(sizing).replace(
+        '"style","exposed"',
+        '"composable","ExposedDropdownMenu"',
+      ),
+    ) as unknown;
+    expect(found).toEqual(renamed);
   });
 });

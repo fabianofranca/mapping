@@ -26,8 +26,6 @@ export const migration = spec23.migrations?.find((m) => m.from === 22 && m.to ==
 function oldIconType(t: SpecAnnotationType): SpecAnnotationType {
   const labels: Record<string, string> = {
     icon: 'imageVector',
-    'icon-button': 'icon',
-    'icon-toggle-button': 'icon',
   };
   const out: SpecAnnotationType = { ...t };
   if (labels[t.id] !== undefined) out.labelField = labels[t.id]!;
@@ -48,6 +46,12 @@ function oldIconType(t: SpecAnnotationType): SpecAnnotationType {
 /** The package as it was at version 22: the 35 fields are `string` with the Compose names as suggestions. */
 export function asVersion22(spec: Spec): Spec {
   const steps = migration?.steps ?? [];
+  // B2 of #5493: some of the 35 fields were renamed after version 23 (`button.icon` is `contentIcon`): the 22 -> 23
+  // steps still carry the version 22 key.
+  const renames = (spec.migrations ?? [])
+    .filter((m) => m.from === 23 && m.to === 27)
+    .flatMap((m) => m.steps)
+    .flatMap((x) => (x.op === 'rename-field' ? [x] : []));
   const compose = (type: string, field: string): Record<string, string> => {
     const s = steps.find(
       (x) => x.op === 'map-values' && x.type === type && x.field === field,
@@ -56,6 +60,8 @@ export function asVersion22(spec: Spec): Spec {
   };
   const revert = (type: string, f: SpecField, path: string): SpecField => {
     if (f.type !== 'icon') return f;
+    // a field renamed after version 23 stays an `icon` here: the reconstruction keeps the current key
+    if (renames.some((r) => r.type === type && r.to === f.key)) return f;
     const values = compose(type, path);
     const back = Object.fromEntries(Object.entries(values).map(([k, v]) => [v, k]));
     const { default: def, ...rest } = f as SpecField & { default?: string };
@@ -66,20 +72,40 @@ export function asVersion22(spec: Spec): Spec {
       ...(def === undefined ? {} : { default: back[def] ?? def }),
     } as SpecField;
   };
+  // The version 22 key of a field that later versions renamed or removed: it stays beside the current one, as a
+  // `string` with the Compose names, so the 22 -> 23 step has a field to map.
+  const removedFields = (t: SpecAnnotationType): SpecField[] =>
+    steps.flatMap((x) =>
+      x.op === 'map-values' &&
+      x.type === t.id &&
+      !x.field.includes('.') &&
+      !(t.fields ?? []).some((f) => f.key === x.field)
+        ? [
+            {
+              key: x.field,
+              label: x.field,
+              type: 'string',
+              suggestions: Object.keys(x.values),
+            } as SpecField,
+          ]
+        : [],
+    );
   const layers = spec.layers.map((l) => ({
     ...l,
     annotationTypes: l.annotationTypes.map((t): SpecAnnotationType => ({
       ...t,
-      fields: (t.fields ?? []).map((f) =>
-        f.type === 'table'
-          ? {
-              ...f,
-              columns: (f.columns ?? []).map((c) =>
-                revert(t.id, c as SpecField, `${f.key}.${c.key}`),
-              ),
-            }
-          : revert(t.id, f, f.key),
-      ),
+      fields: (t.fields ?? [])
+        .map((f) =>
+          f.type === 'table'
+            ? {
+                ...f,
+                columns: (f.columns ?? []).map((c) =>
+                  revert(t.id, c as SpecField, `${f.key}.${c.key}`),
+                ),
+              }
+            : revert(t.id, f, f.key),
+        )
+        .concat(removedFields(t)),
     })),
   }));
   return {

@@ -303,7 +303,13 @@ describe('M5 group A — bottom-sheet', () => {
   const sheet = (extra: Values = {}, mode: Mode = 'light') =>
     drawHug(
       'bottom-sheet',
-      { title: 'Share', style: 'modal', dragHandle: 'true', items, ...extra },
+      {
+        title: 'Share',
+        composable: 'ModalBottomSheet',
+        dragHandle: 'true',
+        items,
+        ...extra,
+      },
       WIDTH,
       mode,
     );
@@ -321,8 +327,8 @@ describe('M5 group A — bottom-sheet', () => {
 
   it('modal without a shadow (the tonalElevation of Level1 casts none); standard with the level 1 shadow', () => {
     for (const mode of MODES) {
-      expect(sheet({ style: 'modal' }, mode).root.effects).toEqual([]);
-      const standard = sheet({ style: 'standard' }, mode).root.effects;
+      expect(sheet({ composable: 'ModalBottomSheet' }, mode).root.effects).toEqual([]);
+      const standard = sheet({ composable: 'BottomSheetScaffold' }, mode).root.effects;
       expectElevation(standard, 1, mode);
     }
   });
@@ -395,7 +401,7 @@ describe('M5 group A — bottom-sheet', () => {
     expect(
       hugHeight(
         'bottom-sheet',
-        { title: 'Share', dragHandle: 'true', style: 'modal', items },
+        { title: 'Share', dragHandle: 'true', composable: 'ModalBottomSheet', items },
         WIDTH,
       ),
     ).toBe(48 + (8 + 28 + 16) + 3 * 56 + 16);
@@ -407,7 +413,7 @@ describe('M5 group A — bottom-sheet', () => {
       measureComponent(
         entryOf('bottom-sheet').component!,
         valuesOf('bottom-sheet', {
-          style: 'standard',
+          composable: 'BottomSheetScaffold',
           sheetPeekHeight: peek,
           dragHandle: 'true',
         }),
@@ -419,7 +425,7 @@ describe('M5 group A — bottom-sheet', () => {
     const modal = measureComponent(
       entryOf('bottom-sheet').component!,
       valuesOf('bottom-sheet', {
-        style: 'modal',
+        composable: 'ModalBottomSheet',
         sheetPeekHeight: 300,
         dragHandle: 'true',
       }),

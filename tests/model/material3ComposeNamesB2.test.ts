@@ -19,7 +19,11 @@ describe('Material 3 names (B2): the keys follow Compose', () => {
       ['contentText', 'contentIcon', 'composable', 'borderWidth', 'borderColor'],
       ['label', 'icon', 'style', 'color'],
     ],
-    ['button', ['contentPaddingHorizontal', 'contentPaddingVertical'], ['horizontal', 'vertical']],
+    [
+      'button',
+      ['contentPaddingHorizontal', 'contentPaddingVertical'],
+      ['horizontal', 'vertical'],
+    ],
     ['fab', ['content', 'composable'], ['icon', 'size']],
     [
       'chip',
@@ -60,13 +64,26 @@ describe('Material 3 names (B2): the keys follow Compose', () => {
       ['composable', 'paddingHorizontal', 'paddingStart', 'paddingEnd'],
       ['orientation', 'inset', 'insetStart', 'insetEnd'],
     ],
-    ['dropdown-menu', ['composable', 'borderWidth', 'borderColor'], ['style', 'width', 'color']],
-    ['alert-dialog', ['composable', 'iconContentDescription'], ['style', 'contentDescription']],
+    [
+      'dropdown-menu',
+      ['composable', 'borderWidth', 'borderColor'],
+      ['style', 'width', 'color'],
+    ],
+    [
+      'alert-dialog',
+      ['composable', 'iconContentDescription'],
+      ['style', 'contentDescription'],
+    ],
     ['badge', ['content'], ['count', 'style']],
     [
       'bottom-app-bar',
       ['floatingActionButtonContentDescription', 'contentPaddingHorizontal'],
-      ['actionIcon1', 'actionIcon4Description', 'floatingActionButtonDescription', 'horizontal'],
+      [
+        'actionIcon1',
+        'actionIcon4Description',
+        'floatingActionButtonDescription',
+        'horizontal',
+      ],
     ],
     ['carousel', ['composable', 'contentPaddingHorizontal'], ['style', 'horizontal']],
   ])('%s has %j and none of %j', (id, present, absent) => {
@@ -87,8 +104,14 @@ describe('Material 3 names (B2): the keys follow Compose', () => {
       'FloatingActionButton',
       'LargeFloatingActionButton',
     ]);
-    expect(optionsOf('divider', 'composable')).toEqual(['HorizontalDivider', 'VerticalDivider']);
-    expect(optionsOf('date-picker', 'composable')).toEqual(['DatePicker', 'DateRangePicker']);
+    expect(optionsOf('divider', 'composable')).toEqual([
+      'HorizontalDivider',
+      'VerticalDivider',
+    ]);
+    expect(optionsOf('date-picker', 'composable')).toEqual([
+      'DatePicker',
+      'DateRangePicker',
+    ]);
   });
 
   it('a Button writes its text in `content = { Text(<contentText>) }`', () => {
@@ -106,7 +129,8 @@ describe('Material 3 names (B2): the keys follow Compose', () => {
 
   it('every field label is its key, in the types of the group', () => {
     for (const id of ['button', 'badge', 'divider', 'list-item'])
-      for (const f of typeOf(id).fields) expect(f.label ?? f.key, `${id}.${f.key}`).toBe(f.key);
+      for (const f of typeOf(id).fields)
+        expect(f.label ?? f.key, `${id}.${f.key}`).toBe(f.key);
   });
 });
 
@@ -134,7 +158,10 @@ describe('Material 3 names (B2): old projects update with their values', () => {
         values: { label: 'Save', style: 'tonal', color: 'primary', horizontal: 8 },
       },
     ]);
-    const v = valuesOf(runLibraryMigrations(p, spec, 24, { newId: idGen('N') }).project, 'A1');
+    const v = valuesOf(
+      runLibraryMigrations(p, spec, 24, { newId: idGen('N') }).project,
+      'A1',
+    );
     expect(v['contentText']).toBe('Save');
     expect(v['composable']).toBe('FilledTonalButton');
     expect(v['borderColor']).toBe('primary');
@@ -156,7 +183,7 @@ describe('Material 3 names (B2): old projects update with their values', () => {
     const out = runLibraryMigrations(p, spec, 24, { newId: idGen('N') });
     expect(valuesOf(out.project, 'A1')['content']).toBe('3');
     expect(valuesOf(out.project, 'A1')).not.toHaveProperty('style');
-    expect(valuesOf(out.project, 'A2')).not.toHaveProperty('content');
+    expect(valuesOf(out.project, 'A2')['content'] ?? null).toBeNull();
   });
 
   it('renames a divider inset and its orientation', () => {
@@ -174,7 +201,10 @@ describe('Material 3 names (B2): old projects update with their values', () => {
         values: { orientation: 'vertical', inset: 16, insetStart: 4 },
       },
     ]);
-    const v = valuesOf(runLibraryMigrations(p, spec, 24, { newId: idGen('N') }).project, 'A1');
+    const v = valuesOf(
+      runLibraryMigrations(p, spec, 24, { newId: idGen('N') }).project,
+      'A1',
+    );
     expect(v['composable']).toBe('VerticalDivider');
     expect(v['paddingHorizontal']).toBe(16);
     expect(v['paddingStart']).toBe(4);
@@ -211,9 +241,11 @@ describe('Material 3 names (B2): old projects update with their values', () => {
     const parent = valuesOf(out.project, 'A1');
     expect(parent).not.toHaveProperty('actionIcon1');
     expect(parent['floatingActionButtonContentDescription']).toBe('Add');
-    const children = out.project.markings.filter((m) => m.parentId === 'M1' && m.slot === 'actions');
+    const children = out.project.markings.filter(
+      (m) => m.parentId === 'M1' && m.slot === 'actions',
+    );
     expect(children).toHaveLength(2);
-    expect(out.markings).toBe(2);
+    expect(out.created).toHaveLength(2);
     expect(out.losses).toEqual([]);
   });
 });

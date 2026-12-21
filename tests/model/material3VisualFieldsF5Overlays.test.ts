@@ -147,14 +147,14 @@ const sheetTitle = (values: Values, mode: Mode = 'light') =>
 /** The field pair each style reads: the modal one (`ModalBottomSheet`) and the standard one (`BottomSheetScaffold`). */
 const SHEET_STYLES = [
   {
-    style: 'modal',
+    style: 'ModalBottomSheet',
     shape: 'shape',
     container: 'containerColor',
     content: 'contentColor',
     tonal: 'tonalElevation',
   },
   {
-    style: 'standard',
+    style: 'BottomSheetScaffold',
     shape: 'sheetShape',
     container: 'sheetContainerColor',
     content: 'sheetContentColor',
@@ -165,23 +165,23 @@ const SHEET_STYLES = [
 describe('bottom-sheet containerColor and sheetContainerColor', () => {
   for (const s of SHEET_STYLES) {
     describe(s.style, () => {
-      colorCases('bottom-sheet', s.container, { style: s.style }, (v, m) =>
+      colorCases('bottom-sheet', s.container, { composable: s.style }, (v, m) =>
         fillOf(sheetRoot(v, m)),
       );
       it('empty keeps surface-container-low', () => {
-        expect(fillOf(sheetRoot({ style: s.style }))).toBe(
+        expect(fillOf(sheetRoot({ composable: s.style }))).toBe(
           tokens()['surface-container-low'],
         );
       });
     });
   }
   it("a style does not read the other style's field", () => {
-    expect(fillOf(sheetRoot({ style: 'modal', sheetContainerColor: 'error' }))).toBe(
-      tokens()['surface-container-low'],
-    );
-    expect(fillOf(sheetRoot({ style: 'standard', containerColor: 'error' }))).toBe(
-      tokens()['surface-container-low'],
-    );
+    expect(
+      fillOf(sheetRoot({ composable: 'ModalBottomSheet', sheetContainerColor: 'error' })),
+    ).toBe(tokens()['surface-container-low']);
+    expect(
+      fillOf(sheetRoot({ composable: 'BottomSheetScaffold', containerColor: 'error' })),
+    ).toBe(tokens()['surface-container-low']);
   });
 });
 
@@ -189,7 +189,7 @@ describe('bottom-sheet shape and sheetShape', () => {
   for (const s of SHEET_STYLES) {
     for (const [option, radius] of Object.entries(RADIUS))
       it(`${s.style} ${s.shape} ${option} rounds the four corners with ${radius}`, () => {
-        expect(corners(sheetRoot({ style: s.style, [s.shape]: option }))).toEqual([
+        expect(corners(sheetRoot({ composable: s.style, [s.shape]: option }))).toEqual([
           radius,
           radius,
           radius,
@@ -197,34 +197,34 @@ describe('bottom-sheet shape and sheetShape', () => {
         ]);
       });
     it(`${s.style} empty keeps the top corners of 28`, () => {
-      expect(corners(sheetRoot({ style: s.style }))).toEqual([28, 28, 0, 0]);
+      expect(corners(sheetRoot({ composable: s.style }))).toEqual([28, 28, 0, 0]);
     });
   }
   it("a style does not read the other style's field", () => {
-    expect(corners(sheetRoot({ style: 'modal', sheetShape: 'none' }))).toEqual([
-      28, 28, 0, 0,
-    ]);
-    expect(corners(sheetRoot({ style: 'standard', shape: 'none' }))).toEqual([
-      28, 28, 0, 0,
-    ]);
+    expect(
+      corners(sheetRoot({ composable: 'ModalBottomSheet', sheetShape: 'none' })),
+    ).toEqual([28, 28, 0, 0]);
+    expect(
+      corners(sheetRoot({ composable: 'BottomSheetScaffold', shape: 'none' })),
+    ).toEqual([28, 28, 0, 0]);
   });
 });
 
 describe('bottom-sheet contentColor and sheetContentColor (the title)', () => {
   for (const s of SHEET_STYLES) {
     describe(s.style, () => {
-      colorCases('bottom-sheet', s.content, { style: s.style }, (v, m) =>
+      colorCases('bottom-sheet', s.content, { composable: s.style }, (v, m) =>
         fillOf(sheetTitle(v, m)),
       );
       it('empty keeps on-surface; a container color alone gives its content color', () => {
-        expect(fillOf(sheetTitle({ style: s.style }))).toBe(tokens()['on-surface']);
-        expect(fillOf(sheetTitle({ style: s.style, [s.container]: 'primary' }))).toBe(
-          tokens()['on-primary'],
-        );
+        expect(fillOf(sheetTitle({ composable: s.style }))).toBe(tokens()['on-surface']);
+        expect(
+          fillOf(sheetTitle({ composable: s.style, [s.container]: 'primary' })),
+        ).toBe(tokens()['on-primary']);
         expect(
           fillOf(
             sheetTitle({
-              style: s.style,
+              composable: s.style,
               [s.container]: 'primary',
               [s.content]: 'error',
             }),
@@ -238,7 +238,7 @@ describe('bottom-sheet contentColor and sheetContentColor (the title)', () => {
 describe('bottom-sheet tonalElevation and sheetTonalElevation', () => {
   for (const s of SHEET_STYLES) {
     const overlay = (values: Values, mode: Mode = 'light') =>
-      named(sheetRoot({ style: s.style, ...values }, mode), 'tonal elevation')[0];
+      named(sheetRoot({ composable: s.style, ...values }, mode), 'tonal elevation')[0];
     describe(s.style, () => {
       for (const dp of [1, 3, 8])
         it(`${dp} dp over a surface container draws the surface tint at Compose's opacity`, () => {
@@ -268,7 +268,7 @@ describe('bottom-sheet tonalElevation and sheetTonalElevation', () => {
 
 describe('bottom-sheet sheetShadowElevation (the standard sheet)', () => {
   const shadows = (values: Values) =>
-    shadowsOf(sheetRoot({ style: 'standard', ...values }));
+    shadowsOf(sheetRoot({ composable: 'BottomSheetScaffold', ...values }));
   it('empty keeps the level 1 shadows', () => {
     expect(shadows({})).toEqual(LEVELS[1]);
   });
@@ -286,9 +286,9 @@ describe('bottom-sheet sheetShadowElevation (the standard sheet)', () => {
     expect(shadows({ sheetShadowElevation: 0 })).toEqual([]);
   });
   it('the modal sheet has no shadow field and stays without a shadow', () => {
-    expect(shadowsOf(sheetRoot({ style: 'modal', sheetShadowElevation: 8 }))).toEqual(
-      shadowsOf(sheetRoot({ style: 'modal' })),
-    );
+    expect(
+      shadowsOf(sheetRoot({ composable: 'ModalBottomSheet', sheetShadowElevation: 8 })),
+    ).toEqual(shadowsOf(sheetRoot({ composable: 'ModalBottomSheet' })));
   });
 });
 
@@ -301,15 +301,15 @@ describe('bottom-sheet sheetMaxWidth', () => {
       { ...defaultValues(entry.type), ...SHEET, ...values } as never,
       'width',
     ).max;
-  for (const style of ['modal', 'standard']) {
+  for (const style of ['ModalBottomSheet', 'BottomSheetScaffold']) {
     it(`${style}: empty keeps 640`, () => {
-      expect(ceiling({ style })).toBe(640);
+      expect(ceiling({ composable: style })).toBe(640);
     });
     it(`${style}: a smaller value narrows the sheet`, () => {
-      expect(ceiling({ style, sheetMaxWidth: 500 })).toBe(500);
+      expect(ceiling({ composable: style, sheetMaxWidth: 500 })).toBe(500);
     });
     it(`${style}: a larger value widens it`, () => {
-      expect(ceiling({ style, sheetMaxWidth: 800 })).toBe(800);
+      expect(ceiling({ composable: style, sheetMaxWidth: 800 })).toBe(800);
     });
   }
 });
@@ -419,7 +419,8 @@ describe('alert-dialog tonalElevation', () => {
 // ---------------------------------------------------------------- dropdown-menu
 const ITEMS = [{ text: 'Edit' }, { text: 'Copy', leadingIcon: 'edit' }];
 const menuRoot = (values: Values, mode: Mode = 'light') =>
-  draw('dropdown-menu', { style: 'menu', items: ITEMS, ...values }, mode).root;
+  draw('dropdown-menu', { composable: 'DropdownMenu', items: ITEMS, ...values }, mode)
+    .root;
 const menuNode = (values: Values, mode: Mode = 'light') =>
   named(menuRoot(values, mode), 'menu').find((n) => n.type === 'frame')!;
 
@@ -429,9 +430,9 @@ describe('dropdown-menu containerColor', () => {
     expect(fillOf(menuNode({}))).toBe(tokens()['surface-container']);
   });
   it('also fills the menu of the exposed style', () => {
-    expect(fillOf(menuNode({ style: 'exposed', containerColor: 'error' }))).toBe(
-      tokens()['error'],
-    );
+    expect(
+      fillOf(menuNode({ composable: 'ExposedDropdownMenu', containerColor: 'error' })),
+    ).toBe(tokens()['error']);
   });
 });
 
@@ -505,40 +506,53 @@ describe('dropdown-menu width and color (Compose: border = BorderStroke(width, c
     expect(stroke({})?.width ?? 0).toBe(0);
   });
   it('a width draws a border of that thickness, in outline by default', () => {
-    expect(stroke({ width: 2 })?.width).toBe(2);
-    expect(solid(stroke({ width: 2 })!.paints)).toBe(tokens()['outline']);
+    expect(stroke({ borderWidth: 2 })?.width).toBe(2);
+    expect(solid(stroke({ borderWidth: 2 })!.paints)).toBe(tokens()['outline']);
   });
   for (const mode of ['light', 'dark'] as const)
-    for (const role of optionsOf('dropdown-menu', 'color'))
+    for (const role of optionsOf('dropdown-menu', 'borderColor'))
       it(`color ${role} in ${mode}`, () => {
-        expect(solid(stroke({ width: 1, color: role }, mode)!.paints)).toBe(
+        expect(solid(stroke({ borderWidth: 1, borderColor: role }, mode)!.paints)).toBe(
           tokens(mode)[kebab(role)],
         );
       });
   it('a color without a width draws no border (Compose needs both)', () => {
-    expect(stroke({ color: 'error' })?.width ?? 0).toBe(0);
+    expect(stroke({ borderColor: 'error' })?.width ?? 0).toBe(0);
   });
 });
 
 describe('empty fields draw what they drew before', () => {
   const cases: [string, Values][] = [
-    ['bottom-sheet', { ...SHEET, style: 'modal' }],
-    ['bottom-sheet', { ...SHEET, style: 'standard', sheetPeekHeight: 120 }],
-    ['bottom-sheet', { ...SHEET, style: 'modal', dragHandle: 'false' }],
-    ['bottom-sheet', { style: 'standard' }],
+    ['bottom-sheet', { ...SHEET, composable: 'ModalBottomSheet' }],
+    [
+      'bottom-sheet',
+      { ...SHEET, composable: 'BottomSheetScaffold', sheetPeekHeight: 120 },
+    ],
+    ['bottom-sheet', { ...SHEET, composable: 'ModalBottomSheet', dragHandle: 'false' }],
+    ['bottom-sheet', { composable: 'BottomSheetScaffold' }],
     ['alert-dialog', DIALOG],
-    ['alert-dialog', { ...DIALOG, style: 'basic' }],
+    ['alert-dialog', { ...DIALOG, composable: 'BasicAlertDialog' }],
     ['alert-dialog', { confirmButton: 'OK' }],
     ['alert-dialog', {}],
-    ['dropdown-menu', { style: 'menu', items: ITEMS }],
-    ['dropdown-menu', { style: 'menu', items: ITEMS, expanded: 'false' }],
+    ['dropdown-menu', { composable: 'DropdownMenu', items: ITEMS }],
+    ['dropdown-menu', { composable: 'DropdownMenu', items: ITEMS, expanded: 'false' }],
     [
       'dropdown-menu',
-      { style: 'exposed', items: ITEMS, label: 'Country', value: 'Brazil' },
+      {
+        composable: 'ExposedDropdownMenu',
+        items: ITEMS,
+        label: 'Country',
+        value: 'Brazil',
+      },
     ],
     [
       'dropdown-menu',
-      { style: 'exposed', items: ITEMS, label: 'Country', interaction: 'focused' },
+      {
+        composable: 'ExposedDropdownMenu',
+        items: ITEMS,
+        label: 'Country',
+        interaction: 'focused',
+      },
     ],
   ];
   for (const [id, values] of cases)

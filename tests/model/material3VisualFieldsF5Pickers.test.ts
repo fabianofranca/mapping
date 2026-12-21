@@ -83,13 +83,13 @@ const DATE_SINGLE: Values = {
   displayedMonth: 'October 2025',
   month: 10,
   year: 2025,
-  selection: 'single',
+  composable: 'DatePicker',
   selectedDay: 15,
 };
 const DATE_TODAY: Values = { ...DATE_SINGLE, today: 22 };
 const DATE_RANGE: Values = {
   ...DATE_SINGLE,
-  selection: 'range',
+  composable: 'DateRangePicker',
   rangeStartDay: 10,
   rangeEndDay: 20,
 };

@@ -157,16 +157,16 @@ function screen(): Project {
   add('L1', 'list-item', 'components', r(0, 70, 360, 56), { headlineContent: 'Ana' });
   add('L2', 'list-item', 'components', r(0, 130, 360, 56), { headlineContent: 'Bruno' });
   add('BT', 'button', 'components', r(16, 640, 140, 48), {
-    label: 'Cancel',
-    style: 'outlined',
+    contentText: 'Cancel',
+    composable: 'OutlinedButton',
   });
-  add('FB', 'fab', 'components', r(280, 700, 56, 56), { icon: 'add' });
+  add('FB', 'fab', 'components', r(280, 700, 56, 56), { content: 'add' });
   // A bottom-app-bar with two icon-buttons in `actions` and an extended-fab in `floatingActionButton`, one
-  // with the field icons only, and a top-app-bar with an icon at the left and two at the right.
-  const bar = { actionIcon1: 'check', actionIcon2: 'edit', floatingActionButton: 'add' };
+  // with no children, and a top-app-bar with an icon at the left and two at the right.
+  const bar = { floatingActionButton: 'add' };
   add('BAB', 'bottom-app-bar', 'components', r(0, 0, 360, 80), bar, 'BARS');
-  add('BI1', 'icon-button', 'components', r(4, 4, 48, 48), { icon: 'check' }, 'BARS');
-  add('BI2', 'icon-button', 'components', r(52, 4, 48, 48), { icon: 'edit' }, 'BARS');
+  add('BI1', 'icon-button', 'components', r(4, 4, 48, 48), { content: 'check' }, 'BARS');
+  add('BI2', 'icon-button', 'components', r(52, 4, 48, 48), { content: 'edit' }, 'BARS');
   add(
     'BXF',
     'extended-fab',
@@ -177,13 +177,13 @@ function screen(): Project {
   );
   add('BAB0', 'bottom-app-bar', 'components', r(0, 120, 360, 80), bar, 'BARS');
   add('TAB', 'top-app-bar', 'components', r(0, 240, 360, 64), { title: 'Home' }, 'BARS');
-  add('TI1', 'icon-button', 'components', r(4, 248, 48, 48), { icon: 'menu' }, 'BARS');
+  add('TI1', 'icon-button', 'components', r(4, 248, 48, 48), { content: 'menu' }, 'BARS');
   add(
     'TI2',
     'icon-button',
     'components',
     r(256, 248, 48, 48),
-    { icon: 'search' },
+    { content: 'search' },
     'BARS',
   );
   add(
@@ -191,7 +191,7 @@ function screen(): Project {
     'icon-button',
     'components',
     r(304, 248, 48, 48),
-    { icon: 'more_vert' },
+    { content: 'more_vert' },
     'BARS',
   );
   return p;
@@ -279,13 +279,13 @@ describe('screen mapped with the Material 3 (Compose) library', () => {
     );
     const button = flatten(hints.tree)[0]!;
     const block = hints.codes[button.code!]!;
-    expect(button.code).toBe('material3-compose/button#outlined');
+    expect(button.code).toBe('material3-compose/button#OutlinedButton');
     expect(block.symbol).toBe(`${M3}.OutlinedButton`);
     expect(block.definition?.path).toMatch(/\/material3\/Button\.kt$/);
     expect(block).not.toHaveProperty('variants');
     expect(hints.types['material3-compose/button']).toMatchObject({
       symbol: `${M3}.Button`,
-      variants: { field: 'style' },
+      variants: { field: 'composable' },
     });
   });
 
@@ -343,20 +343,20 @@ describe('bars with child markings in their slots (SL7 of #1080, R3 and R17)', (
     );
     const code = hints.types['material3-compose/bottom-app-bar']!;
     expect(code.notes).toMatch(/actions = \{/);
-    expect(code.notes).toMatch(/child markings/i);
+    expect(code.notes).toMatch(/child marking/i);
   });
 
-  it('the bottom-app-bar without children: the args of always (the icons of the fields, no slot arg)', async () => {
+  it('the bottom-app-bar without children: the args of always (no slot arg)', async () => {
     const hints = await hintsOf('MBAB0');
     expect(slotArgs(hints)).toEqual([]);
-    // Today's answer: the field args (the ones the type maps) and the icons of the fields in `values`.
+    // Today's answer: the field args (the ones the type maps) and the `values`.
     expect(argsOf(hints).map((arg) => arg.field)).toEqual([
       'containerColor',
       'contentColor',
       'tonalElevation',
     ]);
     expect(hints.tree.annotations![0]).toMatchObject({
-      values: { actionIcon1: 'check', actionIcon2: 'edit', floatingActionButton: 'add' },
+      values: { floatingActionButton: 'add' },
     });
   });
 
