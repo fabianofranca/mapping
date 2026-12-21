@@ -555,7 +555,7 @@ describe('component.schema.json', () => {
       }
     });
 
-    it('rejects invalid values and formatVersion 6', () => {
+    it('rejects invalid values and formatVersion 7', () => {
       for (const stroke of [
         { cap: 'pontudo' },
         { join: 'redondo' },
@@ -566,7 +566,7 @@ describe('component.schema.json', () => {
           checkSchema(schema, v4(stroke)).length,
           JSON.stringify(stroke),
         ).toBeGreaterThan(0);
-      expect(checkSchema(schema, { ...v4({}), formatVersion: 6 }).length).toBeGreaterThan(
+      expect(checkSchema(schema, { ...v4({}), formatVersion: 7 }).length).toBeGreaterThan(
         0,
       );
     });

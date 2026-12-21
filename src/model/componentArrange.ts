@@ -39,6 +39,7 @@ import {
   markingComponent,
   type ComponentCatalog,
   type MarkingComponent,
+  markingSlotOffers,
 } from './componentCatalog';
 import { mayLieOutside } from './edgeRule';
 import { typeSlots } from './specSlots';
@@ -250,6 +251,7 @@ function containerOf(
   const values = withContainer(
     drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people, {
       component: mc.component,
+      slotOffers: markingSlotOffers(p, catalog, markingId, mc, people),
     }).values,
     drawn.container,
   );
@@ -396,6 +398,7 @@ function kidWeight(
     return { messages: [] };
   const values = drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people, {
     component: mc.component,
+    slotOffers: markingSlotOffers(p, catalog, kid.id, mc, people),
   }).values;
   const drawn = {
     ...componentForDrawing(p, mc.component, kid.containerId, mc.specId, mc.annotation),
@@ -996,6 +999,7 @@ function arrangeOnce(
     if (mc === null) return undefined;
     const values = drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people, {
       component: mc.component,
+      slotOffers: markingSlotOffers(p, catalog, kid.id, mc, people),
     }).values;
     const drawn = {
       ...componentForDrawing(p, mc.component, kid.containerId, mc.specId, mc.annotation),
@@ -1557,6 +1561,7 @@ function fitTargetOf(
   if (hasKids && componentSlots(mc.component).length > 0) return null;
   const values = drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people, {
     component: mc.component,
+    slotOffers: markingSlotOffers(p, catalog, marking.id, mc, people),
   }).values;
   const drawn = componentForDrawing(
     p,

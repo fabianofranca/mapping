@@ -184,9 +184,9 @@ describe('parseComponent: root', () => {
 
   it('wrong formatVersion', () => {
     expectProblem(
-      problemsAfter((c) => (c.formatVersion = 6)),
+      problemsAfter((c) => (c.formatVersion = 7)),
       'formatVersion',
-      'expected 1, 2, 3, 4 or 5',
+      'expected 1, 2, 3, 4, 5 or 6',
     );
   });
 

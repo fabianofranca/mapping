@@ -18,6 +18,16 @@ import { isSectionRow, tableColumnsOf, type ResolvedColumn } from './tableColumn
 import { resolvedPlain, styleOf } from './styleResolve';
 import { siblingPositionOf } from './siblingPosition';
 import { siblingFieldValues, usesSibling } from './components/sibling';
+import {
+  extendProvided,
+  NO_PROVIDED,
+  slotFieldValues,
+  slotOffersOf,
+  slotReads,
+  type ProvidedValues,
+} from './components/provided';
+import type { MarkingComponent } from './componentCatalog';
+import type { ComponentFile } from './components/componentFormat';
 import type {
   AnchorSide,
   FieldObject,
@@ -560,6 +570,7 @@ export function drawingValues(
   if (style !== undefined) values[STYLE_NAME_FIELD] = style.name;
   // The position among the siblings (`$sibling.*`, A4 of #5491): a root has none, so the four stay absent.
   addSiblingValues(p, annotation, values, options.component);
+  addSlotValues(values, options);
   // The mentions' stored text and faces, for the chip a `markdown` item draws (read by nobody yet).
   if (people !== undefined) Object.assign(values, mentionReserved(type, raw, people));
   addAuthorship(p, annotation, values, people);
@@ -578,6 +589,18 @@ function addSiblingValues(
   Object.assign(values, siblingFieldValues(siblingPositionOf(p, annotation.markingId)));
 }
 
+/** What the nearest ancestor's slot offers (`$slot.*`, A2 of #5493): only the names the component reads. */
+function addSlotValues(
+  values: Record<string, FieldValue>,
+  options: DrawingValuesOptions,
+): void {
+  if (options.component === undefined || options.slotOffers === undefined) return;
+  Object.assign(
+    values,
+    slotFieldValues(options.component as ComponentFile, options.slotOffers),
+  );
+}
+
 /** What `drawingValues` adds beyond the annotation's own values. */
 export interface DrawingValuesOptions {
   /**
@@ -587,6 +610,59 @@ export interface DrawingValuesOptions {
   readonly placeholders?: boolean;
   /** The component the values are for: without it the position among siblings is always delivered; with it, only if it cites `$sibling.*`. */
   readonly component?: object;
+  /**
+   * What the ancestor markings' slots offer (`slotOffersFor`): the child's `$slot.<name>` reads. Absent = nothing is
+   * offered (the top level, a drawing proof, the Catalog), and every `$slot.*` takes its `default`.
+   */
+  readonly slotOffers?: ProvidedValues;
+}
+
+/** The components of the ancestor markings that draw one, from the top down (a cycle in the parents ends the walk). */
+function ancestorComponents(
+  p: Project,
+  componentOf: (markingId: string) => MarkingComponent | null,
+  markingId: string,
+): MarkingComponent[] {
+  const markings = projectIndex(p).markings;
+  const chain: MarkingComponent[] = [];
+  const seen = new Set<string>([markingId]);
+  for (
+    let id = markings.get(markingId)?.parentId ?? null;
+    id !== null && !seen.has(id);
+    id = markings.get(id)?.parentId ?? null
+  ) {
+    seen.add(id);
+    const mc = componentOf(id);
+    if (mc !== null) chain.unshift(mc);
+  }
+  return chain;
+}
+
+/**
+ * What the slots of the ancestor markings of `markingId` offer, by name: from the top down, each ancestor that
+ * offers a name replaces what its own ancestors offered (the nearest wins), and one that offers nothing is
+ * crossed. Each ancestor's `provide` is evaluated with its own values (its own `$slot.*` included). `NO_PROVIDED`
+ * without a parent, and straight away when the component reads no `$slot.*` (the common case: no walk at all).
+ */
+export function slotOffersFor(
+  p: Project,
+  componentOf: (markingId: string) => MarkingComponent | null,
+  markingId: string,
+  component: ComponentFile,
+  texts: LabelTexts = DEFAULT_LABEL_TEXTS,
+  people?: PeopleLookup,
+): ProvidedValues {
+  if (slotReads(component).length === 0) return NO_PROVIDED;
+  const chain = ancestorComponents(p, componentOf, markingId);
+  let scope: ProvidedValues = NO_PROVIDED;
+  for (const mc of chain) {
+    const { values } = drawingValues(p, mc.annotation, mc.type, texts, people, {
+      component: mc.component,
+      slotOffers: scope,
+    });
+    scope = extendProvided(scope, slotOffersOf(mc.component, values));
+  }
+  return scope;
 }
 
 /** The `placeholder` of each field that declares one, under the reserved key `$placeholder` reads. */

@@ -1,5 +1,6 @@
 import { componentSlots } from './components/slots';
 import type { ComponentFile } from './components/componentFormat';
+import type { ProvidedValues } from './components/provided';
 import { parseIconsText, type IconSet } from './components/icons';
 import {
   drawingResources,
@@ -9,7 +10,7 @@ import {
 import { attachResolvedComponents, resolvedFields } from './components/nesting';
 import { parseComponentText } from './components/parseComponent';
 import { createTokenTables, type HostFonts } from './components/tokens';
-import { drawingValues } from './componentValues';
+import { drawingValues, slotOffersFor } from './componentValues';
 import { DEFAULT_LABEL_TEXTS } from './refs';
 import type { PeopleLookup } from './mentions';
 import { resolveSizing, resolveWeightLimits } from './components/sizingResolve';
@@ -316,6 +317,27 @@ export function markingComponent(
 }
 
 /**
+ * What the ancestor markings' slots offer to the marking (`$slot.*`, A2 of #5493), for `drawingValues`' `slotOffers`
+ * (see `slotOffersFor`): the layout, the measure and the creation read the child with it, like the drawing.
+ */
+export function markingSlotOffers(
+  p: Project,
+  catalog: ComponentCatalog,
+  markingId: string,
+  mc: MarkingComponent,
+  people?: PeopleLookup,
+): ProvidedValues {
+  return slotOffersFor(
+    p,
+    (id) => markingComponent(p, catalog, id),
+    markingId,
+    mc.component,
+    DEFAULT_LABEL_TEXTS,
+    people,
+  );
+}
+
+/**
  * Name of the type the marking draws: that of the first own annotation whose type declares a
  * component, or `null`. It does not use the component catalog (deliberately): the label of an
  * unnamed instance works anywhere that has the project, without reading files.
@@ -372,7 +394,17 @@ export function componentMinSize(
     drawn.type,
     DEFAULT_LABEL_TEXTS,
     people,
-    { component: drawn.component },
+    {
+      component: drawn.component,
+      slotOffers: slotOffersFor(
+        p,
+        (id) => markingComponent(p, catalog, id),
+        markingId,
+        drawn.component,
+        DEFAULT_LABEL_TEXTS,
+        people,
+      ),
+    },
   );
   // The same tokens (drawing mode) and reserved values (`$anchor`, direction, `$container`) the layout reads.
   const space = componentForDrawing(
