@@ -2,12 +2,18 @@
 // `items` table: each destination is a child marking of its own type, in the parent's `content` slot. Covers the
 // types and slots, the version-24 migration (rows become children, with no loss) and what `get_code_hints` writes.
 import { describe, expect, it } from 'vitest';
-import { runLibraryMigrations } from '../../src/model';
+import {
+  approximateMeasurer,
+  codeBlueprint,
+  createDrawingCache,
+  runLibraryMigrations,
+} from '../../src/model';
 import type { Spec, SpecAnnotationType } from '../../src/model';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
 import { drawIn, files, spec, typeOf } from '../support/material3Library';
 import { solid } from '../support/material3Library';
 import { absoluteBoxes, walk } from '../../src/model/components/scene';
+import { catalog as componentCatalog } from '../support/material3Adoption';
 import { libProject, row } from './libraryMigrationFixtures';
 import { idGen } from './specFixtures';
 
@@ -106,6 +112,26 @@ describe('A4 — the version-24 navigation bar with three rows', () => {
     );
     expect(vals.map((v) => v?.['selected'])).toEqual(['true', 'false', 'false']);
     expect(vals.every((v) => v?.['alwaysShowLabel'] === 'false')).toBe(true);
+  });
+
+  it('get_code_hints writes NavigationBar { NavigationBarItem × 3 }', () => {
+    const drawings = createDrawingCache()(
+      run.project,
+      componentCatalog,
+      approximateMeasurer,
+      0,
+    );
+    const root = codeBlueprint(run.project, 'M1', 'compose', { drawings }).root;
+    expect(root.annotations[0]?.typeId).toBe('navigation-bar');
+    const slot = root.annotations[0]?.slotArgs?.find((a) => a.slot === 'content');
+    const children = (slot?.children ?? []).flatMap((c) =>
+      c.annotations.map((a) => a.typeId),
+    );
+    expect(children).toEqual([
+      'navigation-bar-item',
+      'navigation-bar-item',
+      'navigation-bar-item',
+    ]);
   });
 
   it('the selected indicator of the item is 56 × 32 in secondary-container', () => {
