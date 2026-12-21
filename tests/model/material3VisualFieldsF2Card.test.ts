@@ -257,7 +257,9 @@ describe('card enabled and the disabled look', () => {
     channels(top).map((c, i) => c * alpha + channels(base)[i]! * (1 - alpha));
   const expectNear = (got: string | undefined, want: number[]) => {
     expect(got, 'a color').toBeDefined();
-    channels(got!).forEach((c, i) => expect(Math.abs(c - want[i]!)).toBeLessThanOrEqual(1.5));
+    channels(got!).forEach((c, i) =>
+      expect(Math.abs(c - want[i]!)).toBeLessThanOrEqual(1.5),
+    );
   };
   const fillOf = (values: Values, mode: Mode = 'light') =>
     solid(
@@ -275,7 +277,11 @@ describe('card enabled and the disabled look', () => {
     const keys = typeOf('card').fields.map((f) => f.key);
     expect(keys.indexOf('enabled')).toBe(keys.indexOf('interaction') + 1);
     const field = typeOf('card').fields.find((f) => f.key === 'enabled');
-    expect(field).toMatchObject({ type: 'enum', default: 'true', options: ['true', 'false'] });
+    expect(field).toMatchObject({
+      type: 'enum',
+      default: 'true',
+      options: ['true', 'false'],
+    });
   });
 
   for (const mode of modes) {
@@ -284,7 +290,11 @@ describe('card enabled and the disabled look', () => {
       it('filled empty: surface-variant at 0.38 over surface-container-highest', () => {
         expectNear(
           fillOf({ ...off, style: 'filled' }, mode),
-          over(String(t['surface-variant']), 0.38, String(t['surface-container-highest'])),
+          over(
+            String(t['surface-variant']),
+            0.38,
+            String(t['surface-container-highest']),
+          ),
         );
       });
       it('elevated and outlined empty: surface', () => {
@@ -354,18 +364,24 @@ describe('card enabled and the disabled look', () => {
 
   describe('elevation', () => {
     it('empty: filled 0, elevated Level1, outlined 0', () => {
-      expect(shadows(draw('card', { ...base, ...off, style: 'filled' }).root)).toEqual([]);
-      expect(shadows(draw('card', { ...base, ...off, style: 'outlined' }).root)).toEqual([]);
-      expect(onlyBlurs(shadows(draw('card', { ...base, ...off, style: 'elevated' }).root))).toEqual(
-        onlyBlurs(levelOf(1)),
+      expect(shadows(draw('card', { ...base, ...off, style: 'filled' }).root)).toEqual(
+        [],
       );
+      expect(shadows(draw('card', { ...base, ...off, style: 'outlined' }).root)).toEqual(
+        [],
+      );
+      expect(
+        onlyBlurs(shadows(draw('card', { ...base, ...off, style: 'elevated' }).root)),
+      ).toEqual(onlyBlurs(levelOf(1)));
     });
     it('a filled disabledElevation gives that level, on every style', () => {
       for (const style of styles)
         for (const dp of [3, 8])
           expect(
             onlyBlurs(
-              shadows(draw('card', { ...base, ...off, style, disabledElevation: dp }).root),
+              shadows(
+                draw('card', { ...base, ...off, style, disabledElevation: dp }).root,
+              ),
             ),
           ).toEqual(onlyBlurs(levelOf(dp)));
     });
@@ -434,8 +450,16 @@ describe('card enabled and the disabled look', () => {
     it('true and empty draw the same as before (byte for byte), light and dark', () => {
       for (const mode of modes)
         for (const style of styles)
-          for (const interaction of ['none', 'hovered', 'focused', 'pressed', 'dragged']) {
-            const plain = JSON.stringify(draw('card', { ...base, style, interaction }, mode));
+          for (const interaction of [
+            'none',
+            'hovered',
+            'focused',
+            'pressed',
+            'dragged',
+          ]) {
+            const plain = JSON.stringify(
+              draw('card', { ...base, style, interaction }, mode),
+            );
             expect(
               JSON.stringify(
                 draw('card', { ...base, style, interaction, enabled: 'true' }, mode),

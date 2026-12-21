@@ -103,7 +103,7 @@ function onlyVersionErrors(
       e.message === '"imageVector" must be an enum field of the type' ||
       // A4 (#5343): the 15 free color fields translate `custom` to `null` and format `{hex}` (43).
       (e.message === MSG_43 &&
-        /\.code\.compose\.(values\.\w+\.custom|formats\.\w+)$/.test(e.path)) ||
+        /\.code\.compose\.(values\.\w+\.(custom|true)|formats\.\w+)$/.test(e.path)) ||
       // D3 (#5527): a case's `null` removes an inherited `params` or `slots` entry (45).
       (e.message === MSG_45 &&
         /\.code\.compose\.variants\.cases\.[^.]+\.(params|slots)\.\w+$/.test(e.path)) ||

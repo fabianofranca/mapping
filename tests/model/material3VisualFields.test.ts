@@ -34,7 +34,11 @@ describe('Material 3: the visual fields only the code uses (F1 of #5492)', () =>
       .map((f) => f.key);
   it('the card disabled fields are drawn (not codeOnly)', () => {
     const keys = codeOnlyKeys('card');
-    for (const key of ['disabledContainerColor', 'disabledContentColor', 'disabledElevation'])
+    for (const key of [
+      'disabledContainerColor',
+      'disabledContentColor',
+      'disabledElevation',
+    ])
       expect(keys).not.toContain(key);
   });
   it('list-item disabled colors and lazy-vertical-grid reverseLayout stay codeOnly', () => {

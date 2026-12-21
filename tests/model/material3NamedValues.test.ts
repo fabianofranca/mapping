@@ -108,7 +108,11 @@ describe('Material 3 named values — parity with the loose tokens', () => {
 
   it('every example draws the recorded scene, in light and dark', () => {
     const now = allScenes();
-    expect(Object.keys(now)).toEqual(Object.keys(before.scenes));
+    // C1 (#5619): the card's "Disabled" example (the eighth) did not exist when the scenes were recorded.
+    const added = new Set(['card-ex7-light', 'card-ex7-dark']);
+    expect(Object.keys(now).filter((k) => !added.has(k))).toEqual(
+      Object.keys(before.scenes),
+    );
     for (const [key, recorded] of Object.entries(before.scenes)) {
       expect(
         withoutSlotWrappers(now[key]!.id, undoTouchTarget(now[key]!.id, now[key]!.nodes)),
