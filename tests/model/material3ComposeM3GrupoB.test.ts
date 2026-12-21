@@ -287,6 +287,9 @@ describe('M3 group B — text-field', () => {
     expect(texts(single, 'value')?.style.wrap).toBe('none');
     expect(texts(single, 'value')?.style.maxLines).toBe(1);
     expect(texts(single, 'value')?.style.ellipsis).toBeUndefined();
+    // HC2 of #5611: Compose has no container cap (OutlinedTextField.kt:257-260, TextField.kt:1209-1262: the field grows with
+    // its lines up to the incoming maxHeight), so 48 was Compose's value; the rule's 40 comes from text-field.json's
+    // container `maxHeight`. The library change goes to #5493; this test keeps the rule's value.
     const multi = draw('text-field', { label: 'Name', value: long }, 'light', {
       width: 280,
       height: 200,
@@ -537,6 +540,8 @@ describe('M3 group B — search-bar', () => {
     expect(named(closed.root, 'divider')).toBeUndefined();
   });
 
+  // HC2 of #5611: Compose measures the collapsed field fixed at 56 (SearchBar.kt:2484-2510); the rule's 32 is the core's
+  // cut of search-bar.json's row, so the library mismatch goes to #5493 and this test keeps the rule's value.
   it('the field has a minimum height of 56 (InputFieldHeight), even in a shorter box', () => {
     const d = draw('search-bar', { placeholder: 'Search' }, 'light', {
       width: 360,
