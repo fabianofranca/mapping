@@ -162,7 +162,11 @@ CI runs only on PRs (`pull_request`), once per commit: a branch without a PR has
 
 ## For the phase session
 
-The orchestrator creates the session with `spawn-session`: `model` and `effort` from the table, `source_url` of the repository, `source_revision` = `epic/<name>`, never `permission_mode: plan`. Message:
+The orchestrator creates the session with `spawn-session`: `model` and `effort` from the table, `source_url` of the repository, `source_revision` = `epic/<name>`, never `permission_mode: plan`.
+
+**Exact model id in every created session** (#5727): `spawn-session` gets the exact id, never the alias, so a release does not change the model unseen: Sonnet `claude-sonnet-5-6`, Opus `claude-opus-5-6`, Haiku `claude-haiku-5-5`. A new version enters by the owner's decision, in a PR that changes this line and the texts that `tests/tooling/queueModelIds.test.ts` compares with it. Only subagents take the alias (their tool accepts nothing else).
+
+Message:
 
 <!-- portuguese-guard:begin frozen session-to-session message templates matched by tests -->
 

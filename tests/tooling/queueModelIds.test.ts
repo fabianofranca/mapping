@@ -1,6 +1,6 @@
 // @vitest-environment node
-// Fast track #5727: every session of the delivery workflow is created with an exact model id. "Model use" of
-// `docs/PROCESS.md` holds the current ids; the other texts and the panel's default tiers follow it.
+// Fast track #5727: every session of the delivery workflow is created with an exact model id. "For the phase
+// session" of `docs/FLOW.md` holds the current ids; the other texts and the panel's default tiers follow it.
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -21,8 +21,8 @@ function lineWith(text: string, marker: string): string {
 }
 
 const RULE = lineWith(
-  section(read('docs/PROCESS.md'), '## Model use (saving quota without losing quality)'),
-  '**Exact model id in every created session.**',
+  section(FLOW, '## For the phase session'),
+  '**Exact model id in every created session**',
 );
 
 function currentId(family: string): string {
@@ -36,7 +36,7 @@ const OPUS = currentId('Opus');
 const HAIKU = currentId('Haiku');
 
 describe('exact model ids of the workflow (#5727)', () => {
-  it('"Model use" holds one id per family and says the alias stays only in subagents', () => {
+  it('docs/FLOW.md holds one id per family and says the alias stays only in subagents', () => {
     expect([SONNET, OPUS, HAIKU]).toEqual([
       'claude-sonnet-5-6',
       'claude-opus-5-6',
@@ -71,7 +71,7 @@ describe('exact model ids of the workflow (#5727)', () => {
     );
     for (const id of [SONNET, OPUS, HAIKU]) expect(rule).toContain(`\`${id}\``);
     expect(rule).toContain('never the alias');
-    expect(rule).toContain('`last_served_model`');
+    expect(rule).toContain('the id of that family here');
   });
 
   it('the sessions created outside the queue also get the id', () => {
@@ -93,12 +93,12 @@ describe('exact model ids of the workflow (#5727)', () => {
     ).toContain(`\`${SONNET}\``);
   });
 
-  it('the cost command of the archiving carries `served=`', () => {
+  it('the archiving asks for `served=` in the cost', () => {
     const cost = lineWith(
       read(skill('implementar-fila')),
       "- **Cost:** each child's cost",
     );
-    expect(cost).toContain('model=… effort=… [served=…]');
+    expect(cost).toContain('(plus `served=…` when it was returned)');
   });
 });
 

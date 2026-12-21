@@ -83,7 +83,7 @@ describe('the coordinator is always Sonnet at effort medium (#5226)', () => {
       queue.indexOf('4. **Fallback:**'),
     );
     expect(check).toMatch(
-      /the metadata `model` is Sonnet and its `effort_level` is `medium`/,
+      /the metadata `model` is `claude-sonnet-5-6` and its `effort_level` is `medium`/,
     );
     expect(check).toContain('a missing or different `effort_level` is a mismatch');
     expect(check).toMatch(/do not register it, archive it/);
