@@ -549,7 +549,8 @@ describe('plan_changes: a nested hug frame with a fill label (#2164)', () => {
     expect(items[0]).toMatchObject({
       code: 'component-overflow',
       kind: 'content',
-      node: 'nest',
+      // The inner `hug` frame is cut to the box and warns itself (HC1 of #5611; the root did before).
+      node: 'core',
     });
     expect(items[0]!.message).toContain('content larger than the box');
     const wide = await plan(approx, [

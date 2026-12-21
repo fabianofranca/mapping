@@ -44,7 +44,7 @@ describe('R25.1 to R25.2: the material3-compose test library (fiel.mjs)', () => 
     );
     expect(components).toHaveLength(50);
     for (const file of components) {
-      // Version 26 (formatVersion 47): the components that use `fillMaxWidth` and the like are at formatVersion 5.
+      // Version 27 (formatVersion 47): the components that use `fillMaxWidth` and the like are at formatVersion 5.
       expect([4, 5]).toContain(readJson(join(dir, 'components', file))['formatVersion']);
     }
   });
@@ -124,7 +124,7 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
         'template.children[1].cornerRadius: the token "primary" is a color, but a number is expected here',
       ].sort(),
     );
-    expect(withoutFieldOnlyInCode(bad.data['warnings'] as unknown[])).toHaveLength(8);
+    expect(withoutFieldOnlyInCode(bad.data['warnings'] as unknown[])).toHaveLength(10);
 
     const dir = buildR25Library(root, 'm3-tokens-v14');
     const before = snapshot(dir);
@@ -142,7 +142,7 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     expect(by(21)).toBe(0);
     expect(by(23)).toBe(0);
     // F1 (#5529): the 34 (41 after F2, 42 after F3, 51 after F4, 63 after F5) `codeOnly` fields of Material 3 are errors below `formatVersion` 24.
-    expect(by(24)).toBe(63);
+    expect(by(24)).toBe(60);
     expect(by(26)).toBe(0);
     expect(by(29)).toBe(0);
     expect(by(30)).toBe(0);
@@ -157,7 +157,7 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
       // B4 (#5347): one more `usage` error (the Transition type) and one for its `arrows` look.
       // D3 (#5527): the library has no sheet (98 `signature` and 98 `ignore` keys fewer) and carries 60 `null`s (45).
       // F1 (#5529): the 34 (41 after F2, 42 after F3, 51 after F4, 63 after F5) `codeOnly` fields of Material 3 are errors below `formatVersion` 24.
-      362 + 3 + 50 + 6 + 71 + 44 + 4 + 1 + 1 - 196 + 60 + 63 + 1 + 64, // B2 (#5511): the button's `filled` case, 1 more (no sheet to absorb it); version 26: 64 more errors of the renamed fields
+      362 + 3 + 50 + 6 + 71 + 44 + 4 + 1 + 1 - 196 + 60 + 60 + 1 + 1 + 64 + 21, // C1 (#5619): the card `enabled` is no longer `codeOnly` (3 fewer), and its `true` value (43) is 1 more.  B2 (#5511): the button's `filled` case, 1 more (no sheet to absorb it); version 27: 64 more errors of the renamed fields and the 21 `field-to-marking` steps of the migration from 26
     );
     expect(snapshot(dir)).toEqual(before);
   });
@@ -297,7 +297,7 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
     expect(by(32)).toBe(0);
     // A3 (#5319): each `icon` field is also an error of its `imageVector` mapping (31) and of 43.
     // A4 (#5319): the `<key>Custom` color fields (31) and the `null` values of the free colors (43) come before them.
-    expect(by(31)).toBe(36);
+    expect(by(31)).toBe(39);
     // (the 63 `codeOnly` errors of F1 to F5 take 63 of the 100 places: 44 became 0)
     expect(by(43)).toBe(0);
     // The cap of 100 hides the rest: every visible error is one of the listed versions.
@@ -318,7 +318,7 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
       // B4 (#5347): one more `usage` error (the Transition type) and one for its `arrows` look.
       // D3 (#5527): 196 sheet keys fewer and 60 `null`s (45).
       // F1 (#5529): the 34 (41 after F2, 42 after F3, 51 after F4, 63 after F5) `codeOnly` fields of Material 3 are errors below `formatVersion` 24.
-      363 + 3 + 50 + 8 + 71 + 44 + 4 + 1 + 1 - 196 + 60 + 63 + 1 + 64, // B2 (#5511): the button's `filled` case, 1 more (no sheet to absorb it); version 26: 64 more errors of the renamed fields
+      363 + 3 + 50 + 8 + 71 + 44 + 4 + 1 + 1 - 196 + 60 + 60 + 1 + 1 + 64 + 21, // C1 (#5619): the card `enabled` is no longer `codeOnly` (3 fewer), and its `true` value (43) is 1 more.  B2 (#5511): the button's `filled` case, 1 more (no sheet to absorb it); version 27: 64 more errors of the renamed fields and the 21 `field-to-marking` steps of the migration from 26
     );
     expect(snapshot(tela)).toEqual(beforeTela);
   });

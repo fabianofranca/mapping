@@ -388,6 +388,8 @@ export const IMPORTED_FIELDS: Record<string, string[]> = {
   ],
   card: [
     'shape',
+    // C1 (#5619): the `enabled` field, with the disabled look (version 26).
+    'enabled',
     'containerColor',
     'contentColor',
     'disabledContainerColor',
@@ -733,6 +735,8 @@ const a4Keys = (id: string): string[] =>
 /** The examples that A4 added (labeled and unlabeled actions of the top app bar, for the accessibility script). */
 const A4_EXAMPLES: Record<string, string[]> = {
   'top-app-bar': ['Labeled actions', 'Actions without a label'],
+  // C1 (#5619): the disabled card.
+  card: ['Disabled'],
 };
 /** A4 of #5319: the `<key>Custom` color field that follows a color field with the option `custom` (v1 did not have it). */
 const isFreeColorSibling = (f: Raw): boolean => {
@@ -794,7 +798,7 @@ function withoutTableValues(fields: readonly Raw[], example: Raw): Raw {
 }
 
 /**
- * B1 of #5493 (library version 26): the frozen v1 fixtures predate the rename. The weight field moved to the marking, the
+ * B1 of #5493 (library version 27): the frozen v1 fixtures predate the rename. The weight field moved to the marking, the
  * width/height option `fill` became `fillMaxWidth`/`fillMaxHeight`, and some field keys were renamed (`RENAMED_KEYS`).
  * The v1 side is brought to the new names before it is compared with the library.
  */
