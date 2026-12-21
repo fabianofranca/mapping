@@ -399,7 +399,7 @@ export interface NatureOptions {
    * Parents already decided by the caller (marking id -> parent id). A marking that became materialized and has an
    * entry takes that parent with no geometric pass (`creationParents` runs only for the others).
    */
-  readonly knownParents?: ReadonlyMap<string, string>;
+  readonly knownParents?: ReadonlyMap<string, string | null>;
 }
 
 /**
@@ -438,7 +438,9 @@ export function applyNatureChanges(
       if (!stored.has(m.id)) return withoutSlot(m);
       return withoutSlot({
         ...m,
-        parentId: knownParents?.get(m.id) ?? parents.get(m.id) ?? null,
+        parentId: knownParents?.has(m.id)
+          ? (knownParents.get(m.id) ?? null)
+          : (parents.get(m.id) ?? null),
       });
     }),
   };

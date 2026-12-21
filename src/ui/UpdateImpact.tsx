@@ -1,5 +1,6 @@
 import { t } from '../i18n';
 import {
+  isChildStep,
   projectIndex,
   type JsonValue,
   type MigrationLoss,
@@ -125,8 +126,16 @@ function valueStepLabel(step: StepOf<'map-values' | 'fill-field'>): string {
 
 /** Label of the steps that turn a table into custom columns and section rows. */
 function columnStepLabel(
-  step: StepOf<'custom-columns' | 'section-rows' | 'field-to-marking'>,
+  step: StepOf<
+    | 'custom-columns'
+    | 'section-rows'
+    | 'field-to-marking'
+    | 'rows-to-children'
+    | 'fields-to-children'
+    | 'fields-to-anchor'
+  >,
 ): string {
+  if (isChildStep(step)) return childStepLabel(step);
   if (step.op === 'field-to-marking') {
     return t('spec.impact.op.fieldToMarking', {
       type: step.type,
@@ -145,6 +154,31 @@ function columnStepLabel(
     type: step.type,
     field: step.field,
     columns: step.columns.map((c) => (typeof c === 'string' ? c : c.key)).join(', '),
+  });
+}
+
+/** Label of the steps that create child markings. */
+function childStepLabel(
+  step: StepOf<'rows-to-children' | 'fields-to-children' | 'fields-to-anchor'>,
+): string {
+  if (step.op === 'rows-to-children') {
+    return t('spec.impact.op.rowsToChildren', {
+      type: step.type,
+      field: step.field,
+      child: step.childType,
+    });
+  }
+  if (step.op === 'fields-to-children') {
+    return t('spec.impact.op.fieldsToChildren', {
+      type: step.type,
+      child: step.childType,
+      count: step.groups.length,
+    });
+  }
+  return t('spec.impact.op.fieldsToAnchor', {
+    type: step.type,
+    child: step.childType,
+    fields: Object.keys(step.fields).join(', '),
   });
 }
 
@@ -184,6 +218,8 @@ function stepCounts(report: MigrationStepReport): string {
     parts.push(t('spec.impact.converted', { count: report.converted }));
   if (report.deleted > 0) parts.push(t('spec.impact.deleted', { count: report.deleted }));
   if (report.refs > 0) parts.push(t('spec.impact.refs', { count: report.refs }));
+  if (report.markings > 0)
+    parts.push(t('spec.impact.markings', { count: report.markings }));
   if (report.unlinked > 0)
     parts.push(t('spec.impact.unlinked', { count: report.unlinked }));
   return parts.length > 0 ? parts.join(', ') : t('spec.impact.nothing');

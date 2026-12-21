@@ -643,6 +643,12 @@ export const enUS = {
   'spec.impact.op.sectionRows':
     'Turn the rows of {field} in {type} that start with {prefix} into sections',
   'spec.impact.op.fieldToMarking': 'Move {field} in {type} to the marking’s {property}',
+  'spec.impact.op.rowsToChildren':
+    'Turn the rows of {field} in {type} into {child} child markings',
+  'spec.impact.op.fieldsToChildren':
+    'Turn {count} group(s) of fields in {type} into {child} child markings',
+  'spec.impact.op.fieldsToAnchor':
+    'Move {fields} in {type} to a new {child} marking that the {type} marking anchors to',
   'spec.impact.op.mapValues': 'Map values of {field} in {type}: {pairs}',
   'spec.impact.op.fillField': 'Fill {field} in {type} with {value}',
   'spec.impact.op.copyField': 'Copy {from} to {to} in {type}',
@@ -660,6 +666,7 @@ export const enUS = {
   'spec.impact.converted': '{count} converted',
   'spec.impact.deleted': '{count} deleted',
   'spec.impact.refs': '{count} reference(s) updated',
+  'spec.impact.markings': '{count} marking(s) created',
   'spec.impact.nothing': 'nothing to change in this project',
   'spec.impact.lossTotal':
     'This update deletes {values} value(s) and {annotations} annotation(s).',

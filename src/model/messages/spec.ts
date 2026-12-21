@@ -255,7 +255,7 @@ export const specMessages = {
   'spec.migrationModeRemoveType': 'use "convert" or "delete"',
   'spec.migrationModeRemoveRole': 'use "clear" or "unlink"',
   'spec.migrationOpInvalid':
-    'invalid "op"; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field", "add-field", "custom-columns", "section-rows" or "field-to-marking"',
+    'invalid "op"; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field", "add-field", "custom-columns", "section-rows", "field-to-marking", "rows-to-children", "fields-to-children" or "fields-to-anchor"',
   'spec.notEmptyList': 'cannot be an empty list',
   'spec.copyFieldWhenValue': 'must be text, a number or a non-empty list of them',
   'spec.copyFieldWhenKind':
@@ -272,6 +272,12 @@ export const specMessages = {
   // Platform layout (`platforms[].layout`, `formatVersion` 46)
   'spec.fieldToMarkingValues':
     '"values" only applies to the "align" and "justify" properties',
+  // Steps that create markings (`formatVersion` 47)
+  'spec.childTypeNoComponent':
+    '"{typeId}" does not draw a component, so it cannot be a child marking',
+  'spec.slotNotOfType': '"{slot}" is not a slot of the type "{typeId}"',
+  'spec.slotNotAccepting':
+    'the slot "{slot}" of "{typeId}" does not accept "{childType}"',
   'spec.fieldToMarkingTarget': '"{value}" is not one of start, center, end or stretch',
   'spec.layoutType': 'unknown layout type "{key}"; use row, column, grid or none',
   'spec.layoutKey': 'unknown layout key "{key}"; use weight, align, justify or span',

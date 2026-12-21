@@ -648,6 +648,12 @@ export const ptBR: Dictionary = {
   'spec.impact.op.sectionRows':
     'Transformar as linhas de {field} em {type} que começam com {prefix} em seções',
   'spec.impact.op.fieldToMarking': 'Mover {field} em {type} para {property} da marcação',
+  'spec.impact.op.rowsToChildren':
+    'Transformar as linhas de {field} em {type} em marcações filhas {child}',
+  'spec.impact.op.fieldsToChildren':
+    'Transformar {count} grupo(s) de campos em {type} em marcações filhas {child}',
+  'spec.impact.op.fieldsToAnchor':
+    'Mover {fields} em {type} para uma nova marcação {child} à qual a marcação {type} se ancora',
   'spec.impact.op.mapValues': 'Mapear valores de {field} em {type}: {pairs}',
   'spec.impact.op.fillField': 'Preencher {field} em {type} com {value}',
   'spec.impact.op.copyField': 'Copiar {from} para {to} em {type}',
@@ -665,6 +671,7 @@ export const ptBR: Dictionary = {
   'spec.impact.converted': '{count} convertida(s)',
   'spec.impact.deleted': '{count} apagada(s)',
   'spec.impact.refs': '{count} referência(s) atualizada(s)',
+  'spec.impact.markings': '{count} marcação(ões) criada(s)',
   'spec.impact.nothing': 'nada a mudar neste projeto',
   'spec.impact.lossTotal':
     'Esta atualização apaga {values} valor(es) e {annotations} anotação(ões).',

@@ -1,4 +1,6 @@
 import { isChildAlign, isChildSpan, isChildWeight } from './childLayout';
+import { runChildStep, type CreatedMarking } from './libraryChildMigrations';
+import { consumedKeys, isChildStep, type ChildStep } from './specMigrationChecks';
 import { annotationWithLinked } from './links';
 import { getIn, setIn } from './objectPath';
 import { projectIndex } from './projectIndex';
@@ -146,6 +148,8 @@ export interface MigrationStepReport {
   readonly refs: number;
   /** Children that left the link with the owner (`remove-role` with `unlink`). */
   readonly unlinked: number;
+  /** Markings created (`rows-to-children`, `fields-to-children`, `fields-to-anchor`). */
+  readonly markings: number;
   readonly losses: readonly MigrationLoss[];
 }
 
@@ -155,13 +159,18 @@ export interface MigrationRun {
   readonly steps: readonly MigrationStepReport[];
   /** All the losses, in the order of the steps. */
   readonly losses: readonly MigrationLoss[];
+  /** The markings the steps created, with the parent and slot they were given (the nature pass keeps them). */
+  readonly created: readonly CreatedMarking[];
 }
 
-type Counts = Omit<MigrationStepReport, 'from' | 'to' | 'index' | 'step'>;
+export type StepCounts = Omit<MigrationStepReport, 'from' | 'to' | 'index' | 'step'>;
+type Counts = StepCounts;
 
 interface StepResult {
   readonly project: Project;
   readonly counts: Counts;
+  /** The markings a step that creates them made. */
+  readonly created?: readonly CreatedMarking[];
 }
 
 const NO_COUNTS: Counts = {
@@ -171,11 +180,12 @@ const NO_COUNTS: Counts = {
   deleted: 0,
   refs: 0,
   unlinked: 0,
+  markings: 0,
   losses: [],
 };
 
 /** Empty for the purpose of losses: `isEmptyValue` or a table without rows. */
-function isNothingToLose(value: JsonValue | undefined): boolean {
+export function isNothingToLose(value: JsonValue | undefined): boolean {
   return isEmptyValue(value) || (Array.isArray(value) && value.length === 0);
 }
 
@@ -288,7 +298,7 @@ function applyEdit(
 }
 
 /** Annotations of `specId` whose current type is `typeId` (the ones a step sees). */
-const isOfType = (a: Annotation, specId: string, typeId: string): boolean =>
+export const isOfType = (a: Annotation, specId: string, typeId: string): boolean =>
   a.type?.specId === specId && a.type.typeId === typeId;
 
 /** Rewrites `a.values` with `change`; an annotation without a change comes back the same. */
@@ -296,7 +306,7 @@ function withValues(a: Annotation, values: TypedValues): Annotation {
   return values === a.values ? a : { ...a, values };
 }
 
-function lossBase(a: Annotation, typeId: string) {
+export function lossBase(a: Annotation, typeId: string) {
   return { annotationId: a.id, markingId: a.markingId, typeId };
 }
 
@@ -647,7 +657,10 @@ function matchesWhenValue(
   return stored === want;
 }
 
-function matchesWhen(values: TypedValues, when: CopyFieldWhen | undefined): boolean {
+export function matchesWhen(
+  values: TypedValues,
+  when: CopyFieldWhen | undefined,
+): boolean {
   if (!when) return true;
   return Object.entries(when).every(([key, want]) => {
     const stored = values[key];
@@ -1119,19 +1132,33 @@ function runAnnotationStep(
     case 'copy-field':
       return copyField(p, next.id, step);
     default:
-      return runRestStep(p, next, step);
+      return runRestStep(p, next, step, options);
   }
 }
 
 /** `add-field`, `field-to-marking` and the column steps. */
+const newIdOf = (options: ConvertOptions): (() => string) =>
+  options.newId ?? (() => crypto.randomUUID());
+
 function runRestStep(
   p: Project,
   next: Spec,
   step: Extract<
     SpecMigrationStep,
-    { op: 'add-field' | 'field-to-marking' | 'custom-columns' | 'section-rows' }
+    {
+      op:
+        | 'add-field'
+        | 'field-to-marking'
+        | 'custom-columns'
+        | 'section-rows'
+        | 'rows-to-children'
+        | 'fields-to-children'
+        | 'fields-to-anchor';
+    }
   >,
+  options: ConvertOptions,
 ): StepResult {
+  if (isChildStep(step)) return runChildStep(p, next, step, newIdOf(options));
   if (step.op === 'field-to-marking') return fieldToMarking(p, next.id, step);
   // `add-field`: the field enters, or comes back; no value moves (an earlier `remove-field` already cleared the old ones).
   if (step.op === 'add-field') return { project: p, counts: NO_COUNTS };
@@ -1201,14 +1228,69 @@ function runStyleStep(
   );
 }
 
+/**
+ * The type styles after a step that creates markings: the keys it consumed leave them, and a non-empty one is a
+ * `removed-field` loss (a style has no marking to carry it to).
+ */
+function runChildStyleStep(
+  p: Project,
+  next: Spec,
+  step: ChildStep,
+  options: ConvertOptions,
+): { project: Project; losses: MigrationLoss[] } {
+  const own = (p.styles ?? []).filter(
+    (s) => s.type.specId === next.id && s.type.typeId === step.type,
+  );
+  const losses = own.flatMap((style) =>
+    consumedKeys(step).flatMap((key): MigrationLoss[] => {
+      const value = style.values[key];
+      return value === undefined || isNothingToLose(value)
+        ? []
+        : [
+            {
+              reason: 'removed-field',
+              annotationId: style.id,
+              markingId: '',
+              typeId: step.type,
+              field: key,
+              value,
+            },
+          ];
+    }),
+  );
+  const project = consumedKeys(step).reduce(
+    (q, field) =>
+      runStyleStep(q, next, { op: 'remove-field', type: step.type, field }, options),
+    p,
+  );
+  return { project, losses };
+}
+
 function runStep(
   p: Project,
   next: Spec,
   step: SpecMigrationStep,
   options: ConvertOptions,
 ): StepResult {
-  const result = runAnnotationStep(p, next, step, options);
-  return { ...result, project: runStyleStep(result.project, next, step, options) };
+  if (!isChildStep(step)) {
+    const result = runAnnotationStep(p, next, step, options);
+    return { ...result, project: runStyleStep(result.project, next, step, options) };
+  }
+  const result = runChildStep(
+    p,
+    next,
+    step,
+    options.newId ?? (() => crypto.randomUUID()),
+  );
+  const styles = runChildStyleStep(result.project, next, step, options);
+  return {
+    ...result,
+    project: styles.project,
+    counts: {
+      ...result.counts,
+      losses: [...result.counts.losses, ...styles.losses],
+    },
+  };
 }
 
 /**
@@ -1223,11 +1305,13 @@ export function runLibraryMigrations(
   options: ConvertOptions = {},
 ): MigrationRun {
   const reports: MigrationStepReport[] = [];
+  const created: CreatedMarking[] = [];
   let project = p;
   for (const migration of migrationChain(next, from) ?? []) {
     migration.steps.forEach((step, index) => {
       const result = runStep(project, next, step, options);
       project = result.project;
+      created.push(...(result.created ?? []));
       reports.push({
         from: migration.from,
         to: migration.to,
@@ -1237,5 +1321,10 @@ export function runLibraryMigrations(
       });
     });
   }
-  return { project, steps: reports, losses: reports.flatMap((r) => r.losses) };
+  return {
+    project,
+    steps: reports,
+    losses: reports.flatMap((r) => r.losses),
+    created,
+  };
 }

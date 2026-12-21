@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import { addSpecIssue, specMsg, type SpecMsg } from './specIssueCode';
-import type { RawField, SpecMigrationStep } from './spec';
+import type { CopyFieldWhen, RawField, SpecMigrationStep } from './spec';
+import { resolveTypeItems, type ChildClauseLike } from './specChildren';
 import { NESTING_MAX_DEPTH } from './nestingDepth';
 import { isColorValue, isIconValue } from './specStyles';
 import { CHILD_ALIGN_VALUES } from './types';
@@ -49,6 +50,8 @@ export interface MigrationHelpers {
   readonly valueMappingVersion: number;
   /** `SPEC_CHILD_LAYOUT_FORMAT_VERSION`: from it the `field-to-marking` step is allowed. */
   readonly childLayoutVersion: number;
+  /** `SPEC_CHILD_MARKINGS_FORMAT_VERSION`: from it the steps that create markings are allowed. */
+  readonly childMarkingsVersion: number;
 }
 
 interface MigrationLike {
@@ -57,14 +60,29 @@ interface MigrationLike {
   readonly steps: readonly SpecMigrationStep[];
 }
 
+/** A slot the type declares: what the steps that create markings read of it. */
+interface SlotLike {
+  readonly id: string;
+  readonly accepts?:
+    | readonly (
+        string | (ChildClauseLike & { readonly except?: readonly string[] | undefined })
+      )[]
+    | undefined;
+}
+
 export interface MigrationSpec {
   readonly version: number;
   readonly formatVersion: number;
   readonly layers: readonly {
+    readonly id: string;
     readonly annotationTypes: readonly {
       readonly id: string;
       readonly fields: readonly RawField[];
       readonly childRoles?: readonly { readonly id: string }[] | undefined;
+      readonly groups?: readonly string[] | undefined;
+      readonly allowedChildren?: readonly (string | ChildClauseLike)[] | undefined;
+      readonly component?: string | undefined;
+      readonly slots?: readonly SlotLike[] | undefined;
     }[];
   }[];
 }
@@ -372,12 +390,13 @@ function editType(
 
 /** Undoes one step on `types` (the types after it become the types before it). */
 function undoStep(types: MutableTypes, step: SpecMigrationStep): void {
+  const consumed = markingKeys(step);
+  if (consumed) {
+    return editType(types, consumed.type, (s) => consumed.keys.reduce(putBackField, s));
+  }
   switch (step.op) {
     case 'add-field':
       return editType(types, step.type, (s) => dropField(s, step.field));
-    case 'remove-field':
-    case 'field-to-marking':
-      return editType(types, step.type, (s) => putBackField(s, step.field));
     case 'rename-field':
       return editType(types, step.type, (s) => renameBack(s, step.from, step.to));
     case 'rename-type': {
@@ -458,6 +477,8 @@ interface StepEnv {
   readonly roles: ReadonlyMap<string, ReadonlySet<string>>;
   readonly h: MigrationHelpers;
   readonly add: StepAdd;
+  /** The file, for what a type declares beyond its fields (`component`, `slots`). */
+  readonly spec: MigrationSpec;
   /** A `remove-field` that a later `add-field` of the same field, in the same migration, brings back. */
   readonly readded: boolean;
 }
@@ -1052,12 +1073,239 @@ function checkFieldToMarkingStep(step: StepOf<'field-to-marking'>, env: StepEnv)
   }
 }
 
+// ─── Shared with the execution and the version contract ──────────────────────
+
+export type ChildStep = Extract<
+  SpecMigrationStep,
+  { op: 'rows-to-children' | 'fields-to-children' | 'fields-to-anchor' }
+>;
+
+/** The keys a step that moves fields to markings takes off its type (none for another step). */
+function markingKeys(step: SpecMigrationStep): { type: string; keys: string[] } | null {
+  if (step.op === 'remove-field' || step.op === 'field-to-marking') {
+    return { type: step.type, keys: [step.field] };
+  }
+  return isChildStep(step) ? { type: step.type, keys: consumedKeys(step) } : null;
+}
+
+/** Does `step` take the field `key` of the type `typeId` off it (it moves to a marking)? */
+export function stepConsumes(
+  step: SpecMigrationStep,
+  typeId: string | undefined,
+  key: string | undefined,
+): boolean {
+  if (key === undefined) return false;
+  if (step.op === 'field-to-marking') return step.type === typeId && step.field === key;
+  return isChildStep(step) && step.type === typeId && consumedKeys(step).includes(key);
+}
+
+export const isChildStep = (step: SpecMigrationStep): step is ChildStep =>
+  step.op === 'rows-to-children' ||
+  step.op === 'fields-to-children' ||
+  step.op === 'fields-to-anchor';
+
+/** The keys of the parent the step consumes: the table, the copied and moved fields. */
+export function consumedKeys(step: ChildStep): string[] {
+  switch (step.op) {
+    case 'rows-to-children':
+      return [step.field, ...Object.keys(step.parentFields ?? {})];
+    case 'fields-to-children':
+      return step.groups.flatMap((group) => Object.keys(group));
+    case 'fields-to-anchor':
+      return Object.keys(step.fields);
+  }
+}
+
+// ─── The steps that create markings (delivery #5493, A1, decisions 12 to 14) ─────
+
+/** What a step that creates markings consumes from its parent: the fields it moves and the `when` it tests. */
+interface ChildStepShape {
+  readonly type: string;
+  readonly childType: string;
+  readonly slot?: string | undefined;
+  readonly when?: CopyFieldWhen | undefined;
+}
+
+/** The type as the file declares it (for its `component` and `slots`). */
+function declaredType(
+  env: StepEnv,
+  id: string,
+): MigrationSpec['layers'][number]['annotationTypes'][number] | undefined {
+  return env.spec.layers.flatMap((l) => l.annotationTypes).find((t) => t.id === id);
+}
+
+/** The type `childType` exists in this version and draws a component; the child state, or `undefined`. */
+function childTypeHere(step: ChildStepShape, env: StepEnv): TypeState | undefined {
+  const state = env.types.get(step.childType);
+  if (!state) {
+    env.add('childType', specMsg('spec.typeNotInVersion', { typeId: step.childType }));
+    return undefined;
+  }
+  if (declaredType(env, step.childType)?.component === undefined) {
+    env.add(
+      'childType',
+      specMsg('spec.childTypeNoComponent', { typeId: step.childType }),
+    );
+  }
+  return state;
+}
+
+/** The `slot` is a slot of `type` that accepts `childType` (checked only when the type declares its slots). */
+function checkChildSlot(step: ChildStepShape, env: StepEnv): void {
+  if (step.slot === undefined) return;
+  const slots = declaredType(env, step.type)?.slots;
+  if (slots === undefined) return;
+  const slot = slots.find((s) => s.id === step.slot);
+  if (!slot) {
+    env.add(
+      'slot',
+      specMsg('spec.slotNotOfType', { slot: step.slot, typeId: step.type }),
+    );
+    return;
+  }
+  if (slot.accepts === undefined) return;
+  const taken = slot.accepts.some((item) => {
+    const excepted = typeof item === 'string' ? undefined : item.except;
+    return resolveTypeItems(env.spec, [item]).some(
+      (id) => id === step.childType && !(excepted ?? []).includes(id),
+    );
+  });
+  if (!taken) {
+    env.add(
+      'slot',
+      specMsg('spec.slotNotAccepting', {
+        slot: step.slot,
+        typeId: step.type,
+        childType: step.childType,
+      }),
+    );
+  }
+}
+
+/** A map from the parent's fields (gone in this version) to the child's top-level fields. */
+function checkFieldMap(
+  map: Readonly<Record<string, string>>,
+  at: readonly (string | number)[],
+  step: ChildStepShape,
+  parent: TypeState,
+  child: TypeState | undefined,
+  env: StepEnv,
+): void {
+  for (const [from, to] of Object.entries(map)) {
+    fieldGone(parent, step.type, from, 'field', {
+      ...env,
+      add: (_key, message) => env.add([...at, from], message),
+    });
+    if (child && !child.placeholder && !child.fields.has(to)) {
+      env.add(
+        [...at, from],
+        specMsg('spec.notFieldOfType', { key: to, typeId: step.childType }),
+      );
+    }
+  }
+}
+
+/** `when` names top-level fields of the type: the ones of this version or the ones the step itself consumes. */
+function checkChildWhen(
+  step: ChildStepShape,
+  consumed: readonly string[],
+  parent: TypeState,
+  env: StepEnv,
+): void {
+  if (parent.placeholder) return;
+  for (const key of Object.keys(step.when ?? {})) {
+    if (parent.fields.has(key) || consumed.includes(key)) continue;
+    env.add(['when', key], specMsg('spec.notFieldOfType', { key, typeId: step.type }));
+  }
+}
+
+/** The common head of the three steps: the version gate, `type` and `childType`; `undefined` when it already failed. */
+function childStepStates(
+  step: ChildStepShape,
+  env: StepEnv,
+): { readonly parent: TypeState; readonly child: TypeState | undefined } | undefined {
+  if (env.formatVersion < env.h.childMarkingsVersion) {
+    env.add('op', onlyFormat(env.h.childMarkingsVersion));
+    return undefined;
+  }
+  const parent = typeHere(env, step.type);
+  if (!parent) return undefined;
+  const child = childTypeHere(step, env);
+  checkChildSlot(step, env);
+  return { parent, child };
+}
+
+/** `rows-to-children`: the table left the type, `columns` and `parentFields` land on the child type's fields. */
+function checkRowsToChildrenStep(step: StepOf<'rows-to-children'>, env: StepEnv): void {
+  const states = childStepStates(step, env);
+  if (!states) return;
+  const { parent, child } = states;
+  if (parseFieldRef(step.field).kind !== 'field') {
+    env.add('field', specMsg('spec.migrationFieldTopLevel', { key: step.field }));
+  } else if (!env.readded) {
+    fieldGone(parent, step.type, step.field, 'field', env);
+  }
+  for (const [column, to] of Object.entries(step.columns)) {
+    if (child && !child.placeholder && !child.fields.has(to)) {
+      env.add(
+        ['columns', column],
+        specMsg('spec.notFieldOfType', { key: to, typeId: step.childType }),
+      );
+    }
+  }
+  checkFieldMap(step.parentFields ?? {}, ['parentFields'], step, parent, child, env);
+  checkChildWhen(
+    step,
+    [step.field, ...Object.keys(step.parentFields ?? {})],
+    parent,
+    env,
+  );
+}
+
+/** `fields-to-children`: every field of every group left the type and lands on the child type's fields. */
+function checkFieldsToChildrenStep(
+  step: StepOf<'fields-to-children'>,
+  env: StepEnv,
+): void {
+  const states = childStepStates(step, env);
+  if (!states) return;
+  step.groups.forEach((group, index) =>
+    checkFieldMap(group, ['groups', index], step, states.parent, states.child, env),
+  );
+}
+
+/** `fields-to-anchor`: the fields left the type and land on the child type's fields. */
+function checkFieldsToAnchorStep(step: StepOf<'fields-to-anchor'>, env: StepEnv): void {
+  const states = childStepStates(step, env);
+  if (!states) return;
+  checkFieldMap(step.fields, ['fields'], step, states.parent, states.child, env);
+  checkChildWhen(step, Object.keys(step.fields), states.parent, env);
+}
+
 const isRoleStep = (step: SpecMigrationStep): step is RoleStep =>
   step.op === 'rename-role' || step.op === 'remove-role' || step.op === 'set-role';
 const isTypeStep = (step: SpecMigrationStep): step is TypeStep =>
   step.op === 'rename-type' || step.op === 'remove-type';
 const isValueStep = (step: SpecMigrationStep): step is ValueStep =>
   step.op === 'map-values' || step.op === 'fill-field';
+
+type MarkingStep = StepOf<'field-to-marking'> | ChildStep;
+const isMarkingStep = (step: SpecMigrationStep): step is MarkingStep =>
+  step.op === 'field-to-marking' || isChildStep(step);
+
+/** The steps that move what a type held to markings: the field one and the three that create them. */
+function checkMarkingStep(step: MarkingStep, env: StepEnv): void {
+  switch (step.op) {
+    case 'field-to-marking':
+      return checkFieldToMarkingStep(step, env);
+    case 'rows-to-children':
+      return checkRowsToChildrenStep(step, env);
+    case 'fields-to-children':
+      return checkFieldsToChildrenStep(step, env);
+    case 'fields-to-anchor':
+      return checkFieldsToAnchorStep(step, env);
+  }
+}
 
 function checkStep(step: SpecMigrationStep, env: StepEnv): void {
   if (isRoleStep(step)) return checkRoleStep(step, env);
@@ -1066,7 +1314,7 @@ function checkStep(step: SpecMigrationStep, env: StepEnv): void {
   if (step.op === 'copy-field') return checkCopyFieldStep(step, env);
   if (step.op === 'custom-columns') return checkCustomColumnsStep(step, env);
   if (step.op === 'section-rows') return checkSectionRowsStep(step, env);
-  if (step.op === 'field-to-marking') return checkFieldToMarkingStep(step, env);
+  if (isMarkingStep(step)) return checkMarkingStep(step, env);
   checkFieldStep(step, env);
 }
 
@@ -1152,6 +1400,7 @@ export function checkMigrations(
         roles,
         h,
         add: stepAdd,
+        spec,
         readded: isReadded(migration.steps, si),
       });
     });
