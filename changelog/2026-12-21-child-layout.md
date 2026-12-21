@@ -1,4 +1,4 @@
-# Child layout — [Não lançado] (épico `epic/child-layout`, PR #5606, MCP 0.136.0, schema v34)
+# Child layout — 2026-12-21 (épico `epic/child-layout`, PR #5606, MCP 0.136.0, schema v34)
 
 ## Alterado
 

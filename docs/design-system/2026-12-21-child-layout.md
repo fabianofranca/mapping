@@ -1,4 +1,4 @@
-# Child layout — [Não lançado] (épico `epic/child-layout`)
+# Child layout — 2026-12-21 (épico `epic/child-layout`)
 
 ## Pendências
 
@@ -7,7 +7,7 @@
 
 ## Sincronização
 
-Sem impacto: no screen, token or component changed. The two pending items above are all the delivery adds (A1 and D2); INT adds none.
+Gravado no artefato **Mapping** on 2026-12-21: version 179. Both pending items recorded as text only (no token, no preview): A1 in `components/MarkingPanel/README.md` (new paragraph "No pai (A1, #5491)" and the code reference to `src/ui/MarkingChildLayoutSection.tsx`) and D2 in `components/CanvasMarking/README.md` (new paragraph "Corte na borda do container (D2, #5491)" and the code reference to `src/model/componentDrawings.ts`). Contrast: nothing new to check, since both reuse existing controls and selection tokens, which already pass in the light and dark themes. The index got `lastChange`; no DS file was deleted.
 
 ## Ficou sem gravar
 

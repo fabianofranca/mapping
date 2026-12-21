@@ -554,7 +554,7 @@ export interface LayoutSpec {
    */
   readonly justifyTracks?: Expr<LayoutJustify>;
   /**
-   * The leftover of the cross axis, between and around the flow lines (v5; with `wrap` or in a `grid`; default
+   * The leftover of the cross axis, between and around the flow lines (v5; with `wrap` only; default
    * `start`): CSS's `align-content`, `FlowRow(verticalArrangement = …)`.
    */
   readonly alignLines?: Expr<LayoutJustify>;
