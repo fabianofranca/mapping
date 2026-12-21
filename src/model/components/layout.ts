@@ -756,6 +756,36 @@ export function layoutScreen(
   const cutWidth = (wi: { w: number; hug: boolean }, space: number) =>
     wi.w <= space ? wi : { w: space, hug: false };
 
+  /** A `fill` height counted by its content in a `hug` or scrolling column warns it. */
+  const warnFillInHug = (kid: Prepared): void => {
+    if (specOf(kid, 'height') === 'fill')
+      warn('engine.fillInHugUsing', { path: kid.node.id });
+  };
+
+  /**
+   * What is left of a column's content after `taken`, or `null` when nothing limits it: no known extent, a scrolling
+   * axis, or the screen's own flow of roots (it warns `content taller than the screen height` instead).
+   */
+  const roomLeft = (
+    layout: ResolvedSlotLayout,
+    ch: number | null,
+    noExtent: boolean,
+    taken: number,
+  ): number | null =>
+    ch === null || noExtent || layout === SCREEN_LAYOUT ? null : Math.max(0, ch - taken);
+
+  /** A px or `hug` height cut to the space left on a column's main axis (`room`; `null` passes no limit). */
+  const cutHeight = (
+    kid: Prepared,
+    h: number,
+    hug: boolean,
+    room: number | null,
+  ): { h: number; hug: boolean } => {
+    if (room === null) return { h, hug };
+    noSpaceLeft(kid, room, Math.min(h, room), h);
+    return h <= room ? { h, hug } : { h: room, hug: false };
+  };
+
   /** Natural height of a child (the `sizing`'s in px, or the `hug` at its natural width). */
   const naturalHeight = (kid: Prepared): number => {
     const spec = specOf(kid, 'height');
@@ -1087,13 +1117,15 @@ export function layoutScreen(
           noSpaceLeft(kid, left, left, ch);
           return { h: left, hug: false };
         }
+        // Rule item 1 of #5491, HC2 of #5611: a px or `hug` child is cut to what is left of the content (the floors yield).
+        const room = roomLeft(layout, ch, noExtent, spentH + layout.gap * i);
         if (typeof spec === 'number')
-          return { h: withMin(kid, 'height', spec), hug: false };
+          return cutHeight(kid, withMin(kid, 'height', spec), false, room);
         if (spec === 'hug' || isIntrinsicSize(spec) || noExtent) {
-          if (specOf(kid, 'height') === 'fill' && warns)
-            warn('engine.fillInHugUsing', { path: kid.node.id });
+          if (warns) warnFillInHug(kid);
           const { w, hug } = widths[i] ?? { w: 0, hug: false };
-          return { h: intrinsicHeight(kid, w, hug), hug: true };
+          const own = intrinsicHeight(kid, w, hug);
+          return cutHeight(kid, own, true, isIntrinsicSize(spec) ? null : room);
         }
         return undefined;
       };
@@ -1176,11 +1208,16 @@ export function layoutScreen(
       const heightOf = (kid: Prepared, i: number): { h: number; hug: boolean } => {
         const spec = specOf(kid, 'height');
         const wi = widths[i] ?? { w: 0, hug: false };
+        // HC2 of #5611: a child taller than the row's content is cut to it (the space wins over the floors).
+        const cutCross = (found: { h: number; hug: boolean }) =>
+          ch === null || intrinsicModeOf(spec) || found.h <= ch
+            ? found
+            : { h: ch, hug: false };
         if (typeof spec === 'number')
-          return { h: withMin(kid, 'height', spec), hug: false };
+          return cutCross({ h: withMin(kid, 'height', spec), hug: false });
         if (ch !== null && (spec === 'fill' || stretch))
           return { h: withMin(kid, 'height', ch), hug: false };
-        return { h: intrinsicHeight(kid, wi.w, wi.hug), hug: true };
+        return cutCross({ h: intrinsicHeight(kid, wi.w, wi.hug), hug: true });
       };
       const base = kids.map((kid, i) =>
         specOf(kid, 'height') === 'fill' && ch === null ? undefined : heightOf(kid, i),

@@ -1,0 +1,9 @@
+# The column cuts the height as the row cuts the width — 2026-12-21 (épico `epic/column-height-cut`, PR #5675, MCP 0.138.0, schema v34)
+
+## Alterado
+
+- MCP 0.138.0: the server's template layout now cuts the height on the column and the row (it changes what goes in the release: `src/model/components/` and `docs/COMPONENT-FORMAT.md`); 0.137.0 already had its stable.
+
+- Stage #5611, HC1 (#5612): the template cuts the height as it cuts the width: a `column` without `wrap` passes and cuts the height in children order, a `row` cuts its children's height to its content, and a text cut on the height draws the lines that fit; `text larger than the box` compares the lines with the height the text asked for, so the cut alone never gives it (the column gives `content larger than the box`). A `hug` frame cut to its space now warns `content larger than the box` itself (the inner frame, for example `content` of a button), where the outer frame warned before. Projects list "Size differs from its materialization" for the cut sizes until fitted.
+- Stage #5611, HC2 (#5613): `layoutScreen` cuts the height too: a `column` instance passes and cuts its children's height in children order (two 136-high children in a 200-high column with `gap` 8 give 136 and 56) and a `row` cuts its children's height to its content, as Arrange already did (checked by test, and idempotent).
+- Stage #5611, HC3 (#5614): the test script R142 "Child layout: the column cuts the height" (fixture library `tests/fixtures/height-cut/`) runs the cut alone in the cloud: the column's warnings come from `plan_changes` (`measure_component` answers a fixed component with its size and no `messages`), and the drawing, a narrow `label-row` and a `stack` slot are read from the PNG and the proposal's rectangles. R17, R71 and R136 expect no value that this stage changed (checked by grep and by running R71.7 and R136.2 to R136.7).

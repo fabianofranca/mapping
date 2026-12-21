@@ -341,7 +341,8 @@ describe('the same slot through `layoutScreen`', () => {
 
   it('column: a `fill` child is its content height, with no overflow warning', () => {
     const texts = [LONG, LONG, LONG];
-    const control = screen('column', false, labelSizing('fill', 'hug'), texts);
+    // The control scrolls too: a `hug` child of a fixed-height column is now cut to the room left (HC2 of #5611).
+    const control = screen('column', true, labelSizing('fill', 'hug'), texts);
     const scrolled = screen('column', true, labelSizing('fill', 'fill'), texts);
     const heights = (s: typeof control) => texts.map((_, i) => s.boxOf(`K${i}`).height);
     expect(heights(scrolled)).toEqual(heights(control));

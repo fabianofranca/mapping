@@ -305,7 +305,10 @@ describe('MF5: divider with color and inset per end (decision 20)', () => {
       insetStart: 10,
       insetEnd: 20,
     }).root;
-    expect(findAll(root, 'end inset')[0]!.height).toBe(20);
+    // The default box is 16 high: the end cap is cut to what the start inset leaves, 16 - 10 = 6
+    // (HC1 of #5611, the height cut). HC2: Compose's VerticalDivider (Divider.kt:77-89) has no inset parameters, so the
+    // source does not settle the cap; 6 is the rule's cut, measured from the layout code.
+    expect(findAll(root, 'end inset')[0]!.height).toBe(6);
   });
 });
 

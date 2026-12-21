@@ -387,6 +387,8 @@ export const IMPORTED_FIELDS: Record<string, string[]> = {
   ],
   card: [
     'shape',
+    // C1 (#5619): the `enabled` field, with the disabled look (version 26).
+    'enabled',
     'containerColor',
     'contentColor',
     'disabledContainerColor',
@@ -732,6 +734,8 @@ const a4Keys = (id: string): string[] =>
 /** The examples that A4 added (labeled and unlabeled actions of the top app bar, for the accessibility script). */
 const A4_EXAMPLES: Record<string, string[]> = {
   'top-app-bar': ['Labeled actions', 'Actions without a label'],
+  // C1 (#5619): the disabled card.
+  card: ['Disabled'],
 };
 /** A4 of #5319: the `<key>Custom` color field that follows a color field with the option `custom` (v1 did not have it). */
 const isFreeColorSibling = (f: Raw): boolean => {
