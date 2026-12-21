@@ -1,4 +1,4 @@
-# The queue runs on the 5.6 models by exact id — [Não lançado] (épico `epic/queue-models-5-6`, PR #0, MCP unchanged, schema v34 unchanged)
+# The queue runs on the 5.6 models by exact id — 2026-12-21 (épico `epic/queue-models-5-6`, PR #5728, MCP unchanged, schema v34 unchanged)
 
 For whoever drives the delivery workflow (#5727).
 
