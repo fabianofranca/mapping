@@ -13,6 +13,7 @@ import {
   COMPONENT_FORMAT_VERSIONS,
   COMPONENT_FORMAT_VERSION_FIDELITY,
   COMPONENT_FORMAT_VERSION_LAYOUT,
+  COMPONENT_FORMAT_VERSION_WEIGHT_FILL,
   DIRECTIONS,
   IMAGE_FITS_V4,
   SCREEN_ANCHORS,
@@ -248,6 +249,7 @@ const BASE_KEYS = [
   'cornerRadius',
   'span',
   'weight',
+  'weightFill',
   'direction',
   'overflow',
   'position',
@@ -1984,6 +1986,8 @@ function acceptsLayout(type: string): boolean {
 const WEIGHT_MESSAGE =
   'weight: only valid on a fill child on the main axis of a row or column';
 
+const WEIGHT_FILL_MESSAGE = 'weightFill: only valid next to weight';
+
 /** The literal `weight` is valid: `row`/`column` parent (or uncertain) and a `fill` child on the main axis. */
 function weightApplies(value: Rec, type: string, parent: ParentKind): boolean {
   if (parent === 'unknown') return true;
@@ -2012,6 +2016,11 @@ function checkSpanWeight(
     checkExpr(value.weight, at, checkPositiveNumber, out);
     if (!isExprObject(value.weight) && !weightApplies(value, type, parent))
       add(out, at, WEIGHT_MESSAGE);
+  }
+  if ('weightFill' in value) {
+    const at = join(path, 'weightFill');
+    checkBoolExpr(value.weightFill, at, out);
+    if (!('weight' in value)) add(out, at, WEIGHT_FILL_MESSAGE);
   }
 }
 
@@ -2679,6 +2688,30 @@ function nestedRepeatIssues(version: unknown, template: unknown): ComponentIssue
 
 /** The error for every key, node or expression that only exists in formatVersion 4. */
 const V4_ONLY_MESSAGE = 'only allowed with formatVersion 4';
+
+const V6_ONLY_MESSAGE = `only allowed with formatVersion ${COMPONENT_FORMAT_VERSION_WEIGHT_FILL}`;
+
+/** `weightFill` (v6, WF2 of #5622) on any template node or at the root in a version before 6, at the key's path. */
+function weightFillVersionIssues(
+  version: unknown,
+  template: unknown,
+  root: Rec,
+): ComponentIssue[] {
+  const out: ComponentIssue[] = [];
+  if (typeof version === 'number' && version >= COMPONENT_FORMAT_VERSION_WEIGHT_FILL)
+    return out;
+  if ('weightFill' in root) addIssue(out, 'weightFill', V6_ONLY_MESSAGE);
+  const walk = (node: unknown, at: string): void => {
+    if (!isRecord(node)) return;
+    if ('weightFill' in node) addIssue(out, join(at, 'weightFill'), V6_ONLY_MESSAGE);
+    if (Array.isArray(node.children))
+      node.children.forEach((c: unknown, i) => walk(c, `${join(at, 'children')}[${i}]`));
+    if (node.type === 'repeat') walk(node.template, join(at, 'template'));
+    if (node.type === 'slot') walk(node.fallback, join(at, 'fallback'));
+  };
+  walk(template, 'template');
+  return out;
+}
 
 const V5_ONLY_MESSAGE = `only allowed with formatVersion ${COMPONENT_FORMAT_VERSION_LAYOUT}`;
 
@@ -3817,6 +3850,7 @@ const ROOT_KEYS = [
   'minSize',
   'sizing',
   'weight',
+  'weightFill',
   'screen',
   'anchor',
   'preview',
@@ -4070,6 +4104,10 @@ function collectIssues(
   }
 
   if ('weight' in input) checkRootWeight(input.weight, version, out);
+  if ('weightFill' in input) {
+    checkBoolExpr(input.weightFill, 'weightFill', out);
+    if (!('weight' in input)) add(out, 'weightFill', WEIGHT_FILL_MESSAGE);
+  }
 
   if ('screen' in input) {
     checkScreen(input.screen, 'screen', out);
@@ -4133,6 +4171,7 @@ function collectIssues(
       ),
     );
     issues.push(...fillMaxVersionIssues(version, template, input.sizing));
+    issues.push(...weightFillVersionIssues(version, template, input));
     issues.push(...layoutV5KeyIssues(version, template));
     issues.push(...shadowListVersionIssues(version, template));
     issues.push(...innerShadowVersionIssues(version, template));

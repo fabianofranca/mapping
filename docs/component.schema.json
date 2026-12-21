@@ -11,7 +11,7 @@
       "const": "mapping-component"
     },
     "formatVersion": {
-      "enum": [1, 2, 3, 4, 5]
+      "enum": [1, 2, 3, 4, 5, 6]
     },
     "id": {
       "type": "string",
@@ -36,6 +36,10 @@
     "weight": {
       "description": "Arrange weight (formatVersion 4): the share of the free main-axis space this component takes as a child marking of a row/column slot, like the weight of a fill node. A number greater than 0 or an expression; an empty result does not grow.",
       "$ref": "#/$defs/expr_positiveNumber"
+    },
+    "weightFill": {
+      "description": "formatVersion 6: next to the root weight, false takes only the content size within the share (default true).",
+      "$ref": "#/$defs/expr_boolean"
     },
     "screen": {
       "type": "object",
@@ -3088,6 +3092,10 @@
         "weight": {
           "$ref": "#/$defs/expr_weight"
         },
+        "weightFill": {
+          "description": "formatVersion 6: whether the weighted node takes its whole share (true, default) or only what it needs within it (false; the leftover stays in the slot, like Compose's Modifier.weight(w, fill = false)). Boolean or expression. Only valid next to weight.",
+          "$ref": "#/$defs/expr_boolean"
+        },
         "italic": {
           "$ref": "#/$defs/expr_boolean"
         },
@@ -3149,6 +3157,10 @@
         "weight": {
           "$ref": "#/$defs/expr_weight"
         },
+        "weightFill": {
+          "description": "formatVersion 6: whether the weighted node takes its whole share (true, default) or only what it needs within it (false; the leftover stays in the slot, like Compose's Modifier.weight(w, fill = false)). Boolean or expression. Only valid next to weight.",
+          "$ref": "#/$defs/expr_boolean"
+        },
         "italic": {
           "$ref": "#/$defs/expr_boolean"
         },
@@ -3192,6 +3204,10 @@
       "properties": {
         "weight": {
           "$ref": "#/$defs/expr_weight"
+        },
+        "weightFill": {
+          "description": "formatVersion 6: whether the weighted node takes its whole share (true, default) or only what it needs within it (false; the leftover stays in the slot, like Compose's Modifier.weight(w, fill = false)). Boolean or expression. Only valid next to weight.",
+          "$ref": "#/$defs/expr_boolean"
         },
         "italic": {
           "$ref": "#/$defs/expr_boolean"
@@ -3663,6 +3679,10 @@
           "description": "formatVersion 4: weight of the fill child on the main axis of row or column (number greater than 0, default 1); what is left over is divided in proportion to the weights. The literal is valid only on a fill child on the main axis, which the schema does not check: that is parseComponent's job.",
           "$ref": "#/$defs/expr_positiveNumber"
         },
+        "weightFill": {
+          "description": "formatVersion 6: whether the weighted node takes its whole share (true, default) or only what it needs within it (false; the leftover stays in the slot, like Compose's Modifier.weight(w, fill = false)). Boolean or expression. Only valid next to weight.",
+          "$ref": "#/$defs/expr_boolean"
+        },
         "anchors": {
           "$ref": "#/$defs/anchors"
         },
@@ -3789,6 +3809,10 @@
           "description": "formatVersion 4: weight of the fill child on the main axis of row or column (number greater than 0, default 1); what is left over is divided in proportion to the weights. The literal is valid only on a fill child on the main axis, which the schema does not check: that is parseComponent's job.",
           "$ref": "#/$defs/expr_positiveNumber"
         },
+        "weightFill": {
+          "description": "formatVersion 6: whether the weighted node takes its whole share (true, default) or only what it needs within it (false; the leftover stays in the slot, like Compose's Modifier.weight(w, fill = false)). Boolean or expression. Only valid next to weight.",
+          "$ref": "#/$defs/expr_boolean"
+        },
         "anchors": {
           "$ref": "#/$defs/anchors"
         },
@@ -3902,6 +3926,10 @@
         "weight": {
           "description": "formatVersion 4: weight of the fill child on the main axis of row or column (number greater than 0, default 1); what is left over is divided in proportion to the weights. The literal is valid only on a fill child on the main axis, which the schema does not check: that is parseComponent's job.",
           "$ref": "#/$defs/expr_positiveNumber"
+        },
+        "weightFill": {
+          "description": "formatVersion 6: whether the weighted node takes its whole share (true, default) or only what it needs within it (false; the leftover stays in the slot, like Compose's Modifier.weight(w, fill = false)). Boolean or expression. Only valid next to weight.",
+          "$ref": "#/$defs/expr_boolean"
         },
         "anchors": {
           "$ref": "#/$defs/anchors"
@@ -4017,6 +4045,10 @@
         "weight": {
           "description": "formatVersion 4: weight of the fill child on the main axis of row or column (number greater than 0, default 1); what is left over is divided in proportion to the weights. The literal is valid only on a fill child on the main axis, which the schema does not check: that is parseComponent's job.",
           "$ref": "#/$defs/expr_positiveNumber"
+        },
+        "weightFill": {
+          "description": "formatVersion 6: whether the weighted node takes its whole share (true, default) or only what it needs within it (false; the leftover stays in the slot, like Compose's Modifier.weight(w, fill = false)). Boolean or expression. Only valid next to weight.",
+          "$ref": "#/$defs/expr_boolean"
         },
         "anchors": {
           "$ref": "#/$defs/anchors"
@@ -4170,6 +4202,10 @@
           "description": "formatVersion 4: weight of the fill child on the main axis of row or column (number greater than 0, default 1); what is left over is divided in proportion to the weights. The literal is valid only on a fill child on the main axis, which the schema does not check: that is parseComponent's job.",
           "$ref": "#/$defs/expr_positiveNumber"
         },
+        "weightFill": {
+          "description": "formatVersion 6: whether the weighted node takes its whole share (true, default) or only what it needs within it (false; the leftover stays in the slot, like Compose's Modifier.weight(w, fill = false)). Boolean or expression. Only valid next to weight.",
+          "$ref": "#/$defs/expr_boolean"
+        },
         "anchors": {
           "$ref": "#/$defs/anchors"
         },
@@ -4294,6 +4330,10 @@
         "weight": {
           "description": "formatVersion 4: weight of the fill child on the main axis of row or column (number greater than 0, default 1); what is left over is divided in proportion to the weights. The literal is valid only on a fill child on the main axis, which the schema does not check: that is parseComponent's job.",
           "$ref": "#/$defs/expr_positiveNumber"
+        },
+        "weightFill": {
+          "description": "formatVersion 6: whether the weighted node takes its whole share (true, default) or only what it needs within it (false; the leftover stays in the slot, like Compose's Modifier.weight(w, fill = false)). Boolean or expression. Only valid next to weight.",
+          "$ref": "#/$defs/expr_boolean"
         },
         "anchors": {
           "$ref": "#/$defs/anchors"
@@ -4451,6 +4491,10 @@
         "weight": {
           "description": "formatVersion 4: weight of the fill child on the main axis of row or column (number greater than 0, default 1); what is left over is divided in proportion to the weights. The literal is valid only on a fill child on the main axis, which the schema does not check: that is parseComponent's job.",
           "$ref": "#/$defs/expr_positiveNumber"
+        },
+        "weightFill": {
+          "description": "formatVersion 6: whether the weighted node takes its whole share (true, default) or only what it needs within it (false; the leftover stays in the slot, like Compose's Modifier.weight(w, fill = false)). Boolean or expression. Only valid next to weight.",
+          "$ref": "#/$defs/expr_boolean"
         },
         "anchors": {
           "$ref": "#/$defs/anchors"
@@ -4610,6 +4654,10 @@
           "description": "formatVersion 4: weight of the fill child on the main axis of row or column (number greater than 0, default 1); what is left over is divided in proportion to the weights. The literal is valid only on a fill child on the main axis, which the schema does not check: that is parseComponent's job.",
           "$ref": "#/$defs/expr_positiveNumber"
         },
+        "weightFill": {
+          "description": "formatVersion 6: whether the weighted node takes its whole share (true, default) or only what it needs within it (false; the leftover stays in the slot, like Compose's Modifier.weight(w, fill = false)). Boolean or expression. Only valid next to weight.",
+          "$ref": "#/$defs/expr_boolean"
+        },
         "anchors": {
           "$ref": "#/$defs/anchors"
         },
@@ -4731,6 +4779,10 @@
         "weight": {
           "description": "formatVersion 4: weight of the fill child on the main axis of row or column (number greater than 0, default 1); what is left over is divided in proportion to the weights. The literal is valid only on a fill child on the main axis, which the schema does not check: that is parseComponent's job.",
           "$ref": "#/$defs/expr_positiveNumber"
+        },
+        "weightFill": {
+          "description": "formatVersion 6: whether the weighted node takes its whole share (true, default) or only what it needs within it (false; the leftover stays in the slot, like Compose's Modifier.weight(w, fill = false)). Boolean or expression. Only valid next to weight.",
+          "$ref": "#/$defs/expr_boolean"
         },
         "anchors": {
           "$ref": "#/$defs/anchors"
@@ -4887,6 +4939,10 @@
         "weight": {
           "description": "formatVersion 4: weight of the fill child on the main axis of row or column (number greater than 0, default 1); what is left over is divided in proportion to the weights. The literal is valid only on a fill child on the main axis, which the schema does not check: that is parseComponent's job.",
           "$ref": "#/$defs/expr_positiveNumber"
+        },
+        "weightFill": {
+          "description": "formatVersion 6: whether the weighted node takes its whole share (true, default) or only what it needs within it (false; the leftover stays in the slot, like Compose's Modifier.weight(w, fill = false)). Boolean or expression. Only valid next to weight.",
+          "$ref": "#/$defs/expr_boolean"
         },
         "anchors": {
           "$ref": "#/$defs/anchors"
@@ -7041,6 +7097,10 @@
         "weight": {
           "description": "formatVersion 4: weight of the fill child on the main axis of row or column (number greater than 0, default 1); what is left over is divided in proportion to the weights. The literal is valid only on a fill child on the main axis, which the schema does not check: that is parseComponent's job.",
           "$ref": "#/$defs/expr_positiveNumber"
+        },
+        "weightFill": {
+          "description": "formatVersion 6: whether the weighted node takes its whole share (true, default) or only what it needs within it (false; the leftover stays in the slot, like Compose's Modifier.weight(w, fill = false)). Boolean or expression. Only valid next to weight.",
+          "$ref": "#/$defs/expr_boolean"
         },
         "anchors": {
           "$ref": "#/$defs/anchors"

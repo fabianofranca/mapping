@@ -57,6 +57,7 @@ import {
   type WeightLimits,
   resolveSizing,
   resolveWeight,
+  resolveWeightFill,
   resolveWeightLimits,
 } from './sizing';
 import {
@@ -197,6 +198,8 @@ interface Prepared {
   readonly sizing: ResolvedSizing;
   /** The component's root `weight` evaluated (v4); `undefined` = not weighted. */
   readonly weight: number | undefined;
+  /** The root `weightFill` (v6): `false` takes only its own size within its share (a weighted node only). */
+  readonly weightFill: boolean;
   /**
    * A weighted node's main-axis floor and ceiling per axis (`resolveWeightLimits`, as Arrange reads
    * them: `minSize` and the root `minWidth`/`minHeight`/`maxWidth`/`maxHeight`); `undefined` without a weight.
@@ -467,7 +470,8 @@ export function layoutScreen(
     const reserved = { direction, container };
     const sizing = resolveSizing(component, node.values, undefined, reserved);
     const resolved = resolveWeight(component, node.values, undefined, reserved);
-    for (const m of [...sizing.messages, ...resolved.messages])
+    const fill = resolveWeightFill(component, node.values, undefined, reserved);
+    for (const m of [...sizing.messages, ...resolved.messages, ...fill.messages])
       warn(m.code as ModelMessageTemplateCode, m.params);
     const limitsOf = (axis: Axis) =>
       resolveWeightLimits(component, node.values, axis, undefined, reserved);
@@ -475,7 +479,12 @@ export function layoutScreen(
       resolved.weight === undefined
         ? undefined
         : { width: limitsOf('width'), height: limitsOf('height') };
-    return { sizing, weight: resolved.weight, limits };
+    return {
+      sizing,
+      weight: resolved.weight,
+      weightFill: resolved.weight === undefined || fill.weightFill,
+      limits,
+    };
   };
 
   /**
@@ -515,10 +524,11 @@ export function layoutScreen(
         if (prepared) kidsOf.get(slot)?.push(prepared);
       }
     }
-    const { sizing, weight, limits } = resolveRoot(component, node);
+    const { sizing, weight, weightFill, limits } = resolveRoot(component, node);
     return {
       node,
       weight,
+      weightFill,
       limits,
       component,
       groups: slots.map((slot) => ({
@@ -567,6 +577,18 @@ export function layoutScreen(
   /** The limits of a flow child's share on `axis`: a weighted one's own, otherwise its `minSize` floor. */
   const shareLimits = (p: Prepared, axis: Axis): WeightLimits =>
     p.limits?.[axis] ?? { min: p.component.minSize?.[axis] ?? 0, max: Infinity };
+  /** Is the child a weighted node that takes only its own size within its share (`weightFill: false`)? */
+  const takesOwnSize = (p: Prepared): boolean =>
+    p.weight !== undefined && !p.weightFill && !fillMaxOf(p, 'width');
+  /**
+   * What a `weightFill: false` child takes of its `share` on the main axis (decision 7 of #5622): `natural` (its own size, a
+   * `fill` counting as `hug`) between its floor and cap, cut to the share (the floor yields to it). No known space: `natural`.
+   */
+  const ownMain = (p: Prepared, axis: Axis, natural: number, share: number | null) => {
+    const { min, max } = shareLimits(p, axis);
+    const own = Math.min(Math.max(natural, min), max);
+    return share === null ? own : Math.min(own, share);
+  };
   const padW = (g: SlotGroup) => g.layout.padding.left + g.layout.padding.right;
   const padH = (g: SlotGroup) => g.layout.padding.top + g.layout.padding.bottom;
 
@@ -1112,7 +1134,19 @@ export function layoutScreen(
       );
       const sized = kids.map((kid, i) => {
         const f = fixed[i];
-        return f ?? { h: withMin(kid, 'height', shares[i] ?? 0), hug: false };
+        if (f) return f;
+        const share = shares[i] ?? 0;
+        if (!takesOwnSize(kid)) return { h: withMin(kid, 'height', share), hug: false };
+        const wi = widths[i] ?? { w: 0, hug: false };
+        const spec = specOf(kid, 'height');
+        const natural =
+          typeof spec === 'number'
+            ? withMin(kid, 'height', spec)
+            : intrinsicHeight(kid, wi.w, wi.hug);
+        return {
+          h: ownMain(kid, 'height', natural, ch === null ? null : share),
+          hug: false,
+        };
       });
       const heights = sized.map((s) => s.h);
       const usedH = flowExtent(heights, layout.gap);
@@ -1170,7 +1204,18 @@ export function layoutScreen(
       );
       const widths = kids.map((kid, i) => {
         const f = fixed[i];
-        return f ?? { w: withMin(kid, 'width', shares[i] ?? 0), hug: false };
+        if (f) return f;
+        const share = shares[i] ?? 0;
+        if (!takesOwnSize(kid)) return { w: withMin(kid, 'width', share), hug: false };
+        const spec = specOf(kid, 'width');
+        const natural =
+          typeof spec === 'number'
+            ? withMin(kid, 'width', spec)
+            : intrinsicWidth(kid, widthModeOf(spec));
+        return {
+          w: ownMain(kid, 'width', natural, cw === null ? null : share),
+          hug: false,
+        };
       });
       // Height (cross axis): with `ch` null, the `fill`s receive the largest height of the others.
       const heightOf = (kid: Prepared, i: number): { h: number; hug: boolean } => {

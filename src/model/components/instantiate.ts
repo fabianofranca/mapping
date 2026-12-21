@@ -763,6 +763,11 @@ interface AxisSpace {
   /** Limit available during measuring (null `content`); null = no known limit. */
   readonly bound: number | null;
   /**
+   * A hug axis, second pass: the sizes the measuring pass gave. A `weightFill: false` child keeps its measured size
+   * (decision 8 of #5622: its share came from the space the parent was passed, not from the hugged content).
+   */
+  readonly measured?: readonly number[];
+  /**
    * What is left of the parent's content for this child (rule item 1 of #5491): the space a `hug`
    * child wraps and measures within. Absent = the whole content (or `bound`).
    */
@@ -779,6 +784,9 @@ interface SizeLimit {
   readonly min: number;
   readonly max: number;
 }
+
+/** The size a `weightFill: false` child takes within a share (`ownWithin`, with its cross size and limits bound). */
+type OwnSize = (share: number) => number;
 
 interface Plan {
   readonly w: number;
@@ -2832,6 +2840,43 @@ function createEngine(
     return weight;
   };
 
+  const weightFillMemo = new Map<TemplateNode, boolean>();
+  /**
+   * Whether a weighted node takes its whole share (`weightFill`, v6; default `true`). Only read next to a `weight`; a result
+   * that is not a boolean is ignored with the warning `invalid value in weightFill: <value>`.
+   */
+  const weightFillOf = (node: TemplateNode): boolean => {
+    if (!hasWeight(node) || node.weightFill === undefined) return true;
+    const known = weightFillMemo.get(node);
+    if (known !== undefined) return known;
+    const value = ev<unknown>(node.weightFill as Expr<unknown>, undefined);
+    const fill = typeof value === 'boolean' ? value : true;
+    if (value !== undefined && value !== null && typeof value !== 'boolean')
+      invalidValue('weightFill', value);
+    weightFillMemo.set(node, fill);
+    return fill;
+  };
+
+  /** Is the child a weighted `fill` that takes only what it needs within its share (`weightFill: false`)? */
+  const takesOwnSize = (node: TemplateNode): boolean =>
+    hasWeight(node) && !weightFillOf(node);
+
+  /**
+   * What a `weightFill: false` child takes within `share` on the main axis (decision 7 of #5622): its own size (a `fill`
+   * counts as `hug`), cut to the share, between its floor and cap (the floor yields to the share).
+   */
+  const ownWithin = (
+    node: TemplateNode,
+    axis: Axis,
+    otherSize: number | undefined,
+    share: number,
+    limit: SizeLimit,
+  ): number => {
+    const bound = Number.isFinite(share) ? share : null;
+    const natural = Math.max(0, hugSize(node, axis, otherSize, bound));
+    return Math.min(share, clampTo(limit, natural));
+  };
+
   /** The weights of the children that are `fill` (the rest count as 1, without evaluating `weight`). */
   const weightsFor = (
     kids: readonly Kid[],
@@ -2900,6 +2945,7 @@ function createEngine(
     weights: readonly number[] = [],
     intended: readonly boolean[] = [],
     asked: readonly (number | 'fill')[] = sizes,
+    owns: readonly (OwnSize | undefined)[] = [],
   ): number[] => {
     const fixed = sizes.reduce<number>((sum, s) => sum + (s === 'fill' ? 0 : s), 0);
     let free = 0;
@@ -2921,7 +2967,12 @@ function createEngine(
       weights.filter((_, i) => sizes[i] === 'fill'),
     );
     let next = 0;
-    return sizes.map((s) => (s === 'fill' ? (shares[next++] ?? 0) : s));
+    return sizes.map((s, i) => {
+      if (s !== 'fill') return s;
+      const share = shares[next++] ?? 0;
+      // `weightFill: false`: only what it needs; the leftover of the share stays in the slot (decision 7 of #5622).
+      return owns[i]?.(share) ?? share;
+    });
   };
 
   /**
@@ -3083,6 +3134,37 @@ function createEngine(
   };
 
   /**
+   * `weightFill: false` children of a `hug` frame being measured (decision 8 of #5622): the share comes from the space
+   * passed (`left`), over every weighted child; the other weighted children share what is left after them, as always.
+   */
+  const ownMeasured = (
+    kids: readonly Kid[],
+    fillAt: readonly number[],
+    axis: Axis,
+    others: readonly number[] | null,
+    limits: readonly SizeLimit[],
+    left: number | null,
+  ): Map<number, number> => {
+    const own = new Map<number, number>();
+    const ownAt = fillAt.filter((i) => takesOwnSize((kids[i] as Kid).node));
+    if (ownAt.length === 0) return own;
+    const full =
+      left === null
+        ? null
+        : distributeFill(
+            fillAt.map((i) => limits[i] ?? NO_SIZE_LIMIT),
+            left,
+            fillAt.map((i) => weightOf((kids[i] as Kid).node)),
+          );
+    for (const i of ownAt) {
+      const share = full?.[fillAt.indexOf(i)] ?? Infinity;
+      const node = (kids[i] as Kid).node;
+      own.set(i, ownWithin(node, axis, others?.[i], share, limits[i] ?? NO_SIZE_LIMIT));
+    }
+    return own;
+  };
+
+  /**
    * Measuring pass on the main axis of a `hug` frame (decisions 2 to 4 of #2164): each `fill` asks
    * for what it would hug, clamped by its limits; the `fill`s together get the smallest size that
    * gives each one its ask, capped by what is left of the available limit after the fixed
@@ -3104,22 +3186,28 @@ function createEngine(
       space.bound === null
         ? null
         : Math.max(0, space.bound - fixed - layout.gap * Math.max(0, sizes.length - 1));
-    const fillLimits = fillAt.map((i) => limits[i] ?? NO_SIZE_LIMIT);
-    const weights = fillAt.map((i) => weightOf((kids[i] as Kid).node));
-    const asks = fillAt.map((i) =>
+    const own = ownMeasured(kids, fillAt, axis, others, limits, left);
+    const rest = fillAt.filter((i) => !own.has(i));
+    const taken = [...own.values()].reduce((sum, v) => sum + v, 0);
+    const restLeft = left === null ? null : Math.max(0, left - taken);
+    const fillLimits = rest.map((i) => limits[i] ?? NO_SIZE_LIMIT);
+    const weights = rest.map((i) => weightOf((kids[i] as Kid).node));
+    const asks = rest.map((i) =>
       clampTo(
         limits[i] ?? NO_SIZE_LIMIT,
-        Math.max(0, hugSize((kids[i] as Kid).node, axis, others?.[i], left)),
+        Math.max(0, hugSize((kids[i] as Kid).node, axis, others?.[i], restLeft)),
       ),
     );
     const wanted = fillContent(fillLimits, weights, asks);
     const shares = distributeFill(
       fillLimits,
-      left === null ? wanted : Math.min(wanted, left),
+      restLeft === null ? wanted : Math.min(wanted, restLeft),
       weights,
     );
-    let next = 0;
-    return sizes.map((s) => (s === 'fill' ? (shares[next++] ?? 0) : s));
+    return sizes.map((s, i) => {
+      if (s !== 'fill') return s;
+      return own.get(i) ?? shares[rest.indexOf(i)] ?? 0;
+    });
   };
 
   /** The largest extent of the children on the cross axis (`noneExtent` in a `none` frame). */
@@ -3139,6 +3227,23 @@ function createEngine(
    */
   const kidsTolerance = (kids: readonly Kid[], content: number | null): number =>
     kids.some((kid) => kid.node.type === 'text') ? textTolerance(content ?? 0) : EPS;
+
+  /** The own-size function of each `weightFill: false` child that is a `fill` on the main axis (undefined for the rest). */
+  const ownSizes = (
+    kids: readonly Kid[],
+    sizes: readonly (number | 'fill')[],
+    axis: Axis,
+    others: readonly number[] | null,
+    limits: readonly SizeLimit[],
+    measured?: readonly number[],
+  ): (OwnSize | undefined)[] =>
+    kids.map((kid, i) => {
+      if (sizes[i] !== 'fill' || !takesOwnSize(kid.node)) return undefined;
+      const kept = measured?.[i];
+      if (kept !== undefined) return () => kept;
+      return (share) =>
+        ownWithin(kid.node, axis, others?.[i], share, limits[i] ?? NO_SIZE_LIMIT);
+    });
 
   /** Children's sizes on an axis; null `space.content` = the parent is being measured (hug). */
   const resolveAxis = (
@@ -3174,6 +3279,7 @@ function createEngine(
         weightsFor(kids, sizes),
         kids.map(isIntended),
         asked,
+        ownSizes(kids, sizes, axis, others, limits, space.measured),
       );
     }
     const numbers = sizes.map((s) => (s === 'fill' ? 0 : s));
@@ -3562,6 +3668,14 @@ function createEngine(
           indices.map((i) => sizes[i] ?? 0),
         ),
         indices.map((i) => isIntended(kids[i] as Kid)),
+        undefined,
+        ownSizes(
+          indices.map((i) => kids[i] as Kid),
+          indices.map((i) => sizes[i] ?? 0),
+          space.main,
+          null,
+          indices.map((i) => limitOf((kids[i] as Kid).node, space.main)),
+        ),
       );
     });
     // The widest line, with its own padding: a line narrower than the padding it ignores may go below 0.
@@ -4014,6 +4128,38 @@ function createEngine(
     return remember(frame, key, withAbsolute(frame, layout, all, flow));
   };
 
+  /**
+   * The main-axis sizes a `hug` frame's measuring pass gave, by frame and total: the build pass that places the frame at
+   * that total keeps them for its `weightFill: false` children (decision 8 of #5622).
+   */
+  const hugMeasured = new Map<FrameTemplate, Map<string, readonly number[]>>();
+  const measuredKey = (axis: Axis, total: number): string =>
+    `${axis}|${Math.round(total * 1000)}`;
+  /** The sizes the measuring pass gave this frame at `total` on its main `axis`, when it kept them. */
+  const measuredFor = (
+    frame: FrameTemplate,
+    layout: FrameLayout,
+    axis: Axis,
+    total: number | null,
+  ): readonly number[] | undefined =>
+    total !== null && layout.main === axis
+      ? hugMeasured.get(frame)?.get(measuredKey(axis, total))
+      : undefined;
+  /** Keeps the measured main sizes of a frame with a `weightFill: false` child (the others need no memory). */
+  const rememberMeasured = (
+    frame: FrameTemplate,
+    layout: FrameLayout,
+    kids: readonly Kid[],
+    axis: Axis,
+    total: number,
+    sizes: readonly number[],
+  ): void => {
+    if (layout.main !== axis || !kids.some((kid) => takesOwnSize(kid.node))) return;
+    const perFrame = hugMeasured.get(frame) ?? new Map<string, readonly number[]>();
+    perFrame.set(measuredKey(axis, total), sizes);
+    hugMeasured.set(frame, perFrame);
+  };
+
   /** The plan of the children that take part in the flow (all of them in a `none` frame). */
   const planFlow = (
     frame: FrameTemplate,
@@ -4042,6 +4188,7 @@ function createEngine(
     ): { total: number; sizes: number[] } => {
       const pad = axis === 'w' ? padW : padH;
       let total = known;
+      let preliminaryOf = measuredFor(frame, layout, axis, total);
       if (total === null) {
         const limit = bounds[axis];
         const space: AxisSpace = {
@@ -4057,12 +4204,18 @@ function createEngine(
           others,
           bleeds[axis],
         );
+        preliminaryOf = preliminary;
         total =
           baselined && axis === 'h'
             ? baselineExtent(kids, others ?? [], preliminary) + pad
             : hugTotal(layout, kids, axis, preliminary, pad, bleeds[axis]);
+        rememberMeasured(frame, layout, kids, axis, total, preliminary);
       }
-      const space: AxisSpace = { content: Math.max(0, total - pad), bound: null };
+      const space: AxisSpace = {
+        content: Math.max(0, total - pad),
+        bound: null,
+        ...(preliminaryOf !== undefined ? { measured: preliminaryOf } : {}),
+      };
       return {
         total,
         sizes: resolveAxis(frame, layout, kids, axis, space, others, bleeds[axis]),

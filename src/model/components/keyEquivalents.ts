@@ -398,6 +398,18 @@ export const KEY_EQUIVALENTS: readonly KeyEquivalent[] = [
     names('flex-grow', 'flex', 'layout-grow', 'flex-weight'),
   ),
   node(
+    'weightFill',
+    {
+      css: '`flex: 0 1 auto` with `min-width: 0` (≈: CSS shrinks in proportion)',
+      compose: '`Modifier.weight(w, fill = false)`',
+      swiftui: "a `Text`'s default in an `HStack` (≈)",
+      flutter: '`Flexible(flex: w, fit: FlexFit.loose)`',
+      auto: 'hug, shrinking at the share',
+    },
+    [],
+    'false',
+  ),
+  node(
     'position',
     {
       css: '`position: absolute`',
