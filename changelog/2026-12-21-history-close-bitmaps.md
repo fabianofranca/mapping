@@ -1,4 +1,4 @@
-# No drawImage on a closed image when the History view closes — [Não lançado] (épico `epic/history-close-bitmaps`, PR #5693, MCP 0.137.0, schema v34)
+# No drawImage on a closed image when the History view closes — 2026-12-21 (épico `epic/history-close-bitmaps`, PR #5693, MCP 0.138.0, schema v34)
 
 ## Corrigido
 
