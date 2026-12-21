@@ -65,6 +65,12 @@ import {
 } from './specStyles';
 import { personValueProblem } from './personValue';
 import { FORMAT_PLACEHOLDER } from './codeParams';
+import {
+  checkPlatformLayouts,
+  PLATFORM_LAYOUT_KEYS,
+  type PlatformLayoutKey,
+  type SpecPlatformLayout,
+} from './specPlatformLayout';
 import type { ModelMessageTemplateCode } from './messages';
 import {
   addSpecIssue,
@@ -223,6 +229,12 @@ const PLAIN_SOURCES_VERSION = 22;
 // version 44 is 43 plus the layer `icon` of the stage #5127, LM1 (the number is provisional until the closing; every
 // gate reads `SPEC_LAYER_ICON_FORMAT_VERSION`): an optional `icon` on a layer, a name of the specialization's own
 // icon set; it makes the layer a marker, is drawing only and sits outside the version contract (see `libraryIcons.ts`).
+// version 45 is 44 plus the removal of the signature sheet of the delivery #5492, D2 (the number is provisional until the
+// closing; every gate reads `SPEC_NO_SIGNATURES_FORMAT_VERSION`; see `specSignature.ts` and `codeVariants.ts`).
+// version 46 is 45 plus the child layout of the stage #5491, A6 (the number is provisional until the closing; every
+// gate reads `SPEC_CHILD_LAYOUT_FORMAT_VERSION`): `platforms[].layout` (how a library writes a child's `weight`, `align`,
+// `justify` and `span` in its slot, see `specPlatformLayout.ts`) and the migration step `field-to-marking`; the first
+// is outside the version contract, the second covers a `removed-field` break like `remove-field`.
 // The zod here is the source of truth; `docs/spec.schema.json` mirrors it for those who do not
 // use TypeScript. No browser APIs: reusable by the MCP server.
 //
@@ -235,11 +247,11 @@ export const SPEC_FORMAT = 'mapping-spec';
 /** Value used before the product rename: import still accepts it. */
 export const LEGACY_SPEC_FORMAT = 'mapeador-spec';
 /** Current format version (the one that the documentation and new examples use). */
-export const SPEC_FORMAT_VERSION = 45;
+export const SPEC_FORMAT_VERSION = 46;
 /** Versions accepted on import. */
 export const SPEC_FORMAT_VERSIONS = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-  25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45,
+  25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46,
 ] as const;
 /**
  * First `formatVersion` of the field resources of stage #5100 (provisional until the closing renumbers it): `placeholder`,
@@ -273,6 +285,11 @@ export const SPEC_LAYER_ICON_FORMAT_VERSION = 44;
  * the value `null` removes the inherited entry. Every gate reads this constant, never a bare number.
  */
 export const SPEC_NO_SIGNATURES_FORMAT_VERSION = 45;
+/**
+ * First `formatVersion` of the child layout (stage #5491, A6; provisional until the closing renumbers it):
+ * `platforms[].layout` and the migration step `field-to-marking`. Every gate reads this constant, never a bare number.
+ */
+export const SPEC_CHILD_LAYOUT_FORMAT_VERSION = 46;
 export type SpecFormatVersion = (typeof SPEC_FORMAT_VERSIONS)[number];
 
 export type SimpleFieldType =
@@ -311,6 +328,8 @@ export interface SpecPlatform {
   language?: string;
   /** The library's repository on this platform (`formatVersion` 5 only). */
   repo?: SpecRepo;
+  /** How the child's own layout keys become code on this platform (`SPEC_CHILD_LAYOUT_FORMAT_VERSION`). */
+  layout?: SpecPlatformLayout;
 }
 
 /**
@@ -494,7 +513,15 @@ export type SpecMigrationStep =
   // takes the listed columns, which are no longer declared, as annotation columns; a listed column may be a boolean.
   | { op: 'custom-columns'; type: string; field: string; columns: CustomColumnsItem[] }
   // The same version: a table turned `sections: true` takes the rows whose `column` starts with `prefix` as section rows.
-  | { op: 'section-rows'; type: string; field: string; column: string; prefix: string };
+  | { op: 'section-rows'; type: string; field: string; column: string; prefix: string }
+  // `SPEC_CHILD_LAYOUT_FORMAT_VERSION` only (stage #5491, A6): the field's value moves to the marking's `property`.
+  | {
+      op: 'field-to-marking';
+      type: string;
+      field: string;
+      property: PlatformLayoutKey;
+      values?: Record<string, string>;
+    };
 
 /** A column listed by `custom-columns`: its key, or its key as a boolean (a cell equal to `true` is true, any other filled one false). */
 export type CustomColumnsItem = string | { key: string; type: 'boolean'; true: string };
@@ -3184,6 +3211,8 @@ const platformShape = z
     name: nonEmpty,
     language: nonEmpty.optional(),
     repo: repoShape.optional(),
+    // Validated by `checkPlatformLayouts` (messages at the exact path, the version gate).
+    layout: z.unknown().optional(),
   })
   .strict();
 
@@ -3379,10 +3408,22 @@ const migrationStepShape = z.discriminatedUnion(
         prefix: nonEmpty,
       })
       .strict(),
+    // `SPEC_CHILD_LAYOUT_FORMAT_VERSION` only (the gate is in `specMigrationChecks.ts`).
+    z
+      .object({
+        op: z.literal('field-to-marking'),
+        type: nonEmpty,
+        field: nonEmpty,
+        property: z.enum(PLATFORM_LAYOUT_KEYS, {
+          error: 'use "weight", "align", "justify" or "span"',
+        }),
+        values: z.record(z.string(), nonEmpty).optional(),
+      })
+      .strict(),
   ],
   {
     error:
-      'invalid "op"; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field", "add-field", "custom-columns" or "section-rows"',
+      'invalid "op"; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field", "add-field", "custom-columns", "section-rows" or "field-to-marking"',
   },
 );
 
@@ -4521,6 +4562,13 @@ export const specSchema = z
     if (spec.formatVersion < SPEC_VALUE_MAPPING_FORMAT_VERSION) {
       checkNoNullTranslations(spec.layers, ctx);
     }
+    // v46: `platforms[].layout`: the gate and the shape, at the exact path.
+    checkPlatformLayouts(
+      spec.platforms,
+      spec.formatVersion,
+      SPEC_CHILD_LAYOUT_FORMAT_VERSION,
+      ctx,
+    );
     // v44: `icon` on a layer. Before it, an error at the exact path.
     if (spec.formatVersion < SPEC_LAYER_ICON_FORMAT_VERSION) {
       checkNoLayerIcon(spec.layers, ctx);
@@ -4573,6 +4621,7 @@ export const specSchema = z
         isRemoved: (field) => field.type === REMOVED_FIELD_TYPE,
         resourcesVersion: SPEC_FIELD_RESOURCES_FORMAT_VERSION,
         valueMappingVersion: SPEC_VALUE_MAPPING_FORMAT_VERSION,
+        childLayoutVersion: SPEC_CHILD_LAYOUT_FORMAT_VERSION,
       });
     }
     const layerIds = new Set<string>();

@@ -372,6 +372,7 @@ export function componentMinSize(
     drawn.type,
     DEFAULT_LABEL_TEXTS,
     people,
+    { component: drawn.component },
   );
   // The same tokens (drawing mode) and reserved values (`$anchor`, direction, `$container`) the layout reads.
   const space = componentForDrawing(
@@ -419,6 +420,7 @@ export function markingHugAxes(
     drawn.type,
     DEFAULT_LABEL_TEXTS,
     people,
+    { component: drawn.component },
   );
   const space = componentForDrawing(
     p,

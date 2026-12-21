@@ -12,6 +12,7 @@ import {
   COMPONENT_FORMAT,
   COMPONENT_FORMAT_VERSIONS,
   COMPONENT_FORMAT_VERSION_FIDELITY,
+  COMPONENT_FORMAT_VERSION_LAYOUT,
   DIRECTIONS,
   IMAGE_FITS_V4,
   SCREEN_ANCHORS,
@@ -44,6 +45,8 @@ import {
   isAnchorFieldName,
   isContainerFieldName,
   isStyleFieldName,
+  isSiblingFieldName,
+  SIBLING_FIELDS,
   AUTHORSHIP_FIELDS,
   isAuthorshipFieldName,
   STYLE_NAME_FIELD,
@@ -383,14 +386,15 @@ function checkDirection(
 /** `layout.align` and `layout.justify`: one of `options`, with the hint on a foreign value. */
 function checkLayoutChoice(
   value: Rec,
-  key: 'align' | 'justify',
+  key: 'align' | 'justify' | 'alignLines' | 'justifyTracks',
   options: readonly string[],
   path: string,
   out: Ctx,
 ): void {
   if (!(key in value)) return;
   const at = join(path, key);
-  withValueHint(out, `layout.${key}`, value[key], at, () =>
+  const place: ValuePlace = key === 'align' ? 'layout.align' : 'layout.justify';
+  withValueHint(out, place, value[key], at, () =>
     checkExpr(value[key], at, oneOf(options), out),
   );
 }
@@ -1047,7 +1051,13 @@ function checkBoolExpr(value: unknown, path: string, out: Ctx): void {
 /** `min-content`/`max-content` are valid values here; the version (only 4) is checked by `V4_LITERAL_VALUES`. */
 const checkSize = tokenCheck('number', (value, path, out) => {
   if (isFiniteNumber(value) && value >= 0) return;
-  if (value === 'fill' || value === 'hug' || isIntrinsicSize(value)) return;
+  if (
+    value === 'fill' ||
+    value === 'fill-max' ||
+    value === 'hug' ||
+    isIntrinsicSize(value)
+  )
+    return;
   if (typeof value === 'string' && PERCENT_PATTERN.test(value)) return;
   add(
     out,
@@ -1431,13 +1441,32 @@ const checkLayoutType: Check = (v, p, out) => {
 const WRAP_KEYS = ['wrap', 'lineGap', 'maxPerLine', 'maxLines'];
 
 /** The four grid tracks (v4): exactly one is valid in a literal `grid` layout. */
-const GRID_TRACK_KEYS = ['columns', 'minColumnWidth', 'rows', 'minRowHeight'];
+const GRID_TRACK_KEYS = [
+  'columns',
+  'minColumnWidth',
+  'columnWidth',
+  'rows',
+  'minRowHeight',
+  'rowHeight',
+];
+
+/** The grid keys of `formatVersion` 5 that are not tracks (`justifyTracks`, `reverseLines`): `grid` only. */
+const GRID_V5_KEYS = ['justifyTracks', 'reverseLines'];
+
+/** Every layout key that only exists from `formatVersion` 5 (decision 23 of #5491). */
+const LAYOUT_V5_KEYS = [
+  'columnWidth',
+  'rowHeight',
+  'justifyTracks',
+  'alignLines',
+  'reverseLines',
+];
 
 /** What line wrapping has and the grid does not (`lineGap` is valid in the grid, without `wrap`). */
 const GRID_REJECTED_WRAP_KEYS = WRAP_KEYS.filter((key) => key !== 'lineGap');
 
 const GRID_TRACKS_MESSAGE =
-  'layout: give exactly one of columns, minColumnWidth, rows and minRowHeight';
+  'layout: give exactly one of columns, minColumnWidth, columnWidth, rows, minRowHeight and rowHeight';
 
 /** `minColumnWidth`/`minRowHeight`: a number greater than 0. */
 const checkPositiveNumber = tokenCheck('number', (v, p, out) => {
@@ -1513,17 +1542,22 @@ function checkLayoutFlow(value: Rec, path: string, out: Ctx): void {
       'reverse',
       'itemSize',
       'scroll',
+      'alignLines',
       ...WRAP_KEYS,
       ...GRID_TRACK_KEYS,
+      ...GRID_V5_KEYS,
     ],
     path,
     out,
     'layout',
   );
   checkWrapKeys(value, path, out);
-  if (isExprObject(value.type)) checkTrackKeys(value, path, out);
-  else
-    for (const key of GRID_TRACK_KEYS)
+  checkAlignLines(value, path, out);
+  if (isExprObject(value.type)) {
+    checkTrackKeys(value, path, out);
+    checkGridV5Keys(value, path, out);
+  } else
+    for (const key of [...GRID_TRACK_KEYS, ...GRID_V5_KEYS])
       if (key in value) add(out, join(path, key), 'only valid in a grid layout');
   if ('gap' in value) checkExpr(value.gap, join(path, 'gap'), checkFlowGap, out);
   if ('padding' in value)
@@ -1573,6 +1607,21 @@ const checkTrackCount = tokenCheck('number', (v, p, out) => {
   });
 });
 
+/** `alignLines` (v5): one of the six `justify` values, only with `wrap`. */
+function checkAlignLines(value: Rec, path: string, out: Ctx): void {
+  if (!('alignLines' in value)) return;
+  checkLayoutChoice(value, 'alignLines', LAYOUT_JUSTIFIES, path, out);
+  if (!('wrap' in value) || value.wrap === 'none')
+    add(out, join(path, 'alignLines'), 'only valid with wrap');
+}
+
+/** `justifyTracks` (one of the six `justify` values) and `reverseLines` (boolean), of a grid layout (v5). */
+function checkGridV5Keys(value: Rec, path: string, out: Ctx): void {
+  checkLayoutChoice(value, 'justifyTracks', LAYOUT_JUSTIFIES, path, out);
+  if ('reverseLines' in value)
+    checkBoolExpr(value.reverseLines, join(path, 'reverseLines'), out);
+}
+
 /** The values of the track keys present: `columns`/`rows` integers or lists, `min*` numbers greater than 0. */
 function checkTrackKeys(value: Rec, path: string, out: Ctx): void {
   for (const key of GRID_TRACK_KEYS) {
@@ -1596,8 +1645,8 @@ function trackKeysAreValid(value: Rec): boolean {
   const keys = GRID_TRACK_KEYS.filter((key) => key in value);
   if (keys.length === 1) return true;
   const sameOrientation =
-    keys.every((key) => key === 'columns' || key === 'minColumnWidth') ||
-    keys.every((key) => key === 'rows' || key === 'minRowHeight');
+    keys.every((key) => ['columns', 'minColumnWidth', 'columnWidth'].includes(key)) ||
+    keys.every((key) => ['rows', 'minRowHeight', 'rowHeight'].includes(key));
   return keys.length > 1 && sameOrientation && keys.every((k) => isExprObject(value[k]));
 }
 
@@ -1616,6 +1665,7 @@ function checkGridLayout(value: Rec, path: string, out: Ctx): void {
       'itemSize',
       'scroll',
       ...GRID_TRACK_KEYS,
+      ...GRID_V5_KEYS,
       ...GRID_REJECTED_WRAP_KEYS,
     ],
     path,
@@ -1628,6 +1678,7 @@ function checkGridLayout(value: Rec, path: string, out: Ctx): void {
     if (key in value) add(out, join(path, key), 'not valid in a grid layout');
   if (!trackKeysAreValid(value)) add(out, path, GRID_TRACKS_MESSAGE);
   checkTrackKeys(value, path, out);
+  checkGridV5Keys(value, path, out);
   for (const key of ['gap', 'lineGap'])
     if (key in value) checkExpr(value[key], join(path, key), checkNonNegative, out);
   if ('padding' in value)
@@ -2629,6 +2680,62 @@ function nestedRepeatIssues(version: unknown, template: unknown): ComponentIssue
 /** The error for every key, node or expression that only exists in formatVersion 4. */
 const V4_ONLY_MESSAGE = 'only allowed with formatVersion 4';
 
+const V5_ONLY_MESSAGE = `only allowed with formatVersion ${COMPONENT_FORMAT_VERSION_LAYOUT}`;
+
+/**
+ * The literal sizing value `"fill-max"` (v5, B1 of #5491) in a template node's `width`/`height` and in the root
+ * `sizing`, in a version before 5: `only allowed with formatVersion 5`, at the key's path. By expression it is not an
+ * error here: the drawing falls back with `invalid value in width: fill-max`.
+ */
+function fillMaxVersionIssues(
+  version: unknown,
+  template: unknown,
+  sizing: unknown,
+): ComponentIssue[] {
+  const out: ComponentIssue[] = [];
+  if (typeof version === 'number' && version >= COMPONENT_FORMAT_VERSION_LAYOUT)
+    return out;
+  const flag = (node: unknown, at: string): void => {
+    if (!isRecord(node)) return;
+    for (const key of ['width', 'height'])
+      if (node[key] === 'fill-max') addIssue(out, join(at, key), V5_ONLY_MESSAGE);
+  };
+  const walk = (node: unknown, at: string): void => {
+    if (!isRecord(node)) return;
+    flag(node, at);
+    if (Array.isArray(node.children))
+      node.children.forEach((c: unknown, i) => walk(c, `${join(at, 'children')}[${i}]`));
+    if (node.type === 'repeat') walk(node.template, join(at, 'template'));
+  };
+  walk(template, 'template');
+  flag(sizing, 'sizing');
+  return out;
+}
+
+/**
+ * The grid and flow keys of A5 (`columnWidth`, `rowHeight`, `justifyTracks`, `alignLines`, `reverseLines`) in a
+ * version before 5: `only allowed with formatVersion 5`, at the key's path. Walks every `layout` of the template (a
+ * frame's, a slot's and a `repeat`'s).
+ */
+function layoutV5KeyIssues(version: unknown, template: unknown): ComponentIssue[] {
+  const out: ComponentIssue[] = [];
+  if (typeof version === 'number' && version >= COMPONENT_FORMAT_VERSION_LAYOUT)
+    return out;
+  const walk = (node: unknown, at: string): void => {
+    if (!isRecord(node)) return;
+    if (isRecord(node.layout))
+      for (const key of LAYOUT_V5_KEYS)
+        if (key in node.layout)
+          addIssue(out, join(join(at, 'layout'), key), V5_ONLY_MESSAGE);
+    if (Array.isArray(node.children))
+      node.children.forEach((c: unknown, i) => walk(c, `${join(at, 'children')}[${i}]`));
+    if (node.type === 'repeat') walk(node.template, join(at, 'template'));
+    if (node.type === 'slot') walk(node.fallback, join(at, 'fallback'));
+  };
+  walk(template, 'template');
+  return out;
+}
+
 /** Paths (chains of keys) of the keys that only exist in formatVersion 4, on any node. */
 const V4_NODE_KEYS: readonly (readonly string[])[] = [
   ['stroke', 'cap'],
@@ -3478,6 +3585,37 @@ function styleFieldIssues(
 }
 
 /**
+ * `$sibling.*` (the position among siblings, A4 of #5491): before 5 `only allowed with formatVersion 5`; in 5 only the
+ * four names in `SIBLING_FIELDS` exist (another is `field does not exist: $sibling.foo`). Walks the template and the
+ * `sizing` (valid there too).
+ */
+function siblingFieldIssues(
+  version: unknown,
+  root: unknown,
+  rootPath: string,
+): ComponentIssue[] {
+  const out: ComponentIssue[] = [];
+  const v5 = typeof version === 'number' && version >= COMPONENT_FORMAT_VERSION_LAYOUT;
+  const walk = (node: unknown, at: string): void => {
+    if (Array.isArray(node)) return node.forEach((n, i) => walk(n, `${at}[${i}]`));
+    if (!isRecord(node)) return;
+    for (const [key, value] of Object.entries(node)) {
+      const here = join(at, key);
+      const cited = citedField(key, value);
+      if (cited !== undefined && isSiblingFieldName(cited.name)) {
+        const where = `${here}${cited.suffix}`;
+        if (!v5) addIssue(out, where, V5_ONLY_MESSAGE);
+        else if (!(SIBLING_FIELDS as readonly string[]).includes(cited.name))
+          addIssue(out, where, `field does not exist: ${cited.name}`);
+      }
+      walk(value, here);
+    }
+  };
+  walk(root, rootPath);
+  return out;
+}
+
+/**
  * `$author.*` and `$editor.*` (the marking's creator and last editor, decision 22 of #4196): before 4 `only allowed with
  * formatVersion 4`; in 4 only the six names exist (another, such as `$author.photo`, is `field does not exist`). Walks the
  * template and the `sizing` (valid there too).
@@ -3689,7 +3827,13 @@ const ROOT_KEYS = [
 /** An axis of the already evaluated `sizing`: px (≥ 0), `"fill"`, `"hug"`, `"min-content"` or `"max-content"`. */
 const checkSizingAxis = tokenCheck('number', (value, path, out) => {
   if (isFiniteNumber(value) && value >= 0) return;
-  if (value === 'fill' || value === 'hug' || isIntrinsicSize(value)) return;
+  if (
+    value === 'fill' ||
+    value === 'fill-max' ||
+    value === 'hug' ||
+    isIntrinsicSize(value)
+  )
+    return;
   add(
     out,
     path,
@@ -3751,6 +3895,7 @@ function checkRootWeight(value: unknown, version: unknown, out: Ctx): void {
   if (isExprObject(value)) sizingForbiddenOps(value, 'weight', out);
   out.issues.push(...containerFieldIssues(version, value, 'weight'));
   out.issues.push(...styleFieldIssues(version, value, 'weight'));
+  out.issues.push(...siblingFieldIssues(version, value, 'weight'));
   out.issues.push(...authorshipFieldIssues(version, value, 'weight'));
 }
 
@@ -3919,6 +4064,7 @@ function collectIssues(
     if (v4) {
       issues.push(...containerFieldIssues(version, input.sizing, 'sizing'));
       issues.push(...styleFieldIssues(version, input.sizing, 'sizing'));
+      issues.push(...siblingFieldIssues(version, input.sizing, 'sizing'));
       issues.push(...authorshipFieldIssues(version, input.sizing, 'sizing'));
     }
   }
@@ -3986,6 +4132,8 @@ function collectIssues(
         V4_LITERAL_VALUES,
       ),
     );
+    issues.push(...fillMaxVersionIssues(version, template, input.sizing));
+    issues.push(...layoutV5KeyIssues(version, template));
     issues.push(...shadowListVersionIssues(version, template));
     issues.push(...innerShadowVersionIssues(version, template));
     issues.push(...keyExpressionVersionIssues(version, template));
@@ -4004,6 +4152,7 @@ function collectIssues(
     issues.push(...anchorFieldIssues(version, template));
     issues.push(...containerFieldIssues(version, template, 'template'));
     issues.push(...styleFieldIssues(version, template, 'template'));
+    issues.push(...siblingFieldIssues(version, template, 'template'));
     issues.push(...authorshipFieldIssues(version, template, 'template'));
     if (version === 1 || version === 2) {
       for (const node of nodesOfTypes(template, 'template', ['image'])) {

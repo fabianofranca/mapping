@@ -1,4 +1,8 @@
-import { createBatchMarking, updateBatchMarking } from './batchMarkings';
+import {
+  createBatchMarking,
+  updateBatchMarking,
+  type UpdateMarkingArgs,
+} from './batchMarkings';
 import {
   createdTreeNode,
   defineAliases,
@@ -558,6 +562,15 @@ function structureChanges(before: Marking, after: Marking): string[] {
   return changed;
 }
 
+/** The own layout keys a node cites that differ from the marking's (an uncited key stays; `update_marking` clears one). */
+function ownLayoutArgs(node: TreeNode, marking: Marking): UpdateMarkingArgs | null {
+  const args: Record<string, unknown> = {};
+  for (const key of ['align', 'justify', 'weight', 'span'] as const) {
+    if (node[key] !== undefined && node[key] !== marking[key]) args[key] = node[key];
+  }
+  return Object.keys(args).length === 0 ? null : (args as UpdateMarkingArgs);
+}
+
 /** The name and the place of a matched instance, through `update_marking`; returns what changed. */
 function updateStructure(
   ctx: TreeContext,
@@ -572,6 +585,11 @@ function updateStructure(
   if (before.name !== (node.name ?? null)) {
     project = updateBatchMarking(ctx, project, id, { name: node.name ?? null }).project;
     changed.push('name');
+  }
+  const layout = ownLayoutArgs(node, before);
+  if (layout !== null) {
+    project = updateBatchMarking(ctx, project, id, layout).project;
+    changed.push('own layout');
   }
   const place = placeArgs(ctx, { ...st, project }, index, before);
   if (place !== null) {

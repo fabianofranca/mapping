@@ -67,9 +67,19 @@ import {
 } from './container';
 import { flowExtent, shareByWeight } from './flexShare';
 import type { Library } from './library';
+import {
+  siblingFieldValues,
+  siblingPositionsOfList,
+  type InstanceSibling,
+} from './sibling';
 import type { Instance, Screen } from './screen';
 import { componentSlots, slotForPlacement, slotKey } from './slots';
-import { breakLines, stackLines } from './wrapLines';
+import {
+  breakLines,
+  stackLines,
+  stackLinesAligned,
+  type StackedLines,
+} from './wrapLines';
 
 /** Node of the tree without geometry. */
 export interface LayoutNode {
@@ -308,6 +318,11 @@ function gridOrder(count: number, reverse: boolean): number[] {
   return reverse ? order.reverse() : order;
 }
 
+/** The flow lines of a grid on the line axis: `reverseLines` flips their order. */
+function gridLines(layout: ResolvedSlotLayout, extents: readonly number[]): StackedLines {
+  return stackLines(extents, layout.lineGap, layout.grid?.reverseLines === true);
+}
+
 /** The cells of a grid with `fs` (the extent of each child on the flow line) and the extent of each line. */
 function flowCells(
   fs: readonly number[],
@@ -340,7 +355,7 @@ function gridContentWidth(layout: ResolvedSlotLayout, widths: readonly number[])
       ).cells,
       order.map((i) => widths[i] as number),
       null,
-      { count, gap: layout.gap },
+      { count, gap: layout.gap, fixed: layout.grid?.fixed },
     ).used;
   }
   const { extents } = flowCells(widths, count);
@@ -463,7 +478,20 @@ export function layoutScreen(
     return { sizing, weight: resolved.weight, limits };
   };
 
-  const prepare = (node: LayoutNode): Prepared | undefined => {
+  /**
+   * The node with the position the screen gives it among its siblings (`$sibling.*`, A4 of #5491): the children of one
+   * slot of its parent, in list order. A root has none, so its node stays as it is.
+   */
+  const withSibling = (node: LayoutNode, sibling: InstanceSibling | undefined) =>
+    sibling === undefined
+      ? node
+      : { ...node, values: { ...node.values, ...siblingFieldValues(sibling) } };
+
+  const prepare = (
+    source: LayoutNode,
+    sibling?: InstanceSibling,
+  ): Prepared | undefined => {
+    const node = withSibling(source, sibling);
     const component = types.get(node.typeId)?.component;
     if (!component) {
       warn('engine.typeNoComponent', { path: node.id, typeId: node.typeId });
@@ -474,11 +502,19 @@ export function layoutScreen(
       warn('engine.childrenIgnored', { path: node.id });
     const ids = slots.map((s) => ({ id: slotKey(s) }));
     const kidsOf = new Map<string, Prepared[]>(ids.map(({ id }) => [id, []]));
-    if (slots.length > 0)
-      for (const child of node.children) {
-        const prepared = prepare(child);
-        if (prepared) kidsOf.get(slotOfChild(node, child, ids))?.push(prepared);
+    if (slots.length > 0) {
+      const placed = node.children.map((child) => ({
+        child,
+        slot: slotOfChild(node, child, ids),
+      }));
+      const positions = siblingPositionsOfList(
+        placed.map(({ child, slot }) => ({ id: child.id, slot })),
+      );
+      for (const { child, slot } of placed) {
+        const prepared = prepare(child, positions.get(child.id));
+        if (prepared) kidsOf.get(slot)?.push(prepared);
       }
+    }
     const { sizing, weight, limits } = resolveRoot(component, node);
     return {
       node,
@@ -500,6 +536,29 @@ export function layoutScreen(
   };
 
   const specOf = (p: Prepared, axis: Axis) => p.sizing[axis].spec;
+  /** Rule item 2 of #5491 (owner's decision 7): the space passed to the child on an axis is 0 and it asks for more. */
+  const noSpaceLeft = (
+    p: Prepared,
+    left: number | null,
+    got: number,
+    asks: number | null,
+  ): void => {
+    if (left !== null && left <= 0 && got <= 0 && asks !== null && asks > 0)
+      warn('engine.noSpaceLeft', { name: p.node.id });
+  };
+  /** What a `fill-max` height child gets in a column: the content left after `taken`, or `null` (not `fill-max`, or no known extent). */
+  const fillMaxLeft = (
+    p: Prepared,
+    content: number | null,
+    taken: number,
+    noExtent: boolean,
+  ): number | null =>
+    content !== null && !noExtent && fillMaxOf(p, 'height')
+      ? Math.max(0, content - taken)
+      : null;
+  /** Is the axis `fill-max` and unweighted: the whole space left in the flow, in children order (B1 of #5491)? */
+  const fillMaxOf = (p: Prepared, axis: Axis): boolean =>
+    p.sizing[axis].fillMax === true && p.weight === undefined;
   /** The size spec on a flow's main axis: a valid root `weight` counts as `fill` there. */
   const mainSpecOf = (p: Prepared, axis: Axis) =>
     p.weight === undefined ? specOf(p, axis) : 'fill';
@@ -693,6 +752,10 @@ export function layoutScreen(
     return { w: withMin(kid, 'width', w), hug: mode === 'hug' && w === intrinsic };
   };
 
+  /** A px or `hug` width cut to the space it is passed (the space wins over the floors). */
+  const cutWidth = (wi: { w: number; hug: boolean }, space: number) =>
+    wi.w <= space ? wi : { w: space, hug: false };
+
   /** Natural height of a child (the `sizing`'s in px, or the `hug` at its natural width). */
   const naturalHeight = (kid: Prepared): number => {
     const spec = specOf(kid, 'height');
@@ -738,10 +801,11 @@ export function layoutScreen(
         owner,
       ),
     );
-    const stacked = stackLines(
+    const stacked = stackLinesAligned(
       lines.map((line) => (row ? line.usedH : line.usedW)),
       layout.lineGap,
       layout.wrap === 'wrap-reverse',
+      { align: layout.alignLines, content: row ? ch : cw },
     );
     const rects = lines.flatMap((line, k) =>
       line.rects.map((r) =>
@@ -850,6 +914,38 @@ export function layoutScreen(
     return gridKidRect(vertical, pos, { t, f }, info);
   };
 
+  /** The tracks' geometry of a grid slot: sizes, offsets and the `justifyTracks` spread. */
+  const gridTracks = (
+    kids: readonly Prepared[],
+    layout: ResolvedSlotLayout,
+    at: {
+      readonly vertical: boolean;
+      readonly content: number | null;
+      readonly count: number;
+      readonly order: readonly number[];
+    },
+  ): ReturnType<typeof slotTrackGeometry> => {
+    const list = layout.grid?.tracks;
+    const { vertical, content, count, order } = at;
+    return slotTrackGeometry(
+      list,
+      placeCells(
+        order.map(() => 1),
+        count,
+      ).cells,
+      needsNaturals(list, content)
+        ? order.map((i) => gridNaturalTrack(kids[i] as Prepared, vertical))
+        : [],
+      content,
+      {
+        count,
+        gap: layout.gap,
+        fixed: layout.grid?.fixed,
+        justify: layout.grid?.justifyTracks,
+      },
+    );
+  };
+
   /** Arranges the children of a grid slot in a `cw` × `ch` content (null = the parent is `hug` on that axis). */
   function arrangeGrid(
     kids: readonly Prepared[],
@@ -861,19 +957,7 @@ export function layoutScreen(
     const content = vertical ? cw : ch;
     const count = trackCount(layout.grid ?? {}, content, layout.gap);
     const order = gridOrder(kids.length, layout.reverse);
-    const list = layout.grid?.tracks;
-    const tracks = slotTrackGeometry(
-      list,
-      placeCells(
-        order.map(() => 1),
-        count,
-      ).cells,
-      needsNaturals(list, content)
-        ? order.map((i) => gridNaturalTrack(kids[i] as Prepared, vertical))
-        : [],
-      content,
-      { count, gap: layout.gap },
-    );
+    const tracks = gridTracks(kids, layout, { vertical, content, count, order });
     const measure = vertical ? verticalGridKid : horizontalGridKid;
     const sized = order.map((i, at) =>
       measure(kids[i] as Prepared, layout, tracks.extentOf(at % count)),
@@ -882,7 +966,7 @@ export function layoutScreen(
       sized.map((info) => info.f),
       count,
     );
-    const stacked = stackLines(extents, layout.lineGap, false);
+    const stacked = gridLines(layout, extents);
     const rects: KidRect[] = kids.map(() =>
       gridKidRect(true, ZERO_POS, ZERO_POS, EMPTY_KID),
     );
@@ -983,15 +1067,26 @@ export function layoutScreen(
     const stretch = layout.align === 'stretch';
 
     if (layout.type === 'column') {
-      const widths = kids.map((kid) =>
-        widthOf(kid, cw, stretch && specOf(kid, 'width') === 'hug'),
-      );
+      const widths = kids.map((kid) => {
+        const wi = widthOf(kid, cw, stretch && specOf(kid, 'width') === 'hug');
+        return cw === null || intrinsicModeOf(specOf(kid, 'width'))
+          ? wi
+          : cutWidth(wi, cw);
+      });
       const imposed = imposedItemSize(layout, ch, owner, emit);
       // A scrolling slot has no extent to share on its scroll axis: a `fill` child is its content (decision 22 of #5441).
       const { noExtent, warns } = scrollRules(layout, ch, emit);
-      const fixed = kids.map((kid, i) => {
+      // Rule item 1 of #5491: a `fill-max` child takes what is left after the earlier sized children and the gaps.
+      let spentH = 0;
+      const fixedHeight = (kid: Prepared, i: number) => {
         if (imposed !== undefined) return { h: imposed, hug: false };
         const spec = mainSpecOf(kid, 'height');
+        const left = fillMaxLeft(kid, ch, spentH + layout.gap * i, noExtent);
+        if (left !== null) {
+          // A `fill-max` child asks for the whole space: with none left (and some at the start) it is left 0.
+          noSpaceLeft(kid, left, left, ch);
+          return { h: left, hug: false };
+        }
         if (typeof spec === 'number')
           return { h: withMin(kid, 'height', spec), hug: false };
         if (spec === 'hug' || isIntrinsicSize(spec) || noExtent) {
@@ -1001,6 +1096,11 @@ export function layoutScreen(
           return { h: intrinsicHeight(kid, w, hug), hug: true };
         }
         return undefined;
+      };
+      const fixed = kids.map((kid, i) => {
+        const found = fixedHeight(kid, i);
+        if (found) spentH += found.h;
+        return found;
       });
       const fills = fixed.filter((f) => f === undefined).length;
       const taken = sum(fixed.map((f) => f?.h ?? 0));
@@ -1037,11 +1137,28 @@ export function layoutScreen(
 
     if (layout.type === 'row') {
       const imposed = imposedItemSize(layout, cw, owner, emit);
-      const fixed = kids.map((kid) => {
+      // Rule item 1 of #5491: each unweighted child gets what is left of the content after the
+      // earlier ones and the gaps; a px or `hug` child is cut to it (the floors yield).
+      let used = 0;
+      const fixed = kids.map((kid, i) => {
         if (imposed !== undefined) return { w: imposed, hug: false };
         const spec = mainSpecOf(kid, 'width');
+        // A scrolling axis passes no limit (decision 22 of #5441).
+        const left =
+          cw === null || layout.scroll === true
+            ? null
+            : Math.max(0, cw - used - layout.gap * i);
+        if (left !== null && fillMaxOf(kid, 'width')) {
+          noSpaceLeft(kid, left, left, cw);
+          used += left;
+          return { w: left, hug: false };
+        }
         if (spec === 'fill' && sharesExtent(layout, cw)) return undefined;
-        return widthOf(kid, null, false);
+        const wi = widthOf(kid, left, false);
+        const cut = left === null || intrinsicModeOf(spec) ? wi : cutWidth(wi, left);
+        noSpaceLeft(kid, left, cut.w, wi.w);
+        used += cut.w;
+        return cut;
       });
       const fills = fixed.filter((f) => f === undefined).length;
       const taken = sum(fixed.map((f) => f?.w ?? 0));

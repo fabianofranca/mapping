@@ -8,6 +8,7 @@ import {
   rectsOverlap,
 } from './geometry';
 import { isValidDensity } from './density';
+import { mayLieOutside } from './edgeRule';
 import { materializedIds } from './nature';
 import { sameSpace } from './spaces';
 import { visitTableTree } from './tableTree';
@@ -596,7 +597,8 @@ export function validateProject(p: Project): InvariantIssue[] {
     ) {
       marking('rect-too-small', m);
     }
-    if (image && !containsRect(imagePixelRect(image), m.rect)) {
+    // A laid-out child may lie past the container's edge (the edge rule, D1); an observation marking may not.
+    if (image && !containsRect(imagePixelRect(image), m.rect) && !mayLieOutside(p, m)) {
       marking('rect-out-of-image', m);
     }
     // The floating one lives on the canvas, outside the containment tree.

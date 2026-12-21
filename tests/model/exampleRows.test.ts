@@ -153,11 +153,14 @@ describe('drawing proof: the example with rows', () => {
 
   it('draws the rows: they do not fit in the narrow box and the warning cites the example', () => {
     const warnings = drawingWarnings([WITH_ROWS]);
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toMatchObject({
-      file: 'lite.spec.json',
-      path: 'layers[0].annotationTypes[0].examples[0]',
-    });
+    // The hug frames are cut to the space they get, so the row and its tab each warn (C1), and a
+    // child left with no space warns too (B2).
+    expect(warnings).toHaveLength(3);
+    for (const w of warnings)
+      expect(w).toMatchObject({
+        file: 'lite.spec.json',
+        path: 'layers[0].annotationTypes[0].examples[0]',
+      });
     expect(warnings[0]?.message).toContain('the example "With destinations"');
   });
 

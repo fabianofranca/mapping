@@ -151,6 +151,26 @@ describe('buildMergeProposal', () => {
     );
     expect(withColumns.formatVersion).toBe(20);
   });
+
+  it('writes formatVersion 23 for a conflict on a marking’s child layout and reads it back', () => {
+    const { result } = merged();
+    const layout = {
+      ...result.conflicts[0]!,
+      id: 'c9',
+      kind: 'update' as const,
+      entity: 'marking' as const,
+      entityId: 'M4',
+      field: 'align',
+      from: null,
+      to: 'end',
+    } as Change;
+    const p = buildMergeProposal(
+      { ...result, conflicts: [layout] },
+      { id: 'MERGE8', createdAt: AT },
+    );
+    expect(p.formatVersion).toBe(23);
+    expect(parseProposalText(serializeProposal(p)).ok).toBe(true);
+  });
 });
 
 describe('merge driver helpers', () => {

@@ -39,6 +39,11 @@ export interface NodeSizeInput {
   readonly slotMain?: SizingAxis | undefined;
   /** The room to the image's edge, which limits a `hug` width (decision 14); `undefined` = no limit. */
   readonly edge: number | undefined;
+  /**
+   * The space the parent's slot passed the marking, per axis (decision 21 of #5491): a px axis is cut to it and a `hug`
+   * axis is measured within it. The floors yield to it. An axis without an entry has no limit.
+   */
+  readonly space?: Readonly<Partial<Record<SizingAxis, number | undefined>>> | undefined;
   /** The smallest an axis can be, in units (1 image pixel). */
   readonly least: number;
 }
@@ -104,7 +109,9 @@ export function sizeNode(input: NodeSizeInput): NodeSize {
     const plan = plans[axis];
     const raw = plan.kind === 'hug' ? (fitted?.[axis] ?? rect[axis]) : plan.value;
     const limits = resolveWeightLimits(component, values, axis, options.tokens, reserved);
-    return bounded(raw, limits.min, limits.max, input.least);
+    const value = bounded(raw, limits.min, limits.max, input.least);
+    const space = input.space?.[axis];
+    return space === undefined ? value : Math.max(input.least, Math.min(value, space));
   };
   return {
     rect: { ...rect, width: size('width'), height: size('height') },

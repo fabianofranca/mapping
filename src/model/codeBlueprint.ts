@@ -22,6 +22,7 @@ import type { SpecCode, SpecColumn, SpecField, SpecTableColumn } from './spec';
 import { conditionHolds } from './specFieldDisplay';
 import { typeOfAnnotation, type ResolvedType } from './specLookup';
 import { resolvedPlain } from './styleResolve';
+import { siblingPositionOf, type SiblingPosition } from './siblingPosition';
 import { isEmptyFieldValue, isEmptyValue } from './typed';
 import type { Annotation, JsonValue, Marking, Project, Rect, WholeRef } from './types';
 
@@ -127,6 +128,11 @@ export interface BlueprintNode {
   readonly name: string | null;
   /** In pixels of the original image (helps order and position the children). */
   readonly rect: Rect;
+  /**
+   * Where the marking sits among its siblings (same parent, same slot, in array order; decision 22 of #5491): the
+   * same `$sibling.*` the drawing reads. Absent on a marking with no parent (a root has no siblings).
+   */
+  readonly position?: SiblingPosition;
   /** Typed annotations of the marking that are not linked to another, in project order. */
   readonly annotations: readonly BlueprintAnnotation[];
   readonly children: readonly BlueprintNode[];
@@ -571,10 +577,12 @@ export function codeBlueprint(
         (child) => !seenMarkings.has(child.id) && slotted?.claimed.has(child.id) !== true,
       )
       .map((child) => nodeOf(child, seenMarkings, path));
+    const position = siblingPositionOf(p, m.id);
     return {
       markingId: m.id,
       name: m.name,
       rect: { x: m.rect.x, y: m.rect.y, width: m.rect.width, height: m.rect.height },
+      ...(position === undefined ? {} : { position }),
       annotations,
       children,
     };

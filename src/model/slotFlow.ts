@@ -44,7 +44,9 @@ export function slotFlows(
     mc.annotation,
   );
   const values = withContainer(
-    drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people).values,
+    drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people, {
+      component: mc.component,
+    }).values,
     drawn.container,
   );
   return new Map(

@@ -2345,11 +2345,15 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
           const items = named(d.root, 'destination');
           const pills = named(d.root, 'indicator');
           expect(items).toHaveLength(n);
-          const wider = pills.filter((p, i) => p.width > items[i]!.width);
+          // The pill (a hug frame) is cut to the item's width (C1), so "overflows" is "reaches it".
+          const wider = pills.filter((p, i) => p.width >= items[i]!.width - 0.001);
           for (const [i, item] of items.entries()) {
             expect(item.width, `${n} items`).toBeCloseTo(412 / n, 3);
             const label = texts(item, 'label')[0]!;
-            expect(pills[i]!.width, `${n} items`).toBeCloseTo(label.width + 60, 3);
+            expect(pills[i]!.width, `${n} items`).toBeCloseTo(
+              Math.min(label.width + 60, 412 / n),
+              3,
+            );
             expect(boxes.get(item.id)).toBeDefined();
           }
           return wider.length > 0;
@@ -2424,7 +2428,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
           );
           return named(d.root, 'item').map((n) => rounded(n.width));
         };
-        expect(widths(200), `200 ${mode}`).toEqual([0, 136, 56]);
+        expect(widths(200), `200 ${mode}`).toEqual([0, 136, 48]);
         expect(widths(214)[0], `214 ${mode}`).toBe(0);
         expect(widths(215)[0], `215 ${mode}`).toBeGreaterThan(0);
         expect(widths(280), `280 ${mode}`).toEqual([216, 56]);

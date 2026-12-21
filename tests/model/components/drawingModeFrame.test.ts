@@ -162,8 +162,9 @@ describe('drawingMode on a frame: its own keys and its subtree', () => {
     const stroke = zone.stroke?.paints[0];
     expect(stroke?.type === 'solid' ? stroke.color : undefined).toBe('#93C5FD');
     expect(JSON.stringify(zone.effects).toLowerCase()).toContain('#f9fafb');
-    // padding and gap are 12 in dark: the second child starts at 12 + 4 + 12
-    expect((named(scene, 'b')[0] as SceneNode).transform[4]).toBe(12 + 4 + 12);
+    // padding and gap are 12 in dark: the zone's content is 12 − 2 × 12 → 0, so `a` is cut to 0
+    // (rule of #5491) and the second child starts at 12 + 0 + 12
+    expect((named(scene, 'b')[0] as SceneNode).transform[4]).toBe(12 + 0 + 12);
     expect(zone.cornerRadius).toBe(12);
   });
 

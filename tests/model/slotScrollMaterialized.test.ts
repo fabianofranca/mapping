@@ -153,13 +153,15 @@ describe('a scrolling row: the width is the scroll axis', () => {
 
 describe('a scrolling column: the height is the scroll axis', () => {
   const SIZING = { width: 300, height: 100 };
+  // The control has room for every child: a column that is too short now limits them in order (decision 21 of #5491).
+  const ROOMY = { width: 300, height: 400 };
   const texts = [LONG, LONG, LONG];
 
   it('a `fill` child is its content height, not a share of the slot', () => {
     const control = run({
       kind: 'column',
       scroll: false,
-      sizing: SIZING,
+      sizing: ROOMY,
       label: labelSizing('fill', 'hug'),
       texts,
     });
@@ -188,7 +190,7 @@ describe('a scrolling column: the height is the scroll axis', () => {
     const control = run({
       kind: 'column',
       scroll: false,
-      sizing: SIZING,
+      sizing: ROOMY,
       label: labelSizing('fill', 'hug'),
       texts,
     });

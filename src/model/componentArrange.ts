@@ -3,6 +3,8 @@ import {
   contentExtent,
   fillOutsideSlot,
   layoutChildren,
+  passedSpaces,
+  type PassedSpace,
   isPlainNone,
   resolveSlotLayout,
   slotBoxOfScene,
@@ -11,6 +13,7 @@ import {
   type ResolvedSlotLayout,
   slotScrollAxis,
 } from './components/arrange';
+import { alignInCell } from './components/gridLayout';
 import { assignSlots, componentSlots, slotKey } from './components/slots';
 import { slotInputsOf } from './componentSlotInputs';
 import type { ComponentFile, FieldValues } from './components/componentFormat';
@@ -37,6 +40,7 @@ import {
   type ComponentCatalog,
   type MarkingComponent,
 } from './componentCatalog';
+import { mayLieOutside } from './edgeRule';
 import { typeSlots } from './specSlots';
 import {
   anchoredRect,
@@ -244,7 +248,9 @@ function containerOf(
   const kids = projectIndex(p).children.get(markingId) ?? [];
   if (!relaxed && refusedByLegacy(templates, kids)) return null;
   const values = withContainer(
-    drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people).values,
+    drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people, {
+      component: mc.component,
+    }).values,
     drawn.container,
   );
   const bySlot = refusedByLegacy(templates, kids)
@@ -269,9 +275,10 @@ function containerOf(
   };
 }
 
-/** Does the slot's space decide the lines (`wrap`) or the tracks (`minColumnWidth`/`minRowHeight`)? */
+/** Does the slot's space decide the lines (`wrap`) or the tracks (`minColumnWidth`/`minRowHeight`, `columnWidth`/`rowHeight`)? */
 function needsAvailable(layout: ResolvedSlotLayout): boolean {
-  if (layout.type === 'grid') return layout.grid?.min !== undefined;
+  if (layout.type === 'grid')
+    return layout.grid?.min !== undefined || layout.grid?.fixed !== undefined;
   return layout.wrap !== 'none';
 }
 
@@ -304,7 +311,9 @@ function weightAxisOf(layout: ResolvedSlotLayout): 'width' | 'height' | undefine
 /** The component's `sizing` (or `size`) on this axis is `fill` or an expression that may evaluate to it. */
 function mayFill(component: ComponentFile, axis: AxisName): boolean {
   const raw = component.sizing?.[axis] ?? component.size[axis];
-  return raw === 'fill' || (typeof raw === 'object' && raw !== null);
+  return (
+    raw === 'fill' || raw === 'fill-max' || (typeof raw === 'object' && raw !== null)
+  );
 }
 
 /**
@@ -319,6 +328,11 @@ interface KidWeight {
   readonly maxMain?: number;
   /** The weight is the implicit 1 of a `fill` main axis (no root `weight`): the slot asks its content measure. */
   readonly implicit?: true;
+  /**
+   * The main axis is `fill-max` and the child has no `weight` (decision 28 of #5491): the slot passes it what is left in
+   * children order, and it is never a weight.
+   */
+  readonly fillMax?: true;
   readonly messages: readonly ModelMessage[];
 }
 
@@ -333,6 +347,26 @@ function shareOf(
   if (resolved.weight !== undefined) return { share: resolved.weight, implicit: false };
   const fills = resolved.messages.length === 0 && fillsMain();
   return { share: fills ? 1 : undefined, implicit: fills };
+}
+
+/**
+ * What the main axis asks of the slot: the weight (its own, or the implicit 1 of a `fill` axis) or, with none, `fillMax`
+ * (decision 28 of #5491). A `fill-max` axis is never the implicit weight of a `fill` one.
+ */
+function mainShareOf(
+  resolved: ReturnType<typeof resolveWeight>,
+  axis: ReturnType<typeof resolveSizing>['width'],
+  wrapped: boolean,
+): { share: number | undefined; implicit: boolean; bare: KidWeight } {
+  // Only the ordered rule of a `row`/`column` without `wrap` reads `fill-max`; a wrapped one is a `fill`.
+  const fillMax = axis.fillMax === true && !wrapped;
+  const { share, implicit } = shareOf(resolved, () => axis.spec === 'fill' && !fillMax);
+  const maxed = fillMax;
+  return {
+    share,
+    implicit,
+    bare: { ...(maxed ? { fillMax: true as const } : {}), messages: resolved.messages },
+  };
 }
 
 /**
@@ -352,26 +386,32 @@ function kidWeight(
   const main = weightAxisOf(layout);
   const mc = markingComponent(p, catalog, kid.id);
   if (main === undefined || mc === null) return { messages: [] };
-  // Cheap exit: no root `weight` and a main axis that is neither `fill` nor an expression can never count.
-  if (mc.component.weight === undefined && !mayFill(mc.component, main))
+  // Cheap exit: no `weight` (the marking's or the root's) and a main axis that is neither `fill` nor an expression
+  // can never count.
+  if (
+    kid.weight === undefined &&
+    mc.component.weight === undefined &&
+    !mayFill(mc.component, main)
+  )
     return { messages: [] };
-  const values = drawingValues(
-    p,
-    mc.annotation,
-    mc.type,
-    DEFAULT_LABEL_TEXTS,
-    people,
-  ).values;
+  const values = drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people, {
+    component: mc.component,
+  }).values;
   const drawn = {
     ...componentForDrawing(p, mc.component, kid.containerId, mc.specId, mc.annotation),
     anchor,
   };
-  const resolved = resolveWeight(mc.component, values, drawn.tokens, drawn);
-  const { share, implicit } = shareOf(
+  // The marking's own `weight` beats the root's (decision 20 of #5491); the floors and the caps stay the component's.
+  const resolved =
+    kid.weight === undefined
+      ? resolveWeight(mc.component, values, drawn.tokens, drawn)
+      : { weight: kid.weight, messages: [] };
+  const { share, implicit, bare } = mainShareOf(
     resolved,
-    () => resolveSizing(mc.component, values, drawn.tokens, drawn)[main].spec === 'fill',
+    resolveSizing(mc.component, values, drawn.tokens, drawn)[main],
+    layout.wrap !== 'none',
   );
-  if (share === undefined) return { messages: resolved.messages };
+  if (share === undefined) return bare;
   const limits = resolveWeightLimits(mc.component, values, main, drawn.tokens, drawn);
   return {
     weight: share,
@@ -383,7 +423,7 @@ function kidWeight(
 }
 
 /**
- * The axis the parent owns because the child is weighted: the main axis of the child's `row`/`column`
+ * The axis the parent owns because the child is weighted or `fill-max`: the main axis of the child's `row`/`column`
  * slot. Like the axis that `align: stretch` stretches, the child's own `sizing` and the fit leave it alone.
  */
 function weightedAxisOf(
@@ -397,9 +437,19 @@ function weightedAxisOf(
 ): 'width' | 'height' | undefined {
   const layout = parent === null ? undefined : layoutOfKid(parent, kid.id);
   if (layout === undefined) return undefined;
-  return kidWeight(p, catalog, kid, layout, anchor, people).weight === undefined
+  const asked = kidWeight(p, catalog, kid, layout, anchor, people);
+  return asked.weight === undefined && asked.fillMax !== true
     ? undefined
     : mainAxisOf(layout);
+}
+
+/** The marking's own `align`, `justify` and `span` as the layout reads them (only the ones that are set). */
+function ownLayoutOf(kid: Marking): Pick<LayoutChild, 'align' | 'justify' | 'span'> {
+  return {
+    ...(kid.align === undefined ? {} : { align: kid.align }),
+    ...(kid.justify === undefined ? {} : { justify: kid.justify }),
+    ...(kid.span === undefined ? {} : { span: kid.span }),
+  };
 }
 
 /** The parent slot's `align: stretch` stretches the child on this axis (the cross axis of its layout). */
@@ -407,21 +457,33 @@ function stretchedBy(
   parent: Container | null,
   kidId: string,
   axis: 'width' | 'height',
+  /** The marking's own `align` and `justify` (decision 18 of #5491): each overrides the slot's on its axis. */
+  own: {
+    readonly align?: string | undefined;
+    readonly justify?: string | undefined;
+  } = {},
 ): boolean {
   const layout = parent === null ? undefined : layoutOfKid(parent, kidId);
   if (layout === undefined) return false;
-  // Grid: `justify` stretches on the tracks' axis and `align` on the lines' axis (in the cell).
+  const key = placingKey(layout, axis);
+  return key !== undefined && (own[key] ?? layout[key]) === 'stretch';
+}
+
+/**
+ * Which of the slot's `align`/`justify` places a child on this axis: the cross axis of a `row`/`column` (`align`),
+ * `justify` on a grid's tracks' axis and `align` on its lines' axis (a scrolling grid's scroll axis is the child's
+ * content), and in an aligned `none` `justify` on the width and `align` on the height. `undefined`: none (the main axis).
+ */
+function placingKey(
+  layout: ResolvedSlotLayout,
+  axis: 'width' | 'height',
+): 'align' | 'justify' | undefined {
   if (layout.type === 'grid') {
-    // The lines' axis of a scrolling grid is its scroll axis: a `fill` or `hug` there is the child's content.
-    if (axis === scrollAxisOf(layout)) return false;
-    const onTracks = alongTracks(layout) === (axis === 'width');
-    return (onTracks ? layout.justify : layout.align) === 'stretch';
+    if (axis === scrollAxisOf(layout)) return undefined;
+    return alongTracks(layout) === (axis === 'width') ? 'justify' : 'align';
   }
-  // Aligned `none` (v4), as in `layoutOverlaid`: `justify` on the width and `align` on the height.
-  if (layout.type === 'none')
-    return (axis === 'width' ? layout.justify : layout.align) === 'stretch';
-  if (layout.align !== 'stretch') return false;
-  return axis === (layout.type === 'row' ? 'height' : 'width');
+  if (layout.type === 'none') return axis === 'width' ? 'justify' : 'align';
+  return axis === (layout.type === 'row' ? 'height' : 'width') ? 'align' : undefined;
 }
 
 /**
@@ -685,7 +747,7 @@ function arrangeOnce(
     const marking = index.markings.get(id) as Marking;
     const parent = marking.parentId === null ? null : containerAt(marking.parentId);
     return (
-      stretchedBy(parent, id, axis) ||
+      stretchedBy(parent, id, axis, marking) ||
       slotFills(id, axis) ||
       slotImposes(id, axis) ||
       weightedAxisOf(p, catalog, parent, marking, anchorOf(id), people) === axis
@@ -805,6 +867,11 @@ function arrangeOnce(
    */
   const roomRight = new Map<string, number>();
   /**
+   * The space the parent's slot passed each kid in its last pass (the rule, item 1 of #5491, decision 21): what limits
+   * the kid's px and its `hug` measure in the next one. Like `roomRight` it stays for the rest of the passes.
+   */
+  const passed = new Map<string, PassedSpace>();
+  /**
    * The narrowest width of each `hug` marking whose `fill` children can shrink (its children at their floors): what a
    * parent that counts it as a child cannot shrink it under, instead of the one-line width it has now.
    */
@@ -818,7 +885,11 @@ function arrangeOnce(
     const at = (rects.get(id) as Rect).x;
     if (inSlot(id)) {
       const edge = roomRight.get(id);
-      return edge === undefined ? undefined : edge - at;
+      const space = passed.get(id)?.width;
+      const limits = [edge === undefined ? undefined : edge - at, space].filter(
+        (v): v is number => v !== undefined,
+      );
+      return limits.length === 0 ? undefined : Math.min(...limits);
     }
     const image = imageUnits(id);
     return image === undefined ? undefined : right(image) - at;
@@ -893,7 +964,7 @@ function arrangeOnce(
     // On a scrolling slot's scroll axis a `fill` child is its content (decision 22 of #5441), as `hug`.
     const scrolled = (axis: AxisName): boolean => scrollFills(kid.id, axis);
     const measured = (axis: AxisName): number =>
-      shared[axis] || scrolled(axis) || stretchedBy(parent, kid.id, axis)
+      shared[axis] || scrolled(axis) || stretchedBy(parent, kid.id, axis, kid)
         ? contentMeasure(kid.id, axis)
         : rect[axis];
     const fill = {
@@ -907,7 +978,7 @@ function arrangeOnce(
         ? fill[axis].min
         : scrolled(axis)
           ? measured(axis)
-          : stretchedBy(parent, kid.id, axis)
+          : stretchedBy(parent, kid.id, axis, kid)
             ? MIN_STORED_MARKING_SIZE / density
             : axis === 'width'
               ? Math.min(rect.width, leastWidths.get(kid.id) ?? rect.width)
@@ -923,13 +994,9 @@ function arrangeOnce(
   const baselineOf = (kid: Marking): number | undefined => {
     const mc = markingComponent(p, catalog, kid.id);
     if (mc === null) return undefined;
-    const values = drawingValues(
-      p,
-      mc.annotation,
-      mc.type,
-      DEFAULT_LABEL_TEXTS,
-      people,
-    ).values;
+    const values = drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people, {
+      component: mc.component,
+    }).values;
     const drawn = {
       ...componentForDrawing(p, mc.component, kid.containerId, mc.specId, mc.annotation),
       anchor: anchorOf(kid.id),
@@ -950,6 +1017,25 @@ function arrangeOnce(
     readonly floor: { width: number; height: number };
   }
 
+  /**
+   * Decision 28 of #5491: a `fill-max` main axis asks the slot for its content measure (a `hug` slot counts it so), can
+   * shrink to its floor, and is capped by the root's `max`; the slot passes it the space left in order.
+   */
+  const maxedAsk = (
+    kid: Marking,
+    asked: { box: Rect; floor: Rect },
+    fillMax: boolean,
+    main: AxisName | undefined,
+  ): { box: Rect; floor: Rect; maxMain?: number } => {
+    if (!fillMax || main === undefined) return asked;
+    const limits = limitsOf(kid.id, main);
+    return {
+      box: { ...asked.box, [main]: contentMeasure(kid.id, main) },
+      floor: { ...asked.floor, [main]: limits.min },
+      ...(Number.isFinite(limits.max) ? { maxMain: limits.max } : {}),
+    };
+  };
+
   const workOf = (slot: ContainerSlot): SlotWork => {
     const { layout, kids } = slot;
     const baselines =
@@ -965,18 +1051,28 @@ function arrangeOnce(
         people,
       );
       messages.forEach(warn);
-      const { box, floor, fill } = askedBy(kid);
+      const asked = askedBy(kid);
+      const { fill } = asked;
+      const main = weightAxisOf(layout);
+      const { box, floor, maxMain } = maxedAsk(
+        kid,
+        asked,
+        weighted.fillMax === true,
+        main,
+      );
       floors.push(floor);
       // Decision 12 of #5511: a `fill` main axis with no root `weight` asks the slot for its content measure.
-      const main = weightAxisOf(layout);
       const contentMain =
         implicit === true && main !== undefined
           ? contentMeasure(kid.id, main)
           : undefined;
       return {
         box,
-        baseline: baselines[i],
+        // A child with its own `align` leaves the slot's baseline alignment.
+        baseline: kid.align === undefined ? baselines[i] : undefined,
+        ...ownLayoutOf(kid),
         ...weighted,
+        ...(maxMain === undefined ? {} : { maxMain }),
         ...(contentMain === undefined ? {} : { contentMain }),
         fill,
       };
@@ -1001,6 +1097,24 @@ function arrangeOnce(
     if (sameRect(before, target)) return;
     rects.set(kid.id, target);
     translate(kid.id, target.x - before.x, target.y - before.y);
+  };
+
+  /** Decision 7 of #5491: a child the space ran out before gets one image pixel and a warning, never a block. */
+  const warnNoSpace = (
+    kids: readonly Marking[],
+    spaces: readonly PassedSpace[],
+    least: number,
+  ): void => {
+    kids.forEach((kid, i) => {
+      const space = spaces[i];
+      if (space === undefined) return;
+      const none = [space.width, space.height].some(
+        (v) => v !== undefined && v <= least + 1e-6,
+      );
+      if (!none) return;
+      const label = labelOf(kid.id);
+      warn(modelMessage('arrange.noSpace', { label }, `no space left for ${label}`));
+    });
   };
 
   const arrangeOne = (id: string) => {
@@ -1037,10 +1151,20 @@ function arrangeOnce(
         const at = rects.get(kid.id) as Rect;
         return { x: at.x - origin.x, y: at.y - origin.y };
       };
+    // An axis the child's own `align`/`justify` places has no offset to keep (decision 20 of #5491).
+    const contentOffsetOf =
+      (slot: ContainerSlot) =>
+      (kid: Marking): { x: number; y: number } => {
+        const { x, y } = offsetOf(slot)(kid);
+        return {
+          x: kid.justify === undefined ? x : 0,
+          y: kid.align === undefined ? y : 0,
+        };
+      };
     for (const slot of plain) {
       contents.set(
         slot.id,
-        noneContent(slot.kids, offsetOf(slot), (kid) => askedBy(kid).box),
+        noneContent(slot.kids, contentOffsetOf(slot), (kid) => askedBy(kid).box),
       );
     }
     // The marking's own anchor, at its working rectangle at the moment of each use (the size moves it).
@@ -1093,6 +1217,7 @@ function arrangeOnce(
         room,
         slotMain: slotMainOf(id),
         edge: limit,
+        space: passed.get(id),
         least: MIN_STORED_MARKING_SIZE / density,
       });
     /** The width of a `hug` marking with its children at their floors (only when some of them can shrink). */
@@ -1165,14 +1290,22 @@ function arrangeOnce(
           ),
         );
       }
+      // A `hug` axis is its children's result: only the other axes limit them (the marking's own space bounds the hug).
+      const limited = { width: !sized.hugW, height: !sized.hugH };
+      const laidOut = { ...w.slot.layout, grain: 1 / density };
       const targets = layoutChildren(
         box,
-        { ...w.slot.layout, grain: 1 / density },
+        laidOut,
         w.children,
         info.direction,
         mainHug,
+        limited,
       );
+      const spaces = passedSpaces(box, laidOut, w.children, limited);
+      warnNoSpace(w.slot.kids, spaces, 1 / density);
       w.slot.kids.forEach((kid, i) => {
+        const space = spaces[i];
+        if (space !== undefined) passed.set(kid.id, space);
         place(kid, targets[i] as Rect);
         if (limit !== undefined) roomRight.set(kid.id, box.x + box.width);
       });
@@ -1183,17 +1316,36 @@ function arrangeOnce(
       const offset = offsetOf(slot);
       for (const kid of slot.kids) {
         const { x, y } = offset(kid);
-        // A `fill` axis takes the room from the child's offset to the slot box's far edge (decision 6).
-        const room = (axis: AxisName, from: number, extent: number): Partial<Rect> =>
-          slotFills(kid.id, axis)
-            ? { [axis]: boundedShare(Math.max(0, extent - from), limitsOf(kid.id, axis)) }
-            : {};
+        const rect = rects.get(kid.id) as Rect;
+        // One axis: a `fill` axis takes the room from the child's offset to the slot box's far edge (decision 6 of
+        // #3350); the child's own `align`/`justify` places it in the slot box on that axis (decision 20 of #5491);
+        // otherwise it keeps its offset.
+        const along = (
+          axis: AxisName,
+          own: Marking['align'],
+          from: number,
+          extent: number,
+        ): { pos: number; size: number } => {
+          const start = own === undefined ? from : 0;
+          if (slotFills(kid.id, axis))
+            return {
+              pos: start,
+              size: boundedShare(Math.max(0, extent - start), limitsOf(kid.id, axis)),
+            };
+          if (own === undefined) return { pos: from, size: rect[axis] };
+          const placed = alignInCell(own, extent, rect[axis]);
+          // Whole image pixels, as the other layouts' `roundedBox` (a centered child can land on a half).
+          const snap = (v: number): number => Math.round(v * density) / density;
+          return { pos: snap(placed.pos), size: snap(placed.size) };
+        };
+        const across = along('width', kid.justify, x, box.width);
+        const down = along('height', kid.align, y, box.height);
         place(kid, {
-          ...(rects.get(kid.id) as Rect),
-          ...room('width', x, box.width),
-          ...room('height', y, box.height),
-          x: box.x + x,
-          y: box.y + y,
+          ...rect,
+          width: across.size,
+          height: down.size,
+          x: box.x + across.pos,
+          y: box.y + down.pos,
         });
       }
     }
@@ -1227,6 +1379,8 @@ function arrangeOnce(
     const container = index.containers.get(marking.containerId);
     const outer = imagePixelRect(container ?? { width: 0, height: 0 });
     const where = container?.name ?? marking.containerId;
+    // A laid-out child stays where the layout put it, past the container's edge (the edge rule, D1).
+    if (id !== markingId && mayLieOutside(p, marking)) continue;
     const fixed =
       id === markingId ? slideRect(rect, outer) : clampRect(rect, outer, 'push');
     if (sameRect(rect, fixed)) continue;
@@ -1401,13 +1555,9 @@ function fitTargetOf(
   // would shrink the component and the settle would take the children out of it.
   const hasKids = (projectIndex(p).children.get(marking.id)?.length ?? 0) > 0;
   if (hasKids && componentSlots(mc.component).length > 0) return null;
-  const values = drawingValues(
-    p,
-    mc.annotation,
-    mc.type,
-    DEFAULT_LABEL_TEXTS,
-    people,
-  ).values;
+  const values = drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people, {
+    component: mc.component,
+  }).values;
   const drawn = componentForDrawing(
     p,
     mc.component,
@@ -1524,7 +1674,10 @@ export function fitMarking(
     people,
   );
   for (const axis of ['width', 'height'] as const)
-    if (stretchedBy(target.parent, target.marking.id, axis) || weighted === axis)
+    if (
+      stretchedBy(target.parent, target.marking.id, axis, target.marking) ||
+      weighted === axis
+    )
       auto[axis] = false;
   // Measures in component units and writes in image pixels (× density, rounded up).
   const density = effectiveDensity(p, marking.containerId);
@@ -1663,7 +1816,10 @@ function followersDelta(
   const bounds = imagePixelRect(container);
   let [loX, hiX, loY, hiY] = [-Infinity, Infinity, -Infinity, Infinity];
   for (const id of followers) {
-    const r = (index.markings.get(id) as Marking).rect;
+    const follower = index.markings.get(id) as Marking;
+    // A laid-out child may lie outside the image (the edge rule, D1): it does not limit the snap.
+    if (mayLieOutside(p, follower)) continue;
+    const r = follower.rect;
     loX = Math.max(loX, bounds.x - r.x);
     hiX = Math.min(hiX, bounds.x + bounds.width - (r.x + r.width));
     loY = Math.max(loY, bounds.y - r.y);

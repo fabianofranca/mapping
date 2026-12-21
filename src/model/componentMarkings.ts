@@ -272,7 +272,7 @@ interface SlotBox {
   readonly kids: readonly Marking[];
 }
 
-/** The slot's layout (in units) with the measures in image pixels: padding, gap, lineGap and `grid.min`. */
+/** The slot's layout (in units) with the measures in image pixels: padding, gap, lineGap, `grid.min` and `grid.fixed`. */
 function scaledLayout(layout: ResolvedSlotLayout, density: number): ResolvedSlotLayout {
   if (density === 1) return layout;
   const px = (units: number): number => units * density;
@@ -291,7 +291,7 @@ function scaledLayout(layout: ResolvedSlotLayout, density: number): ResolvedSlot
   };
 }
 
-/** The grid's measures in image pixels: the `min` of the adaptive grid and the px tracks of a list. */
+/** The grid's measures in image pixels: the `min` of the adaptive grid, the fixed track size and the px tracks of a list. */
 function scaledGrid(
   grid: NonNullable<ResolvedSlotLayout['grid']>,
   px: (units: number) => number,
@@ -301,6 +301,7 @@ function scaledGrid(
   return {
     ...grid,
     ...(grid.min === undefined ? {} : { min: px(grid.min) }),
+    ...(grid.fixed === undefined ? {} : { fixed: px(grid.fixed) }),
     ...(grid.tracks === undefined ? {} : { tracks: grid.tracks.map(scaleTrack) }),
   };
 }
@@ -361,13 +362,9 @@ function sceneOfSlots(
       kids: new Map(known.slots.map((slot) => [slot.id, []])),
     };
   }
-  const values = drawingValues(
-    p,
-    mc.annotation,
-    mc.type,
-    DEFAULT_LABEL_TEXTS,
-    people,
-  ).values;
+  const values = drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people, {
+    component: mc.component,
+  }).values;
   const space = unitSpaceOf(container.rect, effectiveDensity(p, container.containerId));
   const options = { measure, idPrefix: container.id, ...drawOptions(drawn) };
   const { root } = instantiate(drawn.component, values, space.box, options);
@@ -535,7 +532,9 @@ function slotBoxOf(
   const area = wholePixels(hugged(box, hug, container.rect), container.rect);
   if (area === null) return null;
   const values = withContainer(
-    drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people).values,
+    drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people, {
+      component: mc.component,
+    }).values,
     drawn.container,
   );
   const density = effectiveDensity(p, container.containerId);
@@ -954,6 +953,7 @@ function parentHugAxes(
     mc.type,
     DEFAULT_LABEL_TEXTS,
     people,
+    { component: mc.component },
   );
   return contentDependentAxes(resolveSizing(mc.component, values));
 }
@@ -1014,6 +1014,7 @@ function initialValues(
     space.type,
     DEFAULT_LABEL_TEXTS,
     people,
+    { component: space.component },
   ).values;
 }
 

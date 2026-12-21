@@ -3,6 +3,7 @@ import { addSpecIssue, specMsg, type SpecMsg } from './specIssueCode';
 import type { RawField, SpecMigrationStep } from './spec';
 import { NESTING_MAX_DEPTH } from './nestingDepth';
 import { isColorValue, isIconValue } from './specStyles';
+import { CHILD_ALIGN_VALUES } from './types';
 
 // Checks of the `migrations` that a single file allows: versions, unique `from` and, in each step,
 // the new side exists and the old side no longer exists. A step's field key is `key` (top-level
@@ -46,6 +47,8 @@ export interface MigrationHelpers {
   readonly resourcesVersion: number;
   /** `SPEC_VALUE_MAPPING_FORMAT_VERSION`: from it a `map-values` step may carry a field that is an `icon`. */
   readonly valueMappingVersion: number;
+  /** `SPEC_CHILD_LAYOUT_FORMAT_VERSION`: from it the `field-to-marking` step is allowed. */
+  readonly childLayoutVersion: number;
 }
 
 interface MigrationLike {
@@ -373,6 +376,7 @@ function undoStep(types: MutableTypes, step: SpecMigrationStep): void {
     case 'add-field':
       return editType(types, step.type, (s) => dropField(s, step.field));
     case 'remove-field':
+    case 'field-to-marking':
       return editType(types, step.type, (s) => putBackField(s, step.field));
     case 'rename-field':
       return editType(types, step.type, (s) => renameBack(s, step.from, step.to));
@@ -1025,6 +1029,29 @@ function checkSectionRowsStep(step: StepOf<'section-rows'>, env: StepEnv): void 
   );
 }
 
+/**
+ * `field-to-marking` (from `childLayoutVersion`): `type` exists, the field left this version's type (it moved to the
+ * marking), and `values` (only for `align` and `justify`) maps to the property's set.
+ */
+function checkFieldToMarkingStep(step: StepOf<'field-to-marking'>, env: StepEnv): void {
+  if (env.formatVersion < env.h.childLayoutVersion) {
+    env.add('op', onlyFormat(env.h.childLayoutVersion));
+    return;
+  }
+  const state = typeHere(env, step.type);
+  if (state && !env.readded) fieldGone(state, step.type, step.field, 'field', env);
+  if (step.values === undefined) return;
+  if (step.property !== 'align' && step.property !== 'justify') {
+    env.add('values', specMsg('spec.fieldToMarkingValues'));
+    return;
+  }
+  for (const [from, to] of Object.entries(step.values)) {
+    if (!(CHILD_ALIGN_VALUES as readonly string[]).includes(to)) {
+      env.add(['values', from], specMsg('spec.fieldToMarkingTarget', { value: to }));
+    }
+  }
+}
+
 const isRoleStep = (step: SpecMigrationStep): step is RoleStep =>
   step.op === 'rename-role' || step.op === 'remove-role' || step.op === 'set-role';
 const isTypeStep = (step: SpecMigrationStep): step is TypeStep =>
@@ -1039,6 +1066,7 @@ function checkStep(step: SpecMigrationStep, env: StepEnv): void {
   if (step.op === 'copy-field') return checkCopyFieldStep(step, env);
   if (step.op === 'custom-columns') return checkCustomColumnsStep(step, env);
   if (step.op === 'section-rows') return checkSectionRowsStep(step, env);
+  if (step.op === 'field-to-marking') return checkFieldToMarkingStep(step, env);
   checkFieldStep(step, env);
 }
 
@@ -1082,7 +1110,13 @@ function checkVersions(
  */
 function isReadded(steps: readonly SpecMigrationStep[], index: number): boolean {
   const step = steps[index];
-  if (step?.op !== 'remove-field' && step?.op !== 'rename-field') return false;
+  if (
+    step?.op !== 'remove-field' &&
+    step?.op !== 'rename-field' &&
+    step?.op !== 'field-to-marking'
+  ) {
+    return false;
+  }
   const field = step.op === 'rename-field' ? step.from : step.field;
   return steps
     .slice(index + 1)

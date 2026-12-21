@@ -44,6 +44,8 @@ describe('a single implementation', () => {
       'minColumnWidth',
       'rows',
       'minRowHeight',
+      'columnWidth',
+      'rowHeight',
     ]);
     expect(validTrack('count', 2.5)).toBeUndefined();
     expect(validTrack('min', '80')).toBe(80);

@@ -1,4 +1,5 @@
 import type { CopyIds, CopyOptions } from './clipboard';
+import { mayLieOutside } from './edgeRule';
 import {
   boundingBox,
   clamp,
@@ -684,7 +685,11 @@ function placedMarkings(
       : projectIndex(p).containers.get(landing.containerId);
   return converted.map((m) => {
     const rect = translateRect(m.rect, dx, dy);
-    if (container && !containsRect(imagePixelRect(container), rect))
+    if (
+      container &&
+      !containsRect(imagePixelRect(container), rect) &&
+      !(beside !== null && mayLieOutside(p, beside) && !m.floating && !m.decorative)
+    )
       fail('rect-out-of-image', m.id);
     return { ...m, rect };
   });

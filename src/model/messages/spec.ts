@@ -255,7 +255,7 @@ export const specMessages = {
   'spec.migrationModeRemoveType': 'use "convert" or "delete"',
   'spec.migrationModeRemoveRole': 'use "clear" or "unlink"',
   'spec.migrationOpInvalid':
-    'invalid "op"; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field", "add-field", "custom-columns" or "section-rows"',
+    'invalid "op"; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field", "add-field", "custom-columns", "section-rows" or "field-to-marking"',
   'spec.notEmptyList': 'cannot be an empty list',
   'spec.copyFieldWhenValue': 'must be text, a number or a non-empty list of them',
   'spec.copyFieldWhenKind':
@@ -269,6 +269,14 @@ export const specMessages = {
   'spec.formatVersionInvalid': 'must be {versions} or {last}',
   // Format version, external sources and fonts (typefaces)
   'spec.onlyFormat': 'only allowed with formatVersion {version}',
+  // Platform layout (`platforms[].layout`, `formatVersion` 46)
+  'spec.fieldToMarkingValues':
+    '"values" only applies to the "align" and "justify" properties',
+  'spec.fieldToMarkingTarget': '"{value}" is not one of start, center, end or stretch',
+  'spec.layoutType': 'unknown layout type "{key}"; use row, column, grid or none',
+  'spec.layoutKey': 'unknown layout key "{key}"; use weight, align, justify or span',
+  'spec.layoutPlaceholder':
+    'unknown placeholder "{name}"; use weight, align, justify, span or place',
   'spec.onlyUpToFormat': 'only allowed up to formatVersion {version}',
   'spec.nullNeedsBaseKey': 'null only removes a key the base declares',
   'spec.sourceNeedsNameOrPath': 'required when there is no path',

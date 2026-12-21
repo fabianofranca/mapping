@@ -1,4 +1,4 @@
-# Integrated delivery: Material 3 card enabled and disabled look — [Não lançado] (épico `epic/m3-card-enabled`, PR #5673, MCP 0.136.1, schema v33)
+# Integrated delivery: Material 3 card enabled and disabled look — [Não lançado] (épico `epic/m3-card-enabled`, PR #5673, MCP 0.137.1, schema v34)
 
 ## Adicionado
 

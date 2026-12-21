@@ -7,6 +7,7 @@ import {
   variantGroupsOf,
 } from './containerVariants';
 import { MAX_DENSITY, MIN_DENSITY, withoutDensity } from './density';
+import { mayLieOutside } from './edgeRule';
 import { fail } from './errors';
 import { TOKEN_NAME_PATTERN } from './components/tokens';
 import { HEX_COLOR_RE } from './hexColor';
@@ -649,7 +650,11 @@ export function setBackgroundContainer(
     requireUnlocked(canEditImagePlacement(p, containerId));
     const bounds = imagePixelRect({ width, height });
     for (const m of p.markings) {
-      if (m.containerId === containerId && !containsRect(bounds, m.rect)) {
+      if (
+        m.containerId === containerId &&
+        !containsRect(bounds, m.rect) &&
+        !mayLieOutside(p, m)
+      ) {
         fail('rect-out-of-image', m.id);
       }
     }
@@ -1021,6 +1026,36 @@ function growSpan(
   return [grown, least];
 }
 
+/** One marking scaled by `sx` and `sy`; a laid-out child (`outside`, the edge rule, D1) is not pulled back inside `bounds`. */
+function rescaledOne(
+  m: Marking,
+  scale: { readonly sx: number; readonly sy: number },
+  bounds: Rect,
+  least: Size,
+  needsReview: boolean,
+  outside: boolean,
+): Marking {
+  const [x0, w0] = scaleSpan(m.rect.x, m.rect.width, scale.sx);
+  const [y0, h0] = scaleSpan(m.rect.y, m.rect.height, scale.sy);
+  if (outside) {
+    const rect = {
+      x: x0,
+      y: y0,
+      width: Math.max(w0, least.width),
+      height: Math.max(h0, least.height),
+    };
+    return { ...m, rect, needsReview: needsReview || m.needsReview };
+  }
+  const [x, width] = growSpan(x0, w0, bounds.x, right(bounds), least.width);
+  const [y, height] = growSpan(y0, h0, bounds.y, bottom(bounds), least.height);
+  const grew = width !== w0 || height !== h0;
+  return {
+    ...m,
+    rect: { x, y, width, height },
+    needsReview: needsReview || grew || m.needsReview,
+  };
+}
+
 /**
  * Rescales each marking of the image on its own (rounded edges, attached to the new image), without
  * depending on the parent: the parent is derived from geometry, and the settle redoes membership afterwards.
@@ -1034,6 +1069,8 @@ function rescaleMarkings(
   next: ImageFile,
   needsReview: boolean,
   minSizeOf?: (markingId: string) => Size | null,
+  /** A laid-out child (the edge rule, D1): scaled with the rest, but not pulled back inside the new image. */
+  lieOutside: (m: Marking) => boolean = () => false,
 ): Map<string, Marking> {
   const sx = next.width / image.width;
   const sy = next.height / image.height;
@@ -1045,16 +1082,10 @@ function rescaleMarkings(
       continue;
     }
     const least = effectiveMinSize(minSizeOf?.(m.id) ?? null);
-    const [x0, w0] = scaleSpan(m.rect.x, m.rect.width, sx);
-    const [y0, h0] = scaleSpan(m.rect.y, m.rect.height, sy);
-    const [x, width] = growSpan(x0, w0, bounds.x, right(bounds), least.width);
-    const [y, height] = growSpan(y0, h0, bounds.y, bottom(bounds), least.height);
-    const grew = width !== w0 || height !== h0;
-    result.set(m.id, {
-      ...m,
-      rect: { x, y, width, height },
-      needsReview: needsReview || grew || m.needsReview,
-    });
+    result.set(
+      m.id,
+      rescaledOne(m, { sx, sy }, bounds, least, needsReview, lieOutside(m)),
+    );
   }
   return result;
 }
@@ -1141,6 +1172,7 @@ export function replaceContainer(
     next,
     !sameAspect,
     minSizeAt === undefined ? options.minSizeOf : (id) => minSizeAt(id, density),
+    (m) => mayLieOutside(p, m),
   );
 
   const scale = (image.placement.scale * image.width) / next.width;
