@@ -94,6 +94,8 @@ export function intrinsicModeOf(spec: unknown): IntrinsicSize | null {
   return isIntrinsicSize(spec) ? spec : null;
 }
 
+const SIZE_WORDS: ReadonlySet<string> = new Set(['fill', 'fill-max', 'hug']);
+
 /**
  * Checks a size: finite number >= 0, plain numeric text (`"120"` -> 120), `"fill"`,
  * `"hug"`, `"min-content"`, `"max-content"` or `"N%"`. Anything else is not a size
@@ -103,7 +105,7 @@ export function parseSizeSpec(value: unknown): SizeSpec | undefined {
   if (typeof value === 'number')
     return Number.isFinite(value) && value >= 0 ? value : undefined;
   if (typeof value !== 'string') return undefined;
-  if (value === 'fill' || value === 'hug' || isIntrinsicSize(value)) return value;
+  if (SIZE_WORDS.has(value) || isIntrinsicSize(value)) return value as SizeSpec;
   if (PERCENT.test(value)) return value as `${number}%`;
   return PLAIN_NUMBER.test(value) ? Number(value) : undefined;
 }

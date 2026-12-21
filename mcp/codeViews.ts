@@ -14,8 +14,13 @@ import {
   specPlatformRepo,
   projectIndex,
   projectPlatforms,
+  renderChildLayoutCode,
+  PLATFORM_LAYOUT_TYPES,
+  type PlatformLayoutType,
+  type SpecPlatformLayout,
   typeOfAnnotation,
   type Annotation,
+  type Marking,
   type BlueprintAnnotation,
   type BlueprintNode,
   type BlueprintTarget,
@@ -27,6 +32,7 @@ import {
   type BlueprintSlotArg,
 } from '../src/model';
 import type { LocalFile, LocalFileChecker } from './codeFiles';
+import { slotTemplateOf } from '../src/model/design/audit/siblings';
 import { ToolError } from './errors';
 import { projectDrawings } from './drawings';
 import type { Refs } from './items';
@@ -295,6 +301,50 @@ export async function packageCodeView(
 /** What the tree needs besides the blueprint: the key in `codes` of each annotation (type with `variants`). */
 interface HintData {
   readonly codeKeys: ReadonlyMap<string, string>;
+  /** The drawings of the project's materialized markings (the slot of a child is read from its parent's). */
+  readonly drawings: ReturnType<typeof projectDrawings>;
+  /** The platform's `layout` (the first applied specialization that declares it), for the code of a child's keys. */
+  readonly layout: SpecPlatformLayout | undefined;
+}
+
+/** The slot's layout type of a child's parent (`none` without a `layout` in the template); `undefined` without a laid-out parent. */
+function parentLayoutType(
+  refs: Refs,
+  data: HintData,
+  marking: Marking,
+): PlatformLayoutType | undefined {
+  if (marking.parentId === null || marking.parentId === undefined) return undefined;
+  const slot = slotTemplateOf(
+    refs.project,
+    { parentId: marking.parentId, slot: marking.slot ?? null },
+    data.drawings,
+    refs.loaded.catalog,
+  );
+  if (slot === undefined) return undefined;
+  const type: unknown = slot.layout?.type;
+  return PLATFORM_LAYOUT_TYPES.find((t) => t === type) ?? 'none';
+}
+
+/**
+ * The child's own layout (stage #5491, A6, decision 26): the parent's slot layout type, the keys the marking sets and
+ * `code`, the lines of the platform's `layout` for them. Absent on a marking whose parent lays nothing out.
+ */
+function hintLayout(
+  refs: Refs,
+  data: HintData,
+  marking: Marking | undefined,
+): Json | undefined {
+  if (marking === undefined) return undefined;
+  const parent = parentLayoutType(refs, data, marking);
+  if (parent === undefined) return undefined;
+  const own = {
+    ...(marking.align === undefined ? {} : { align: marking.align }),
+    ...(marking.justify === undefined ? {} : { justify: marking.justify }),
+    ...(marking.weight === undefined ? {} : { weight: marking.weight }),
+    ...(marking.span === undefined ? {} : { span: marking.span }),
+  };
+  const code = renderChildLayoutCode(data.layout, parent, own);
+  return { parent, ...own, ...(code.length > 0 ? { code } : {}) };
 }
 
 /** Target of a `ref` for the whole annotation: the position, the label and the expanded target. */
@@ -394,12 +444,16 @@ function hintNode(node: BlueprintNode, refs: Refs, data: HintData): Json {
   const children = node.children.map((c) => hintNode(c, refs, data));
   const marking = projectIndex(refs.project).markings.get(node.markingId);
   const anchor = hintAnchor(refs, node.markingId);
+  const layout = hintLayout(refs, data, marking);
   return {
     ref: refs.ref('m', node.markingId),
     name: node.name,
     rect: node.rect,
     // Effective reading direction of the marking's space (its container, otherwise the project's).
     direction: effectiveDirection(refs.project, marking?.containerId ?? null),
+    // The place among its siblings, as `$sibling.*` reads it (absent on a marking with no parent).
+    ...(node.position === undefined ? {} : { position: node.position }),
+    ...(layout === undefined ? {} : { layout }),
     ...(anchor === null ? {} : { anchor }),
     ...(annotations.length > 0 ? { annotations } : {}),
     ...(children.length > 0 ? { children } : {}),
@@ -445,6 +499,18 @@ function noticesJson(type: SpecAnnotationType): Json {
       ...(column === undefined ? {} : { column }),
     })),
   };
+}
+
+/** The `layout` of the platform in the first applied specialization that declares one. */
+function platformLayoutOf(
+  project: Refs['project'],
+  platformId: string,
+): SpecPlatformLayout | undefined {
+  for (const s of project.specializations) {
+    const layout = s.spec?.platforms?.find((x) => x.id === platformId)?.layout;
+    if (layout !== undefined) return layout;
+  }
+  return undefined;
 }
 
 /** The top-level keys of the answer of `get_code_hints`: what `select` may name (stage #5441, decision 31). */
@@ -556,7 +622,13 @@ export async function codeHintsView(
           hint: 'types in `unmappedTypes` have no `code` on this platform in the specialization: there is no instantiation code mapped for them',
         }
       : {}),
-    tree: wanted('tree') ? hintNode(blueprint.root, refs, { codeKeys }) : {},
+    tree: wanted('tree')
+      ? hintNode(blueprint.root, refs, {
+          codeKeys,
+          drawings,
+          layout: platformLayoutOf(refs.project, platformId),
+        })
+      : {},
   };
   return selectTree(answer, selection);
 }

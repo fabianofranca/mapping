@@ -202,7 +202,8 @@ describe('arrangeMarking: row and column', () => {
     const { project } = arrange(p, 'C');
     // B goes to the start of the slot (100,100): offset (-50,-50). Both are their component's size
     // (decision 1 of #3136) and BT keeps its offset (10, 10) in B's plain `none` slot (decision 16).
-    expect(rectOf(project, 'B')).toEqual(box(100, 100, 300, 200));
+    // B is cut to the slot's content (the space the row passes, decision 21 of #5491): its height is 100.
+    expect(rectOf(project, 'B')).toEqual(box(100, 100, 300, 100));
     expect(rectOf(project, 'BT')).toEqual(box(110, 110, 100, 40));
     expect(rectOf(project, 'Deep')).toEqual(box(170, 200, 20, 20));
     expectValid(project);
@@ -261,12 +262,12 @@ describe('arrangeMarking: hug', () => {
     ]);
     const { project, warnings } = arrange(p, 'C');
     expect(rectOf(project, 'C')).toEqual(box(100, 100, 300, 100));
-    expect(warnings.map((w) => w.text)).toContain(
+    // The space is passed in order (decision 21 of #5491): the third gets what is left, so nothing passes the edge.
+    expect(warnings.map((w) => w.text)).not.toContain(
       'Row: content is larger than the container',
     );
-    // The third goes past 400, the row's right edge: it stays there, still the row's child (only the image
-    // limits a child, decision 11 of #3087), and the slot's clip cuts what passes.
-    expect(rectOf(project, 'T3')).toEqual(box(316, 100, 100, 40));
+    expect(rectOf(project, 'T3').x).toBe(316);
+    expect(rectOf(project, 'T3').width).toBeLessThanOrEqual(400 - 316);
     expect(marking(project, 'T3').parentId).toBe('C');
     expect(warnings.map((w) => w.text)).not.toContain('T3: does not fit in Row');
     expectValid(project);

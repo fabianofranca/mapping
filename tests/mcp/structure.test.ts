@@ -263,7 +263,7 @@ describe('update_marking `parent` and `slot`', () => {
     expect(tile.slot).toBeUndefined();
   });
 
-  it('a clipping strip with four tiles warns, for the third and the fourth, that they did not fit (CL1 6.8)', async () => {
+  it('a clipping strip with four tiles warns, for the fourth only, that it did not fit (CL1 6.8, A3)', async () => {
     const tile = (alias: string, name: string): Operation =>
       ({
         op: 'create_marking',
@@ -295,11 +295,11 @@ describe('update_marking `parent` and `slot`', () => {
       );
     expect(warned(2)).toEqual([]);
     expect(warned(3)).toEqual([]);
-    expect(warned(4)).toHaveLength(1);
+    expect(warned(4)).toEqual([]);
     expect(warned(5)).toHaveLength(1);
   });
 
-  it('plan_changes and propose_changes report the same two warnings for the clipping strip of R57.10 (CL1)', async () => {
+  it('plan_changes and propose_changes report the same warning for the clipping strip of R57.10 (CL1)', async () => {
     const tile = (alias: string, name: string): Operation =>
       ({
         op: 'create_marking',
@@ -337,9 +337,9 @@ describe('update_marking `parent` and `slot`', () => {
       Date.parse(NOW),
     );
     expect(plan.valid, JSON.stringify(plan)).toBe(true);
-    expect(ignored(plan.warnings as never)).toEqual([5, 6]);
+    expect(ignored(plan.warnings as never)).toEqual([6]);
     const proposed = await propose(mcp, 'estrutura', operations);
-    expect(ignored(proposed.warnings)).toEqual([5, 6]);
+    expect(ignored(proposed.warnings)).toEqual([6]);
   });
 
   it('is no longer an ignored argument', async () => {
@@ -539,7 +539,7 @@ describe('plan_changes, propose_changes and the reads agree with the model', () 
 });
 
 describe('a clipping strip on a project that already has the scene (CL1, R57.10 of the tester)', () => {
-  it('warns, for the third and the fourth tile, that they did not fit', async () => {
+  it('warns, for the fourth tile only, that it did not fit', async () => {
     const named = (name: string, extra: object): Operation =>
       ({
         op: 'create_marking',
@@ -566,6 +566,6 @@ describe('a clipping strip on a project that already has the scene (CL1, R57.10 
     const plan = reply.data;
     expect(plan.valid, JSON.stringify(plan)).toBe(true);
     const ignored = (plan.warnings ?? []).filter((w) => w.code === 'ignored-argument');
-    expect(ignored.map((w) => w.op)).toEqual([3, 4]);
+    expect(ignored.map((w) => w.op)).toEqual([4]);
   });
 });

@@ -7,6 +7,9 @@ import {
   slotScrollAxis,
 } from './components/arrange';
 import { intersectClips } from './components/box';
+import { childrenOutsideMaxLines } from './slotMaxLines';
+import { containsRect, imagePixelRect } from './geometry';
+import { mayLieOutside } from './edgeRule';
 import type {
   ComponentFile,
   FieldValues,
@@ -81,7 +84,14 @@ import {
   type Matrix,
 } from './components/scene';
 import type { LinkBox } from './components/nodeAction';
-import type { AnchorSide, Marking, Project, ReadingDirection, Rect } from './types';
+import type {
+  AnchorSide,
+  Marking,
+  Project,
+  ProjectContainer,
+  ReadingDirection,
+  Rect,
+} from './types';
 
 // Component drawings (Library stage, B3): the instantiated scene of each marking that has a
 // component, derived from the project (the marking's rectangle, the annotation's type and
@@ -328,6 +338,8 @@ interface Entry {
   readonly offers: ProvidedValues | undefined;
   /** What each slot with `clip` of this marking imposes on its children. */
   readonly slotClips: ReadonlyMap<string, SlotClip>;
+  /** The child markings past a slot's `maxLines`, which are not drawn. */
+  readonly outsideMaxLines: ReadonlySet<string>;
   /** What this marking receives from the slot of its parent that it is in. */
   readonly received: Received;
   /** What each child receives: its slot's clip and shapes inside what this marking received. */
@@ -480,6 +492,38 @@ interface Received {
 
 const NOTHING_RECEIVED: Received = { clip: undefined, shapes: undefined, hidden: false };
 
+/** Whether the marking may lie past its container's image and does (its rectangle is not inside the edge). */
+function crossesEdge(
+  p: Project,
+  marking: Marking,
+  containers: ReadonlyMap<string, ProjectContainer>,
+): boolean {
+  const container =
+    marking.containerId === null ? undefined : containers.get(marking.containerId);
+  return (
+    container !== undefined &&
+    mayLieOutside(p, marking) &&
+    !containsRect(imagePixelRect(container), marking.rect)
+  );
+}
+
+/**
+ * What a marking of a container receives with the container's edge on top (decision 33 of #5491): its slot clip
+ * intersected with the image's rectangle, so no drawing shows past the edge. A marking on the canvas (no container)
+ * has no edge. Keeps `received` itself when the clip already lies inside the edge (and its identity otherwise).
+ */
+function withEdge(
+  received: Received,
+  edge: Rect | undefined,
+  previous: Rect | undefined,
+): Received {
+  if (edge === undefined) return received;
+  const clip = received.clip === undefined ? edge : intersectClips(received.clip, edge);
+  if (clip === undefined) return received;
+  if (received.clip !== undefined && sameRect(clip, received.clip)) return received;
+  return { ...received, clip: stableRect(previous, clip) };
+}
+
 /** What one slot with `clip` imposes on its children (image pixels or canvas units). */
 interface SlotClip {
   readonly clip: Rect;
@@ -514,11 +558,15 @@ function childReceived(
   received: Received,
   before: ReadonlyMap<string, Received> | undefined,
   hiddenSlots: ReadonlySet<string>,
+  outsideMaxLines: ReadonlySet<string>,
 ): ReadonlyMap<string, Received> {
   const out = new Map<string, Received>();
   for (const [childId, slot] of slotOf) {
     const own = slot === null ? undefined : slotClips.get(slot);
-    const hidden = received.hidden || (slot !== null && hiddenSlots.has(slot));
+    const hidden =
+      received.hidden ||
+      (slot !== null && hiddenSlots.has(slot)) ||
+      outsideMaxLines.has(childId);
     out.set(childId, receivedFrom(own, received, before?.get(childId), hidden));
   }
   return out;
@@ -1093,6 +1141,8 @@ interface DrawInput {
 
 interface Drawn {
   readonly drawing: ComponentDrawing;
+  /** The child markings past a slot's `maxLines`: not drawn (decision 23 of #5491). */
+  readonly outsideMaxLines: ReadonlySet<string>;
   readonly offers: ProvidedValues | undefined;
   readonly slotClips: ReadonlyMap<string, SlotClip>;
 }
@@ -1253,6 +1303,13 @@ function draw(input: DrawInput): Drawn {
           pagerAxesOf(mc.component, withContainer(input.values, input.container)),
         )
       : {};
+  const outside = childrenOutsideMaxLines(
+    mc.component,
+    withContainer(input.values, input.container),
+    facts.slots,
+    new Map(input.kids.map((k) => [k.id, k.rect])),
+    space.density,
+  );
   const drawing: ComponentDrawing = {
     markingId,
     containerId,
@@ -1260,7 +1317,7 @@ function draw(input: DrawInput): Drawn {
     specId: mc.specId,
     layerId: mc.annotation.layerId,
     root: withRootMatrix(instantiated.root, rect, space.density),
-    warnings: [...messages, ...valueWarnings],
+    warnings: [...messages, ...valueWarnings, ...outside.warnings],
     overflow: Object.keys(found).length > 0,
     shortfalls: found,
     ...facts,
@@ -1270,6 +1327,7 @@ function draw(input: DrawInput): Drawn {
   };
   return {
     drawing,
+    outsideMaxLines: outside.hidden,
     offers: provides,
     slotClips:
       screen === undefined ? slotClipsOf(instantiated.root, space) : NO_SLOT_CLIPS,
@@ -1339,6 +1397,7 @@ function keepOutOfScope(
  */
 export function createDrawingCache(): DrawingCache {
   let entries = new Map<string, Entry>();
+  const edges = new Map<string, Rect>();
   let last: {
     p: Project | null;
     catalog: ComponentCatalog;
@@ -1376,6 +1435,7 @@ export function createDrawingCache(): DrawingCache {
     }
     if (p === null) {
       entries = new Map();
+      edges.clear();
       last = {
         p,
         catalog,
@@ -1390,7 +1450,12 @@ export function createDrawingCache(): DrawingCache {
       return NO_DRAWINGS;
     }
 
-    const { children, markings: markingsById } = projectIndex(p);
+    const {
+      children,
+      markings: markingsById,
+      containers: containersById,
+    } = projectIndex(p);
+    for (const id of edges.keys()) if (!containersById.has(id)) edges.delete(id);
     const allSpecTokens = p.specializations.map((s) => s.spec?.tokens);
     // The project's icon packs, merged into the icon set of each instance (`<pack>:<name>`).
     const packSources: readonly IconPackSource[] = p.iconPacks ?? [];
@@ -1417,6 +1482,15 @@ export function createDrawingCache(): DrawingCache {
     // What each marking receives from the slot of its parent that it is in (the clip goes down
     // to the grandchildren), set when the parent is drawn.
     const passed = new Map<string, Received>();
+    // The image rectangle of each container, one object per size (the canvas compares the clip by identity).
+    const edgeOf = (containerId: string | null): Rect | undefined => {
+      if (containerId === null) return undefined;
+      const container = containersById.get(containerId);
+      if (container === undefined) return undefined;
+      const stable = stableRect(edges.get(containerId), imagePixelRect(container));
+      if (stable !== undefined) edges.set(containerId, stable);
+      return stable;
+    };
     const scopeOf = (parentId: string | null): ProvidedValues =>
       parentId === null ? NO_PROVIDED : (scopes.get(parentId) ?? NO_PROVIDED);
     const inScope =
@@ -1438,17 +1512,27 @@ export function createDrawingCache(): DrawingCache {
       }
       const provided = pickProvided(inherited, mc.component);
       const screen = mc.component.screen !== undefined;
-      const received =
+      const slotReceived =
         marking.parentId === null || screen
           ? NOTHING_RECEIVED
           : (passed.get(marking.id) ?? NOTHING_RECEIVED);
+      // The container's edge clips the drawing of a marking that may lie past it (decision 33 of #5491): every other
+      // marking stays inside the image, and a screen anchored to the viewport has no edge.
+      const received =
+        screen || !crossesEdge(p, marking, containersById)
+          ? slotReceived
+          : withEdge(
+              slotReceived,
+              edgeOf(marking.containerId),
+              entries.get(marking.id)?.received.clip,
+            );
       const { values, warnings: valueWarnings } = drawingValues(
         p,
         mc.annotation,
         mc.type,
         { ...DEFAULT_LABEL_TEXTS, untitled },
         people,
-        { placeholders },
+        { placeholders, component: mc.component },
       );
       // A component with no slot has no assignment, but a child that stores a slot gets `slot-missing`.
       const own = screen ? NO_CHILDREN : (children.get(marking.id) ?? NO_CHILDREN);
@@ -1511,6 +1595,7 @@ export function createDrawingCache(): DrawingCache {
                 received,
                 before.childReceived,
                 hiddenSlotIds(before.drawing),
+                before.outsideMaxLines,
               ),
               drawing: withReceived(before.drawing, received),
             };
@@ -1521,7 +1606,7 @@ export function createDrawingCache(): DrawingCache {
         passHidden(passed, children.get(marking.id), received);
         continue;
       }
-      const { drawing, offers, slotClips } = draw({
+      const { drawing, offers, slotClips, outsideMaxLines } = draw({
         mc,
         markingId: marking.id,
         containerId: marking.containerId,
@@ -1550,6 +1635,7 @@ export function createDrawingCache(): DrawingCache {
         received,
         before?.childReceived,
         hiddenSlotIds(drawing),
+        outsideMaxLines,
       );
       for (const [id, r] of forChildren) passed.set(id, r);
       passHidden(passed, children.get(marking.id), received);
@@ -1580,6 +1666,7 @@ export function createDrawingCache(): DrawingCache {
         provided,
         offers,
         slotClips: stableClips,
+        outsideMaxLines,
         received,
         childReceived: forChildren,
         drawing,

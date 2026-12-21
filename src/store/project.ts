@@ -1154,6 +1154,18 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
       store.apply((p) =>
         model.setMarkingDecorative(p, markingId, decorative, rectOptions(p, markingId)),
       ),
+    /**
+     * The marking's own `align`, `justify`, `weight` and `span` in its parent's slot (stage #5491, decision 19; `null`
+     * clears a key). Main only in a perspective. Not geometry (a lock does not stop it). One undo entry, none when
+     * nothing changes.
+     */
+    setChildLayout: (markingId: string, patch: model.ChildLayoutPatch) =>
+      guarded(() =>
+        store.apply((p) => {
+          view.requirePrincipal(viewFor(p));
+          return model.setChildLayout(p, markingId, patch);
+        }),
+      ),
     confirmMarkingReview: (markingId: string) =>
       store.apply((p) => model.confirmMarkingReview(p, markingId)),
     removeMarking: (markingId: string) =>

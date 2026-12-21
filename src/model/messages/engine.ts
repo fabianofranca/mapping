@@ -13,6 +13,8 @@ export const engineMessages = {
   'engine.inheritedMismatch':
     'inherited value does not fit the field "{key}" ({kind}) of "{typeId}": {value}',
   'engine.contentTooBig': 'content larger than the box: {name}',
+  // Rule item 2 of #5491 (owner's decision 7): the space passed to a child on an axis is 0 and it asks for more.
+  'engine.noSpaceLeft': 'no space left for {name}',
   'engine.overflowIntended': 'overflow intended: {name}',
   'engine.textTooBig': 'text larger than the box: {name}',
   'engine.repeatLimited': 'repeat limited to {limit} rows: {name}',

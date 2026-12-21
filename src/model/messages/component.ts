@@ -149,7 +149,7 @@ export const componentMessages = {
   'component.onlyWithWrap': 'only valid with wrap',
   // Grid, weights and repeat.layout (stage #1078, L3)
   'component.gridTracksExactlyOne':
-    'layout: give exactly one of columns, minColumnWidth, rows and minRowHeight',
+    'layout: give exactly one of columns, minColumnWidth, columnWidth, rows, minRowHeight and rowHeight',
   'component.expectedGreaterThanZero': 'expected a number greater than 0',
   'component.trackOnlyGrid': 'only valid in a grid layout',
   'component.notInGrid': 'not valid in a grid layout',

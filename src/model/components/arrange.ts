@@ -67,7 +67,12 @@ import {
   slotTrackGeometry,
   validTrack,
 } from './gridPlan';
-import { breakLines, stackLines } from './wrapLines';
+import {
+  breakLines,
+  stackLines,
+  stackLinesAligned,
+  type StackedLines,
+} from './wrapLines';
 import { flowExtent, shareByWeight } from './flexShare';
 
 /**
@@ -80,6 +85,12 @@ export interface ResolvedGrid {
   /** The track list of `columns`/`rows` (v4); `count` is its length. */
   readonly tracks?: readonly Track[] | undefined;
   readonly min?: number | undefined;
+  /** `columnWidth`/`rowHeight` (v5): tracks of exactly this size, as many as fit. */
+  readonly fixed?: number | undefined;
+  /** `justifyTracks` (v5): the leftover of the tracks' axis between and around the tracks. */
+  readonly justifyTracks?: LayoutJustify | undefined;
+  /** `reverseLines` (v5): the flow lines in the opposite order. */
+  readonly reverseLines?: boolean | undefined;
   readonly orientation: 'vertical' | 'horizontal';
 }
 
@@ -98,6 +109,8 @@ export interface ResolvedSlotLayout {
   readonly lineGap: number;
   readonly maxPerLine?: number | undefined;
   readonly maxLines?: number | undefined;
+  /** `layout.alignLines` (v5; only with `wrap`): the cross leftover between and around the lines. */
+  readonly alignLines?: LayoutJustify | undefined;
   /**
    * `layout.itemSize` (`row`/`column`, without `wrap`; decision 26 of #5128): the size each child gets on the main axis,
    * a number of px or `"fill"` (the slot's content extent); absent when the key is absent or invalid.
@@ -191,7 +204,10 @@ function limitCount(
 function resolveWrap(
   layout: LayoutSpec,
   values: FieldValues,
-): Pick<ResolvedSlotLayout, 'wrap' | 'lineGap' | 'maxPerLine' | 'maxLines'> {
+): Pick<
+  ResolvedSlotLayout,
+  'wrap' | 'lineGap' | 'maxPerLine' | 'maxLines' | 'alignLines'
+> {
   const wrap = choice(layout.wrap, LAYOUT_WRAPS, 'none', values);
   if (wrap === 'none') return { wrap, lineGap: 0 };
   return {
@@ -202,7 +218,18 @@ function resolveWrap(
     ),
     maxPerLine: limitCount(layout.maxPerLine, values),
     maxLines: limitCount(layout.maxLines, values),
+    ...alignLinesOf(layout, values),
   };
+}
+
+/** `alignLines`: one of the six `justify` values (`start` is the same as no key). */
+function alignLinesOf(
+  layout: LayoutSpec,
+  values: FieldValues,
+): { alignLines?: LayoutJustify } {
+  if (layout.alignLines === undefined) return {};
+  const align = choice(layout.alignLines, LAYOUT_JUSTIFIES, 'start', values);
+  return align === 'start' ? {} : { alignLines: align };
 }
 
 /** The slot's `itemSize`: `"fill"` or a number of px ≥ 0; anything else (no key, a wrong value) is no `itemSize`. */
@@ -229,15 +256,35 @@ function resolveGrid(layout: LayoutSpec, values: FieldValues): ResolvedGrid {
   );
   const chosen = present.find((p) => !isTrackAbsent(p.value)) ?? present[0];
   const orientation = chosen?.entry.vertical === false ? 'horizontal' : 'vertical';
-  if (chosen === undefined) return { count: 1, orientation };
+  const extras = gridExtras(layout, values);
+  if (chosen === undefined) return { count: 1, orientation, ...extras };
   const tracks =
     chosen.entry.field === 'count' ? parseTrackList(chosen.value) : undefined;
-  if (tracks !== undefined) return { count: tracks.length, tracks, orientation };
+  if (tracks !== undefined)
+    return { count: tracks.length, tracks, orientation, ...extras };
   const value = validTrack(chosen.entry.field, chosen.value);
-  if (value === undefined) return { count: 1, orientation };
-  return chosen.entry.field === 'min'
-    ? { min: value, orientation }
-    : { count: value, orientation };
+  if (value === undefined) return { count: 1, orientation, ...extras };
+  if (chosen.entry.field === 'min') return { min: value, orientation, ...extras };
+  if (chosen.entry.field === 'fixed') return { fixed: value, orientation, ...extras };
+  return { count: value, orientation, ...extras };
+}
+
+/** `justifyTracks` and `reverseLines` of a grid (v5). */
+function gridExtras(
+  layout: LayoutSpec,
+  values: FieldValues,
+): Pick<ResolvedGrid, 'justifyTracks' | 'reverseLines'> {
+  const justify =
+    layout.justifyTracks === undefined
+      ? 'start'
+      : choice(layout.justifyTracks, LAYOUT_JUSTIFIES, 'start', values);
+  const reverse =
+    layout.reverseLines !== undefined &&
+    evaluateBoolean(layout.reverseLines, values, false);
+  return {
+    ...(justify === 'start' ? {} : { justifyTracks: justify }),
+    ...(reverse ? { reverseLines: true } : {}),
+  };
 }
 
 /**
@@ -463,12 +510,12 @@ export function slotClipShapes(root: FrameNode, id?: string): readonly SlotClipS
 
 /** Position and size on the cross axis. */
 function crossAxis(
-  layout: ResolvedSlotLayout,
+  align: LayoutAlign,
   start: number,
   content: number,
   size: number,
 ): { pos: number; size: number } {
-  switch (layout.align) {
+  switch (align) {
     case 'center':
       return { pos: start + (content - size) / 2, size };
     case 'end':
@@ -503,9 +550,21 @@ function slotGeometry(slot: Box, layout: ResolvedSlotLayout): SlotGeometry {
   };
 }
 
+/** The values of a marking's own `align` and `justify` (decision 18 of #5491). */
+type OwnAlign = 'start' | 'center' | 'end' | 'stretch';
+
 export interface LayoutChild {
   readonly box: Box;
   readonly baseline?: number | undefined;
+  /**
+   * The marking's own `align` and `justify` (decision 18 of #5491): each overrides the slot's for this child, on that
+   * axis only (`align` is the cross axis of a `row`/`column`, the height of a `none` and the lines' axis of a `grid`
+   * cell; `justify` is the width of a `none` and the tracks' axis of a `grid` cell).
+   */
+  readonly align?: OwnAlign | undefined;
+  readonly justify?: OwnAlign | undefined;
+  /** The marking's own `span` in a `grid` slot: the tracks the cell covers (default 1). */
+  readonly span?: number | undefined;
   /**
    * The root `weight` of the child's component (Arrange, `row`/`column` only): it shares the line's free
    * main-axis space with the other weighted children, in proportion to the weights, from a base of 0.
@@ -522,6 +581,12 @@ export interface LayoutChild {
    * never below the floor; the layout and the slot's floor leave it alone.
    */
   readonly contentMain?: number | undefined;
+  /**
+   * The child's main axis is `fill-max` and it has no `weight` (decision 28 of #5491): in `row`/`column` order it is
+   * passed the whole space left, takes it and leaves nothing for the next one. `box` carries its content measure on the
+   * main axis (what a `hug` slot counts), never the share.
+   */
+  readonly fillMax?: true | undefined;
   /**
    * The axes the slot sizes because the child's `sizing` is `fill` there (stage #3350, decisions 4 to 6): the
    * slot's content (the cross axis of a `row`/`column`, or the line's extent with `wrap`), the cell and the line of
@@ -642,9 +707,15 @@ function lineExtent(
 ): number {
   const crosses = line.map((c) => (row ? c.box.height : c.box.width));
   if (layout.align !== 'baseline') return Math.max(0, ...crosses);
-  const lines = line.map((c, i) => c.baseline ?? crosses[i] ?? 0);
+  // A child with an `align` of its own leaves the baseline alignment: it only counts by its size.
+  const aligned = line
+    .map((c, i) => (c.align === undefined ? i : -1))
+    .filter((i) => i >= 0);
+  const lines = aligned.map((i) => line[i]?.baseline ?? crosses[i] ?? 0);
   const above = Math.max(0, ...lines);
-  return above + Math.max(0, ...crosses.map((size, i) => size - (lines[i] ?? size)));
+  const below = aligned.map((i, k) => (crosses[i] ?? 0) - (lines[k] ?? 0));
+  const own = line.flatMap((c, i) => (c.align === undefined ? [] : [crosses[i] ?? 0]));
+  return Math.max(above + Math.max(0, ...below), ...own);
 }
 
 /** Position and size on the cross axis of a child of a line of extent `extent` that starts at `start`. */
@@ -654,9 +725,10 @@ function crossInLine(
   extent: number,
   size: number,
   baseline: { above: number; own: number } | undefined,
+  own?: OwnAlign,
 ): { pos: number; size: number } {
   if (baseline) return { pos: start + baseline.above - baseline.own, size };
-  return crossAxis(layout, start, extent, size);
+  return crossAxis(own ?? layout.align, start, extent, size);
 }
 
 /**
@@ -674,8 +746,9 @@ export function layoutChildren(
   children: readonly LayoutChild[],
   direction: Direction = 'ltr',
   mainHug = false,
+  inOrder: LimitedAxes | false = false,
 ): Box[] {
-  const boxes = layoutPhysical(slot, layout, children, mainHug);
+  const boxes = layoutPhysical(slot, layout, children, mainHug, inOrder);
   return direction === 'rtl'
     ? mirrorInContent(slot, layout.padding, boxes, layout.grain)
     : boxes;
@@ -705,6 +778,7 @@ function layoutPhysical(
   layout: ResolvedSlotLayout,
   children: readonly LayoutChild[],
   mainHug: boolean,
+  inOrder: LimitedAxes | false,
 ): Box[] {
   if (layout.type === 'grid') return layoutGrid(slot, layout, children);
   if (layout.type === 'none') return layoutOverlaid(slot, layout, children);
@@ -714,6 +788,8 @@ function layoutPhysical(
   // An `itemSize` slot imposes the main size on each child (a pager): nothing is left to share by `weight`. A
   // `"fill"` on a main axis that hugs the children has no extent to give: each child keeps its own size.
   children = imposedMain(layout, row, children, mainHug ? null : geometry.mainContent);
+  if (inOrder && layout.itemSize === undefined)
+    children = cutInOrder(layout, geometry, children, inOrder);
   const mains = children.map((c) => mainOf(c, row));
   const broken = wrapped
     ? breakLines(mains, geometry.mainContent, {
@@ -728,7 +804,12 @@ function layoutPhysical(
   const extents = wrapped
     ? members.map((line) => lineExtent(layout, row, line))
     : [geometry.crossContent];
-  const stacked = stackLines(extents, layout.lineGap, layout.wrap === 'wrap-reverse');
+  const stacked = stackLinesAligned(
+    extents,
+    layout.lineGap,
+    layout.wrap === 'wrap-reverse',
+    { align: wrapped ? layout.alignLines : undefined, content: geometry.crossContent },
+  );
   const out: Box[] = children.map((c) => c.box);
   broken.lines.forEach((line, k) => {
     const place = placeLine(layout, geometry, line, sized, {
@@ -738,6 +819,119 @@ function layoutPhysical(
     line.forEach((index, i) => (out[index] = place[i] as Box));
   });
   return out;
+}
+
+/** The smallest a laid-out child can get: one image pixel (`grain`), never 0. */
+const leastOf = (layout: ResolvedSlotLayout): number => layout.grain ?? 1;
+
+/**
+ * The axes of the slot's box that are a limit (the marking was sized without the children, `px`, `fill`, or by its own
+ * parent). A `hug` axis is the children's own result, never their limit: that room comes from the marking's own space.
+ */
+export interface LimitedAxes {
+  readonly width: boolean;
+  readonly height: boolean;
+}
+
+/** What a `row`/`column` slot passes each child on its two axes (`undefined`: the layout gives that axis its own size). */
+export interface PassedSpace {
+  readonly width?: number | undefined;
+  readonly height?: number | undefined;
+}
+
+/**
+ * The space each child of a `row`/`column` slot is passed (the rule, item 1 of #5491): the children are measured in
+ * array order, each unweighted one gets what is left of the content after the earlier unweighted ones and the `gap`s up
+ * to it (weighted children are set aside and share the rest), and the cross axis is the content. With `wrap` a child
+ * gets the whole line. A scrolling axis passes no limit.
+ */
+function spacesOf(
+  layout: ResolvedSlotLayout,
+  geometry: SlotGeometry,
+  children: readonly LayoutChild[],
+  limited: LimitedAxes,
+): PassedSpace[] {
+  const { row } = geometry;
+  const scrolled = slotScrollAxis(layout);
+  const mainScrolls = scrolled === (row ? 'x' : 'y');
+  const wrapped = layout.wrap !== 'none';
+  const least = leastOf(layout);
+  const mainOpen = mainScrolls || !(row ? limited.width : limited.height);
+  const crossOpen =
+    wrapped ||
+    (scrolled !== undefined && !mainScrolls) ||
+    !(row ? limited.height : limited.width);
+  let left = geometry.mainContent;
+  return children.map((c) => {
+    const room = wrapped
+      ? geometry.mainContent
+      : c.weight === undefined
+        ? left
+        : undefined;
+    const main = mainOpen || room === undefined ? undefined : Math.max(least, room);
+    if (c.weight === undefined) left -= takenBy(c, row, left);
+    left -= layout.gap;
+    const cross =
+      crossOpen || fillsCross(c, row)
+        ? undefined
+        : Math.max(least, geometry.crossContent);
+    return row ? { width: main, height: cross } : { width: cross, height: main };
+  });
+}
+
+/** What an unweighted child takes of the `left` main space: a `fill-max` one all of it (up to its cap). */
+const takenBy = (c: LayoutChild, row: boolean, left: number): number =>
+  Math.min(
+    c.fillMax === true ? (c.maxMain ?? Infinity) : mainOf(c, row),
+    Math.max(0, left),
+  );
+
+/** The slot sizes the child's cross axis (`fill`), so it is no limit to it. */
+const fillsCross = (c: LayoutChild, row: boolean): boolean =>
+  c.fill?.[row ? 'height' : 'width'] !== undefined;
+
+/** `size` cut to `space` (no cut without one). */
+const cutTo = (size: number, space: number | undefined): number =>
+  space === undefined ? size : Math.min(size, space);
+
+/** The children with each one's main and cross size cut to the space it was passed (px and `hug` alike, floors yield). */
+function cutInOrder(
+  layout: ResolvedSlotLayout,
+  geometry: SlotGeometry,
+  children: readonly LayoutChild[],
+  limited: LimitedAxes,
+): readonly LayoutChild[] {
+  const { row } = geometry;
+  return spacesOf(layout, geometry, children, limited).map((space, i) => {
+    const c = children[i] as LayoutChild;
+    // A `fill-max` child takes the whole space it is passed on its main axis (no space passed: its content measure).
+    const along = (axis: 'width' | 'height', spaceOnAxis: number | undefined): number =>
+      c.fillMax === true && (axis === 'width') === row && spaceOnAxis !== undefined
+        ? Math.min(spaceOnAxis, c.maxMain ?? Infinity)
+        : cutTo(c.box[axis], spaceOnAxis);
+    const box = {
+      ...c.box,
+      width: along('width', space.width),
+      height: along('height', space.height),
+    };
+    return { ...c, box };
+  });
+}
+
+/** The space each child gets, for the caller to bound the child's own measure (`hug`) in the next pass. */
+export function passedSpaces(
+  slot: Box,
+  layout: ResolvedSlotLayout,
+  children: readonly LayoutChild[],
+  limited: LimitedAxes,
+): readonly PassedSpace[] {
+  if (layout.type === 'none') return children.map(() => ({}));
+  if (layout.type === 'grid') return children.map(() => ({}));
+  const geometry = slotGeometry(slot, layout);
+  const imposed = layout.itemSize === undefined;
+  return imposed
+    ? spacesOf(layout, geometry, children, limited)
+    : children.map(() => ({}));
 }
 
 /** The children with the weighted ones of each line grown by their share (the others untouched). */
@@ -768,10 +962,10 @@ function layoutOverlaid(
 ): Box[] {
   return children.map((child) => {
     const x = sharedAxis(child.fill?.width, slot.width, () =>
-      alignInCell(layout.justify, slot.width, child.box.width),
+      alignInCell(child.justify ?? layout.justify, slot.width, child.box.width),
     );
     const y = sharedAxis(child.fill?.height, slot.height, () =>
-      alignInCell(layout.align, slot.height, child.box.height),
+      alignInCell(child.align ?? layout.align, slot.height, child.box.height),
     );
     return roundedBox(
       {
@@ -867,8 +1061,9 @@ function planGrid(
   const indices = children.map((_, i) => i);
   const order = layout.reverse ? indices.reverse() : indices;
   const count = trackCount(layout.grid ?? {}, trackContent, layout.gap);
+  // The marking's own `span` (decision 20 of #5491); `placeCells` clamps it to the tracks.
   const { cells, lines } = placeCells(
-    order.map(() => 1),
+    order.map((i) => children[i]?.span ?? 1),
     count,
   );
   const sizes = order.map((i) => gridSize(children[i] as LayoutChild, vertical, false));
@@ -897,12 +1092,46 @@ function cellAxes(
   const onLines = vertical ? child.fill?.height : child.fill?.width;
   return {
     t: sharedAxis(onTracks, trackExtent, () =>
-      alignInCell(layout.justify, trackExtent, gridSize(child, vertical, true)),
+      alignInCell(
+        child.justify ?? layout.justify,
+        trackExtent,
+        gridSize(child, vertical, true),
+      ),
     ),
     f: sharedAxis(onLines, lineExtent, () =>
-      alignInCell(layout.align, lineExtent, gridSize(child, vertical, false)),
+      alignInCell(
+        child.align ?? layout.align,
+        lineExtent,
+        gridSize(child, vertical, false),
+      ),
     ),
   };
+}
+
+/** The tracks' geometry of a planned grid: sizes, offsets and the `justifyTracks` spread. */
+function gridTrackGeometry(
+  layout: ResolvedSlotLayout,
+  children: readonly LayoutChild[],
+  plan: GridPlan,
+  content: number | null,
+): ReturnType<typeof slotTrackGeometry> {
+  return slotTrackGeometry(
+    layout.grid?.tracks,
+    plan.cells,
+    plan.order.map((i) => gridSize(children[i] as LayoutChild, plan.vertical, true)),
+    content,
+    {
+      count: plan.count,
+      gap: layout.gap,
+      fixed: layout.grid?.fixed,
+      justify: layout.grid?.justifyTracks,
+    },
+  );
+}
+
+/** Where each flow line starts on the line axis (`reverseLines` flips their order). */
+function gridLineTops(layout: ResolvedSlotLayout, plan: GridPlan): StackedLines {
+  return stackLines(plan.extents, layout.lineGap, layout.grid?.reverseLines === true);
 }
 
 /** The (rounded) rectangles of the children in the grid cells: `justify` on the tracks, `align` on the lines. */
@@ -919,14 +1148,8 @@ function layoutGrid(
     : slot.height - padding.top - padding.bottom;
   const fStart = vertical ? slot.y + padding.top : slot.x + padding.left;
   const plan = planGrid(layout, children, tContent);
-  const tracks = slotTrackGeometry(
-    layout.grid?.tracks,
-    plan.cells,
-    plan.order.map((i) => gridSize(children[i] as LayoutChild, vertical, true)),
-    tContent,
-    { count: plan.count, gap: layout.gap },
-  );
-  const stacked = stackLines(plan.extents, layout.lineGap, false);
+  const tracks = gridTrackGeometry(layout, children, plan, tContent);
+  const stacked = gridLineTops(layout, plan);
   const out: Box[] = children.map((c) => c.box);
   for (const cell of plan.cells) {
     const index = plan.order[cell.index] as number;
@@ -935,7 +1158,7 @@ function layoutGrid(
       layout,
       child,
       vertical,
-      tracks.extentOf(cell.track),
+      tracks.spanOf(cell.track, cell.span),
       plan.extents[cell.line] ?? 0,
     );
     const tPos = tStart + tracks.offsetOf(cell.track) + t.pos;
@@ -966,7 +1189,7 @@ function gridExtent(
     plan.cells,
     plan.order.map((i) => gridSize(children[i] as LayoutChild, plan.vertical, true)),
     null,
-    { count: plan.count, gap: layout.gap },
+    { count: plan.count, gap: layout.gap, fixed: layout.grid?.fixed },
   );
   const flow = stackLines(plan.extents, layout.lineGap, false).total;
   return plan.vertical
@@ -1000,10 +1223,23 @@ function crossPlaced(
   size: number,
   limits: FillLimits | undefined,
   baseline: { above: number; own: number } | undefined,
+  own: OwnAlign | undefined,
 ): { pos: number; size: number } {
   if (limits === undefined)
-    return crossInLine(layout, cross.top, cross.extent, size, baseline);
+    return crossInLine(layout, cross.top, cross.extent, size, baseline, own);
   return { pos: cross.top, size: boundedShare(Math.max(0, cross.extent), limits) };
+}
+
+/** The baseline a child aligns by: the slot's `align: "baseline"`, unless the child has an `align` of its own. */
+function baselineOf(
+  layout: ResolvedSlotLayout,
+  child: LayoutChild,
+  above: number,
+  own: number,
+): { above: number; own: number } | undefined {
+  return layout.align === 'baseline' && child.align === undefined
+    ? { above, own }
+    : undefined;
 }
 
 /** The (rounded) rectangles of a line of children, given its start and extent on the cross axis. */
@@ -1019,18 +1255,21 @@ function placeLine(
   const mains = line.map((c) => (row ? c.box.width : c.box.height));
   const positions = lineMainPositions(layout, geometry, mains);
   const lines = line.map((c) => c.baseline ?? (row ? c.box.height : c.box.width));
-  const above = Math.max(0, ...lines);
+  const above = Math.max(
+    0,
+    ...line.map((c, i) => (c.align === undefined ? (lines[i] ?? 0) : 0)),
+  );
   return line.map((child, i) => {
     const main = mains[i] ?? 0;
     const size = row ? child.box.height : child.box.width;
-    const baseline =
-      layout.align === 'baseline' ? { above, own: lines[i] ?? size } : undefined;
+    const baseline = baselineOf(layout, child, above, lines[i] ?? size);
     const placed = crossPlaced(
       layout,
       cross,
       size,
       row ? child.fill?.height : child.fill?.width,
       baseline,
+      child.align,
     );
     const mainPos = positions[i] ?? 0;
     const raw: Box = row

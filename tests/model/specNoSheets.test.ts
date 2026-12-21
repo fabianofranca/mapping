@@ -60,10 +60,10 @@ const issuesOf = (raw: Json) => {
 };
 
 describe('the version', () => {
-  it('is the current one and is listed', () => {
-    expect(SPEC_FORMAT_VERSION).toBe(NEW);
+  it('is listed, and the current one is at least it (a later version, the child layout, follows)', () => {
+    expect(SPEC_FORMAT_VERSION).toBeGreaterThanOrEqual(NEW);
     expect(SPEC_FORMAT_VERSIONS).toContain(NEW);
-    expect(SPEC_FORMAT_VERSIONS.at(-1)).toBe(NEW);
+    expect(SPEC_FORMAT_VERSIONS.at(-1)).toBe(SPEC_FORMAT_VERSION);
   });
 });
 

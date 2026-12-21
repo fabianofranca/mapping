@@ -34,8 +34,16 @@ export const COMPONENT_FORMAT_VERSION_IMAGE = 3;
  * `{ "$var": … }` in expressions and conditions) are also keys of 4, swapped on reading.
  */
 export const COMPONENT_FORMAT_VERSION_FIDELITY = 4;
+/**
+ * Version 5 (`component (provisional)`, the "child layout" stage #5491) gathers the keys of the new child
+ * layout: the sizing value `"fill-max"` (Compose's `fillMaxWidth`/`fillMaxHeight`) in a template node's
+ * `width`/`height` and in the root `sizing`, and the `$sibling.*` pseudo-fields (the child's place among its siblings,
+ * A4). Each one in an earlier version is the error `only allowed with formatVersion 5`; `fill-max` by expression falls
+ * back with `invalid value in width: fill-max`.
+ */
+export const COMPONENT_FORMAT_VERSION_LAYOUT = 5;
 /** Accepted versions. */
-export const COMPONENT_FORMAT_VERSIONS = [1, 2, 3, 4] as const;
+export const COMPONENT_FORMAT_VERSIONS = [1, 2, 3, 4, 5] as const;
 export type ComponentFormatVersion = (typeof COMPONENT_FORMAT_VERSIONS)[number];
 
 // ---------------------------------------------------------------------------------------
@@ -422,9 +430,11 @@ export type IntrinsicSize = 'min-content' | 'max-content';
  * Size of a node on one axis: fixed px, `"fill"` (takes what is left in the parent; in
  * `row`/`column` splits it with the other `fill`s), `"hug"` (from the content: measured text, or
  * children), a fraction of the parent (`"50%"`) or, in v4, `"min-content"`/`"max-content"`
- * (`IntrinsicSize`).
+ * (`IntrinsicSize`). `"fill-max"` (v5) takes the whole space the parent passes in children order, never as a
+ * weight; off a `row`/`column` main axis it equals `fill`.
  */
-export type SizeSpec = number | 'fill' | 'hug' | IntrinsicSize | `${number}%`;
+export type SizeSpec =
+  number | 'fill' | 'fill-max' | 'hug' | IntrinsicSize | `${number}%`;
 
 /**
  * Anchors in the parent with `layout: none`: distance from the edge, like a design tool's constraints. In
@@ -533,6 +543,25 @@ export interface LayoutSpec {
   readonly minColumnWidth?: Expr<number>;
   readonly rows?: Expr<number | TrackList>;
   readonly minRowHeight?: Expr<number>;
+  /**
+   * Fixed-size tracks (`formatVersion` 5, decision 23 of #5491; a fifth and sixth track key under the "exactly one" rule):
+   * `columnWidth` (> 0) gives `max(1, floor((content + gap) / (size + gap)))` columns of exactly that size, Compose's
+   * `GridCells.FixedSize` and CSS's `repeat(auto-fill, <n>px)`; `rowHeight` the same on the horizontal grid.
+   */
+  readonly columnWidth?: Expr<number>;
+  readonly rowHeight?: Expr<number>;
+  /**
+   * The leftover of the tracks' axis, between and around the tracks (v5; `grid` only; default `start`): CSS's
+   * `justify-content`. It applies to fixed-size tracks and to a track list with no `fr` track.
+   */
+  readonly justifyTracks?: Expr<LayoutJustify>;
+  /**
+   * The leftover of the cross axis, between and around the flow lines (v5; with `wrap` only; default
+   * `start`): CSS's `align-content`, `FlowRow(verticalArrangement = …)`.
+   */
+  readonly alignLines?: Expr<LayoutJustify>;
+  /** The flow lines in reverse order, the children keeping their order within a line (v5; `grid` only). */
+  readonly reverseLines?: BoolExpr;
 }
 
 /** The tracks of a grid (v4): px (a number ≥ 0), `"<n>fr"` (n > 0) or `"hug"`; 1 to 24 of them. */
@@ -1330,7 +1359,7 @@ export type TemplateNode =
  * `"min-content"`/`"max-content"` (the intrinsic measure). Absent axis = px of `size`. Not valid for
  * instances with a rectangle (editor, `*.screen.json`).
  */
-export type InstanceSizeSpec = number | 'fill' | 'hug' | IntrinsicSize;
+export type InstanceSizeSpec = number | 'fill' | 'fill-max' | 'hug' | IntrinsicSize;
 
 /**
  * `sizing` per axis: the literal value or, in v4, an expression that gives a number ≥ 0, `"fill"`

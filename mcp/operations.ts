@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { ANCHOR_ALIGNS, ANCHOR_SIDES, READING_DIRECTIONS } from '../src/model';
+import {
+  ANCHOR_ALIGNS,
+  ANCHOR_SIDES,
+  CHILD_ALIGN_VALUES,
+  READING_DIRECTIONS,
+} from '../src/model';
 import { layerIconSchema } from '../src/model/schema';
 import { MAX_BASE64_TEXT } from './image/formats';
 
@@ -90,6 +95,47 @@ const rootPage = shared(
 );
 
 const int = z.number().int();
+const childAlign = z.enum(CHILD_ALIGN_VALUES);
+const childWeight = z.number().finite().positive();
+const childSpan = z.number().int().min(1);
+
+const OWN_ALIGN =
+  "The marking's own alignment in its parent's slot (`start`, `center`, `end` or `stretch`): the cross axis in a `row`/`column` (Compose `Modifier.align`, CSS `align-self`), the height in a `none` and the lines' axis in a `grid` cell. Stored on the marking and read only on a materialized child of a laid-out slot; elsewhere kept and ignored.";
+const OWN_JUSTIFY =
+  "The marking's own justification (`start`, `center`, `end` or `stretch`): the width in a `none` (with `align`, Compose's Box `Alignment`) and the tracks' axis in a `grid` cell (CSS `justify-self`).";
+const OWN_WEIGHT =
+  "The marking's share of the free space on the main axis of a `row`/`column`: a number greater than 0 (Compose `Modifier.weight`).";
+const OWN_SPAN =
+  'How many tracks the marking covers in a `grid`: an integer of at least 1 (`GridItemSpan`, CSS `grid-column: span n`).';
+const CLEARS = ' `null` clears it.';
+
+/** The child's own layout keys of `create_marking` (stage #5491, decisions 18 and 19). */
+const ownLayoutOnCreate = {
+  align: childAlign.optional().describe(OWN_ALIGN),
+  justify: childAlign.optional().describe(OWN_JUSTIFY),
+  weight: childWeight.optional().describe(OWN_WEIGHT),
+  span: childSpan.optional().describe(OWN_SPAN),
+};
+
+/** The same keys on `update_marking`, where `null` clears one. */
+const ownLayoutOnUpdate = {
+  align: childAlign
+    .nullable()
+    .optional()
+    .describe(OWN_ALIGN + CLEARS),
+  justify: childAlign
+    .nullable()
+    .optional()
+    .describe(OWN_JUSTIFY + CLEARS),
+  weight: childWeight
+    .nullable()
+    .optional()
+    .describe(OWN_WEIGHT + CLEARS),
+  span: childSpan
+    .nullable()
+    .optional()
+    .describe(OWN_SPAN + CLEARS),
+};
 const rect = shared(
   z
     .object({ x: int, y: int, width: int, height: int })
@@ -977,6 +1023,7 @@ export const operationSchema = z.discriminatedUnion('op', [
       ),
     name: name.optional(),
     source: externalSource.optional(),
+    ...ownLayoutOnCreate,
     decorative: z
       .boolean()
       .optional()
@@ -1071,7 +1118,7 @@ export const operationSchema = z.discriminatedUnion('op', [
         .record(z.string(), z.unknown())
         .optional()
         .describe(
-          "The root node, inline: `{ type, values?, name?, slot?, as?, annotationAs?, children? }`, with no geometry (see mapping-docs://TREE-FORMAT.md). A node is an instance of a type with a component: its size comes from the type and its position from the parent's slot. Every problem comes at once, by node (`errors[].node`), and a tree with a problem creates nothing. Use `tree` OR `file`, never both.",
+          "The root node, inline: `{ type, values?, name?, slot?, align?, justify?, weight?, span?, as?, annotationAs?, children? }`, with no geometry (see mapping-docs://TREE-FORMAT.md). A node is an instance of a type with a component: its size comes from the type and its position from the parent's slot. Every problem comes at once, by node (`errors[].node`), and a tree with a problem creates nothing. Use `tree` OR `file`, never both.",
         ),
       file: z
         .string()
@@ -1206,6 +1253,7 @@ export const operationSchema = z.discriminatedUnion('op', [
       .describe(
         '`true` makes the marking floating (a comment over the canvas): it leaves the container and moves to the canvas, with the `rect` converted. `false` stops it being floating (the container that fully contains it receives it). Requires unlocked geometry.',
       ),
+    ...ownLayoutOnUpdate,
     decorative: z
       .boolean()
       .optional()
