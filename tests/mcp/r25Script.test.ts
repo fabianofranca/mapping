@@ -44,7 +44,8 @@ describe('R25.1 to R25.2: the material3-compose test library (fiel.mjs)', () => 
     );
     expect(components).toHaveLength(50);
     for (const file of components) {
-      expect(readJson(join(dir, 'components', file))['formatVersion'], file).toBe(4);
+      // Version 26 (formatVersion 47): the components that use `fillMaxWidth` and the like are at formatVersion 5.
+      expect([4, 5]).toContain(readJson(join(dir, 'components', file))['formatVersion']);
     }
   });
 
@@ -97,7 +98,7 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     expect(withoutFieldOnlyInCode(data['warnings'])).toEqual([]);
     expect(data['summary']).toMatchObject({ types: 51, components: 50 });
     const spec = readJson(join(dir, 'material3-compose.spec.json'));
-    expect(spec['formatVersion']).toBe(45);
+    expect(spec['formatVersion']).toBe(47);
     expect(spec['tokens'].modes).toEqual(['light', 'dark']);
     expect(spec['tokens'].values.primary).toMatchObject({
       light: '#6750A4',
@@ -156,7 +157,7 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
       // B4 (#5347): one more `usage` error (the Transition type) and one for its `arrows` look.
       // D3 (#5527): the library has no sheet (98 `signature` and 98 `ignore` keys fewer) and carries 60 `null`s (45).
       // F1 (#5529): the 34 (41 after F2, 42 after F3, 51 after F4, 63 after F5) `codeOnly` fields of Material 3 are errors below `formatVersion` 24.
-      362 + 3 + 50 + 6 + 71 + 44 + 4 + 1 + 1 - 196 + 60 + 63 + 1, // B2 (#5511): the button's `filled` case, 1 more (no sheet to absorb it)
+      362 + 3 + 50 + 6 + 71 + 44 + 4 + 1 + 1 - 196 + 60 + 63 + 1 + 64, // B2 (#5511): the button's `filled` case, 1 more (no sheet to absorb it); version 26: 64 more errors of the renamed fields
     );
     expect(snapshot(dir)).toEqual(before);
   });
@@ -317,7 +318,7 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
       // B4 (#5347): one more `usage` error (the Transition type) and one for its `arrows` look.
       // D3 (#5527): 196 sheet keys fewer and 60 `null`s (45).
       // F1 (#5529): the 34 (41 after F2, 42 after F3, 51 after F4, 63 after F5) `codeOnly` fields of Material 3 are errors below `formatVersion` 24.
-      363 + 3 + 50 + 8 + 71 + 44 + 4 + 1 + 1 - 196 + 60 + 63 + 1, // B2 (#5511): the button's `filled` case, 1 more (no sheet to absorb it)
+      363 + 3 + 50 + 8 + 71 + 44 + 4 + 1 + 1 - 196 + 60 + 63 + 1 + 64, // B2 (#5511): the button's `filled` case, 1 more (no sheet to absorb it); version 26: 64 more errors of the renamed fields
     );
     expect(snapshot(tela)).toEqual(beforeTela);
   });

@@ -118,7 +118,7 @@ describe('R9.24 to R9.26: children in the slot of a Column', () => {
       op: 'create_marking',
       container: 'Card',
       as: '$col',
-      annotation: { type: `${M3}/column`, values: { spacing: 8 } },
+      annotation: { type: `${M3}/column`, values: { verticalArrangementSpacedBy: 8 } },
       rect: { x: 20, y: 20, width, height },
     },
     ...[1, 2, 3].map(() => ({
@@ -149,7 +149,10 @@ describe('R9.24 to R9.26: children in the slot of a Column', () => {
       op: 'create_marking',
       container: 'Card',
       as: '$col',
-      annotation: { type: `${M3}/lazy-column`, values: { spacing: 8 } },
+      annotation: {
+        type: `${M3}/lazy-column`,
+        values: { verticalArrangementSpacedBy: 8 },
+      },
       rect: { x, y, width: 10, height: 10 },
     },
     ...Array.from({ length: children }, () => ({
@@ -183,7 +186,10 @@ describe('R9.26b: no free spot in the slot (CL1-F13)', () => {
         op: 'create_marking',
         container: 'Card',
         as: '$col',
-        annotation: { type: `${M3}/lazy-column`, values: { spacing: 8 } },
+        annotation: {
+          type: `${M3}/lazy-column`,
+          values: { verticalArrangementSpacedBy: 8 },
+        },
         rect: { x: 200, y: 152, width: 10, height: 10 },
       },
       ...[1, 2].map(() => ({
@@ -208,7 +214,7 @@ describe('R9.27: invalid-parent names its cause (CL1-F12)', () => {
     op: 'create_marking',
     container: 'Card',
     as: '$col',
-    annotation: { type: `${M3}/column`, values: { spacing: 8 } },
+    annotation: { type: `${M3}/column`, values: { verticalArrangementSpacedBy: 8 } },
     rect: { x: 20, y: 20, width: 260, height: 160 },
   };
 
