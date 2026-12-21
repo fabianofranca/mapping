@@ -225,6 +225,13 @@ interface Disk {
   }[];
 }
 
+/**
+ * The package window's count line: no error. The warnings are the library's visual fields only the code uses
+ * (`library.fieldOnlyInCode`, F1 of #5492: 201 in Material 3 after F2 and more in the test libraries' extra fields) plus
+ * the step's own, which `tests/mcp/r25Script*.test.ts` count exactly.
+ */
+const NO_OWN_WARNING = /0 error\(s\) and \d+ warning\(s\)/;
+
 const parse = (raw: string): Disk => JSON.parse(raw) as Disk;
 
 /** Waits for "Saved" with `revision` stopped, returns mapping.json's raw text. */
@@ -986,7 +993,7 @@ test.describe('fiel-tk: tokens and drawing mode', () => {
       { name: 'm3-tokens.zip', zip },
       { name: 'Screens', width: 300, height: 240, background: '#DDEEFF' },
       async (line) => {
-        await expect(line).toHaveText(/0 error\(s\) and 0 warning\(s\)/);
+        await expect(line).toHaveText(NO_OWN_WARNING);
         const pkg = page.getByRole('dialog', { name: /^Package/ });
         await expect(pkg).toContainText(/51 type\(s\)/);
       },
@@ -1019,7 +1026,7 @@ test.describe('fiel-tk: tokens and drawing mode', () => {
         'specs/material3-compose/material3-compose.spec.json',
       ),
     ) as { formatVersion: number; tokens: unknown };
-    expect(spec.formatVersion).toBe(43);
+    expect(spec.formatVersion).toBe(45);
     expect(spec.tokens).toBeTruthy();
     const card = await readFolderText(
       page,
@@ -1330,7 +1337,7 @@ test.describe('fiel-ic: icons', () => {
       { name: 'icones-nuvem.zip', zip },
       { name: 'Screens', width: 120, height: 120, background: '#DDEEFF' },
       async (line) => {
-        await expect(line).toHaveText(/0 error\(s\) and 1 warning\(s\)/);
+        await expect(line).toHaveText(NO_OWN_WARNING);
         await expect(page.getByRole('dialog', { name: /^Package/ })).toContainText(
           /nuvem/,
         );
@@ -1426,7 +1433,7 @@ test.describe('fiel-pino: screen anchor', () => {
       { name: 'm3-pino.zip', zip },
       { name: 'Screens', width: 600, height: 400, background: '#FFFFFF' },
       async (line) => {
-        await expect(line).toHaveText(/0 error\(s\) and 0 warning\(s\)/);
+        await expect(line).toHaveText(NO_OWN_WARNING);
       },
     );
     await addFromPalette(page, 'Screens', 'Divider', 100, 100, M3);
@@ -1657,7 +1664,7 @@ test.describe('fiel-img: the button', () => {
       { name: 'm3-img.zip', zip },
       { name: 'Screens', width: 400, height: 240, background: '#FFFFFF' },
       async (line) => {
-        await expect(line).toHaveText(/0 error\(s\) and 0 warning\(s\)/);
+        await expect(line).toHaveText(NO_OWN_WARNING);
       },
     );
     await addFromPalette(page, 'Screens', 'Card', 40, 40, M3);
@@ -1675,7 +1682,7 @@ test.describe('fiel-img: the button', () => {
         'specs/material3-compose/material3-compose.spec.json',
       ),
     ) as { formatVersion: number };
-    expect(spec.formatVersion).toBe(43);
+    expect(spec.formatVersion).toBe(45);
     const card = JSON.parse(
       await readFolderText(page, IMG, 'specs/material3-compose/components/card.json'),
     ) as { formatVersion: number };
@@ -1997,7 +2004,7 @@ test.describe('fiel-cap: cap-middle in the app', () => {
       { name: 'm3-cap.zip', zip },
       { name: 'Screens', width: 300, height: 100, background: '#FFFFFF' },
       async (line) => {
-        await expect(line).toHaveText(/0 error\(s\) and 0 warning\(s\)/);
+        await expect(line).toHaveText(NO_OWN_WARNING);
       },
     );
     await addFromPalette(page, 'Screens', 'Card', 20, 30, M3);
@@ -2112,7 +2119,7 @@ test.describe('fiel-fx: the format 4 keys in the app', () => {
       { name: 'm3-fx.zip', zip },
       { name: 'Screens', width: 340, height: 160, background: '#FFFFFF' },
       async (line) => {
-        await expect(line).toHaveText(/0 error\(s\) and 0 warning\(s\)/);
+        await expect(line).toHaveText(NO_OWN_WARNING);
       },
     );
     await addFromPalette(page, 'Screens', 'Card', 20, 20, M3);
@@ -2181,7 +2188,7 @@ async function g2AddCard(
     { name: `${library}.zip`, zip },
     { name: 'Screens', width: 340, height, background: '#FFFFFF' },
     async (line) => {
-      await expect(line).toHaveText(/0 error\(s\) and 0 warning\(s\)/);
+      await expect(line).toHaveText(NO_OWN_WARNING);
     },
   );
   await addFromPalette(page, 'Screens', 'Card', 20, 20, M3);
@@ -2773,7 +2780,7 @@ test.describe('fiel-alinh: aligned overlay and clip', () => {
       { name: 'm3-alinh.zip', zip },
       { name: 'Align', width: 150, height: 200, background: '#FFFFFF' },
       async (line) => {
-        await expect(line).toHaveText(/0 error\(s\) and 0 warning\(s\)/);
+        await expect(line).toHaveText(NO_OWN_WARNING);
       },
     );
     await addFromPalette(page, 'Align', 'Card', 0, 0, M3);
@@ -3050,7 +3057,7 @@ test.describe('fiel-grade: grid and weights', () => {
       { name: 'm3-grade.zip', zip },
       { name: 'Grid', width: 160, height: 100, background: '#FFFFFF' },
       async (line) => {
-        await expect(line).toHaveText(/0 error\(s\) and 0 warning\(s\)/);
+        await expect(line).toHaveText(NO_OWN_WARNING);
       },
     );
     await addFromPalette(page, 'Grid', 'Card', 0, 0, M3);
@@ -3152,7 +3159,7 @@ test.describe('fiel-intr: intrinsic sizes', () => {
       { name: 'm3-intr.zip', zip },
       { name: 'Card', width: 300, height: 80, background: '#FFFFFF' },
       async (line) => {
-        await expect(line).toHaveText(/0 error\(s\) and 3 warning\(s\)/);
+        await expect(line).toHaveText(NO_OWN_WARNING);
       },
     );
     await addFromPalette(page, 'Card', 'Card', 0, 0, M3);
@@ -3330,7 +3337,7 @@ test.describe('fiel-let: the card with variables (VL1)', () => {
       { name: 'm3-let.zip', zip },
       { name: 'Screens', width: 340, height: 160, background: '#FFFFFF' },
       async (line) => {
-        await expect(line).toHaveText(/0 error\(s\) and 0 warning\(s\)/);
+        await expect(line).toHaveText(NO_OWN_WARNING);
       },
     );
     await addFromPalette(page, 'Screens', 'Card', 20, 20, M3);

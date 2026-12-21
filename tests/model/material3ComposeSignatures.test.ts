@@ -1,9 +1,9 @@
-// Material 3 (Compose) imported through the signature (stage #1079, S5, decisions 14 and 17): each type and each
-// `variants` case cites the signature sheet derived from androidx at the pinned commit (`signatures/`), re-importing the
-// sheet does not change the specialization (the proof of "no hand modeling"), the parameters of the
-// acceptance proof became fields and the drawing follows the new fields.
+// Material 3 (Compose) without signature sheets (delivery #5492, D3): the library at `formatVersion` 45 has no sheet,
+// `signature`, `ignore`, `fieldModels` or sheet notice, every resolved code stays what the sheets gave (a `null` in the
+// case), the parameters of the acceptance proof are fields and the drawing follows them.
 import { describe, expect, it } from 'vitest';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
+import { resolveCode } from '../../src/model/codeVariants';
 import {
   addContainer,
   addTypedAnnotation,
@@ -14,23 +14,16 @@ import {
 } from '../../src/model';
 import { emptyProject } from './fixtures';
 import { idGen, layerOf } from './specFixtures';
-import { parseSignatureText } from '../../src/model/signatures/parseSignature';
-import { planSignatureImport } from '../../src/model/signatures/importPlan';
 import { validateLibrary } from '../../src/model/library';
-import type {
-  Spec,
-  SpecAnnotationType,
-  SpecField,
-  SpecNotice,
-} from '../../src/model/spec';
+import type { SpecAnnotationType, SpecField, SpecNotice } from '../../src/model/spec';
 import type { SceneNode } from '../../src/model/components/scene';
 import {
   SPEC_FILE,
   drawIn,
+  text,
   files,
   solid,
   spec,
-  text,
   typeOf,
   types,
 } from '../support/material3Library';
@@ -48,134 +41,38 @@ const NAMES = {
   thumb: 'handle',
 } as const;
 
-// Pinned by CP3 of #3300; R18.14 cites it.
-const PENDING_COUNT = 46;
-
-const COMMIT = '5113b82a4ed6416d6344efa50e41db8cb65928ff';
-
-/** Every signature sheet path the specialization cites: the type's and that of each `variants` case. */
-// the arrow-only Transition type has no `code`, so it cites no sheet
-const cited = types
-  .filter((t) => t.code?.compose !== undefined)
-  .flatMap((type) => {
-    const code = type.code?.compose;
-    const base = [
-      { id: type.id, variant: undefined as string | undefined, path: code?.signature },
-    ];
-    const cases = Object.entries(code?.variants?.cases ?? {}).map(([variant, kase]) => ({
-      id: type.id,
-      variant: variant as string | undefined,
-      path: kase.signature,
-    }));
-    return [...base, ...cases];
-  });
-
 const fieldOf = (type: SpecAnnotationType, key: string): SpecField | undefined =>
   type.fields.find((f) => f.key === key);
 
-const SIGNATURE_SHEETS = files.filter((f) => f.path.startsWith('signatures/'));
+// CP2 (#3300, decisions 6 to 9): the importer's rules, pinned at this phase's state of the package.
+const noticesWithSheet = (): { type: string; field?: string; notice: SpecNotice }[] =>
+  types.flatMap((type) => [
+    ...(type.notices ?? []).map((notice) => ({ type: type.id, notice })),
+    ...type.fields.flatMap((f) =>
+      (f.notices ?? []).map((notice) => ({ type: type.id, field: f.key, notice })),
+    ),
+  ]);
 
-function readSignature(path: string) {
-  const parsed = parseSignatureText(text(path));
-  if (!parsed.ok)
-    throw new Error(`${path}: ${parsed.issues[0]?.message ?? 'invalid signature sheet'}`);
-  return parsed.signature;
-}
-
-describe('Material 3 (Compose): the signature sheets (decision 14 of #1079)', () => {
-  it('is formatVersion 43 and at least version 18 (each epic that changes the library raises it; the number is not fixed here)', () => {
-    expect(spec.formatVersion).toBe(43);
-    expect(spec.version).toBeGreaterThanOrEqual(18);
+describe('Material 3 (Compose): the library without sheets (decision 14 of #1079, decision 36 of #5492)', () => {
+  it('is formatVersion 45 (no sheets) and at least version 25 (each epic that changes the library raises it; the number is not fixed here)', () => {
+    expect(spec.formatVersion).toBe(45);
+    expect(spec.version).toBeGreaterThanOrEqual(25);
   });
 
-  it('every type, and every variants case, cites its sheet in signatures/', () => {
-    expect(cited.length).toBeGreaterThan(90);
-    for (const { id, variant, path } of cited) {
-      const expected =
-        variant === undefined
-          ? `signatures/${id}.compose.json`
-          : `signatures/${id}.${variant}.compose.json`;
-      expect(path, `${id}${variant === undefined ? '' : `/${variant}`}`).toBe(expected);
-    }
-  });
-
-  it('every cited sheet exists, is valid and matches the symbol, the file and the commit of the code', () => {
-    for (const { id, variant, path } of cited) {
-      const name = `${id}${variant === undefined ? '' : `/${variant}`}`;
-      expect(text(path ?? ''), name).not.toBe('');
-      const sig = readSignature(path as string);
-      const code = typeOf(id).code?.compose;
-      const kase = variant === undefined ? undefined : code?.variants?.cases[variant];
-      expect(sig.source.kind, name).toBe('code');
-      if (sig.source.kind !== 'code') continue;
-      expect(sig.source.symbol, name).toBe(kase?.symbol ?? code?.symbol);
-      expect(sig.source.path, name).toBe(kase?.path ?? code?.path);
-      expect(sig.source.ref, name).toBe(COMMIT);
-      expect(sig.source.extractor, name).toMatch(/^mapping-signature\/kotlin@1$/);
-    }
-  });
-
-  it('every sheet of the package is cited (none is left over in signatures/)', () => {
-    const citedPaths = new Set(cited.map((c) => c.path));
-    expect(SIGNATURE_SHEETS.length).toBe(citedPaths.size);
-    for (const file of SIGNATURE_SHEETS)
-      expect(citedPaths.has(file.path), file.path).toBe(true);
+  it('has no sheet: no `signatures/` file, no `signature`, `ignore` or `fieldModels` key, no notice whose `ref` is a sheet (decision 36 of #5492)', () => {
+    expect(files.filter((f) => f.path.startsWith('signatures/'))).toEqual([]);
+    const raw = text(SPEC_FILE);
+    expect(raw).not.toMatch(/"(signature|ignore|fieldModels)"/);
+    expect(raw).not.toContain('"ref": "signatures/');
+    expect(
+      noticesWithSheet().filter((n) => (n.notice.ref ?? '').includes('signatures/')),
+    ).toEqual([]);
   });
 
   it('the package validates without an error at the three levels', () => {
     const report = validateLibrary({ files, specPath: SPEC_FILE });
     expect(report.errors).toEqual([]);
   }, 30_000);
-
-  // One `it` per sheet: the single loop took ~1.4 s and blew the 5 s of the test in the shard under CI load (CL2, E-1).
-  it.each(
-    cited.map(({ id, variant, path }) => ({
-      name: `${id}${variant === undefined ? '' : `/${variant}`}`,
-      id,
-      variant,
-      path,
-    })),
-  )(
-    're-importing the sheet $name does not change the specialization (idempotence)',
-    (entry) => {
-      const { name, id, variant, path } = entry;
-      const signature = readSignature(path as string);
-      const result = planSignatureImport(spec, {
-        type: id,
-        target: { platform: 'compose' },
-        ...(variant === undefined ? {} : { variant }),
-        signature,
-        previous: signature,
-      });
-      expect(result.ok, name).toBe(true);
-      if (!result.ok) return;
-      expect(result.plan.spec, name).toEqual(spec);
-      expect(result.plan.changes, name).toEqual([]);
-      expect(result.plan.versionBump, name).toBe(false);
-    },
-  );
-
-  it('fieldModels.compose carries the models of the proof (decision 14)', () => {
-    const models = (
-      spec as Spec & { fieldModels?: Record<string, Record<string, unknown>> }
-    ).fieldModels?.compose;
-    expect(models).toMatchObject({
-      Color: { like: 'surface.color' },
-      Shape: { like: 'surface.shape' },
-      Dp: { type: 'number', format: '{value}.dp' },
-      TextUnit: { type: 'number', format: '{value}.sp' },
-      PaddingValues: { expand: { params: { horizontal: 'Dp', vertical: 'Dp' } } },
-      BorderStroke: { expand: { params: { width: 'Dp', color: 'Color' } } },
-      'BorderStroke?': { expand: { params: { width: 'Dp', color: 'Color' } } },
-      '@Composable () -> Unit': { type: 'string', format: '{ Text("{value}") }' },
-      '(@Composable () -> Unit)?': { type: 'string', format: '{ Text("{value}") }' },
-      '@Composable (() -> Unit)?': { type: 'string', format: '{ Text("{value}") }' },
-    });
-    expect((models as Record<string, { options?: string[] }>).boolean?.options).toEqual([
-      'true',
-      'false',
-    ]);
-  });
 
   it('the parameters the acceptance proof lists became fields, with no hand modeling', () => {
     // `PaddingValues` expands into `horizontal`/`vertical` and `BorderStroke` into `borderWidth`/`borderColor`
@@ -223,45 +120,6 @@ describe('Material 3 (Compose): the signature sheets (decision 14 of #1079)', ()
       horizontal: '{value}.dp',
       vertical: '{value}.dp',
     });
-  });
-
-  it('parameters without a field leave a trace: pending notices with the sheet ref', () => {
-    let pending = 0;
-    for (const type of types) {
-      for (const notice of type.notices ?? []) {
-        if (notice.kind !== 'pending' || !notice.ref?.startsWith('signatures/')) continue;
-        pending++;
-        expect(notice.message, `${type.id}`).toMatch(/^compose: /);
-      }
-    }
-    expect(pending).toBeGreaterThan(20);
-  });
-
-  // CP2 (#3300, decisions 6 to 9): the importer's rules, pinned at this phase's state of the package.
-  const noticesWithSheet = (): { type: string; field?: string; notice: SpecNotice }[] =>
-    types.flatMap((type) => [
-      ...(type.notices ?? []).map((notice) => ({ type: type.id, notice })),
-      ...type.fields.flatMap((f) =>
-        (f.notices ?? []).map((notice) => ({ type: type.id, field: f.key, notice })),
-      ),
-    ]);
-
-  it('"required in the code": no notice on a field with a default or on a nullable or text parameter (8 remain)', () => {
-    const required = noticesWithSheet().filter((n) =>
-      n.notice.message.includes('required in the code'),
-    );
-    expect(required).toHaveLength(8);
-    for (const { type, field } of required) {
-      const found = fieldOf(typeOf(type), field ?? '');
-      expect(
-        found !== undefined && 'default' in found ? found.default : undefined,
-        `${type}.${field}`,
-      ).toBeUndefined();
-    }
-    const names = required.map((n) => /\(`([^`]+)`\)/.exec(n.notice.message)?.[1]);
-    expect(new Set(names)).toEqual(
-      new Set(['subtitle', 'selectedTabIndex', 'preferredItemWidth', 'itemWidth']),
-    );
   });
 
   it('no `pending` for a parameter that `params` links (the Scaffold FAB position)', () => {
@@ -315,28 +173,6 @@ describe('Material 3 (Compose): the signature sheets (decision 14 of #1079)', ()
     expect(type.code?.compose?.notes ?? '').toContain('enabled');
   });
 
-  it('the 12 parameters that never become fields are not `pending` (they are in `ignore`)', () => {
-    const never = [
-      'windowInsets',
-      'contentWindowInsets',
-      'flingBehavior',
-      'overscrollEffect',
-      'keyboardOptions',
-      'keyboardActions',
-      'onKeyboardAction',
-      'inputTransformation',
-      'dateFormatter',
-      'pageNestedScrollConnection',
-      'properties',
-      'expandedProperties',
-    ];
-    const pending = noticesWithSheet().filter((n) => n.notice.kind === 'pending');
-    for (const name of never) {
-      for (const { type, notice } of pending)
-        expect(notice.message, `${type} ${name}`).not.toContain(`\`${name}\``);
-    }
-  });
-
   it('get_code_hints writes the swipe-to-dismiss `state` with its remember call and the initial value', () => {
     let p = applySpecialization(emptyProject(), spec, { newId: idGen('LV') });
     p = addContainer(p, { id: 'I1', file: 'images/a.png', width: 1000, height: 1000 });
@@ -364,11 +200,6 @@ describe('Material 3 (Compose): the signature sheets (decision 14 of #1079)', ()
       name: 'initialValue',
       value: 'SwipeToDismissBoxValue.StartToEnd',
     });
-  });
-
-  it('the final count of `pending` notices (decision 11)', () => {
-    const pending = noticesWithSheet().filter((n) => n.notice.kind === 'pending');
-    expect(pending).toHaveLength(PENDING_COUNT);
   });
 });
 
@@ -581,5 +412,234 @@ describe('Material 3 (Compose): the drawing follows the imported fields (decisio
         }
       }
     }
+  });
+});
+
+// Decision 36 of #5492 (D3): the resolved `code.compose` of every type and `variants` case stays what the signature sheets gave
+// until D3 (a case with its own sheet dropped the base `params` and `slots` its sheet lacked). The table is what those
+// sheets dropped, measured with the code of `main` before D2; now each one is a `null` in the case (decision 35).
+const DROPPED: readonly {
+  type: string;
+  kase: string;
+  params: string[];
+  slots: string[];
+}[] = [
+  { type: 'top-app-bar', kase: 'center', params: ['subtitle'], slots: [] },
+  { type: 'top-app-bar', kase: 'medium', params: ['subtitle'], slots: [] },
+  { type: 'top-app-bar', kase: 'large', params: ['subtitle'], slots: [] },
+  {
+    type: 'chip',
+    kase: 'filter',
+    params: [
+      'leadingIconContentColor',
+      'trailingIconContentColor',
+      'disabledLeadingIconContentColor',
+      'disabledTrailingIconContentColor',
+    ],
+    slots: [],
+  },
+  {
+    type: 'chip',
+    kase: 'filter-elevated',
+    params: [
+      'leadingIconContentColor',
+      'trailingIconContentColor',
+      'disabledLeadingIconContentColor',
+      'disabledTrailingIconContentColor',
+    ],
+    slots: [],
+  },
+  {
+    type: 'chip',
+    kase: 'input',
+    params: [
+      'leadingIconContentColor',
+      'trailingIconContentColor',
+      'disabledLeadingIconContentColor',
+      'disabledTrailingIconContentColor',
+    ],
+    slots: [],
+  },
+  {
+    type: 'chip',
+    kase: 'suggestion',
+    params: [
+      'leadingIconContentColor',
+      'trailingIconContentColor',
+      'disabledLeadingIconContentColor',
+      'disabledTrailingIconContentColor',
+    ],
+    slots: [],
+  },
+  {
+    type: 'chip',
+    kase: 'suggestion-elevated',
+    params: [
+      'leadingIconContentColor',
+      'trailingIconContentColor',
+      'disabledLeadingIconContentColor',
+      'disabledTrailingIconContentColor',
+    ],
+    slots: [],
+  },
+  { type: 'card', kase: 'elevated', params: ['borderWidth', 'color'], slots: [] },
+  {
+    type: 'bottom-sheet',
+    kase: 'standard',
+    params: ['sheetGesturesEnabled', 'shape', 'tonalElevation', 'scrimColor'],
+    slots: [],
+  },
+  {
+    type: 'tooltip',
+    kase: 'rich',
+    params: ['contentColor', 'containerColor'],
+    slots: [],
+  },
+  { type: 'progress-indicator', kase: 'linear', params: ['strokeWidth'], slots: [] },
+  {
+    type: 'alert-dialog',
+    kase: 'basic',
+    params: [
+      'confirmButton',
+      'shape',
+      'containerColor',
+      'iconContentColor',
+      'titleContentColor',
+      'textContentColor',
+      'tonalElevation',
+      'dismissButton',
+      'title',
+      'text',
+    ],
+    slots: ['content'],
+  },
+  {
+    type: 'dropdown-menu',
+    kase: 'exposed',
+    params: [
+      'shape',
+      'containerColor',
+      'tonalElevation',
+      'shadowElevation',
+      'width',
+      'color',
+    ],
+    slots: [],
+  },
+  {
+    type: 'navigation-rail',
+    kase: 'wide',
+    params: ['containerColor', 'contentColor'],
+    slots: [],
+  },
+  {
+    type: 'navigation-rail',
+    kase: 'modal-wide',
+    params: ['containerColor', 'contentColor'],
+    slots: [],
+  },
+  { type: 'navigation-drawer', kase: 'dismissible', params: ['scrimColor'], slots: [] },
+  {
+    type: 'navigation-drawer',
+    kase: 'permanent',
+    params: ['gesturesEnabled', 'scrimColor'],
+    slots: [],
+  },
+  {
+    type: 'carousel',
+    kase: 'uncontained',
+    params: ['preferredItemWidth', 'minSmallItemWidth', 'maxSmallItemWidth'],
+    slots: [],
+  },
+  { type: 'carousel', kase: 'centered-hero', params: ['preferredItemWidth'], slots: [] },
+];
+
+describe('Material 3 (Compose): the resolved code stays what the sheets gave (decision 36 of #5492)', () => {
+  const withDrops = DROPPED.map((d) => `${d.type}/${d.kase}`);
+  const keysOf = (m: Record<string, string | null> | undefined): string[] =>
+    Object.keys(m ?? {});
+
+  it('the table counts what the issue pinned: 20 cases, 59 params and 1 slots entry', () => {
+    expect(DROPPED).toHaveLength(20);
+    expect(DROPPED.reduce((n, d) => n + d.params.length, 0)).toBe(59);
+    expect(DROPPED.reduce((n, d) => n + d.slots.length, 0)).toBe(1);
+  });
+
+  it('each dropped key is a `null` in its case, and no other `null` exists in the library', () => {
+    const nulls: string[] = [];
+    for (const type of types) {
+      const code = type.code?.compose;
+      for (const [name, kase] of Object.entries(code?.variants?.cases ?? {})) {
+        for (const key of ['params', 'slots'] as const) {
+          for (const [k, v] of Object.entries(kase[key] ?? {})) {
+            if (v === null) nulls.push(`${type.id}/${name}/${key}/${k}`);
+          }
+        }
+      }
+    }
+    const expected = DROPPED.flatMap((d) => [
+      ...d.params.map((k) => `${d.type}/${d.kase}/params/${k}`),
+      ...d.slots.map((k) => `${d.type}/${d.kase}/slots/${k}`),
+    ]);
+    expect(nulls.sort()).toEqual(expected.sort());
+  });
+
+  it('every case resolves to the inherited entries minus the dropped ones, and the rest as the plain merge', () => {
+    let checked = 0;
+    for (const type of types) {
+      const code = type.code?.compose;
+      const variants = code?.variants;
+      if (code === undefined || variants === undefined) continue;
+      for (const [name, kase] of Object.entries(variants.cases)) {
+        const dropped = DROPPED.find((d) => d.type === type.id && d.kase === name);
+        const resolved = resolveCode(code, { [variants.field]: name }, type.fields);
+        const base = code.params ?? {};
+        const own = Object.fromEntries(
+          Object.entries(kase.params ?? {}).filter(([, v]) => v !== null),
+        );
+        const params = Object.keys({ ...base, ...own }).filter(
+          (k) => !(dropped?.params ?? []).includes(k),
+        );
+        expect(keysOf(resolved.params).sort(), `${type.id}/${name} params`).toEqual(
+          params.sort(),
+        );
+        const baseSlots = code.slots ?? {};
+        const ownSlots = Object.fromEntries(
+          Object.entries(kase.slots ?? {}).filter(([, v]) => v !== null),
+        );
+        const slots = Object.keys({ ...baseSlots, ...ownSlots }).filter(
+          (k) => !(dropped?.slots ?? []).includes(k),
+        );
+        expect(keysOf(resolved.slots).sort(), `${type.id}/${name} slots`).toEqual(
+          slots.sort(),
+        );
+        // the rest (symbol, path, values, calls, formats, rows) is the plain merge
+        const plain = resolveCode(
+          {
+            ...code,
+            variants: {
+              ...variants,
+              cases: {
+                ...variants.cases,
+                [name]: {
+                  ...kase,
+                  params: Object.keys(own).length > 0 ? own : undefined,
+                  slots: Object.keys(ownSlots).length > 0 ? ownSlots : undefined,
+                },
+              },
+            },
+          },
+          { [variants.field]: name },
+          type.fields,
+        );
+        expect(
+          { ...resolved, params: undefined, slots: undefined },
+          `${type.id}/${name}`,
+        ).toEqual({ ...plain, params: undefined, slots: undefined });
+        checked += 1;
+      }
+    }
+    expect(checked).toBe(49); // 48 + the button's `filled` case (B2, #5511)
+    expect(withDrops).toHaveLength(20);
   });
 });

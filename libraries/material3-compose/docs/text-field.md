@@ -111,6 +111,7 @@ The field chooses the resting appearance of a state, as `enabled` chooses the di
 - **No change:** the text (`on-surface`), the leading icon (`on-surface-variant`), the support text and the container repeat the usual roles in both states (`Hover*` and `Focus*` of `InputColor`, `LeadingIconColor` and `SupportingColor`); the trailing icon only changes on error with the mouse.
 - **Disabled wins:** with `enabled` `false` the `interaction` changes neither color nor thickness, so the drawing is the disabled one, whatever the state.
 - **Same layout:** the 2 indicator and outline sit inside (`align` `inside`); the text and the field do not move.
+- **Fields that change the drawing (an empty field draws exactly what the text field drew before):** `shape` (`none`, `extraSmall`, `small`, `medium`, `large`, `extraLarge`: the `corner-*` token rounds the four corners of the filled container, which keeps the square bottom without it, and the outline of the outlined one, `TextFieldDefaults.shape` / `OutlinedTextFieldDefaults.shape`); `minLines` (from 2, and without `singleLine`: the container and the `wrap` height grow 24 (the `body-large` line height) per extra line, as the `heightInLines` of the text area does; 1 or empty keeps 56 / 64).
 
 **What still differs from Compose**
 

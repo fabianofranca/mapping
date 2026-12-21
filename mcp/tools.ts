@@ -13,7 +13,6 @@ import { batchAnswer, detailArg } from './batchAnswer';
 import { planChanges } from './changes';
 import { LocalFileChecker } from './codeFiles';
 import { codeHintsView, type CodeContext } from './codeViews';
-import { projectSignatureReader } from './signatureFiles';
 import { createProjectFolder } from './createProject';
 import { ToolError } from './errors';
 import { DEFAULT_MAX_SIZE, MAX_MAX_SIZE, MIN_MAX_SIZE } from './image/compose';
@@ -93,7 +92,6 @@ import {
 } from './referenceLibraries';
 import { pluginIssues } from './pluginChecks';
 import { planLibraryUpdate } from './libraryUpdate';
-import { planSignatureImportTool } from './signatureImport';
 import { exportTokensTool, planTokensImportTool } from './tokenTools';
 import { summary as specSummary, validateSpecialization } from './specValidation';
 import type { Roots } from './paths';
@@ -269,11 +267,7 @@ const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
 
 /** Views that resolve the `path` of `code`: the client's `workDir` limits the check of local files. */
 function codeContext(roots: Roots, refs: Refs): CodeContext {
-  return {
-    refs,
-    files: new LocalFileChecker(roots.workDir),
-    signatures: projectSignatureReader(roots, refs),
-  };
+  return { refs, files: new LocalFileChecker(roots.workDir) };
 }
 
 /** The checks of `render_container` with `refs`: the count, and nothing that works on a single `ref`. */
@@ -742,9 +736,9 @@ export function registerTools(
     {
       description:
         "The calls to write on a platform from a marking, with the instantiation code of each type. `types` carries, per `specId/typeId`, the `symbol` (what you call to create an instance), the `definition` (the file that defines it, to read the signature: `path`, `url` and `ref` of the specialization's `repo`, `localFile` and `exists` per the local clone), `params`, `values` and `notes`. `repos` carries the platform's repository (`url`, `ref`, `localPath`). `anchor` (`marking`, `side`, `align`: only when the marking is anchored, also on the `tree` node) gives the target marking and the effective side and alignment (the declared ones or the component's), to position the anchored element (tooltip, badge, menu) relative to the target on the platform. `direction` (`ltr` or `rtl`) is the effective reading direction of the marking's container (also on each `tree` node): there is no parameter in `code`; write the platform's wrapper (Compose: `CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl)`; web: `dir=\"rtl\"`). The `tree` mirrors the marking and its descendants and, on each typed annotation, carries `type` (the key of `types`), `label`, `layer`, `args` (the call's arguments, with the instance's values already translated), `values` (resolved reference values, e.g. `User.name`) and the linked events under the owner (`linked`), with no file per annotation. " +
-        "Specialization 9: `types` carries the base's raw `code` (it may have `variants`) and, on annotations of types with `variants`, the `tree` carries `code` with the variant's resolved code (`symbol`, `definition`, `params`, `values`, `notes`, without `variants`; the `symbol` of an `outlined` Button is that of the `outlined` case): when the annotation has `code`, use it in place of the one in `types`. " +
+        "Specialization 9: `types` carries the base's raw `code` (it may have `variants`). For a type with `variants`, `codes` carries, once per variation, the resolved block (`symbol`, `definition`, `params`, `values`, `notes`, without `variants`), keyed `<specId>/<typeId>#<case>` (the case the annotation's value chooses; the `symbol` of an `outlined` Button is that of the `outlined` case) or `<specId>/<typeId>` (no case chosen: the base), and each annotation of that type in the `tree` carries `code`, the key of its block: read the block in `codes[code]` in place of the one in `types`. " +
         'On each type in `types`, `notices` (only when there are any) carries the fidelity notices of the specialization, the type, the fields and the columns, by severity: `kind`, `message`, `since?`, `ref?` (the origin) and the place (`key?`, `column?`). They say where the drawing differs from the real component (`diverges`), which the user may want to know; ignore those whose `message` starts with the id of another platform (there is no per-platform filter). ' +
-        'Types in `unmappedTypes` have no instantiation code on this platform and carry no notices (see `get_specialization`).',
+        "Types in `unmappedTypes` have no instantiation code on this platform and carry no notices (see `get_specialization`). With `select`, the object under `tree` selects inside every node of the tree (its `children`, slot arguments' and targets' `children` too); `omitted.nodes` counts the nodes it left out.",
       inputSchema: {
         ref: refArg,
         platform: platformArg,
@@ -1566,7 +1560,7 @@ export function registerTools(
     'validate_specialization',
     {
       description:
-        "Validates a specialization file (`path`, inside the roots) or a JSON text (`text`), without applying it to any project (formatVersion 12 accepts the role steps `rename-role`, `remove-role` and `set-role` in `migrations`). Accepts any formatVersion from 1 to 44 (44 adds `icon` on a layer, the name of an icon of the specialization's own set, checked at `layers[i].icon` (before 44 the error `only allowed with formatVersion 44`); 40 adds `arrows` on a type that applies to arrows, with `start`, the markers `open-arrow`, `hollow-triangle`, `diamond` and `hollow-diamond`, `color` (`#RRGGBB` or a color token) and `variants` (an `enum` field of the type picks the look), each checked at its own path (before 40 the error `only allowed with formatVersion 40`), and `inlineFormats` at the root, the inline text formats (delimiters, entities and tags that map to a run style, an icon or literal text; before 40 the same error, at `inlineFormats`); 39 adds the `person` field type and `mentions: true` on a top-level `string` field (before 39 the error `only allowed with formatVersion 39`); 38 adds `notes` on a type, a package `.md` that is the free section of the Catalog's component page, the `notes` id for `catalogPage.sections` and `catalogPage.notesTitle`, each gated with `only allowed with formatVersion 38` at its own path; 37 adds `scope: \"marking\"` on a file format (`fileFormats[i].scope`, before 37 the error `only allowed with formatVersion 37`); 36 adds `arrows` on a type: the look of the arrows that touch its markings, `line` and `end`, checked with the path of each problem; 35 adds the `object` field type with inner `fields`, `visibleWhen` among siblings and required only while visible, under a 4-level cap shared with tables, a deeper one being `spec.nestingTooDeep`; 34 adds a nested `table` column (4 levels at most); 33 adds `catalogPage` at the root, which chooses the sections, their order and the header parts of the Catalog's component page, checked with the path of each problem; 30 adds `usage` on a type: `when`, `whenNot`, `aliases`, `emphasis` and `related`, checked with the path of each problem; its `spec` summary counts, in `usage`, the types with a `component` that declare it, and a type without `usage` is never an error or a warning; 32 adds `patterns` at the root, checked with the path of each problem, and the `spec` summary shows `patterns`, the number of screen patterns the library lists, and a library without patterns is never an error or a warning; 22 makes `sources` plain data and refuses `origins` and the `system` + `file` example with `only allowed up to formatVersion 21`; 21 adds `containerClasses` at the root, `classes` on a ready-made size of `containers`, `appliesIn` on a type and `accessibility.variants` (role and label per case of an enum field), validated with the path of each problem), but validates only the FILE (for the whole package use validate_library). Returns the SAME errors as the app's import, each with the exact path (e.g. `layers[0].annotationTypes[2].fields[1].sources[0].values.Primary: …`), and warnings that do not prevent the import (`unused-platform`: platform declared and not used; `type-without-code`: type without `code`; `path-without-repo`: `path` on a platform without `repo`; `legacy-format`: old `format`; `ignored-field`: field that left the format; `many-children-ids`: `allowedChildren` with many ids in text; `unused-group`: group that no type of the layer uses; `unused-doc-repo`: `docRepos` repository that no `doc` uses; `label-without-role`: `accessibility.label` on a type with no role or with `none`, or the `label` of a case of `accessibility.variants` whose role is absent or `none` (at `…variants.cases.<option>.label`), which has no effect; `design-unknown-rule`: `design.rules[].overrides` names a rule that the design guide does not have; `design-unknown-param`: `design.rules[].params` names a parameter that the rule does not have; in both the entry is ignored by the design guidance; `mentions-completion`: a `completion` rule of a `mentions` field whose `after` matches the `@` of a mention, so the people list is the only list and that rule is never offered). It is the generate, validate, fix cycle.",
+        "Validates a specialization file (`path`, inside the roots) or a JSON text (`text`), without applying it to any project (formatVersion 12 accepts the role steps `rename-role`, `remove-role` and `set-role` in `migrations`). Accepts any formatVersion from 1 to 45 (45 removes the signature sheets: `signature` and `ignore` in a `code` entry or a `variants` case, `fieldModels` at the root and `signature` in a type's `sources` are the error `only allowed up to formatVersion 44`, and a `params` or `slots` entry with the value `null` in a case removes the base's entry of that key; 44 adds `icon` on a layer, the name of an icon of the specialization's own set, checked at `layers[i].icon` (before 44 the error `only allowed with formatVersion 44`); 40 adds `arrows` on a type that applies to arrows, with `start`, the markers `open-arrow`, `hollow-triangle`, `diamond` and `hollow-diamond`, `color` (`#RRGGBB` or a color token) and `variants` (an `enum` field of the type picks the look), each checked at its own path (before 40 the error `only allowed with formatVersion 40`), and `inlineFormats` at the root, the inline text formats (delimiters, entities and tags that map to a run style, an icon or literal text; before 40 the same error, at `inlineFormats`); 39 adds the `person` field type and `mentions: true` on a top-level `string` field (before 39 the error `only allowed with formatVersion 39`); 38 adds `notes` on a type, a package `.md` that is the free section of the Catalog's component page, the `notes` id for `catalogPage.sections` and `catalogPage.notesTitle`, each gated with `only allowed with formatVersion 38` at its own path; 37 adds `scope: \"marking\"` on a file format (`fileFormats[i].scope`, before 37 the error `only allowed with formatVersion 37`); 36 adds `arrows` on a type: the look of the arrows that touch its markings, `line` and `end`, checked with the path of each problem; 35 adds the `object` field type with inner `fields`, `visibleWhen` among siblings and required only while visible, under a 4-level cap shared with tables, a deeper one being `spec.nestingTooDeep`; 34 adds a nested `table` column (4 levels at most); 33 adds `catalogPage` at the root, which chooses the sections, their order and the header parts of the Catalog's component page, checked with the path of each problem; 30 adds `usage` on a type: `when`, `whenNot`, `aliases`, `emphasis` and `related`, checked with the path of each problem; its `spec` summary counts, in `usage`, the types with a `component` that declare it, and a type without `usage` is never an error or a warning; 32 adds `patterns` at the root, checked with the path of each problem, and the `spec` summary shows `patterns`, the number of screen patterns the library lists, and a library without patterns is never an error or a warning; 22 makes `sources` plain data and refuses `origins` and the `system` + `file` example with `only allowed up to formatVersion 21`; 21 adds `containerClasses` at the root, `classes` on a ready-made size of `containers`, `appliesIn` on a type and `accessibility.variants` (role and label per case of an enum field), validated with the path of each problem), but validates only the FILE (for the whole package use validate_library). Returns the SAME errors as the app's import, each with the exact path (e.g. `layers[0].annotationTypes[2].fields[1].sources[0].values.Primary: …`), and warnings that do not prevent the import (`unused-platform`: platform declared and not used; `type-without-code`: type without `code`; `path-without-repo`: `path` on a platform without `repo`; `legacy-format`: old `format`; `ignored-field`: field that left the format; `many-children-ids`: `allowedChildren` with many ids in text; `unused-group`: group that no type of the layer uses; `unused-doc-repo`: `docRepos` repository that no `doc` uses; `label-without-role`: `accessibility.label` on a type with no role or with `none`, or the `label` of a case of `accessibility.variants` whose role is absent or `none` (at `…variants.cases.<option>.label`), which has no effect; `design-unknown-rule`: `design.rules[].overrides` names a rule that the design guide does not have; `design-unknown-param`: `design.rules[].params` names a parameter that the rule does not have; in both the entry is ignored by the design guidance; `mentions-completion`: a `completion` rule of a `mentions` field whose `after` matches the `@` of a mention, so the people list is the only list and that rule is never offered). It is the generate, validate, fix cycle.",
       inputSchema: {
         path: z
           .string()
@@ -1694,54 +1688,6 @@ export function registerTools(
       annotations: READ_ONLY,
     },
     (args, extra) => respond(() => planLibraryUpdate(roots, args, extra.signal)),
-  );
-
-  server.registerTool(
-    'plan_signature_import',
-    {
-      description:
-        "Preview, WITHOUT writing anything, of importing the signature of a component (the `mapping-signature` sheet, format in mapping-docs://SIGNATURE-FORMAT.md) as fields of a library type: returns the new fields (`fields`, as ready JSON), the links (`links`: each parameter linked to the field that cites it in `params`, to the one with the same name or to a new field), the platform's `code` (or the system's `sources`), the notices the import writes (`notices`, all with the sheet's `ref` and the `message` starting with the platform), the `unmapped` (the sheet's parameters with no field), `changes` (what came in, left, changed and the probable rename, relative to the sheet saved in the package), `suggestedMigrations` (remove-field, rename-field: only if the person asks, the import never writes `migrations`), `versionBump` (the contract changed: raise the `version`) and `spec`, the whole specialization already imported, ready to write. `path` is the package folder (or the specialization file inside it), inside the roots; `type` is the type id; `platform` (code target: the id declared in `platforms`) or `system` (design target, such as design-tool); `variant` is the value of the `variants` field when the sheet is that of a case. The sheet comes inline in `signature` or in a `.json` inside the roots in `signatureFile` (another extension is refused without being read: the server never reads code; extract the sheet with `mapping-signature.mjs` or write it by hand with `source.extractor: \"agent\"`). Errors: `signature-invalid` (with the path of the problem in the sheet), `type-not-found`, `platform-not-declared`, `signature-mismatch` (the sheet's symbol, file or system differ from the code or the source) and `variant-not-found`. The sheet saved in the package (the code's `signature`) is the previous one of the sync. Afterwards: write the `spec` and the sheet to the package and run validate_library.",
-      inputSchema: {
-        path: z
-          .string()
-          .describe(
-            'Folder of the library package or specialization file inside it, relative to a root or absolute inside them.',
-          ),
-        type: z.string().describe('Id of the annotation type that receives the fields.'),
-        platform: z
-          .string()
-          .optional()
-          .describe(
-            'Code target: the id of the platform (`platforms`). Use this OR `system`.',
-          ),
-        system: z
-          .string()
-          .optional()
-          .describe(
-            "Design target: the system (e.g. design-tool), in the type's `sources`. Use this OR `platform`.",
-          ),
-        variant: z
-          .string()
-          .optional()
-          .describe(
-            "Value of the code's `variants` field when the sheet is that of the case (only with `platform`).",
-          ),
-        signature: z
-          .record(z.string(), z.unknown())
-          .optional()
-          .describe(
-            'The `mapping-signature` sheet, inline. Use this OR `signatureFile`.',
-          ),
-        signatureFile: z
-          .string()
-          .optional()
-          .describe(
-            'The sheet in a `.json` file inside the roots (another extension is refused).',
-          ),
-      },
-      annotations: READ_ONLY,
-    },
-    (args) => respond(() => planSignatureImportTool(roots, args)),
   );
 
   server.registerTool(

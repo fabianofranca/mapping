@@ -540,7 +540,7 @@ describe('validateLibrary: level 2 (consistency across files)', () => {
     ]);
   });
 
-  it('a field that the drawing does not use but the code does (params, values, variants or notes) is not a warning', () => {
+  it('a field that the drawing does not use but the code does (params, values, variants or notes) warns library.fieldOnlyInCode, not fieldUnused', () => {
     // Four extra fields in the first type; none is drawn by the component.
     const fieldsAt = ['layers', 0, 'annotationTypes', 0, 'fields'] as const;
     const base = miniPackage();
@@ -566,13 +566,32 @@ describe('validateLibrary: level 2 (consistency across files)', () => {
         notes: 'The `byNotes` becomes the modifier; forgotten_not does not count.',
       },
     });
-    const unused = validate(files)
-      .warnings.filter((w) => w.message.includes('is not used by the drawing'))
-      .map((w) => w.message.match(/the field "(\w+)"/)?.[1]);
-    expect(unused).toContain('forgotten');
+    const warnings = validate(files).warnings;
+    const keysOf = (code: string) =>
+      warnings.filter((w) => w.code === code).map((w) => w.params?.key);
+    // Only a field neither drawn nor coded keeps `library.fieldUnused`.
+    expect(keysOf('library.fieldUnused')).toContain('forgotten');
     for (const key of ['byParams', 'byValues', 'byNotes']) {
-      expect(unused, key).not.toContain(key);
+      expect(keysOf('library.fieldUnused'), key).not.toContain(key);
+      expect(keysOf('library.fieldOnlyInCode'), key).toContain(key);
     }
+    expect(keysOf('library.fieldOnlyInCode')).not.toContain('forgotten');
+    expect(
+      warnings.find(
+        (w) => w.code === 'library.fieldOnlyInCode' && w.params?.key === 'byParams',
+      )?.params,
+    ).toEqual({
+      key: 'byParams',
+      typeId: 'mini-button',
+      path: 'components/mini-button.json',
+    });
+    expect(
+      warnings.find(
+        (w) => w.code === 'library.fieldOnlyInCode' && w.params?.key === 'byParams',
+      )?.message,
+    ).toBe(
+      'the field "byParams" of the type "mini-button" is used only by the code; draw it in components/mini-button.json, or mark it codeOnly if it does not change the look',
+    );
   });
 
   describe('root weight (LG6)', () => {
@@ -735,6 +754,50 @@ describe('validateLibrary: level 2 (consistency across files)', () => {
       expect(report.errors).toEqual([]);
       expect(unusedKeys(withMask(true))).not.toContain('mask');
       expect(report.warnings.map((w) => w.code)).not.toContain('library.codeOnlyDrawn');
+    });
+
+    const withCoded = (codeOnly: boolean | undefined, formatVersion?: number) => {
+      let files = withMask(codeOnly);
+      files = patch(files, SPEC, ['platforms'], [{ id: 'web', name: 'Web' }]);
+      files = patch(files, SPEC, [...TYPE0, 'code'], {
+        web: { symbol: 'MiniButton', params: { mask: 'm' } },
+      });
+      return formatVersion === undefined
+        ? files
+        : patch(files, SPEC, ['formatVersion'], formatVersion);
+    };
+    const codesFor = (files: readonly LibraryFile[], key: string) =>
+      validate(files)
+        .warnings.filter((w) => w.params?.key === key)
+        .map((w) => w.code);
+
+    it('a coded, undrawn field warns library.fieldOnlyInCode; codeOnly silences it', () => {
+      expect(codesFor(withCoded(undefined), 'mask')).toEqual(['library.fieldOnlyInCode']);
+      expect(codesFor(withCoded(false), 'mask')).toEqual(['library.fieldOnlyInCode']);
+      expect(codesFor(withCoded(true), 'mask')).toEqual([]);
+    });
+
+    it('a coded, undrawn field warns at formatVersion 9 as well as at 24', () => {
+      // The base package at its own version (9), with the same extra coded field.
+      const base = miniPackage();
+      const fields = (
+        JSON.parse(base[0]?.text ?? '{}') as {
+          layers: { annotationTypes: { fields: unknown[] }[] }[];
+        }
+      ).layers[0]?.annotationTypes[0]?.fields;
+      let files = patch(
+        base,
+        SPEC,
+        [...fieldsAt],
+        [...(fields ?? []), { key: 'mask', type: 'string' }],
+      );
+      files = patch(files, SPEC, ['platforms'], [{ id: 'web', name: 'Web' }]);
+      files = patch(files, SPEC, [...TYPE0, 'code'], {
+        web: { symbol: 'MiniButton', params: { mask: 'm' } },
+      });
+      const report = validate(files);
+      expect(report.errors).toEqual([]);
+      expect(codesFor(files, 'mask')).toEqual(['library.fieldOnlyInCode']);
     });
 
     it('the same field without codeOnly still warns', () => {

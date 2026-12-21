@@ -71,9 +71,12 @@ export const historyEnUS = {
   'history.restore.tip.running': 'A restore is already running.',
   'history.restore.tip.readOnly':
     'This project is read-only, so a version cannot be restored.',
+  'history.restore.tip.reviewing':
+    'Finish or leave the review in progress to restore a version.',
   'history.restore.status.running': 'Restoring…',
   'history.restore.status.same': 'This version is the same as the project.',
   'history.restore.error.read-only': 'This project is read-only. Nothing was restored.',
+  'history.restore.error.reviewing': 'A review is in progress. Nothing was restored.',
   'history.restore.error.save-failed':
     "Couldn't save the project first. Nothing was restored.",
   'history.restore.error.write-failed':
@@ -488,6 +491,17 @@ export const historyEnUS = {
   'history.delete.undoFail.error': 'Could not bring the branch back.',
   'history.delete.undoFail.taken':
     'A branch named {name} exists now, so it cannot be brought back.',
+  // E2: the restored notice and the waiting restore notice (stage #5290)
+  'history.restoredNotice.text':
+    'Version {hash} restored. Its changes are not committed yet.',
+  'history.restoredNotice.commit': 'Commit…',
+  'history.restoreWaiting.text': 'Restore of {hash} waiting for review',
+  'history.restoreWaiting.review': 'Review',
+  'history.restoreWaiting.discard': 'Discard',
+  'history.restoreWaiting.discardTitle': 'Discard this restore proposal?',
+  'history.restoreWaiting.discardBody': 'Its folder is removed from the project.',
+  'history.restoreWaiting.discardConfirm': 'Discard',
+  'history.restoreWaiting.discardFailed': 'Could not discard the restore proposal.',
 } as const;
 
 // portuguese-guard:begin pt-BR part of the bilingual module (decision 2 of #741)
@@ -554,10 +568,13 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.restore.tip.running': 'Já há uma restauração em andamento.',
   'history.restore.tip.readOnly':
     'Este projeto é somente leitura, então não dá para restaurar uma versão.',
+  'history.restore.tip.reviewing':
+    'Conclua ou saia da revisão em andamento para restaurar uma versão.',
   'history.restore.status.running': 'Restaurando…',
   'history.restore.status.same': 'Esta versão é igual ao projeto.',
   'history.restore.error.read-only':
     'Este projeto é somente leitura. Nada foi restaurado.',
+  'history.restore.error.reviewing': 'Há uma revisão em andamento. Nada foi restaurado.',
   'history.restore.error.save-failed':
     'Não foi possível salvar o projeto antes. Nada foi restaurado.',
   'history.restore.error.write-failed':
@@ -971,5 +988,17 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.delete.undoFail.error': 'Não foi possível trazer a branch de volta.',
   'history.delete.undoFail.taken':
     'Já existe uma branch chamada {name}, então não dá para trazê-la de volta.',
+  // E2: o aviso de versão restaurada e o aviso de restauração esperando revisão (etapa #5290)
+  'history.restoredNotice.text':
+    'Versão {hash} restaurada. As alterações dela ainda não foram commitadas.',
+  'history.restoredNotice.commit': 'Commitar…',
+  'history.restoreWaiting.text': 'Restauração de {hash} esperando revisão',
+  'history.restoreWaiting.review': 'Revisar',
+  'history.restoreWaiting.discard': 'Descartar',
+  'history.restoreWaiting.discardTitle': 'Descartar esta proposta de restauração?',
+  'history.restoreWaiting.discardBody': 'A pasta dela é removida do projeto.',
+  'history.restoreWaiting.discardConfirm': 'Descartar',
+  'history.restoreWaiting.discardFailed':
+    'Não foi possível descartar a proposta de restauração.',
 };
 // portuguese-guard:end

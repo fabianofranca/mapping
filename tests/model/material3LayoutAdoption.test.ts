@@ -209,7 +209,11 @@ describe('segmented-button: segments of equal width set by the widest', () => {
     const visible = (component('segmented-button').template as Json).children as Json[];
     const repeat = (visible[0]!.children ?? []) as Json[];
     const grid = repeat.find((c) => c.type === 'repeat') as Json;
-    expect(grid.layout).toMatchObject({ type: 'grid', columns: { $rows: 'options' } });
+    // Empty `space` is the equal-column grid; a filled one (F3) is a row with a negative gap that overlaps the segments.
+    expect(grid.layout).toMatchObject({
+      type: { $if: { $has: 'space' }, then: 'row', else: 'grid' },
+      columns: { $rows: 'options' },
+    });
     expect(grid.direction).toBeUndefined();
   });
 });

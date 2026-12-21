@@ -20,6 +20,7 @@ import {
   stopR25Server,
   type Doc,
 } from './r25ScriptSupport';
+import { withoutFieldOnlyInCode } from '../support/fieldOnlyInCode';
 
 // R25.61 to R25.97a of the manual script R25 as tests: the measured import, FX2 to FX4, EX3, MF2, MF5, g3 and g3b.
 // Split from r25Script.test.ts (stage #4717); the shared helpers live in r25ScriptSupport.ts.
@@ -478,7 +479,7 @@ describe('R25.67 to R25.69: the strip with two labels (FX2)', () => {
     const { data, errors } = await validate('m3-cap');
     expect(data['valid']).toBe(true);
     expect(errors).toEqual([]);
-    expect(data['warnings']).toEqual([]);
+    expect(withoutFieldOnlyInCode(data['warnings'])).toEqual([]);
     const card = readJson(join(dir, 'components/card.json'));
     expect(card['formatVersion']).toBe(4);
     expect(
@@ -530,7 +531,7 @@ describe('R25.71 and R25.73: the format 4 keys in the PNG (FX3 and FX4)', () => 
     const { data, errors } = await validate('m3-fx');
     expect(data['valid']).toBe(true);
     expect(errors).toEqual([]);
-    expect(data['warnings']).toEqual([]);
+    expect(withoutFieldOnlyInCode(data['warnings'])).toEqual([]);
     const text = readFileSync(join(dir, 'components/card.json'), 'utf8');
     expect(JSON.parse(text)['formatVersion']).toBe(4);
     for (const key of [
@@ -943,7 +944,7 @@ describe('R25.75 to R25.77: the rotated rectangle (EX3)', () => {
     const { data, errors } = await validate('m3-rot');
     expect(data['valid']).toBe(true);
     expect(errors).toEqual([]);
-    expect(data['warnings']).toEqual([]);
+    expect(withoutFieldOnlyInCode(data['warnings'])).toEqual([]);
     const text = readFileSync(join(lib, 'components', 'card.json'), 'utf8');
     expect(text).toContain('$size');
     expect(text).toContain('$mul');
@@ -985,7 +986,7 @@ describe('R25.79 and R25.81: the shadows list and stroke.gap (MF2)', () => {
     const { data, errors } = await validate('m3-sombras');
     expect(data['valid']).toBe(true);
     expect(errors).toEqual([]);
-    expect(data['warnings']).toEqual([]);
+    expect(withoutFieldOnlyInCode(data['warnings'])).toEqual([]);
     ({ dir, screensRef } = await g2bBuild('fiel-sombras', 'm3-sombras'));
   }, 120_000);
 

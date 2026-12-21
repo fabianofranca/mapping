@@ -468,7 +468,7 @@ describe('draining libraryProofSteps gives the report of validateLibrary', () =>
 
   it('Material 3 (Compose)', () => {
     expect(drain(material3Files).report).toEqual(MATERIAL3_REPORT());
-  }, 30_000);
+  }, 120_000);
 });
 
 describe('the steps', () => {

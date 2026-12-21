@@ -4,54 +4,27 @@
   "id": "button",
   "name": "Button",
   "description": "Button with a label and an optional icon: filled, tonal, elevated, outlined or text; 40 tall and full shape.",
-  "size": {
-    "width": 136,
-    "height": 48
-  },
-  "minSize": {
-    "width": 58,
-    "height": 48
-  },
+  "size": { "width": 136, "height": 48 },
+  "minSize": { "width": 58, "height": 48 },
   "sizing": {
     "width": {
       "$switch": "width",
-      "cases": {
-        "wrap": "hug",
-        "fill": "fill",
-        "fixed": {
-          "$field": "fixedWidth"
-        }
-      },
+      "cases": { "wrap": "hug", "fill": "fill", "fixed": { "$field": "fixedWidth" } },
       "default": "hug"
     },
     "height": {
       "$switch": "height",
-      "cases": {
-        "wrap": "hug",
-        "fill": "fill",
-        "fixed": {
-          "$field": "fixedHeight"
-        }
-      },
+      "cases": { "wrap": "hug", "fill": "fill", "fixed": { "$field": "fixedHeight" } },
       "default": "hug"
     }
   },
-  "weight": {
-    "$field": "weight"
-  },
-  "preview": {
-    "label": "Save",
-    "style": "filled",
-    "enabled": "true",
-    "icon": null
-  },
+  "weight": { "$field": "weight" },
+  "preview": { "label": "Save", "style": "filled", "enabled": "true", "icon": null },
   "template": {
     "type": "frame",
     "name": "button",
     "clip": false,
-    "layout": {
-      "type": "none"
-    },
+    "layout": { "type": "none" },
     "minWidth": 58,
     "minHeight": 48,
     "children": [
@@ -59,428 +32,265 @@
         "type": "frame",
         "name": "visible",
         "clip": false,
-        "layout": {
-          "type": "none"
-        },
+        "layout": { "type": "none" },
         "width": "fill",
         "height": {
           "$switch": "height",
-          "cases": {
-            "wrap": "hug",
-            "fixed": {
-              "$field": "fixedHeight"
-            }
-          },
+          "cases": { "wrap": "hug", "fixed": { "$field": "fixedHeight" } },
           "default": "fill"
         },
-        "anchors": {
-          "left": 0,
-          "centerY": true
-        },
+        "anchors": { "left": 0, "centerY": true },
         "children": [
           {
             "type": "rect",
             "name": "elevated shadow",
-            "fill": {
-              "$token": "surface-container-low"
-            },
-            "cornerRadius": {
-              "$switch": "shape",
-              "cases": {
-                "none": {
-                  "$token": "corner-none"
-                },
-                "extraSmall": {
-                  "$token": "corner-extra-small"
-                },
-                "small": {
-                  "$token": "corner-small"
-                },
-                "medium": {
-                  "$token": "corner-medium"
-                },
-                "large": {
-                  "$token": "corner-large"
-                },
-                "extraLarge": {
-                  "$token": "corner-extra-large"
-                }
-              },
-              "default": {
-                "$token": "corner-full"
-              }
-            },
+            "fill": { "$token": "surface-container-low" },
+            "cornerRadius": { "$var": "raio" },
             "visible": {
               "$and": [
+                { "$not": { "$gt": [{ "$var": "eSet" }, 0] } },
                 {
-                  "$eq": ["style", "elevated"]
-                },
-                {
-                  "$eq": ["interaction", "hovered"]
-                },
-                {
-                  "$not": {
-                    "$eq": ["enabled", "false"]
-                  }
+                  "$and": [
+                    { "$eq": ["style", "elevated"] },
+                    { "$eq": ["interaction", "hovered"] },
+                    { "$not": { "$eq": ["enabled", "false"] } }
+                  ]
                 }
               ]
             },
             "shadow": [
-              {
-                "$token": "elevation-2-point"
-              },
-              {
-                "$token": "elevation-2-ambient"
-              }
+              { "$token": "elevation-2-point" },
+              { "$token": "elevation-2-ambient" }
+            ]
+          },
+          {
+            "type": "rect",
+            "name": "state shadow level 1",
+            "fill": { "$var": "fundo" },
+            "cornerRadius": { "$var": "raio" },
+            "visible": {
+              "$and": [
+                { "$gt": [{ "$var": "eSet" }, 0] },
+                { "$gt": [{ "$var": "elev" }, 0] },
+                { "$lt": [{ "$var": "elev" }, 2] }
+              ]
+            },
+            "shadow": [
+              { "$token": "elevation-1-point" },
+              { "$token": "elevation-1-ambient" }
+            ]
+          },
+          {
+            "type": "rect",
+            "name": "state shadow level 2",
+            "fill": { "$var": "fundo" },
+            "cornerRadius": { "$var": "raio" },
+            "visible": {
+              "$and": [
+                { "$gt": [{ "$var": "eSet" }, 0] },
+                { "$gte": [{ "$var": "elev" }, 2] },
+                { "$lt": [{ "$var": "elev" }, 4] }
+              ]
+            },
+            "shadow": [
+              { "$token": "elevation-2-point" },
+              { "$token": "elevation-2-ambient" }
+            ]
+          },
+          {
+            "type": "rect",
+            "name": "state shadow level 3",
+            "fill": { "$var": "fundo" },
+            "cornerRadius": { "$var": "raio" },
+            "visible": {
+              "$and": [
+                { "$gt": [{ "$var": "eSet" }, 0] },
+                { "$gte": [{ "$var": "elev" }, 4] },
+                { "$lt": [{ "$var": "elev" }, 7] }
+              ]
+            },
+            "shadow": [
+              { "$token": "elevation-3-point" },
+              { "$token": "elevation-3-ambient" }
+            ]
+          },
+          {
+            "type": "rect",
+            "name": "state shadow level 4",
+            "fill": { "$var": "fundo" },
+            "cornerRadius": { "$var": "raio" },
+            "visible": {
+              "$and": [
+                { "$gt": [{ "$var": "eSet" }, 0] },
+                { "$gte": [{ "$var": "elev" }, 7] },
+                { "$lt": [{ "$var": "elev" }, 10] }
+              ]
+            },
+            "shadow": [
+              { "$token": "elevation-4-point" },
+              { "$token": "elevation-4-ambient" }
+            ]
+          },
+          {
+            "type": "rect",
+            "name": "state shadow level 5",
+            "fill": { "$var": "fundo" },
+            "cornerRadius": { "$var": "raio" },
+            "visible": {
+              "$and": [
+                { "$gt": [{ "$var": "eSet" }, 0] },
+                { "$gte": [{ "$var": "elev" }, 10] }
+              ]
+            },
+            "shadow": [
+              { "$token": "elevation-5-point" },
+              { "$token": "elevation-5-ambient" }
             ]
           },
           {
             "type": "rect",
             "name": "container",
             "fill": {
-              "$if": {
-                "$eq": ["enabled", "false"]
-              },
+              "$if": { "$eq": ["enabled", "false"] },
               "then": {
                 "$switch": "disabledContainerColor",
                 "cases": {
-                  "primary": {
-                    "$token": "primary"
-                  },
-                  "onPrimary": {
-                    "$token": "on-primary"
-                  },
-                  "primaryContainer": {
-                    "$token": "primary-container"
-                  },
-                  "onPrimaryContainer": {
-                    "$token": "on-primary-container"
-                  },
-                  "secondary": {
-                    "$token": "secondary"
-                  },
-                  "onSecondary": {
-                    "$token": "on-secondary"
-                  },
-                  "secondaryContainer": {
-                    "$token": "secondary-container"
-                  },
-                  "onSecondaryContainer": {
-                    "$token": "on-secondary-container"
-                  },
-                  "tertiary": {
-                    "$token": "tertiary"
-                  },
-                  "onTertiary": {
-                    "$token": "on-tertiary"
-                  },
-                  "tertiaryContainer": {
-                    "$token": "tertiary-container"
-                  },
-                  "onTertiaryContainer": {
-                    "$token": "on-tertiary-container"
-                  },
-                  "error": {
-                    "$token": "error"
-                  },
-                  "onError": {
-                    "$token": "on-error"
-                  },
-                  "errorContainer": {
-                    "$token": "error-container"
-                  },
-                  "onErrorContainer": {
-                    "$token": "on-error-container"
-                  },
-                  "background": {
-                    "$token": "background"
-                  },
-                  "onBackground": {
-                    "$token": "on-background"
-                  },
-                  "surface": {
-                    "$token": "surface"
-                  },
-                  "onSurface": {
-                    "$token": "on-surface"
-                  },
-                  "surfaceVariant": {
-                    "$token": "surface-variant"
-                  },
-                  "onSurfaceVariant": {
-                    "$token": "on-surface-variant"
-                  },
-                  "surfaceTint": {
-                    "$token": "surface-tint"
-                  },
-                  "inverseSurface": {
-                    "$token": "inverse-surface"
-                  },
-                  "inverseOnSurface": {
-                    "$token": "inverse-on-surface"
-                  },
-                  "inversePrimary": {
-                    "$token": "inverse-primary"
-                  },
-                  "outline": {
-                    "$token": "outline"
-                  },
-                  "outlineVariant": {
-                    "$token": "outline-variant"
-                  },
-                  "scrim": {
-                    "$token": "scrim"
-                  },
-                  "surfaceBright": {
-                    "$token": "surface-bright"
-                  },
-                  "surfaceDim": {
-                    "$token": "surface-dim"
-                  },
-                  "surfaceContainerLowest": {
-                    "$token": "surface-container-lowest"
-                  },
-                  "surfaceContainerLow": {
-                    "$token": "surface-container-low"
-                  },
-                  "surfaceContainer": {
-                    "$token": "surface-container"
-                  },
-                  "surfaceContainerHigh": {
-                    "$token": "surface-container-high"
-                  },
-                  "surfaceContainerHighest": {
-                    "$token": "surface-container-highest"
-                  }
+                  "primary": { "$token": "primary" },
+                  "onPrimary": { "$token": "on-primary" },
+                  "primaryContainer": { "$token": "primary-container" },
+                  "onPrimaryContainer": { "$token": "on-primary-container" },
+                  "secondary": { "$token": "secondary" },
+                  "onSecondary": { "$token": "on-secondary" },
+                  "secondaryContainer": { "$token": "secondary-container" },
+                  "onSecondaryContainer": { "$token": "on-secondary-container" },
+                  "tertiary": { "$token": "tertiary" },
+                  "onTertiary": { "$token": "on-tertiary" },
+                  "tertiaryContainer": { "$token": "tertiary-container" },
+                  "onTertiaryContainer": { "$token": "on-tertiary-container" },
+                  "error": { "$token": "error" },
+                  "onError": { "$token": "on-error" },
+                  "errorContainer": { "$token": "error-container" },
+                  "onErrorContainer": { "$token": "on-error-container" },
+                  "background": { "$token": "background" },
+                  "onBackground": { "$token": "on-background" },
+                  "surface": { "$token": "surface" },
+                  "onSurface": { "$token": "on-surface" },
+                  "surfaceVariant": { "$token": "surface-variant" },
+                  "onSurfaceVariant": { "$token": "on-surface-variant" },
+                  "surfaceTint": { "$token": "surface-tint" },
+                  "inverseSurface": { "$token": "inverse-surface" },
+                  "inverseOnSurface": { "$token": "inverse-on-surface" },
+                  "inversePrimary": { "$token": "inverse-primary" },
+                  "outline": { "$token": "outline" },
+                  "outlineVariant": { "$token": "outline-variant" },
+                  "scrim": { "$token": "scrim" },
+                  "surfaceBright": { "$token": "surface-bright" },
+                  "surfaceDim": { "$token": "surface-dim" },
+                  "surfaceContainerLowest": { "$token": "surface-container-lowest" },
+                  "surfaceContainerLow": { "$token": "surface-container-low" },
+                  "surfaceContainer": { "$token": "surface-container" },
+                  "surfaceContainerHigh": { "$token": "surface-container-high" },
+                  "surfaceContainerHighest": { "$token": "surface-container-highest" }
                 },
                 "default": {
                   "$switch": "style",
-                  "cases": {
-                    "outlined": "none",
-                    "text": "none"
-                  },
-                  "default": {
-                    "$token": "on-surface"
-                  }
+                  "cases": { "outlined": "none", "text": "none" },
+                  "default": { "$token": "on-surface" }
                 }
               },
               "else": {
                 "$switch": "containerColor",
                 "cases": {
-                  "primary": {
-                    "$token": "primary"
-                  },
-                  "onPrimary": {
-                    "$token": "on-primary"
-                  },
-                  "primaryContainer": {
-                    "$token": "primary-container"
-                  },
-                  "onPrimaryContainer": {
-                    "$token": "on-primary-container"
-                  },
-                  "secondary": {
-                    "$token": "secondary"
-                  },
-                  "onSecondary": {
-                    "$token": "on-secondary"
-                  },
-                  "secondaryContainer": {
-                    "$token": "secondary-container"
-                  },
-                  "onSecondaryContainer": {
-                    "$token": "on-secondary-container"
-                  },
-                  "tertiary": {
-                    "$token": "tertiary"
-                  },
-                  "onTertiary": {
-                    "$token": "on-tertiary"
-                  },
-                  "tertiaryContainer": {
-                    "$token": "tertiary-container"
-                  },
-                  "onTertiaryContainer": {
-                    "$token": "on-tertiary-container"
-                  },
-                  "error": {
-                    "$token": "error"
-                  },
-                  "onError": {
-                    "$token": "on-error"
-                  },
-                  "errorContainer": {
-                    "$token": "error-container"
-                  },
-                  "onErrorContainer": {
-                    "$token": "on-error-container"
-                  },
-                  "background": {
-                    "$token": "background"
-                  },
-                  "onBackground": {
-                    "$token": "on-background"
-                  },
-                  "surface": {
-                    "$token": "surface"
-                  },
-                  "onSurface": {
-                    "$token": "on-surface"
-                  },
-                  "surfaceVariant": {
-                    "$token": "surface-variant"
-                  },
-                  "onSurfaceVariant": {
-                    "$token": "on-surface-variant"
-                  },
-                  "surfaceTint": {
-                    "$token": "surface-tint"
-                  },
-                  "inverseSurface": {
-                    "$token": "inverse-surface"
-                  },
-                  "inverseOnSurface": {
-                    "$token": "inverse-on-surface"
-                  },
-                  "inversePrimary": {
-                    "$token": "inverse-primary"
-                  },
-                  "outline": {
-                    "$token": "outline"
-                  },
-                  "outlineVariant": {
-                    "$token": "outline-variant"
-                  },
-                  "scrim": {
-                    "$token": "scrim"
-                  },
-                  "surfaceBright": {
-                    "$token": "surface-bright"
-                  },
-                  "surfaceDim": {
-                    "$token": "surface-dim"
-                  },
-                  "surfaceContainerLowest": {
-                    "$token": "surface-container-lowest"
-                  },
-                  "surfaceContainerLow": {
-                    "$token": "surface-container-low"
-                  },
-                  "surfaceContainer": {
-                    "$token": "surface-container"
-                  },
-                  "surfaceContainerHigh": {
-                    "$token": "surface-container-high"
-                  },
-                  "surfaceContainerHighest": {
-                    "$token": "surface-container-highest"
-                  }
+                  "primary": { "$token": "primary" },
+                  "onPrimary": { "$token": "on-primary" },
+                  "primaryContainer": { "$token": "primary-container" },
+                  "onPrimaryContainer": { "$token": "on-primary-container" },
+                  "secondary": { "$token": "secondary" },
+                  "onSecondary": { "$token": "on-secondary" },
+                  "secondaryContainer": { "$token": "secondary-container" },
+                  "onSecondaryContainer": { "$token": "on-secondary-container" },
+                  "tertiary": { "$token": "tertiary" },
+                  "onTertiary": { "$token": "on-tertiary" },
+                  "tertiaryContainer": { "$token": "tertiary-container" },
+                  "onTertiaryContainer": { "$token": "on-tertiary-container" },
+                  "error": { "$token": "error" },
+                  "onError": { "$token": "on-error" },
+                  "errorContainer": { "$token": "error-container" },
+                  "onErrorContainer": { "$token": "on-error-container" },
+                  "background": { "$token": "background" },
+                  "onBackground": { "$token": "on-background" },
+                  "surface": { "$token": "surface" },
+                  "onSurface": { "$token": "on-surface" },
+                  "surfaceVariant": { "$token": "surface-variant" },
+                  "onSurfaceVariant": { "$token": "on-surface-variant" },
+                  "surfaceTint": { "$token": "surface-tint" },
+                  "inverseSurface": { "$token": "inverse-surface" },
+                  "inverseOnSurface": { "$token": "inverse-on-surface" },
+                  "inversePrimary": { "$token": "inverse-primary" },
+                  "outline": { "$token": "outline" },
+                  "outlineVariant": { "$token": "outline-variant" },
+                  "scrim": { "$token": "scrim" },
+                  "surfaceBright": { "$token": "surface-bright" },
+                  "surfaceDim": { "$token": "surface-dim" },
+                  "surfaceContainerLowest": { "$token": "surface-container-lowest" },
+                  "surfaceContainerLow": { "$token": "surface-container-low" },
+                  "surfaceContainer": { "$token": "surface-container" },
+                  "surfaceContainerHigh": { "$token": "surface-container-high" },
+                  "surfaceContainerHighest": { "$token": "surface-container-highest" }
                 },
                 "default": {
                   "$switch": "style",
                   "cases": {
-                    "filled": {
-                      "$token": "primary"
-                    },
-                    "tonal": {
-                      "$token": "secondary-container"
-                    },
-                    "elevated": {
-                      "$token": "surface-container-low"
-                    }
+                    "filled": { "$token": "primary" },
+                    "tonal": { "$token": "secondary-container" },
+                    "elevated": { "$token": "surface-container-low" }
                   },
                   "default": "none"
                 }
               }
             },
             "opacity": {
-              "$if": {
-                "$eq": ["enabled", "false"]
-              },
+              "$if": { "$eq": ["enabled", "false"] },
               "then": {
-                "$if": {
-                  "$has": "disabledContainerColor"
-                },
+                "$if": { "$has": "disabledContainerColor" },
                 "then": 1,
                 "else": {
                   "$switch": "style",
-                  "cases": {
-                    "tonal": {
-                      "$token": "state-disabled-container"
-                    }
-                  },
-                  "default": {
-                    "$token": "state-disabled-container-filled"
-                  }
+                  "cases": { "tonal": { "$token": "state-disabled-container" } },
+                  "default": { "$token": "state-disabled-container-filled" }
                 }
               },
               "else": 1
             },
-            "cornerRadius": {
-              "$switch": "shape",
-              "cases": {
-                "none": {
-                  "$token": "corner-none"
-                },
-                "extraSmall": {
-                  "$token": "corner-extra-small"
-                },
-                "small": {
-                  "$token": "corner-small"
-                },
-                "medium": {
-                  "$token": "corner-medium"
-                },
-                "large": {
-                  "$token": "corner-large"
-                },
-                "extraLarge": {
-                  "$token": "corner-extra-large"
-                }
-              },
-              "default": {
-                "$token": "corner-full"
-              }
-            },
+            "cornerRadius": { "$var": "raio" },
             "shadow": [
               {
                 "$token": "elevation-1-point",
                 "color": {
                   "$if": {
                     "$and": [
+                      { "$not": { "$gt": [{ "$var": "eSet" }, 0] } },
                       {
-                        "$not": {
-                          "$eq": ["enabled", "false"]
-                        }
-                      },
-                      {
-                        "$or": [
+                        "$and": [
+                          { "$not": { "$eq": ["enabled", "false"] } },
                           {
-                            "$and": [
+                            "$or": [
                               {
-                                "$eq": ["style", "elevated"]
-                              },
-                              {
-                                "$not": {
-                                  "$eq": ["interaction", "hovered"]
-                                }
-                              }
-                            ]
-                          },
-                          {
-                            "$and": [
-                              {
-                                "$or": [
-                                  {
-                                    "$eq": ["style", "filled"]
-                                  },
-                                  {
-                                    "$eq": ["style", "tonal"]
-                                  }
+                                "$and": [
+                                  { "$eq": ["style", "elevated"] },
+                                  { "$not": { "$eq": ["interaction", "hovered"] } }
                                 ]
                               },
                               {
-                                "$eq": ["interaction", "hovered"]
+                                "$and": [
+                                  {
+                                    "$or": [
+                                      { "$eq": ["style", "filled"] },
+                                      { "$eq": ["style", "tonal"] }
+                                    ]
+                                  },
+                                  { "$eq": ["interaction", "hovered"] }
+                                ]
                               }
                             ]
                           }
@@ -488,9 +298,7 @@
                       }
                     ]
                   },
-                  "then": {
-                    "$token": "elevation-point-shadow"
-                  },
+                  "then": { "$token": "elevation-point-shadow" },
                   "else": "none"
                 }
               },
@@ -499,39 +307,28 @@
                 "color": {
                   "$if": {
                     "$and": [
+                      { "$not": { "$gt": [{ "$var": "eSet" }, 0] } },
                       {
-                        "$not": {
-                          "$eq": ["enabled", "false"]
-                        }
-                      },
-                      {
-                        "$or": [
+                        "$and": [
+                          { "$not": { "$eq": ["enabled", "false"] } },
                           {
-                            "$and": [
+                            "$or": [
                               {
-                                "$eq": ["style", "elevated"]
-                              },
-                              {
-                                "$not": {
-                                  "$eq": ["interaction", "hovered"]
-                                }
-                              }
-                            ]
-                          },
-                          {
-                            "$and": [
-                              {
-                                "$or": [
-                                  {
-                                    "$eq": ["style", "filled"]
-                                  },
-                                  {
-                                    "$eq": ["style", "tonal"]
-                                  }
+                                "$and": [
+                                  { "$eq": ["style", "elevated"] },
+                                  { "$not": { "$eq": ["interaction", "hovered"] } }
                                 ]
                               },
                               {
-                                "$eq": ["interaction", "hovered"]
+                                "$and": [
+                                  {
+                                    "$or": [
+                                      { "$eq": ["style", "filled"] },
+                                      { "$eq": ["style", "tonal"] }
+                                    ]
+                                  },
+                                  { "$eq": ["interaction", "hovered"] }
+                                ]
                               }
                             ]
                           }
@@ -539,9 +336,7 @@
                       }
                     ]
                   },
-                  "then": {
-                    "$token": "elevation-ambient-shadow"
-                  },
+                  "then": { "$token": "elevation-ambient-shadow" },
                   "else": "none"
                 }
               }
@@ -551,50 +346,16 @@
             "type": "rect",
             "name": "outline",
             "fill": "none",
-            "cornerRadius": {
-              "$switch": "shape",
-              "cases": {
-                "none": {
-                  "$token": "corner-none"
-                },
-                "extraSmall": {
-                  "$token": "corner-extra-small"
-                },
-                "small": {
-                  "$token": "corner-small"
-                },
-                "medium": {
-                  "$token": "corner-medium"
-                },
-                "large": {
-                  "$token": "corner-large"
-                },
-                "extraLarge": {
-                  "$token": "corner-extra-large"
-                }
-              },
-              "default": {
-                "$token": "corner-full"
-              }
-            },
+            "cornerRadius": { "$var": "raio" },
             "visible": {
-              "$eq": ["style", "outlined"]
+              "$or": [{ "$eq": ["style", "outlined"] }, { "$has": "borderWidth" }]
             },
             "opacity": {
-              "$if": {
-                "$eq": ["enabled", "false"]
-              },
-              "then": {
-                "$token": "state-disabled-container-filled"
-              },
+              "$if": { "$eq": ["enabled", "false"] },
+              "then": { "$token": "state-disabled-container-filled" },
               "else": 1
             },
-            "stroke": {
-              "color": {
-                "$token": "outline-variant"
-              },
-              "width": 1
-            }
+            "stroke": { "color": { "$var": "bcor" }, "width": { "$var": "bw" } }
           },
           {
             "type": "rect",
@@ -602,73 +363,26 @@
             "fill": {
               "$switch": "style",
               "cases": {
-                "filled": {
-                  "$token": "on-primary"
-                },
-                "tonal": {
-                  "$token": "on-secondary-container"
-                },
-                "outlined": {
-                  "$token": "on-surface-variant"
-                }
+                "filled": { "$token": "on-primary" },
+                "tonal": { "$token": "on-secondary-container" },
+                "outlined": { "$token": "on-surface-variant" }
               },
-              "default": {
-                "$token": "primary"
-              }
+              "default": { "$token": "primary" }
             },
             "opacity": {
               "$switch": "interaction",
               "cases": {
-                "hovered": {
-                  "$token": "state-hover"
-                },
-                "focused": {
-                  "$token": "state-focus"
-                },
-                "pressed": {
-                  "$token": "state-pressed"
-                }
+                "hovered": { "$token": "state-hover" },
+                "focused": { "$token": "state-focus" },
+                "pressed": { "$token": "state-pressed" }
               },
               "default": 0
             },
-            "cornerRadius": {
-              "$switch": "shape",
-              "cases": {
-                "none": {
-                  "$token": "corner-none"
-                },
-                "extraSmall": {
-                  "$token": "corner-extra-small"
-                },
-                "small": {
-                  "$token": "corner-small"
-                },
-                "medium": {
-                  "$token": "corner-medium"
-                },
-                "large": {
-                  "$token": "corner-large"
-                },
-                "extraLarge": {
-                  "$token": "corner-extra-large"
-                }
-              },
-              "default": {
-                "$token": "corner-full"
-              }
-            },
+            "cornerRadius": { "$var": "raio" },
             "visible": {
               "$and": [
-                {
-                  "$not": {
-                    "$eq": ["enabled", "false"]
-                  }
-                },
-                {
-                  "$not": {
-                    "$eq": ["interaction", "none"]
-                  }
-                }
+                { "$not": { "$eq": ["enabled", "false"] } },
+                { "$not": { "$eq": ["interaction", "none"] } }
               ]
             }
           },
@@ -676,42 +390,24 @@
             "type": "frame",
             "name": "content",
             "clip": false,
-            "anchors": {
-              "centerX": true,
-              "centerY": true
-            },
+            "anchors": { "centerX": true, "centerY": true },
             "width": "hug",
             "height": "hug",
             "layout": {
               "type": "row",
               "gap": 8,
               "padding": {
-                "$if": {
-                  "$or": [
-                    {
-                      "$has": "horizontal"
-                    },
-                    {
-                      "$has": "vertical"
-                    }
-                  ]
-                },
+                "$if": { "$or": [{ "$has": "horizontal" }, { "$has": "vertical" }] },
                 "then": 0,
                 "else": {
-                  "$if": {
-                    "$has": "icon"
-                  },
+                  "$if": { "$has": "icon" },
                   "then": {
-                    "$if": {
-                      "$eq": ["style", "text"]
-                    },
+                    "$if": { "$eq": ["style", "text"] },
                     "then": [8, 16, 8, 12],
                     "else": [8, 24, 8, 16]
                   },
                   "else": {
-                    "$if": {
-                      "$eq": ["style", "text"]
-                    },
+                    "$if": { "$eq": ["style", "text"] },
                     "then": [8, 12],
                     "else": [8, 24]
                   }
@@ -724,638 +420,253 @@
               {
                 "type": "frame",
                 "name": "leading inset",
-                "visible": {
-                  "$or": [
-                    {
-                      "$has": "horizontal"
-                    },
-                    {
-                      "$has": "vertical"
-                    }
-                  ]
-                },
+                "visible": { "$or": [{ "$has": "horizontal" }, { "$has": "vertical" }] },
                 "width": {
-                  "$max": [
-                    0,
-                    {
-                      "$sub": [
-                        {
-                          "$field": "horizontal",
-                          "default": 24
-                        },
-                        8
-                      ]
-                    }
-                  ]
+                  "$max": [0, { "$sub": [{ "$field": "horizontal", "default": 24 }, 8] }]
                 },
                 "height": {
-                  "$add": [
-                    {
-                      "$mul": [
-                        {
-                          "$field": "vertical",
-                          "default": 8
-                        },
-                        2
-                      ]
-                    },
-                    24
-                  ]
+                  "$add": [{ "$mul": [{ "$field": "vertical", "default": 8 }, 2] }, 24]
                 },
                 "children": []
               },
               {
                 "type": "icon",
-                "name": {
-                  "$field": "icon"
-                },
+                "name": { "$field": "icon" },
                 "width": 18,
                 "height": 18,
                 "color": {
-                  "$if": {
-                    "$eq": ["enabled", "false"]
-                  },
+                  "$if": { "$eq": ["enabled", "false"] },
                   "then": {
                     "$switch": "disabledContentColor",
                     "cases": {
-                      "primary": {
-                        "$token": "primary"
-                      },
-                      "onPrimary": {
-                        "$token": "on-primary"
-                      },
-                      "primaryContainer": {
-                        "$token": "primary-container"
-                      },
-                      "onPrimaryContainer": {
-                        "$token": "on-primary-container"
-                      },
-                      "secondary": {
-                        "$token": "secondary"
-                      },
-                      "onSecondary": {
-                        "$token": "on-secondary"
-                      },
-                      "secondaryContainer": {
-                        "$token": "secondary-container"
-                      },
-                      "onSecondaryContainer": {
-                        "$token": "on-secondary-container"
-                      },
-                      "tertiary": {
-                        "$token": "tertiary"
-                      },
-                      "onTertiary": {
-                        "$token": "on-tertiary"
-                      },
-                      "tertiaryContainer": {
-                        "$token": "tertiary-container"
-                      },
-                      "onTertiaryContainer": {
-                        "$token": "on-tertiary-container"
-                      },
-                      "error": {
-                        "$token": "error"
-                      },
-                      "onError": {
-                        "$token": "on-error"
-                      },
-                      "errorContainer": {
-                        "$token": "error-container"
-                      },
-                      "onErrorContainer": {
-                        "$token": "on-error-container"
-                      },
-                      "background": {
-                        "$token": "background"
-                      },
-                      "onBackground": {
-                        "$token": "on-background"
-                      },
-                      "surface": {
-                        "$token": "surface"
-                      },
-                      "onSurface": {
-                        "$token": "on-surface"
-                      },
-                      "surfaceVariant": {
-                        "$token": "surface-variant"
-                      },
-                      "onSurfaceVariant": {
-                        "$token": "on-surface-variant"
-                      },
-                      "surfaceTint": {
-                        "$token": "surface-tint"
-                      },
-                      "inverseSurface": {
-                        "$token": "inverse-surface"
-                      },
-                      "inverseOnSurface": {
-                        "$token": "inverse-on-surface"
-                      },
-                      "inversePrimary": {
-                        "$token": "inverse-primary"
-                      },
-                      "outline": {
-                        "$token": "outline"
-                      },
-                      "outlineVariant": {
-                        "$token": "outline-variant"
-                      },
-                      "scrim": {
-                        "$token": "scrim"
-                      },
-                      "surfaceBright": {
-                        "$token": "surface-bright"
-                      },
-                      "surfaceDim": {
-                        "$token": "surface-dim"
-                      },
-                      "surfaceContainerLowest": {
-                        "$token": "surface-container-lowest"
-                      },
-                      "surfaceContainerLow": {
-                        "$token": "surface-container-low"
-                      },
-                      "surfaceContainer": {
-                        "$token": "surface-container"
-                      },
-                      "surfaceContainerHigh": {
-                        "$token": "surface-container-high"
-                      },
-                      "surfaceContainerHighest": {
-                        "$token": "surface-container-highest"
-                      }
+                      "primary": { "$token": "primary" },
+                      "onPrimary": { "$token": "on-primary" },
+                      "primaryContainer": { "$token": "primary-container" },
+                      "onPrimaryContainer": { "$token": "on-primary-container" },
+                      "secondary": { "$token": "secondary" },
+                      "onSecondary": { "$token": "on-secondary" },
+                      "secondaryContainer": { "$token": "secondary-container" },
+                      "onSecondaryContainer": { "$token": "on-secondary-container" },
+                      "tertiary": { "$token": "tertiary" },
+                      "onTertiary": { "$token": "on-tertiary" },
+                      "tertiaryContainer": { "$token": "tertiary-container" },
+                      "onTertiaryContainer": { "$token": "on-tertiary-container" },
+                      "error": { "$token": "error" },
+                      "onError": { "$token": "on-error" },
+                      "errorContainer": { "$token": "error-container" },
+                      "onErrorContainer": { "$token": "on-error-container" },
+                      "background": { "$token": "background" },
+                      "onBackground": { "$token": "on-background" },
+                      "surface": { "$token": "surface" },
+                      "onSurface": { "$token": "on-surface" },
+                      "surfaceVariant": { "$token": "surface-variant" },
+                      "onSurfaceVariant": { "$token": "on-surface-variant" },
+                      "surfaceTint": { "$token": "surface-tint" },
+                      "inverseSurface": { "$token": "inverse-surface" },
+                      "inverseOnSurface": { "$token": "inverse-on-surface" },
+                      "inversePrimary": { "$token": "inverse-primary" },
+                      "outline": { "$token": "outline" },
+                      "outlineVariant": { "$token": "outline-variant" },
+                      "scrim": { "$token": "scrim" },
+                      "surfaceBright": { "$token": "surface-bright" },
+                      "surfaceDim": { "$token": "surface-dim" },
+                      "surfaceContainerLowest": { "$token": "surface-container-lowest" },
+                      "surfaceContainerLow": { "$token": "surface-container-low" },
+                      "surfaceContainer": { "$token": "surface-container" },
+                      "surfaceContainerHigh": { "$token": "surface-container-high" },
+                      "surfaceContainerHighest": { "$token": "surface-container-highest" }
                     },
                     "default": {
                       "$switch": "style",
-                      "cases": {
-                        "tonal": {
-                          "$token": "on-surface"
-                        }
-                      },
-                      "default": {
-                        "$token": "on-surface-variant"
-                      }
+                      "cases": { "tonal": { "$token": "on-surface" } },
+                      "default": { "$token": "on-surface-variant" }
                     }
                   },
                   "else": {
                     "$switch": "contentColor",
                     "cases": {
-                      "primary": {
-                        "$token": "primary"
-                      },
-                      "onPrimary": {
-                        "$token": "on-primary"
-                      },
-                      "primaryContainer": {
-                        "$token": "primary-container"
-                      },
-                      "onPrimaryContainer": {
-                        "$token": "on-primary-container"
-                      },
-                      "secondary": {
-                        "$token": "secondary"
-                      },
-                      "onSecondary": {
-                        "$token": "on-secondary"
-                      },
-                      "secondaryContainer": {
-                        "$token": "secondary-container"
-                      },
-                      "onSecondaryContainer": {
-                        "$token": "on-secondary-container"
-                      },
-                      "tertiary": {
-                        "$token": "tertiary"
-                      },
-                      "onTertiary": {
-                        "$token": "on-tertiary"
-                      },
-                      "tertiaryContainer": {
-                        "$token": "tertiary-container"
-                      },
-                      "onTertiaryContainer": {
-                        "$token": "on-tertiary-container"
-                      },
-                      "error": {
-                        "$token": "error"
-                      },
-                      "onError": {
-                        "$token": "on-error"
-                      },
-                      "errorContainer": {
-                        "$token": "error-container"
-                      },
-                      "onErrorContainer": {
-                        "$token": "on-error-container"
-                      },
-                      "background": {
-                        "$token": "background"
-                      },
-                      "onBackground": {
-                        "$token": "on-background"
-                      },
-                      "surface": {
-                        "$token": "surface"
-                      },
-                      "onSurface": {
-                        "$token": "on-surface"
-                      },
-                      "surfaceVariant": {
-                        "$token": "surface-variant"
-                      },
-                      "onSurfaceVariant": {
-                        "$token": "on-surface-variant"
-                      },
-                      "surfaceTint": {
-                        "$token": "surface-tint"
-                      },
-                      "inverseSurface": {
-                        "$token": "inverse-surface"
-                      },
-                      "inverseOnSurface": {
-                        "$token": "inverse-on-surface"
-                      },
-                      "inversePrimary": {
-                        "$token": "inverse-primary"
-                      },
-                      "outline": {
-                        "$token": "outline"
-                      },
-                      "outlineVariant": {
-                        "$token": "outline-variant"
-                      },
-                      "scrim": {
-                        "$token": "scrim"
-                      },
-                      "surfaceBright": {
-                        "$token": "surface-bright"
-                      },
-                      "surfaceDim": {
-                        "$token": "surface-dim"
-                      },
-                      "surfaceContainerLowest": {
-                        "$token": "surface-container-lowest"
-                      },
-                      "surfaceContainerLow": {
-                        "$token": "surface-container-low"
-                      },
-                      "surfaceContainer": {
-                        "$token": "surface-container"
-                      },
-                      "surfaceContainerHigh": {
-                        "$token": "surface-container-high"
-                      },
-                      "surfaceContainerHighest": {
-                        "$token": "surface-container-highest"
-                      }
+                      "primary": { "$token": "primary" },
+                      "onPrimary": { "$token": "on-primary" },
+                      "primaryContainer": { "$token": "primary-container" },
+                      "onPrimaryContainer": { "$token": "on-primary-container" },
+                      "secondary": { "$token": "secondary" },
+                      "onSecondary": { "$token": "on-secondary" },
+                      "secondaryContainer": { "$token": "secondary-container" },
+                      "onSecondaryContainer": { "$token": "on-secondary-container" },
+                      "tertiary": { "$token": "tertiary" },
+                      "onTertiary": { "$token": "on-tertiary" },
+                      "tertiaryContainer": { "$token": "tertiary-container" },
+                      "onTertiaryContainer": { "$token": "on-tertiary-container" },
+                      "error": { "$token": "error" },
+                      "onError": { "$token": "on-error" },
+                      "errorContainer": { "$token": "error-container" },
+                      "onErrorContainer": { "$token": "on-error-container" },
+                      "background": { "$token": "background" },
+                      "onBackground": { "$token": "on-background" },
+                      "surface": { "$token": "surface" },
+                      "onSurface": { "$token": "on-surface" },
+                      "surfaceVariant": { "$token": "surface-variant" },
+                      "onSurfaceVariant": { "$token": "on-surface-variant" },
+                      "surfaceTint": { "$token": "surface-tint" },
+                      "inverseSurface": { "$token": "inverse-surface" },
+                      "inverseOnSurface": { "$token": "inverse-on-surface" },
+                      "inversePrimary": { "$token": "inverse-primary" },
+                      "outline": { "$token": "outline" },
+                      "outlineVariant": { "$token": "outline-variant" },
+                      "scrim": { "$token": "scrim" },
+                      "surfaceBright": { "$token": "surface-bright" },
+                      "surfaceDim": { "$token": "surface-dim" },
+                      "surfaceContainerLowest": { "$token": "surface-container-lowest" },
+                      "surfaceContainerLow": { "$token": "surface-container-low" },
+                      "surfaceContainer": { "$token": "surface-container" },
+                      "surfaceContainerHigh": { "$token": "surface-container-high" },
+                      "surfaceContainerHighest": { "$token": "surface-container-highest" }
                     },
                     "default": {
                       "$switch": "style",
                       "cases": {
-                        "filled": {
-                          "$token": "on-primary"
-                        },
-                        "tonal": {
-                          "$token": "on-secondary-container"
-                        },
-                        "outlined": {
-                          "$token": "on-surface-variant"
-                        },
-                        "elevated": {
-                          "$token": "primary"
-                        },
-                        "text": {
-                          "$token": "primary"
-                        }
+                        "filled": { "$token": "on-primary" },
+                        "tonal": { "$token": "on-secondary-container" },
+                        "outlined": { "$token": "on-surface-variant" },
+                        "elevated": { "$token": "primary" },
+                        "text": { "$token": "primary" }
                       },
-                      "default": {
-                        "$token": "on-primary"
-                      }
+                      "default": { "$token": "on-primary" }
                     }
                   }
                 },
                 "opacity": {
-                  "$if": {
-                    "$eq": ["enabled", "false"]
-                  },
-                  "then": {
-                    "$token": "state-disabled-content"
-                  },
+                  "$if": { "$eq": ["enabled", "false"] },
+                  "then": { "$token": "state-disabled-content" },
                   "else": 1
                 },
-                "visible": {
-                  "$has": "icon"
-                }
+                "visible": { "$has": "icon" }
               },
               {
                 "type": "text",
                 "name": "label",
-                "text": {
-                  "$field": "label",
-                  "default": "Label"
-                },
-                "font": {
-                  "$token": "label-large",
-                  "verticalAlign": "cap-middle"
-                },
+                "text": { "$field": "label", "default": "Label" },
+                "font": { "$token": "label-large", "verticalAlign": "cap-middle" },
                 "color": {
-                  "$if": {
-                    "$eq": ["enabled", "false"]
-                  },
+                  "$if": { "$eq": ["enabled", "false"] },
                   "then": {
                     "$switch": "disabledContentColor",
                     "cases": {
-                      "primary": {
-                        "$token": "primary"
-                      },
-                      "onPrimary": {
-                        "$token": "on-primary"
-                      },
-                      "primaryContainer": {
-                        "$token": "primary-container"
-                      },
-                      "onPrimaryContainer": {
-                        "$token": "on-primary-container"
-                      },
-                      "secondary": {
-                        "$token": "secondary"
-                      },
-                      "onSecondary": {
-                        "$token": "on-secondary"
-                      },
-                      "secondaryContainer": {
-                        "$token": "secondary-container"
-                      },
-                      "onSecondaryContainer": {
-                        "$token": "on-secondary-container"
-                      },
-                      "tertiary": {
-                        "$token": "tertiary"
-                      },
-                      "onTertiary": {
-                        "$token": "on-tertiary"
-                      },
-                      "tertiaryContainer": {
-                        "$token": "tertiary-container"
-                      },
-                      "onTertiaryContainer": {
-                        "$token": "on-tertiary-container"
-                      },
-                      "error": {
-                        "$token": "error"
-                      },
-                      "onError": {
-                        "$token": "on-error"
-                      },
-                      "errorContainer": {
-                        "$token": "error-container"
-                      },
-                      "onErrorContainer": {
-                        "$token": "on-error-container"
-                      },
-                      "background": {
-                        "$token": "background"
-                      },
-                      "onBackground": {
-                        "$token": "on-background"
-                      },
-                      "surface": {
-                        "$token": "surface"
-                      },
-                      "onSurface": {
-                        "$token": "on-surface"
-                      },
-                      "surfaceVariant": {
-                        "$token": "surface-variant"
-                      },
-                      "onSurfaceVariant": {
-                        "$token": "on-surface-variant"
-                      },
-                      "surfaceTint": {
-                        "$token": "surface-tint"
-                      },
-                      "inverseSurface": {
-                        "$token": "inverse-surface"
-                      },
-                      "inverseOnSurface": {
-                        "$token": "inverse-on-surface"
-                      },
-                      "inversePrimary": {
-                        "$token": "inverse-primary"
-                      },
-                      "outline": {
-                        "$token": "outline"
-                      },
-                      "outlineVariant": {
-                        "$token": "outline-variant"
-                      },
-                      "scrim": {
-                        "$token": "scrim"
-                      },
-                      "surfaceBright": {
-                        "$token": "surface-bright"
-                      },
-                      "surfaceDim": {
-                        "$token": "surface-dim"
-                      },
-                      "surfaceContainerLowest": {
-                        "$token": "surface-container-lowest"
-                      },
-                      "surfaceContainerLow": {
-                        "$token": "surface-container-low"
-                      },
-                      "surfaceContainer": {
-                        "$token": "surface-container"
-                      },
-                      "surfaceContainerHigh": {
-                        "$token": "surface-container-high"
-                      },
-                      "surfaceContainerHighest": {
-                        "$token": "surface-container-highest"
-                      }
+                      "primary": { "$token": "primary" },
+                      "onPrimary": { "$token": "on-primary" },
+                      "primaryContainer": { "$token": "primary-container" },
+                      "onPrimaryContainer": { "$token": "on-primary-container" },
+                      "secondary": { "$token": "secondary" },
+                      "onSecondary": { "$token": "on-secondary" },
+                      "secondaryContainer": { "$token": "secondary-container" },
+                      "onSecondaryContainer": { "$token": "on-secondary-container" },
+                      "tertiary": { "$token": "tertiary" },
+                      "onTertiary": { "$token": "on-tertiary" },
+                      "tertiaryContainer": { "$token": "tertiary-container" },
+                      "onTertiaryContainer": { "$token": "on-tertiary-container" },
+                      "error": { "$token": "error" },
+                      "onError": { "$token": "on-error" },
+                      "errorContainer": { "$token": "error-container" },
+                      "onErrorContainer": { "$token": "on-error-container" },
+                      "background": { "$token": "background" },
+                      "onBackground": { "$token": "on-background" },
+                      "surface": { "$token": "surface" },
+                      "onSurface": { "$token": "on-surface" },
+                      "surfaceVariant": { "$token": "surface-variant" },
+                      "onSurfaceVariant": { "$token": "on-surface-variant" },
+                      "surfaceTint": { "$token": "surface-tint" },
+                      "inverseSurface": { "$token": "inverse-surface" },
+                      "inverseOnSurface": { "$token": "inverse-on-surface" },
+                      "inversePrimary": { "$token": "inverse-primary" },
+                      "outline": { "$token": "outline" },
+                      "outlineVariant": { "$token": "outline-variant" },
+                      "scrim": { "$token": "scrim" },
+                      "surfaceBright": { "$token": "surface-bright" },
+                      "surfaceDim": { "$token": "surface-dim" },
+                      "surfaceContainerLowest": { "$token": "surface-container-lowest" },
+                      "surfaceContainerLow": { "$token": "surface-container-low" },
+                      "surfaceContainer": { "$token": "surface-container" },
+                      "surfaceContainerHigh": { "$token": "surface-container-high" },
+                      "surfaceContainerHighest": { "$token": "surface-container-highest" }
                     },
                     "default": {
                       "$switch": "style",
-                      "cases": {
-                        "tonal": {
-                          "$token": "on-surface"
-                        }
-                      },
-                      "default": {
-                        "$token": "on-surface-variant"
-                      }
+                      "cases": { "tonal": { "$token": "on-surface" } },
+                      "default": { "$token": "on-surface-variant" }
                     }
                   },
                   "else": {
                     "$switch": "contentColor",
                     "cases": {
-                      "primary": {
-                        "$token": "primary"
-                      },
-                      "onPrimary": {
-                        "$token": "on-primary"
-                      },
-                      "primaryContainer": {
-                        "$token": "primary-container"
-                      },
-                      "onPrimaryContainer": {
-                        "$token": "on-primary-container"
-                      },
-                      "secondary": {
-                        "$token": "secondary"
-                      },
-                      "onSecondary": {
-                        "$token": "on-secondary"
-                      },
-                      "secondaryContainer": {
-                        "$token": "secondary-container"
-                      },
-                      "onSecondaryContainer": {
-                        "$token": "on-secondary-container"
-                      },
-                      "tertiary": {
-                        "$token": "tertiary"
-                      },
-                      "onTertiary": {
-                        "$token": "on-tertiary"
-                      },
-                      "tertiaryContainer": {
-                        "$token": "tertiary-container"
-                      },
-                      "onTertiaryContainer": {
-                        "$token": "on-tertiary-container"
-                      },
-                      "error": {
-                        "$token": "error"
-                      },
-                      "onError": {
-                        "$token": "on-error"
-                      },
-                      "errorContainer": {
-                        "$token": "error-container"
-                      },
-                      "onErrorContainer": {
-                        "$token": "on-error-container"
-                      },
-                      "background": {
-                        "$token": "background"
-                      },
-                      "onBackground": {
-                        "$token": "on-background"
-                      },
-                      "surface": {
-                        "$token": "surface"
-                      },
-                      "onSurface": {
-                        "$token": "on-surface"
-                      },
-                      "surfaceVariant": {
-                        "$token": "surface-variant"
-                      },
-                      "onSurfaceVariant": {
-                        "$token": "on-surface-variant"
-                      },
-                      "surfaceTint": {
-                        "$token": "surface-tint"
-                      },
-                      "inverseSurface": {
-                        "$token": "inverse-surface"
-                      },
-                      "inverseOnSurface": {
-                        "$token": "inverse-on-surface"
-                      },
-                      "inversePrimary": {
-                        "$token": "inverse-primary"
-                      },
-                      "outline": {
-                        "$token": "outline"
-                      },
-                      "outlineVariant": {
-                        "$token": "outline-variant"
-                      },
-                      "scrim": {
-                        "$token": "scrim"
-                      },
-                      "surfaceBright": {
-                        "$token": "surface-bright"
-                      },
-                      "surfaceDim": {
-                        "$token": "surface-dim"
-                      },
-                      "surfaceContainerLowest": {
-                        "$token": "surface-container-lowest"
-                      },
-                      "surfaceContainerLow": {
-                        "$token": "surface-container-low"
-                      },
-                      "surfaceContainer": {
-                        "$token": "surface-container"
-                      },
-                      "surfaceContainerHigh": {
-                        "$token": "surface-container-high"
-                      },
-                      "surfaceContainerHighest": {
-                        "$token": "surface-container-highest"
-                      }
+                      "primary": { "$token": "primary" },
+                      "onPrimary": { "$token": "on-primary" },
+                      "primaryContainer": { "$token": "primary-container" },
+                      "onPrimaryContainer": { "$token": "on-primary-container" },
+                      "secondary": { "$token": "secondary" },
+                      "onSecondary": { "$token": "on-secondary" },
+                      "secondaryContainer": { "$token": "secondary-container" },
+                      "onSecondaryContainer": { "$token": "on-secondary-container" },
+                      "tertiary": { "$token": "tertiary" },
+                      "onTertiary": { "$token": "on-tertiary" },
+                      "tertiaryContainer": { "$token": "tertiary-container" },
+                      "onTertiaryContainer": { "$token": "on-tertiary-container" },
+                      "error": { "$token": "error" },
+                      "onError": { "$token": "on-error" },
+                      "errorContainer": { "$token": "error-container" },
+                      "onErrorContainer": { "$token": "on-error-container" },
+                      "background": { "$token": "background" },
+                      "onBackground": { "$token": "on-background" },
+                      "surface": { "$token": "surface" },
+                      "onSurface": { "$token": "on-surface" },
+                      "surfaceVariant": { "$token": "surface-variant" },
+                      "onSurfaceVariant": { "$token": "on-surface-variant" },
+                      "surfaceTint": { "$token": "surface-tint" },
+                      "inverseSurface": { "$token": "inverse-surface" },
+                      "inverseOnSurface": { "$token": "inverse-on-surface" },
+                      "inversePrimary": { "$token": "inverse-primary" },
+                      "outline": { "$token": "outline" },
+                      "outlineVariant": { "$token": "outline-variant" },
+                      "scrim": { "$token": "scrim" },
+                      "surfaceBright": { "$token": "surface-bright" },
+                      "surfaceDim": { "$token": "surface-dim" },
+                      "surfaceContainerLowest": { "$token": "surface-container-lowest" },
+                      "surfaceContainerLow": { "$token": "surface-container-low" },
+                      "surfaceContainer": { "$token": "surface-container" },
+                      "surfaceContainerHigh": { "$token": "surface-container-high" },
+                      "surfaceContainerHighest": { "$token": "surface-container-highest" }
                     },
                     "default": {
                       "$switch": "style",
                       "cases": {
-                        "filled": {
-                          "$token": "on-primary"
-                        },
-                        "tonal": {
-                          "$token": "on-secondary-container"
-                        },
-                        "outlined": {
-                          "$token": "on-surface-variant"
-                        },
-                        "elevated": {
-                          "$token": "primary"
-                        },
-                        "text": {
-                          "$token": "primary"
-                        }
+                        "filled": { "$token": "on-primary" },
+                        "tonal": { "$token": "on-secondary-container" },
+                        "outlined": { "$token": "on-surface-variant" },
+                        "elevated": { "$token": "primary" },
+                        "text": { "$token": "primary" }
                       },
-                      "default": {
-                        "$token": "on-primary"
-                      }
+                      "default": { "$token": "on-primary" }
                     }
                   }
                 },
                 "opacity": {
-                  "$if": {
-                    "$eq": ["enabled", "false"]
-                  },
-                  "then": {
-                    "$token": "state-disabled-content"
-                  },
+                  "$if": { "$eq": ["enabled", "false"] },
+                  "then": { "$token": "state-disabled-content" },
                   "else": 1
                 },
                 "height": "hug",
                 "width": "hug",
                 "maxWidth": {
                   "$sub": [
+                    { "$size": "width" },
                     {
-                      "$size": "width"
-                    },
-                    {
-                      "$if": {
-                        "$has": "icon"
-                      },
+                      "$if": { "$has": "icon" },
                       "then": {
-                        "$if": {
-                          "$eq": ["style", "text"]
-                        },
+                        "$if": { "$eq": ["style", "text"] },
                         "then": 54,
                         "else": 66
                       },
                       "else": {
-                        "$if": {
-                          "$eq": ["style", "text"]
-                        },
+                        "$if": { "$eq": ["style", "text"] },
                         "then": 24,
                         "else": 48
                       }
@@ -1366,43 +677,12 @@
               {
                 "type": "frame",
                 "name": "trailing inset",
-                "visible": {
-                  "$or": [
-                    {
-                      "$has": "horizontal"
-                    },
-                    {
-                      "$has": "vertical"
-                    }
-                  ]
-                },
+                "visible": { "$or": [{ "$has": "horizontal" }, { "$has": "vertical" }] },
                 "width": {
-                  "$max": [
-                    0,
-                    {
-                      "$sub": [
-                        {
-                          "$field": "horizontal",
-                          "default": 24
-                        },
-                        8
-                      ]
-                    }
-                  ]
+                  "$max": [0, { "$sub": [{ "$field": "horizontal", "default": 24 }, 8] }]
                 },
                 "height": {
-                  "$add": [
-                    {
-                      "$mul": [
-                        {
-                          "$field": "vertical",
-                          "default": 8
-                        },
-                        2
-                      ]
-                    },
-                    24
-                  ]
+                  "$add": [{ "$mul": [{ "$field": "vertical", "default": 8 }, 2] }, 24]
                 },
                 "children": []
               }
@@ -1411,6 +691,147 @@
         ],
         "minHeight": 40
       }
-    ]
+    ],
+    "let": {
+      "raio": {
+        "$switch": "shape",
+        "cases": {
+          "none": { "$token": "corner-none" },
+          "extraSmall": { "$token": "corner-extra-small" },
+          "small": { "$token": "corner-small" },
+          "medium": { "$token": "corner-medium" },
+          "large": { "$token": "corner-large" },
+          "extraLarge": { "$token": "corner-extra-large" }
+        },
+        "default": { "$token": "corner-full" }
+      },
+      "fundo": {
+        "$if": { "$eq": ["enabled", "false"] },
+        "then": "none",
+        "else": {
+          "$switch": "containerColor",
+          "cases": {
+            "primary": { "$token": "primary" },
+            "onPrimary": { "$token": "on-primary" },
+            "primaryContainer": { "$token": "primary-container" },
+            "onPrimaryContainer": { "$token": "on-primary-container" },
+            "secondary": { "$token": "secondary" },
+            "onSecondary": { "$token": "on-secondary" },
+            "secondaryContainer": { "$token": "secondary-container" },
+            "onSecondaryContainer": { "$token": "on-secondary-container" },
+            "tertiary": { "$token": "tertiary" },
+            "onTertiary": { "$token": "on-tertiary" },
+            "tertiaryContainer": { "$token": "tertiary-container" },
+            "onTertiaryContainer": { "$token": "on-tertiary-container" },
+            "error": { "$token": "error" },
+            "onError": { "$token": "on-error" },
+            "errorContainer": { "$token": "error-container" },
+            "onErrorContainer": { "$token": "on-error-container" },
+            "background": { "$token": "background" },
+            "onBackground": { "$token": "on-background" },
+            "surface": { "$token": "surface" },
+            "onSurface": { "$token": "on-surface" },
+            "surfaceVariant": { "$token": "surface-variant" },
+            "onSurfaceVariant": { "$token": "on-surface-variant" },
+            "surfaceTint": { "$token": "surface-tint" },
+            "inverseSurface": { "$token": "inverse-surface" },
+            "inverseOnSurface": { "$token": "inverse-on-surface" },
+            "inversePrimary": { "$token": "inverse-primary" },
+            "outline": { "$token": "outline" },
+            "outlineVariant": { "$token": "outline-variant" },
+            "scrim": { "$token": "scrim" },
+            "surfaceBright": { "$token": "surface-bright" },
+            "surfaceDim": { "$token": "surface-dim" },
+            "surfaceContainerLowest": { "$token": "surface-container-lowest" },
+            "surfaceContainerLow": { "$token": "surface-container-low" },
+            "surfaceContainer": { "$token": "surface-container" },
+            "surfaceContainerHigh": { "$token": "surface-container-high" },
+            "surfaceContainerHighest": { "$token": "surface-container-highest" }
+          },
+          "default": {
+            "$switch": "style",
+            "cases": {
+              "filled": { "$token": "primary" },
+              "tonal": { "$token": "secondary-container" },
+              "elevated": { "$token": "surface-container-low" }
+            },
+            "default": "none"
+          }
+        }
+      },
+      "eSet": {
+        "$if": { "$eq": ["enabled", "false"] },
+        "then": { "$if": { "$has": "disabledElevation" }, "then": 1, "else": 0 },
+        "else": {
+          "$switch": "interaction",
+          "cases": {
+            "pressed": { "$if": { "$has": "pressedElevation" }, "then": 1, "else": 0 },
+            "focused": { "$if": { "$has": "focusedElevation" }, "then": 1, "else": 0 },
+            "hovered": { "$if": { "$has": "hoveredElevation" }, "then": 1, "else": 0 }
+          },
+          "default": { "$if": { "$has": "defaultElevation" }, "then": 1, "else": 0 }
+        }
+      },
+      "elev": {
+        "$if": { "$eq": ["enabled", "false"] },
+        "then": { "$field": "disabledElevation", "default": 0 },
+        "else": {
+          "$switch": "interaction",
+          "cases": {
+            "pressed": { "$field": "pressedElevation", "default": 0 },
+            "focused": { "$field": "focusedElevation", "default": 0 },
+            "hovered": { "$field": "hoveredElevation", "default": 0 }
+          },
+          "default": { "$field": "defaultElevation", "default": 0 }
+        }
+      },
+      "bw": { "$field": "borderWidth", "default": 1 },
+      "bcor": {
+        "$if": { "$has": "color" },
+        "then": {
+          "$switch": "color",
+          "cases": {
+            "primary": { "$token": "primary" },
+            "onPrimary": { "$token": "on-primary" },
+            "primaryContainer": { "$token": "primary-container" },
+            "onPrimaryContainer": { "$token": "on-primary-container" },
+            "secondary": { "$token": "secondary" },
+            "onSecondary": { "$token": "on-secondary" },
+            "secondaryContainer": { "$token": "secondary-container" },
+            "onSecondaryContainer": { "$token": "on-secondary-container" },
+            "tertiary": { "$token": "tertiary" },
+            "onTertiary": { "$token": "on-tertiary" },
+            "tertiaryContainer": { "$token": "tertiary-container" },
+            "onTertiaryContainer": { "$token": "on-tertiary-container" },
+            "error": { "$token": "error" },
+            "onError": { "$token": "on-error" },
+            "errorContainer": { "$token": "error-container" },
+            "onErrorContainer": { "$token": "on-error-container" },
+            "background": { "$token": "background" },
+            "onBackground": { "$token": "on-background" },
+            "surface": { "$token": "surface" },
+            "onSurface": { "$token": "on-surface" },
+            "surfaceVariant": { "$token": "surface-variant" },
+            "onSurfaceVariant": { "$token": "on-surface-variant" },
+            "surfaceTint": { "$token": "surface-tint" },
+            "inverseSurface": { "$token": "inverse-surface" },
+            "inverseOnSurface": { "$token": "inverse-on-surface" },
+            "inversePrimary": { "$token": "inverse-primary" },
+            "outline": { "$token": "outline" },
+            "outlineVariant": { "$token": "outline-variant" },
+            "scrim": { "$token": "scrim" },
+            "surfaceBright": { "$token": "surface-bright" },
+            "surfaceDim": { "$token": "surface-dim" },
+            "surfaceContainerLowest": { "$token": "surface-container-lowest" },
+            "surfaceContainerLow": { "$token": "surface-container-low" },
+            "surfaceContainer": { "$token": "surface-container" },
+            "surfaceContainerHigh": { "$token": "surface-container-high" },
+            "surfaceContainerHighest": { "$token": "surface-container-highest" }
+          },
+          "default": { "$token": "outline-variant" }
+        },
+        "else": { "$token": "outline-variant" }
+      }
+    }
   }
 }

@@ -788,6 +788,21 @@ describe('parseComponent: numeric operations and comparisons (format 4)', () => 
       'needs 1 operand',
     );
     expectProblem(
+      problems({ gap: { $ln: [1, 2] } }),
+      'template.layout.gap.$ln',
+      'needs 1 operand',
+    );
+    expectProblem(
+      problems({ gap: { $log: [1] } }),
+      'template.layout.gap.$log',
+      'needs 2 operands',
+    );
+    expectProblem(
+      problems({ gap: { $log: [1, 2, 3] } }),
+      'template.layout.gap.$log',
+      'needs 2 operands',
+    );
+    expectProblem(
       problems({ visible: { $gt: [1] } }),
       'template.visible.$gt',
       'needs 2 operands',

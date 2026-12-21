@@ -3907,7 +3907,7 @@ function checkScreen(value: unknown, path: string, out: Ctx): void {
 }
 
 /** `anchor` (v4 only, root only): `side`, `align` and `offset { main, cross }`, all optional. */
-function checkAnchor(value: unknown, path: string, out: Ctx): void {
+function checkAnchor(value: unknown, path: string, version: unknown, out: Ctx): void {
   if (!isRecord(value)) return add(out, path, 'expected an object');
   checkKeys(value, ['side', 'align', 'offset'], path, out);
   if ('side' in value) oneOf(ANCHOR_SIDES)(value.side, join(path, 'side'), out);
@@ -3918,8 +3918,36 @@ function checkAnchor(value: unknown, path: string, out: Ctx): void {
   if (!isRecord(offset)) return add(out, at, 'expected an object');
   checkKeys(offset, ['main', 'cross'], at, out);
   for (const axis of ['main', 'cross'])
-    if (axis in offset && !isFiniteNumber(offset[axis]))
-      add(out, join(at, axis), 'expected a number');
+    if (axis in offset) checkOffsetAxis(offset[axis], join(at, axis), version, out);
+}
+
+/** An `anchor.offset` axis: a number or a numeric expression (evaluated with the instance's values, as `weight` is). */
+function checkOffsetAxis(value: unknown, path: string, version: unknown, out: Ctx): void {
+  checkExpr(value, path, checkNumber, out);
+  if (!isExprObject(value)) return;
+  sizingForbiddenOps(value, path, out);
+  noContainerInOffset(value, path, out);
+  out.issues.push(...styleFieldIssues(version, value, path));
+  out.issues.push(...authorshipFieldIssues(version, value, path));
+}
+
+/** The offset is evaluated outside the drawing, where there is no container: `$container.*` would always be empty. */
+function noContainerInOffset(value: unknown, path: string, out: Ctx): void {
+  const walk = (node: unknown, at: string): void => {
+    if (Array.isArray(node)) return node.forEach((n, i) => walk(n, `${at}[${i}]`));
+    if (!isRecord(node)) return;
+    for (const [key, v] of Object.entries(node)) {
+      const cited = citedField(key, v);
+      if (cited !== undefined && isContainerFieldName(cited.name))
+        add(
+          out,
+          `${join(at, key)}${cited.suffix}`,
+          '$container is not valid in anchor.offset',
+        );
+      walk(v, join(at, key));
+    }
+  };
+  walk(value, path);
 }
 
 /** The file's problems and the `template` without `let` or `$var` (what the engine reads). */
@@ -4050,7 +4078,7 @@ function collectIssues(
   }
 
   if ('anchor' in input) {
-    checkAnchor(input.anchor, 'anchor', out);
+    checkAnchor(input.anchor, 'anchor', version, out);
     if (typeof version === 'number' && version < COMPONENT_FORMAT_VERSION_FIDELITY)
       add(out, 'anchor', V4_ONLY_MESSAGE);
   }
@@ -4462,5 +4490,7 @@ export function collectFieldKeys(component: ComponentFile): string[] {
   const keys = referencedFields(component.template);
   referencedFields(component.weight, keys);
   referencedFields(component.sizing, keys);
+  referencedFields(component.anchor?.offset?.main, keys);
+  referencedFields(component.anchor?.offset?.cross, keys);
   return [...keys].sort();
 }

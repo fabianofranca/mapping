@@ -81,36 +81,11 @@ async function bundleInputs(): Promise<string[]> {
     .filter((path) => !path.startsWith('wasm:') && !path.startsWith('stub:'));
 }
 
-/** Signature extractor bundle inputs (`signature/main.ts`), outside node_modules. */
-async function signatureInputs(): Promise<string[]> {
-  const result = await build({
-    entryPoints: ['signature/main.ts'],
-    bundle: true,
-    platform: 'node',
-    format: 'esm',
-    write: false,
-    metafile: true,
-    logLevel: 'silent',
-  });
-  return Object.keys(result.metafile.inputs)
-    .filter((key) => !key.includes('node_modules'))
-    .map((key) => (key.startsWith('/') ? relative(ROOT, key) : key));
-}
-
 describe('MCP release inputs', () => {
-  it('the signature extractor: everything esbuild bundles and the signature/ folder are in the list', async () => {
-    const { readdirSync, statSync } = await import('node:fs');
-    const inputs = await signatureInputs();
-    expect(inputs).toContain('signature/main.ts');
-    expect(inputs.filter((path) => !isReleaseInput(path))).toEqual([]);
-    expect(RELEASE_INPUTS).toContain('signature/');
-    const walk = (dir: string): string[] =>
-      readdirSync(dir).flatMap((name) => {
-        const path = `${dir}/${name}`;
-        return statSync(path).isDirectory() ? walk(path) : [path];
-      });
-    for (const path of walk('signature')) expect(isReleaseInput(path), path).toBe(true);
-  }, 60_000);
+  it('the list has no signature/ folder (the extractor left the release)', () => {
+    expect(RELEASE_INPUTS).not.toContain('signature/');
+    expect(isReleaseInput('signature/main.ts')).toBe(false);
+  });
 
   it('the list covers everything esbuild bundles (outside node_modules)', async () => {
     const inputs = await bundleInputs();
@@ -129,7 +104,7 @@ describe('MCP release inputs', () => {
     // The archive plugin reads these files outside esbuild's graph (they never show in the `metafile`): only the list
     // makes a change to one of them raise the MCP version.
     const files = referenceSourceFiles(ROOT).map((file) => relative(ROOT, file));
-    expect(files.length).toBeGreaterThan(300);
+    expect(files.length).toBeGreaterThan(250);
     for (const file of files) expect(isReleaseInput(file), file).toBe(true);
     for (const { source } of REFERENCE_LIBRARIES) {
       expect(

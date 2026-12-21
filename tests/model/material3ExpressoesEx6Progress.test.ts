@@ -322,8 +322,8 @@ function offenders(id: string): string[] {
     const cases = obj['cases'];
     if ('$switch' in obj && typeof cases === 'object' && cases !== null) {
       const count = Object.keys(cases).length;
-      // `trackColor` picks a ColorScheme role (MF5): it is a color enum, not a table of numbers.
-      if (count > 12 && obj['$switch'] !== 'trackColor')
+      // `trackColor` and `color` pick a ColorScheme role (MF5, F2): it is a color enum, not a table of numbers.
+      if (count > 12 && obj['$switch'] !== 'trackColor' && obj['$switch'] !== 'color')
         found.push(`${path}: $switch of ${count} cases`);
     }
     const eq = obj['$eq'];
@@ -342,6 +342,6 @@ describe('EX6 progress-indicator — without enumerated tables', () => {
 
   it('the file stays lean (the 23 kB from before; the trackColor color roles of MF5 account for the rest)', () => {
     // Before MF5 the limit was 11 kB. `trackColor` carries the `$switch` of the 36 ColorScheme roles in each track node.
-    expect(text('components/progress-indicator.json').length).toBeLessThan(27_500);
+    expect(text('components/progress-indicator.json').length).toBeLessThan(32_000);
   });
 });

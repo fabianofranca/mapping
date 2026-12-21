@@ -85,7 +85,6 @@ export const specMessages = {
   'spec.optionsRequired': 'required and not empty in an enum',
   'spec.optionsBlank': 'options cannot be empty',
   'spec.optionsRepeated': 'repeated options',
-  'spec.optionsOnlyEnum': 'only allowed in an enum',
   'spec.onlyStringField': 'only allowed in a string field or column',
   // `formatVersion` 39
   'spec.onlyPersonField': 'only allowed in a person field',
@@ -270,7 +269,7 @@ export const specMessages = {
   'spec.formatVersionInvalid': 'must be {versions} or {last}',
   // Format version, external sources and fonts (typefaces)
   'spec.onlyFormat': 'only allowed with formatVersion {version}',
-  // Platform layout (`platforms[].layout`, `formatVersion` 45)
+  // Platform layout (`platforms[].layout`, `formatVersion` 46)
   'spec.fieldToMarkingValues':
     '"values" only applies to the "align" and "justify" properties',
   'spec.fieldToMarkingTarget': '"{value}" is not one of start, center, end or stretch',
@@ -279,6 +278,7 @@ export const specMessages = {
   'spec.layoutPlaceholder':
     'unknown placeholder "{name}"; use weight, align, justify, span or place',
   'spec.onlyUpToFormat': 'only allowed up to formatVersion {version}',
+  'spec.nullNeedsBaseKey': 'null only removes a key the base declares',
   'spec.sourceNeedsNameOrPath': 'required when there is no path',
   // File formats (`fileFormats`, formatVersion 20)
   'spec.fileFormatsShape': 'must be a list of file formats',
@@ -321,16 +321,8 @@ export const specMessages = {
     'invalid path "{path}" ("[*]" is only valid in roots[].path of an origin)',
   'spec.ignoreRepeated': '"{prop}" repeated',
   // Field templates, calls and formats (formatVersion 16, `specSignature.ts`)
-  'spec.likeNotField': '"{like}" is not a field of a type in the specialization',
   'spec.formatNeedsPlaceholder': 'the template must contain {placeholder}',
-  'spec.modelTypeInvalid': '"{value}" is invalid; use "number", "string" or "enum"',
-  'spec.optionsNotTextList': 'must be a list of non-empty texts',
-  'spec.optionsRequiredInEnum': 'required in enum',
-  'spec.expandParamsRequired':
-    'declare at least one parameter (name → type in the source)',
   'spec.mustBeNonEmptyText': 'must be non-empty text',
-  'spec.modelFormRequired': 'declare a form: "like", "type", "expand" or "ignore"',
-  'spec.modelFormsConflict': 'use only one form: {forms}',
   'spec.mustBeTrue': 'must be true',
   'spec.callNotDeclared': '"{call}" is not in calls',
   'spec.exampleSystemUndeclared': 'system "{system}" is not declared in origins',

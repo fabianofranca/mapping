@@ -7,7 +7,6 @@ import componentFormat from '../docs/COMPONENT-FORMAT.md?raw';
 import format from '../docs/FORMAT.md?raw';
 import model from '../docs/MODEL.md?raw';
 import pluginFormat from '../docs/PLUGIN-FORMAT.md?raw';
-import signatureFormat from '../docs/SIGNATURE-FORMAT.md?raw';
 import specFormat from '../docs/SPEC-FORMAT.md?raw';
 import treeFormat from '../docs/TREE-FORMAT.md?raw';
 
@@ -58,14 +57,6 @@ export const DOC_RESOURCES: readonly DocResource[] = [
     description:
       'Contract (contract 1) of the plugin of a specialization file format (fileFormats): the script shape (generate and parse), the projection the plugin receives, the result it may return (the allowed operations), the limits of a call and the errors.',
     text: pluginFormat,
-  },
-  {
-    name: 'signature-format',
-    uri: 'mapping-docs://SIGNATURE-FORMAT.md',
-    title: 'Signature sheet format',
-    description:
-      "Format of a component's signature sheet (mapping-signature, formatVersion 1): the source, the parameters with role, type, default and value, the factories and the documentation; the v16 specialization cites it in code.signature.",
-    text: signatureFormat,
   },
   {
     name: 'component-format',

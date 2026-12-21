@@ -3,10 +3,9 @@ import { openMergeReview } from '../../app/historyView';
 import { openProject } from '../../app/controller';
 import { t } from '../../i18n';
 import type { DiscardMergeResult, GitHistory } from '../../store/gitHistory';
-import { showToast } from '../../store/ui';
+import { carryToast } from '../../store/ui';
 import { Button } from '../controls';
 import { Dialog } from '../Dialog';
-import { useOptionalEditor } from '../EditorContext';
 import { Icon } from '../icons';
 import { Notice } from '../Notice';
 import { incompleteStepText, repoRefusalText } from './mergeText';
@@ -78,7 +77,6 @@ function ConfirmDiscard({
 
 /** Discard merge: the confirmation, then `git merge --abort`; the failure stays beside the button. */
 export function DiscardMergeButton({ history }: { readonly history: GitHistory }) {
-  const ui = useOptionalEditor()?.ui;
   const [asking, setAsking] = useState(false);
   const [running, setRunning] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -91,7 +89,7 @@ export function DiscardMergeButton({ history }: { readonly history: GitHistory }
       setAsking(false);
       const text = discardFailureText(result);
       setFailure(text);
-      if (text === null && ui) showToast(ui, t('history.mergeNotice.discarded'));
+      if (text === null) carryToast(t('history.mergeNotice.discarded'));
     };
     void history.discardMerge().then(done, () => done({ status: 'error' }));
   };
@@ -139,6 +137,17 @@ function TerminalHelp() {
   );
 }
 
+/**
+ * The merge proposal Review merge opens, only while its folder is still in the open project's list
+ * (#5291, decision 18 of #5290): Conclude merge… removes it, and a canceled commit dialog leaves the
+ * merge with no proposal to open.
+ */
+function reviewableProposalId(proposalId: string | null): string | null {
+  if (proposalId === null) return null;
+  const list = openProject.value?.session.proposals.list.value;
+  return list?.some((p) => p.id === proposalId) ? proposalId : null;
+}
+
 export function MergeInProgressNotice({
   history,
   onCommit,
@@ -148,6 +157,7 @@ export function MergeInProgressNotice({
 }) {
   const merge = history.mergeInProgress.value;
   if (merge === null) return null;
+  const reviewId = reviewableProposalId(merge.proposalId);
   return (
     <div
       class="merge-notice"
@@ -161,9 +171,7 @@ export function MergeInProgressNotice({
         title={t('history.mergeNotice.title', { branch: merge.branchLabel })}
         actions={
           <>
-            {merge.proposalId !== null && (
-              <ReviewMergeButton proposalId={merge.proposalId} />
-            )}
+            {reviewId !== null && <ReviewMergeButton proposalId={reviewId} />}
             <Button size="sm" variant="primary" data-merge-commit onClick={onCommit}>
               <Icon name="check" />
               {t('history.mergeNotice.commit')}

@@ -4,7 +4,10 @@
   "id": "slider",
   "name": "Slider",
   "description": "44 slider: 16 track in secondary container, active segment in primary and a 4 × 44 handle with a 6 gap (SliderTokens). The values are numbers from 0 to 1; with steps the handle goes to the nearest step and the ticks are exactly those of steps; when they do not fit (less than 1 of space between centers, or more than 1000 ticks), each segment becomes a 4 strip. In range there are two handles.",
-  "size": { "width": 328, "height": 48 },
+  "size": {
+    "width": 328,
+    "height": 48
+  },
   "sizing": {
     "width": {
       "$switch": "width",
@@ -19,7 +22,9 @@
     },
     "height": 48
   },
-  "weight": { "$field": "weight" },
+  "weight": {
+    "$field": "weight"
+  },
   "preview": {
     "type": "single",
     "value": 0.5,
@@ -32,16 +37,73 @@
     "type": "frame",
     "name": "slider",
     "let": {
-      "n": { "$max": [{ "$floor": { "$field": "steps", "default": 0 } }, 0] },
-      "parts": { "$add": [{ "$var": "n" }, 1] },
-      "sp": { "$div": [{ "$sub": [{ "$size": "width" }, 20] }, { "$var": "parts" }] },
+      "n": {
+        "$max": [
+          {
+            "$floor": {
+              "$field": "steps",
+              "default": 0
+            }
+          },
+          0
+        ]
+      },
+      "parts": {
+        "$add": [
+          {
+            "$var": "n"
+          },
+          1
+        ]
+      },
+      "sp": {
+        "$div": [
+          {
+            "$sub": [
+              {
+                "$size": "width"
+              },
+              20
+            ]
+          },
+          {
+            "$var": "parts"
+          }
+        ]
+      },
       "dense": {
         "$and": [
-          { "$gte": [{ "$var": "n" }, 1] },
+          {
+            "$gte": [
+              {
+                "$var": "n"
+              },
+              1
+            ]
+          },
           {
             "$or": [
-              { "$lt": [{ "$var": "sp" }, 1] },
-              { "$gt": [{ "$add": [{ "$var": "n" }, 2] }, 1000] }
+              {
+                "$lt": [
+                  {
+                    "$var": "sp"
+                  },
+                  1
+                ]
+              },
+              {
+                "$gt": [
+                  {
+                    "$add": [
+                      {
+                        "$var": "n"
+                      },
+                      2
+                    ]
+                  },
+                  1000
+                ]
+              }
             ]
           }
         ]
@@ -49,8 +111,19 @@
       "first": {
         "$round": {
           "$mul": [
-            { "$clamp": [{ "$field": "valueStart", "default": 0.2 }, 0, 1] },
-            { "$var": "parts" }
+            {
+              "$clamp": [
+                {
+                  "$field": "valueStart",
+                  "default": 0.2
+                },
+                0,
+                1
+              ]
+            },
+            {
+              "$var": "parts"
+            }
           ]
         }
       },
@@ -60,33 +133,1193 @@
             {
               "$clamp": [
                 {
-                  "$if": { "$eq": ["type", "range"] },
-                  "then": { "$field": "valueEnd", "default": 0.8 },
-                  "else": { "$field": "value", "default": 0.5 }
+                  "$if": {
+                    "$eq": ["type", "range"]
+                  },
+                  "then": {
+                    "$field": "valueEnd",
+                    "default": 0.8
+                  },
+                  "else": {
+                    "$field": "value",
+                    "default": 0.5
+                  }
                 },
                 0,
                 1
               ]
             },
-            { "$var": "parts" }
+            {
+              "$var": "parts"
+            }
           ]
         }
+      },
+      "vThumbColor": {
+        "$switch": "thumbColor",
+        "cases": {
+          "primary": {
+            "$token": "primary"
+          },
+          "onPrimary": {
+            "$token": "on-primary"
+          },
+          "primaryContainer": {
+            "$token": "primary-container"
+          },
+          "onPrimaryContainer": {
+            "$token": "on-primary-container"
+          },
+          "secondary": {
+            "$token": "secondary"
+          },
+          "onSecondary": {
+            "$token": "on-secondary"
+          },
+          "secondaryContainer": {
+            "$token": "secondary-container"
+          },
+          "onSecondaryContainer": {
+            "$token": "on-secondary-container"
+          },
+          "tertiary": {
+            "$token": "tertiary"
+          },
+          "onTertiary": {
+            "$token": "on-tertiary"
+          },
+          "tertiaryContainer": {
+            "$token": "tertiary-container"
+          },
+          "onTertiaryContainer": {
+            "$token": "on-tertiary-container"
+          },
+          "error": {
+            "$token": "error"
+          },
+          "onError": {
+            "$token": "on-error"
+          },
+          "errorContainer": {
+            "$token": "error-container"
+          },
+          "onErrorContainer": {
+            "$token": "on-error-container"
+          },
+          "background": {
+            "$token": "background"
+          },
+          "onBackground": {
+            "$token": "on-background"
+          },
+          "surface": {
+            "$token": "surface"
+          },
+          "onSurface": {
+            "$token": "on-surface"
+          },
+          "surfaceVariant": {
+            "$token": "surface-variant"
+          },
+          "onSurfaceVariant": {
+            "$token": "on-surface-variant"
+          },
+          "surfaceTint": {
+            "$token": "surface-tint"
+          },
+          "inverseSurface": {
+            "$token": "inverse-surface"
+          },
+          "inverseOnSurface": {
+            "$token": "inverse-on-surface"
+          },
+          "inversePrimary": {
+            "$token": "inverse-primary"
+          },
+          "outline": {
+            "$token": "outline"
+          },
+          "outlineVariant": {
+            "$token": "outline-variant"
+          },
+          "scrim": {
+            "$token": "scrim"
+          },
+          "surfaceBright": {
+            "$token": "surface-bright"
+          },
+          "surfaceDim": {
+            "$token": "surface-dim"
+          },
+          "surfaceContainerLowest": {
+            "$token": "surface-container-lowest"
+          },
+          "surfaceContainerLow": {
+            "$token": "surface-container-low"
+          },
+          "surfaceContainer": {
+            "$token": "surface-container"
+          },
+          "surfaceContainerHigh": {
+            "$token": "surface-container-high"
+          },
+          "surfaceContainerHighest": {
+            "$token": "surface-container-highest"
+          }
+        },
+        "default": "none"
+      },
+      "vActiveTrackColor": {
+        "$switch": "activeTrackColor",
+        "cases": {
+          "primary": {
+            "$token": "primary"
+          },
+          "onPrimary": {
+            "$token": "on-primary"
+          },
+          "primaryContainer": {
+            "$token": "primary-container"
+          },
+          "onPrimaryContainer": {
+            "$token": "on-primary-container"
+          },
+          "secondary": {
+            "$token": "secondary"
+          },
+          "onSecondary": {
+            "$token": "on-secondary"
+          },
+          "secondaryContainer": {
+            "$token": "secondary-container"
+          },
+          "onSecondaryContainer": {
+            "$token": "on-secondary-container"
+          },
+          "tertiary": {
+            "$token": "tertiary"
+          },
+          "onTertiary": {
+            "$token": "on-tertiary"
+          },
+          "tertiaryContainer": {
+            "$token": "tertiary-container"
+          },
+          "onTertiaryContainer": {
+            "$token": "on-tertiary-container"
+          },
+          "error": {
+            "$token": "error"
+          },
+          "onError": {
+            "$token": "on-error"
+          },
+          "errorContainer": {
+            "$token": "error-container"
+          },
+          "onErrorContainer": {
+            "$token": "on-error-container"
+          },
+          "background": {
+            "$token": "background"
+          },
+          "onBackground": {
+            "$token": "on-background"
+          },
+          "surface": {
+            "$token": "surface"
+          },
+          "onSurface": {
+            "$token": "on-surface"
+          },
+          "surfaceVariant": {
+            "$token": "surface-variant"
+          },
+          "onSurfaceVariant": {
+            "$token": "on-surface-variant"
+          },
+          "surfaceTint": {
+            "$token": "surface-tint"
+          },
+          "inverseSurface": {
+            "$token": "inverse-surface"
+          },
+          "inverseOnSurface": {
+            "$token": "inverse-on-surface"
+          },
+          "inversePrimary": {
+            "$token": "inverse-primary"
+          },
+          "outline": {
+            "$token": "outline"
+          },
+          "outlineVariant": {
+            "$token": "outline-variant"
+          },
+          "scrim": {
+            "$token": "scrim"
+          },
+          "surfaceBright": {
+            "$token": "surface-bright"
+          },
+          "surfaceDim": {
+            "$token": "surface-dim"
+          },
+          "surfaceContainerLowest": {
+            "$token": "surface-container-lowest"
+          },
+          "surfaceContainerLow": {
+            "$token": "surface-container-low"
+          },
+          "surfaceContainer": {
+            "$token": "surface-container"
+          },
+          "surfaceContainerHigh": {
+            "$token": "surface-container-high"
+          },
+          "surfaceContainerHighest": {
+            "$token": "surface-container-highest"
+          }
+        },
+        "default": "none"
+      },
+      "vActiveTickColor": {
+        "$switch": "activeTickColor",
+        "cases": {
+          "primary": {
+            "$token": "primary"
+          },
+          "onPrimary": {
+            "$token": "on-primary"
+          },
+          "primaryContainer": {
+            "$token": "primary-container"
+          },
+          "onPrimaryContainer": {
+            "$token": "on-primary-container"
+          },
+          "secondary": {
+            "$token": "secondary"
+          },
+          "onSecondary": {
+            "$token": "on-secondary"
+          },
+          "secondaryContainer": {
+            "$token": "secondary-container"
+          },
+          "onSecondaryContainer": {
+            "$token": "on-secondary-container"
+          },
+          "tertiary": {
+            "$token": "tertiary"
+          },
+          "onTertiary": {
+            "$token": "on-tertiary"
+          },
+          "tertiaryContainer": {
+            "$token": "tertiary-container"
+          },
+          "onTertiaryContainer": {
+            "$token": "on-tertiary-container"
+          },
+          "error": {
+            "$token": "error"
+          },
+          "onError": {
+            "$token": "on-error"
+          },
+          "errorContainer": {
+            "$token": "error-container"
+          },
+          "onErrorContainer": {
+            "$token": "on-error-container"
+          },
+          "background": {
+            "$token": "background"
+          },
+          "onBackground": {
+            "$token": "on-background"
+          },
+          "surface": {
+            "$token": "surface"
+          },
+          "onSurface": {
+            "$token": "on-surface"
+          },
+          "surfaceVariant": {
+            "$token": "surface-variant"
+          },
+          "onSurfaceVariant": {
+            "$token": "on-surface-variant"
+          },
+          "surfaceTint": {
+            "$token": "surface-tint"
+          },
+          "inverseSurface": {
+            "$token": "inverse-surface"
+          },
+          "inverseOnSurface": {
+            "$token": "inverse-on-surface"
+          },
+          "inversePrimary": {
+            "$token": "inverse-primary"
+          },
+          "outline": {
+            "$token": "outline"
+          },
+          "outlineVariant": {
+            "$token": "outline-variant"
+          },
+          "scrim": {
+            "$token": "scrim"
+          },
+          "surfaceBright": {
+            "$token": "surface-bright"
+          },
+          "surfaceDim": {
+            "$token": "surface-dim"
+          },
+          "surfaceContainerLowest": {
+            "$token": "surface-container-lowest"
+          },
+          "surfaceContainerLow": {
+            "$token": "surface-container-low"
+          },
+          "surfaceContainer": {
+            "$token": "surface-container"
+          },
+          "surfaceContainerHigh": {
+            "$token": "surface-container-high"
+          },
+          "surfaceContainerHighest": {
+            "$token": "surface-container-highest"
+          }
+        },
+        "default": "none"
+      },
+      "vInactiveTrackColor": {
+        "$switch": "inactiveTrackColor",
+        "cases": {
+          "primary": {
+            "$token": "primary"
+          },
+          "onPrimary": {
+            "$token": "on-primary"
+          },
+          "primaryContainer": {
+            "$token": "primary-container"
+          },
+          "onPrimaryContainer": {
+            "$token": "on-primary-container"
+          },
+          "secondary": {
+            "$token": "secondary"
+          },
+          "onSecondary": {
+            "$token": "on-secondary"
+          },
+          "secondaryContainer": {
+            "$token": "secondary-container"
+          },
+          "onSecondaryContainer": {
+            "$token": "on-secondary-container"
+          },
+          "tertiary": {
+            "$token": "tertiary"
+          },
+          "onTertiary": {
+            "$token": "on-tertiary"
+          },
+          "tertiaryContainer": {
+            "$token": "tertiary-container"
+          },
+          "onTertiaryContainer": {
+            "$token": "on-tertiary-container"
+          },
+          "error": {
+            "$token": "error"
+          },
+          "onError": {
+            "$token": "on-error"
+          },
+          "errorContainer": {
+            "$token": "error-container"
+          },
+          "onErrorContainer": {
+            "$token": "on-error-container"
+          },
+          "background": {
+            "$token": "background"
+          },
+          "onBackground": {
+            "$token": "on-background"
+          },
+          "surface": {
+            "$token": "surface"
+          },
+          "onSurface": {
+            "$token": "on-surface"
+          },
+          "surfaceVariant": {
+            "$token": "surface-variant"
+          },
+          "onSurfaceVariant": {
+            "$token": "on-surface-variant"
+          },
+          "surfaceTint": {
+            "$token": "surface-tint"
+          },
+          "inverseSurface": {
+            "$token": "inverse-surface"
+          },
+          "inverseOnSurface": {
+            "$token": "inverse-on-surface"
+          },
+          "inversePrimary": {
+            "$token": "inverse-primary"
+          },
+          "outline": {
+            "$token": "outline"
+          },
+          "outlineVariant": {
+            "$token": "outline-variant"
+          },
+          "scrim": {
+            "$token": "scrim"
+          },
+          "surfaceBright": {
+            "$token": "surface-bright"
+          },
+          "surfaceDim": {
+            "$token": "surface-dim"
+          },
+          "surfaceContainerLowest": {
+            "$token": "surface-container-lowest"
+          },
+          "surfaceContainerLow": {
+            "$token": "surface-container-low"
+          },
+          "surfaceContainer": {
+            "$token": "surface-container"
+          },
+          "surfaceContainerHigh": {
+            "$token": "surface-container-high"
+          },
+          "surfaceContainerHighest": {
+            "$token": "surface-container-highest"
+          }
+        },
+        "default": "none"
+      },
+      "vInactiveTickColor": {
+        "$switch": "inactiveTickColor",
+        "cases": {
+          "primary": {
+            "$token": "primary"
+          },
+          "onPrimary": {
+            "$token": "on-primary"
+          },
+          "primaryContainer": {
+            "$token": "primary-container"
+          },
+          "onPrimaryContainer": {
+            "$token": "on-primary-container"
+          },
+          "secondary": {
+            "$token": "secondary"
+          },
+          "onSecondary": {
+            "$token": "on-secondary"
+          },
+          "secondaryContainer": {
+            "$token": "secondary-container"
+          },
+          "onSecondaryContainer": {
+            "$token": "on-secondary-container"
+          },
+          "tertiary": {
+            "$token": "tertiary"
+          },
+          "onTertiary": {
+            "$token": "on-tertiary"
+          },
+          "tertiaryContainer": {
+            "$token": "tertiary-container"
+          },
+          "onTertiaryContainer": {
+            "$token": "on-tertiary-container"
+          },
+          "error": {
+            "$token": "error"
+          },
+          "onError": {
+            "$token": "on-error"
+          },
+          "errorContainer": {
+            "$token": "error-container"
+          },
+          "onErrorContainer": {
+            "$token": "on-error-container"
+          },
+          "background": {
+            "$token": "background"
+          },
+          "onBackground": {
+            "$token": "on-background"
+          },
+          "surface": {
+            "$token": "surface"
+          },
+          "onSurface": {
+            "$token": "on-surface"
+          },
+          "surfaceVariant": {
+            "$token": "surface-variant"
+          },
+          "onSurfaceVariant": {
+            "$token": "on-surface-variant"
+          },
+          "surfaceTint": {
+            "$token": "surface-tint"
+          },
+          "inverseSurface": {
+            "$token": "inverse-surface"
+          },
+          "inverseOnSurface": {
+            "$token": "inverse-on-surface"
+          },
+          "inversePrimary": {
+            "$token": "inverse-primary"
+          },
+          "outline": {
+            "$token": "outline"
+          },
+          "outlineVariant": {
+            "$token": "outline-variant"
+          },
+          "scrim": {
+            "$token": "scrim"
+          },
+          "surfaceBright": {
+            "$token": "surface-bright"
+          },
+          "surfaceDim": {
+            "$token": "surface-dim"
+          },
+          "surfaceContainerLowest": {
+            "$token": "surface-container-lowest"
+          },
+          "surfaceContainerLow": {
+            "$token": "surface-container-low"
+          },
+          "surfaceContainer": {
+            "$token": "surface-container"
+          },
+          "surfaceContainerHigh": {
+            "$token": "surface-container-high"
+          },
+          "surfaceContainerHighest": {
+            "$token": "surface-container-highest"
+          }
+        },
+        "default": "none"
+      },
+      "vDisabledThumbColor": {
+        "$switch": "disabledThumbColor",
+        "cases": {
+          "primary": {
+            "$token": "primary"
+          },
+          "onPrimary": {
+            "$token": "on-primary"
+          },
+          "primaryContainer": {
+            "$token": "primary-container"
+          },
+          "onPrimaryContainer": {
+            "$token": "on-primary-container"
+          },
+          "secondary": {
+            "$token": "secondary"
+          },
+          "onSecondary": {
+            "$token": "on-secondary"
+          },
+          "secondaryContainer": {
+            "$token": "secondary-container"
+          },
+          "onSecondaryContainer": {
+            "$token": "on-secondary-container"
+          },
+          "tertiary": {
+            "$token": "tertiary"
+          },
+          "onTertiary": {
+            "$token": "on-tertiary"
+          },
+          "tertiaryContainer": {
+            "$token": "tertiary-container"
+          },
+          "onTertiaryContainer": {
+            "$token": "on-tertiary-container"
+          },
+          "error": {
+            "$token": "error"
+          },
+          "onError": {
+            "$token": "on-error"
+          },
+          "errorContainer": {
+            "$token": "error-container"
+          },
+          "onErrorContainer": {
+            "$token": "on-error-container"
+          },
+          "background": {
+            "$token": "background"
+          },
+          "onBackground": {
+            "$token": "on-background"
+          },
+          "surface": {
+            "$token": "surface"
+          },
+          "onSurface": {
+            "$token": "on-surface"
+          },
+          "surfaceVariant": {
+            "$token": "surface-variant"
+          },
+          "onSurfaceVariant": {
+            "$token": "on-surface-variant"
+          },
+          "surfaceTint": {
+            "$token": "surface-tint"
+          },
+          "inverseSurface": {
+            "$token": "inverse-surface"
+          },
+          "inverseOnSurface": {
+            "$token": "inverse-on-surface"
+          },
+          "inversePrimary": {
+            "$token": "inverse-primary"
+          },
+          "outline": {
+            "$token": "outline"
+          },
+          "outlineVariant": {
+            "$token": "outline-variant"
+          },
+          "scrim": {
+            "$token": "scrim"
+          },
+          "surfaceBright": {
+            "$token": "surface-bright"
+          },
+          "surfaceDim": {
+            "$token": "surface-dim"
+          },
+          "surfaceContainerLowest": {
+            "$token": "surface-container-lowest"
+          },
+          "surfaceContainerLow": {
+            "$token": "surface-container-low"
+          },
+          "surfaceContainer": {
+            "$token": "surface-container"
+          },
+          "surfaceContainerHigh": {
+            "$token": "surface-container-high"
+          },
+          "surfaceContainerHighest": {
+            "$token": "surface-container-highest"
+          }
+        },
+        "default": "none"
+      },
+      "vDisabledActiveTrackColor": {
+        "$switch": "disabledActiveTrackColor",
+        "cases": {
+          "primary": {
+            "$token": "primary"
+          },
+          "onPrimary": {
+            "$token": "on-primary"
+          },
+          "primaryContainer": {
+            "$token": "primary-container"
+          },
+          "onPrimaryContainer": {
+            "$token": "on-primary-container"
+          },
+          "secondary": {
+            "$token": "secondary"
+          },
+          "onSecondary": {
+            "$token": "on-secondary"
+          },
+          "secondaryContainer": {
+            "$token": "secondary-container"
+          },
+          "onSecondaryContainer": {
+            "$token": "on-secondary-container"
+          },
+          "tertiary": {
+            "$token": "tertiary"
+          },
+          "onTertiary": {
+            "$token": "on-tertiary"
+          },
+          "tertiaryContainer": {
+            "$token": "tertiary-container"
+          },
+          "onTertiaryContainer": {
+            "$token": "on-tertiary-container"
+          },
+          "error": {
+            "$token": "error"
+          },
+          "onError": {
+            "$token": "on-error"
+          },
+          "errorContainer": {
+            "$token": "error-container"
+          },
+          "onErrorContainer": {
+            "$token": "on-error-container"
+          },
+          "background": {
+            "$token": "background"
+          },
+          "onBackground": {
+            "$token": "on-background"
+          },
+          "surface": {
+            "$token": "surface"
+          },
+          "onSurface": {
+            "$token": "on-surface"
+          },
+          "surfaceVariant": {
+            "$token": "surface-variant"
+          },
+          "onSurfaceVariant": {
+            "$token": "on-surface-variant"
+          },
+          "surfaceTint": {
+            "$token": "surface-tint"
+          },
+          "inverseSurface": {
+            "$token": "inverse-surface"
+          },
+          "inverseOnSurface": {
+            "$token": "inverse-on-surface"
+          },
+          "inversePrimary": {
+            "$token": "inverse-primary"
+          },
+          "outline": {
+            "$token": "outline"
+          },
+          "outlineVariant": {
+            "$token": "outline-variant"
+          },
+          "scrim": {
+            "$token": "scrim"
+          },
+          "surfaceBright": {
+            "$token": "surface-bright"
+          },
+          "surfaceDim": {
+            "$token": "surface-dim"
+          },
+          "surfaceContainerLowest": {
+            "$token": "surface-container-lowest"
+          },
+          "surfaceContainerLow": {
+            "$token": "surface-container-low"
+          },
+          "surfaceContainer": {
+            "$token": "surface-container"
+          },
+          "surfaceContainerHigh": {
+            "$token": "surface-container-high"
+          },
+          "surfaceContainerHighest": {
+            "$token": "surface-container-highest"
+          }
+        },
+        "default": "none"
+      },
+      "vDisabledActiveTickColor": {
+        "$switch": "disabledActiveTickColor",
+        "cases": {
+          "primary": {
+            "$token": "primary"
+          },
+          "onPrimary": {
+            "$token": "on-primary"
+          },
+          "primaryContainer": {
+            "$token": "primary-container"
+          },
+          "onPrimaryContainer": {
+            "$token": "on-primary-container"
+          },
+          "secondary": {
+            "$token": "secondary"
+          },
+          "onSecondary": {
+            "$token": "on-secondary"
+          },
+          "secondaryContainer": {
+            "$token": "secondary-container"
+          },
+          "onSecondaryContainer": {
+            "$token": "on-secondary-container"
+          },
+          "tertiary": {
+            "$token": "tertiary"
+          },
+          "onTertiary": {
+            "$token": "on-tertiary"
+          },
+          "tertiaryContainer": {
+            "$token": "tertiary-container"
+          },
+          "onTertiaryContainer": {
+            "$token": "on-tertiary-container"
+          },
+          "error": {
+            "$token": "error"
+          },
+          "onError": {
+            "$token": "on-error"
+          },
+          "errorContainer": {
+            "$token": "error-container"
+          },
+          "onErrorContainer": {
+            "$token": "on-error-container"
+          },
+          "background": {
+            "$token": "background"
+          },
+          "onBackground": {
+            "$token": "on-background"
+          },
+          "surface": {
+            "$token": "surface"
+          },
+          "onSurface": {
+            "$token": "on-surface"
+          },
+          "surfaceVariant": {
+            "$token": "surface-variant"
+          },
+          "onSurfaceVariant": {
+            "$token": "on-surface-variant"
+          },
+          "surfaceTint": {
+            "$token": "surface-tint"
+          },
+          "inverseSurface": {
+            "$token": "inverse-surface"
+          },
+          "inverseOnSurface": {
+            "$token": "inverse-on-surface"
+          },
+          "inversePrimary": {
+            "$token": "inverse-primary"
+          },
+          "outline": {
+            "$token": "outline"
+          },
+          "outlineVariant": {
+            "$token": "outline-variant"
+          },
+          "scrim": {
+            "$token": "scrim"
+          },
+          "surfaceBright": {
+            "$token": "surface-bright"
+          },
+          "surfaceDim": {
+            "$token": "surface-dim"
+          },
+          "surfaceContainerLowest": {
+            "$token": "surface-container-lowest"
+          },
+          "surfaceContainerLow": {
+            "$token": "surface-container-low"
+          },
+          "surfaceContainer": {
+            "$token": "surface-container"
+          },
+          "surfaceContainerHigh": {
+            "$token": "surface-container-high"
+          },
+          "surfaceContainerHighest": {
+            "$token": "surface-container-highest"
+          }
+        },
+        "default": "none"
+      },
+      "vDisabledInactiveTrackColor": {
+        "$switch": "disabledInactiveTrackColor",
+        "cases": {
+          "primary": {
+            "$token": "primary"
+          },
+          "onPrimary": {
+            "$token": "on-primary"
+          },
+          "primaryContainer": {
+            "$token": "primary-container"
+          },
+          "onPrimaryContainer": {
+            "$token": "on-primary-container"
+          },
+          "secondary": {
+            "$token": "secondary"
+          },
+          "onSecondary": {
+            "$token": "on-secondary"
+          },
+          "secondaryContainer": {
+            "$token": "secondary-container"
+          },
+          "onSecondaryContainer": {
+            "$token": "on-secondary-container"
+          },
+          "tertiary": {
+            "$token": "tertiary"
+          },
+          "onTertiary": {
+            "$token": "on-tertiary"
+          },
+          "tertiaryContainer": {
+            "$token": "tertiary-container"
+          },
+          "onTertiaryContainer": {
+            "$token": "on-tertiary-container"
+          },
+          "error": {
+            "$token": "error"
+          },
+          "onError": {
+            "$token": "on-error"
+          },
+          "errorContainer": {
+            "$token": "error-container"
+          },
+          "onErrorContainer": {
+            "$token": "on-error-container"
+          },
+          "background": {
+            "$token": "background"
+          },
+          "onBackground": {
+            "$token": "on-background"
+          },
+          "surface": {
+            "$token": "surface"
+          },
+          "onSurface": {
+            "$token": "on-surface"
+          },
+          "surfaceVariant": {
+            "$token": "surface-variant"
+          },
+          "onSurfaceVariant": {
+            "$token": "on-surface-variant"
+          },
+          "surfaceTint": {
+            "$token": "surface-tint"
+          },
+          "inverseSurface": {
+            "$token": "inverse-surface"
+          },
+          "inverseOnSurface": {
+            "$token": "inverse-on-surface"
+          },
+          "inversePrimary": {
+            "$token": "inverse-primary"
+          },
+          "outline": {
+            "$token": "outline"
+          },
+          "outlineVariant": {
+            "$token": "outline-variant"
+          },
+          "scrim": {
+            "$token": "scrim"
+          },
+          "surfaceBright": {
+            "$token": "surface-bright"
+          },
+          "surfaceDim": {
+            "$token": "surface-dim"
+          },
+          "surfaceContainerLowest": {
+            "$token": "surface-container-lowest"
+          },
+          "surfaceContainerLow": {
+            "$token": "surface-container-low"
+          },
+          "surfaceContainer": {
+            "$token": "surface-container"
+          },
+          "surfaceContainerHigh": {
+            "$token": "surface-container-high"
+          },
+          "surfaceContainerHighest": {
+            "$token": "surface-container-highest"
+          }
+        },
+        "default": "none"
+      },
+      "vDisabledInactiveTickColor": {
+        "$switch": "disabledInactiveTickColor",
+        "cases": {
+          "primary": {
+            "$token": "primary"
+          },
+          "onPrimary": {
+            "$token": "on-primary"
+          },
+          "primaryContainer": {
+            "$token": "primary-container"
+          },
+          "onPrimaryContainer": {
+            "$token": "on-primary-container"
+          },
+          "secondary": {
+            "$token": "secondary"
+          },
+          "onSecondary": {
+            "$token": "on-secondary"
+          },
+          "secondaryContainer": {
+            "$token": "secondary-container"
+          },
+          "onSecondaryContainer": {
+            "$token": "on-secondary-container"
+          },
+          "tertiary": {
+            "$token": "tertiary"
+          },
+          "onTertiary": {
+            "$token": "on-tertiary"
+          },
+          "tertiaryContainer": {
+            "$token": "tertiary-container"
+          },
+          "onTertiaryContainer": {
+            "$token": "on-tertiary-container"
+          },
+          "error": {
+            "$token": "error"
+          },
+          "onError": {
+            "$token": "on-error"
+          },
+          "errorContainer": {
+            "$token": "error-container"
+          },
+          "onErrorContainer": {
+            "$token": "on-error-container"
+          },
+          "background": {
+            "$token": "background"
+          },
+          "onBackground": {
+            "$token": "on-background"
+          },
+          "surface": {
+            "$token": "surface"
+          },
+          "onSurface": {
+            "$token": "on-surface"
+          },
+          "surfaceVariant": {
+            "$token": "surface-variant"
+          },
+          "onSurfaceVariant": {
+            "$token": "on-surface-variant"
+          },
+          "surfaceTint": {
+            "$token": "surface-tint"
+          },
+          "inverseSurface": {
+            "$token": "inverse-surface"
+          },
+          "inverseOnSurface": {
+            "$token": "inverse-on-surface"
+          },
+          "inversePrimary": {
+            "$token": "inverse-primary"
+          },
+          "outline": {
+            "$token": "outline"
+          },
+          "outlineVariant": {
+            "$token": "outline-variant"
+          },
+          "scrim": {
+            "$token": "scrim"
+          },
+          "surfaceBright": {
+            "$token": "surface-bright"
+          },
+          "surfaceDim": {
+            "$token": "surface-dim"
+          },
+          "surfaceContainerLowest": {
+            "$token": "surface-container-lowest"
+          },
+          "surfaceContainerLow": {
+            "$token": "surface-container-low"
+          },
+          "surfaceContainer": {
+            "$token": "surface-container"
+          },
+          "surfaceContainerHigh": {
+            "$token": "surface-container-high"
+          },
+          "surfaceContainerHighest": {
+            "$token": "surface-container-highest"
+          }
+        },
+        "default": "none"
       }
     },
-    "layout": { "type": "none" },
+    "layout": {
+      "type": "none"
+    },
     "children": [
       {
         "type": "frame",
         "name": "strip",
         "height": 44,
-        "anchors": { "left": 2, "right": 2, "centerY": true },
-        "layout": { "type": "row" },
+        "anchors": {
+          "left": 2,
+          "right": 2,
+          "centerY": true
+        },
+        "layout": {
+          "type": "row"
+        },
         "children": [
           {
             "type": "frame",
             "name": "before start",
             "width": {
-              "$if": { "$eq": ["type", "range"] },
+              "$if": {
+                "$eq": ["type", "range"]
+              },
               "then": {
                 "$add": [
                   {
@@ -98,15 +1331,32 @@
                               "$mul": [
                                 {
                                   "$clamp": [
-                                    { "$field": "valueStart", "default": 0.2 },
+                                    {
+                                      "$field": "valueStart",
+                                      "default": 0.2
+                                    },
                                     0,
                                     1
                                   ]
                                 },
                                 {
-                                  "$if": { "$gte": [{ "$field": "steps" }, 1] },
+                                  "$if": {
+                                    "$gte": [
+                                      {
+                                        "$field": "steps"
+                                      },
+                                      1
+                                    ]
+                                  },
                                   "then": {
-                                    "$add": [{ "$floor": { "$field": "steps" } }, 1]
+                                    "$add": [
+                                      {
+                                        "$floor": {
+                                          "$field": "steps"
+                                        }
+                                      },
+                                      1
+                                    ]
                                   },
                                   "else": 1000000000
                                 }
@@ -114,20 +1364,50 @@
                             }
                           },
                           {
-                            "$if": { "$gte": [{ "$field": "steps" }, 1] },
-                            "then": { "$add": [{ "$floor": { "$field": "steps" } }, 1] },
+                            "$if": {
+                              "$gte": [
+                                {
+                                  "$field": "steps"
+                                },
+                                1
+                              ]
+                            },
+                            "then": {
+                              "$add": [
+                                {
+                                  "$floor": {
+                                    "$field": "steps"
+                                  }
+                                },
+                                1
+                              ]
+                            },
                             "else": 1000000000
                           }
                         ]
                       },
                       {
                         "$sub": [
-                          { "$sub": [{ "$size": "width" }, 4] },
+                          {
+                            "$sub": [
+                              {
+                                "$size": "width"
+                              },
+                              4
+                            ]
+                          },
                           {
                             "$mul": [
                               16,
                               {
-                                "$if": { "$gte": [{ "$field": "steps" }, 1] },
+                                "$if": {
+                                  "$gte": [
+                                    {
+                                      "$field": "steps"
+                                    },
+                                    1
+                                  ]
+                                },
                                 "then": 1,
                                 "else": 0
                               }
@@ -141,7 +1421,14 @@
                     "$mul": [
                       8,
                       {
-                        "$if": { "$gte": [{ "$field": "steps" }, 1] },
+                        "$if": {
+                          "$gte": [
+                            {
+                              "$field": "steps"
+                            },
+                            1
+                          ]
+                        },
                         "then": 1,
                         "else": 0
                       }
@@ -152,27 +1439,63 @@
               "else": 0
             },
             "height": "fill",
-            "visible": { "$eq": ["type", "range"] },
-            "layout": { "type": "row", "align": "center", "padding": [0, 8, 0, 0] },
+            "visible": {
+              "$eq": ["type", "range"]
+            },
+            "layout": {
+              "type": "row",
+              "align": "center",
+              "padding": [0, 8, 0, 0]
+            },
             "children": [
               {
                 "type": "rect",
                 "name": "inactive track",
                 "height": 16,
                 "cornerRadius": [
-                  { "$token": "corner-track-outer" },
-                  { "$token": "corner-track-inside" },
-                  { "$token": "corner-track-inside" },
-                  { "$token": "corner-track-outer" }
+                  {
+                    "$token": "corner-track-outer"
+                  },
+                  {
+                    "$token": "corner-track-inside"
+                  },
+                  {
+                    "$token": "corner-track-inside"
+                  },
+                  {
+                    "$token": "corner-track-outer"
+                  }
                 ],
                 "fill": {
-                  "$if": { "$eq": ["enabled", "false"] },
-                  "then": {
-                    "$token": "on-surface",
-                    "alpha": { "$token": "state-disabled-container" },
-                    "over": "surface"
+                  "$if": {
+                    "$eq": ["enabled", "false"]
                   },
-                  "else": { "$token": "secondary-container" }
+                  "then": {
+                    "$if": {
+                      "$has": "disabledInactiveTrackColor"
+                    },
+                    "then": {
+                      "$var": "vDisabledInactiveTrackColor"
+                    },
+                    "else": {
+                      "$token": "on-surface",
+                      "alpha": {
+                        "$token": "state-disabled-container"
+                      },
+                      "over": "surface"
+                    }
+                  },
+                  "else": {
+                    "$if": {
+                      "$has": "inactiveTrackColor"
+                    },
+                    "then": {
+                      "$var": "vInactiveTrackColor"
+                    },
+                    "else": {
+                      "$token": "secondary-container"
+                    }
+                  }
                 },
                 "width": "fill"
               }
@@ -187,7 +1510,9 @@
               "type": "row",
               "align": "center",
               "padding": {
-                "$if": { "$eq": ["type", "range"] },
+                "$if": {
+                  "$eq": ["type", "range"]
+                },
                 "then": [0, 8],
                 "else": [0, 8, 0, 0]
               }
@@ -198,20 +1523,54 @@
                 "name": "active track",
                 "height": 16,
                 "cornerRadius": [
-                  { "$token": "corner-track-outer" },
-                  { "$token": "corner-track-inside" },
-                  { "$token": "corner-track-inside" },
-                  { "$token": "corner-track-outer" }
-                ],
-                "visible": { "$not": { "$eq": ["type", "range"] } },
-                "fill": {
-                  "$if": { "$eq": ["enabled", "false"] },
-                  "then": {
-                    "$token": "on-surface",
-                    "alpha": { "$token": "state-disabled-content" },
-                    "over": "surface"
+                  {
+                    "$token": "corner-track-outer"
                   },
-                  "else": { "$token": "primary" }
+                  {
+                    "$token": "corner-track-inside"
+                  },
+                  {
+                    "$token": "corner-track-inside"
+                  },
+                  {
+                    "$token": "corner-track-outer"
+                  }
+                ],
+                "visible": {
+                  "$not": {
+                    "$eq": ["type", "range"]
+                  }
+                },
+                "fill": {
+                  "$if": {
+                    "$eq": ["enabled", "false"]
+                  },
+                  "then": {
+                    "$if": {
+                      "$has": "disabledActiveTrackColor"
+                    },
+                    "then": {
+                      "$var": "vDisabledActiveTrackColor"
+                    },
+                    "else": {
+                      "$token": "on-surface",
+                      "alpha": {
+                        "$token": "state-disabled-content"
+                      },
+                      "over": "surface"
+                    }
+                  },
+                  "else": {
+                    "$if": {
+                      "$has": "activeTrackColor"
+                    },
+                    "then": {
+                      "$var": "vActiveTrackColor"
+                    },
+                    "else": {
+                      "$token": "primary"
+                    }
+                  }
                 },
                 "width": "fill"
               },
@@ -219,16 +1578,42 @@
                 "type": "rect",
                 "name": "active track",
                 "height": 16,
-                "cornerRadius": { "$token": "corner-track-inside" },
-                "visible": { "$eq": ["type", "range"] },
+                "cornerRadius": {
+                  "$token": "corner-track-inside"
+                },
+                "visible": {
+                  "$eq": ["type", "range"]
+                },
                 "fill": {
-                  "$if": { "$eq": ["enabled", "false"] },
-                  "then": {
-                    "$token": "on-surface",
-                    "alpha": { "$token": "state-disabled-content" },
-                    "over": "surface"
+                  "$if": {
+                    "$eq": ["enabled", "false"]
                   },
-                  "else": { "$token": "primary" }
+                  "then": {
+                    "$if": {
+                      "$has": "disabledActiveTrackColor"
+                    },
+                    "then": {
+                      "$var": "vDisabledActiveTrackColor"
+                    },
+                    "else": {
+                      "$token": "on-surface",
+                      "alpha": {
+                        "$token": "state-disabled-content"
+                      },
+                      "over": "surface"
+                    }
+                  },
+                  "else": {
+                    "$if": {
+                      "$has": "activeTrackColor"
+                    },
+                    "then": {
+                      "$var": "vActiveTrackColor"
+                    },
+                    "else": {
+                      "$token": "primary"
+                    }
+                  }
                 },
                 "width": "fill"
               }
@@ -239,14 +1624,30 @@
             "name": "after end",
             "width": {
               "$sub": [
-                { "$sub": [{ "$size": "width" }, 4] },
+                {
+                  "$sub": [
+                    {
+                      "$size": "width"
+                    },
+                    4
+                  ]
+                },
                 {
                   "$if": {
                     "$and": [
-                      { "$gte": [{ "$field": "steps" }, 1] },
+                      {
+                        "$gte": [
+                          {
+                            "$field": "steps"
+                          },
+                          1
+                        ]
+                      },
                       {
                         "$or": [
-                          { "$eq": ["type", "range"] },
+                          {
+                            "$eq": ["type", "range"]
+                          },
                           {
                             "$lt": [
                               {
@@ -260,7 +1661,9 @@
                                               {
                                                 "$clamp": [
                                                   {
-                                                    "$if": { "$eq": ["type", "range"] },
+                                                    "$if": {
+                                                      "$eq": ["type", "range"]
+                                                    },
                                                     "then": {
                                                       "$field": "valueEnd",
                                                       "default": 0.8
@@ -276,7 +1679,11 @@
                                               },
                                               {
                                                 "$add": [
-                                                  { "$floor": { "$field": "steps" } },
+                                                  {
+                                                    "$floor": {
+                                                      "$field": "steps"
+                                                    }
+                                                  },
                                                   1
                                                 ]
                                               }
@@ -286,11 +1693,29 @@
                                         2
                                       ]
                                     },
-                                    { "$add": [{ "$floor": { "$field": "steps" } }, 1] }
+                                    {
+                                      "$add": [
+                                        {
+                                          "$floor": {
+                                            "$field": "steps"
+                                          }
+                                        },
+                                        1
+                                      ]
+                                    }
                                   ]
                                 }
                               },
-                              { "$add": [{ "$floor": { "$field": "steps" } }, 1] }
+                              {
+                                "$add": [
+                                  {
+                                    "$floor": {
+                                      "$field": "steps"
+                                    }
+                                  },
+                                  1
+                                ]
+                              }
                             ]
                           }
                         ]
@@ -310,21 +1735,40 @@
                                     {
                                       "$clamp": [
                                         {
-                                          "$if": { "$eq": ["type", "range"] },
+                                          "$if": {
+                                            "$eq": ["type", "range"]
+                                          },
                                           "then": {
                                             "$field": "valueEnd",
                                             "default": 0.8
                                           },
-                                          "else": { "$field": "value", "default": 0.5 }
+                                          "else": {
+                                            "$field": "value",
+                                            "default": 0.5
+                                          }
                                         },
                                         0,
                                         1
                                       ]
                                     },
                                     {
-                                      "$if": { "$gte": [{ "$field": "steps" }, 1] },
+                                      "$if": {
+                                        "$gte": [
+                                          {
+                                            "$field": "steps"
+                                          },
+                                          1
+                                        ]
+                                      },
                                       "then": {
-                                        "$add": [{ "$floor": { "$field": "steps" } }, 1]
+                                        "$add": [
+                                          {
+                                            "$floor": {
+                                              "$field": "steps"
+                                            }
+                                          },
+                                          1
+                                        ]
                                       },
                                       "else": 1000000000
                                     }
@@ -332,15 +1776,41 @@
                                 }
                               },
                               {
-                                "$if": { "$gte": [{ "$field": "steps" }, 1] },
+                                "$if": {
+                                  "$gte": [
+                                    {
+                                      "$field": "steps"
+                                    },
+                                    1
+                                  ]
+                                },
                                 "then": {
-                                  "$add": [{ "$floor": { "$field": "steps" } }, 1]
+                                  "$add": [
+                                    {
+                                      "$floor": {
+                                        "$field": "steps"
+                                      }
+                                    },
+                                    1
+                                  ]
                                 },
                                 "else": 1000000000
                               }
                             ]
                           },
-                          { "$sub": [{ "$sub": [{ "$size": "width" }, 4] }, 16] }
+                          {
+                            "$sub": [
+                              {
+                                "$sub": [
+                                  {
+                                    "$size": "width"
+                                  },
+                                  4
+                                ]
+                              },
+                              16
+                            ]
+                          }
                         ]
                       }
                     ]
@@ -355,18 +1825,40 @@
                                 {
                                   "$clamp": [
                                     {
-                                      "$if": { "$eq": ["type", "range"] },
-                                      "then": { "$field": "valueEnd", "default": 0.8 },
-                                      "else": { "$field": "value", "default": 0.5 }
+                                      "$if": {
+                                        "$eq": ["type", "range"]
+                                      },
+                                      "then": {
+                                        "$field": "valueEnd",
+                                        "default": 0.8
+                                      },
+                                      "else": {
+                                        "$field": "value",
+                                        "default": 0.5
+                                      }
                                     },
                                     0,
                                     1
                                   ]
                                 },
                                 {
-                                  "$if": { "$gte": [{ "$field": "steps" }, 1] },
+                                  "$if": {
+                                    "$gte": [
+                                      {
+                                        "$field": "steps"
+                                      },
+                                      1
+                                    ]
+                                  },
                                   "then": {
-                                    "$add": [{ "$floor": { "$field": "steps" } }, 1]
+                                    "$add": [
+                                      {
+                                        "$floor": {
+                                          "$field": "steps"
+                                        }
+                                      },
+                                      1
+                                    ]
                                   },
                                   "else": 1000000000
                                 }
@@ -374,39 +1866,96 @@
                             }
                           },
                           {
-                            "$if": { "$gte": [{ "$field": "steps" }, 1] },
-                            "then": { "$add": [{ "$floor": { "$field": "steps" } }, 1] },
+                            "$if": {
+                              "$gte": [
+                                {
+                                  "$field": "steps"
+                                },
+                                1
+                              ]
+                            },
+                            "then": {
+                              "$add": [
+                                {
+                                  "$floor": {
+                                    "$field": "steps"
+                                  }
+                                },
+                                1
+                              ]
+                            },
                             "else": 1000000000
                           }
                         ]
                       },
-                      { "$sub": [{ "$size": "width" }, 4] }
+                      {
+                        "$sub": [
+                          {
+                            "$size": "width"
+                          },
+                          4
+                        ]
+                      }
                     ]
                   }
                 }
               ]
             },
             "height": "fill",
-            "layout": { "type": "row", "align": "center", "padding": [0, 0, 0, 8] },
+            "layout": {
+              "type": "row",
+              "align": "center",
+              "padding": [0, 0, 0, 8]
+            },
             "children": [
               {
                 "type": "rect",
                 "name": "inactive track",
                 "height": 16,
                 "cornerRadius": [
-                  { "$token": "corner-track-inside" },
-                  { "$token": "corner-track-outer" },
-                  { "$token": "corner-track-outer" },
-                  { "$token": "corner-track-inside" }
+                  {
+                    "$token": "corner-track-inside"
+                  },
+                  {
+                    "$token": "corner-track-outer"
+                  },
+                  {
+                    "$token": "corner-track-outer"
+                  },
+                  {
+                    "$token": "corner-track-inside"
+                  }
                 ],
                 "fill": {
-                  "$if": { "$eq": ["enabled", "false"] },
-                  "then": {
-                    "$token": "on-surface",
-                    "alpha": { "$token": "state-disabled-container" },
-                    "over": "surface"
+                  "$if": {
+                    "$eq": ["enabled", "false"]
                   },
-                  "else": { "$token": "secondary-container" }
+                  "then": {
+                    "$if": {
+                      "$has": "disabledInactiveTrackColor"
+                    },
+                    "then": {
+                      "$var": "vDisabledInactiveTrackColor"
+                    },
+                    "else": {
+                      "$token": "on-surface",
+                      "alpha": {
+                        "$token": "state-disabled-container"
+                      },
+                      "over": "surface"
+                    }
+                  },
+                  "else": {
+                    "$if": {
+                      "$has": "inactiveTrackColor"
+                    },
+                    "then": {
+                      "$var": "vInactiveTrackColor"
+                    },
+                    "else": {
+                      "$token": "secondary-container"
+                    }
+                  }
                 },
                 "width": "fill"
               }
@@ -420,20 +1969,56 @@
         "height": 4,
         "cornerRadius": 2,
         "fill": {
-          "$if": { "$eq": ["enabled", "false"] },
-          "then": {
-            "$token": "on-surface",
-            "alpha": { "$token": "state-disabled-content" },
-            "over": "surface"
+          "$if": {
+            "$eq": ["enabled", "false"]
           },
-          "else": { "$token": "primary" }
+          "then": {
+            "$if": {
+              "$has": "disabledInactiveTickColor"
+            },
+            "then": {
+              "$var": "vDisabledInactiveTickColor"
+            },
+            "else": {
+              "$token": "on-surface",
+              "alpha": {
+                "$token": "state-disabled-content"
+              },
+              "over": "surface"
+            }
+          },
+          "else": {
+            "$if": {
+              "$has": "inactiveTickColor"
+            },
+            "then": {
+              "$var": "vInactiveTickColor"
+            },
+            "else": {
+              "$token": "primary"
+            }
+          }
         },
         "width": {
           "$add": [
             {
               "$mul": [
-                { "$sub": [{ "$sub": [{ "$var": "first" }, 1] }, 0] },
-                { "$var": "sp" }
+                {
+                  "$sub": [
+                    {
+                      "$sub": [
+                        {
+                          "$var": "first"
+                        },
+                        1
+                      ]
+                    },
+                    0
+                  ]
+                },
+                {
+                  "$var": "sp"
+                }
               ]
             },
             4
@@ -441,13 +2026,39 @@
         },
         "anchors": {
           "centerY": true,
-          "left": { "$add": [8, { "$mul": [0, { "$var": "sp" }] }] }
+          "left": {
+            "$add": [
+              8,
+              {
+                "$mul": [
+                  0,
+                  {
+                    "$var": "sp"
+                  }
+                ]
+              }
+            ]
+          }
         },
         "visible": {
           "$and": [
-            { "$var": "dense" },
             {
-              "$and": [{ "$eq": ["type", "range"] }, { "$gte": [{ "$var": "first" }, 1] }]
+              "$var": "dense"
+            },
+            {
+              "$and": [
+                {
+                  "$eq": ["type", "range"]
+                },
+                {
+                  "$gte": [
+                    {
+                      "$var": "first"
+                    },
+                    1
+                  ]
+                }
+              ]
             }
           ]
         }
@@ -458,13 +2069,35 @@
         "height": 4,
         "cornerRadius": 2,
         "fill": {
-          "$if": { "$eq": ["enabled", "false"] },
-          "then": {
-            "$token": "on-surface",
-            "alpha": { "$token": "state-disabled-container" },
-            "over": "surface"
+          "$if": {
+            "$eq": ["enabled", "false"]
           },
-          "else": { "$token": "secondary-container" }
+          "then": {
+            "$if": {
+              "$has": "disabledActiveTickColor"
+            },
+            "then": {
+              "$var": "vDisabledActiveTickColor"
+            },
+            "else": {
+              "$token": "on-surface",
+              "alpha": {
+                "$token": "state-disabled-container"
+              },
+              "over": "surface"
+            }
+          },
+          "else": {
+            "$if": {
+              "$has": "activeTickColor"
+            },
+            "then": {
+              "$var": "vActiveTickColor"
+            },
+            "else": {
+              "$token": "secondary-container"
+            }
+          }
         },
         "width": {
           "$add": [
@@ -472,15 +2105,33 @@
               "$mul": [
                 {
                   "$sub": [
-                    { "$sub": [{ "$var": "last" }, 1] },
                     {
-                      "$if": { "$eq": ["type", "range"] },
-                      "then": { "$add": [{ "$var": "first" }, 1] },
+                      "$sub": [
+                        {
+                          "$var": "last"
+                        },
+                        1
+                      ]
+                    },
+                    {
+                      "$if": {
+                        "$eq": ["type", "range"]
+                      },
+                      "then": {
+                        "$add": [
+                          {
+                            "$var": "first"
+                          },
+                          1
+                        ]
+                      },
                       "else": 0
                     }
                   ]
                 },
-                { "$var": "sp" }
+                {
+                  "$var": "sp"
+                }
               ]
             },
             4
@@ -494,11 +2145,22 @@
               {
                 "$mul": [
                   {
-                    "$if": { "$eq": ["type", "range"] },
-                    "then": { "$add": [{ "$var": "first" }, 1] },
+                    "$if": {
+                      "$eq": ["type", "range"]
+                    },
+                    "then": {
+                      "$add": [
+                        {
+                          "$var": "first"
+                        },
+                        1
+                      ]
+                    },
                     "else": 0
                   },
-                  { "$var": "sp" }
+                  {
+                    "$var": "sp"
+                  }
                 ]
               }
             ]
@@ -506,13 +2168,31 @@
         },
         "visible": {
           "$and": [
-            { "$var": "dense" },
+            {
+              "$var": "dense"
+            },
             {
               "$gte": [
-                { "$sub": [{ "$var": "last" }, 1] },
                 {
-                  "$if": { "$eq": ["type", "range"] },
-                  "then": { "$add": [{ "$var": "first" }, 1] },
+                  "$sub": [
+                    {
+                      "$var": "last"
+                    },
+                    1
+                  ]
+                },
+                {
+                  "$if": {
+                    "$eq": ["type", "range"]
+                  },
+                  "then": {
+                    "$add": [
+                      {
+                        "$var": "first"
+                      },
+                      1
+                    ]
+                  },
                   "else": 0
                 }
               ]
@@ -526,20 +2206,58 @@
         "height": 4,
         "cornerRadius": 2,
         "fill": {
-          "$if": { "$eq": ["enabled", "false"] },
-          "then": {
-            "$token": "on-surface",
-            "alpha": { "$token": "state-disabled-content" },
-            "over": "surface"
+          "$if": {
+            "$eq": ["enabled", "false"]
           },
-          "else": { "$token": "primary" }
+          "then": {
+            "$if": {
+              "$has": "disabledInactiveTickColor"
+            },
+            "then": {
+              "$var": "vDisabledInactiveTickColor"
+            },
+            "else": {
+              "$token": "on-surface",
+              "alpha": {
+                "$token": "state-disabled-content"
+              },
+              "over": "surface"
+            }
+          },
+          "else": {
+            "$if": {
+              "$has": "inactiveTickColor"
+            },
+            "then": {
+              "$var": "vInactiveTickColor"
+            },
+            "else": {
+              "$token": "primary"
+            }
+          }
         },
         "width": {
           "$add": [
             {
               "$mul": [
-                { "$sub": [{ "$var": "parts" }, { "$add": [{ "$var": "last" }, 1] }] },
-                { "$var": "sp" }
+                {
+                  "$sub": [
+                    {
+                      "$var": "parts"
+                    },
+                    {
+                      "$add": [
+                        {
+                          "$var": "last"
+                        },
+                        1
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "$var": "sp"
+                }
               ]
             },
             4
@@ -550,14 +2268,39 @@
           "left": {
             "$add": [
               8,
-              { "$mul": [{ "$add": [{ "$var": "last" }, 1] }, { "$var": "sp" }] }
+              {
+                "$mul": [
+                  {
+                    "$add": [
+                      {
+                        "$var": "last"
+                      },
+                      1
+                    ]
+                  },
+                  {
+                    "$var": "sp"
+                  }
+                ]
+              }
             ]
           }
         },
         "visible": {
           "$and": [
-            { "$var": "dense" },
-            { "$lt": [{ "$var": "last" }, { "$var": "parts" }] }
+            {
+              "$var": "dense"
+            },
+            {
+              "$lt": [
+                {
+                  "$var": "last"
+                },
+                {
+                  "$var": "parts"
+                }
+              ]
+            }
           ]
         }
       },
@@ -569,7 +2312,9 @@
         "anchors": {
           "centerY": true,
           "left": {
-            "$if": { "$eq": ["type", "range"] },
+            "$if": {
+              "$eq": ["type", "range"]
+            },
             "then": {
               "$add": [
                 {
@@ -581,15 +2326,32 @@
                             "$mul": [
                               {
                                 "$clamp": [
-                                  { "$field": "valueStart", "default": 0.2 },
+                                  {
+                                    "$field": "valueStart",
+                                    "default": 0.2
+                                  },
                                   0,
                                   1
                                 ]
                               },
                               {
-                                "$if": { "$gte": [{ "$field": "steps" }, 1] },
+                                "$if": {
+                                  "$gte": [
+                                    {
+                                      "$field": "steps"
+                                    },
+                                    1
+                                  ]
+                                },
                                 "then": {
-                                  "$add": [{ "$floor": { "$field": "steps" } }, 1]
+                                  "$add": [
+                                    {
+                                      "$floor": {
+                                        "$field": "steps"
+                                      }
+                                    },
+                                    1
+                                  ]
                                 },
                                 "else": 1000000000
                               }
@@ -597,20 +2359,50 @@
                           }
                         },
                         {
-                          "$if": { "$gte": [{ "$field": "steps" }, 1] },
-                          "then": { "$add": [{ "$floor": { "$field": "steps" } }, 1] },
+                          "$if": {
+                            "$gte": [
+                              {
+                                "$field": "steps"
+                              },
+                              1
+                            ]
+                          },
+                          "then": {
+                            "$add": [
+                              {
+                                "$floor": {
+                                  "$field": "steps"
+                                }
+                              },
+                              1
+                            ]
+                          },
                           "else": 1000000000
                         }
                       ]
                     },
                     {
                       "$sub": [
-                        { "$sub": [{ "$size": "width" }, 4] },
+                        {
+                          "$sub": [
+                            {
+                              "$size": "width"
+                            },
+                            4
+                          ]
+                        },
                         {
                           "$mul": [
                             16,
                             {
-                              "$if": { "$gte": [{ "$field": "steps" }, 1] },
+                              "$if": {
+                                "$gte": [
+                                  {
+                                    "$field": "steps"
+                                  },
+                                  1
+                                ]
+                              },
                               "then": 1,
                               "else": 0
                             }
@@ -624,7 +2416,14 @@
                   "$mul": [
                     8,
                     {
-                      "$if": { "$gte": [{ "$field": "steps" }, 1] },
+                      "$if": {
+                        "$gte": [
+                          {
+                            "$field": "steps"
+                          },
+                          1
+                        ]
+                      },
                       "then": 1,
                       "else": 0
                     }
@@ -635,17 +2434,43 @@
             "else": 0
           }
         },
-        "cornerRadius": { "$token": "corner-full" },
-        "fill": {
-          "$if": { "$eq": ["enabled", "false"] },
-          "then": {
-            "$token": "on-surface",
-            "alpha": { "$token": "state-disabled-content" },
-            "over": "surface"
-          },
-          "else": { "$token": "primary" }
+        "cornerRadius": {
+          "$token": "corner-full"
         },
-        "visible": { "$eq": ["type", "range"] }
+        "fill": {
+          "$if": {
+            "$eq": ["enabled", "false"]
+          },
+          "then": {
+            "$if": {
+              "$has": "disabledThumbColor"
+            },
+            "then": {
+              "$var": "vDisabledThumbColor"
+            },
+            "else": {
+              "$token": "on-surface",
+              "alpha": {
+                "$token": "state-disabled-content"
+              },
+              "over": "surface"
+            }
+          },
+          "else": {
+            "$if": {
+              "$has": "thumbColor"
+            },
+            "then": {
+              "$var": "vThumbColor"
+            },
+            "else": {
+              "$token": "primary"
+            }
+          }
+        },
+        "visible": {
+          "$eq": ["type", "range"]
+        }
       },
       {
         "type": "rect",
@@ -654,11 +2479,19 @@
         "width": {
           "$if": {
             "$and": [
-              { "$not": { "$eq": ["enabled", "false"] } },
+              {
+                "$not": {
+                  "$eq": ["enabled", "false"]
+                }
+              },
               {
                 "$or": [
-                  { "$eq": ["interaction", "focused"] },
-                  { "$eq": ["interaction", "pressed"] }
+                  {
+                    "$eq": ["interaction", "focused"]
+                  },
+                  {
+                    "$eq": ["interaction", "pressed"]
+                  }
                 ]
               }
             ]
@@ -673,10 +2506,19 @@
               {
                 "$if": {
                   "$and": [
-                    { "$gte": [{ "$field": "steps" }, 1] },
+                    {
+                      "$gte": [
+                        {
+                          "$field": "steps"
+                        },
+                        1
+                      ]
+                    },
                     {
                       "$or": [
-                        { "$eq": ["type", "range"] },
+                        {
+                          "$eq": ["type", "range"]
+                        },
                         {
                           "$lt": [
                             {
@@ -690,7 +2532,9 @@
                                             {
                                               "$clamp": [
                                                 {
-                                                  "$if": { "$eq": ["type", "range"] },
+                                                  "$if": {
+                                                    "$eq": ["type", "range"]
+                                                  },
                                                   "then": {
                                                     "$field": "valueEnd",
                                                     "default": 0.8
@@ -706,7 +2550,11 @@
                                             },
                                             {
                                               "$add": [
-                                                { "$floor": { "$field": "steps" } },
+                                                {
+                                                  "$floor": {
+                                                    "$field": "steps"
+                                                  }
+                                                },
                                                 1
                                               ]
                                             }
@@ -716,11 +2564,29 @@
                                       2
                                     ]
                                   },
-                                  { "$add": [{ "$floor": { "$field": "steps" } }, 1] }
+                                  {
+                                    "$add": [
+                                      {
+                                        "$floor": {
+                                          "$field": "steps"
+                                        }
+                                      },
+                                      1
+                                    ]
+                                  }
                                 ]
                               }
                             },
-                            { "$add": [{ "$floor": { "$field": "steps" } }, 1] }
+                            {
+                              "$add": [
+                                {
+                                  "$floor": {
+                                    "$field": "steps"
+                                  }
+                                },
+                                1
+                              ]
+                            }
                           ]
                         }
                       ]
@@ -740,18 +2606,40 @@
                                   {
                                     "$clamp": [
                                       {
-                                        "$if": { "$eq": ["type", "range"] },
-                                        "then": { "$field": "valueEnd", "default": 0.8 },
-                                        "else": { "$field": "value", "default": 0.5 }
+                                        "$if": {
+                                          "$eq": ["type", "range"]
+                                        },
+                                        "then": {
+                                          "$field": "valueEnd",
+                                          "default": 0.8
+                                        },
+                                        "else": {
+                                          "$field": "value",
+                                          "default": 0.5
+                                        }
                                       },
                                       0,
                                       1
                                     ]
                                   },
                                   {
-                                    "$if": { "$gte": [{ "$field": "steps" }, 1] },
+                                    "$if": {
+                                      "$gte": [
+                                        {
+                                          "$field": "steps"
+                                        },
+                                        1
+                                      ]
+                                    },
                                     "then": {
-                                      "$add": [{ "$floor": { "$field": "steps" } }, 1]
+                                      "$add": [
+                                        {
+                                          "$floor": {
+                                            "$field": "steps"
+                                          }
+                                        },
+                                        1
+                                      ]
                                     },
                                     "else": 1000000000
                                   }
@@ -759,15 +2647,41 @@
                               }
                             },
                             {
-                              "$if": { "$gte": [{ "$field": "steps" }, 1] },
+                              "$if": {
+                                "$gte": [
+                                  {
+                                    "$field": "steps"
+                                  },
+                                  1
+                                ]
+                              },
                               "then": {
-                                "$add": [{ "$floor": { "$field": "steps" } }, 1]
+                                "$add": [
+                                  {
+                                    "$floor": {
+                                      "$field": "steps"
+                                    }
+                                  },
+                                  1
+                                ]
                               },
                               "else": 1000000000
                             }
                           ]
                         },
-                        { "$sub": [{ "$sub": [{ "$size": "width" }, 4] }, 16] }
+                        {
+                          "$sub": [
+                            {
+                              "$sub": [
+                                {
+                                  "$size": "width"
+                                },
+                                4
+                              ]
+                            },
+                            16
+                          ]
+                        }
                       ]
                     }
                   ]
@@ -782,18 +2696,40 @@
                               {
                                 "$clamp": [
                                   {
-                                    "$if": { "$eq": ["type", "range"] },
-                                    "then": { "$field": "valueEnd", "default": 0.8 },
-                                    "else": { "$field": "value", "default": 0.5 }
+                                    "$if": {
+                                      "$eq": ["type", "range"]
+                                    },
+                                    "then": {
+                                      "$field": "valueEnd",
+                                      "default": 0.8
+                                    },
+                                    "else": {
+                                      "$field": "value",
+                                      "default": 0.5
+                                    }
                                   },
                                   0,
                                   1
                                 ]
                               },
                               {
-                                "$if": { "$gte": [{ "$field": "steps" }, 1] },
+                                "$if": {
+                                  "$gte": [
+                                    {
+                                      "$field": "steps"
+                                    },
+                                    1
+                                  ]
+                                },
                                 "then": {
-                                  "$add": [{ "$floor": { "$field": "steps" } }, 1]
+                                  "$add": [
+                                    {
+                                      "$floor": {
+                                        "$field": "steps"
+                                      }
+                                    },
+                                    1
+                                  ]
                                 },
                                 "else": 1000000000
                               }
@@ -801,24 +2737,55 @@
                           }
                         },
                         {
-                          "$if": { "$gte": [{ "$field": "steps" }, 1] },
-                          "then": { "$add": [{ "$floor": { "$field": "steps" } }, 1] },
+                          "$if": {
+                            "$gte": [
+                              {
+                                "$field": "steps"
+                              },
+                              1
+                            ]
+                          },
+                          "then": {
+                            "$add": [
+                              {
+                                "$floor": {
+                                  "$field": "steps"
+                                }
+                              },
+                              1
+                            ]
+                          },
                           "else": 1000000000
                         }
                       ]
                     },
-                    { "$sub": [{ "$size": "width" }, 4] }
+                    {
+                      "$sub": [
+                        {
+                          "$size": "width"
+                        },
+                        4
+                      ]
+                    }
                   ]
                 }
               },
               {
                 "$if": {
                   "$and": [
-                    { "$not": { "$eq": ["enabled", "false"] } },
+                    {
+                      "$not": {
+                        "$eq": ["enabled", "false"]
+                      }
+                    },
                     {
                       "$or": [
-                        { "$eq": ["interaction", "focused"] },
-                        { "$eq": ["interaction", "pressed"] }
+                        {
+                          "$eq": ["interaction", "focused"]
+                        },
+                        {
+                          "$eq": ["interaction", "pressed"]
+                        }
                       ]
                     }
                   ]
@@ -829,26 +2796,62 @@
             ]
           }
         },
-        "cornerRadius": { "$token": "corner-full" },
+        "cornerRadius": {
+          "$token": "corner-full"
+        },
         "fill": {
-          "$if": { "$eq": ["enabled", "false"] },
-          "then": {
-            "$token": "on-surface",
-            "alpha": { "$token": "state-disabled-content" },
-            "over": "surface"
+          "$if": {
+            "$eq": ["enabled", "false"]
           },
-          "else": { "$token": "primary" }
+          "then": {
+            "$if": {
+              "$has": "disabledThumbColor"
+            },
+            "then": {
+              "$var": "vDisabledThumbColor"
+            },
+            "else": {
+              "$token": "on-surface",
+              "alpha": {
+                "$token": "state-disabled-content"
+              },
+              "over": "surface"
+            }
+          },
+          "else": {
+            "$if": {
+              "$has": "thumbColor"
+            },
+            "then": {
+              "$var": "vThumbColor"
+            },
+            "else": {
+              "$token": "primary"
+            }
+          }
         }
       },
       {
         "type": "repeat",
         "name": "ticks",
         "count": {
-          "$if": { "$var": "dense" },
+          "$if": {
+            "$var": "dense"
+          },
           "then": 0,
           "else": {
             "$add": [
-              { "$max": [{ "$floor": { "$field": "steps", "default": 0 } }, 0] },
+              {
+                "$max": [
+                  {
+                    "$floor": {
+                      "$field": "steps",
+                      "default": 0
+                    }
+                  },
+                  0
+                ]
+              },
               2
             ]
           }
@@ -860,10 +2863,33 @@
               "$sub": [
                 {
                   "$div": [
-                    { "$sub": [{ "$size": "width" }, 20] },
                     {
-                      "$if": { "$gte": [{ "$field": "steps" }, 1] },
-                      "then": { "$add": [{ "$floor": { "$field": "steps" } }, 1] },
+                      "$sub": [
+                        {
+                          "$size": "width"
+                        },
+                        20
+                      ]
+                    },
+                    {
+                      "$if": {
+                        "$gte": [
+                          {
+                            "$field": "steps"
+                          },
+                          1
+                        ]
+                      },
+                      "then": {
+                        "$add": [
+                          {
+                            "$floor": {
+                              "$field": "steps"
+                            }
+                          },
+                          1
+                        ]
+                      },
                       "else": 1
                     }
                   ]
@@ -879,7 +2905,9 @@
           "name": "position",
           "width": 4,
           "height": 4,
-          "layout": { "type": "none" },
+          "layout": {
+            "type": "none"
+          },
           "children": [
             {
               "type": "ellipse",
@@ -887,40 +2915,99 @@
               "width": 4,
               "height": 4,
               "fill": {
-                "$if": { "$eq": ["enabled", "false"] },
-                "then": {
-                  "$token": "on-surface",
-                  "alpha": { "$token": "state-disabled-container" },
-                  "over": "surface"
+                "$if": {
+                  "$eq": ["enabled", "false"]
                 },
-                "else": { "$token": "secondary-container" }
+                "then": {
+                  "$if": {
+                    "$has": "disabledActiveTickColor"
+                  },
+                  "then": {
+                    "$var": "vDisabledActiveTickColor"
+                  },
+                  "else": {
+                    "$token": "on-surface",
+                    "alpha": {
+                      "$token": "state-disabled-container"
+                    },
+                    "over": "surface"
+                  }
+                },
+                "else": {
+                  "$if": {
+                    "$has": "activeTickColor"
+                  },
+                  "then": {
+                    "$var": "vActiveTickColor"
+                  },
+                  "else": {
+                    "$token": "secondary-container"
+                  }
+                }
               },
               "visible": {
                 "$and": [
-                  { "$gte": [{ "$field": "steps" }, 1] },
+                  {
+                    "$gte": [
+                      {
+                        "$field": "steps"
+                      },
+                      1
+                    ]
+                  },
                   {
                     "$gt": [
-                      { "$field": "$index" },
                       {
-                        "$if": { "$eq": ["type", "range"] },
+                        "$field": "$index"
+                      },
+                      {
+                        "$if": {
+                          "$eq": ["type", "range"]
+                        },
                         "then": {
-                          "$if": { "$gte": [{ "$field": "steps" }, 1] },
+                          "$if": {
+                            "$gte": [
+                              {
+                                "$field": "steps"
+                              },
+                              1
+                            ]
+                          },
                           "then": {
                             "$round": {
                               "$mul": [
                                 {
                                   "$clamp": [
-                                    { "$field": "valueStart", "default": 0.2 },
+                                    {
+                                      "$field": "valueStart",
+                                      "default": 0.2
+                                    },
                                     0,
                                     1
                                   ]
                                 },
-                                { "$add": [{ "$floor": { "$field": "steps" } }, 1] }
+                                {
+                                  "$add": [
+                                    {
+                                      "$floor": {
+                                        "$field": "steps"
+                                      }
+                                    },
+                                    1
+                                  ]
+                                }
                               ]
                             }
                           },
                           "else": {
-                            "$clamp": [{ "$field": "valueStart", "default": 0.2 }, 0, 1]
+                            "$clamp": [
+                              {
+                                "$field": "valueStart",
+                                "default": 0.2
+                              },
+                              0,
+                              1
+                            ]
                           }
                         },
                         "else": -1
@@ -929,33 +3016,67 @@
                   },
                   {
                     "$lt": [
-                      { "$field": "$index" },
                       {
-                        "$if": { "$gte": [{ "$field": "steps" }, 1] },
+                        "$field": "$index"
+                      },
+                      {
+                        "$if": {
+                          "$gte": [
+                            {
+                              "$field": "steps"
+                            },
+                            1
+                          ]
+                        },
                         "then": {
                           "$round": {
                             "$mul": [
                               {
                                 "$clamp": [
                                   {
-                                    "$if": { "$eq": ["type", "range"] },
-                                    "then": { "$field": "valueEnd", "default": 0.8 },
-                                    "else": { "$field": "value", "default": 0.5 }
+                                    "$if": {
+                                      "$eq": ["type", "range"]
+                                    },
+                                    "then": {
+                                      "$field": "valueEnd",
+                                      "default": 0.8
+                                    },
+                                    "else": {
+                                      "$field": "value",
+                                      "default": 0.5
+                                    }
                                   },
                                   0,
                                   1
                                 ]
                               },
-                              { "$add": [{ "$floor": { "$field": "steps" } }, 1] }
+                              {
+                                "$add": [
+                                  {
+                                    "$floor": {
+                                      "$field": "steps"
+                                    }
+                                  },
+                                  1
+                                ]
+                              }
                             ]
                           }
                         },
                         "else": {
                           "$clamp": [
                             {
-                              "$if": { "$eq": ["type", "range"] },
-                              "then": { "$field": "valueEnd", "default": 0.8 },
-                              "else": { "$field": "value", "default": 0.5 }
+                              "$if": {
+                                "$eq": ["type", "range"]
+                              },
+                              "then": {
+                                "$field": "valueEnd",
+                                "default": 0.8
+                              },
+                              "else": {
+                                "$field": "value",
+                                "default": 0.5
+                              }
                             },
                             0,
                             1
@@ -973,13 +3094,35 @@
               "width": 4,
               "height": 4,
               "fill": {
-                "$if": { "$eq": ["enabled", "false"] },
-                "then": {
-                  "$token": "on-surface",
-                  "alpha": { "$token": "state-disabled-content" },
-                  "over": "surface"
+                "$if": {
+                  "$eq": ["enabled", "false"]
                 },
-                "else": { "$token": "primary" }
+                "then": {
+                  "$if": {
+                    "$has": "disabledInactiveTickColor"
+                  },
+                  "then": {
+                    "$var": "vDisabledInactiveTickColor"
+                  },
+                  "else": {
+                    "$token": "on-surface",
+                    "alpha": {
+                      "$token": "state-disabled-content"
+                    },
+                    "over": "surface"
+                  }
+                },
+                "else": {
+                  "$if": {
+                    "$has": "inactiveTickColor"
+                  },
+                  "then": {
+                    "$var": "vInactiveTickColor"
+                  },
+                  "else": {
+                    "$token": "primary"
+                  }
+                }
               },
               "visible": {
                 "$and": [
@@ -987,28 +3130,54 @@
                     "$or": [
                       {
                         "$lt": [
-                          { "$field": "$index" },
                           {
-                            "$if": { "$eq": ["type", "range"] },
+                            "$field": "$index"
+                          },
+                          {
+                            "$if": {
+                              "$eq": ["type", "range"]
+                            },
                             "then": {
-                              "$if": { "$gte": [{ "$field": "steps" }, 1] },
+                              "$if": {
+                                "$gte": [
+                                  {
+                                    "$field": "steps"
+                                  },
+                                  1
+                                ]
+                              },
                               "then": {
                                 "$round": {
                                   "$mul": [
                                     {
                                       "$clamp": [
-                                        { "$field": "valueStart", "default": 0.2 },
+                                        {
+                                          "$field": "valueStart",
+                                          "default": 0.2
+                                        },
                                         0,
                                         1
                                       ]
                                     },
-                                    { "$add": [{ "$floor": { "$field": "steps" } }, 1] }
+                                    {
+                                      "$add": [
+                                        {
+                                          "$floor": {
+                                            "$field": "steps"
+                                          }
+                                        },
+                                        1
+                                      ]
+                                    }
                                   ]
                                 }
                               },
                               "else": {
                                 "$clamp": [
-                                  { "$field": "valueStart", "default": 0.2 },
+                                  {
+                                    "$field": "valueStart",
+                                    "default": 0.2
+                                  },
                                   0,
                                   1
                                 ]
@@ -1020,33 +3189,67 @@
                       },
                       {
                         "$gt": [
-                          { "$field": "$index" },
                           {
-                            "$if": { "$gte": [{ "$field": "steps" }, 1] },
+                            "$field": "$index"
+                          },
+                          {
+                            "$if": {
+                              "$gte": [
+                                {
+                                  "$field": "steps"
+                                },
+                                1
+                              ]
+                            },
                             "then": {
                               "$round": {
                                 "$mul": [
                                   {
                                     "$clamp": [
                                       {
-                                        "$if": { "$eq": ["type", "range"] },
-                                        "then": { "$field": "valueEnd", "default": 0.8 },
-                                        "else": { "$field": "value", "default": 0.5 }
+                                        "$if": {
+                                          "$eq": ["type", "range"]
+                                        },
+                                        "then": {
+                                          "$field": "valueEnd",
+                                          "default": 0.8
+                                        },
+                                        "else": {
+                                          "$field": "value",
+                                          "default": 0.5
+                                        }
                                       },
                                       0,
                                       1
                                     ]
                                   },
-                                  { "$add": [{ "$floor": { "$field": "steps" } }, 1] }
+                                  {
+                                    "$add": [
+                                      {
+                                        "$floor": {
+                                          "$field": "steps"
+                                        }
+                                      },
+                                      1
+                                    ]
+                                  }
                                 ]
                               }
                             },
                             "else": {
                               "$clamp": [
                                 {
-                                  "$if": { "$eq": ["type", "range"] },
-                                  "then": { "$field": "valueEnd", "default": 0.8 },
-                                  "else": { "$field": "value", "default": 0.5 }
+                                  "$if": {
+                                    "$eq": ["type", "range"]
+                                  },
+                                  "then": {
+                                    "$field": "valueEnd",
+                                    "default": 0.8
+                                  },
+                                  "else": {
+                                    "$field": "value",
+                                    "default": 0.5
+                                  }
                                 },
                                 0,
                                 1
@@ -1059,9 +3262,25 @@
                   },
                   {
                     "$or": [
-                      { "$gte": [{ "$field": "steps" }, 1] },
-                      { "$eq": ["type", "range"] },
-                      { "$gte": [{ "$field": "$index" }, 1] }
+                      {
+                        "$gte": [
+                          {
+                            "$field": "steps"
+                          },
+                          1
+                        ]
+                      },
+                      {
+                        "$eq": ["type", "range"]
+                      },
+                      {
+                        "$gte": [
+                          {
+                            "$field": "$index"
+                          },
+                          1
+                        ]
+                      }
                     ]
                   }
                 ]
@@ -1069,7 +3288,10 @@
             }
           ]
         },
-        "anchors": { "left": 8, "centerY": true },
+        "anchors": {
+          "left": 8,
+          "centerY": true
+        },
         "height": 4
       }
     ]

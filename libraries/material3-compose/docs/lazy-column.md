@@ -63,6 +63,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 - `reverseLayout` turns on the slot's `layout.reverse`; with the default arrangement (empty field) the block stays at the end of the axis, like the `Arrangement.Bottom` that Compose uses in this combination. With an explicit `Top` the block stays at the top, in reversed order; with an explicit `Bottom`, at the end.
 - The slot has `clip: true` (format 4): a child that goes past the component's box is clipped at the edge, like the `clipScrollableContainer` that `scrollingContainer` applies to `LazyColumn` (`ScrollingContainer.kt` line 56; `LazyList.kt` lines 143 to 154). The clipped box is the whole component's, with the `contentPadding` inside it, as in Compose.
 - No color, font or radius is drawn; the slot's label shows the configuration summary.
+- `horizontal` and `vertical` are the `PaddingValues(horizontal =, vertical =)` of Compose: the slot's `padding` is `[vertical, horizontal]`, and each side takes its field when filled (0 is a value) and `contentPadding` (0 when empty) otherwise, so with both empty the padding is the `contentPadding` as before.
 
 **What still differs from Compose**
 

@@ -101,6 +101,12 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 - Expanded `docked`: radius `corner-extra-large` and a 1 divider in `outline` right below the field, at y = 56 (`HorizontalDivider` of the `DockedSearchBarLayout`).
 - Expanded `bar` (full screen): radius `corner-none`, field 8 from the top and divider at y = 72 (8 + 56 + 8, the 72 header of `FullScreenHeaderContainerHeight`); the state layer and the focus ring sit on the field, 8 from the top.
 - The hint and the query (one line) are centered by the cap height (`font.verticalAlign: "cap-middle"`). The Compose `Text` centers by the font line box; with Roboto the two coincide to within 1 px.
+- **Fields that change the drawing (an empty field draws exactly what the search bar drew before):**
+  - `shape` (`none`, `extraSmall`, `small`, `medium`, `large`, `extraLarge`) sets the corner radius (tokens `corner-none` to `corner-extra-large`) of the container, the field, the state layer, the focus ring, the overlay and every shadow node; empty is `corner-full` on the bar and `corner-extra-large` on the docked one. The expanded bar always keeps the full-screen shape (`corner-none`), as in Compose.
+  - `containerColor` (a role) colors the container (the root when expanded or docked, the 56 field on the collapsed bar) and the shadow nodes; empty is `surface-container-high`.
+  - `dividerColor` (a role) colors the divider between the input field and the results (both `divider` nodes); empty is `outline`.
+  - `tonalElevation` (dp) draws the `surface-tint` overlay (`4.5 × ln(dp + 1) + 2` percent, the same as the `surface`) over the container, only when `containerColor` is `surface`, as in Compose; with another color or empty, nothing is drawn.
+  - `shadowElevation` (dp) draws the shadow of its level under the container (the `shadow level N` nodes, with the `elevation-N-point` and `elevation-N-ambient` tokens, like the `surface`'s `shadowElevation`): above 0 and below 2 dp level 1, from 2 to below 4 level 2, from 4 to below 7 level 3, from 7 to below 10 level 4, 10 or more level 5; 0 or empty draws no shadow.
 
 **Interaction state (`interaction` field)**
 

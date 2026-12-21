@@ -18,6 +18,7 @@ import { layerOf } from '../model/specFixtures';
 import { PROJECT, serveRoots } from './createTreeSupport';
 import { acceptAllAndApply, ok, propose, readProject } from './proposalSupport';
 import { PNG_1X1, type Connection } from './workspace';
+import { withoutFieldOnlyInCode } from '../support/fieldOnlyInCode';
 
 // INT of #5319 (decisions 10, 24): what only the whole delivery proves. A v22 project of the Material 3 (Compose)
 // library (Compose icon names, role colors, cards) goes through the real update (`plan_library_update` and
@@ -122,7 +123,7 @@ describe('a v22 project of material3-compose updated to v23 and then built on', 
     );
     expect(plan).toMatchObject({ from: 22, to: 25, decision: 'update', refused: false });
     expect(plan.validation.errors).toEqual([]);
-    expect(plan.validation.warnings).toEqual([]);
+    expect(withoutFieldOnlyInCode(plan.validation.warnings)).toEqual([]);
     expect(plan.lossesTotal ?? 0).toBe(0);
     expect(plan.pendingTotal ?? 0).toBe(0);
   });

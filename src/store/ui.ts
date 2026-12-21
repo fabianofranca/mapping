@@ -443,6 +443,18 @@ export function showToast(ui: EditorUi, text: string, duration = TOAST_MS): void
   );
 }
 
+/**
+ * A short notice that must outlive the editor that asked for it (stage #5290, CL1): Discard merge reopens
+ * the project, so the editor that asks is gone before the notice can show. The next (or the mounted)
+ * `CanvasNotices` shows it on its own UI and clears it.
+ */
+export const carriedToast: Signal<string | null> = signal<string | null>(null);
+
+/** Queues `text` for the editor that is, or will be, on screen (`carriedToast`). */
+export function carryToast(text: string): void {
+  carriedToast.value = text;
+}
+
 /** Hides the short notice on screen now (a progress line whose work is done). */
 export function hideToast(ui: EditorUi): void {
   clearTimeout(toastTimers.get(ui));

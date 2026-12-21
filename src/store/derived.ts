@@ -111,6 +111,7 @@ import {
   type ThreadDerived,
   type ThreadSources,
 } from './threadDerived';
+import { RESTORE_PROPOSAL_PREFIX } from './historyRestore';
 import type { EditorUi } from './ui';
 import { withViewDrawingMode } from './viewDrawingMode';
 
@@ -1596,11 +1597,12 @@ const conflictCache = new WeakMap<
 
 /**
  * Open proposal that nobody decided on, annotated or saw. A merge proposal is never new: it is reached from
- * the merge notice and History, not from the Proposals window (stage #5229, D27).
+ * the merge notice and History, not from the Proposals window (stage #5229, D27); nor is a restore (#5290, D19).
  */
 function isFresh(p: Proposal, seen: ReadonlySet<string>): boolean {
   return (
     p.merge === undefined &&
+    !p.id.startsWith(RESTORE_PROPOSAL_PREFIX) &&
     p.status === 'open' &&
     Object.keys(p.decisions).length === 0 &&
     p.notes.length === 0 &&

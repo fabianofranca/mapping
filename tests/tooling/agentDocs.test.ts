@@ -159,11 +159,11 @@ function packageVersions(): Map<string, number> {
 }
 
 // Stage #5491, phase A6: the child layout (`platforms[].layout`, `field-to-marking`, `layout` in `get_code_hints`).
-describe('child layout in the agent docs (specialization 45)', () => {
+describe('child layout in the agent docs (specialization 46)', () => {
   it('the skill teaches `layout` on a platform, the step and the version', () => {
-    expect(SKILL).toContain('`layout` per platform (`formatVersion` 45)');
+    expect(SKILL).toContain('`layout` per platform (`formatVersion` 46)');
     expect(SKILL).toContain('`field-to-marking`');
-    expect(SKILL).toMatch(/^- `formatVersion` 45 /m);
+    expect(SKILL).toMatch(/^- `formatVersion` 46 /m);
   });
 
   it('the guide gives the `layout` of a tree node and the step to evolve a library', () => {
@@ -175,6 +175,6 @@ describe('child layout in the agent docs (specialization 45)', () => {
   it('SPEC-FORMAT.md describes the layout code and the step', () => {
     expect(FORMAT).toContain('### Child layout code (`layout`)');
     expect(FORMAT).toContain('| `field-to-marking`');
-    expect(FORMAT).toContain('`only allowed with formatVersion 45`');
+    expect(FORMAT).toContain('`only allowed with formatVersion 46`');
   });
 });

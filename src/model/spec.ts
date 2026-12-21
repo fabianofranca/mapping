@@ -36,7 +36,7 @@ import {
   type SpecAccessibility,
   type SpecTypeAccessibility,
 } from './specAccessibility';
-import { checkSignatureKeys } from './specSignature';
+import { checkCaseNulls, checkSignatureKeys } from './specSignature';
 import { checkMigrations as checkMigrationSteps } from './specMigrationChecks';
 import { NESTING_MAX_DEPTH } from './nestingDepth';
 import { checkFileFormats, type SpecFileFormat } from './fileFormats';
@@ -229,7 +229,9 @@ const PLAIN_SOURCES_VERSION = 22;
 // version 44 is 43 plus the layer `icon` of the stage #5127, LM1 (the number is provisional until the closing; every
 // gate reads `SPEC_LAYER_ICON_FORMAT_VERSION`): an optional `icon` on a layer, a name of the specialization's own
 // icon set; it makes the layer a marker, is drawing only and sits outside the version contract (see `libraryIcons.ts`).
-// version 45 is 44 plus the child layout of the stage #5491, A6 (the number is provisional until the closing; every
+// version 45 is 44 plus the removal of the signature sheet of the delivery #5492, D2 (the number is provisional until the
+// closing; every gate reads `SPEC_NO_SIGNATURES_FORMAT_VERSION`; see `specSignature.ts` and `codeVariants.ts`).
+// version 46 is 45 plus the child layout of the stage #5491, A6 (the number is provisional until the closing; every
 // gate reads `SPEC_CHILD_LAYOUT_FORMAT_VERSION`): `platforms[].layout` (how a library writes a child's `weight`, `align`,
 // `justify` and `span` in its slot, see `specPlatformLayout.ts`) and the migration step `field-to-marking`; the first
 // is outside the version contract, the second covers a `removed-field` break like `remove-field`.
@@ -245,11 +247,11 @@ export const SPEC_FORMAT = 'mapping-spec';
 /** Value used before the product rename: import still accepts it. */
 export const LEGACY_SPEC_FORMAT = 'mapeador-spec';
 /** Current format version (the one that the documentation and new examples use). */
-export const SPEC_FORMAT_VERSION = 45;
+export const SPEC_FORMAT_VERSION = 46;
 /** Versions accepted on import. */
 export const SPEC_FORMAT_VERSIONS = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-  25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45,
+  25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46,
 ] as const;
 /**
  * First `formatVersion` of the field resources of stage #5100 (provisional until the closing renumbers it): `placeholder`,
@@ -277,10 +279,17 @@ export const SPEC_VALUE_MAPPING_FORMAT_VERSION = 43;
  */
 export const SPEC_LAYER_ICON_FORMAT_VERSION = 44;
 /**
+ * First `formatVersion` with no signature sheet (delivery #5492, D2; provisional until the closing renumbers it):
+ * `signature` and `ignore` in a `code` entry and in a `variants` case, `fieldModels` at the root and `signature` in a
+ * type's `sources` are `only allowed up to formatVersion N-1`, and a `variants` case's `params` or `slots` entry with
+ * the value `null` removes the inherited entry. Every gate reads this constant, never a bare number.
+ */
+export const SPEC_NO_SIGNATURES_FORMAT_VERSION = 45;
+/**
  * First `formatVersion` of the child layout (stage #5491, A6; provisional until the closing renumbers it):
  * `platforms[].layout` and the migration step `field-to-marking`. Every gate reads this constant, never a bare number.
  */
-export const SPEC_CHILD_LAYOUT_FORMAT_VERSION = 45;
+export const SPEC_CHILD_LAYOUT_FORMAT_VERSION = 46;
 export type SpecFormatVersion = (typeof SPEC_FORMAT_VERSIONS)[number];
 
 export type SimpleFieldType =
@@ -330,7 +339,8 @@ export interface SpecPlatform {
 export interface SpecCodeCase {
   symbol?: string;
   path?: string;
-  params?: Record<string, string>;
+  /** A `null` removes the base's entry for the key (`SPEC_NO_SIGNATURES_FORMAT_VERSION`). */
+  params?: Record<string, string | null>;
   values?: Record<string, Record<string, string | null>>;
   /** Row code per `table` field (`SPEC_ROWS_ICONS_FORMAT_VERSION`): added to the base's, key by key. */
   rows?: Record<string, SpecRowCode>;
@@ -343,8 +353,8 @@ export interface SpecCodeCase {
   calls?: Record<string, string>;
   /** Templates with `{value}` (`formatVersion` 16 only): added to the base's, key by key. */
   formats?: Record<string, string>;
-  /** Slot id → parameter name (`formatVersion` 17 only): added to the base's, key by key. */
-  slots?: Record<string, string>;
+  /** Slot id → parameter name (`formatVersion` 17 only): added to the base's, key by key; `null` removes the base's. */
+  slots?: Record<string, string | null>;
 }
 
 /**
@@ -904,18 +914,6 @@ export interface SpecLayer {
   annotationTypes: SpecAnnotationType[];
 }
 
-/** A field model (`formatVersion` 16 only), in one of these four forms. */
-export type SpecFieldModel =
-  /** Copies `type`, `options`, `suggestions`, `code.values`, `sources[].values` of `<type>.<field>`. */
-  | { like: string }
-  | { type: 'number' | 'string' | 'enum'; options?: string[]; format?: string }
-  /** One field per factory parameter (optional `call`; parameter name → type in the source). */
-  | { expand: { call?: string; params: Record<string, string> } }
-  | { ignore: true };
-
-/** `<platform id or system>` → (`<type in the source, exact text>` | `boolean`) → model. */
-export type SpecFieldModels = Record<string, Record<string, SpecFieldModel>>;
-
 export interface Spec {
   format: typeof SPEC_FORMAT | typeof LEGACY_SPEC_FORMAT;
   formatVersion: SpecFormatVersion;
@@ -939,11 +937,8 @@ export interface Spec {
   tokens?: SpecTokens;
   /** Package `.json` file with the icon set (`mapping-icons`; `formatVersion` 15 only). */
   icons?: string;
-  /**
-   * Field models by platform or system and by type in the source (`formatVersion` 16 only): how
-   * a source type (`Color`, `Dp`, `boolean`) becomes a field; see `specSignature.ts`.
-   */
-  fieldModels?: SpecFieldModels;
+  /** Field models of the signature sheets (`formatVersion` 16 to 44 only); accepted and never read. */
+  fieldModels?: unknown;
   /** Minimum touch target of the interactive types (`formatVersion` 18 only). */
   accessibility?: SpecAccessibility;
   /** File formats handled by a plugin of the package (`formatVersion` 20 only). */
@@ -1895,11 +1890,13 @@ const codeCaseShape = z
       .min(1, 'cannot be empty')
       .optional(),
     path: codePathShape.optional(),
-    params: z.record(z.string(), nonEmpty).optional(),
+    params: z.record(z.string(), nonEmpty.nullable()).optional(),
     values: codeValuesShape.optional(),
     rows: rowsShape.optional(),
     notes: z.string().optional(),
     ...signatureKeys,
+    // A `null` removes the base's entry (`SPEC_NO_SIGNATURES_FORMAT_VERSION`; `checkCaseNulls`).
+    slots: z.record(z.string(), nonEmpty.nullable()).optional(),
   })
   .strict();
 
@@ -4565,7 +4562,7 @@ export const specSchema = z
     if (spec.formatVersion < SPEC_VALUE_MAPPING_FORMAT_VERSION) {
       checkNoNullTranslations(spec.layers, ctx);
     }
-    // v45: `platforms[].layout`: the gate and the shape, at the exact path.
+    // v46: `platforms[].layout`: the gate and the shape, at the exact path.
     checkPlatformLayouts(
       spec.platforms,
       spec.formatVersion,
@@ -4704,7 +4701,11 @@ export const specSchema = z
     checkStyles(spec, ctx, checkStyleValue);
     checkArrows(spec, ctx, colorIssueOf);
     checkIcons(spec, ctx);
-    checkSignatureKeys(spec, ctx, SPEC_VALUE_MAPPING_FORMAT_VERSION);
+    checkSignatureKeys(spec, ctx, {
+      hexFrom: SPEC_VALUE_MAPPING_FORMAT_VERSION,
+      noSheetsFrom: SPEC_NO_SIGNATURES_FORMAT_VERSION,
+    });
+    checkCaseNulls(spec, ctx, SPEC_NO_SIGNATURES_FORMAT_VERSION);
   });
 
 /**
@@ -4736,10 +4737,10 @@ export type SpecParseResult =
 type ParsedSpec = z.infer<typeof specSchema>;
 
 /** Without the keys of `removed`; `undefined` if none is left. */
-function withoutKeys(
-  record: Record<string, string> | undefined,
+function withoutKeys<V extends string | null>(
+  record: Record<string, V> | undefined,
   removed: ReadonlySet<string>,
-): Record<string, string> | undefined {
+): Record<string, V> | undefined {
   if (record === undefined) return undefined;
   const kept = Object.entries(record).filter(([k]) => !removed.has(k));
   return kept.length > 0 ? Object.fromEntries(kept) : undefined;

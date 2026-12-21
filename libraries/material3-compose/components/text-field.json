@@ -31,19 +31,97 @@
           "$switch": "style",
           "cases": {
             "outlined": {
-              "$if": {
-                "$has": "supportingText"
-              },
-              "then": 84,
-              "else": 64
+              "$add": [
+                {
+                  "$if": {
+                    "$has": "supportingText"
+                  },
+                  "then": 84,
+                  "else": 64
+                },
+                {
+                  "$if": {
+                    "$and": [
+                      {
+                        "$gt": [
+                          {
+                            "$field": "minLines"
+                          },
+                          1
+                        ]
+                      },
+                      {
+                        "$not": {
+                          "$eq": ["singleLine", "true"]
+                        }
+                      }
+                    ]
+                  },
+                  "then": {
+                    "$mul": [
+                      {
+                        "$sub": [
+                          {
+                            "$field": "minLines"
+                          },
+                          1
+                        ]
+                      },
+                      {
+                        "$token": "body-large.lineHeight"
+                      }
+                    ]
+                  },
+                  "else": 0
+                }
+              ]
             }
           },
           "default": {
-            "$if": {
-              "$has": "supportingText"
-            },
-            "then": 76,
-            "else": 56
+            "$add": [
+              {
+                "$if": {
+                  "$has": "supportingText"
+                },
+                "then": 76,
+                "else": 56
+              },
+              {
+                "$if": {
+                  "$and": [
+                    {
+                      "$gt": [
+                        {
+                          "$field": "minLines"
+                        },
+                        1
+                      ]
+                    },
+                    {
+                      "$not": {
+                        "$eq": ["singleLine", "true"]
+                      }
+                    }
+                  ]
+                },
+                "then": {
+                  "$mul": [
+                    {
+                      "$sub": [
+                        {
+                          "$field": "minLines"
+                        },
+                        1
+                      ]
+                    },
+                    {
+                      "$token": "body-large.lineHeight"
+                    }
+                  ]
+                },
+                "else": 0
+              }
+            ]
           }
         },
         "fill": "fill",
@@ -55,24 +133,104 @@
         "$switch": "style",
         "cases": {
           "outlined": {
-            "$if": {
-              "$has": "supportingText"
-            },
-            "then": 84,
-            "else": 64
+            "$add": [
+              {
+                "$if": {
+                  "$has": "supportingText"
+                },
+                "then": 84,
+                "else": 64
+              },
+              {
+                "$if": {
+                  "$and": [
+                    {
+                      "$gt": [
+                        {
+                          "$field": "minLines"
+                        },
+                        1
+                      ]
+                    },
+                    {
+                      "$not": {
+                        "$eq": ["singleLine", "true"]
+                      }
+                    }
+                  ]
+                },
+                "then": {
+                  "$mul": [
+                    {
+                      "$sub": [
+                        {
+                          "$field": "minLines"
+                        },
+                        1
+                      ]
+                    },
+                    {
+                      "$token": "body-large.lineHeight"
+                    }
+                  ]
+                },
+                "else": 0
+              }
+            ]
           }
         },
         "default": {
-          "$if": {
-            "$has": "supportingText"
-          },
-          "then": 76,
-          "else": 56
+          "$add": [
+            {
+              "$if": {
+                "$has": "supportingText"
+              },
+              "then": 76,
+              "else": 56
+            },
+            {
+              "$if": {
+                "$and": [
+                  {
+                    "$gt": [
+                      {
+                        "$field": "minLines"
+                      },
+                      1
+                    ]
+                  },
+                  {
+                    "$not": {
+                      "$eq": ["singleLine", "true"]
+                    }
+                  }
+                ]
+              },
+              "then": {
+                "$mul": [
+                  {
+                    "$sub": [
+                      {
+                        "$field": "minLines"
+                      },
+                      1
+                    ]
+                  },
+                  {
+                    "$token": "body-large.lineHeight"
+                  }
+                ]
+              },
+              "else": 0
+            }
+          ]
         }
       }
     }
   },
-  "weight": { "$field": "weight" },
+  "weight": {
+    "$field": "weight"
+  },
   "preview": {
     "label": "Name",
     "value": "Maria Silva",
@@ -100,18 +258,32 @@
         "width": "fill",
         "height": "fill",
         "minHeight": {
-          "$if": {
-            "$eq": ["style", "outlined"]
-          },
-          "then": 64,
-          "else": 56
+          "$add": [
+            {
+              "$if": {
+                "$eq": ["style", "outlined"]
+              },
+              "then": 64,
+              "else": 56
+            },
+            {
+              "$var": "extra"
+            }
+          ]
         },
         "maxHeight": {
-          "$if": {
-            "$eq": ["style", "outlined"]
-          },
-          "then": 64,
-          "else": 56
+          "$add": [
+            {
+              "$if": {
+                "$eq": ["style", "outlined"]
+              },
+              "then": 64,
+              "else": 56
+            },
+            {
+              "$var": "extra"
+            }
+          ]
         },
         "layout": {
           "type": "none"
@@ -128,13 +300,45 @@
             },
             "cornerRadius": [
               {
-                "$token": "corner-extra-small"
+                "$if": {
+                  "$has": "shape"
+                },
+                "then": {
+                  "$var": "radius"
+                },
+                "else": {
+                  "$token": "corner-extra-small"
+                }
               },
               {
-                "$token": "corner-extra-small"
+                "$if": {
+                  "$has": "shape"
+                },
+                "then": {
+                  "$var": "radius"
+                },
+                "else": {
+                  "$token": "corner-extra-small"
+                }
               },
-              0,
-              0
+              {
+                "$if": {
+                  "$has": "shape"
+                },
+                "then": {
+                  "$var": "radius"
+                },
+                "else": 0
+              },
+              {
+                "$if": {
+                  "$has": "shape"
+                },
+                "then": {
+                  "$var": "radius"
+                },
+                "else": 0
+              }
             ],
             "fill": {
               "$token": "surface-container-highest"
@@ -251,7 +455,7 @@
               "bottom": 0
             },
             "cornerRadius": {
-              "$token": "corner-extra-small"
+              "$var": "radius"
             },
             "fill": "none",
             "stroke": {
@@ -1056,6 +1260,69 @@
         ]
       }
     ],
-    "minWidth": 280
+    "minWidth": 280,
+    "let": {
+      "radius": {
+        "$switch": "shape",
+        "cases": {
+          "none": {
+            "$token": "corner-none"
+          },
+          "extraSmall": {
+            "$token": "corner-extra-small"
+          },
+          "small": {
+            "$token": "corner-small"
+          },
+          "medium": {
+            "$token": "corner-medium"
+          },
+          "large": {
+            "$token": "corner-large"
+          },
+          "extraLarge": {
+            "$token": "corner-extra-large"
+          }
+        },
+        "default": {
+          "$token": "corner-extra-small"
+        }
+      },
+      "extra": {
+        "$if": {
+          "$and": [
+            {
+              "$gt": [
+                {
+                  "$field": "minLines"
+                },
+                1
+              ]
+            },
+            {
+              "$not": {
+                "$eq": ["singleLine", "true"]
+              }
+            }
+          ]
+        },
+        "then": {
+          "$mul": [
+            {
+              "$sub": [
+                {
+                  "$field": "minLines"
+                },
+                1
+              ]
+            },
+            {
+              "$token": "body-large.lineHeight"
+            }
+          ]
+        },
+        "else": 0
+      }
+    }
   }
 }

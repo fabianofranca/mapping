@@ -459,19 +459,6 @@ export async function readPreviousSpec(roots: Roots, path: string): Promise<Spec
   return parsed.spec;
 }
 
-/**
- * The text of a `.json` file inside the roots (the signature sheet of `plan_signature_import`).
- * Reads only JSON: another extension is refused before opening (the server does not read code; decision 1 of #1079).
- */
-export async function readJsonFile(roots: Roots, path: string): Promise<string> {
-  return readJsonText(roots, path, () => {
-    throw new ToolError('signature-invalid', `the sheet must be a .json file: ${path}`, {
-      path,
-      hint: 'the server does not read code: extract the sheet with tools/mapping-signature.mjs (or write it by hand) and pass the .json',
-    });
-  });
-}
-
 /** The text of a DTCG `.json` file inside the roots (`plan_tokens_import`); another extension is `dtcg-invalid`, unread. */
 export async function readDtcgFile(roots: Roots, path: string): Promise<string> {
   return readJsonText(roots, path, () => {
@@ -734,11 +721,17 @@ export async function validateLibraryTool(
     args.docClones,
   );
   const fontWarnings = await fontLayoutWarnings(roots, pkg, report.spec);
-  const warnings = [
+  // The `fieldOnlyInCode` warnings (one per undrawn visual field: hundreds in a big library) go last, so the
+  // cap of `MAX_ISSUES` never hides a warning about something else (a font, a file, a document).
+  const all = [
     ...report.warnings,
     ...docWarnings,
     ...fontWarnings,
     ...ignoredPathsIssues(pkg.ignoredPaths),
+  ];
+  const warnings = [
+    ...all.filter((w) => w.code !== 'library.fieldOnlyInCode'),
+    ...all.filter((w) => w.code === 'library.fieldOnlyInCode'),
   ].map(issueView);
   const hint = report.ok
     ? warnings.length > 0

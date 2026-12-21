@@ -848,6 +848,17 @@ describe('component.schema.json', () => {
     ];
     expect(checkSchema(schema, c)).toEqual([]);
     expect(parseComponent(c).ok).toBe(true);
+    const logs: Record<string, unknown> = { ...clone(), formatVersion: 4 };
+    (logs.template as Record<string, unknown>).children = [
+      { type: 'rect', width: { $ln: { $field: 'p' } }, height: { $log: [100, 10] } },
+    ];
+    expect(checkSchema(schema, logs)).toEqual([]);
+    expect(parseComponent(logs).ok).toBe(true);
+    for (const width of [{ $ln: [1, 2] }, { $log: [1] }, { $log: [1, 2, 3] }]) {
+      const wrong = clone();
+      (wrong.template as Record<string, unknown>).children = [{ type: 'rect', width }];
+      expect(checkSchema(schema, wrong).length, JSON.stringify(width)).toBeGreaterThan(0);
+    }
     const bad = clone();
     (bad.template as Record<string, unknown>).children = [
       { type: 'rect', width: { $sub: [1] }, visible: { $gt: [1, 2, 3] } },

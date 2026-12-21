@@ -1,11 +1,15 @@
-import { anchorValues, containerValues } from './componentValues';
+import { anchorValues, containerValues, drawingValues } from './componentValues';
 import {
   readContainer,
   readsContainer,
   type InstanceContainer,
 } from './components/container';
 import { componentAnchorDefaults, type InstanceAnchor } from './components/anchor';
-import type { AnchorSide, ComponentFile } from './components/componentFormat';
+import type {
+  AnchorSide,
+  ComponentFile,
+  FieldValues,
+} from './components/componentFormat';
 import {
   applyTokens,
   tokenAxes,
@@ -18,6 +22,7 @@ import { effectiveDirection } from './direction';
 import { fail } from './errors';
 import { updateById } from './project';
 import { projectIndex } from './projectIndex';
+import { findSpecType } from './specLookup';
 import { projectNamedLookup } from './projectTokens';
 import { DRAWING_NAME_PATTERN } from './schema';
 import { withIconPacks, type IconPackSource, type IconSet } from './components/icons';
@@ -311,12 +316,14 @@ export function instanceAnchorOf(input: {
   readonly component: ComponentFile;
   /** The density of the marking's space (`effectiveDensity`). */
   readonly density: number;
+  /** The instance's values: an `anchor.offset` by expression reads them (none = the fields are empty). */
+  readonly values?: FieldValues;
 }): InstanceAnchor {
   return anchorValues({
     rect: input.rect,
     anchorRect: input.anchorRect,
     side: input.side,
-    defaults: componentAnchorDefaults(input.component, input.density),
+    defaults: componentAnchorDefaults(input.component, input.density, input.values),
     density: input.density,
   });
 }
@@ -343,7 +350,23 @@ export function measuringAnchor(
     side: anchor.side,
     component,
     density: effectiveDensity(p, marking.containerId),
+    values: instanceValuesOf(p, marking.id),
   });
+}
+
+/**
+ * The values of the typed annotation that draws the marking (the first one whose type declares a component, as
+ * `markingComponent` picks it), for what the component evaluates outside the template (`anchor.offset`).
+ * `undefined` when the marking draws no component.
+ */
+export function instanceValuesOf(p: Project, markingId: string): FieldValues | undefined {
+  for (const annotation of projectIndex(p).annotationsByMarking.get(markingId) ?? []) {
+    if (annotation.type === null || annotation.values === null) continue;
+    const resolved = findSpecType(p, annotation.type);
+    if (resolved?.type.component === undefined) continue;
+    return drawingValues(p, annotation, resolved.type).values;
+  }
+  return undefined;
 }
 
 /**

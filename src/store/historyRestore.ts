@@ -11,6 +11,9 @@ import type { ProjectSession } from './session';
 // hands over the commit's project folder as files; the images, the Git LFS check and the packages
 // are read from it when the restore needs them. Nothing is written to the repository.
 
+/** The id prefix of a restore proposal (`restore-<7-hex>`): one place for every reader (stage #5290, decision 19). */
+export const RESTORE_PROPOSAL_PREFIX = 'restore-';
+
 /** A side of the History view that can be restored: the source and what the proposal says of its commit. */
 export interface RestoreSource extends HistorySource {
   /** The full hash (40 hex digits) of the commit. */

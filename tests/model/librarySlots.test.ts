@@ -10,7 +10,6 @@ import type { Json } from './signatures/fixtures';
 
 const DIR = 'tests/fixtures/slots';
 const SPEC = 'slots.spec.json';
-const SIG = 'signatures/bar.compose.json';
 const TYPE = 'layers[0].annotationTypes[0]';
 
 const read = (path: string): string => readFileSync(join(DIR, path), 'utf8');
@@ -29,50 +28,21 @@ function pkg(
   return [{ path: SPEC, text: JSON.stringify(spec) }, ...components, ...extra];
 }
 
-/** A `mapping-signature` of the bar with the given parameters. */
-function barSignature(params: Json[]): LibraryFile {
-  return {
-    path: SIG,
-    text: JSON.stringify({
-      format: 'mapping-signature',
-      formatVersion: 1,
-      source: {
-        kind: 'code',
-        platform: 'compose',
-        language: 'kotlin',
-        symbol: 'x.Bar',
-        path: 'Bar.kt',
-        extractor: 'mapping-signature/kotlin@1',
-      },
-      params,
-    }),
-  };
-}
-
-const slotParam = (name: string, role = 'slot'): Json => ({
-  name,
-  role,
-  type: '@Composable () -> Unit',
-});
-
 /** The fixture bar with a Compose `code`, the signature and `code.slots`. */
-function withCode(code: Json, params?: Json[]): LibraryFile[] {
-  return pkg(
-    (spec, bar) => {
-      spec.platforms = [
-        {
-          id: 'compose',
-          name: 'Compose',
-          language: 'kotlin',
-          repo: { url: 'https://github.com/acme/ui' },
-        },
-      ];
-      bar.code = { compose: { symbol: 'x.Bar', path: 'Bar.kt', ...code } };
-      if (code.variants !== undefined)
-        bar.fields.push({ key: 'kind', type: 'enum', options: ['Small', 'Large'] });
-    },
-    params === undefined ? [] : [barSignature(params)],
-  );
+function withCode(code: Json): LibraryFile[] {
+  return pkg((spec, bar) => {
+    spec.platforms = [
+      {
+        id: 'compose',
+        name: 'Compose',
+        language: 'kotlin',
+        repo: { url: 'https://github.com/acme/ui' },
+      },
+    ];
+    bar.code = { compose: { symbol: 'x.Bar', path: 'Bar.kt', ...code } };
+    if (code.variants !== undefined)
+      bar.fields.push({ key: 'kind', type: 'enum', options: ['Small', 'Large'] });
+  });
 }
 
 function issues(files: LibraryFile[], level: 1 | 2 | 3 = 3) {
@@ -178,129 +148,5 @@ describe('slots in the library package', () => {
       withCode({ slots: { navigationIcon: 'navigation', actions: 'trailing' } }),
     ).filter((i) => i.severity === 'error');
     expect(found).toEqual([]);
-  });
-});
-
-const SIG_KEY = { signature: SIG };
-
-describe('code.slots with the signature sheet (decision 9)', () => {
-  it('a parameter that exists in the sheet with role slot passes', () => {
-    const found = issues(
-      withCode(
-        { ...SIG_KEY, slots: { navigationIcon: 'navigation' }, ignore: ['title'] },
-        [slotParam('navigation')],
-      ),
-    );
-    expect(found.filter((i) => i.path.includes('slots'))).toEqual([]);
-  });
-
-  it('a parameter that the sheet does not have is the "parameter outside the signature" warning, at the key', () => {
-    const found = issues(
-      withCode({ ...SIG_KEY, slots: { navigationIcon: 'gone' } }, [slotParam('other')]),
-    );
-    expect(found).toContainEqual({
-      file: SPEC,
-      path: `${TYPE}.code.compose.slots.navigationIcon`,
-      severity: 'warning',
-      message: 'parameter outside the signature: "gone"',
-    });
-  });
-
-  it('a parameter that is not role slot gives the same warning', () => {
-    const found = issues(
-      withCode({ ...SIG_KEY, slots: { navigationIcon: 'navigation' } }, [
-        slotParam('navigation', 'value'),
-      ]),
-    );
-    expect(found).toContainEqual({
-      file: SPEC,
-      path: `${TYPE}.code.compose.slots.navigationIcon`,
-      severity: 'warning',
-      message: 'parameter outside the signature: "navigation"',
-    });
-  });
-
-  it('without a signature there is no warning (the parameter is not checked)', () => {
-    const found = issues(withCode({ slots: { navigationIcon: 'whatever' } }));
-    expect(
-      found.filter((i) => i.severity === 'warning' && i.path.includes('.slots')),
-    ).toEqual([]);
-  });
-
-  it('the signature of a variants case checks the case slots', () => {
-    const found = issues(
-      withCode(
-        {
-          ...SIG_KEY,
-          variants: {
-            field: 'kind',
-            cases: {
-              Small: { symbol: 'x.Bar', slots: { actions: 'gone' } },
-            },
-          },
-        },
-        [slotParam('navigationIcon')],
-      ),
-    );
-    expect(found).toContainEqual(
-      expect.objectContaining({
-        path: `${TYPE}.code.compose.variants.cases.Small.slots.actions`,
-        severity: 'warning',
-      }),
-    );
-  });
-
-  it("a case with its own sheet warns only about its own slots, not the base's it does not inherit (#2350)", () => {
-    const CASE_SIG = 'signatures/bar.center.compose.json';
-    const caseSheet = (params: Json[]): LibraryFile => ({
-      path: CASE_SIG,
-      text: JSON.stringify({
-        format: 'mapping-signature',
-        formatVersion: 1,
-        source: {
-          kind: 'code',
-          platform: 'compose',
-          language: 'kotlin',
-          symbol: 'x.CenterBar',
-          path: 'CenterBar.kt',
-          extractor: 'mapping-signature/kotlin@1',
-        },
-        params,
-      }),
-    });
-    const files = (own: Json): LibraryFile[] => [
-      ...withCode(
-        {
-          ...SIG_KEY,
-          ignore: ['title'],
-          slots: { actions: 'trailingContent' },
-          variants: {
-            field: 'kind',
-            cases: {
-              Small: {
-                symbol: 'x.CenterBar',
-                path: 'CenterBar.kt',
-                signature: CASE_SIG,
-                ignore: ['title'],
-                slots: own,
-              },
-            },
-          },
-        },
-        [slotParam('navigationIcon'), slotParam('trailingContent')],
-      ),
-      caseSheet([slotParam('leading'), slotParam('actions')]),
-    ];
-    const slotWarnings = (found: ReturnType<typeof issues>) =>
-      found.filter((i) => i.severity === 'warning' && i.path.includes('.slots.'));
-    expect(slotWarnings(issues(files({ navigationIcon: 'leading' })))).toEqual([]);
-    expect(slotWarnings(issues(files({ navigationIcon: 'gone' })))).toEqual([
-      {
-        file: SPEC,
-        path: `${TYPE}.code.compose.variants.cases.Small.slots.navigationIcon`,
-        severity: 'warning',
-        message: 'parameter outside the signature: "gone"',
-      },
-    ]);
   });
 });

@@ -16,7 +16,7 @@ type Doc = Record<string, any>; // eslint-disable-line @typescript-eslint/no-exp
 
 const OPTIONS: SlotsOptions = {
   tweak: (spec: Doc) => {
-    spec.formatVersion = 45;
+    spec.formatVersion = 46;
     spec.platforms = [
       {
         id: 'compose',

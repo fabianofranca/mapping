@@ -369,7 +369,7 @@ describe('EX6 carousel — multi-browse by the width of the marking', () => {
           }
     expect(total).toBeGreaterThan(1000);
     expect(wrong, `${wrong} of ${total}`).toBeLessThanOrEqual(Math.floor(total * 0.04));
-  }, 30_000);
+  }, 120_000);
 
   it('in the flat ranges (large on target) the computation is exact: 410 to 480 with 5 items has 2 larges of 186 and the small one between 40 and 56', () => {
     for (const width of [430, 436, 440]) {

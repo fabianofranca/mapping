@@ -1340,10 +1340,18 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
       const annotationId = newId();
       const { anchorTo, style, ...rest } = args;
       let free = true;
+      const current = store.project.peek();
+      const creationValues = (ref: { specId: string; typeId: string }) =>
+        current === null ? undefined : model.creationAnchorValues(current, ref);
       const defaults =
         anchorTo === undefined
           ? undefined
-          : model.typeAnchorDefaults(catalog(), args.specId, args.typeId);
+          : model.typeAnchorDefaults(
+              catalog(),
+              args.specId,
+              args.typeId,
+              creationValues(args),
+            );
       const result = applyCreating((p) => {
         const next = model.addComponentMarking(
           p,

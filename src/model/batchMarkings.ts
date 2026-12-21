@@ -6,7 +6,11 @@ import {
   ignoredSlotRectNote,
   positionOnly,
 } from './batchMaterializedRect';
-import { markingAnchorDefaults, typeAnchorDefaults } from './anchorDefaults';
+import {
+  creationAnchorValues,
+  markingAnchorDefaults,
+  typeAnchorDefaults,
+} from './anchorDefaults';
 import { renameAnnotation } from './annotations';
 import { fitMarking, snapToAnchor } from './componentArrange';
 import { layoutTrees } from './materializedLayout';
@@ -733,7 +737,12 @@ function anchoredRect(
       ...typeRef,
       ...initialValuesArg(args.annotation?.values),
       anchor,
-      anchorDefaults: typeAnchorDefaults(ctx.catalog, typeRef.specId, typeRef.typeId),
+      anchorDefaults: typeAnchorDefaults(
+        ctx.catalog,
+        typeRef.specId,
+        typeRef.typeId,
+        creationAnchorValues(p, typeRef, args.annotation?.values),
+      ),
     },
     ctx.measurer,
     ctx.people,

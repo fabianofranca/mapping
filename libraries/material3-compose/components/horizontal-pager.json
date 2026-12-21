@@ -131,10 +131,32 @@
             "$field": "pageSpacing",
             "default": 0
           },
-          "padding": {
-            "$field": "contentPadding",
-            "default": 0
-          },
+          "padding": [
+            {
+              "$if": {
+                "$has": "vertical"
+              },
+              "then": {
+                "$field": "vertical"
+              },
+              "else": {
+                "$field": "contentPadding",
+                "default": 0
+              }
+            },
+            {
+              "$if": {
+                "$has": "horizontal"
+              },
+              "then": {
+                "$field": "horizontal"
+              },
+              "else": {
+                "$field": "contentPadding",
+                "default": 0
+              }
+            }
+          ],
           "align": {
             "$switch": "verticalAlignment",
             "cases": {

@@ -66,7 +66,13 @@
             "name": "segments",
             "field": "options",
             "anchors": {
-              "left": -1,
+              "left": {
+                "$if": {
+                  "$has": "space"
+                },
+                "then": 0,
+                "else": -1
+              },
               "top": 0
             },
             "width": "fill",
@@ -284,14 +290,51 @@
                       "$token": "state-disabled-container"
                     },
                     "else": 1
+                  },
+                  "visible": {
+                    "$or": [
+                      {
+                        "$not": {
+                          "$has": "space"
+                        }
+                      },
+                      {
+                        "$gt": [
+                          {
+                            "$field": "$index"
+                          },
+                          0
+                        ]
+                      }
+                    ]
                   }
                 }
               ]
             },
             "layout": {
-              "type": "grid",
+              "type": {
+                "$if": {
+                  "$has": "space"
+                },
+                "then": "row",
+                "else": "grid"
+              },
               "columns": {
                 "$rows": "options"
+              },
+              "gap": {
+                "$if": {
+                  "$has": "space"
+                },
+                "then": {
+                  "$sub": [
+                    0,
+                    {
+                      "$field": "space"
+                    }
+                  ]
+                },
+                "else": 0
               }
             }
           },

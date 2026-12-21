@@ -24,6 +24,7 @@ import {
   type ToolReply,
   type Issue,
 } from './r25ScriptSupport';
+import { withoutFieldOnlyInCode } from '../support/fieldOnlyInCode';
 
 // R25.126 to R25.135 of the manual script R25 as tests: R3's tooltip and $anchor.*, the chip hug library, HC5.
 // Split from r25Script.test.ts (stage #4717); the shared helpers live in r25ScriptSupport.ts.
@@ -49,7 +50,7 @@ describe('R25.126 to R25.130: the test tooltip and the $anchor.* (R3)', () => {
     expect(data['valid']).toBe(true);
     expect(errors).toEqual([]);
     // the warnings are only the `card` type's fields that the test drawing does not use
-    const warnings = data['warnings'] as Issue[];
+    const warnings = withoutFieldOnlyInCode(data['warnings'] as Issue[]);
     expect(warnings.length).toBeGreaterThan(0);
     for (const w of warnings) expect(w.message).toMatch(/not used|unused|does not use/i);
     const got = await call('get_component', {
@@ -425,7 +426,11 @@ describe('R25.131 and R25.133: the chip hug library and the MCP numbers', () => 
       expect(reply.data['valid'], id).toBe(true);
       expect(reply.data['errors'], id).toEqual([]);
       expect(reply.data['summary'], id).toMatchObject({ types: 51, components: 50 });
-      const warnings = reply.data['warnings'] as Issue[];
+      // The test drawing of `m3-hug2` also draws the chip's `leadingIconDescription` (a `codeOnly` field since F1 of
+      // #5492): that `library.codeOnlyDrawn` is the fixture's, not what this step checks.
+      const warnings = withoutFieldOnlyInCode(reply.data['warnings'] as Issue[]).filter(
+        (w) => !w.message.includes('is marked codeOnly but the drawing'),
+      );
       expect(warnings, id).toHaveLength(1);
       expect(warnings[0], id).toMatchObject(HUG_WARNING);
       expect(warnings[0]!.message).toContain('"interaction"');

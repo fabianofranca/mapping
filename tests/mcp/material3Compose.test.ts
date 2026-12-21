@@ -52,7 +52,7 @@ interface HintArg {
 interface HintAnnotation {
   ref: string;
   type: string;
-  code?: CodeEntry;
+  code?: string;
   args?: HintArg[];
   values?: Record<string, unknown>;
 }
@@ -63,6 +63,7 @@ interface HintNode {
 }
 interface Hints {
   types: Record<string, CodeEntry>;
+  codes: Record<string, CodeEntry>;
   tree: HintNode;
 }
 
@@ -228,7 +229,9 @@ describe('screen mapped with the Material 3 (Compose) library', () => {
       await mcp.call<Hints>('get_code_hints', { ref: mRef('MSC'), platform: 'compose' }),
     );
     // The symbol comes from `types` (the base) and, on types with `variants`, from the annotation's `code`.
-    const symbolOf = (a: HintAnnotation) => a.code?.symbol ?? hints.types[a.type]?.symbol;
+    const symbolOf = (a: HintAnnotation) =>
+      (a.code === undefined ? undefined : hints.codes[a.code]?.symbol) ??
+      hints.types[a.type]?.symbol;
     const composable = (node: HintNode): string =>
       (node.annotations ?? []).map((a) => symbolOf(a)).join(',');
     const tree = (node: HintNode): unknown => {
@@ -275,9 +278,11 @@ describe('screen mapped with the Material 3 (Compose) library', () => {
       await mcp.call<Hints>('get_code_hints', { ref: mRef('MBT'), platform: 'compose' }),
     );
     const button = flatten(hints.tree)[0]!;
-    expect(button.code?.symbol).toBe(`${M3}.OutlinedButton`);
-    expect(button.code?.definition?.path).toMatch(/\/material3\/Button\.kt$/);
-    expect(button.code).not.toHaveProperty('variants');
+    const block = hints.codes[button.code!]!;
+    expect(button.code).toBe('material3-compose/button#outlined');
+    expect(block.symbol).toBe(`${M3}.OutlinedButton`);
+    expect(block.definition?.path).toMatch(/\/material3\/Button\.kt$/);
+    expect(block).not.toHaveProperty('variants');
     expect(hints.types['material3-compose/button']).toMatchObject({
       symbol: `${M3}.Button`,
       variants: { field: 'style' },
@@ -311,7 +316,8 @@ describe('bars with child markings in their slots (SL7 of #1080, R3 and R17)', (
     (arg.children ?? []).map((c) => {
       const a = c.annotations?.[0];
       return (
-        a?.code?.symbol ?? (a === undefined ? undefined : hints.types[a.type]?.symbol)
+        (a?.code === undefined ? undefined : hints.codes[a.code]?.symbol) ??
+        (a === undefined ? undefined : hints.types[a.type]?.symbol)
       );
     });
   const hintsOf = async (key: string) =>

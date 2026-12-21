@@ -32,7 +32,9 @@
       "default": 205
     }
   },
-  "weight": { "$field": "weight" },
+  "weight": {
+    "$field": "weight"
+  },
   "preview": {
     "items": [
       {
@@ -93,8 +95,12 @@
                                   3
                                 ]
                               },
-                              40,
-                              56
+                              {
+                                "$var": "minSmall"
+                              },
+                              {
+                                "$var": "maxSmall"
+                              }
                             ]
                           }
                         ]
@@ -105,8 +111,12 @@
               }
             ]
           },
-          40,
-          56
+          {
+            "$var": "minSmall"
+          },
+          {
+            "$var": "maxSmall"
+          }
         ]
       },
       "itemWidthFit": {
@@ -116,7 +126,7 @@
               {
                 "$add": [
                   {
-                    "$size": "width"
+                    "$var": "availW"
                   },
                   {
                     "$mul": [
@@ -152,7 +162,7 @@
               {
                 "$add": [
                   {
-                    "$size": "width"
+                    "$var": "availW"
                   },
                   {
                     "$mul": [
@@ -230,7 +240,7 @@
                 {
                   "$add": [
                     {
-                      "$size": "width"
+                      "$var": "availW"
                     },
                     {
                       "$mul": [
@@ -254,14 +264,19 @@
                   ]
                 },
                 {
-                  "$add": [
+                  "$max": [
+                    1,
                     {
-                      "$field": "preferredItemWidth",
-                      "default": 186
-                    },
-                    {
-                      "$field": "itemSpacing",
-                      "default": 8
+                      "$add": [
+                        {
+                          "$field": "preferredItemWidth",
+                          "default": 186
+                        },
+                        {
+                          "$field": "itemSpacing",
+                          "default": 8
+                        }
+                      ]
                     }
                   ]
                 }
@@ -286,7 +301,7 @@
               {
                 "$add": [
                   {
-                    "$size": "width"
+                    "$var": "availW"
                   },
                   {
                     "$mul": [
@@ -326,7 +341,7 @@
                 {
                   "$add": [
                     {
-                      "$size": "width"
+                      "$var": "availW"
                     },
                     {
                       "$mul": [
@@ -350,14 +365,19 @@
                   ]
                 },
                 {
-                  "$add": [
+                  "$max": [
+                    1,
                     {
-                      "$field": "preferredItemWidth",
-                      "default": 186
-                    },
-                    {
-                      "$field": "itemSpacing",
-                      "default": 8
+                      "$add": [
+                        {
+                          "$field": "preferredItemWidth",
+                          "default": 186
+                        },
+                        {
+                          "$field": "itemSpacing",
+                          "default": 8
+                        }
+                      ]
                     }
                   ]
                 }
@@ -439,7 +459,7 @@
                 {
                   "$add": [
                     {
-                      "$size": "width"
+                      "$var": "availW"
                     },
                     {
                       "$mul": [
@@ -454,14 +474,19 @@
                   ]
                 },
                 {
-                  "$add": [
+                  "$max": [
+                    1,
                     {
-                      "$field": "preferredItemWidth",
-                      "default": 186
-                    },
-                    {
-                      "$field": "itemSpacing",
-                      "default": 8
+                      "$add": [
+                        {
+                          "$field": "preferredItemWidth",
+                          "default": 186
+                        },
+                        {
+                          "$field": "itemSpacing",
+                          "default": 8
+                        }
+                      ]
                     }
                   ]
                 }
@@ -485,13 +510,15 @@
       "heroFits": {
         "$gte": [
           {
-            "$size": "width"
+            "$var": "availW"
           },
           {
             "$add": [
               {
                 "$mul": [
-                  40,
+                  {
+                    "$var": "minSmall"
+                  },
                   {
                     "$var": "heroSmallCount"
                   }
@@ -520,7 +547,9 @@
         },
         "then": {
           "$add": [
-            40,
+            {
+              "$var": "minSmall"
+            },
             {
               "$field": "itemSpacing",
               "default": 8
@@ -534,36 +563,65 @@
           "$var": "heroFits"
         },
         "then": {
-          "$sub": [
+          "$div": [
             {
-              "$size": "width"
-            },
-            {
-              "$mul": [
+              "$sub": [
                 {
-                  "$var": "heroSmallCount"
+                  "$sub": [
+                    {
+                      "$var": "availW"
+                    },
+                    {
+                      "$mul": [
+                        {
+                          "$var": "heroSmallCount"
+                        },
+                        {
+                          "$add": [
+                            {
+                              "$field": "itemSpacing",
+                              "default": 8
+                            },
+                            {
+                              "$var": "minSmall"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
                 },
                 {
-                  "$add": [
+                  "$mul": [
+                    {
+                      "$sub": [
+                        {
+                          "$var": "heroLarge"
+                        },
+                        1
+                      ]
+                    },
                     {
                       "$field": "itemSpacing",
                       "default": 8
-                    },
-                    40
+                    }
                   ]
                 }
               ]
+            },
+            {
+              "$var": "heroLarge"
             }
           ]
         },
         "else": {
-          "$size": "width"
+          "$var": "availW"
         }
       },
       "heroRight": {
         "$sub": [
           {
-            "$size": "width"
+            "$var": "availW"
           },
           {
             "$add": [
@@ -591,6 +649,96 @@
             ]
           }
         ]
+      },
+      "availW": {
+        "$sub": [
+          {
+            "$size": "width"
+          },
+          {
+            "$mul": [
+              2,
+              {
+                "$field": "horizontal",
+                "default": 0
+              }
+            ]
+          }
+        ]
+      },
+      "minSmall": {
+        "$field": "minSmallItemWidth",
+        "default": 40
+      },
+      "maxSmall": {
+        "$field": "maxSmallItemWidth",
+        "default": 56
+      },
+      "heroLarge": {
+        "$if": {
+          "$has": "maxItemWidth"
+        },
+        "then": {
+          "$max": [
+            1,
+            {
+              "$ceil": {
+                "$div": [
+                  {
+                    "$add": [
+                      {
+                        "$sub": [
+                          {
+                            "$var": "availW"
+                          },
+                          {
+                            "$mul": [
+                              {
+                                "$var": "heroSmallCount"
+                              },
+                              {
+                                "$add": [
+                                  {
+                                    "$field": "itemSpacing",
+                                    "default": 8
+                                  },
+                                  {
+                                    "$var": "minSmall"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "$field": "itemSpacing",
+                        "default": 8
+                      }
+                    ]
+                  },
+                  {
+                    "$add": [
+                      {
+                        "$max": [
+                          1,
+                          {
+                            "$field": "maxItemWidth"
+                          }
+                        ]
+                      },
+                      {
+                        "$field": "itemSpacing",
+                        "default": 8
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "else": 1
       }
     },
     "layout": {
@@ -602,9 +750,22 @@
         "name": "strip",
         "width": "fill",
         "anchors": {
-          "left": 0,
-          "top": 0,
-          "bottom": 0
+          "left": {
+            "$field": "horizontal",
+            "default": 0
+          },
+          "right": {
+            "$field": "horizontal",
+            "default": 0
+          },
+          "top": {
+            "$field": "vertical",
+            "default": 0
+          },
+          "bottom": {
+            "$field": "vertical",
+            "default": 0
+          }
         },
         "layout": {
           "type": "row"
@@ -647,7 +808,7 @@
                       {
                         "$sub": [
                           {
-                            "$size": "width"
+                            "$var": "availW"
                           },
                           {
                             "$mul": [
@@ -691,7 +852,7 @@
                         "default": 186
                       },
                       {
-                        "$size": "width"
+                        "$var": "availW"
                       }
                     ]
                   },
@@ -716,7 +877,7 @@
                       "then": {
                         "$sub": [
                           {
-                            "$size": "width"
+                            "$var": "availW"
                           },
                           {
                             "$add": [
@@ -724,16 +885,20 @@
                                 "$field": "itemSpacing",
                                 "default": 8
                               },
-                              40
+                              {
+                                "$var": "minSmall"
+                              }
                             ]
                           }
                         ]
                       },
                       "else": {
-                        "$size": "width"
+                        "$var": "availW"
                       }
                     },
-                    "else": 40
+                    "else": {
+                      "$var": "minSmall"
+                    }
                   },
                   "else": {
                     "$if": {
@@ -793,7 +958,9 @@
                                                 "$field": "preferredItemWidth",
                                                 "default": 186
                                               },
-                                              40
+                                              {
+                                                "$var": "minSmall"
+                                              }
                                             ]
                                           }
                                         ]
@@ -823,7 +990,14 @@
                                                   }
                                                 ]
                                               },
-                                              -120
+                                              {
+                                                "$mul": [
+                                                  -3,
+                                                  {
+                                                    "$var": "minSmall"
+                                                  }
+                                                ]
+                                              }
                                             ]
                                           },
                                           {
@@ -849,7 +1023,9 @@
                                                 "$field": "preferredItemWidth",
                                                 "default": 186
                                               },
-                                              56
+                                              {
+                                                "$var": "maxSmall"
+                                              }
                                             ]
                                           }
                                         ]
@@ -879,7 +1055,14 @@
                                                   }
                                                 ]
                                               },
-                                              -168
+                                              {
+                                                "$mul": [
+                                                  -3,
+                                                  {
+                                                    "$var": "maxSmall"
+                                                  }
+                                                ]
+                                              }
                                             ]
                                           },
                                           {
@@ -964,8 +1147,12 @@
                             {
                               "$var": "fitRemainder"
                             },
-                            40,
-                            56
+                            {
+                              "$var": "minSmall"
+                            },
+                            {
+                              "$var": "maxSmall"
+                            }
                           ]
                         }
                       },
@@ -974,7 +1161,7 @@
                           {
                             "$sub": [
                               {
-                                "$size": "width"
+                                "$var": "availW"
                               },
                               {
                                 "$mul": [
@@ -1027,7 +1214,7 @@
                                   "default": 186
                                 },
                                 {
-                                  "$size": "width"
+                                  "$var": "availW"
                                 }
                               ]
                             },
@@ -1083,7 +1270,7 @@
                               {
                                 "$sub": [
                                   {
-                                    "$size": "width"
+                                    "$var": "availW"
                                   },
                                   {
                                     "$mul": [
@@ -1232,7 +1419,7 @@
               },
               "then": "hug",
               "else": {
-                "$size": "width"
+                "$var": "availW"
               }
             }
           }

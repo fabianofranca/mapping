@@ -26,10 +26,16 @@ interface RowProps {
 }
 
 /** The row menu's "Restore this version": absent when the row has nothing to restore. */
+const RESTORE_TIPS = {
+  running: 'history.restore.tip.running',
+  'read-only': 'history.restore.tip.readOnly',
+  reviewing: 'history.restore.tip.reviewing',
+} as const;
+
 export interface RowRestore {
   readonly onRestore: () => void;
   /** Why the item is off, or `null` when it can run. */
-  readonly blockedBy: 'running' | 'read-only' | null;
+  readonly blockedBy: 'running' | 'read-only' | 'reviewing' | null;
 }
 
 interface CommitRowProps extends RowProps {
@@ -50,14 +56,7 @@ function rowItems(onChanges: () => void, restore: RowRestore | undefined) {
       label: t('history.restore.action'),
       onSelect: restore.onRestore,
       disabled: blockedBy !== null,
-      title:
-        blockedBy === null
-          ? undefined
-          : t(
-              blockedBy === 'running'
-                ? 'history.restore.tip.running'
-                : 'history.restore.tip.readOnly',
-            ),
+      title: blockedBy === null ? undefined : t(RESTORE_TIPS[blockedBy]),
     },
   ];
 }

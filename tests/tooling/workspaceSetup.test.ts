@@ -38,7 +38,6 @@ import {
   RELEASE_SCREEN_SKILL,
   OLD_SCREEN_SKILL,
   SCREEN_DIR,
-  RELEASE_EXTRACTOR,
   OLD_EXTRACTOR,
   tmp,
   sha,
@@ -393,13 +392,11 @@ describe('mismatching sha256', () => {
     'watch-comments.mjs',
     'watch-conversations.SKILL.md',
     'screen-builder.SKILL.md',
-    'mapping-signature.mjs',
   ])('in %s: exits with an error and nothing changes', (name) => {
     const env = setup();
     write(env, 'tools/mapping-mcp.js', 'old server\n');
     write(env, '.agents/skills/spec-author/SKILL.md', 'old skill\n');
     write(env, 'watch-comments.mjs', OLD_WATCHER);
-    write(env, 'tools/mapping-signature.mjs', OLD_EXTRACTOR);
     write(env, 'AGENTS.md', `# Mappings\n\nmy text\n\n${BEGIN}\nold\n${END}\n`);
     const file = join(env.release, name);
     writeFileSync(file, `${readFileSync(file, 'utf8')}tampered\n`);
@@ -413,40 +410,25 @@ describe('mismatching sha256', () => {
   });
 });
 
-describe('signature extractor (tools/mapping-signature.mjs)', () => {
-  it('installs the file and the .sha256 in tools/ and prints the summary', () => {
+describe('signature extractor (removed)', () => {
+  it('downloads no extractor and installs none', () => {
     const env = setup();
     const result = run(env);
     expect(result.status, result.all).toBe(0);
-    expect(read(env, 'tools/mapping-signature.mjs')).toBe(RELEASE_EXTRACTOR);
-    expect(read(env, 'tools/mapping-signature.mjs.sha256')).toContain(
-      sha(RELEASE_EXTRACTOR),
-    );
-    expect(result.out).toContain('Extractor: installed');
+    expect(existsSync(join(env.ws, 'tools/mapping-signature.mjs'))).toBe(false);
+    expect(result.out).not.toContain('Extractor:');
+  });
+
+  it('removes a leftover tools/mapping-signature.mjs and its .sha256', () => {
+    const env = setup();
+    write(env, 'tools/mapping-signature.mjs', OLD_EXTRACTOR);
+    write(env, 'tools/mapping-signature.mjs.sha256', 'abc  mapping-signature.mjs\n');
+    const result = run(env);
+    expect(result.status, result.all).toBe(0);
+    expect(existsSync(join(env.ws, 'tools/mapping-signature.mjs'))).toBe(false);
+    expect(existsSync(join(env.ws, 'tools/mapping-signature.mjs.sha256'))).toBe(false);
+    expect(result.out).toContain('Extractor: removed');
     expect(leftovers(env)).toEqual([]);
-  });
-
-  it('second run: no change; different file: updated', () => {
-    const env = setup();
-    run(env);
-    expect(run(env).out).toContain('Extractor: no change');
-    write(env, 'tools/mapping-signature.mjs', OLD_EXTRACTOR);
-    const result = run(env);
-    expect(result.out).toContain('Extractor: updated');
-    expect(read(env, 'tools/mapping-signature.mjs')).toBe(RELEASE_EXTRACTOR);
-  });
-
-  it('release without the extractor: only the warning, the local file stays and the rest carries on', () => {
-    const env = setup({ omit: ['mapping-signature.mjs'] });
-    write(env, 'tools/mapping-signature.mjs', OLD_EXTRACTOR);
-    const result = run(env);
-    expect(result.status, result.all).toBe(0);
-    expect(result.err).toContain('mapping-signature.mjs');
-    expect(read(env, 'tools/mapping-signature.mjs')).toBe(OLD_EXTRACTOR);
-    expect(result.out).toContain(
-      'Extractor: not updated (release without the extractor)',
-    );
-    expect(read(env, 'tools/mapping-mcp.js')).toContain('0.0.0-test');
   });
 });
 

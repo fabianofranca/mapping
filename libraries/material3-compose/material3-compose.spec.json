@@ -1,6 +1,6 @@
 {
   "format": "mapping-spec",
-  "formatVersion": 43,
+  "formatVersion": 45,
   "id": "material3-compose",
   "name": "Material 3 (Compose)",
   "version": 25,
@@ -31,67 +31,6 @@
       "topics": ["layout", "components", "alignment"]
     }
   ],
-  "fieldModels": {
-    "compose": {
-      "boolean": {
-        "type": "enum",
-        "options": ["true", "false"]
-      },
-      "Color": {
-        "like": "surface.color"
-      },
-      "Shape": {
-        "like": "surface.shape"
-      },
-      "Dp": {
-        "type": "number",
-        "format": "{value}.dp"
-      },
-      "TextUnit": {
-        "type": "number",
-        "format": "{value}.sp"
-      },
-      "PaddingValues": {
-        "expand": {
-          "call": "PaddingValues",
-          "params": {
-            "horizontal": "Dp",
-            "vertical": "Dp"
-          }
-        }
-      },
-      "BorderStroke": {
-        "expand": {
-          "call": "BorderStroke",
-          "params": {
-            "width": "Dp",
-            "color": "Color"
-          }
-        }
-      },
-      "@Composable () -> Unit": {
-        "type": "string",
-        "format": "{ Text(\"{value}\") }"
-      },
-      "(@Composable () -> Unit)?": {
-        "type": "string",
-        "format": "{ Text(\"{value}\") }"
-      },
-      "BorderStroke?": {
-        "expand": {
-          "call": "BorderStroke",
-          "params": {
-            "width": "Dp",
-            "color": "Color"
-          }
-        }
-      },
-      "@Composable (() -> Unit)?": {
-        "type": "string",
-        "format": "{ Text(\"{value}\") }"
-      }
-    }
-  },
   "containers": [
     {
       "id": "phone",
@@ -1056,14 +995,7 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Preferred color for the content inside the scaffold. Empty = the Material 3 default.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing ignores `contentColor` (uses `contentColorFor(containerColor)`); pass it in code and color the child text and icons yourself.",
-                  "ref": "docs/scaffold.md"
-                }
-              ]
+              "description": "Preferred color for the content inside the scaffold. Empty = the Material 3 default."
             }
           ],
           "code": {
@@ -1159,16 +1091,7 @@
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 }
               },
-              "notes": "Each child marking goes in the argument of its slot, chosen by the type and then by the geometry: `top-app-bar` (or `search-bar`) in `topBar`, `navigation-bar`, `short-navigation-bar` or `bottom-app-bar` in `bottomBar`, `fab` and `extended-fab` in `floatingActionButton`, `snackbar` in `snackbarHost` and the rest in `content = { innerPadding -> … }`, applying `Modifier.padding(innerPadding)` to the first child of the content. A `modal` `bottom-sheet` goes in the content (the `ModalBottomSheet` opens over the screen); the `standard` one is the `BottomSheetScaffold` itself and replaces the Scaffold. With width and height `fill`, use `Modifier.fillMaxSize()`; `snackbarHost` (with no `snackbar` child) and `contentWindowInsets` stay at their defaults.",
-              "ignore": [
-                "modifier",
-                "topBar",
-                "bottomBar",
-                "snackbarHost",
-                "floatingActionButton",
-                "contentWindowInsets"
-              ],
-              "signature": "signatures/scaffold.compose.json"
+              "notes": "Each child marking goes in the argument of its slot, chosen by the type and then by the geometry: `top-app-bar` (or `search-bar`) in `topBar`, `navigation-bar`, `short-navigation-bar` or `bottom-app-bar` in `bottomBar`, `fab` and `extended-fab` in `floatingActionButton`, `snackbar` in `snackbarHost` and the rest in `content = { innerPadding -> … }`, applying `Modifier.padding(innerPadding)` to the first child of the content. A `modal` `bottom-sheet` goes in the content (the `ModalBottomSheet` opens over the screen); the `standard` one is the `BottomSheetScaffold` itself and replaces the Scaffold. With width and height `fill`, use `Modifier.fillMaxSize()`; `snackbarHost` (with no `snackbar` child) and `contentWindowInsets` stay at their defaults."
             }
           },
           "examples": [
@@ -1313,14 +1236,7 @@
               "key": "tonalElevation",
               "label": "Tonal elevation (dp)",
               "type": "number",
-              "description": "Tonal elevation in dp (tonalElevation). Empty = 0.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the tonal overlay is tabled for whole dp 1 to 12 (others draw as 0.14; Compose draws none at 0); use a whole dp 1 to 12, or empty for none",
-                  "ref": "docs/surface.md"
-                }
-              ]
+              "description": "Tonal elevation in dp (tonalElevation). Empty = 0."
             },
             {
               "key": "width",
@@ -1628,8 +1544,6 @@
                 }
               },
               "notes": "The children go in `content`, which accepts a single root node (use Row, Column or Box for several). `tonalElevation` is emitted as `tonalElevation = <tonalElevation>.dp` only when filled. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
-              "ignore": ["modifier", "content"],
-              "signature": "signatures/surface.compose.json",
               "formats": {
                 "tonalElevation": "{value}.dp",
                 "shadowElevation": "{value}.dp",
@@ -1818,13 +1732,7 @@
               "options": ["true", "false"],
               "default": "false",
               "description": "Defines whether the incoming minimum constraints are passed on to the content.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: `propagateMinConstraints` goes to the code but the drawing does not use it; do not expect the children to change on screen",
-                  "ref": "docs/box.md"
-                }
-              ]
+              "codeOnly": true
             }
           ],
           "code": {
@@ -1886,9 +1794,7 @@
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 }
               },
-              "notes": "The children go in `content`, stacked in order; each can have `Modifier.align(...)`. `background` becomes `Modifier.background(<color>)` (omit it with `none`) and `padding` becomes `Modifier.padding(<padding>.dp)`, in that order after the size. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). With `background` `custom`, write the color as `Color(0xFF<RRGGBB>)` from `backgroundCustom` (for example `Modifier.background(Color(0xFF1E88E5))`).",
-              "ignore": ["modifier"],
-              "signature": "signatures/box.compose.json"
+              "notes": "The children go in `content`, stacked in order; each can have `Modifier.align(...)`. `background` becomes `Modifier.background(<color>)` (omit it with `none`) and `padding` becomes `Modifier.padding(<padding>.dp)`, in that order after the size. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). With `background` `custom`, write the color as `Color(0xFF<RRGGBB>)` from `backgroundCustom` (for example `Modifier.background(Color(0xFF1E88E5))`)."
             }
           },
           "examples": [
@@ -2132,9 +2038,7 @@
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 }
               },
-              "notes": "The children go in `content`. With `spacing`, pass `Arrangement.spacedBy(<spacing>.dp)` in place of `horizontalArrangement` (to keep Center or End use `Arrangement.spacedBy(<spacing>.dp, Alignment.CenterHorizontally)` or `Alignment.End`). Build the `modifier` in the order size, `background`, `padding` and, with `scroll = true`, `Modifier.horizontalScroll(rememberScrollState())`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). With `background` `custom`, write the color as `Color(0xFF<RRGGBB>)` from `backgroundCustom` (for example `Modifier.background(Color(0xFF1E88E5))`).",
-              "ignore": ["modifier"],
-              "signature": "signatures/row.compose.json"
+              "notes": "The children go in `content`. With `spacing`, pass `Arrangement.spacedBy(<spacing>.dp)` in place of `horizontalArrangement` (to keep Center or End use `Arrangement.spacedBy(<spacing>.dp, Alignment.CenterHorizontally)` or `Alignment.End`). Build the `modifier` in the order size, `background`, `padding` and, with `scroll = true`, `Modifier.horizontalScroll(rememberScrollState())`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). With `background` `custom`, write the color as `Color(0xFF<RRGGBB>)` from `backgroundCustom` (for example `Modifier.background(Color(0xFF1E88E5))`)."
             }
           },
           "examples": [
@@ -2386,9 +2290,7 @@
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 }
               },
-              "notes": "The children go in `content`. With `spacing`, pass `Arrangement.spacedBy(<spacing>.dp)` in place of `verticalArrangement` (to keep Center or Bottom use `Arrangement.spacedBy(<spacing>.dp, Alignment.CenterVertically)` or `Alignment.Bottom`). Build the `modifier` in the order size, `background`, `padding` and, with `scroll = true`, `Modifier.verticalScroll(rememberScrollState())`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). With `background` `custom`, write the color as `Color(0xFF<RRGGBB>)` from `backgroundCustom` (for example `Modifier.background(Color(0xFF1E88E5))`).",
-              "ignore": ["modifier"],
-              "signature": "signatures/column.compose.json"
+              "notes": "The children go in `content`. With `spacing`, pass `Arrangement.spacedBy(<spacing>.dp)` in place of `verticalArrangement` (to keep Center or Bottom use `Arrangement.spacedBy(<spacing>.dp, Alignment.CenterVertically)` or `Alignment.Bottom`). Build the `modifier` in the order size, `background`, `padding` and, with `scroll = true`, `Modifier.verticalScroll(rememberScrollState())`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). With `background` `custom`, write the color as `Color(0xFF<RRGGBB>)` from `backgroundCustom` (for example `Modifier.background(Color(0xFF1E88E5))`)."
             }
           },
           "examples": [
@@ -2542,7 +2444,8 @@
               "type": "enum",
               "options": ["true", "false"],
               "default": "true",
-              "description": "Defines whether scrolling by user gestures or accessibility actions is allowed. It is still possible to scroll from code through the state, even when disabled."
+              "description": "Defines whether scrolling by user gestures or accessibility actions is allowed. It is still possible to scroll from code through the state, even when disabled.",
+              "codeOnly": true
             }
           ],
           "code": {
@@ -2573,8 +2476,6 @@
                 }
               },
               "notes": "Each child marking becomes an `item { … }` in `content` (equal, repeated children become `items(list) { … }`). `contentPadding` becomes `PaddingValues(<contentPadding>.dp)` and `spacing` becomes `Arrangement.spacedBy(<spacing>.dp)` in place of `verticalArrangement`. The list needs a bounded height (`fill`, `fixed` or `weight`). Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
-              "ignore": ["modifier", "flingBehavior", "overscrollEffect"],
-              "signature": "signatures/lazy-column.compose.json",
               "calls": {
                 "contentPadding": "PaddingValues"
               },
@@ -2728,7 +2629,8 @@
               "type": "enum",
               "options": ["true", "false"],
               "default": "true",
-              "description": "Defines whether scrolling by user gestures or accessibility actions is allowed. It is still possible to scroll from code through the state, even when disabled."
+              "description": "Defines whether scrolling by user gestures or accessibility actions is allowed. It is still possible to scroll from code through the state, even when disabled.",
+              "codeOnly": true
             }
           ],
           "code": {
@@ -2759,8 +2661,6 @@
                 }
               },
               "notes": "Each child marking becomes an `item { … }` in `content` (equal, repeated children become `items(list) { … }`). `contentPadding` becomes `PaddingValues(<contentPadding>.dp)` and `spacing` becomes `Arrangement.spacedBy(<spacing>.dp)` in place of `horizontalArrangement`. The list needs a bounded width (`fill` or `fixed`). Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
-              "ignore": ["modifier", "flingBehavior", "overscrollEffect"],
-              "signature": "signatures/lazy-row.compose.json",
               "calls": {
                 "contentPadding": "PaddingValues"
               },
@@ -2894,13 +2794,7 @@
               "options": ["true", "false"],
               "default": "false",
               "description": "Reverses the scroll and layout direction: the items are laid out in reverse order. It does not change the behavior of `verticalArrangement`.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing ignores `reverseLayout` (it only goes into the code); mark the children in the order Compose will show them.",
-                  "ref": "docs/lazy-vertical-grid.md"
-                }
-              ]
+              "codeOnly": true
             },
             {
               "key": "userScrollEnabled",
@@ -2908,7 +2802,8 @@
               "type": "enum",
               "options": ["true", "false"],
               "default": "true",
-              "description": "Defines whether scrolling by user gestures or accessibility actions is allowed. It is still possible to scroll from code through the state, even when disabled."
+              "description": "Defines whether scrolling by user gestures or accessibility actions is allowed. It is still possible to scroll from code through the state, even when disabled.",
+              "codeOnly": true
             }
           ],
           "code": {
@@ -2916,8 +2811,6 @@
               "symbol": "androidx.compose.foundation.lazy.grid.LazyVerticalGrid",
               "path": "compose/foundation/foundation/src/commonMain/kotlin/androidx/compose/foundation/lazy/grid/LazyGridDsl.kt",
               "notes": "Pass `columns = GridCells.Fixed(<columns>)`; with `minColumnWidth` filled use `GridCells.Adaptive(<minColumnWidth>.dp)` instead. Each child marking becomes an `item { … }` (equal, repeated children become `items(list) { … }`). `verticalSpacing` and `horizontalSpacing` become `Arrangement.spacedBy(<n>.dp)` in `verticalArrangement` and `horizontalArrangement`, and `contentPadding` becomes `PaddingValues(<contentPadding>.dp)`; the grid needs a bounded height. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
-              "ignore": ["modifier", "flingBehavior", "overscrollEffect"],
-              "signature": "signatures/lazy-vertical-grid.compose.json",
               "params": {
                 "horizontal": "contentPadding.horizontal",
                 "vertical": "contentPadding.vertical",
@@ -2957,21 +2850,6 @@
             }
           ],
           "notices": [
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `columns` (GridCells) is not a field yet",
-              "ref": "signatures/lazy-vertical-grid.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `verticalArrangement` (Arrangement.Vertical) is not a field yet",
-              "ref": "signatures/lazy-vertical-grid.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `horizontalArrangement` (Arrangement.Horizontal) is not a field yet",
-              "ref": "signatures/lazy-vertical-grid.compose.json"
-            },
             {
               "kind": "diverges",
               "message": "compose: columns are always equal and a child spans one column; for fixed-size cells or spans (`GridCells.FixedSize`, `GridItemSpan`) change the code by hand",
@@ -3140,9 +3018,7 @@
                   "Bottom": "Alignment.Bottom"
                 }
               },
-              "notes": "The children go in `content`. `spacing` and `verticalSpacing` become `Arrangement.spacedBy(<n>.dp)` in `horizontalArrangement` and `verticalArrangement`; `maxItemsInEachRow` and `maxLines` are emitted only when filled, and `padding` becomes `Modifier.padding(<padding>.dp)`. Use the overload without the `overflow` parameter, which is the stable one. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
-              "ignore": ["modifier"],
-              "signature": "signatures/flow-row.compose.json"
+              "notes": "The children go in `content`. `spacing` and `verticalSpacing` become `Arrangement.spacedBy(<n>.dp)` in `horizontalArrangement` and `verticalArrangement`; `maxItemsInEachRow` and `maxLines` are emitted only when filled, and `padding` becomes `Modifier.padding(<padding>.dp)`. Use the overload without the `overflow` parameter, which is the stable one. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow)."
             }
           },
           "examples": [
@@ -3239,9 +3115,7 @@
             "compose": {
               "symbol": "androidx.compose.foundation.layout.Spacer",
               "path": "compose/foundation/foundation-layout/src/commonMain/kotlin/androidx/compose/foundation/layout/Spacer.kt",
-              "notes": "`Spacer` only takes a `Modifier`: `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)`, `fill` becomes `fillMaxWidth()`/`fillMaxHeight()` and `weight` becomes `Modifier.weight(<weight>f)` (the common use, to push neighbors in a Row or Column). `wrap` draws the type's 96 × 24 and emits `Spacer(Modifier)`, which takes no space; it has no children.",
-              "ignore": ["modifier"],
-              "signature": "signatures/spacer.compose.json"
+              "notes": "`Spacer` only takes a `Modifier`: `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)`, `fill` becomes `fillMaxWidth()`/`fillMaxHeight()` and `weight` becomes `Modifier.weight(<weight>f)` (the common use, to push neighbors in a Row or Column). `wrap` draws the type's 96 × 24 and emits `Spacer(Modifier)`, which takes no space; it has no children."
             }
           },
           "examples": [
@@ -3365,7 +3239,8 @@
               "key": "beyondViewportPageCount",
               "label": "Off-screen pages",
               "type": "number",
-              "description": "Number of pages composed and laid out before and after the visible ones. Large values defeat the benefit of lazy loading; it works as preloading."
+              "description": "Number of pages composed and laid out before and after the visible ones. Large values defeat the benefit of lazy loading; it works as preloading.",
+              "codeOnly": true
             }
           ],
           "code": {
@@ -3389,14 +3264,6 @@
                 }
               },
               "notes": "Each child marking is a page: create `val pagerState = rememberPagerState(pageCount = { <number of children> })`, pass `state = pagerState` and pick the child by index in `pageContent = { page -> … }`. `contentPadding` becomes `PaddingValues(<contentPadding>.dp)` and `pageSpacing` becomes `pageSpacing = <pageSpacing>.dp`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
-              "ignore": [
-                "flingBehavior",
-                "modifier",
-                "overscrollEffect",
-                "pageNestedScrollConnection",
-                "pageSize"
-              ],
-              "signature": "signatures/horizontal-pager.compose.json",
               "calls": {
                 "contentPadding": "PaddingValues"
               },
@@ -3427,11 +3294,6 @@
             }
           ],
           "notices": [
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `snapPosition` (SnapPosition) is not a field yet",
-              "ref": "signatures/horizontal-pager.compose.json"
-            },
             {
               "kind": "diverges",
               "message": "compose: the pages are drawn side by side in marking order (no scroll or page state), not one at a time; mark each page as a child",
@@ -3714,8 +3576,6 @@
                 }
               },
               "notes": "`color` and `textAlign` are emitted only when filled; with `maxLines`, consider `overflow = TextOverflow.Ellipsis`. If the app uses string resources, `text` becomes `stringResource(R.string.x)`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
-              "ignore": ["modifier"],
-              "signature": "signatures/text.compose.json",
               "formats": {
                 "fontSize": "{value}.sp",
                 "letterSpacing": "{value}.sp",
@@ -3758,38 +3618,6 @@
                 "width": "fill"
               }
             }
-          ],
-          "notices": [
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `autoSize` (TextAutoSize?) is not a field yet",
-              "ref": "signatures/text.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `fontStyle` (FontStyle?) is not a field yet",
-              "ref": "signatures/text.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `fontWeight` (FontWeight?) is not a field yet",
-              "ref": "signatures/text.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `fontFamily` (FontFamily?) is not a field yet",
-              "ref": "signatures/text.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `textDecoration` (TextDecoration?) is not a field yet",
-              "ref": "signatures/text.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `overflow` (TextOverflow) is not a field yet",
-              "ref": "signatures/text.compose.json"
-            }
           ]
         },
         {
@@ -3825,7 +3653,8 @@
               "key": "contentDescription",
               "label": "Description",
               "type": "string",
-              "description": "Accessibility text of the icon. Empty = decorative (null)."
+              "description": "Accessibility text of the icon. Empty = decorative (null).",
+              "codeOnly": true
             },
             {
               "key": "tint",
@@ -6058,8 +5887,6 @@
                 }
               },
               "notes": "The `imageVector` argument is written by `values.imageVector` from the set's name: `Icons.Filled.Home` (or `Icons.AutoMirrored.Filled.ArrowBack` for the names that mirror); for example `Icon(imageVector = Icons.Filled.Home, contentDescription = <contentDescription>)`; without a description use `contentDescription = null`. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`, and in `rtl` the drawing flips them horizontally (the set's `mirror`). `tint` is emitted only when filled; the size is the default 24 dp. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
-              "ignore": ["modifier"],
-              "signature": "signatures/icon.compose.json",
               "formats": {
                 "tintCustom": "Color(0xFF{hex})"
               }
@@ -6183,14 +6010,7 @@
               "key": "alpha",
               "label": "Opacity",
               "type": "number",
-              "description": "Optional opacity applied to the `ImageVector` when drawing it on screen.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply `alpha` (code only); do not judge the opacity from the drawing",
-                  "ref": "docs/image.md"
-                }
-              ]
+              "description": "Optional opacity applied to the `ImageVector` when drawing it on screen."
             }
           ],
           "code": {
@@ -6213,9 +6033,7 @@
                   "None": "ContentScale.None"
                 }
               },
-              "notes": "`Image` takes a `Painter`: a local image is `Image(painter = painterResource(R.drawable.x), contentDescription, contentScale)`; the remote `url` uses the app's image loader (for example Coil `AsyncImage(model = <url>, contentDescription, contentScale)`), which lives outside androidx and this library. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
-              "ignore": ["alignment", "colorFilter", "modifier"],
-              "signature": "signatures/image.compose.json"
+              "notes": "`Image` takes a `Painter`: a local image is `Image(painter = painterResource(R.drawable.x), contentDescription, contentScale)`; the remote `url` uses the app's image loader (for example Coil `AsyncImage(model = <url>, contentDescription, contentScale)`), which lives outside androidx and this library. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow)."
             }
           },
           "examples": [
@@ -6239,11 +6057,6 @@
             }
           ],
           "notices": [
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `imageVector` (ImageVector) is not a field yet",
-              "ref": "signatures/image.compose.json"
-            },
             {
               "kind": "diverges",
               "message": "compose: the drawing shows a surface-variant placeholder (the server never loads the image) and Compose has no background; judge `contentScale` in the app",
@@ -6311,7 +6124,8 @@
               "key": "navigationIconDescription",
               "label": "Navigation icon description",
               "type": "string",
-              "description": "Accessible name of the navigation icon (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item."
+              "description": "Accessible name of the navigation icon (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
+              "codeOnly": true
             },
             {
               "key": "actionIcon1",
@@ -6323,7 +6137,8 @@
               "key": "actionIcon1Description",
               "label": "Action 1 description",
               "type": "string",
-              "description": "Accessible name of action 1 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item."
+              "description": "Accessible name of action 1 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
+              "codeOnly": true
             },
             {
               "key": "actionIcon2",
@@ -6335,19 +6150,13 @@
               "key": "actionIcon2Description",
               "label": "Action 2 description",
               "type": "string",
-              "description": "Accessible name of action 2 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item."
+              "description": "Accessible name of action 2 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
+              "codeOnly": true
             },
             {
               "key": "subtitle",
               "label": "Subtitle",
               "type": "string",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: required in the code (`subtitle`), but the field is optional",
-                  "ref": "signatures/top-app-bar.compose.json"
-                }
-              ],
               "description": "Subtitle text of the top bar."
             },
             {
@@ -6442,7 +6251,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Container color when the content scrolls behind the bar."
+              "description": "Container color when the content scrolls behind the bar.",
+              "codeOnly": true
             },
             {
               "key": "navigationIconContentColor",
@@ -6637,15 +6447,15 @@
                 "cases": {
                   "center": {
                     "symbol": "androidx.compose.material3.CenterAlignedTopAppBar",
-                    "ignore": ["modifier", "navigationIcon", "windowInsets"],
-                    "signature": "signatures/top-app-bar.center.compose.json"
+                    "params": {
+                      "subtitle": null
+                    }
                   },
                   "medium": {
                     "symbol": "androidx.compose.material3.MediumTopAppBar",
-                    "ignore": ["modifier", "navigationIcon", "windowInsets"],
-                    "signature": "signatures/top-app-bar.medium.compose.json",
                     "params": {
-                      "collapsedHeight": "collapsedHeight"
+                      "collapsedHeight": "collapsedHeight",
+                      "subtitle": null
                     },
                     "formats": {
                       "collapsedHeight": "{value}.dp"
@@ -6653,10 +6463,9 @@
                   },
                   "large": {
                     "symbol": "androidx.compose.material3.LargeTopAppBar",
-                    "ignore": ["modifier", "navigationIcon", "windowInsets"],
-                    "signature": "signatures/top-app-bar.large.compose.json",
                     "params": {
-                      "collapsedHeight": "collapsedHeight"
+                      "collapsedHeight": "collapsedHeight",
+                      "subtitle": null
                     },
                     "formats": {
                       "collapsedHeight": "{value}.dp"
@@ -6664,8 +6473,6 @@
                   }
                 }
               },
-              "ignore": ["modifier", "navigationIcon", "windowInsets"],
-              "signature": "signatures/top-app-bar.compose.json",
               "params": {
                 "title": "title",
                 "subtitle": "subtitle",
@@ -6975,18 +6782,13 @@
           ],
           "notices": [
             {
-              "kind": "pending",
-              "message": "compose: the parameter `titleHorizontalAlignment` (Alignment.Horizontal) is not a field yet",
-              "ref": "signatures/top-app-bar.compose.json"
-            },
-            {
               "kind": "diverges",
               "message": "compose: changing `style` does not resize the marking (64 small and center, 112 medium, 152 large); use Fit to materialization (`fit_marking`) after changing it",
               "ref": "docs/top-app-bar.md"
             },
             {
               "kind": "diverges",
-              "message": "compose: expandedHeight and collapsedHeight are ignored (mark the real height by hand); the subtitle draws only in style small and is internal API here",
+              "message": "compose: the subtitle draws only in style small and is internal API here",
               "ref": "docs/top-app-bar.md"
             }
           ],
@@ -7432,8 +7234,6 @@
                 "cases": {
                   "tonal": {
                     "symbol": "androidx.compose.material3.FilledTonalButton",
-                    "ignore": ["modifier", "interactionSource"],
-                    "signature": "signatures/button.tonal.compose.json",
                     "calls": {
                       "colors": "androidx.compose.material3.ButtonDefaults.filledTonalButtonColors",
                       "elevation": "androidx.compose.material3.ButtonDefaults.filledTonalButtonElevation"
@@ -7448,24 +7248,18 @@
                   },
                   "outlined": {
                     "symbol": "androidx.compose.material3.OutlinedButton",
-                    "ignore": ["modifier", "interactionSource", "elevation"],
-                    "signature": "signatures/button.outlined.compose.json",
                     "calls": {
                       "colors": "androidx.compose.material3.ButtonDefaults.outlinedButtonColors"
                     }
                   },
                   "text": {
                     "symbol": "androidx.compose.material3.TextButton",
-                    "ignore": ["modifier", "interactionSource", "elevation"],
-                    "signature": "signatures/button.text.compose.json",
                     "calls": {
                       "colors": "androidx.compose.material3.ButtonDefaults.textButtonColors"
                     }
                   },
                   "elevated": {
                     "symbol": "androidx.compose.material3.ElevatedButton",
-                    "ignore": ["modifier", "interactionSource"],
-                    "signature": "signatures/button.elevated.compose.json",
                     "calls": {
                       "colors": "androidx.compose.material3.ButtonDefaults.elevatedButtonColors",
                       "elevation": "androidx.compose.material3.ButtonDefaults.elevatedButtonElevation"
@@ -7480,8 +7274,6 @@
                   },
                   "filled": {
                     "symbol": "androidx.compose.material3.Button",
-                    "ignore": ["modifier", "interactionSource"],
-                    "signature": "signatures/button.filled.compose.json",
                     "calls": {
                       "elevation": "androidx.compose.material3.ButtonDefaults.buttonElevation"
                     },
@@ -7495,8 +7287,6 @@
                   }
                 }
               },
-              "ignore": ["modifier", "interactionSource", "elevation"],
-              "signature": "signatures/button.compose.json",
               "values": {
                 "shape": {
                   "none": "RectangleShape",
@@ -7810,7 +7600,8 @@
               "key": "contentDescription",
               "label": "Description",
               "type": "string",
-              "description": "Accessibility text of the button."
+              "description": "Accessibility text of the button.",
+              "codeOnly": true
             },
             {
               "key": "size",
@@ -8053,19 +7844,13 @@
                 "field": "size",
                 "cases": {
                   "small": {
-                    "symbol": "androidx.compose.material3.SmallFloatingActionButton",
-                    "ignore": ["modifier", "interactionSource", "content"],
-                    "signature": "signatures/fab.small.compose.json"
+                    "symbol": "androidx.compose.material3.SmallFloatingActionButton"
                   },
                   "large": {
-                    "symbol": "androidx.compose.material3.LargeFloatingActionButton",
-                    "ignore": ["modifier", "interactionSource", "content"],
-                    "signature": "signatures/fab.large.compose.json"
+                    "symbol": "androidx.compose.material3.LargeFloatingActionButton"
                   }
                 }
               },
-              "ignore": ["modifier", "interactionSource", "content"],
-              "signature": "signatures/fab.compose.json",
               "calls": {
                 "elevation": "androidx.compose.material3.FloatingActionButtonDefaults.elevation"
               },
@@ -8420,8 +8205,6 @@
                 }
               },
               "notes": "Use the overload `ExtendedFloatingActionButton(text = { Text(<text>) }, icon = { Icon(Icons.Filled.<icon>, contentDescription = null) }, onClick = …, expanded = <expanded>)`; without `icon`, use the `content = { Text(<text>) }` one. Inside a Scaffold, it goes in `floatingActionButton`. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. Expanded, the accessible name is the `text` composed by the `Text`. Collapsed (`expanded = false`) Compose does not compose the `text`, so give the `icon` a `contentDescription` (the `text`) or the button has no name. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
-              "ignore": ["modifier", "interactionSource", "icon"],
-              "signature": "signatures/extended-fab.compose.json",
               "formats": {
                 "text": "{ Text(\"{value}\") }",
                 "defaultElevation": "{value}.dp",
@@ -8602,7 +8385,8 @@
               "key": "leadingIconDescription",
               "label": "Leading icon description",
               "type": "string",
-              "description": "Accessible description of the leading icon, read by a screen reader. Empty = the icon is decorative and is not announced."
+              "description": "Accessible description of the leading icon, read by a screen reader. Empty = the icon is decorative and is not announced.",
+              "codeOnly": true
             },
             {
               "key": "trailingIcon",
@@ -8614,7 +8398,8 @@
               "key": "trailingIconDescription",
               "label": "Trailing icon description",
               "type": "string",
-              "description": "Accessible name of the trailing icon (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item."
+              "description": "Accessible name of the trailing icon (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
+              "codeOnly": true
             },
             {
               "key": "width",
@@ -8662,7 +8447,8 @@
               "type": "enum",
               "options": ["true", "false"],
               "default": "false",
-              "description": "Controls whether the field is editable. With `true`, the text cannot be changed, but the user can still focus and copy."
+              "description": "Controls whether the field is editable. With `true`, the text cannot be changed, but the user can still focus and copy.",
+              "codeOnly": true
             },
             {
               "key": "minLines",
@@ -8716,28 +8502,10 @@
                 "cases": {
                   "outlined": {
                     "symbol": "androidx.compose.material3.OutlinedTextField",
-                    "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/OutlinedTextField.kt",
-                    "ignore": [
-                      "modifier",
-                      "interactionSource",
-                      "leadingIcon",
-                      "trailingIcon",
-                      "keyboardOptions",
-                      "keyboardActions"
-                    ],
-                    "signature": "signatures/text-field.outlined.compose.json"
+                    "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/OutlinedTextField.kt"
                   }
                 }
               },
-              "ignore": [
-                "modifier",
-                "interactionSource",
-                "leadingIcon",
-                "trailingIcon",
-                "keyboardOptions",
-                "keyboardActions"
-              ],
-              "signature": "signatures/text-field.compose.json",
               "values": {
                 "shape": {
                   "none": "RectangleShape",
@@ -8812,38 +8580,6 @@
                 "supportingText": "As it appears on your profile",
                 "style": "filled"
               }
-            }
-          ],
-          "notices": [
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `textStyle` (TextStyle) is not a field yet",
-              "ref": "signatures/text-field.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `visualTransformation` (VisualTransformation) is not a field yet",
-              "ref": "signatures/text-field.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `colors` (TextFieldColors) is not a field yet",
-              "ref": "signatures/text-field.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `outlined`: the parameter `textStyle` (TextStyle) is not a field yet",
-              "ref": "signatures/text-field.outlined.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `outlined`: the parameter `visualTransformation` (VisualTransformation) is not a field yet",
-              "ref": "signatures/text-field.outlined.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `outlined`: the parameter `colors` (TextFieldColors) is not a field yet",
-              "ref": "signatures/text-field.outlined.compose.json"
             }
           ],
           "accessibility": {
@@ -8949,7 +8685,8 @@
               "key": "thumbIconDescription",
               "label": "Thumb icon description",
               "type": "string",
-              "description": "Accessible description of the thumb icon, read by a screen reader. Empty = the icon is decorative and is not announced."
+              "description": "Accessible description of the thumb icon, read by a screen reader. Empty = the icon is decorative and is not announced.",
+              "codeOnly": true
             },
             {
               "key": "checkedThumbColor",
@@ -9681,8 +9418,6 @@
                 "disabledUncheckedIconColor": "colors.disabledUncheckedIconColor"
               },
               "notes": "`onCheckedChange` connects to the screen's logic. The Switch has no label: `label` becomes a `Text` beside it, in a `Row`. With `thumbIcon = true`, pass `thumbContent = { Icon(Icons.Filled.Check, contentDescription = null, Modifier.size(SwitchDefaults.IconSize)) }`. `thumbIconDescription`, when filled, goes in the `contentDescription` of the thumb `Icon` (decorative, `null`, by default).",
-              "ignore": ["modifier", "thumbContent", "interactionSource"],
-              "signature": "signatures/switch.compose.json",
               "calls": {
                 "colors": "androidx.compose.material3.SwitchDefaults.colors"
               },
@@ -10939,14 +10674,10 @@
                         "indeterminate": "ToggleableState.Indeterminate"
                       }
                     },
-                    "notes": "`TriStateCheckbox(state = ToggleableState.Indeterminate, onClick = …)` takes `onClick` in place of `onCheckedChange`; import `androidx.compose.ui.state.ToggleableState`. `label` becomes a `Text` beside it, in a `Row`.",
-                    "ignore": ["modifier", "interactionSource"],
-                    "signature": "signatures/checkbox.indeterminate.compose.json"
+                    "notes": "`TriStateCheckbox(state = ToggleableState.Indeterminate, onClick = …)` takes `onClick` in place of `onCheckedChange`; import `androidx.compose.ui.state.ToggleableState`. `label` becomes a `Text` beside it, in a `Row`."
                   }
                 }
               },
-              "ignore": ["modifier", "interactionSource"],
-              "signature": "signatures/checkbox.compose.json",
               "calls": {
                 "colors": "androidx.compose.material3.CheckboxDefaults.colors"
               }
@@ -11006,11 +10737,6 @@
             }
           },
           "notices": [
-            {
-              "kind": "diverges",
-              "message": "compose: the custom color fields only go into the code; the drawing keeps the default colors, so check them on screen",
-              "ref": "docs/checkbox.md"
-            },
             {
               "kind": "diverges",
               "message": "compose: the drawing is 48 high and as wide as the container; Compose measures only 24 x 24 with `onClick = null`, so crop the marking accordingly",
@@ -11089,7 +10815,8 @@
               "key": "leadingIconDescription",
               "label": "Leading icon description",
               "type": "string",
-              "description": "Accessible description of the leading icon, read by a screen reader. Empty = the icon is decorative and is not announced."
+              "description": "Accessible description of the leading icon, read by a screen reader. Empty = the icon is decorative and is not announced.",
+              "codeOnly": true
             },
             {
               "key": "avatar",
@@ -11114,7 +10841,8 @@
               "key": "trailingIconDescription",
               "label": "Trailing icon description",
               "type": "string",
-              "description": "Accessible description of the trailing icon, read by a screen reader. Empty = the icon is decorative and is not announced."
+              "description": "Accessible description of the trailing icon, read by a screen reader. Empty = the icon is decorative and is not announced.",
+              "codeOnly": true
             },
             {
               "key": "shape",
@@ -12121,13 +11849,6 @@
                 "cases": {
                   "assist-elevated": {
                     "symbol": "androidx.compose.material3.ElevatedAssistChip",
-                    "ignore": [
-                      "modifier",
-                      "interactionSource",
-                      "leadingIcon",
-                      "trailingIcon"
-                    ],
-                    "signature": "signatures/chip.assist-elevated.compose.json",
                     "calls": {
                       "colors": "androidx.compose.material3.AssistChipDefaults.elevatedAssistChipColors",
                       "elevation": "androidx.compose.material3.AssistChipDefaults.elevatedAssistChipElevation"
@@ -12144,16 +11865,13 @@
                       "disabledSelectedContainerColor": "colors.disabledSelectedContainerColor",
                       "selectedLabelColor": "colors.selectedLabelColor",
                       "selectedLeadingIconColor": "colors.selectedLeadingIconColor",
-                      "selectedTrailingIconColor": "colors.selectedTrailingIconColor"
+                      "selectedTrailingIconColor": "colors.selectedTrailingIconColor",
+                      "leadingIconContentColor": null,
+                      "trailingIconContentColor": null,
+                      "disabledLeadingIconContentColor": null,
+                      "disabledTrailingIconContentColor": null
                     },
                     "notes": "`selected` and `onClick` connect to the filter state and `label = { Text(<label>) }`. With `selected = true` it is customary to use `leadingIcon = { Icon(Icons.Filled.Done, contentDescription = null, Modifier.size(FilterChipDefaults.IconSize)) }`; a filled `trailingIcon` becomes an `Icon` of the same size.",
-                    "ignore": [
-                      "modifier",
-                      "interactionSource",
-                      "leadingIcon",
-                      "trailingIcon"
-                    ],
-                    "signature": "signatures/chip.filter.compose.json",
                     "calls": {
                       "colors": "androidx.compose.material3.FilterChipDefaults.filterChipColors",
                       "elevation": "androidx.compose.material3.FilterChipDefaults.filterChipElevation"
@@ -12476,16 +12194,13 @@
                       "disabledSelectedContainerColor": "colors.disabledSelectedContainerColor",
                       "selectedLabelColor": "colors.selectedLabelColor",
                       "selectedLeadingIconColor": "colors.selectedLeadingIconColor",
-                      "selectedTrailingIconColor": "colors.selectedTrailingIconColor"
+                      "selectedTrailingIconColor": "colors.selectedTrailingIconColor",
+                      "leadingIconContentColor": null,
+                      "trailingIconContentColor": null,
+                      "disabledLeadingIconContentColor": null,
+                      "disabledTrailingIconContentColor": null
                     },
                     "notes": "`selected` and `onClick` connect to the filter state and `label = { Text(<label>) }`. With `selected = true` it is customary to use `leadingIcon = { Icon(Icons.Filled.Done, contentDescription = null, Modifier.size(FilterChipDefaults.IconSize)) }`; a filled `trailingIcon` becomes an `Icon` of the same size.",
-                    "ignore": [
-                      "modifier",
-                      "interactionSource",
-                      "leadingIcon",
-                      "trailingIcon"
-                    ],
-                    "signature": "signatures/chip.filter-elevated.compose.json",
                     "calls": {
                       "colors": "androidx.compose.material3.FilterChipDefaults.elevatedFilterChipColors",
                       "elevation": "androidx.compose.material3.FilterChipDefaults.elevatedFilterChipElevation"
@@ -12503,17 +12218,13 @@
                       "disabledSelectedContainerColor": "colors.disabledSelectedContainerColor",
                       "selectedLabelColor": "colors.selectedLabelColor",
                       "selectedLeadingIconColor": "colors.selectedLeadingIconColor",
-                      "selectedTrailingIconColor": "colors.selectedTrailingIconColor"
+                      "selectedTrailingIconColor": "colors.selectedTrailingIconColor",
+                      "leadingIconContentColor": null,
+                      "trailingIconContentColor": null,
+                      "disabledLeadingIconContentColor": null,
+                      "disabledTrailingIconContentColor": null
                     },
                     "notes": "`selected` and `onClick` connect to the value state and `label = { Text(<label>) }`. `trailingIcon` is usually `Icons.Filled.Close` to remove the value; the `avatar` field, when filled, becomes `avatar = { AsyncImage(model = <avatar>, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(InputChipDefaults.AvatarSize)) }` (the app's image loader, outside androidx): the InputChip clips the avatar to the circle (`InputChipTokens.AvatarShape`) and, with it, does not show the `leadingIcon`.",
-                    "ignore": [
-                      "modifier",
-                      "interactionSource",
-                      "leadingIcon",
-                      "avatar",
-                      "trailingIcon"
-                    ],
-                    "signature": "signatures/chip.input.compose.json",
                     "calls": {
                       "colors": "androidx.compose.material3.InputChipDefaults.inputChipColors",
                       "elevation": "androidx.compose.material3.InputChipDefaults.inputChipElevation"
@@ -12600,15 +12311,17 @@
                   "suggestion": {
                     "symbol": "androidx.compose.material3.SuggestionChip",
                     "notes": "`onClick` connects to the screen's logic and `label = { Text(<label>) }`. The SuggestionChip has a single icon, called `icon`: `icon = { Icon(Icons.Filled.<leadingIcon>, contentDescription = null, Modifier.size(SuggestionChipDefaults.IconSize)) }`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
-                    "ignore": ["modifier", "interactionSource", "icon"],
-                    "signature": "signatures/chip.suggestion.compose.json",
                     "calls": {
                       "colors": "androidx.compose.material3.SuggestionChipDefaults.suggestionChipColors",
                       "elevation": "androidx.compose.material3.SuggestionChipDefaults.suggestionChipElevation"
                     },
                     "params": {
                       "iconContentColor": "colors.iconContentColor",
-                      "disabledIconContentColor": "colors.disabledIconContentColor"
+                      "disabledIconContentColor": "colors.disabledIconContentColor",
+                      "leadingIconContentColor": null,
+                      "trailingIconContentColor": null,
+                      "disabledLeadingIconContentColor": null,
+                      "disabledTrailingIconContentColor": null
                     },
                     "values": {
                       "iconContentColor": {
@@ -12692,21 +12405,21 @@
                   "suggestion-elevated": {
                     "symbol": "androidx.compose.material3.ElevatedSuggestionChip",
                     "notes": "`onClick` connects to the screen's logic and `label = { Text(<label>) }`. The ElevatedSuggestionChip has a single icon, called `icon`: `icon = { Icon(Icons.Filled.<leadingIcon>, contentDescription = null, Modifier.size(SuggestionChipDefaults.IconSize)) }`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
-                    "ignore": ["modifier", "interactionSource", "icon"],
-                    "signature": "signatures/chip.suggestion-elevated.compose.json",
                     "calls": {
                       "colors": "androidx.compose.material3.SuggestionChipDefaults.elevatedSuggestionChipColors",
                       "elevation": "androidx.compose.material3.SuggestionChipDefaults.elevatedSuggestionChipElevation"
                     },
                     "params": {
                       "iconContentColor": "colors.iconContentColor",
-                      "disabledIconContentColor": "colors.disabledIconContentColor"
+                      "disabledIconContentColor": "colors.disabledIconContentColor",
+                      "leadingIconContentColor": null,
+                      "trailingIconContentColor": null,
+                      "disabledLeadingIconContentColor": null,
+                      "disabledTrailingIconContentColor": null
                     }
                   }
                 }
               },
-              "ignore": ["modifier", "interactionSource", "leadingIcon", "trailingIcon"],
-              "signature": "signatures/chip.compose.json",
               "formats": {
                 "label": "{ Text(\"{value}\") }",
                 "elevation": "{value}.dp",
@@ -13456,7 +13169,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Container color of the `Card` when disabled."
+              "description": "Container color of the `Card` when disabled.",
+              "codeOnly": true
             },
             {
               "key": "disabledContentColor",
@@ -13500,7 +13214,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Content color of the `Card` when disabled."
+              "description": "Content color of the `Card` when disabled.",
+              "codeOnly": true
             },
             {
               "key": "defaultElevation",
@@ -13536,7 +13251,8 @@
               "key": "disabledElevation",
               "label": "Disabled elevation (dp)",
               "type": "number",
-              "description": "Elevation of the `Card` when disabled, in dp."
+              "description": "Elevation of the `Card` when disabled, in dp.",
+              "codeOnly": true
             },
             {
               "key": "borderWidth",
@@ -13599,17 +13315,17 @@
                 "cases": {
                   "elevated": {
                     "symbol": "androidx.compose.material3.ElevatedCard",
-                    "ignore": ["modifier"],
-                    "signature": "signatures/card.elevated.compose.json",
                     "calls": {
                       "colors": "androidx.compose.material3.CardDefaults.elevatedCardColors",
                       "elevation": "androidx.compose.material3.CardDefaults.elevatedCardElevation"
+                    },
+                    "params": {
+                      "borderWidth": null,
+                      "color": null
                     }
                   },
                   "outlined": {
                     "symbol": "androidx.compose.material3.OutlinedCard",
-                    "ignore": ["modifier"],
-                    "signature": "signatures/card.outlined.compose.json",
                     "calls": {
                       "colors": "androidx.compose.material3.CardDefaults.outlinedCardColors",
                       "elevation": "androidx.compose.material3.CardDefaults.outlinedCardElevation"
@@ -13617,8 +13333,6 @@
                   }
                 }
               },
-              "ignore": ["modifier"],
-              "signature": "signatures/card.compose.json",
               "params": {
                 "shape": "shape",
                 "containerColor": "colors.containerColor",
@@ -14314,7 +14028,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Content color of the list item when disabled."
+              "description": "Content color of the list item when disabled.",
+              "codeOnly": true
             },
             {
               "key": "disabledLeadingIconColor",
@@ -14358,7 +14073,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Leading content color of the list item when disabled."
+              "description": "Leading content color of the list item when disabled.",
+              "codeOnly": true
             },
             {
               "key": "disabledTrailingIconColor",
@@ -14402,7 +14118,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Trailing content color of the list item when disabled."
+              "description": "Trailing content color of the list item when disabled.",
+              "codeOnly": true
             },
             {
               "key": "tonalElevation",
@@ -14422,8 +14139,6 @@
               "symbol": "androidx.compose.material3.ListItem",
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/ListItem.kt",
               "notes": "`headlineContent = { Text(<headlineContent>) }`; filled `overlineContent`, `supportingContent` and `trailingContent` become `{ Text(<field>) }` (the item has one to three lines depending on what is filled). `leadingIcon` and `trailingIcon` become `leadingContent`/`trailingContent` with `Icon(Icons.Filled.<name>, contentDescription = null)`; `leadingImage` is an avatar of `Modifier.size(40.dp).clip(CircleShape)` that, when remote, uses the app's image loader (for example Coil `AsyncImage`). The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
-              "ignore": ["modifier", "leadingContent"],
-              "signature": "signatures/list-item.compose.json",
               "params": {
                 "headlineContent": "headlineContent",
                 "containerColor": "colors.containerColor",
@@ -14880,11 +14595,6 @@
               "kind": "diverges",
               "message": "compose: the drawing clips headline and overline to one line and supporting text to two (with `…`), max height 88; set `maxLines` and `overflow` on the `Text`",
               "ref": "docs/list-item.md"
-            },
-            {
-              "kind": "diverges",
-              "message": "compose: `containerColor`, content colors, `tonalElevation` and `shadowElevation` only go into the code; the drawing keeps the default look, so check on screen.",
-              "ref": "docs/list-item.md"
             }
           ],
           "slots": [
@@ -15053,7 +14763,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Preferred color for the bar's content. Empty = the Material 3 default (the content color of `containerColor`, or `LocalContentColor`)."
+              "description": "Preferred color for the bar's content. Empty = the Material 3 default (the content color of `containerColor`, or `LocalContentColor`).",
+              "codeOnly": true
             },
             {
               "key": "tonalElevation",
@@ -15067,8 +14778,6 @@
               "symbol": "androidx.compose.material3.NavigationBar",
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/NavigationBar.kt",
               "notes": "One `NavigationBarItem` per row of `items`, inside `NavigationBar { … }`: `selected`, `onClick`, `icon = { Icon(Icons.Filled.<icon>, contentDescription = <iconDescription>) }`, `label = { Text(<label>) }` and `alwaysShowLabel = <alwaysShowLabel>` (an item parameter, not a bar one). Inside a Scaffold, the bar goes in `bottomBar`. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. `iconDescription` names an icon-only row (no `label`), and is `null` when the row has a `label` that already names it. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
-              "ignore": ["modifier", "windowInsets"],
-              "signature": "signatures/navigation-bar.compose.json",
               "params": {
                 "containerColor": "containerColor",
                 "contentColor": "contentColor",
@@ -15280,11 +14989,6 @@
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: `containerColor`, `contentColor` and `tonalElevation` only go into the code; the drawing keeps the default look, so check them on screen.",
-              "ref": "docs/navigation-bar.md"
-            },
-            {
-              "kind": "diverges",
               "message": "compose: the label never wraps (`hug`; Compose wraps it); keep it short or widen the destination, and the drawing check warns when it does not fit.",
               "ref": "docs/navigation-bar.md"
             }
@@ -15387,7 +15091,8 @@
               "type": "enum",
               "options": ["true", "false"],
               "default": "true",
-              "description": "Defines whether it is possible to interact with the bottom sheet through gestures."
+              "description": "Defines whether it is possible to interact with the bottom sheet through gestures.",
+              "codeOnly": true
             },
             {
               "key": "shape",
@@ -15533,7 +15238,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color of the scrim that covers the content when the bottom sheet is open."
+              "description": "Color of the scrim that covers the content when the bottom sheet is open.",
+              "codeOnly": true
             },
             {
               "key": "sheetShape",
@@ -15649,7 +15355,8 @@
               "type": "enum",
               "options": ["true", "false"],
               "default": "true",
-              "description": "Defines whether the gesture of swiping the sheet is enabled and reacts to user interaction."
+              "description": "Defines whether the gesture of swiping the sheet is enabled and reacts to user interaction.",
+              "codeOnly": true
             }
           ],
           "code": {
@@ -15664,8 +15371,6 @@
                     "symbol": "androidx.compose.material3.BottomSheetScaffold",
                     "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/BottomSheetScaffold.kt",
                     "notes": "Requires @OptIn(ExperimentalMaterial3Api::class). The sheet content goes in `sheetContent = { … }` (a Column with the `title` and the `items`, as in the modal) and `sheetPeekHeight = <sheetPeekHeight>.dp`; the screen content behind the sheet goes in `content = { innerPadding -> … }`. With `dragHandle` set to `false`, pass `sheetDragHandle = null`; `scaffoldState = rememberBottomSheetScaffoldState()` connects to the screen's logic.",
-                    "ignore": ["modifier", "sheetDragHandle", "topBar"],
-                    "signature": "signatures/bottom-sheet.standard.compose.json",
                     "params": {
                       "sheetPeekHeight": "sheetPeekHeight",
                       "sheetShape": "sheetShape",
@@ -15673,7 +15378,11 @@
                       "sheetContentColor": "sheetContentColor",
                       "sheetTonalElevation": "sheetTonalElevation",
                       "sheetShadowElevation": "sheetShadowElevation",
-                      "sheetSwipeEnabled": "sheetSwipeEnabled"
+                      "sheetSwipeEnabled": "sheetSwipeEnabled",
+                      "sheetGesturesEnabled": null,
+                      "shape": null,
+                      "tonalElevation": null,
+                      "scrimColor": null
                     },
                     "formats": {
                       "sheetPeekHeight": "{value}.dp",
@@ -15769,8 +15478,6 @@
                   }
                 }
               },
-              "ignore": ["modifier", "dragHandle", "contentWindowInsets", "properties"],
-              "signature": "signatures/bottom-sheet.compose.json",
               "params": {
                 "sheetMaxWidth": "sheetMaxWidth",
                 "sheetGesturesEnabled": "sheetGesturesEnabled",
@@ -15990,7 +15697,8 @@
               "key": "contentDescription",
               "label": "Description",
               "type": "string",
-              "description": "Accessibility text of the button (goes in the Icon's `contentDescription`). Empty = no name for screen readers."
+              "description": "Accessibility text of the button (goes in the Icon's `contentDescription`). Empty = no name for screen readers.",
+              "codeOnly": true
             },
             {
               "key": "style",
@@ -16021,14 +15729,7 @@
               "label": "Shape",
               "type": "enum",
               "options": ["none", "extraSmall", "small", "medium", "large", "extraLarge"],
-              "description": "Shape of the icon button.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing ignores `shape` and the outlined `width` and `color` (code only); it always draws the 40 dp round container with a 1 `on-surface` outline",
-                  "ref": "docs/icon-button.md"
-                }
-              ]
+              "description": "Shape of the icon button."
             },
             {
               "key": "width",
@@ -16094,19 +15795,13 @@
                 "field": "style",
                 "cases": {
                   "filled": {
-                    "symbol": "androidx.compose.material3.FilledIconButton",
-                    "ignore": ["modifier", "interactionSource", "content"],
-                    "signature": "signatures/icon-button.filled.compose.json"
+                    "symbol": "androidx.compose.material3.FilledIconButton"
                   },
                   "tonal": {
-                    "symbol": "androidx.compose.material3.FilledTonalIconButton",
-                    "ignore": ["modifier", "interactionSource", "content"],
-                    "signature": "signatures/icon-button.tonal.compose.json"
+                    "symbol": "androidx.compose.material3.FilledTonalIconButton"
                   },
                   "outlined": {
                     "symbol": "androidx.compose.material3.OutlinedIconButton",
-                    "ignore": ["modifier", "interactionSource", "content"],
-                    "signature": "signatures/icon-button.outlined.compose.json",
                     "params": {
                       "width": "border.width",
                       "color": "border.color"
@@ -16160,8 +15855,6 @@
                   }
                 }
               },
-              "ignore": ["modifier", "interactionSource", "content"],
-              "signature": "signatures/icon-button.compose.json",
               "values": {
                 "shape": {
                   "none": "RectangleShape",
@@ -16228,28 +15921,6 @@
               }
             }
           ],
-          "notices": [
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `colors` (IconButtonColors) is not a field yet",
-              "ref": "signatures/icon-button.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `filled`: the parameter `colors` (IconButtonColors) is not a field yet",
-              "ref": "signatures/icon-button.filled.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `tonal`: the parameter `colors` (IconButtonColors) is not a field yet",
-              "ref": "signatures/icon-button.tonal.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `outlined`: the parameter `colors` (IconButtonColors) is not a field yet",
-              "ref": "signatures/icon-button.outlined.compose.json"
-            }
-          ],
           "accessibility": {
             "role": "button",
             "label": {
@@ -16288,7 +15959,8 @@
               "key": "contentDescription",
               "label": "Description",
               "type": "string",
-              "description": "Accessibility text of the button (goes in the Icon's `contentDescription`). Empty = no name for screen readers."
+              "description": "Accessibility text of the button (goes in the Icon's `contentDescription`). Empty = no name for screen readers.",
+              "codeOnly": true
             },
             {
               "key": "style",
@@ -16327,14 +15999,7 @@
               "label": "Shape",
               "type": "enum",
               "options": ["none", "extraSmall", "small", "medium", "large", "extraLarge"],
-              "description": "Shape of the icon button.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: `shape` and the outlined `width` and `color` only go to the code; the drawing is always the 40 dp round container, outlined with a 1 `on-surface` line",
-                  "ref": "docs/icon-toggle-button.md"
-                }
-              ]
+              "description": "Shape of the icon button."
             },
             {
               "key": "width",
@@ -16401,19 +16066,13 @@
                 "field": "style",
                 "cases": {
                   "filled": {
-                    "symbol": "androidx.compose.material3.FilledIconToggleButton",
-                    "ignore": ["modifier", "interactionSource", "content"],
-                    "signature": "signatures/icon-toggle-button.filled.compose.json"
+                    "symbol": "androidx.compose.material3.FilledIconToggleButton"
                   },
                   "tonal": {
-                    "symbol": "androidx.compose.material3.FilledTonalIconToggleButton",
-                    "ignore": ["modifier", "interactionSource", "content"],
-                    "signature": "signatures/icon-toggle-button.tonal.compose.json"
+                    "symbol": "androidx.compose.material3.FilledTonalIconToggleButton"
                   },
                   "outlined": {
                     "symbol": "androidx.compose.material3.OutlinedIconToggleButton",
-                    "ignore": ["modifier", "interactionSource", "content"],
-                    "signature": "signatures/icon-toggle-button.outlined.compose.json",
                     "params": {
                       "width": "border.width",
                       "color": "border.color"
@@ -16467,8 +16126,6 @@
                   }
                 }
               },
-              "ignore": ["modifier", "interactionSource", "content"],
-              "signature": "signatures/icon-toggle-button.compose.json",
               "values": {
                 "shape": {
                   "none": "RectangleShape",
@@ -16538,28 +16195,6 @@
                 "checked": "true",
                 "interaction": "pressed"
               }
-            }
-          ],
-          "notices": [
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `colors` (IconToggleButtonColors) is not a field yet",
-              "ref": "signatures/icon-toggle-button.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `filled`: the parameter `colors` (IconToggleButtonColors) is not a field yet",
-              "ref": "signatures/icon-toggle-button.filled.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `tonal`: the parameter `colors` (IconToggleButtonColors) is not a field yet",
-              "ref": "signatures/icon-toggle-button.tonal.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `outlined`: the parameter `colors` (IconToggleButtonColors) is not a field yet",
-              "ref": "signatures/icon-toggle-button.outlined.compose.json"
             }
           ],
           "accessibility": {
@@ -16636,7 +16271,8 @@
                   "message": "compose: `single` and `multi` draw the same check; `selection` picks `SingleChoiceSegmentedButtonRow` or `MultiChoiceSegmentedButtonRow`.",
                   "ref": "docs/segmented-button.md"
                 }
-              ]
+              ],
+              "codeOnly": true
             },
             {
               "key": "enabled",
@@ -16674,14 +16310,10 @@
                 "cases": {
                   "multi": {
                     "symbol": "androidx.compose.material3.MultiChoiceSegmentedButtonRow",
-                    "notes": "One `SegmentedButton` per row of `options`, inside `MultiChoiceSegmentedButtonRow { … }`, with `checked = <selected>` and `onCheckedChange` in place of `selected` and `onClick` (each segment toggles on its own); `shape = SegmentedButtonDefaults.itemShape(index = <row position>, count = <number of rows>)`, `enabled = <enabled>`, `icon = { SegmentedButtonDefaults.Icon(active = <selected>) }` and `label = { Text(<label>) }`. Import `androidx.compose.material3.SegmentedButton`.",
-                    "ignore": ["modifier"],
-                    "signature": "signatures/segmented-button.multi.compose.json"
+                    "notes": "One `SegmentedButton` per row of `options`, inside `MultiChoiceSegmentedButtonRow { … }`, with `checked = <selected>` and `onCheckedChange` in place of `selected` and `onClick` (each segment toggles on its own); `shape = SegmentedButtonDefaults.itemShape(index = <row position>, count = <number of rows>)`, `enabled = <enabled>`, `icon = { SegmentedButtonDefaults.Icon(active = <selected>) }` and `label = { Text(<label>) }`. Import `androidx.compose.material3.SegmentedButton`."
                   }
                 }
               },
-              "ignore": ["modifier"],
-              "signature": "signatures/segmented-button.compose.json",
               "formats": {
                 "space": "{value}.dp"
               }
@@ -17086,8 +16718,6 @@
                 "disabledUnselectedColor": "colors.disabledUnselectedColor"
               },
               "notes": "The RadioButton has no label: `label` becomes a `Text` beside it, in a `Row`. The accessibility pattern is the whole `Row` selectable, `Modifier.selectable(selected = <selected>, onClick = { … }, role = Role.RadioButton)`, with `RadioButton(selected = <selected>, onClick = null)` inside; without the selectable `Row`, `onClick` connects to the screen's logic. A group is a `Column` (or `Modifier.selectableGroup()`) with one RadioButton per option. It does not require an opt-in.",
-              "ignore": ["modifier", "interactionSource"],
-              "signature": "signatures/radio-button.compose.json",
               "calls": {
                 "colors": "androidx.compose.material3.RadioButtonDefaults.colors"
               },
@@ -17869,14 +17499,10 @@
                 "cases": {
                   "range": {
                     "symbol": "androidx.compose.material3.RangeSlider",
-                    "notes": "`RangeSlider(value = <valueStart>f..<valueEnd>f, onValueChange = { range -> … })`: the value is a `ClosedFloatingPointRange<Float>` (`range.start`, `range.endInclusive`) connected to a screen state, with `valueRange = 0f..1f`. Use the stable overload `(value, onValueChange, …, steps, onValueChangeFinished, colors)`; the one that takes `RangeSliderState` requires `@OptIn(ExperimentalMaterial3Api::class)` and is not the one indicated here. Size: `fill` becomes `Modifier.fillMaxWidth()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
-                    "ignore": ["modifier", "valueRange"],
-                    "signature": "signatures/slider.range.compose.json"
+                    "notes": "`RangeSlider(value = <valueStart>f..<valueEnd>f, onValueChange = { range -> … })`: the value is a `ClosedFloatingPointRange<Float>` (`range.start`, `range.endInclusive`) connected to a screen state, with `valueRange = 0f..1f`. Use the stable overload `(value, onValueChange, …, steps, onValueChangeFinished, colors)`; the one that takes `RangeSliderState` requires `@OptIn(ExperimentalMaterial3Api::class)` and is not the one indicated here. Size: `fill` becomes `Modifier.fillMaxWidth()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow)."
                   }
                 }
               },
-              "ignore": ["interactionSource", "modifier", "valueRange"],
-              "signature": "signatures/slider.compose.json",
               "calls": {
                 "colors": "androidx.compose.material3.SliderDefaults.colors"
               },
@@ -18371,7 +17997,8 @@
               "key": "leadingIconDescription",
               "label": "Leading icon description",
               "type": "string",
-              "description": "Accessible description of the leading icon, read by a screen reader. Empty = the icon is decorative and is not announced."
+              "description": "Accessible description of the leading icon, read by a screen reader. Empty = the icon is decorative and is not announced.",
+              "codeOnly": true
             },
             {
               "key": "trailingIcon",
@@ -18383,7 +18010,8 @@
               "key": "trailingIconDescription",
               "label": "Trailing icon description",
               "type": "string",
-              "description": "Accessible name of the trailing icon (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item."
+              "description": "Accessible name of the trailing icon (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
+              "codeOnly": true
             },
             {
               "key": "expanded",
@@ -18575,14 +18203,10 @@
                 "cases": {
                   "docked": {
                     "symbol": "androidx.compose.material3.DockedSearchBar",
-                    "notes": "Requires the same @OptIn(ExperimentalMaterial3Api::class). `DockedSearchBar(inputField, expanded, onExpandedChange, …, content)` takes the same `inputField` (`SearchBarDefaults.InputField(query = <query>, …, expanded = <expanded>, …)`) and the same `content`, but the results open in a panel right below the field, with 28 corners, instead of taking the screen: it is meant for wide screens (tablet and desktop). `placeholder`, `leadingIcon` and `trailingIcon` stay as in the base one.",
-                    "ignore": ["inputField", "modifier"],
-                    "signature": "signatures/search-bar.docked.compose.json"
+                    "notes": "Requires the same @OptIn(ExperimentalMaterial3Api::class). `DockedSearchBar(inputField, expanded, onExpandedChange, …, content)` takes the same `inputField` (`SearchBarDefaults.InputField(query = <query>, …, expanded = <expanded>, …)`) and the same `content`, but the results open in a panel right below the field, with 28 corners, instead of taking the screen: it is meant for wide screens (tablet and desktop). `placeholder`, `leadingIcon` and `trailingIcon` stay as in the base one."
                   }
                 }
               },
-              "ignore": ["inputField", "modifier", "windowInsets"],
-              "signature": "signatures/search-bar.compose.json",
               "values": {
                 "shape": {
                   "none": "RectangleShape",
@@ -18738,16 +18362,6 @@
             }
           ],
           "notices": [
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `colors.inputFieldColors` (TextFieldColors) is not a field yet",
-              "ref": "signatures/search-bar.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `docked`: the parameter `colors.inputFieldColors` (TextFieldColors) is not a field yet",
-              "ref": "signatures/search-bar.docked.compose.json"
-            },
             {
               "kind": "diverges",
               "message": "compose: `SearchBar` adds the status bar's height above the field's 8, and the expanded `bar` fills the screen; the drawing has no status bar",
@@ -19197,7 +18811,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color used on the content of a year item."
+              "description": "Color used on the content of a year item.",
+              "codeOnly": true
             },
             {
               "key": "disabledYearContentColor",
@@ -19241,7 +18856,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color used on the content of a disabled year item."
+              "description": "Color used on the content of a disabled year item.",
+              "codeOnly": true
             },
             {
               "key": "currentYearContentColor",
@@ -19285,7 +18901,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color used on the content of the current year when selecting a year."
+              "description": "Color used on the content of the current year when selecting a year.",
+              "codeOnly": true
             },
             {
               "key": "selectedYearContentColor",
@@ -19329,7 +18946,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color used on the content of a selected year item."
+              "description": "Color used on the content of a selected year item.",
+              "codeOnly": true
             },
             {
               "key": "disabledSelectedYearContentColor",
@@ -19373,7 +18991,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color used on the content of a selected and disabled year item."
+              "description": "Color used on the content of a selected and disabled year item.",
+              "codeOnly": true
             },
             {
               "key": "selectedYearContainerColor",
@@ -19417,7 +19036,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color used on the container of a selected year item."
+              "description": "Color used on the container of a selected year item.",
+              "codeOnly": true
             },
             {
               "key": "disabledSelectedYearContainerColor",
@@ -19461,7 +19081,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color used on the container of a selected and disabled year item."
+              "description": "Color used on the container of a selected and disabled year item.",
+              "codeOnly": true
             },
             {
               "key": "dayContentColor",
@@ -19549,7 +19170,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color used on the content of the disabled days."
+              "description": "Color used on the content of the disabled days.",
+              "codeOnly": true
             },
             {
               "key": "selectedDayContentColor",
@@ -19637,7 +19259,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color used on the content of the selected and disabled days."
+              "description": "Color used on the content of the selected and disabled days.",
+              "codeOnly": true
             },
             {
               "key": "selectedDayContainerColor",
@@ -19725,7 +19348,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color used on the container of a selected and disabled day."
+              "description": "Color used on the container of a selected and disabled day.",
+              "codeOnly": true
             },
             {
               "key": "todayContentColor",
@@ -19988,14 +19612,10 @@
                   "range": {
                     "symbol": "androidx.compose.material3.DateRangePicker",
                     "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/DateRangePicker.kt",
-                    "notes": "Does not require an opt-in. The state comes from `val state = rememberDateRangePickerState(initialSelectedStartDateMillis = <rangeStartDay in UTC milliseconds>, initialSelectedEndDateMillis = <rangeEndDay in UTC milliseconds>, initialDisplayedMonthMillis = <first day of the month of month and year, in UTC milliseconds (without them, that of displayedMonth)>)` and the call is `DateRangePicker(state = state, showModeToggle = <showModeToggle>)`, with `title` and `headline` as in the base one. The result comes from `state.selectedStartDateMillis` and `state.selectedEndDateMillis`. In a dialog, wrap it with `DatePickerDialog` (file `DatePickerDialog.kt`), like the `DatePicker`.",
-                    "ignore": ["modifier", "dateFormatter"],
-                    "signature": "signatures/date-picker.range.compose.json"
+                    "notes": "Does not require an opt-in. The state comes from `val state = rememberDateRangePickerState(initialSelectedStartDateMillis = <rangeStartDay in UTC milliseconds>, initialSelectedEndDateMillis = <rangeEndDay in UTC milliseconds>, initialDisplayedMonthMillis = <first day of the month of month and year, in UTC milliseconds (without them, that of displayedMonth)>)` and the call is `DateRangePicker(state = state, showModeToggle = <showModeToggle>)`, with `title` and `headline` as in the base one. The result comes from `state.selectedStartDateMillis` and `state.selectedEndDateMillis`. In a dialog, wrap it with `DatePickerDialog` (file `DatePickerDialog.kt`), like the `DatePicker`."
                   }
                 }
               },
-              "ignore": ["modifier", "dateFormatter"],
-              "signature": "signatures/date-picker.compose.json",
               "calls": {
                 "colors": "androidx.compose.material3.DatePickerDefaults.colors"
               },
@@ -21044,16 +20664,6 @@
           ],
           "notices": [
             {
-              "kind": "pending",
-              "message": "compose: the parameter `colors.dateTextFieldColors` (TextFieldColors?) is not a field yet",
-              "ref": "signatures/date-picker.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `range`: the parameter `colors` (DatePickerColors) is not a field yet",
-              "ref": "signatures/date-picker.range.compose.json"
-            },
-            {
               "kind": "diverges",
               "message": "compose: the calendar always reserves 6 rows (512 high in single); the drawing hugs the month's 4 to 6 rows (416, 464, 512 by `fit_marking`); mark 512 to match",
               "ref": "docs/date-picker.md"
@@ -21775,14 +21385,10 @@
                 "cases": {
                   "input": {
                     "symbol": "androidx.compose.material3.TimeInput",
-                    "notes": "Requires the same @OptIn(ExperimentalMaterial3Api::class). `TimeInput(state = state)` uses the same `state` from `rememberTimePickerState(initialHour = <hour>, initialMinute = <minute>, is24Hour = <is24Hour>)`, but draws only the hour and minute fields, without the clock; `selection` says which field starts focused. In a dialog, use the `TimePickerDialog` as in the base one.",
-                    "ignore": ["modifier"],
-                    "signature": "signatures/time-picker.input.compose.json"
+                    "notes": "Requires the same @OptIn(ExperimentalMaterial3Api::class). `TimeInput(state = state)` uses the same `state` from `rememberTimePickerState(initialHour = <hour>, initialMinute = <minute>, is24Hour = <is24Hour>)`, but draws only the hour and minute fields, without the clock; `selection` says which field starts focused. In a dialog, use the `TimePickerDialog` as in the base one."
                   }
                 }
               },
-              "ignore": ["modifier"],
-              "signature": "signatures/time-picker.compose.json",
               "calls": {
                 "colors": "androidx.compose.material3.TimePickerDefaults.colors",
                 "state": "androidx.compose.material3.rememberTimePickerState"
@@ -22427,11 +22033,6 @@
           ],
           "notices": [
             {
-              "kind": "pending",
-              "message": "compose: the parameter `layoutType` (TimePickerLayoutType) is not a field yet",
-              "ref": "signatures/time-picker.compose.json"
-            },
-            {
               "kind": "diverges",
               "message": "compose: the TimePickerDialog adds a 48 actions row and 24 margin (72) the drawing omits, and is 328 wide (24 h: 304 clock, 264 fields); TimePicker has none",
               "ref": "docs/time-picker.md"
@@ -22585,14 +22186,10 @@
                 "cases": {
                   "large": {
                     "symbol": "androidx.compose.material3.Badge",
-                    "notes": "`Badge(content = { Text(<count>) })` draws the 16dp counter, which grows with the text (use `99+` for large values). Anchored: `BadgedBox(badge = { Badge { Text(<count>) } }) { Icon(Icons.Filled.Notifications, contentDescription = …) }`. It does not require an opt-in. Anchored position: main `offset` -12 and cross -2 (`BadgeWithContentHorizontalOffset` 12 dp and `BadgeWithContentVerticalOffset` 14 dp).",
-                    "ignore": ["modifier"],
-                    "signature": "signatures/badge.large.compose.json"
+                    "notes": "`Badge(content = { Text(<count>) })` draws the 16dp counter, which grows with the text (use `99+` for large values). Anchored: `BadgedBox(badge = { Badge { Text(<count>) } }) { Icon(Icons.Filled.Notifications, contentDescription = …) }`. It does not require an opt-in. Anchored position: main `offset` -12 and cross -2 (`BadgeWithContentHorizontalOffset` 12 dp and `BadgeWithContentVerticalOffset` 14 dp)."
                   }
                 }
               },
-              "ignore": ["modifier"],
-              "signature": "signatures/badge.compose.json",
               "params": {
                 "containerColor": "containerColor",
                 "contentColor": "contentColor",
@@ -22710,7 +22307,7 @@
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: `BadgedBox` is not drawn; the position is the marking's anchor: for the `large` counter declare offset main -12 and cross -2 (default -6 is the dot's)",
+              "message": "compose: `BadgedBox` is not drawn; the position is the marking's anchor",
               "ref": "docs/badge.md"
             }
           ]
@@ -22955,8 +22552,6 @@
                 "dismissActionContentColor": "dismissActionContentColor"
               },
               "notes": "Stable, no opt-in. The snackbar is usually shown by the `SnackbarHost` (file `SnackbarHost.kt`) in the Scaffold's `snackbarHost` slot: `snackbarHost = { SnackbarHost(snackbarHostState) }`, with `val snackbarHostState = remember { SnackbarHostState() }`, and appears with `scope.launch { snackbarHostState.showSnackbar(message = <message>, actionLabel = <actionLabel>, withDismissAction = <dismissAction>) }`; in that case the `Snackbar` is the host's default and is not called by hand. For a custom look, use `Snackbar(action = { TextButton(onClick = …) { Text(<actionLabel>) } }, dismissAction = { IconButton(onClick = …) { Icon(Icons.Filled.Close, contentDescription = …) } }, actionOnNewLine = <actionOnNewLine>) { Text(<message>) }`: `action` is emitted only with `actionLabel` filled and `dismissAction` only with `dismissAction = true`.",
-              "ignore": ["modifier", "content", "action", "dismissAction"],
-              "signature": "signatures/snackbar.compose.json",
               "values": {
                 "shape": {
                   "none": "RectangleShape",
@@ -23508,8 +23103,6 @@
                   "rich": {
                     "symbol": "androidx.compose.material3.RichTooltip",
                     "notes": "Requires @OptIn(ExperimentalMaterial3Api::class). Same `TooltipBox`, with `tooltip = { RichTooltip(title = { Text(<title>) }, action = { TextButton(onClick = { /* ... */ }) { Text(<action>) } }) { Text(<text>) } }`, `state = rememberTooltipState(isPersistent = true)` when there is an `action` (so the tooltip does not disappear before the tap) and `TooltipBox(hasAction = true, …)`. `title` and `action` are emitted only when filled; the `text` goes in the trailing lambda (the `text` parameter). Anchored, it also takes `caretShape = TooltipDefaults.caretShape()` on the `RichTooltip`.",
-                    "ignore": ["modifier"],
-                    "signature": "signatures/tooltip.rich.compose.json",
                     "params": {
                       "title": "title",
                       "action": "action",
@@ -23517,7 +23110,9 @@
                       "colorsContentColor": "colors.contentColor",
                       "titleContentColor": "colors.titleContentColor",
                       "actionContentColor": "colors.actionContentColor",
-                      "text": "text"
+                      "text": "text",
+                      "contentColor": null,
+                      "containerColor": null
                     },
                     "formats": {
                       "title": "{ Text(\"{value}\") }",
@@ -23684,8 +23279,6 @@
                   }
                 }
               },
-              "ignore": ["modifier", "content"],
-              "signature": "signatures/tooltip.compose.json",
               "params": {
                 "maxWidth": "maxWidth",
                 "shape": "shape",
@@ -23797,16 +23390,6 @@
             }
           ],
           "notices": [
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `caretShape` ((Shape)?) is not a field yet",
-              "ref": "signatures/tooltip.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `rich`: the parameter `caretShape` ((Shape)?) is not a field yet",
-              "ref": "signatures/tooltip.rich.compose.json"
-            },
             {
               "kind": "diverges",
               "message": "compose: the rich tooltip measures from 28 to over 100 high but starts at the plain 240 x 24; set style rich and Fit to materialization (`fit_marking`, hug)",
@@ -23997,8 +23580,9 @@
                   "linear": {
                     "symbol": "androidx.compose.material3.LinearProgressIndicator",
                     "notes": "Stable, no opt-in. With `progress` filled, `progress = { <progress>f }`; empty is indeterminate (without the parameter). The bar takes the marking's width: `Modifier.fillMaxWidth()` or `Modifier.width(<marking width>.dp)`.",
-                    "ignore": ["modifier"],
-                    "signature": "signatures/progress-indicator.linear.compose.json"
+                    "params": {
+                      "strokeWidth": null
+                    }
                   }
                 }
               },
@@ -24087,8 +23671,6 @@
                   "custom": null
                 }
               },
-              "ignore": ["modifier"],
-              "signature": "signatures/progress-indicator.compose.json",
               "formats": {
                 "strokeWidth": "{value}.dp",
                 "gapSize": "{value}.dp",
@@ -24126,13 +23708,6 @@
                 "trackColor": "errorContainer",
                 "strokeCap": "Butt"
               }
-            }
-          ],
-          "notices": [
-            {
-              "kind": "diverges",
-              "message": "compose: `color`, `gapSize`, `strokeWidth` and `strokeCap` only go into the code; the drawing keeps the default look (Butt gap too), so check on screen",
-              "ref": "docs/progress-indicator.md"
             }
           ],
           "accessibility": {
@@ -24222,7 +23797,8 @@
               "key": "leadingIconDescription",
               "label": "Leading icon description",
               "type": "string",
-              "description": "Accessible description of the leading icon, read by a screen reader. Empty = the icon is decorative and is not announced."
+              "description": "Accessible description of the leading icon, read by a screen reader. Empty = the icon is decorative and is not announced.",
+              "codeOnly": true
             },
             {
               "key": "trailingIcon",
@@ -24234,7 +23810,8 @@
               "key": "trailingIconDescription",
               "label": "Trailing icon description",
               "type": "string",
-              "description": "Accessible name of the trailing icon (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item."
+              "description": "Accessible name of the trailing icon (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
+              "codeOnly": true
             },
             {
               "key": "width",
@@ -24329,30 +23906,10 @@
                 "field": "style",
                 "cases": {
                   "outlined": {
-                    "symbol": "androidx.compose.material3.OutlinedSecureTextField",
-                    "ignore": [
-                      "modifier",
-                      "interactionSource",
-                      "leadingIcon",
-                      "trailingIcon",
-                      "keyboardOptions",
-                      "onKeyboardAction",
-                      "inputTransformation"
-                    ],
-                    "signature": "signatures/secure-text-field.outlined.compose.json"
+                    "symbol": "androidx.compose.material3.OutlinedSecureTextField"
                   }
                 }
               },
-              "ignore": [
-                "modifier",
-                "interactionSource",
-                "leadingIcon",
-                "trailingIcon",
-                "keyboardOptions",
-                "onKeyboardAction",
-                "inputTransformation"
-              ],
-              "signature": "signatures/secure-text-field.compose.json",
               "values": {
                 "shape": {
                   "none": "RectangleShape",
@@ -24434,56 +23991,6 @@
             }
           ],
           "notices": [
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `textStyle` (TextStyle) is not a field yet",
-              "ref": "signatures/secure-text-field.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `labelPosition` (TextFieldLabelPosition) is not a field yet",
-              "ref": "signatures/secure-text-field.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `textObfuscationMode` (TextObfuscationMode) is not a field yet",
-              "ref": "signatures/secure-text-field.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `textObfuscationCharacter` (Char) is not a field yet",
-              "ref": "signatures/secure-text-field.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `colors` (TextFieldColors) is not a field yet",
-              "ref": "signatures/secure-text-field.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `outlined`: the parameter `textStyle` (TextStyle) is not a field yet",
-              "ref": "signatures/secure-text-field.outlined.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `outlined`: the parameter `labelPosition` (TextFieldLabelPosition) is not a field yet",
-              "ref": "signatures/secure-text-field.outlined.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `outlined`: the parameter `textObfuscationMode` (TextObfuscationMode) is not a field yet",
-              "ref": "signatures/secure-text-field.outlined.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `outlined`: the parameter `textObfuscationCharacter` (Char) is not a field yet",
-              "ref": "signatures/secure-text-field.outlined.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `outlined`: the parameter `colors` (TextFieldColors) is not a field yet",
-              "ref": "signatures/secure-text-field.outlined.compose.json"
-            },
             {
               "kind": "diverges",
               "message": "compose: a two-line `supportingText` overflows the box (mark it taller) and the hint is drawn minimized, which Compose does only when focused",
@@ -24643,9 +24150,7 @@
                 "cases": {
                   "vertical": {
                     "symbol": "androidx.compose.material3.VerticalDivider",
-                    "notes": "Stable, no opt-in. `thickness = <thickness>.dp` (without the field, 1 dp). The `VerticalDivider` already takes the whole height of the parent (`fillMaxHeight()` inside); inside a `Row`, give the line its height with `Modifier.height(<marking height>.dp)` or let the `Row` bound it. With `color` filled, pass `color = <color>`. For an inset at the top and bottom use `Modifier.padding(vertical = <inset>.dp)`, or `Modifier.padding(top = <insetStart>.dp, bottom = <insetEnd>.dp)` with the per-end insets.",
-                    "ignore": ["modifier"],
-                    "signature": "signatures/divider.vertical.compose.json"
+                    "notes": "Stable, no opt-in. `thickness = <thickness>.dp` (without the field, 1 dp). The `VerticalDivider` already takes the whole height of the parent (`fillMaxHeight()` inside); inside a `Row`, give the line its height with `Modifier.height(<marking height>.dp)` or let the `Row` bound it. With `color` filled, pass `color = <color>`. For an inset at the top and bottom use `Modifier.padding(vertical = <inset>.dp)`, or `Modifier.padding(top = <insetStart>.dp, bottom = <insetEnd>.dp)` with the per-end insets."
                   }
                 }
               },
@@ -24690,8 +24195,6 @@
                   "custom": null
                 }
               },
-              "ignore": ["modifier"],
-              "signature": "signatures/divider.compose.json",
               "formats": {
                 "thickness": "{value}.dp",
                 "colorCustom": "Color(0xFF{hex})"
@@ -24764,7 +24267,8 @@
               "type": "enum",
               "default": "standard",
               "options": ["standard", "basic"],
-              "description": "standard (AlertDialog, with title, text and buttons) or basic (BasicAlertDialog, just the window: the content is built by hand and requires an opt-in)."
+              "description": "standard (AlertDialog, with title, text and buttons) or basic (BasicAlertDialog, just the window: the content is built by hand and requires an opt-in).",
+              "codeOnly": true
             },
             {
               "key": "title",
@@ -24804,7 +24308,8 @@
               "key": "contentDescription",
               "label": "Icon description",
               "type": "string",
-              "description": "Accessibility text of the icon (goes in the Icon's `contentDescription`). Empty = decorative icon."
+              "description": "Accessibility text of the icon (goes in the Icon's `contentDescription`). Empty = decorative icon.",
+              "codeOnly": true
             },
             {
               "key": "shape",
@@ -25007,13 +24512,24 @@
                   "basic": {
                     "symbol": "androidx.compose.material3.BasicAlertDialog",
                     "notes": "Requires @OptIn(ExperimentalMaterial3Api::class) (the `BasicAlertDialog` is experimental at the pinned commit). It only opens the window: `BasicAlertDialog(onDismissRequest = { … }) { … }`, and the content has no style of its own. To look like the M3 dialog, build `Surface(shape = AlertDialogDefaults.shape, tonalElevation = AlertDialogDefaults.TonalElevation) { Column(Modifier.padding(24.dp)) { … } }` with `Text(<title>, style = MaterialTheme.typography.headlineSmall)`, `Text(<text>, style = MaterialTheme.typography.bodyMedium)` and a `Row(Modifier.align(Alignment.End))` with `TextButton`s for `dismissButton` and `confirmButton` (24 dp of spacing between the parts and 8 dp between the buttons). With `icon` filled, the icon goes before the title, centered: `Icon(Icons.Filled.<icon>, contentDescription = <contentDescription>)` (without `contentDescription`, pass `null`). The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
-                    "ignore": ["modifier", "content", "properties"],
-                    "signature": "signatures/alert-dialog.basic.compose.json"
+                    "params": {
+                      "confirmButton": null,
+                      "shape": null,
+                      "containerColor": null,
+                      "iconContentColor": null,
+                      "titleContentColor": null,
+                      "textContentColor": null,
+                      "tonalElevation": null,
+                      "dismissButton": null,
+                      "title": null,
+                      "text": null
+                    },
+                    "slots": {
+                      "content": null
+                    }
                   }
                 }
               },
-              "ignore": ["modifier", "icon", "properties"],
-              "signature": "signatures/alert-dialog.compose.json",
               "params": {
                 "confirmButton": "confirmButton",
                 "shape": "shape",
@@ -25454,7 +24970,7 @@
               "key": "width",
               "label": "Width (dp)",
               "type": "number",
-              "description": "Width of the menu, in dp."
+              "description": "Border width of the menu, in dp (Compose's `border = BorderStroke(width, color)`): draws the border together with `color`. Empty = no border."
             },
             {
               "key": "color",
@@ -25498,7 +25014,7 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color of the menu."
+              "description": "Border color of the menu (Compose's `border = BorderStroke(width, color)`), drawn only with `width`. Empty = outline."
             }
           ],
           "code": {
@@ -25522,13 +25038,17 @@
                     "symbol": "androidx.compose.material3.ExposedDropdownMenuBox",
                     "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/ExposedDropdownMenu.kt",
                     "notes": "Requires @OptIn(ExperimentalMaterial3Api::class) (the `ExposedDropdownMenuBox` and the `ExposedDropdownMenu` are experimental at the pinned commit). `ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) { … }`, with `expanded` connected to a screen state (`var expanded by remember { mutableStateOf(<expanded>) }`). Inside go a `TextField` (or `OutlinedTextField`, as in the text-field type) with `value = <value>`, `onValueChange = {}`, `readOnly = true`, `label = { Text(<label>) }`, `trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) }` and `Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)` (the argument-less `menuAnchor()` is `@Deprecated`), and then `ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) { … }`, an extension of the `ExposedDropdownMenuBoxScope`, with one `DropdownMenuItem` per row of `items` (`onClick` stores the choice, updates `<value>` and closes with `expanded = false`; `contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding`). The menu has the width of the field (`matchAnchorWidth = true`, the default).",
-                    "ignore": ["modifier"],
-                    "signature": "signatures/dropdown-menu.exposed.compose.json"
+                    "params": {
+                      "shape": null,
+                      "containerColor": null,
+                      "tonalElevation": null,
+                      "shadowElevation": null,
+                      "width": null,
+                      "color": null
+                    }
                   }
                 }
               },
-              "ignore": ["modifier", "properties"],
-              "signature": "signatures/dropdown-menu.compose.json",
               "values": {
                 "shape": {
                   "none": "RectangleShape",
@@ -25791,11 +25311,6 @@
           ],
           "notices": [
             {
-              "kind": "pending",
-              "message": "compose: the parameter `offset` (DpOffset) is not a field yet",
-              "ref": "signatures/dropdown-menu.compose.json"
-            },
-            {
               "kind": "diverges",
               "message": "compose: item text over 280 wraps and the menu hugs the widest line (Compose keeps 280); the field value is clipped to one line and a long menu does not scroll.",
               "ref": "docs/dropdown-menu.md"
@@ -25997,7 +25512,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Preferred color for the content inside the navigation rail. Empty = the Material 3 default (the content color matching `containerColor`)."
+              "description": "Preferred color for the content inside the navigation rail. Empty = the Material 3 default (the content color matching `containerColor`).",
+              "codeOnly": true
             },
             {
               "key": "shape",
@@ -26092,7 +25608,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Preferred color for the content inside a wide navigation rail. Empty = the Material 3 default (the content color matching `containerColor`)."
+              "description": "Preferred color for the content inside a wide navigation rail. Empty = the Material 3 default (the content color matching `containerColor`).",
+              "codeOnly": true
             },
             {
               "key": "modalContainerColor",
@@ -26180,7 +25697,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color of the overlay (scrim) over the background content of a modal wide navigation rail."
+              "description": "Color of the overlay (scrim) over the background content of a modal wide navigation rail.",
+              "codeOnly": true
             },
             {
               "key": "modalContentColor",
@@ -26224,7 +25742,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Preferred color for the content inside a modal wide navigation rail. Empty = the Material 3 default (the content color matching `modalContainerColor`)."
+              "description": "Preferred color for the content inside a modal wide navigation rail. Empty = the Material 3 default (the content color matching `modalContainerColor`).",
+              "codeOnly": true
             },
             {
               "key": "hideOnCollapse",
@@ -26334,7 +25853,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Preferred color for the content inside a wide navigation rail. Empty = the Material 3 default (the content color matching `containerColor`)."
+              "description": "Preferred color for the content inside a wide navigation rail. Empty = the Material 3 default (the content color matching `containerColor`).",
+              "codeOnly": true
             },
             {
               "key": "expandedHeaderTopPadding",
@@ -26362,7 +25882,9 @@
                       "modalContainerColor": "colors.modalContainerColor",
                       "modalScrimColor": "colors.modalScrimColor",
                       "modalContentColor": "colors.modalContentColor",
-                      "initialValue": "state.initialValue"
+                      "initialValue": "state.initialValue",
+                      "containerColor": null,
+                      "contentColor": null
                     },
                     "values": {
                       "initialValue": {
@@ -26569,8 +26091,6 @@
                       }
                     },
                     "notes": "Stable, no opt-in. `WideNavigationRail(state = rememberWideNavigationRailState(initialValue = <initialValue>)) { … }` (`initialValue` is a parameter of `rememberWideNavigationRailState`; the composable reads the same `state`). One `WideNavigationRailItem` per row of `items`: `selected = <selected>`, `onClick = { /* screen logic */ }`, `icon = { Icon(Icons.Filled.<icon>, contentDescription = null) }`, `label = { Text(<label>) }` and `railExpanded = state.targetValue == WideNavigationRailValue.Expanded` (required and equal in all items; the item's `iconPosition` follows: beside the label when expanded, above it when collapsed). The `label` is nullable. `alwaysShowLabel` does not exist here. The `header = { … }` slot is not a field. The collapsed rail is 96 dp wide and the expanded one 220 to 360 dp, coming from the composable. Outside the Scaffold: it goes in a `Row` before the content, inside `content = { innerPadding -> … }`. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
-                    "ignore": ["modifier", "content", "header", "windowInsets"],
-                    "signature": "signatures/navigation-rail.wide.compose.json",
                     "calls": {
                       "colors": "androidx.compose.material3.WideNavigationRailDefaults.colors",
                       "state": "androidx.compose.material3.rememberWideNavigationRailState"
@@ -26589,7 +26109,9 @@
                       "modalScrimColor": "colors.modalScrimColor",
                       "modalContentColor": "colors.modalContentColor",
                       "expandedHeaderTopPadding": "expandedHeaderTopPadding",
-                      "initialValue": "state.initialValue"
+                      "initialValue": "state.initialValue",
+                      "containerColor": null,
+                      "contentColor": null
                     },
                     "values": {
                       "initialValue": {
@@ -26690,14 +26212,6 @@
                       }
                     },
                     "notes": "Stable, no opt-in. `ModalWideNavigationRail(state = rememberWideNavigationRailState(initialValue = <initialValue>)) { … }`: collapsed, it stays in place like the wide one; expanded, it opens in a modal window over the screen, with a scrim; the `state` expands and collapses it (`expand()`, `collapse()` and `toggle()`, in a coroutine), and `hideOnCollapse = true` makes the rail leave the screen when collapsed. One `WideNavigationRailItem` per row of `items`: `selected = <selected>`, `onClick = { /* screen logic */ }`, `icon = { Icon(Icons.Filled.<icon>, contentDescription = null) }`, `label = { Text(<label>) }` and `railExpanded = state.targetValue == WideNavigationRailValue.Expanded` (required and equal in all items; the item's `iconPosition` follows: beside the label when expanded, above it when collapsed). The `label` is nullable. The `header = { … }` slot is not a field. It sits beside the content, in a `Row` before it, inside the Scaffold's `content = { innerPadding -> … }`; the `Scaffold` has no slot for it. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
-                    "ignore": [
-                      "modifier",
-                      "content",
-                      "header",
-                      "windowInsets",
-                      "expandedProperties"
-                    ],
-                    "signature": "signatures/navigation-rail.modal-wide.compose.json",
                     "calls": {
                       "colors": "androidx.compose.material3.WideNavigationRailDefaults.colors",
                       "state": "androidx.compose.material3.rememberWideNavigationRailState"
@@ -26708,8 +26222,6 @@
                   }
                 }
               },
-              "ignore": ["modifier", "windowInsets"],
-              "signature": "signatures/navigation-rail.compose.json",
               "params": {
                 "containerColor": "containerColor",
                 "contentColor": "contentColor"
@@ -26945,16 +26457,6 @@
           ],
           "notices": [
             {
-              "kind": "pending",
-              "message": "compose: case `wide`: the parameter `arrangement` (Arrangement.Vertical) is not a field yet",
-              "ref": "signatures/navigation-rail.wide.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `modal-wide`: the parameter `arrangement` (Arrangement.Vertical) is not a field yet",
-              "ref": "signatures/navigation-rail.modal-wide.compose.json"
-            },
-            {
               "kind": "diverges",
               "message": "compose: the drawing has no scrim or `header`, and `modal-wide` draws only the sheet; mark them as separate markings and pass `header` in the code.",
               "ref": "docs/navigation-rail.md"
@@ -27150,7 +26652,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Content color inside the navigation bar."
+              "description": "Content color inside the navigation bar.",
+              "codeOnly": true
             }
           ],
           "code": {
@@ -27248,9 +26751,7 @@
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 }
               },
-              "notes": "Stable, no opt-in. One `ShortNavigationBarItem` per row of `items`, inside `ShortNavigationBar(arrangement = <arrangement>) { … }`: `selected = <selected>`, `onClick = { /* screen logic */ }`, `icon = { Icon(Icons.Filled.<icon>, contentDescription = <iconDescription>) }`, `label = { Text(<label>) }` (the `label` is nullable, but the bar always shows the label), and `iconPosition = <iconPosition>` (an item parameter, not a bar one: repeat the value in all). Inside a Scaffold, the bar goes in `bottomBar`. The minimum height is 64 dp, coming from the composable; the width is the screen's. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. `iconDescription` names an icon-only row (no `label`), and is `null` when the row has a `label` that already names it. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
-              "ignore": ["modifier", "content", "windowInsets"],
-              "signature": "signatures/short-navigation-bar.compose.json"
+              "notes": "Stable, no opt-in. One `ShortNavigationBarItem` per row of `items`, inside `ShortNavigationBar(arrangement = <arrangement>) { … }`: `selected = <selected>`, `onClick = { /* screen logic */ }`, `icon = { Icon(Icons.Filled.<icon>, contentDescription = <iconDescription>) }`, `label = { Text(<label>) }` (the `label` is nullable, but the bar always shows the label), and `iconPosition = <iconPosition>` (an item parameter, not a bar one: repeat the value in all). Inside a Scaffold, the bar goes in `bottomBar`. The minimum height is 64 dp, coming from the composable; the width is the screen's. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. `iconDescription` names an icon-only row (no `label`), and is `null` when the row has a `label` that already names it. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\")."
             }
           },
           "examples": [
@@ -27512,7 +27013,8 @@
               "type": "enum",
               "options": ["true", "false"],
               "default": "true",
-              "description": "Defines whether the drawer can be operated by gestures."
+              "description": "Defines whether the drawer can be operated by gestures.",
+              "codeOnly": true
             },
             {
               "key": "scrimColor",
@@ -27556,7 +27058,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Color of the overlay (scrim) that covers the content when the drawer is open."
+              "description": "Color of the overlay (scrim) that covers the content when the drawer is open.",
+              "codeOnly": true
             }
           ],
           "code": {
@@ -27570,19 +27073,20 @@
                   "dismissible": {
                     "symbol": "androidx.compose.material3.DismissibleNavigationDrawer",
                     "notes": "Stable, no opt-in. `DismissibleNavigationDrawer(drawerContent = { DismissibleDrawerSheet { … } }, drawerState = rememberDrawerState(DrawerValue.Closed)) { <screen content> }`; inside the `DismissibleDrawerSheet`: one `NavigationDrawerItem` per row of `items`: `label = { Text(<label>) }`, `selected = <selected>`, `onClick = { /* screen logic */ }`, `icon = { Icon(Icons.Filled.<icon>, contentDescription = null) }` (nullable), `badge = { Text(<badge>) }` (nullable) and `modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)`; the `headline` becomes a `Text(<headline>, Modifier.padding(16.dp), style = MaterialTheme.typography.titleSmall)` before the items. No scrim: when opened, the sheet pushes the content beside it. Open and close: `drawerState.open()` and `close()` in a coroutine. The drawer wraps the `Scaffold` (`DismissibleNavigationDrawer { Scaffold { … } }`), it does not take a slot of it. The width (up to 360 dp) belongs to the composable. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
-                    "ignore": ["drawerContent", "modifier", "content"],
-                    "signature": "signatures/navigation-drawer.dismissible.compose.json"
+                    "params": {
+                      "scrimColor": null
+                    }
                   },
                   "permanent": {
                     "symbol": "androidx.compose.material3.PermanentNavigationDrawer",
                     "notes": "Stable, no opt-in. `PermanentNavigationDrawer(drawerContent = { PermanentDrawerSheet { … } }) { <screen content> }`, without `drawerState` (always visible, beside the content in a `Row`); inside the `PermanentDrawerSheet`: one `NavigationDrawerItem` per row of `items`: `label = { Text(<label>) }`, `selected = <selected>`, `onClick = { /* screen logic */ }`, `icon = { Icon(Icons.Filled.<icon>, contentDescription = null) }` (nullable), `badge = { Text(<badge>) }` (nullable) and `modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)`; the `headline` becomes a `Text(<headline>, Modifier.padding(16.dp), style = MaterialTheme.typography.titleSmall)` before the items. The drawer wraps the `Scaffold` (`PermanentNavigationDrawer { Scaffold { … } }`), it does not take a slot of it. The width (from 240 to 360 dp) belongs to the composable, and `PermanentDrawerSheet(Modifier.width(<marking width>.dp))` adjusts it. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
-                    "ignore": ["drawerContent", "modifier", "content"],
-                    "signature": "signatures/navigation-drawer.permanent.compose.json"
+                    "params": {
+                      "gesturesEnabled": null,
+                      "scrimColor": null
+                    }
                   }
                 }
               },
-              "ignore": ["drawerContent", "modifier", "content"],
-              "signature": "signatures/navigation-drawer.compose.json",
               "params": {
                 "gesturesEnabled": "gesturesEnabled",
                 "scrimColor": "scrimColor"
@@ -27907,29 +27411,7 @@
               "key": "selectedTabIndex",
               "label": "Selected tab index",
               "type": "number",
-              "description": "Index of the currently selected tab.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: required in the code (`selectedTabIndex`), but the field is optional",
-                  "ref": "signatures/tabs.compose.json"
-                },
-                {
-                  "kind": "diverges",
-                  "message": "compose: case `secondary`: required in the code (`selectedTabIndex`), but the field is optional",
-                  "ref": "signatures/tabs.secondary.compose.json"
-                },
-                {
-                  "kind": "diverges",
-                  "message": "compose: case `primary-scrollable`: required in the code (`selectedTabIndex`), but the field is optional",
-                  "ref": "signatures/tabs.primary-scrollable.compose.json"
-                },
-                {
-                  "kind": "diverges",
-                  "message": "compose: case `secondary-scrollable`: required in the code (`selectedTabIndex`), but the field is optional",
-                  "ref": "signatures/tabs.secondary-scrollable.compose.json"
-                }
-              ]
+              "description": "Index of the currently selected tab."
             },
             {
               "key": "containerColor",
@@ -28041,14 +27523,10 @@
                 "field": "style",
                 "cases": {
                   "secondary": {
-                    "symbol": "androidx.compose.material3.SecondaryTabRow",
-                    "ignore": ["modifier", "divider", "tabs"],
-                    "signature": "signatures/tabs.secondary.compose.json"
+                    "symbol": "androidx.compose.material3.SecondaryTabRow"
                   },
                   "primary-scrollable": {
                     "symbol": "androidx.compose.material3.PrimaryScrollableTabRow",
-                    "ignore": ["modifier", "divider", "tabs"],
-                    "signature": "signatures/tabs.primary-scrollable.compose.json",
                     "params": {
                       "edgePadding": "edgePadding",
                       "minTabWidth": "minTabWidth"
@@ -28060,8 +27538,6 @@
                   },
                   "secondary-scrollable": {
                     "symbol": "androidx.compose.material3.SecondaryScrollableTabRow",
-                    "ignore": ["modifier", "divider", "tabs"],
-                    "signature": "signatures/tabs.secondary-scrollable.compose.json",
                     "params": {
                       "edgePadding": "edgePadding",
                       "minTabWidth": "minTabWidth"
@@ -28073,8 +27549,6 @@
                   }
                 }
               },
-              "ignore": ["modifier", "divider", "tabs"],
-              "signature": "signatures/tabs.compose.json",
               "params": {
                 "selectedTabIndex": "selectedTabIndex",
                 "containerColor": "containerColor",
@@ -28363,7 +27837,8 @@
               "key": "actionIcon1Description",
               "label": "Action 1 description",
               "type": "string",
-              "description": "Accessible name of action 1 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item."
+              "description": "Accessible name of action 1 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
+              "codeOnly": true
             },
             {
               "key": "actionIcon2",
@@ -28375,7 +27850,8 @@
               "key": "actionIcon2Description",
               "label": "Action 2 description",
               "type": "string",
-              "description": "Accessible name of action 2 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item."
+              "description": "Accessible name of action 2 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
+              "codeOnly": true
             },
             {
               "key": "actionIcon3",
@@ -28387,7 +27863,8 @@
               "key": "actionIcon3Description",
               "label": "Action 3 description",
               "type": "string",
-              "description": "Accessible name of action 3 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item."
+              "description": "Accessible name of action 3 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
+              "codeOnly": true
             },
             {
               "key": "actionIcon4",
@@ -28399,7 +27876,8 @@
               "key": "actionIcon4Description",
               "label": "Action 4 description",
               "type": "string",
-              "description": "Accessible name of action 4 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item."
+              "description": "Accessible name of action 4 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
+              "codeOnly": true
             },
             {
               "key": "floatingActionButton",
@@ -28418,7 +27896,8 @@
               "key": "floatingActionButtonDescription",
               "label": "Floating button description",
               "type": "string",
-              "description": "Accessible name of the floating button (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item."
+              "description": "Accessible name of the floating button (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
+              "codeOnly": true
             },
             {
               "key": "containerColor",
@@ -28532,8 +28011,6 @@
               "symbol": "androidx.compose.material3.BottomAppBar",
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/AppBar.kt",
               "notes": "Stable overload `BottomAppBar(actions = { … }, floatingActionButton = { … })`, without `scrollBehavior` (the overload with `scrollBehavior` requires `@OptIn(ExperimentalMaterial3Api::class)` and is not used here). Each filled `actionIcon1` to `actionIcon4` becomes an `IconButton(onClick = …) { Icon(Icons.Filled.<actionIconN>, contentDescription = <actionIconNDescription>) }` inside `actions = { … }` (a `RowScope`, from left to right). With `floatingActionButton` filled, `floatingActionButton = { FloatingActionButton(onClick = …, containerColor = BottomAppBarDefaults.bottomAppBarFabColor, elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation()) { Icon(Icons.Filled.<floatingActionButton>, contentDescription = <floatingActionButtonDescription>) } }`; empty = omit the parameter. Inside a Scaffold, the bar goes in `bottomBar`. The height (80, plus the system navigation bar) belongs to the component: width and position come from the `Modifier`. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. With child markings in the `actions` slot the node carries `actions = { … }` with an `IconButton` (or the child's own call) for each one, and the `actionIcon1` to `actionIcon4` of `values` are the default content that the children replace (they are not arguments then); with a child in the `floatingActionButton` slot the node carries `floatingActionButton = { … }` with it and the `floatingActionButton` field's icon is not used. Without child markings the arguments are the ones above. The accessible names are fields (`actionIcon1Description`, `actionIcon2Description`, `actionIcon3Description`, `actionIcon4Description` and `floatingActionButtonDescription`): they go in the `contentDescription` of the `Icon` and are not arguments of the bar (`get_code_hints` hands them over in `accessibility.parts`). A child in a slot answers for its own label. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
-              "ignore": ["modifier", "floatingActionButton", "windowInsets"],
-              "signature": "signatures/bottom-app-bar.compose.json",
               "params": {
                 "containerColor": "containerColor",
                 "contentColor": "contentColor",
@@ -28784,32 +28261,13 @@
               "key": "preferredItemWidth",
               "label": "Preferred item width (dp)",
               "type": "number",
-              "description": "Only in multi-browse (required in Compose): the width the large items want to have; the carousel chooses how many large ones fit and adjusts their size, and that of the medium and small ones (from 40 to 56), to the marking's width.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: required in the code (`preferredItemWidth`), but the field is optional",
-                  "ref": "signatures/carousel.compose.json"
-                },
-                {
-                  "kind": "diverges",
-                  "message": "compose: case `multi-browse`: required in the code (`preferredItemWidth`), but the field is optional",
-                  "ref": "signatures/carousel.multi-browse.compose.json"
-                }
-              ]
+              "description": "Only in multi-browse (required in Compose): the width the large items want to have; the carousel chooses how many large ones fit and adjusts their size, and that of the medium and small ones (from 40 to 56), to the marking's width."
             },
             {
               "key": "itemWidth",
               "label": "Item width (dp)",
               "type": "number",
-              "description": "Only in uncontained (required in Compose): the fixed width of each item.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: case `uncontained`: required in the code (`itemWidth`), but the field is optional",
-                  "ref": "signatures/carousel.uncontained.compose.json"
-                }
-              ]
+              "description": "Only in uncontained (required in Compose): the fixed width of each item."
             },
             {
               "key": "itemSpacing",
@@ -28863,7 +28321,8 @@
               "type": "enum",
               "options": ["true", "false"],
               "default": "true",
-              "description": "Defines whether scrolling by user gestures or by accessibility actions is allowed."
+              "description": "Defines whether scrolling by user gestures or by accessibility actions is allowed.",
+              "codeOnly": true
             },
             {
               "key": "minSmallItemWidth",
@@ -28916,27 +28375,25 @@
                   "multi-browse": {
                     "params": {
                       "preferredItemWidth": "preferredItemWidth"
-                    },
-                    "ignore": ["modifier", "flingBehavior"],
-                    "signature": "signatures/carousel.multi-browse.compose.json"
+                    }
                   },
                   "uncontained": {
                     "symbol": "androidx.compose.material3.carousel.HorizontalUncontainedCarousel",
                     "params": {
-                      "itemWidth": "itemWidth"
+                      "itemWidth": "itemWidth",
+                      "preferredItemWidth": null,
+                      "minSmallItemWidth": null,
+                      "maxSmallItemWidth": null
                     },
-                    "ignore": ["modifier", "flingBehavior"],
-                    "signature": "signatures/carousel.uncontained.compose.json",
                     "formats": {
                       "itemWidth": "{value}.dp"
                     }
                   },
                   "centered-hero": {
                     "symbol": "androidx.compose.material3.carousel.HorizontalCenteredHeroCarousel",
-                    "ignore": ["modifier", "flingBehavior"],
-                    "signature": "signatures/carousel.centered-hero.compose.json",
                     "params": {
-                      "maxItemWidth": "maxItemWidth"
+                      "maxItemWidth": "maxItemWidth",
+                      "preferredItemWidth": null
                     },
                     "formats": {
                       "maxItemWidth": "{value}.dp"
@@ -28944,8 +28401,6 @@
                   }
                 }
               },
-              "ignore": ["modifier", "flingBehavior"],
-              "signature": "signatures/carousel.compose.json",
               "formats": {
                 "preferredItemWidth": "{value}.dp",
                 "itemSpacing": "{value}.dp",
@@ -29151,9 +28606,7 @@
                   "BottomEnd": "Alignment.BottomEnd"
                 }
               },
-              "notes": "Stable, no opt-in. `isRefreshing` connects to a screen state (`var isRefreshing by remember { mutableStateOf(false) }`) and `onRefresh = { /* starts the refresh and sets isRefreshing to true; when done, back to false */ }`. The child markings form the `content` (a `BoxScope`) and must scroll (`LazyColumn` or `Modifier.verticalScroll`), because the gesture comes from nested scrolling. The `indicator` and the `state` (`rememberPullToRefreshState()`) stay at their defaults: the 40 dp circular indicator at the top. `contentAlignment` is the Box's own. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
-              "ignore": ["modifier"],
-              "signature": "signatures/pull-to-refresh.compose.json"
+              "notes": "Stable, no opt-in. `isRefreshing` connects to a screen state (`var isRefreshing by remember { mutableStateOf(false) }`) and `onRefresh = { /* starts the refresh and sets isRefreshing to true; when done, back to false */ }`. The child markings form the `content` (a `BoxScope`) and must scroll (`LazyColumn` or `Modifier.verticalScroll`), because the gesture comes from nested scrolling. The `indicator` and the `state` (`rememberPullToRefreshState()`) stay at their defaults: the 40 dp circular indicator at the top. `contentAlignment` is the Box's own. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow)."
             }
           },
           "examples": [
@@ -29248,7 +28701,8 @@
               "key": "iconDescription",
               "label": "Background icon description",
               "type": "string",
-              "description": "Accessible description of the background icon, read by a screen reader. Empty = the icon is decorative and is not announced."
+              "description": "Accessible description of the background icon, read by a screen reader. Empty = the icon is decorative and is not announced.",
+              "codeOnly": true
             },
             {
               "key": "width",
@@ -29296,7 +28750,8 @@
               "type": "enum",
               "options": ["true", "false"],
               "default": "true",
-              "description": "Defines whether swipe-to-dismiss can be operated by gestures."
+              "description": "Defines whether swipe-to-dismiss can be operated by gestures.",
+              "codeOnly": true
             }
           ],
           "code": {
@@ -29317,8 +28772,6 @@
                 }
               },
               "notes": "Stable, no opt-in. Use the overload with `onDismiss` (the one that only takes `content` and `backgroundContent` and reads `state.currentValue` is `@Deprecated`). `state = rememberSwipeToDismissBoxState(initialValue = <direction>)`: the `direction` field is the state's `initialValue` (it is not a parameter of `SwipeToDismissBox`) and, in general, stays at `Settled`; the two `enableDismiss…` are parameters of the box. `onDismiss = { value -> … }` removes the item (the app handles `StartToEnd` and `EndToStart`). `backgroundContent` (a `RowScope`) is the revealed background: a `Box(Modifier.fillMaxSize().background(<color>).padding(horizontal = 24.dp), contentAlignment = if (state.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd) { Icon(Icons.Filled.<icon>, contentDescription = <iconDescription>) }`; the background colors belong to the app. The `content` (a `RowScope`) is the item, usually a `ListItem` or `Card` (the child marking, or whatever the app already has). Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). `iconDescription` is empty (`null`) when the icon is decorative. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
-              "ignore": ["modifier"],
-              "signature": "signatures/swipe-to-dismiss.compose.json",
               "calls": {
                 "state": "androidx.compose.material3.rememberSwipeToDismissBoxState"
               }

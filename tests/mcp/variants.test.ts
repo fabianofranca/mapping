@@ -42,7 +42,7 @@ interface HintAnnotation {
   ref: string;
   type: string;
   label: string | null;
-  code?: CodeEntry;
+  code?: string;
   args?: { field: string; name: string; value: unknown }[];
   linked?: HintAnnotation[];
 }
@@ -53,6 +53,7 @@ interface HintNode {
 }
 interface Hints {
   types: Record<string, CodeEntry & { name: string }>;
+  codes: Record<string, CodeEntry>;
   tree: HintNode;
 }
 interface Found {
@@ -160,15 +161,20 @@ describe('get_code_hints with variants', () => {
       symbol: 'androidx.compose.material3.Button',
       variants: { field: 'style' },
     });
-    expect(filled!.code?.symbol).toBe('androidx.compose.material3.Button');
-    expect(outlined!.code).toMatchObject({
+    const block = (h: number, a: HintAnnotation) => hints[h]!.codes[a.code!]!;
+    expect(filled!.code).toBe('m3/button');
+    expect(outlined!.code).toBe('m3/button#outlined');
+    expect(text!.code).toBe('m3/button#text');
+    expect(tonal!.code).toBe('m3/button#tonal');
+    expect(block(0, filled!).symbol).toBe('androidx.compose.material3.Button');
+    expect(block(1, outlined!)).toMatchObject({
       symbol: 'androidx.compose.material3.OutlinedButton',
       definition: { path: BUTTON_PATH },
       notes: 'content = { Text(label) }',
     });
-    expect(outlined!.code).not.toHaveProperty('variants');
+    expect(block(1, outlined!)).not.toHaveProperty('variants');
     expect(outlined!.args).toEqual([{ field: 'label', name: 'text', value: 'Outlined' }]);
-    expect(text!.code).toMatchObject({
+    expect(block(2, text!)).toMatchObject({
       symbol: 'androidx.compose.material3.TextButton',
       definition: {
         path: TEXT_BUTTON_PATH,
@@ -176,7 +182,7 @@ describe('get_code_hints with variants', () => {
       },
       notes: 'sem fundo',
     });
-    expect(tonal!.code?.params).toEqual({ label: 'text', size: 'sizeHint' });
+    expect(block(3, tonal!).params).toEqual({ label: 'text', size: 'sizeHint' });
     expect(tonal!.args).toEqual([
       { field: 'label', name: 'text', value: 'Tonal' },
       { field: 'size', name: 'sizeHint', value: 'XL' },

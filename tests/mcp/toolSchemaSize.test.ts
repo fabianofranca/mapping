@@ -17,10 +17,12 @@ import { createServer } from '../../mcp/server';
  * sentence of `validate_library` (58 tools): 85,747 and 192,745. And in stage #5441, phase D1 (decision 33), with
  * `select` on `get_code_hints` and `get_component` (58 tools): 86,819 and 193,817. And in phase D2 (decision 33), with
  * `select` on `get_container`, `get_marking`, `get_annotation`, `get_tree`, `list_markings` and `get_flow` (58 tools):
- * 90,035 and 197,033.
+ * 90,035 and 197,033. Measured again in stage #5492, phase C1 (decision 24), with `codes` in the `get_code_hints`
+ * description (58 tools): 88,985 and 194,253. And in phase C2 (decision 26), with the `tree` selection sentence in the
+ * `get_code_hints` description (58 tools): 88,985 and 194,439.
  */
-const MEASURED_TOTAL = 90_035;
-const MEASURED_LIST = 197_033;
+const MEASURED_TOTAL = 88_985;
+const MEASURED_LIST = 194_439;
 const TOTAL_CEILING = Math.ceil(MEASURED_TOTAL * 1.015);
 const LIST_CEILING = Math.ceil(MEASURED_LIST * 1.015);
 /** No single tool's input schema goes past this. */
@@ -81,6 +83,11 @@ describe('tools/list input schemas (stage #4074, MP6; lean in stage #4002, B1)',
     expect(list).toBeLessThanOrEqual(LIST_CEILING);
     // The acceptance of B1: the whole `tools/list` is at most 200,000 bytes.
     expect(list).toBeLessThanOrEqual(200_000);
+  });
+
+  it('has no plan_signature_import (the importer left in stage #5492, phase D1)', async () => {
+    const tools = await listedTools();
+    expect(tools.map((tool) => tool.name)).not.toContain('plan_signature_import');
   });
 
   it('no tool input schema is above 20,000 bytes', async () => {

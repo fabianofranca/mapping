@@ -1,6 +1,6 @@
 // @vitest-environment node
 // Stage #424 (PL1, decision 2): the full round runs in parallel blocks (5, stage #841, RB4; 6 since stage #2024; 7 since stage #2625). The blocks table
-// of docs/TESTING-NUVEM.md is checked against the steps of docs/TESTING.md: a new test script (R26)
+// of docs/TESTING-NUVEM.md is checked against the steps of docs/TESTING.md: a new test script (R27)
 // or a new step outside the table makes this test fail until it is put in a block.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -200,7 +200,7 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
   it('the guide has the steps from R0 to R141 and the table has 8 blocks numbered 1 to 8', () => {
     expect(steps.length).toBeGreaterThan(200);
     expect(steps.some((s) => s.startsWith('R17.'))).toBe(true);
-    expect(steps.some((s) => s.startsWith('R26.'))).toBe(true);
+    expect(steps.some((s) => s.startsWith('R27.'))).toBe(true);
     expect(blocks.map((b) => b.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
   });
 
@@ -284,6 +284,11 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R137.'))).toHaveLength(16);
     expect(blockOf('R137.1')).toEqual([6]);
     expect(blockOf('R137.16')).toEqual([6]);
+    // R138 (M3 review gaps, #5492 INT): 18 steps in six parts (shell, `jq`, ImageMagick and the MCP, no app), in block 1, the lightest in steps (243 -> 261).
+    expect(steps.filter((s) => s.startsWith('R138.'))).toHaveLength(18);
+    expect(blockOf('R138.1')).toEqual([1]);
+    expect(blockOf('R138.17')).toEqual([1]);
+    expect(blockOf('R138.18')).toEqual([1]);
     // R139 (Material 3 fidelity fixes, #5511 INT): 12 steps in two parts (shell, `jq`, ImageMagick and the MCP, no app), in block 7, the lightest that fits the size caps (268 -> 280).
     expect(steps.filter((s) => s.startsWith('R139.'))).toHaveLength(12);
     expect(blockOf('R139.1')).toEqual([7]);

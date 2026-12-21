@@ -1,6 +1,6 @@
 {
   "format": "mapping-spec",
-  "formatVersion": 45,
+  "formatVersion": 46,
   "id": "text-expressions",
   "name": "Test text expressions",
   "version": 1,

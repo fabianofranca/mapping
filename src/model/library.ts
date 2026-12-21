@@ -72,7 +72,6 @@ import {
   imageProblems,
   imageSize,
 } from './libraryImages';
-import { checkSignatures } from './librarySignature';
 import { checkPatternFiles, checkPatternNodes } from './libraryPatterns';
 import type { PatternRead } from './patternFile';
 import { FILE_FORMATS_VERSION } from './fileFormats';
@@ -443,7 +442,7 @@ function level1(
     referenced.add(pkg.iconsPath);
     readIcons(pkg, out);
   }
-  signatureChecks(pkg, referenced, out);
+  citedSheets(pkg, referenced);
   fileFormatChecks(pkg, referenced, out);
   packageImageChecks(pkg, referenced, out);
   documentChecks(pkg, referenced, out);
@@ -578,20 +577,21 @@ function patternNodeChecks(pkg: Package, nest: NestingEnv, out: Collector): void
   }
 }
 
-/** Level 1 (formatVersion 16): the cited signature sheets exist, are valid and are those of the same code. */
-function signatureChecks(pkg: Package, referenced: Set<string>, out: Collector): void {
-  const { problems, referenced: cited } = checkSignatures(pkg.spec, pkg);
-  for (const file of cited) referenced.add(file);
-  for (const problem of problems) {
-    if (problem.missing !== undefined) {
-      out.fileNotFound(problem.file, problem.path, problem.missing);
-    } else {
-      const coding = { messageCode: problem.code, messageParams: problem.params };
-      if (problem.severity === 'error')
-        out.passError(problem.file, problem.path, problem.message, coding);
-      else out.passWarning(problem.file, problem.path, problem.message, coding);
+/**
+ * A signature sheet a specialization still cites (`formatVersion` 16 to 44) counts as referenced: nothing reads or
+ * checks it any more, but its file is not "not referenced" while the specialization names it.
+ */
+function citedSheets(pkg: Package, referenced: Set<string>): void {
+  eachType(pkg.spec, (type) => {
+    for (const entry of Object.values(type.code ?? {})) {
+      for (const holder of [entry, ...Object.values(entry.variants?.cases ?? {})]) {
+        if (holder.signature !== undefined) referenced.add(pkg.resolve(holder.signature));
+      }
     }
-  }
+    for (const source of type.sources ?? []) {
+      if (source.signature !== undefined) referenced.add(pkg.resolve(source.signature));
+    }
+  });
 }
 
 /** Bytes of the UTF-8 text (what the plugin file weighs on disk). */
@@ -913,7 +913,14 @@ function parameterClashes(
   };
   clash(entry.slots ?? {}, at);
   for (const [value, kase] of Object.entries(entry.variants?.cases ?? {}))
-    clash({ ...entry.slots, ...kase.slots }, `${at}.variants.cases.${value}`);
+    clash(
+      Object.fromEntries(
+        Object.entries({ ...entry.slots, ...kase.slots }).filter(
+          (pair): pair is [string, string] => pair[1] !== null,
+        ),
+      ),
+      `${at}.variants.cases.${value}`,
+    );
 }
 
 /** The slot ids of a `code` entry (and of its `variants` cases) with the path of each one. */
@@ -981,6 +988,10 @@ function typeCoherence(
     for (const root of ['weight', 'sizing'] as const)
       for (const [key, at] of fieldReferences(raw[root], root))
         if (!where.has(key)) where.set(key, at);
+  // The root `anchor.offset` cites fields too (A1 of #5492): they count as used and must be declared.
+  if (isRecord(raw) && isRecord(raw.anchor))
+    for (const [key, at] of fieldReferences(raw.anchor.offset, 'anchor.offset'))
+      if (!where.has(key)) where.set(key, at);
   const used2 = collectFieldKeys(component);
   let from = out.issues.length;
   for (const key of used2) {
@@ -1034,10 +1045,11 @@ function typeCoherence(
         out.warning(pkg.specPath, at, 'library.codeOnlyDrawn', params);
       return;
     }
-    // A field the drawing does not use but the `code` does (modifiers, accessibility description)
-    // is not a forgotten field: it exists for the code.
-    if (drawn.has(field.key) || coded.has(field.key)) return;
-    out.warning(pkg.specPath, at, 'library.fieldUnused', params);
+    if (drawn.has(field.key)) return;
+    // A field only the `code` uses is not forgotten, but the drawing should show what it changes:
+    // draw it, or mark it `codeOnly` when it does not change the look. Neither drawn nor coded: unused.
+    const code = coded.has(field.key) ? 'library.fieldOnlyInCode' : 'library.fieldUnused';
+    out.warning(pkg.specPath, at, code, params);
   });
 }
 
@@ -1061,7 +1073,8 @@ function remapIssues(
 }
 
 /**
- * Fields of the type that the `code` (of any platform, with the `variants` cases) uses: key of
+ * Fields of the type that the `code` (of any platform, with the `variants` cases) uses (they warn
+ * `library.fieldOnlyInCode` when undrawn and not `codeOnly`): key of
  * `params` or of `values`, the `field` of `variants` or a whole word of the `notes`. The `notes`
  * are where the `code` explains how a field becomes a modifier or an argument.
  */
@@ -1069,7 +1082,7 @@ function fieldsUsedByCode(type: SpecAnnotationType): Set<string> {
   const used = new Set<string>();
   const notes: string[] = [];
   const take = (entry: {
-    params?: Record<string, string>;
+    params?: Record<string, string | null>;
     values?: Record<string, unknown>;
     notes?: string;
   }): void => {

@@ -184,6 +184,8 @@ export type RemoveResult =
 export type RestoreVersionError =
   /** A read-only project (or a past version in the History view) restores nothing. */
   | 'read-only'
+  /** A proposal is under review: a restore waits for it to end. */
+  | 'reviewing'
   /** The pending `mapping.json` could not be saved first: the base would not be what the person sees. */
   | 'save-failed'
   /** The commit equals the open project. */
@@ -287,6 +289,12 @@ export interface ProposalActions {
    * `images/` belong to the project and follow the session's normal cleanup.
    */
   removeProposal(proposalId: string): Promise<RemoveResult>;
+  /**
+   * Discards an OPEN proposal by the person's action (the merge notice's Discard, stage #5290, decision
+   * 17): the same removal, with `open: true`. Refuses on a read-only project and while a review is open.
+   * The folder goes whether or not git has it committed; git shows the removal.
+   */
+  discardOpenProposal(proposalId: string): Promise<RemoveResult>;
   /**
    * "Restore this version" (stage #3229, decisions 4 to 7): turns a commit into an ordinary
    * proposal `restore-<7-hex>` whose changes take the open project back to it, with the commit's
@@ -1080,6 +1088,7 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
 
     async restoreVersion(request) {
       if (store.readOnly.peek()) return { ok: false, error: 'read-only' };
+      if (store.reviewing.peek()) return { ok: false, error: 'reviewing' };
       if (!(await deps.flush()).ok) return { ok: false, error: 'save-failed' };
       try {
         return await restoreFrom(request);
@@ -1094,6 +1103,12 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
       if (store.readOnly.peek()) return { ok: false, error: 'read-only' };
       if (store.reviewing.peek()) return { ok: false, error: 'reviewing' };
       return proposals.remove(id, () => store.detachLinks(id));
+    },
+
+    async discardOpenProposal(id) {
+      if (store.readOnly.peek()) return { ok: false, error: 'read-only' };
+      if (store.reviewing.peek()) return { ok: false, error: 'reviewing' };
+      return proposals.remove(id, () => store.detachLinks(id), { open: true });
     },
   };
 }
