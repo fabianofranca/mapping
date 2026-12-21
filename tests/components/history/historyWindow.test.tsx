@@ -342,7 +342,7 @@ describe('the row menu restore', () => {
   const base = (readOnly = false) =>
     ({
       session: {
-        store: { readOnly: signal(readOnly) },
+        store: { readOnly: signal(readOnly), reviewing: signal(false) },
         who: { effective: signal(null) },
       },
     }) as never;
