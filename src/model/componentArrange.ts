@@ -710,18 +710,22 @@ function arrangeOnce(
   };
   /** The anchor of a marking of the subtree, from the working rectangles (decision 5 of #1893). */
   const anchorOf = (id: string): InstanceAnchor | undefined => {
-    const mc = markingComponent(p, catalog, id);
+    const marking = index.markings.get(id) as Marking;
+    // No anchor, nothing to resolve: its values are not computed (every size question of the pass asks here).
+    const mc = marking.anchor == null ? null : markingComponent(p, catalog, id);
     return mc === null
       ? undefined
       : workingAnchor(
-          index.markings.get(id) as Marking,
+          marking,
           mc.component,
           rects,
           (to) => {
             const target = index.markings.get(to);
             return target === undefined ? undefined : rectToUnits(target.rect, density);
           },
-          drawingValues(p, mc.annotation, mc.type).values,
+          drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, undefined, {
+            component: mc.component,
+          }).values,
         );
   };
   const labelOf = (id: string): string => {
