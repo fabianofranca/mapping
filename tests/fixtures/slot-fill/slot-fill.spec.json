@@ -1,6 +1,6 @@
 {
   "format": "mapping-spec",
-  "formatVersion": 44,
+  "formatVersion": 45,
   "id": "slot-fill",
   "name": "Slot fill",
   "version": 1,
