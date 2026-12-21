@@ -17,6 +17,25 @@ import type { CanvasFilterFrame, Frame } from '../frame';
 import type { CanvasTokens } from '../theme';
 import { HALO_WIDTH, fontStyle, sameInputs } from './metrics';
 
+/**
+ * The bitmap node. `isClosed` only acts when a node receives a bitmap; the display closes a bitmap on a
+ * frame, after the node got it, so the node also checks at draw time and draws nothing with a closed
+ * one (decision 6 of #5670). The next render puts the reserved space, the map no longer having it.
+ */
+class GuardedImage extends KonvaImage {
+  override _sceneFunc(context: Parameters<KonvaImage['_sceneFunc']>[0]): void {
+    const image = this.image() as ImageBitmap | undefined;
+    if (image && isClosed(image)) return;
+    super._sceneFunc(context);
+  }
+
+  override _hitFunc(context: Parameters<KonvaImage['_hitFunc']>[0]): void {
+    const image = this.image() as ImageBitmap | undefined;
+    if (image && isClosed(image)) return;
+    super._hitFunc(context);
+  }
+}
+
 /** Image label (screen px): distance from the edge and minimum width (the font is `t-cv-image`). */
 const IMAGE_TITLE_GAP = 4;
 const IMAGE_TITLE_MIN_WIDTH = 48;
@@ -158,7 +177,7 @@ export class ImageRenderer {
   private createNode(id: string): ImageNode {
     const node: ImageNode = {
       group: new Konva.Group(),
-      bitmap: new KonvaImage({ image: undefined }),
+      bitmap: new GuardedImage({ image: undefined }),
       placeholder: new KonvaRect(),
       label: new KonvaText({ align: 'center', verticalAlign: 'middle', wrap: 'char' }),
       title: new KonvaText({ wrap: 'none', ellipsis: true }),

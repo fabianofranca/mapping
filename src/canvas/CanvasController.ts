@@ -1519,6 +1519,10 @@ export class CanvasController {
     if (this.frameRequest !== null) return;
     this.frameRequest = requestFrame(() => {
       this.frameRequest = null;
+      // Preact removes the editor's DOM before it runs the effect that destroys the controller, and a
+      // frame already requested falls in between: a host that left the document has nothing to show, and
+      // its images may be the ones a display just closed (#5670). The host coming back asks for a frame.
+      if (!this.stage.container().isConnected) return;
       this.render(this.frame.peek());
     });
   }
