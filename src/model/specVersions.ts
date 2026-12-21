@@ -651,6 +651,9 @@ function covers(step: SpecMigrationStep, change: SpecChange): boolean {
     case 'removed-field':
       return (
         (step.op === 'remove-field' && step.type === typeId && step.field === fieldKey) ||
+        (step.op === 'field-to-marking' &&
+          step.type === typeId &&
+          step.field === fieldKey) ||
         (step.op === 'rename-field' && step.type === typeId && step.from === fieldKey) ||
         coversColumn(step, typeId, fieldKey)
       );
@@ -760,6 +763,7 @@ const CLEARED_CODES: ReadonlySet<SpecChangeCode> = new Set([
 function takesAway(step: SpecMigrationStep, typeId: string, key: string): boolean {
   return (
     (step.op === 'remove-field' && step.type === typeId && step.field === key) ||
+    (step.op === 'field-to-marking' && step.type === typeId && step.field === key) ||
     (step.op === 'rename-field' && step.type === typeId && step.from === key)
   );
 }

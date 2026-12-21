@@ -124,7 +124,16 @@ function valueStepLabel(step: StepOf<'map-values' | 'fill-field'>): string {
 }
 
 /** Label of the steps that turn a table into custom columns and section rows. */
-function columnStepLabel(step: StepOf<'custom-columns' | 'section-rows'>): string {
+function columnStepLabel(
+  step: StepOf<'custom-columns' | 'section-rows' | 'field-to-marking'>,
+): string {
+  if (step.op === 'field-to-marking') {
+    return t('spec.impact.op.fieldToMarking', {
+      type: step.type,
+      field: step.field,
+      property: step.property,
+    });
+  }
   if (step.op === 'section-rows') {
     return t('spec.impact.op.sectionRows', {
       type: step.type,

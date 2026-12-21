@@ -1,6 +1,6 @@
 {
   "format": "mapping-spec",
-  "formatVersion": 44,
+  "formatVersion": 45,
   "id": "catalog-preview",
   "name": "Test catalog preview",
   "version": 1,
