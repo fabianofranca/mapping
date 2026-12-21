@@ -2,11 +2,11 @@
 
 ## Pendências
 
-None yet.
+None. The epic fixes the display image lifecycle and adds a draw-time guard in the canvas; no component, token or icon of the app's design system changes (DS impact none).
 
 ## Sincronização
 
-Not yet written.
+Sem impacto no design system.
 
 ## Ficou sem gravar
 
