@@ -334,7 +334,12 @@ describe('instantiate: card', () => {
       {},
       { x: 0, y: 0, width: 300, height: 40 },
     );
-    expect(overflowWarnings).toEqual(['content larger than the box: card']);
+    // The `actions` row (a `hug` child of the column) is cut to the height that is left and warns
+    // on its own too: the cut informs (HC1 of #5611).
+    expect(overflowWarnings).toEqual([
+      'content larger than the box: actions',
+      'content larger than the box: card',
+    ]);
     expect(warnings.length).toBeGreaterThan(overflowWarnings?.length ?? 0);
   });
 

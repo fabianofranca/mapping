@@ -224,7 +224,9 @@ describe('validateLibrary with repeat', () => {
     const report = validate(component({}, { preview: { title: 'T', lines: many } }));
     expect(report.errors).toEqual([]);
     const overflow = report.warnings.filter((w) => w.message.includes('content larger'));
+    // The frame and the `repeat` inside it (a `hug` child cut to the height that is left, HC1 of #5611).
     expect(overflow.map((w) => [w.file, w.path])).toEqual([
+      ['components/tab.json', 'preview'],
       ['components/tab.json', 'preview'],
     ]);
     // The minimum size is not drawn: only the initial size.
