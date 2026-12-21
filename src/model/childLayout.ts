@@ -2,11 +2,17 @@ import { fail } from './errors';
 import { findById, updateById } from './project';
 import { CHILD_ALIGN_VALUES, type ChildAlign, type Marking, type Project } from './types';
 
-// The child's own layout on a marking (stage #5491, A1, decisions 18 and 19): `align`, `justify`, `weight` and `span`.
+// The child's own layout on a marking (stage #5491, A1, decisions 18 and 19): `align`, `justify`, `weight` and `span`, and from stage #5622 `weightFill`.
 // Pure and without DOM: the store action, the MCP and the proposal apply all go through here.
 
-/** The four keys, in the order the file writes them. */
-export const CHILD_LAYOUT_KEYS = ['align', 'justify', 'weight', 'span'] as const;
+/** The keys, in the order the file writes them (`weightFill` qualifies `weight`, so it follows it). */
+export const CHILD_LAYOUT_KEYS = [
+  'align',
+  'justify',
+  'weight',
+  'weightFill',
+  'span',
+] as const;
 export type ChildLayoutKey = (typeof CHILD_LAYOUT_KEYS)[number];
 
 /** A change of the keys: a value sets one, `null` clears it, an absent key stays as it is. */
@@ -14,6 +20,7 @@ export interface ChildLayoutPatch {
   readonly align?: ChildAlign | null;
   readonly justify?: ChildAlign | null;
   readonly weight?: number | null;
+  readonly weightFill?: boolean | null;
   readonly span?: number | null;
 }
 
@@ -27,6 +34,11 @@ export function isChildWeight(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
 }
 
+/** Is it a boolean (a `weightFill`)? */
+export function isChildWeightFill(value: unknown): value is boolean {
+  return typeof value === 'boolean';
+}
+
 /** Is it an integer of at least 1 (a `span`)? */
 export function isChildSpan(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1;
@@ -36,6 +48,7 @@ const CHECKS: Readonly<Record<ChildLayoutKey, (value: unknown) => boolean>> = {
   align: isChildAlign,
   justify: isChildAlign,
   weight: isChildWeight,
+  weightFill: isChildWeightFill,
   span: isChildSpan,
 };
 
@@ -43,6 +56,7 @@ const EXPECTED: Readonly<Record<ChildLayoutKey, string>> = {
   align: 'one of start, center, end, stretch',
   justify: 'one of start, center, end, stretch',
   weight: 'a number greater than 0',
+  weightFill: 'true or false',
   span: 'an integer of at least 1',
 };
 
@@ -89,7 +103,7 @@ function changes(m: Marking, patch: ChildLayoutPatch): boolean {
 }
 
 /**
- * Sets, changes or clears the marking's own `align`, `justify`, `weight` and `span` (`null` clears a key, an absent
+ * Sets, changes or clears the marking's own `align`, `justify`, `weight`, `weightFill` and `span` (`null` clears a key, an absent
  * key stays). A value outside the set is `invalid-value`. It is not geometry: a lock does not stop it, and it settles
  * nothing. The same project object comes back when nothing changes.
  */
@@ -109,8 +123,15 @@ export function childLayoutOf(source: {
   readonly align?: ChildAlign | null;
   readonly justify?: ChildAlign | null;
   readonly weight?: number | null;
+  readonly weightFill?: boolean | null;
   readonly span?: number | null;
-}): { align?: ChildAlign; justify?: ChildAlign; weight?: number; span?: number } {
+}): {
+  align?: ChildAlign;
+  justify?: ChildAlign;
+  weight?: number;
+  weightFill?: boolean;
+  span?: number;
+} {
   const own: Record<string, unknown> = {};
   for (const key of CHILD_LAYOUT_KEYS) {
     const value = source[key];

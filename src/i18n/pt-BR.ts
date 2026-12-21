@@ -1696,6 +1696,12 @@ export const ptBR: Dictionary = {
   'childLayout.justify': 'Justificar',
   'childLayout.weight': 'Peso',
   'childLayout.span': 'Colunas',
+  'childLayout.takes': 'Toma',
+  'childLayout.takesWhole': 'A fatia inteira',
+  'childLayout.takesNeeds': 'Só o que precisa',
+  'childLayout.takesHint':
+    'Se a marcação toma a fatia inteira do espaço livre ou só o que precisa, encolhendo quando o espaço acaba.',
+  'childLayout.takesNeedsWeight': 'Só com um peso.',
   'childLayout.alignStart': 'Início',
   'childLayout.alignCenter': 'Centro',
   'childLayout.alignEnd': 'Fim',
