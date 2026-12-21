@@ -235,7 +235,7 @@ describe('list_reference_libraries (decision 9)', () => {
     const material = byId.get('material3-compose')!;
     expect(material).toMatchObject({
       installable: true,
-      formatVersion: 45,
+      formatVersion: 47,
       fileCount: 123,
     });
     expect(byId.get('kotlin')).toMatchObject({ installable: true, formatVersion: 40 });

@@ -137,7 +137,7 @@ test('R93.1 — the Details summary of a table field has no cell editor', async 
   await expect(details()).toBeVisible();
   await selectInTree('Navigation');
   await expect(summary()).toBeVisible();
-  await expect(summary()).toContainText('Items');
+  await expect(summary()).toContainText('items');
   await expect(summary()).toContainText('3 rows');
   for (const name of ['Row 1', 'Row 2', 'Row 3']) {
     await expect(
@@ -166,7 +166,7 @@ test('R93.2 — Edit table opens the window and an edit redraws the canvas', asy
   expect(box.y).toBeGreaterThanOrEqual(area.y + area.height - 2);
   expect(box.y + box.height).toBeGreaterThan(center.y + center.height - 4);
   await expect(win().getByRole('navigation', { name: 'Path' })).toHaveText(
-    'Navigation›Items',
+    'Navigation›items',
   );
   const headers = win().getByRole('columnheader');
   await expect(headers.filter({ hasText: /^Label/ })).toHaveCount(1);
@@ -323,27 +323,27 @@ test('R93.8 — Follow selection moves the window with the selection', async () 
   const follow = win().getByRole('button', { name: 'Follow selection' });
   const path = win().getByRole('navigation', { name: 'Path' });
   await selectInTree('Navigation');
-  await expect(path).toHaveText('Navigation›Items');
+  await expect(path).toHaveText('Navigation›items');
   await selectInTree('Form');
   await expect(path).toHaveText('Form›attributes');
   await expect(win().locator(`[data-row-id="${EMAIL_ROW}"]`)).toBeVisible();
   await selectInTree('Navigation');
-  await expect(path).toHaveText('Navigation›Items');
+  await expect(path).toHaveText('Navigation›items');
   await expect(follow).toHaveAttribute('aria-pressed', 'true');
   await follow.click();
   await expect(follow).toHaveAttribute('aria-pressed', 'false');
   await selectInTree('Form');
-  await expect(path).toHaveText('Navigation›Items');
+  await expect(path).toHaveText('Navigation›items');
   await expect(win().locator(`[data-row-id="${EMAIL_ROW}"]`)).toHaveCount(0);
   await selectInTree('Navigation');
-  await expect(path).toHaveText('Navigation›Items');
+  await expect(path).toHaveText('Navigation›items');
   await follow.click();
   await expect(follow).toHaveAttribute('aria-pressed', 'true');
   // On again: the window follows from the next selection.
   await selectInTree('Form');
   await expect(path).toHaveText('Form›attributes');
   await selectInTree('Navigation');
-  await expect(path).toHaveText('Navigation›Items');
+  await expect(path).toHaveText('Navigation›items');
 });
 
 test('R93.9 — a row name in the summary opens the window at that row', async () => {
@@ -354,7 +354,7 @@ test('R93.9 — a row name in the summary opens the window at that row', async (
     .click();
   await expect(win()).toBeVisible();
   await expect(win().getByRole('navigation', { name: 'Path' })).toHaveText(
-    'Navigation›Items',
+    'Navigation›items',
   );
   const row = win().locator(`[data-row-id="${ROW_2}"]`);
   await expect(row).toHaveAttribute('aria-selected', 'true');
@@ -475,7 +475,7 @@ test('R93.11 — the row menu moves, copies, comments and removes a row', async 
   await expect(conversation).toBeVisible();
   // The window names the row (`on <container> › <field> › <row>`; the Cart row is the 4th, so `#4`).
   await expect(conversation.locator('.conversation-anchor')).toHaveText(
-    'on Navigation bar › Items › #4',
+    'on Navigation bar › items › #4',
   );
   await expect(
     conversation.getByRole('textbox', { name: 'Comment as Cloud Test' }),

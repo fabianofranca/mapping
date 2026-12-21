@@ -89,9 +89,9 @@ describe('structure preview of empty layout containers', () => {
     expect(draw('column').size.height).toBeGreaterThanOrEqual(3 * 32);
   });
 
-  it('puts the row blocks `spacing` apart', () => {
+  it('puts the row blocks `horizontalArrangementSpacedBy` apart', () => {
     for (const spacing of [8, 24]) {
-      const { root } = draw('row', { spacing });
+      const { root } = draw('row', { horizontalArrangementSpacedBy: spacing });
       const [a, b] = absolute(root, samples(root));
       expect(b!.x - (a!.x + a!.width)).toBe(spacing);
     }
