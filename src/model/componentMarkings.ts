@@ -41,6 +41,7 @@ import {
   anchoredRect,
   clampedInto,
   outsideWarning,
+  placedAnchorSide,
   resolveMarkingAnchor,
   type AnchorDefaultsUnits,
 } from './anchorPlacement';
@@ -1665,7 +1666,13 @@ export function componentAnchoredPlacement(
       : projectIndex(p).containers.get(args.containerId);
   /** The size attached to the anchor, clamped to the container's image (and whether it had to be). */
   const snap = (size: Size): { readonly rect: Rect; readonly clamped: boolean } => {
-    const wanted = anchoredRect(target.rect, size, resolved, direction);
+    const wanted = anchoredRect(
+      target.rect,
+      size,
+      resolved,
+      direction,
+      container === undefined ? undefined : imagePixelRect(container),
+    );
     return container === undefined
       ? { rect: wanted, clamped: false }
       : clampedInto(wanted, imagePixelRect(container));
@@ -1682,7 +1689,7 @@ export function componentAnchoredPlacement(
     const instanceAnchor = anchorValues({
       rect: placed.rect,
       anchorRect: target.rect,
-      side: resolved.side,
+      side: placedAnchorSide(placed.rect, target.rect, resolved, direction),
       defaults: { side: resolved.side },
       density,
     });

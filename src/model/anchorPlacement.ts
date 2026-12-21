@@ -26,16 +26,23 @@ export function resolveMarkingAnchor(
   defaults: AnchorDefaultsUnits | undefined,
   density: number,
 ): ResolvedMarkingAnchor {
-  const fallback = defaults?.offset;
   return {
     side: anchor.side ?? defaults?.side ?? 'top',
     align: anchor.align ?? defaults?.align ?? 'center',
-    offset:
-      anchor.offset ??
-      (fallback === undefined
-        ? { main: 0, cross: 0 }
-        : { main: fallback.main * density, cross: fallback.cross * density }),
+    offset: anchor.offset ?? defaultOffset(defaults, density),
+    ...(defaults?.flip === true ? { flip: true } : {}),
   };
+}
+
+/** The component's default offset in pixels (units × `density`), or 0 on both axes. */
+function defaultOffset(
+  defaults: AnchorDefaultsUnits | undefined,
+  density: number,
+): ResolvedMarkingAnchor['offset'] {
+  const fallback = defaults?.offset;
+  return fallback === undefined
+    ? { main: 0, cross: 0 }
+    : { main: fallback.main * density, cross: fallback.cross * density };
 }
 
 /** The two corner alignments (the marking's center sits on the anchor's corner). */
@@ -98,6 +105,77 @@ function cornerCenter(
  * on the anchor's corner (`cornerCenter`) and `offset.main` moves it outward from there. Integer (rounded).
  */
 export function anchoredRect(
+  target: Rect,
+  size: { readonly width: number; readonly height: number },
+  anchor: ResolvedMarkingAnchor,
+  direction: ReadingDirection,
+  bounds?: Rect,
+): Rect {
+  const side = usedAnchorSide(target, size, anchor, direction, bounds);
+  return placedRect(target, size, { ...anchor, side }, direction);
+}
+
+const OPPOSITE: Readonly<Record<AnchorSide, AnchorSide>> = {
+  top: 'bottom',
+  bottom: 'top',
+  start: 'end',
+  end: 'start',
+};
+
+/** Whether `rect` stays inside `bounds` on the axis of `side` (vertical for `top`/`bottom`, horizontal for the others). */
+function fitsAlong(rect: Rect, side: AnchorSide, bounds: Rect): boolean {
+  return side === 'top' || side === 'bottom'
+    ? rect.y >= bounds.y && bottom(rect) <= bottom(bounds)
+    : rect.x >= bounds.x && right(rect) <= right(bounds);
+}
+
+/**
+ * The side the snap uses (`anchor.flip`, A3 of #5493): the declared one, unless the component flips, the
+ * rectangle on the declared side passes `bounds` (the container's image) on that axis and the opposite side
+ * fits there. Without `flip` or `bounds` (a canvas marking) it is the declared side. The stored
+ * `anchor.side` is never changed; `$anchor.side` reads this one.
+ */
+export function usedAnchorSide(
+  target: Rect,
+  size: { readonly width: number; readonly height: number },
+  anchor: ResolvedMarkingAnchor,
+  direction: ReadingDirection,
+  bounds?: Rect,
+): AnchorSide {
+  if (anchor.flip !== true || bounds === undefined) return anchor.side;
+  if (fitsAlong(placedRect(target, size, anchor, direction), anchor.side, bounds))
+    return anchor.side;
+  const opposite = OPPOSITE[anchor.side];
+  const flipped = placedRect(target, size, { ...anchor, side: opposite }, direction);
+  return fitsAlong(flipped, opposite, bounds) ? opposite : anchor.side;
+}
+
+/**
+ * The side of the anchor a marking sits on, read from its rectangle: the declared side, or its opposite
+ * when the marking's center lies past the anchor's center on the other side (what `usedAnchorSide` chose when the
+ * snap placed it). A tie, or an anchor without `flip`, keeps the declared side. It is what `$anchor.side` reads.
+ */
+export function placedAnchorSide(
+  rect: Rect,
+  anchorRect: Rect,
+  anchor: Pick<ResolvedMarkingAnchor, 'side' | 'flip'>,
+  direction: ReadingDirection = 'ltr',
+): AnchorSide {
+  const declared = anchor.side;
+  if (anchor.flip !== true) return declared;
+  const vertical = declared === 'top' || declared === 'bottom';
+  const delta = vertical
+    ? rect.y + rect.height / 2 - (anchorRect.y + anchorRect.height / 2)
+    : rect.x + rect.width / 2 - (anchorRect.x + anchorRect.width / 2);
+  // Positive delta: below (vertical) or to the right (horizontal).
+  const towardsEnd = vertical
+    ? declared === 'bottom'
+    : (declared === 'start') === (direction === 'rtl');
+  const onDeclared = towardsEnd ? delta >= 0 : delta <= 0;
+  return onDeclared ? declared : OPPOSITE[declared];
+}
+
+function placedRect(
   target: Rect,
   size: { readonly width: number; readonly height: number },
   anchor: ResolvedMarkingAnchor,

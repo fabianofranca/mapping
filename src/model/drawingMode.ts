@@ -18,6 +18,7 @@ import {
   type SpecTokens,
 } from './components/tokens';
 import { effectiveDensity } from './density';
+import { placedAnchorSide } from './anchorPlacement';
 import { effectiveDirection } from './direction';
 import { fail } from './errors';
 import { updateById } from './project';
@@ -318,12 +319,26 @@ export function instanceAnchorOf(input: {
   readonly density: number;
   /** The instance's values: an `anchor.offset` by expression reads them (none = the fields are empty). */
   readonly values?: FieldValues;
+  /** The space's reading direction (default `ltr`): it tells which physical side `start`/`end` is when `flip` reads the side used. */
+  readonly direction?: ReadingDirection;
 }): InstanceAnchor {
+  const defaults = componentAnchorDefaults(input.component, input.density, input.values);
+  const declared = input.side ?? defaults.side;
+  // `anchor.flip` (A3 of #5493): `$anchor.side` is the side the marking sits on, which the snap may have flipped.
+  const side =
+    defaults.flip === true
+      ? placedAnchorSide(
+          input.rect,
+          input.anchorRect,
+          { side: declared, flip: true },
+          input.direction,
+        )
+      : input.side;
   return anchorValues({
     rect: input.rect,
     anchorRect: input.anchorRect,
-    side: input.side,
-    defaults: componentAnchorDefaults(input.component, input.density, input.values),
+    side,
+    defaults,
     density: input.density,
   });
 }
@@ -351,6 +366,7 @@ export function measuringAnchor(
     component,
     density: effectiveDensity(p, marking.containerId),
     values: instanceValuesOf(p, marking.id),
+    direction: effectiveDirection(p, marking.containerId),
   });
 }
 

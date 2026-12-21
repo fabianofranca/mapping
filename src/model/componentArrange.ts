@@ -1743,14 +1743,15 @@ function snappedRect(
     defaultsOf(options?.defaults, marking),
     effectiveDensity(p, marking.containerId),
   );
+  const container =
+    marking.containerId === null ? undefined : index.containers.get(marking.containerId);
   const wanted = anchoredRect(
     target.rect,
     marking.rect,
     resolved,
     effectiveDirection(p, marking.containerId),
+    container === undefined ? undefined : imagePixelRect(container),
   );
-  const container =
-    marking.containerId === null ? undefined : index.containers.get(marking.containerId);
   return container === undefined
     ? { rect: wanted, clamped: false }
     : clampedInto(wanted, imagePixelRect(container));
