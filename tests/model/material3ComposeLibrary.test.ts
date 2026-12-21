@@ -375,11 +375,11 @@ describe('Material 3 (Compose) library', () => {
     );
   }, 30_000);
 
-  it('is formatVersion 47, version 26, with tokens in light and dark modes and the compose platform in androidx pinned at the commit', () => {
+  it('is formatVersion 47, version 27, with tokens in light and dark modes and the compose platform in androidx pinned at the commit', () => {
     expect(spec).toMatchObject({
       formatVersion: 47,
       id: 'material3-compose',
-      version: 26,
+      version: 27,
       icons: 'icons/material-icons.json',
     });
     expect(spec.tokens?.modes).toEqual(['light', 'dark']);
@@ -1079,9 +1079,10 @@ describe('Material 3 (Compose) library update with the numeric slider', () => {
       [4, 22],
       [5, 22],
       [22, 23], // versions 24 (the Scaffold column) and 25 (#5511) have no migration step of their own
-      [23, 26], // version 26 (B1 of #5493): weights move to the marking, `fill` → `fillMax*`, keys renamed
-      [24, 26],
-      [25, 26],
+      [23, 27], // version 27 (B1 of #5493): weights move to the marking, `fill` → `fillMax*`, keys renamed
+      [24, 27],
+      [25, 27],
+      [26, 27], // version 26 (C1 of #5619) has no migration step of its own
     ]);
     const report = validateLibrary({ files, specPath: SPEC_FILE, previous });
     expect(report.errors).toEqual([]);
@@ -2061,6 +2062,8 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       },
     );
 
+    // HC2 of #5611: Compose's SegmentedButton.kt:233-238,383-402 sets no maxLines or overflow (the label wraps and the
+    // Surface clips); the ellipsis is the library's documented choice (segmented-button.md:109), not a Compose pin.
     it('segmented-button: a too narrow segment cuts its label on one line with an ellipsis', () => {
       const options = ['A', 'Whole week', 'Mon'].map((label, i) => ({
         label,
@@ -2333,6 +2336,8 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       }
     });
 
+    // HC2 of #5611: matches Compose, ShortNavigationBar.kt:406,419 (the item is fixed to width / itemsCount) and
+    // NavigationItem.kt:685-697 (the pill is constrained to the item), so 412 / 4 = 103.
     it('short-navigation-bar: with Start the pill is the label plus 60 and overflows its item when the label is wide', () => {
       const labels = ['Home', 'Search', 'Profile', 'Saved', 'Settings'];
       for (const mode of MODES) {
@@ -2434,6 +2439,9 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
           );
           return named(d.root, 'item').map((n) => rounded(n.width));
         };
+        // HC2 of #5611, checked against Compose material3 1.4.0 (5113b82a): carousel/Keylines.kt:46-150 and
+        // Arrangement.kt:98-146 give [152, 40] here (one large item and one small, never a 0 first item): this pin keeps
+        // the rule's value, and the library mismatch (carousel.json) goes to #5493.
         expect(widths(200), `200 ${mode}`).toEqual([0, 136, 48]);
         expect(widths(214)[0], `214 ${mode}`).toBe(0);
         expect(widths(215)[0], `215 ${mode}`).toBeGreaterThan(0);

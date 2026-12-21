@@ -24,13 +24,16 @@ The properties of each declaration (each row of **Properties**) are reference ta
 
 ## Material 3 (Compose)
 
-Specialization `formatVersion` 47, library `version` 26 (`id` `material3-compose`) that maps the Material Design 3 components (baseline, light **and dark** theme) to Jetpack Compose: each type carries the composable in `code` (`symbol` and `path`), the variants in `variants` (an `outlined` button becomes `OutlinedButton`) and, in `notes`, how to build the slots. It is the ready-to-use library; a frozen copy of an old package, in `tests/fixtures/material3/`, is the fixed base of some tests.
+Specialization `formatVersion` 47, library `version` 27 (`id` `material3-compose`) that maps the Material Design 3 components (baseline, light **and dark** theme) to Jetpack Compose: each type carries the composable in `code` (`symbol` and `path`), the variants in `variants` (an `outlined` button becomes `OutlinedButton`) and, in `notes`, how to build the slots. It is the ready-to-use library; a frozen copy of an old package, in `tests/fixtures/material3/`, is the fixed base of some tests.
 
-**Version 26 (delivery #5493, B1).** Compose names for size and layout, with one `migrations` entry from versions 23, 24 and 25 (the older ones reach it through 22 -> 23):
+**Version 27 (delivery #5493, B1).** Compose names for size and layout, with one `migrations` entry from versions 23, 24, 25 and 26 (the older ones reach it through 22 -> 23):
 
 - **`weight` is the marking's.** The 21 `weight` fields leave the types (`field-to-marking`, `property: "weight"`) and no component declares a root `weight`; the specialization declares `platforms[].layout` for Compose, so `get_code_hints` writes `Modifier.weight(…)` next to the call.
 - **`fillMaxWidth` and `fillMaxHeight`.** The `fill` option of `width` and `height` becomes `fillMaxWidth` / `fillMaxHeight` (`map-values`), drawn as `fill-max` (component `formatVersion` 5). `scroll` becomes `verticalScroll` (column) and `horizontalScroll` (row).
 - **Compose keys in the layout types.** `horizontalArrangementSpacedBy` / `verticalArrangementSpacedBy` (were `spacing`, `verticalSpacing`, `horizontalSpacing`), `contentPaddingHorizontal` / `contentPaddingVertical` (were `horizontal`, `vertical`) and `minSize` (was `minColumnWidth`), with `rename-field` steps. Every field label, in every type, is its literal Compose name.
+  **Version 26 (delivery #5619, C1).** What the version changes, with no `migrations` entry (a new optional `enum` field with a default and the removal of `codeOnly` move no data):
+
+- **The `card` has `enabled` and draws its disabled look.** `enabled` `false` (next to `interaction`) draws, as Compose 1.4.0's clickable `Card`, `ElevatedCard` and `OutlinedCard` do, the disabled container, content color, elevation and (outlined) border; a filled `disabledContainerColor`, `disabledContentColor` or `disabledElevation` is drawn as given and they are no longer `codeOnly`. `get_code_hints` writes `enabled = false` for a disabled card and nothing for an enabled one. A new "Disabled" example shows it. list-item's three disabled colors (`ListItem` never reads them) and lazy-vertical-grid's `reverseLayout` stay `codeOnly`.
 
 **Version 25 (delivery #5492, D3).** What the version changes, with no `migrations` entry (nothing in a project's data moves):
 

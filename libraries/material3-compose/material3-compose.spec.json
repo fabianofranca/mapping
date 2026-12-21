@@ -3,7 +3,7 @@
   "formatVersion": 47,
   "id": "material3-compose",
   "name": "Material 3 (Compose)",
-  "version": 26,
+  "version": 27,
   "description": "Material Design 3 (baseline, light and dark theme) for Jetpack Compose, with each type's composable in `code`. The symbols and parameters come from the androidx code at compose.material3 version 1.4.0 (commit 5113b82a4ed6416d6344efa50e41db8cb65928ff). Conventions: the slots (lambdas) of each composable are described in `notes`; size comes from width, height and weight; icons come from the library's own set, the full Material Icons Filled set that the `icon` fields choose from (the ones androidx puts in Icons.AutoMirrored flip in rtl); the reading direction and the anchor draw the tooltip (with its arrow), the badge and the menu anchored; the remote image uses the app's image loader; the Scaffold places each child in the right slot by its type.",
   "platforms": [
     {
@@ -12917,7 +12917,15 @@
               "type": "enum",
               "default": "none",
               "options": ["none", "hovered", "focused", "pressed", "dragged"],
-              "description": "Resting look of the interaction state: hovered, focused, pressed or dragged; none = no state layer. It only changes the drawing and does not go into the code. This type has no enabled, so there is no disabled state to win."
+              "description": "Resting look of the interaction state: hovered, focused, pressed or dragged; none = no state layer. It only changes the drawing and does not go into the code. With enabled false no state layer or state elevation is drawn (disabled wins)."
+            },
+            {
+              "key": "enabled",
+              "label": "Enabled",
+              "type": "enum",
+              "default": "true",
+              "options": ["true", "false"],
+              "description": "false disables the card (the clickable overload, with `onClick`)."
             },
             {
               "key": "width",
@@ -13110,8 +13118,7 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Container color of the `Card` when disabled.",
-              "codeOnly": true
+              "description": "Container color of the `Card` when disabled."
             },
             {
               "key": "disabledContentColor",
@@ -13155,8 +13162,7 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Content color of the `Card` when disabled.",
-              "codeOnly": true
+              "description": "Content color of the `Card` when disabled."
             },
             {
               "key": "defaultElevation",
@@ -13192,8 +13198,7 @@
               "key": "disabledElevation",
               "label": "disabledElevation",
               "type": "number",
-              "description": "Elevation of the `Card` when disabled, in dp.",
-              "codeOnly": true
+              "description": "Elevation of the `Card` when disabled, in dp."
             },
             {
               "key": "borderWidth",
@@ -13250,7 +13255,7 @@
             "compose": {
               "symbol": "androidx.compose.material3.Card",
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Card.kt",
-              "notes": "The content goes in `content` (a Column): `media` at the top, then `title`, `subtitle` and `supportingText` in `Text`. A remote `media` uses the app's image loader (for example Coil `AsyncImage(model = <media>, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth())`), outside androidx. A clickable card uses the overload with `onClick`. Size: `fillMaxWidth` becomes `Modifier.fillMaxWidth()` and `fillMaxHeight` becomes `Modifier.fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and the marking's `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row or Column).",
+              "notes": "The content goes in `content` (a Column): `media` at the top, then `title`, `subtitle` and `supportingText` in `Text`. A remote `media` uses the app's image loader (for example Coil `AsyncImage(model = <media>, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth())`), outside androidx. A clickable card uses the overload with `onClick`. Size: `fillMaxWidth` becomes `Modifier.fillMaxWidth()` and `fillMaxHeight` becomes `Modifier.fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and the marking's `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row or Column). `enabled = false` exists only on the overload with `onClick`.",
               "variants": {
                 "field": "style",
                 "cases": {
@@ -13275,6 +13280,7 @@
                 }
               },
               "params": {
+                "enabled": "enabled",
                 "shape": "shape",
                 "containerColor": "colors.containerColor",
                 "contentColor": "colors.contentColor",
@@ -13491,6 +13497,10 @@
                   "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
                   "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
+                },
+                "enabled": {
+                  "true": null,
+                  "false": "false"
                 }
               },
               "calls": {
@@ -13580,6 +13590,16 @@
                 "style": "elevated",
                 "width": "fillMaxWidth",
                 "interaction": "dragged"
+              }
+            },
+            {
+              "name": "Disabled",
+              "values": {
+                "title": "Rosa Beach",
+                "supportingText": "Sunny weekend.",
+                "style": "elevated",
+                "enabled": "false",
+                "width": "fillMaxWidth"
               }
             }
           ],
@@ -34987,7 +35007,7 @@
     },
     {
       "from": 23,
-      "to": 26,
+      "to": 27,
       "steps": [
         {
           "op": "field-to-marking",
@@ -35491,7 +35511,7 @@
     },
     {
       "from": 24,
-      "to": 26,
+      "to": 27,
       "steps": [
         {
           "op": "field-to-marking",
@@ -35995,7 +36015,511 @@
     },
     {
       "from": 25,
-      "to": 26,
+      "to": 27,
+      "steps": [
+        {
+          "op": "field-to-marking",
+          "type": "surface",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "box",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "row",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "column",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "lazy-column",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "lazy-row",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "lazy-vertical-grid",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "flow-row",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "spacer",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "horizontal-pager",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "text",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "image",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "button",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "text-field",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "card",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "slider",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "search-bar",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "secure-text-field",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "carousel",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "pull-to-refresh",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "swipe-to-dismiss",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "rename-field",
+          "type": "row",
+          "from": "spacing",
+          "to": "horizontalArrangementSpacedBy"
+        },
+        {
+          "op": "rename-field",
+          "type": "row",
+          "from": "scroll",
+          "to": "horizontalScroll"
+        },
+        {
+          "op": "rename-field",
+          "type": "column",
+          "from": "spacing",
+          "to": "verticalArrangementSpacedBy"
+        },
+        {
+          "op": "rename-field",
+          "type": "column",
+          "from": "scroll",
+          "to": "verticalScroll"
+        },
+        {
+          "op": "rename-field",
+          "type": "lazy-column",
+          "from": "spacing",
+          "to": "verticalArrangementSpacedBy"
+        },
+        {
+          "op": "rename-field",
+          "type": "lazy-column",
+          "from": "horizontal",
+          "to": "contentPaddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "lazy-column",
+          "from": "vertical",
+          "to": "contentPaddingVertical"
+        },
+        {
+          "op": "rename-field",
+          "type": "lazy-row",
+          "from": "spacing",
+          "to": "horizontalArrangementSpacedBy"
+        },
+        {
+          "op": "rename-field",
+          "type": "lazy-row",
+          "from": "horizontal",
+          "to": "contentPaddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "lazy-row",
+          "from": "vertical",
+          "to": "contentPaddingVertical"
+        },
+        {
+          "op": "rename-field",
+          "type": "lazy-vertical-grid",
+          "from": "minColumnWidth",
+          "to": "minSize"
+        },
+        {
+          "op": "rename-field",
+          "type": "lazy-vertical-grid",
+          "from": "verticalSpacing",
+          "to": "verticalArrangementSpacedBy"
+        },
+        {
+          "op": "rename-field",
+          "type": "lazy-vertical-grid",
+          "from": "horizontalSpacing",
+          "to": "horizontalArrangementSpacedBy"
+        },
+        {
+          "op": "rename-field",
+          "type": "lazy-vertical-grid",
+          "from": "horizontal",
+          "to": "contentPaddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "lazy-vertical-grid",
+          "from": "vertical",
+          "to": "contentPaddingVertical"
+        },
+        {
+          "op": "rename-field",
+          "type": "flow-row",
+          "from": "spacing",
+          "to": "horizontalArrangementSpacedBy"
+        },
+        {
+          "op": "rename-field",
+          "type": "flow-row",
+          "from": "verticalSpacing",
+          "to": "verticalArrangementSpacedBy"
+        },
+        {
+          "op": "rename-field",
+          "type": "horizontal-pager",
+          "from": "horizontal",
+          "to": "contentPaddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "horizontal-pager",
+          "from": "vertical",
+          "to": "contentPaddingVertical"
+        },
+        {
+          "op": "map-values",
+          "type": "scaffold",
+          "field": "width",
+          "values": { "fill": "fillMaxWidth" }
+        },
+        {
+          "op": "map-values",
+          "type": "scaffold",
+          "field": "height",
+          "values": { "fill": "fillMaxHeight" }
+        },
+        {
+          "op": "map-values",
+          "type": "surface",
+          "field": "width",
+          "values": { "fill": "fillMaxWidth" }
+        },
+        {
+          "op": "map-values",
+          "type": "surface",
+          "field": "height",
+          "values": { "fill": "fillMaxHeight" }
+        },
+        {
+          "op": "map-values",
+          "type": "box",
+          "field": "width",
+          "values": { "fill": "fillMaxWidth" }
+        },
+        {
+          "op": "map-values",
+          "type": "box",
+          "field": "height",
+          "values": { "fill": "fillMaxHeight" }
+        },
+        {
+          "op": "map-values",
+          "type": "row",
+          "field": "width",
+          "values": { "fill": "fillMaxWidth" }
+        },
+        {
+          "op": "map-values",
+          "type": "row",
+          "field": "height",
+          "values": { "fill": "fillMaxHeight" }
+        },
+        {
+          "op": "map-values",
+          "type": "column",
+          "field": "width",
+          "values": { "fill": "fillMaxWidth" }
+        },
+        {
+          "op": "map-values",
+          "type": "column",
+          "field": "height",
+          "values": { "fill": "fillMaxHeight" }
+        },
+        {
+          "op": "map-values",
+          "type": "lazy-column",
+          "field": "width",
+          "values": { "fill": "fillMaxWidth" }
+        },
+        {
+          "op": "map-values",
+          "type": "lazy-column",
+          "field": "height",
+          "values": { "fill": "fillMaxHeight" }
+        },
+        {
+          "op": "map-values",
+          "type": "lazy-row",
+          "field": "width",
+          "values": { "fill": "fillMaxWidth" }
+        },
+        {
+          "op": "map-values",
+          "type": "lazy-row",
+          "field": "height",
+          "values": { "fill": "fillMaxHeight" }
+        },
+        {
+          "op": "map-values",
+          "type": "lazy-vertical-grid",
+          "field": "width",
+          "values": { "fill": "fillMaxWidth" }
+        },
+        {
+          "op": "map-values",
+          "type": "lazy-vertical-grid",
+          "field": "height",
+          "values": { "fill": "fillMaxHeight" }
+        },
+        {
+          "op": "map-values",
+          "type": "flow-row",
+          "field": "width",
+          "values": { "fill": "fillMaxWidth" }
+        },
+        {
+          "op": "map-values",
+          "type": "flow-row",
+          "field": "height",
+          "values": { "fill": "fillMaxHeight" }
+        },
+        {
+          "op": "map-values",
+          "type": "spacer",
+          "field": "width",
+          "values": { "fill": "fillMaxWidth" }
+        },
+        {
+          "op": "map-values",
+          "type": "spacer",
+          "field": "height",
+          "values": { "fill": "fillMaxHeight" }
+        },
+        {
+          "op": "map-values",
+          "type": "horizontal-pager",
+          "field": "width",
+          "values": { "fill": "fillMaxWidth" }
+        },
+        {
+          "op": "map-values",
+          "type": "horizontal-pager",
+          "field": "height",
+          "values": { "fill": "fillMaxHeight" }
+        },
+        {
+          "op": "map-values",
+          "type": "text",
+          "field": "width",
+          "values": { "fill": "fillMaxWidth" }
+        },
+        {
+          "op": "map-values",
+          "type": "text",
+          "field": "height",
+          "values": { "fill": "fillMaxHeight" }
+        },
+        {
+          "op": "map-values",
+          "type": "image",
+          "field": "width",
+          "values": { "fill": "fillMaxWidth" }
+        },
+        {
+          "op": "map-values",
+          "type": "image",
+          "field": "height",
+          "values": { "fill": "fillMaxHeight" }
+        },
+        {
+          "op": "map-values",
+          "type": "button",
+          "field": "width",
+          "values": { "fill": "fillMaxWidth" }
+        },
+        {
+          "op": "map-values",
+          "type": "button",
+          "field": "height",
+          "values": { "fill": "fillMaxHeight" }
+        },
+        {
+          "op": "map-values",
+          "type": "text-field",
+          "field": "width",
+          "values": { "fill": "fillMaxWidth" }
+        },
+        {
+          "op": "map-values",
+          "type": "text-field",
+          "field": "height",
+          "values": { "fill": "fillMaxHeight" }
+        },
+        {
+          "op": "map-values",
+          "type": "card",
+          "field": "width",
+          "values": { "fill": "fillMaxWidth" }
+        },
+        {
+          "op": "map-values",
+          "type": "card",
+          "field": "height",
+          "values": { "fill": "fillMaxHeight" }
+        },
+        {
+          "op": "map-values",
+          "type": "slider",
+          "field": "width",
+          "values": { "fill": "fillMaxWidth" }
+        },
+        {
+          "op": "map-values",
+          "type": "search-bar",
+          "field": "width",
+          "values": { "fill": "fillMaxWidth" }
+        },
+        {
+          "op": "map-values",
+          "type": "search-bar",
+          "field": "height",
+          "values": { "fill": "fillMaxHeight" }
+        },
+        {
+          "op": "map-values",
+          "type": "secure-text-field",
+          "field": "width",
+          "values": { "fill": "fillMaxWidth" }
+        },
+        {
+          "op": "map-values",
+          "type": "secure-text-field",
+          "field": "height",
+          "values": { "fill": "fillMaxHeight" }
+        },
+        {
+          "op": "map-values",
+          "type": "carousel",
+          "field": "width",
+          "values": { "fill": "fillMaxWidth" }
+        },
+        {
+          "op": "map-values",
+          "type": "carousel",
+          "field": "height",
+          "values": { "fill": "fillMaxHeight" }
+        },
+        {
+          "op": "map-values",
+          "type": "pull-to-refresh",
+          "field": "width",
+          "values": { "fill": "fillMaxWidth" }
+        },
+        {
+          "op": "map-values",
+          "type": "pull-to-refresh",
+          "field": "height",
+          "values": { "fill": "fillMaxHeight" }
+        },
+        {
+          "op": "map-values",
+          "type": "swipe-to-dismiss",
+          "field": "width",
+          "values": { "fill": "fillMaxWidth" }
+        },
+        {
+          "op": "map-values",
+          "type": "swipe-to-dismiss",
+          "field": "height",
+          "values": { "fill": "fillMaxHeight" }
+        }
+      ]
+    },
+    {
+      "from": 26,
+      "to": 27,
       "steps": [
         {
           "op": "field-to-marking",
