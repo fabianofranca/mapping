@@ -560,6 +560,10 @@ A marking can be **decorative**: a child like any marking that is never a parent
 - **Proposals.** A proposal that creates or changes a decorative marking is written at proposal `formatVersion` 13 (only then; a proposal that never touches the flag keeps its version).
 - **Compatibility.** A server earlier than 0.62.0 does not know schema v25: it opens a project that holds the flag as read-only (`read-only`).
 
+### Change in 0.137.1 — Material 3 card enabled and disabled look (delivery #5619)
+
+Patch: no tool, argument or error code changes; schema (34) and formats (specialization `formatVersion` 46, component `formatVersion` 5) unchanged. The Material 3 (Compose) library goes to version 26: the `card` type gains the `enabled` field, `render_container` and `render_marking` draw the disabled look of the three styles, and `get_code_hints` writes `enabled = false` for a disabled card.
+
 ### Change in 0.137.0 — child layout (delivery #5491)
 
 Minor: `create_marking`, `update_marking` and the nodes of `create_tree`/`update_tree` gain keys, `get_code_hints` gains `position` and `layout`, and the layout of `plan_changes`, `propose_changes` and the previews follows a new rule. Schema 34, proposal `formatVersion` 23 and the formats below are provisional until the closing renumbers them.
