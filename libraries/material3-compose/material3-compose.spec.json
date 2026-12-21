@@ -24,14 +24,26 @@
           "weight": "Modifier.weight({weight}f)",
           "align": "Modifier.align(Alignment.{align})"
         },
-        "none": { "align": "Modifier.align(Alignment.{place})" },
-        "grid": { "span": "GridItemSpan({span})" },
+        "none": {
+          "align": "Modifier.align(Alignment.{place})"
+        },
+        "grid": {
+          "span": "GridItemSpan({span})"
+        },
         "values": {
           "row": {
-            "align": { "start": "Top", "center": "CenterVertically", "end": "Bottom" }
+            "align": {
+              "start": "Top",
+              "center": "CenterVertically",
+              "end": "Bottom"
+            }
           },
           "column": {
-            "align": { "start": "Start", "center": "CenterHorizontally", "end": "End" }
+            "align": {
+              "start": "Start",
+              "center": "CenterHorizontally",
+              "end": "End"
+            }
           },
           "none": {
             "place": {
@@ -14576,60 +14588,22 @@
         {
           "id": "navigation-bar",
           "name": "Navigation bar",
-          "description": "Bottom navigation bar with three to five destinations. Each row of Items is a destination.",
+          "description": "Bottom navigation bar with three to five destinations. Each destination is a `navigation-bar-item` child marking.",
           "usage": {
             "when": "Switching between three to five top-level destinations of the app on a compact window, such as a phone.",
             "whenNot": "More destinations, or a wide window: navigation-rail or navigation-drawer. Actions of the current screen: bottom-app-bar. Content views inside a screen: tabs.",
             "aliases": ["bottom navigation", "bottom nav", "tab bar"],
-            "related": ["navigation-rail", "navigation-drawer", "tabs", "bottom-app-bar"]
+            "related": [
+              "navigation-bar-item",
+              "navigation-rail",
+              "navigation-drawer",
+              "tabs",
+              "bottom-app-bar"
+            ]
           },
           "component": "components/navigation-bar.json",
           "doc": "docs/navigation-bar.md",
           "fields": [
-            {
-              "key": "items",
-              "label": "items",
-              "type": "table",
-              "required": true,
-              "columns": [
-                {
-                  "key": "label",
-                  "label": "Label",
-                  "type": "string",
-                  "required": true,
-                  "description": "Text of the destination."
-                },
-                {
-                  "key": "icon",
-                  "label": "Icon",
-                  "type": "icon",
-                  "description": "Icon of the destination."
-                },
-                {
-                  "key": "iconDescription",
-                  "label": "Icon description",
-                  "type": "string",
-                  "description": "Accessible description of the icon, for an item with no text (icon only); with `label` filled, the text already names the item. Empty with no label = a pending item."
-                },
-                {
-                  "key": "selected",
-                  "label": "Selected",
-                  "type": "enum",
-                  "default": "false",
-                  "options": ["true", "false"],
-                  "description": "true marks the current destination."
-                }
-              ],
-              "description": "One destination per row, in the order they appear in the bar (three to five)."
-            },
-            {
-              "key": "alwaysShowLabel",
-              "label": "alwaysShowLabel",
-              "type": "enum",
-              "default": "true",
-              "options": ["true", "false"],
-              "description": "false shows the label only on the selected destination."
-            },
             {
               "key": "interaction",
               "label": "interaction",
@@ -14738,7 +14712,7 @@
             "compose": {
               "symbol": "androidx.compose.material3.NavigationBar",
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/NavigationBar.kt",
-              "notes": "One `NavigationBarItem` per row of `items`, inside `NavigationBar { … }`: `selected`, `onClick`, `icon = { Icon(Icons.Filled.<icon>, contentDescription = <iconDescription>) }`, `label = { Text(<label>) }` and `alwaysShowLabel = <alwaysShowLabel>` (an item parameter, not a bar one). Inside a Scaffold, the bar goes in `bottomBar`. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. `iconDescription` names an icon-only row (no `label`), and is `null` when the row has a `label` that already names it. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "notes": "The destinations are the child markings (`navigation-bar-item`, three to five): they are written inside `NavigationBar { … }`, each one as its own call. Inside a Scaffold, the bar goes in `bottomBar`.",
               "params": {
                 "containerColor": "containerColor",
                 "contentColor": "contentColor",
@@ -14824,126 +14798,33 @@
               },
               "formats": {
                 "tonalElevation": "{value}.dp"
+              },
+              "slots": {
+                "content": "content"
               }
             }
           },
           "examples": [
             {
-              "name": "Always with label",
-              "values": {
-                "alwaysShowLabel": "true",
-                "items": [
-                  {
-                    "label": "Home",
-                    "icon": "home",
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Search",
-                    "icon": "search",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Profile",
-                    "icon": "person",
-                    "selected": "false"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "Label only on the active one",
-              "values": {
-                "alwaysShowLabel": "false",
-                "items": [
-                  {
-                    "label": "Home",
-                    "icon": "home",
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Search",
-                    "icon": "search",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Profile",
-                    "icon": "person",
-                    "selected": "false"
-                  }
-                ]
-              }
+              "name": "Default",
+              "values": {}
             },
             {
               "name": "Hovered",
               "values": {
-                "alwaysShowLabel": "true",
-                "interaction": "hovered",
-                "items": [
-                  {
-                    "label": "Home",
-                    "icon": "home",
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Search",
-                    "icon": "search",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Profile",
-                    "icon": "person",
-                    "selected": "false"
-                  }
-                ]
+                "interaction": "hovered"
               }
             },
             {
               "name": "Focused",
               "values": {
-                "alwaysShowLabel": "true",
-                "interaction": "focused",
-                "items": [
-                  {
-                    "label": "Home",
-                    "icon": "home",
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Search",
-                    "icon": "search",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Profile",
-                    "icon": "person",
-                    "selected": "false"
-                  }
-                ]
+                "interaction": "focused"
               }
             },
             {
               "name": "Pressed",
               "values": {
-                "alwaysShowLabel": "true",
-                "interaction": "pressed",
-                "items": [
-                  {
-                    "label": "Home",
-                    "icon": "home",
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Search",
-                    "icon": "search",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Profile",
-                    "icon": "person",
-                    "selected": "false"
-                  }
-                ]
+                "interaction": "pressed"
               }
             }
           ],
@@ -14955,18 +14836,119 @@
             }
           ],
           "accessibility": {
-            "role": "navigation",
-            "parts": [
-              {
-                "id": "item",
-                "name": "Item",
-                "when": "items",
-                "role": "tab",
-                "label": {
-                  "fields": ["items.label", "items.iconDescription"]
-                }
-              }
+            "role": "navigation"
+          },
+          "slots": [
+            {
+              "id": "content",
+              "name": "Items",
+              "description": "The destinations (the `content` lambda of `NavigationBar`).",
+              "accepts": ["navigation-bar-item"]
+            }
+          ]
+        },
+        {
+          "id": "navigation-bar-item",
+          "name": "Navigation bar item",
+          "description": "One destination of a navigation bar: icon and label; the selected one carries the indicator.",
+          "usage": {
+            "when": "A destination of a `navigation-bar`: one per top-level destination, inside the bar.",
+            "whenNot": "Outside a bar: the same destination in a side rail is `navigation-rail-item`, in a sheet `navigation-drawer-item`.",
+            "related": [
+              "navigation-bar",
+              "short-navigation-bar-item",
+              "navigation-rail-item"
             ]
+          },
+          "component": "components/navigation-bar-item.json",
+          "doc": "docs/navigation-bar-item.md",
+          "fields": [
+            {
+              "key": "label",
+              "label": "label",
+              "type": "string",
+              "required": true,
+              "description": "Text of the destination."
+            },
+            {
+              "key": "icon",
+              "label": "icon",
+              "type": "icon",
+              "description": "Icon of the destination."
+            },
+            {
+              "key": "iconContentDescription",
+              "label": "iconContentDescription",
+              "type": "string",
+              "description": "Accessible description of the icon, for an item with no text (icon only); with `label` filled, the text already names the item. Empty with no label = a pending item.",
+              "codeOnly": true
+            },
+            {
+              "key": "selected",
+              "label": "selected",
+              "type": "enum",
+              "default": "false",
+              "options": ["true", "false"],
+              "description": "true marks the current destination."
+            },
+            {
+              "key": "alwaysShowLabel",
+              "label": "alwaysShowLabel",
+              "type": "enum",
+              "default": "true",
+              "options": ["true", "false"],
+              "description": "false shows the label only when the item is selected."
+            }
+          ],
+          "code": {
+            "compose": {
+              "symbol": "androidx.compose.material3.NavigationBarItem",
+              "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/NavigationBar.kt",
+              "notes": "Stable, no opt-in. inside `NavigationBar { … }`: `selected`, `onClick = { /* screen logic */ }`, `icon = { Icon(Icons.Filled.<icon>, contentDescription = <iconContentDescription>) }` and `label = { Text(<label>) }` and `alwaysShowLabel = <alwaysShowLabel>`. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. `iconContentDescription` names an icon-only item (no `label`), and is `null` when the item has a `label` that already names it. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "params": {
+                "selected": "selected",
+                "label": "label",
+                "alwaysShowLabel": "alwaysShowLabel"
+              },
+              "formats": {
+                "label": "{ Text(\"{value}\") }"
+              }
+            }
+          },
+          "examples": [
+            {
+              "name": "Selected with label",
+              "values": {
+                "label": "Home",
+                "icon": "home",
+                "selected": "true",
+                "alwaysShowLabel": "true"
+              }
+            },
+            {
+              "name": "Unselected",
+              "values": {
+                "label": "Search",
+                "icon": "search",
+                "selected": "false",
+                "alwaysShowLabel": "true"
+              }
+            },
+            {
+              "name": "Label only when selected",
+              "values": {
+                "label": "Search",
+                "icon": "search",
+                "selected": "false",
+                "alwaysShowLabel": "false"
+              }
+            }
+          ],
+          "accessibility": {
+            "role": "tab",
+            "label": {
+              "fields": ["label", "iconContentDescription"]
+            }
           }
         },
         {
@@ -25281,7 +25263,7 @@
         {
           "id": "navigation-rail",
           "name": "Navigation rail",
-          "description": "Side navigation bar for wide screens. The narrow rail (rail), the wide (wide) and the wide modal (modal-wide) have one destination per row of Items.",
+          "description": "Side navigation bar for wide screens. The narrow rail (rail), the wide (wide) and the wide modal (modal-wide) take their destinations as child markings: `navigation-rail-item` in the rail, `wide-navigation-rail-item` in the other two.",
           "usage": {
             "when": "Switch between three to seven top-level destinations on a medium or wide window, such as a tablet or a desktop, in a bar on the side of the screen.",
             "whenNot": "A phone-sized window: navigation-bar. Many destinations or a drawer of sections: navigation-drawer. Views inside one screen: tabs.",
@@ -25292,6 +25274,8 @@
               "vertical navigation"
             ],
             "related": [
+              "navigation-rail-item",
+              "wide-navigation-rail-item",
               "navigation-bar",
               "navigation-drawer",
               "short-navigation-bar",
@@ -25301,42 +25285,6 @@
           "component": "components/navigation-rail.json",
           "doc": "docs/navigation-rail.md",
           "fields": [
-            {
-              "key": "items",
-              "label": "items",
-              "type": "table",
-              "required": true,
-              "columns": [
-                {
-                  "key": "label",
-                  "label": "Label",
-                  "type": "string",
-                  "required": true,
-                  "description": "Text of the destination."
-                },
-                {
-                  "key": "icon",
-                  "label": "Icon",
-                  "type": "icon",
-                  "description": "Icon of the destination."
-                },
-                {
-                  "key": "iconDescription",
-                  "label": "Icon description",
-                  "type": "string",
-                  "description": "Accessible description of the icon, for an item with no text (icon only); with `label` filled, the text already names the item. Empty with no label = a pending item."
-                },
-                {
-                  "key": "selected",
-                  "label": "Selected",
-                  "type": "enum",
-                  "default": "false",
-                  "options": ["true", "false"],
-                  "description": "true marks the current destination."
-                }
-              ],
-              "description": "One destination per row, in the order they appear in the rail, from top to bottom."
-            },
             {
               "key": "style",
               "label": "style",
@@ -25351,15 +25299,7 @@
               "type": "enum",
               "default": "Expanded",
               "options": ["Collapsed", "Expanded"],
-              "description": "Only for wide and modal-wide: Expanded shows the icon beside the label; Collapsed, the icon above (rememberWideNavigationRailState)."
-            },
-            {
-              "key": "alwaysShowLabel",
-              "label": "alwaysShowLabel",
-              "type": "enum",
-              "default": "true",
-              "options": ["true", "false"],
-              "description": "Only for rail: false shows the label only on the selected destination."
+              "description": "Only for wide and modal-wide: Expanded shows the icon beside the label; Collapsed, the icon above (rememberWideNavigationRailState). The wide items read it."
             },
             {
               "key": "interaction",
@@ -25811,7 +25751,7 @@
             "compose": {
               "symbol": "androidx.compose.material3.NavigationRail",
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/NavigationRail.kt",
-              "notes": "Stable, no opt-in. One `NavigationRailItem` per row of `items`, inside `NavigationRail { … }`: `selected = <selected>`, `onClick = { /* screen logic */ }`, `icon = { Icon(Icons.Filled.<icon>, contentDescription = <iconDescription>) }`, `label = { Text(<label>) }` and `alwaysShowLabel = <alwaysShowLabel>` (an item parameter, not a rail one). The rail's `header = { … }` slot (a FAB or the menu button) is not a field. The minimum width is 80 dp, coming from the composable; the height fills the screen (`fillMaxHeight`). The Scaffold has no slot for the rail: it goes in a `Row` before the content, inside `content = { innerPadding -> Row(Modifier.padding(innerPadding)) { rail; Box(Modifier.weight(1f)) { … } } }`. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. `iconDescription` names an icon-only row (no `label`), and is `null` when the row has a `label` that already names it. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "notes": "Stable, no opt-in. The destinations are the child markings (`navigation-rail-item` in `NavigationRail { … }`, `wide-navigation-rail-item` in the wide rails), each one as its own call. The rail's `header = { … }` slot (a FAB or the menu button) is not a field. The minimum width is 80 dp, coming from the composable; the height fills the screen (`fillMaxHeight`). The Scaffold has no slot for the rail: it goes in a `Row` before the content, inside `content = { innerPadding -> Row(Modifier.padding(innerPadding)) { rail; Box(Modifier.weight(1f)) { … } } }`.",
               "variants": {
                 "field": "style",
                 "cases": {
@@ -26246,6 +26186,9 @@
                   "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 }
+              },
+              "slots": {
+                "content": "content"
               }
             }
           },
@@ -26253,148 +26196,28 @@
             {
               "name": "Narrow rail",
               "values": {
-                "style": "rail",
-                "alwaysShowLabel": "true",
-                "items": [
-                  {
-                    "label": "Home",
-                    "icon": "home",
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Search",
-                    "icon": "search",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Profile",
-                    "icon": "person",
-                    "selected": "false"
-                  }
-                ]
+                "style": "rail"
               }
             },
             {
               "name": "Expanded wide",
               "values": {
                 "style": "wide",
-                "initialValue": "Expanded",
-                "items": [
-                  {
-                    "label": "Home",
-                    "icon": "home",
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Search",
-                    "icon": "search",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Profile",
-                    "icon": "person",
-                    "selected": "false"
-                  }
-                ]
+                "initialValue": "Expanded"
+              }
+            },
+            {
+              "name": "Collapsed wide",
+              "values": {
+                "style": "wide",
+                "initialValue": "Collapsed"
               }
             },
             {
               "name": "Expanded modal",
               "values": {
                 "style": "modal-wide",
-                "initialValue": "Expanded",
-                "items": [
-                  {
-                    "label": "Home",
-                    "icon": "home",
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Search",
-                    "icon": "search",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Profile",
-                    "icon": "person",
-                    "selected": "false"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "Hovered",
-              "values": {
-                "style": "rail",
-                "alwaysShowLabel": "true",
-                "interaction": "hovered",
-                "items": [
-                  {
-                    "label": "Home",
-                    "icon": "home",
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Search",
-                    "icon": "search",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Profile",
-                    "icon": "person",
-                    "selected": "false"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "Focused",
-              "values": {
-                "style": "rail",
-                "alwaysShowLabel": "true",
-                "interaction": "focused",
-                "items": [
-                  {
-                    "label": "Home",
-                    "icon": "home",
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Search",
-                    "icon": "search",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Profile",
-                    "icon": "person",
-                    "selected": "false"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "Pressed",
-              "values": {
-                "style": "rail",
-                "alwaysShowLabel": "true",
-                "interaction": "pressed",
-                "items": [
-                  {
-                    "label": "Home",
-                    "icon": "home",
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Search",
-                    "icon": "search",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Profile",
-                    "icon": "person",
-                    "selected": "false"
-                  }
-                ]
+                "initialValue": "Expanded"
               }
             }
           ],
@@ -26403,32 +26226,194 @@
               "kind": "diverges",
               "message": "compose: the drawing has no scrim or `header`, and `modal-wide` draws only the sheet; mark them as separate markings and pass `header` in the code.",
               "ref": "docs/navigation-rail.md"
-            },
-            {
-              "kind": "diverges",
-              "message": "compose: every item needs a label; an icon-only item (round 56 x 56 indicator) cannot be drawn, so mark it separately and write it in the code by hand.",
-              "ref": "docs/navigation-rail.md"
             }
           ],
           "accessibility": {
-            "role": "navigation",
-            "parts": [
-              {
-                "id": "item",
-                "name": "Item",
-                "when": "items",
-                "role": "tab",
-                "label": {
-                  "fields": ["items.label", "items.iconDescription"]
-                }
+            "role": "navigation"
+          },
+          "slots": [
+            {
+              "id": "content",
+              "name": "Items",
+              "description": "The destinations (the `content` lambda of the rail).",
+              "accepts": ["navigation-rail-item", "wide-navigation-rail-item"]
+            }
+          ]
+        },
+        {
+          "id": "navigation-rail-item",
+          "name": "Navigation rail item",
+          "description": "One destination of the narrow navigation rail: the icon above the label, or only the icon.",
+          "usage": {
+            "when": "A destination of a `navigation-rail` of style `rail`.",
+            "whenNot": "In a wide or modal-wide rail: `wide-navigation-rail-item`.",
+            "related": ["navigation-rail", "wide-navigation-rail-item"]
+          },
+          "component": "components/navigation-rail-item.json",
+          "doc": "docs/navigation-rail-item.md",
+          "fields": [
+            {
+              "key": "label",
+              "label": "label",
+              "type": "string",
+              "required": false,
+              "description": "Text of the destination."
+            },
+            {
+              "key": "icon",
+              "label": "icon",
+              "type": "icon",
+              "description": "Icon of the destination."
+            },
+            {
+              "key": "iconContentDescription",
+              "label": "iconContentDescription",
+              "type": "string",
+              "description": "Accessible description of the icon, for an item with no text (icon only); with `label` filled, the text already names the item. Empty with no label = a pending item.",
+              "codeOnly": true
+            },
+            {
+              "key": "selected",
+              "label": "selected",
+              "type": "enum",
+              "default": "false",
+              "options": ["true", "false"],
+              "description": "true marks the current destination."
+            },
+            {
+              "key": "alwaysShowLabel",
+              "label": "alwaysShowLabel",
+              "type": "enum",
+              "default": "true",
+              "options": ["true", "false"],
+              "description": "false shows the label only when the item is selected."
+            }
+          ],
+          "code": {
+            "compose": {
+              "symbol": "androidx.compose.material3.NavigationRailItem",
+              "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/NavigationRail.kt",
+              "notes": "Stable, no opt-in. inside `NavigationRail { … }`: `selected`, `onClick = { /* screen logic */ }`, `icon = { Icon(Icons.Filled.<icon>, contentDescription = <iconContentDescription>) }` and `label = { Text(<label>) }` and `alwaysShowLabel = <alwaysShowLabel>`; an item with no `label` is the icon-only one (`label = null`, with `iconContentDescription`). Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. `iconContentDescription` names an icon-only item (no `label`), and is `null` when the item has a `label` that already names it. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "params": {
+                "selected": "selected",
+                "label": "label",
+                "alwaysShowLabel": "alwaysShowLabel"
+              },
+              "formats": {
+                "label": "{ Text(\"{value}\") }"
               }
-            ]
+            }
+          },
+          "examples": [
+            {
+              "name": "Selected with label",
+              "values": {
+                "label": "Home",
+                "icon": "home",
+                "selected": "true",
+                "alwaysShowLabel": "true"
+              }
+            },
+            {
+              "name": "Icon only",
+              "values": {
+                "icon": "home",
+                "selected": "false",
+                "iconContentDescription": "Home"
+              }
+            }
+          ],
+          "accessibility": {
+            "role": "tab",
+            "label": {
+              "fields": ["label", "iconContentDescription"]
+            }
+          }
+        },
+        {
+          "id": "wide-navigation-rail-item",
+          "name": "Wide navigation rail item",
+          "description": "One destination of a wide navigation rail: the icon above the label when collapsed, beside it when expanded.",
+          "usage": {
+            "when": "A destination of a `navigation-rail` of style `wide` or `modal-wide`.",
+            "whenNot": "In the narrow rail: `navigation-rail-item`.",
+            "related": ["navigation-rail", "navigation-rail-item"]
+          },
+          "component": "components/wide-navigation-rail-item.json",
+          "doc": "docs/wide-navigation-rail-item.md",
+          "fields": [
+            {
+              "key": "label",
+              "label": "label",
+              "type": "string",
+              "required": true,
+              "description": "Text of the destination."
+            },
+            {
+              "key": "icon",
+              "label": "icon",
+              "type": "icon",
+              "description": "Icon of the destination."
+            },
+            {
+              "key": "iconContentDescription",
+              "label": "iconContentDescription",
+              "type": "string",
+              "description": "Accessible description of the icon, for an item with no text (icon only); with `label` filled, the text already names the item. Empty with no label = a pending item.",
+              "codeOnly": true
+            },
+            {
+              "key": "selected",
+              "label": "selected",
+              "type": "enum",
+              "default": "false",
+              "options": ["true", "false"],
+              "description": "true marks the current destination."
+            }
+          ],
+          "code": {
+            "compose": {
+              "symbol": "androidx.compose.material3.WideNavigationRailItem",
+              "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/WideNavigationRail.kt",
+              "notes": "Stable, no opt-in. inside `WideNavigationRail { … }`: `selected`, `onClick = { /* screen logic */ }`, `icon = { Icon(Icons.Filled.<icon>, contentDescription = <iconContentDescription>) }` and `label = { Text(<label>) }`, and `railExpanded = state.currentValue == WideNavigationRailValue.Expanded` (the rail's state, which the rail marking draws from its `initialValue`; the item reads it, it is not a field). Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. `iconContentDescription` names an icon-only item (no `label`), and is `null` when the item has a `label` that already names it. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "params": {
+                "selected": "selected",
+                "label": "label"
+              },
+              "formats": {
+                "label": "{ Text(\"{value}\") }"
+              }
+            }
+          },
+          "examples": [
+            {
+              "name": "Selected",
+              "values": {
+                "label": "Home",
+                "icon": "home",
+                "selected": "true"
+              }
+            },
+            {
+              "name": "Unselected",
+              "values": {
+                "label": "Search",
+                "icon": "search",
+                "selected": "false"
+              }
+            }
+          ],
+          "accessibility": {
+            "role": "tab",
+            "label": {
+              "fields": ["label", "iconContentDescription"]
+            }
           }
         },
         {
           "id": "short-navigation-bar",
           "name": "Short navigation bar",
-          "description": "Short bottom navigation bar with three to six destinations. Each row of Items is a destination; the icon sits above or beside the label.",
+          "description": "Short bottom navigation bar with three to six destinations. Each destination is a `short-navigation-bar-item` child marking.",
           "usage": {
             "when": "Switch between three to six top-level destinations on a compact window, in a shorter bar than the navigation bar, with the icon beside or above the label.",
             "whenNot": "The regular bottom navigation: navigation-bar. A wide window: navigation-rail. Views inside one screen: tabs.",
@@ -26437,47 +26422,16 @@
               "short bottom bar",
               "bottom navigation"
             ],
-            "related": ["navigation-bar", "navigation-rail", "tabs"]
+            "related": [
+              "short-navigation-bar-item",
+              "navigation-bar",
+              "navigation-rail",
+              "tabs"
+            ]
           },
           "component": "components/short-navigation-bar.json",
           "doc": "docs/short-navigation-bar.md",
           "fields": [
-            {
-              "key": "items",
-              "label": "items",
-              "type": "table",
-              "required": true,
-              "columns": [
-                {
-                  "key": "label",
-                  "label": "Label",
-                  "type": "string",
-                  "required": true,
-                  "description": "Text of the destination."
-                },
-                {
-                  "key": "icon",
-                  "label": "Icon",
-                  "type": "icon",
-                  "description": "Icon of the destination."
-                },
-                {
-                  "key": "iconDescription",
-                  "label": "Icon description",
-                  "type": "string",
-                  "description": "Accessible description of the icon, for an item with no text (icon only); with `label` filled, the text already names the item. Empty with no label = a pending item."
-                },
-                {
-                  "key": "selected",
-                  "label": "Selected",
-                  "type": "enum",
-                  "default": "false",
-                  "options": ["true", "false"],
-                  "description": "true marks the current destination."
-                }
-              ],
-              "description": "One destination per row, in the order they appear in the bar (three to five with the icon above; up to six with the icon beside)."
-            },
             {
               "key": "arrangement",
               "label": "arrangement",
@@ -26485,21 +26439,6 @@
               "default": "EqualWeight",
               "options": ["EqualWeight", "Centered"],
               "description": "EqualWeight splits the width equally (narrow screens); Centered groups the items in the center (medium screens; the drawing takes 60%, 70%, 80% or 90% of the width with 3, 4, 5 or 6 items, and each item grows up to width/items when the content is larger)."
-            },
-            {
-              "key": "iconPosition",
-              "label": "iconPosition",
-              "type": "enum",
-              "default": "Top",
-              "options": ["Top", "Start"],
-              "description": "Top puts the icon above the label; Start puts the icon beside it (an item parameter, the same in all).",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: with `Start` the pill is the label plus 60 wide and overflows its item when the label exceeds item width minus 60; Compose wraps it; shorten labels",
-                  "ref": "docs/short-navigation-bar.md"
-                }
-              ]
             },
             {
               "key": "interaction",
@@ -26694,177 +26633,146 @@
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 }
               },
-              "notes": "Stable, no opt-in. One `ShortNavigationBarItem` per row of `items`, inside `ShortNavigationBar(arrangement = <arrangement>) { … }`: `selected = <selected>`, `onClick = { /* screen logic */ }`, `icon = { Icon(Icons.Filled.<icon>, contentDescription = <iconDescription>) }`, `label = { Text(<label>) }` (the `label` is nullable, but the bar always shows the label), and `iconPosition = <iconPosition>` (an item parameter, not a bar one: repeat the value in all). Inside a Scaffold, the bar goes in `bottomBar`. The minimum height is 64 dp, coming from the composable; the width is the screen's. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. `iconDescription` names an icon-only row (no `label`), and is `null` when the row has a `label` that already names it. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\")."
+              "notes": "The destinations are the child markings (`short-navigation-bar-item`, three to six): they are written inside `ShortNavigationBar(arrangement = <arrangement>) { … }`, each one as its own call. Inside a Scaffold, the bar goes in `bottomBar`. The minimum height is 64 dp, coming from the composable; the width is the screen's.",
+              "slots": {
+                "content": "content"
+              }
             }
           },
           "examples": [
             {
-              "name": "Icon above, distributed",
+              "name": "Distributed",
               "values": {
-                "arrangement": "EqualWeight",
-                "iconPosition": "Top",
-                "items": [
-                  {
-                    "label": "Home",
-                    "icon": "home",
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Search",
-                    "icon": "search",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Profile",
-                    "icon": "person",
-                    "selected": "false"
-                  }
-                ]
+                "arrangement": "EqualWeight"
               }
             },
             {
-              "name": "Icon beside, centered",
+              "name": "Centered",
               "values": {
-                "arrangement": "Centered",
-                "iconPosition": "Start",
-                "items": [
-                  {
-                    "label": "Home",
-                    "icon": "home",
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Search",
-                    "icon": "search",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Profile",
-                    "icon": "person",
-                    "selected": "false"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "Icon above, centered",
-              "values": {
-                "arrangement": "Centered",
-                "iconPosition": "Top",
-                "items": [
-                  {
-                    "label": "Home",
-                    "icon": "home",
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Search",
-                    "icon": "search",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Profile",
-                    "icon": "person",
-                    "selected": "false"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "Hovered",
-              "values": {
-                "arrangement": "EqualWeight",
-                "iconPosition": "Top",
-                "interaction": "hovered",
-                "items": [
-                  {
-                    "label": "Home",
-                    "icon": "home",
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Search",
-                    "icon": "search",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Profile",
-                    "icon": "person",
-                    "selected": "false"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "Focused",
-              "values": {
-                "arrangement": "EqualWeight",
-                "iconPosition": "Top",
-                "interaction": "focused",
-                "items": [
-                  {
-                    "label": "Home",
-                    "icon": "home",
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Search",
-                    "icon": "search",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Profile",
-                    "icon": "person",
-                    "selected": "false"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "Pressed",
-              "values": {
-                "arrangement": "EqualWeight",
-                "iconPosition": "Top",
-                "interaction": "pressed",
-                "items": [
-                  {
-                    "label": "Home",
-                    "icon": "home",
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Search",
-                    "icon": "search",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Profile",
-                    "icon": "person",
-                    "selected": "false"
-                  }
-                ]
+                "arrangement": "Centered"
               }
             }
           ],
           "accessibility": {
-            "role": "navigation",
-            "parts": [
-              {
-                "id": "item",
-                "name": "Item",
-                "when": "items",
-                "role": "tab",
-                "label": {
-                  "fields": ["items.label", "items.iconDescription"]
+            "role": "navigation"
+          },
+          "slots": [
+            {
+              "id": "content",
+              "name": "Items",
+              "description": "The destinations (the `content` lambda of `ShortNavigationBar`).",
+              "accepts": ["short-navigation-bar-item"]
+            }
+          ]
+        },
+        {
+          "id": "short-navigation-bar-item",
+          "name": "Short navigation bar item",
+          "description": "One destination of a short navigation bar: the icon above or beside the label.",
+          "usage": {
+            "when": "A destination of a `short-navigation-bar`.",
+            "whenNot": "Outside a short bar: `navigation-bar-item` for the plain bar.",
+            "related": ["short-navigation-bar", "navigation-bar-item"]
+          },
+          "component": "components/short-navigation-bar-item.json",
+          "doc": "docs/short-navigation-bar-item.md",
+          "fields": [
+            {
+              "key": "label",
+              "label": "label",
+              "type": "string",
+              "required": true,
+              "description": "Text of the destination."
+            },
+            {
+              "key": "icon",
+              "label": "icon",
+              "type": "icon",
+              "description": "Icon of the destination."
+            },
+            {
+              "key": "iconContentDescription",
+              "label": "iconContentDescription",
+              "type": "string",
+              "description": "Accessible description of the icon, for an item with no text (icon only); with `label` filled, the text already names the item. Empty with no label = a pending item.",
+              "codeOnly": true
+            },
+            {
+              "key": "selected",
+              "label": "selected",
+              "type": "enum",
+              "default": "false",
+              "options": ["true", "false"],
+              "description": "true marks the current destination."
+            },
+            {
+              "key": "iconPosition",
+              "label": "iconPosition",
+              "type": "enum",
+              "default": "Top",
+              "options": ["Top", "Start"],
+              "description": "Top puts the icon above the label; Start puts the icon beside it.",
+              "notices": [
+                {
+                  "kind": "diverges",
+                  "message": "compose: with `Start` the pill is the label plus 60 wide and overflows its item when the label exceeds item width minus 60; Compose wraps it; shorten labels",
+                  "ref": "docs/short-navigation-bar-item.md"
+                }
+              ]
+            }
+          ],
+          "code": {
+            "compose": {
+              "symbol": "androidx.compose.material3.ShortNavigationBarItem",
+              "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/ShortNavigationBar.kt",
+              "notes": "Stable, no opt-in. inside `ShortNavigationBar { … }`: `selected`, `onClick = { /* screen logic */ }`, `icon = { Icon(Icons.Filled.<icon>, contentDescription = <iconContentDescription>) }` and `label = { Text(<label>) }` (the `label` is nullable, but the bar always shows it), and `iconPosition = <iconPosition>` (an item parameter: repeat the value in every item). Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. `iconContentDescription` names an icon-only item (no `label`), and is `null` when the item has a `label` that already names it. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "params": {
+                "selected": "selected",
+                "label": "label",
+                "iconPosition": "iconPosition"
+              },
+              "formats": {
+                "label": "{ Text(\"{value}\") }"
+              },
+              "values": {
+                "iconPosition": {
+                  "Top": "NavigationItemIconPosition.Top",
+                  "Start": "NavigationItemIconPosition.Start"
                 }
               }
-            ]
+            }
+          },
+          "examples": [
+            {
+              "name": "Icon above",
+              "values": {
+                "label": "Home",
+                "icon": "home",
+                "selected": "true",
+                "iconPosition": "Top"
+              }
+            },
+            {
+              "name": "Icon beside",
+              "values": {
+                "label": "Home",
+                "icon": "home",
+                "selected": "true",
+                "iconPosition": "Start"
+              }
+            }
+          ],
+          "accessibility": {
+            "role": "tab",
+            "label": {
+              "fields": ["label", "iconContentDescription"]
+            }
           }
         },
         {
           "id": "navigation-drawer",
           "name": "Navigation drawer",
-          "description": "Side navigation sheet. Modal covers the screen with a scrim; dismissible pushes the content and is dismissable; permanent is always in view. Each row of Items is a destination.",
+          "description": "Side navigation sheet. Modal covers the screen with a scrim; dismissible pushes the content and is dismissable; permanent is always in view. Each destination is a `navigation-drawer-item` child marking, with `divider` and `text` markings between them.",
           "usage": {
             "when": "A side sheet with the destinations of the app, for many top-level destinations or for a window wide enough to keep it open. Modal covers the screen, dismissible pushes the content and permanent stays.",
             "whenNot": "Three to five destinations on a phone: navigation-bar. A narrow bar of icons on a tablet: navigation-rail. Actions of one screen: dropdown-menu.",
@@ -26876,6 +26784,7 @@
               "menu of destinations"
             ],
             "related": [
+              "navigation-drawer-item",
               "navigation-rail",
               "navigation-bar",
               "top-app-bar",
@@ -26899,48 +26808,6 @@
               "default": "modal",
               "options": ["modal", "dismissible", "permanent"],
               "description": "modal (ModalNavigationDrawer), dismissible (DismissibleNavigationDrawer) or permanent (PermanentNavigationDrawer)."
-            },
-            {
-              "key": "items",
-              "label": "items",
-              "type": "table",
-              "required": true,
-              "columns": [
-                {
-                  "key": "label",
-                  "label": "Label",
-                  "type": "string",
-                  "required": true,
-                  "description": "Text of the destination."
-                },
-                {
-                  "key": "icon",
-                  "label": "Icon",
-                  "type": "icon",
-                  "description": "Icon of the destination."
-                },
-                {
-                  "key": "iconDescription",
-                  "label": "Icon description",
-                  "type": "string",
-                  "description": "Accessible description of the icon, for an item with no text (icon only); with `label` filled, the text already names the item. Empty with no label = a pending item."
-                },
-                {
-                  "key": "selected",
-                  "label": "Selected",
-                  "type": "enum",
-                  "default": "false",
-                  "options": ["true", "false"],
-                  "description": "true marks the current destination."
-                },
-                {
-                  "key": "badge",
-                  "label": "Badge",
-                  "type": "string",
-                  "description": "Short text at the end of the row (a counter, for example). Empty = no badge."
-                }
-              ],
-              "description": "One destination per row, in the order they appear in the sheet."
             },
             {
               "key": "interaction",
@@ -27009,20 +26876,20 @@
             "compose": {
               "symbol": "androidx.compose.material3.ModalNavigationDrawer",
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/NavigationDrawer.kt",
-              "notes": "Stable, no opt-in. `ModalNavigationDrawer(drawerContent = { ModalDrawerSheet { … } }, drawerState = rememberDrawerState(DrawerValue.Closed)) { <screen content> }`; inside the `ModalDrawerSheet`: one `NavigationDrawerItem` per row of `items`: `label = { Text(<label>) }`, `selected = <selected>`, `onClick = { /* screen logic */ }`, `icon = { Icon(Icons.Filled.<icon>, contentDescription = <iconDescription>) }` (nullable), `badge = { Text(<badge>) }` (nullable) and `modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)`; the `headline` becomes a `Text(<headline>, Modifier.padding(16.dp), style = MaterialTheme.typography.titleSmall)` before the items. The marking is the sheet: the screen content goes in the last parameter (`content`) and the scrim belongs to the composable. Open and close: `drawerState.open()` and `close()` in a coroutine. The drawer wraps the `Scaffold` (`ModalNavigationDrawer { Scaffold { … } }`), it does not take a slot of it. The width (up to 360 dp) belongs to the composable, and `Modifier.width(<marking width>.dp)` adjusts the sheet. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. `iconDescription` names an icon-only row (no `label`), and is `null` when the row has a `label` that already names it. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "notes": "Stable, no opt-in. `ModalNavigationDrawer(drawerContent = { ModalDrawerSheet { … } }, drawerState = rememberDrawerState(DrawerValue.Closed)) { <screen content> }`; inside the `ModalDrawerSheet` go the child markings (`navigation-drawer-item`, `divider`, `text`), each one as its own call; the `headline` becomes a `Text(<headline>, Modifier.padding(16.dp), style = MaterialTheme.typography.titleSmall)` before the items. The marking is the sheet: the screen content goes in the last parameter (`content`) and the scrim belongs to the composable. Open and close: `drawerState.open()` and `close()` in a coroutine. The drawer wraps the `Scaffold` (`ModalNavigationDrawer { Scaffold { … } }`), it does not take a slot of it. The width (up to 360 dp) belongs to the composable, and `Modifier.width(<marking width>.dp)` adjusts the sheet. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`.",
               "variants": {
                 "field": "style",
                 "cases": {
                   "dismissible": {
                     "symbol": "androidx.compose.material3.DismissibleNavigationDrawer",
-                    "notes": "Stable, no opt-in. `DismissibleNavigationDrawer(drawerContent = { DismissibleDrawerSheet { … } }, drawerState = rememberDrawerState(DrawerValue.Closed)) { <screen content> }`; inside the `DismissibleDrawerSheet`: one `NavigationDrawerItem` per row of `items`: `label = { Text(<label>) }`, `selected = <selected>`, `onClick = { /* screen logic */ }`, `icon = { Icon(Icons.Filled.<icon>, contentDescription = null) }` (nullable), `badge = { Text(<badge>) }` (nullable) and `modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)`; the `headline` becomes a `Text(<headline>, Modifier.padding(16.dp), style = MaterialTheme.typography.titleSmall)` before the items. No scrim: when opened, the sheet pushes the content beside it. Open and close: `drawerState.open()` and `close()` in a coroutine. The drawer wraps the `Scaffold` (`DismissibleNavigationDrawer { Scaffold { … } }`), it does not take a slot of it. The width (up to 360 dp) belongs to the composable. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+                    "notes": "Stable, no opt-in. `DismissibleNavigationDrawer(drawerContent = { DismissibleDrawerSheet { … } }, drawerState = rememberDrawerState(DrawerValue.Closed)) { <screen content> }`; inside the `DismissibleDrawerSheet`: the child markings (`navigation-drawer-item`, `divider`, `text`) go inside, each one as its own call; the `headline` becomes a `Text(<headline>, Modifier.padding(16.dp), style = MaterialTheme.typography.titleSmall)` before them. No scrim: when opened, the sheet pushes the content beside it. Open and close: `drawerState.open()` and `close()` in a coroutine. The drawer wraps the `Scaffold` (`DismissibleNavigationDrawer { Scaffold { … } }`), it does not take a slot of it. The width (up to 360 dp) belongs to the composable. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
                     "params": {
                       "scrimColor": null
                     }
                   },
                   "permanent": {
                     "symbol": "androidx.compose.material3.PermanentNavigationDrawer",
-                    "notes": "Stable, no opt-in. `PermanentNavigationDrawer(drawerContent = { PermanentDrawerSheet { … } }) { <screen content> }`, without `drawerState` (always visible, beside the content in a `Row`); inside the `PermanentDrawerSheet`: one `NavigationDrawerItem` per row of `items`: `label = { Text(<label>) }`, `selected = <selected>`, `onClick = { /* screen logic */ }`, `icon = { Icon(Icons.Filled.<icon>, contentDescription = null) }` (nullable), `badge = { Text(<badge>) }` (nullable) and `modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)`; the `headline` becomes a `Text(<headline>, Modifier.padding(16.dp), style = MaterialTheme.typography.titleSmall)` before the items. The drawer wraps the `Scaffold` (`PermanentNavigationDrawer { Scaffold { … } }`), it does not take a slot of it. The width (from 240 to 360 dp) belongs to the composable, and `PermanentDrawerSheet(Modifier.width(<marking width>.dp))` adjusts it. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+                    "notes": "Stable, no opt-in. `PermanentNavigationDrawer(drawerContent = { PermanentDrawerSheet { … } }) { <screen content> }`, without `drawerState` (always visible, beside the content in a `Row`); inside the `PermanentDrawerSheet`: the child markings (`navigation-drawer-item`, `divider`, `text`) go inside, each one as its own call; the `headline` becomes a `Text(<headline>, Modifier.padding(16.dp), style = MaterialTheme.typography.titleSmall)` before them. The drawer wraps the `Scaffold` (`PermanentNavigationDrawer { Scaffold { … } }`), it does not take a slot of it. The width (from 240 to 360 dp) belongs to the composable, and `PermanentDrawerSheet(Modifier.width(<marking width>.dp))` adjusts it. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
                     "params": {
                       "gesturesEnabled": null,
                       "scrimColor": null
@@ -27084,175 +26951,27 @@
               "name": "Modal with headline",
               "values": {
                 "style": "modal",
-                "headline": "Mapping",
-                "items": [
-                  {
-                    "label": "Inbox",
-                    "icon": "email",
-                    "selected": "true",
-                    "badge": "24"
-                  },
-                  {
-                    "label": "Favorites",
-                    "icon": "favorite",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Settings",
-                    "icon": "settings",
-                    "selected": "false"
-                  }
-                ]
+                "headline": "Mapping"
               }
             },
             {
               "name": "Dismissible",
               "values": {
                 "style": "dismissible",
-                "headline": "Folders",
-                "items": [
-                  {
-                    "label": "Inbox",
-                    "icon": "email",
-                    "selected": "true",
-                    "badge": "24"
-                  },
-                  {
-                    "label": "Favorites",
-                    "icon": "favorite",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Settings",
-                    "icon": "settings",
-                    "selected": "false"
-                  }
-                ]
+                "headline": "Folders"
               }
             },
             {
               "name": "Permanent without headline",
               "values": {
-                "style": "permanent",
-                "items": [
-                  {
-                    "label": "Inbox",
-                    "icon": "email",
-                    "selected": "true",
-                    "badge": "24"
-                  },
-                  {
-                    "label": "Favorites",
-                    "icon": "favorite",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Settings",
-                    "icon": "settings",
-                    "selected": "false"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "Hovered",
-              "values": {
-                "style": "modal",
-                "headline": "Mapping",
-                "interaction": "hovered",
-                "items": [
-                  {
-                    "label": "Inbox",
-                    "icon": "email",
-                    "selected": "true",
-                    "badge": "24"
-                  },
-                  {
-                    "label": "Favorites",
-                    "icon": "favorite",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Settings",
-                    "icon": "settings",
-                    "selected": "false"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "Focused",
-              "values": {
-                "style": "modal",
-                "headline": "Mapping",
-                "interaction": "focused",
-                "items": [
-                  {
-                    "label": "Inbox",
-                    "icon": "email",
-                    "selected": "true",
-                    "badge": "24"
-                  },
-                  {
-                    "label": "Favorites",
-                    "icon": "favorite",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Settings",
-                    "icon": "settings",
-                    "selected": "false"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "Pressed",
-              "values": {
-                "style": "modal",
-                "headline": "Mapping",
-                "interaction": "pressed",
-                "items": [
-                  {
-                    "label": "Inbox",
-                    "icon": "email",
-                    "selected": "true",
-                    "badge": "24"
-                  },
-                  {
-                    "label": "Favorites",
-                    "icon": "favorite",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Settings",
-                    "icon": "settings",
-                    "selected": "false"
-                  }
-                ]
+                "style": "permanent"
               }
             }
           ],
           "accessibility": {
-            "role": "navigation",
-            "parts": [
-              {
-                "id": "item",
-                "name": "Item",
-                "when": "items",
-                "role": "tab",
-                "label": {
-                  "fields": ["items.label", "items.iconDescription"]
-                }
-              }
-            ]
+            "role": "navigation"
           },
           "notices": [
-            {
-              "kind": "diverges",
-              "message": "compose: Compose accepts any composable for the header, an item's icon and badge; the type draws only text and an icon name, so mark richer content separately",
-              "ref": "docs/navigation-drawer.md"
-            },
             {
               "kind": "diverges",
               "message": "compose: the sheet takes the marking's width, Compose's is 360 by default (`sizeIn` 240 to 360): mark 360 or pass `Modifier.width`; the scrim is not drawn",
@@ -27262,8 +26981,118 @@
           "slots": [
             {
               "id": "content",
-              "name": "Content",
-              "description": "What follows the items inside the sheet (the drawer's own content, not the screen beside it)."
+              "name": "Items",
+              "description": "What the sheet holds after the headline: the destinations, dividers and section titles (the content of the `ModalDrawerSheet`).",
+              "accepts": ["navigation-drawer-item", "divider", "text"]
+            }
+          ]
+        },
+        {
+          "id": "navigation-drawer-item",
+          "name": "Navigation drawer item",
+          "description": "One destination of a navigation drawer: icon, label and badge, 56 high with the full shape.",
+          "usage": {
+            "when": "A destination of a `navigation-drawer`.",
+            "whenNot": "Outside a drawer: `navigation-rail-item` or `navigation-bar-item`.",
+            "related": ["navigation-drawer", "navigation-rail-item"]
+          },
+          "component": "components/navigation-drawer-item.json",
+          "doc": "docs/navigation-drawer-item.md",
+          "fields": [
+            {
+              "key": "label",
+              "label": "label",
+              "type": "string",
+              "required": true,
+              "description": "Text of the destination."
+            },
+            {
+              "key": "icon",
+              "label": "icon",
+              "type": "icon",
+              "description": "Icon of the destination."
+            },
+            {
+              "key": "iconContentDescription",
+              "label": "iconContentDescription",
+              "type": "string",
+              "description": "Accessible description of the icon, for an item with no text (icon only); with `label` filled, the text already names the item. Empty with no label = a pending item.",
+              "codeOnly": true
+            },
+            {
+              "key": "selected",
+              "label": "selected",
+              "type": "enum",
+              "default": "false",
+              "options": ["true", "false"],
+              "description": "true marks the current destination."
+            },
+            {
+              "key": "badge",
+              "label": "badge",
+              "type": "string",
+              "description": "Text of the badge at the end of the item (a count, for example). It is the default content of the `badge` slot."
+            }
+          ],
+          "code": {
+            "compose": {
+              "symbol": "androidx.compose.material3.NavigationDrawerItem",
+              "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/NavigationDrawer.kt",
+              "notes": "Stable, no opt-in. Inside the drawer sheet (`ModalDrawerSheet { … }`): `label = { Text(<label>) }`, `selected = <selected>`, `onClick = { /* screen logic */ }`, `icon = { Icon(Icons.Filled.<icon>, contentDescription = <iconContentDescription>) }` (nullable), `badge = { Text(<badge>) }` (nullable) and `modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)`. The `icon` and `badge` slots take any marking in place of the fields (a `BadgedBox`, a richer icon). Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. `iconContentDescription` names an icon-only item (no `label`), and is `null` when the item has a `label` that already names it. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "params": {
+                "label": "label",
+                "selected": "selected",
+                "badge": "badge"
+              },
+              "formats": {
+                "label": "{ Text(\"{value}\") }",
+                "badge": "{ Text(\"{value}\") }"
+              },
+              "slots": {
+                "icon": "icon",
+                "badge": "badge"
+              }
+            }
+          },
+          "examples": [
+            {
+              "name": "Selected with badge",
+              "values": {
+                "label": "Inbox",
+                "icon": "email",
+                "selected": "true",
+                "badge": "24"
+              }
+            },
+            {
+              "name": "Unselected",
+              "values": {
+                "label": "Favorites",
+                "icon": "favorite",
+                "selected": "false"
+              }
+            }
+          ],
+          "accessibility": {
+            "role": "tab",
+            "label": {
+              "fields": ["label", "iconContentDescription"]
+            }
+          },
+          "slots": [
+            {
+              "id": "icon",
+              "name": "Icon",
+              "description": "The icon of the item (the `icon` lambda); by default the `icon` field.",
+              "accepts": ["icon"],
+              "max": 1
+            },
+            {
+              "id": "badge",
+              "name": "Badge",
+              "description": "The badge at the end of the item (the `badge` lambda); by default the `badge` field.",
+              "accepts": ["badge", "text"],
+              "max": 1
             }
           ]
         },
@@ -35010,6 +34839,84 @@
       "to": 27,
       "steps": [
         {
+          "op": "rows-to-children",
+          "type": "navigation-bar",
+          "field": "items",
+          "slot": "content",
+          "childType": "navigation-bar-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "parentFields": {
+            "alwaysShowLabel": "alwaysShowLabel"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "short-navigation-bar",
+          "field": "items",
+          "slot": "content",
+          "childType": "short-navigation-bar-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "parentFields": {
+            "iconPosition": "iconPosition"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "navigation-rail",
+          "field": "items",
+          "slot": "content",
+          "childType": "wide-navigation-rail-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "when": {
+            "style": ["wide", "modal-wide"]
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "navigation-rail",
+          "field": "items",
+          "slot": "content",
+          "childType": "navigation-rail-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "parentFields": {
+            "alwaysShowLabel": "alwaysShowLabel"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "navigation-drawer",
+          "field": "items",
+          "slot": "content",
+          "childType": "navigation-drawer-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected",
+            "badge": "badge"
+          }
+        },
+        {
           "op": "field-to-marking",
           "type": "surface",
           "field": "weight",
@@ -35253,259 +35160,345 @@
           "op": "map-values",
           "type": "scaffold",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "scaffold",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "surface",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "surface",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "box",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "box",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "row",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "row",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "column",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "column",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "lazy-column",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "lazy-column",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "lazy-row",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "lazy-row",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "lazy-vertical-grid",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "lazy-vertical-grid",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "flow-row",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "flow-row",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "spacer",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "spacer",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "horizontal-pager",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "horizontal-pager",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "text",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "text",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "image",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "image",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "button",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "button",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "text-field",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "text-field",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "card",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "card",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "slider",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "search-bar",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "search-bar",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "secure-text-field",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "secure-text-field",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "carousel",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "carousel",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "pull-to-refresh",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "pull-to-refresh",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "swipe-to-dismiss",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "swipe-to-dismiss",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         }
       ]
     },
@@ -35514,6 +35507,84 @@
       "to": 27,
       "steps": [
         {
+          "op": "rows-to-children",
+          "type": "navigation-bar",
+          "field": "items",
+          "slot": "content",
+          "childType": "navigation-bar-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "parentFields": {
+            "alwaysShowLabel": "alwaysShowLabel"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "short-navigation-bar",
+          "field": "items",
+          "slot": "content",
+          "childType": "short-navigation-bar-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "parentFields": {
+            "iconPosition": "iconPosition"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "navigation-rail",
+          "field": "items",
+          "slot": "content",
+          "childType": "wide-navigation-rail-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "when": {
+            "style": ["wide", "modal-wide"]
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "navigation-rail",
+          "field": "items",
+          "slot": "content",
+          "childType": "navigation-rail-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "parentFields": {
+            "alwaysShowLabel": "alwaysShowLabel"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "navigation-drawer",
+          "field": "items",
+          "slot": "content",
+          "childType": "navigation-drawer-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected",
+            "badge": "badge"
+          }
+        },
+        {
           "op": "field-to-marking",
           "type": "surface",
           "field": "weight",
@@ -35757,259 +35828,345 @@
           "op": "map-values",
           "type": "scaffold",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "scaffold",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "surface",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "surface",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "box",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "box",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "row",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "row",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "column",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "column",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "lazy-column",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "lazy-column",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "lazy-row",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "lazy-row",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "lazy-vertical-grid",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "lazy-vertical-grid",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "flow-row",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "flow-row",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "spacer",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "spacer",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "horizontal-pager",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "horizontal-pager",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "text",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "text",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "image",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "image",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "button",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "button",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "text-field",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "text-field",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "card",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "card",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "slider",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "search-bar",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "search-bar",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "secure-text-field",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "secure-text-field",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "carousel",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "carousel",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "pull-to-refresh",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "pull-to-refresh",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "swipe-to-dismiss",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "swipe-to-dismiss",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         }
       ]
     },
@@ -36018,6 +36175,84 @@
       "to": 27,
       "steps": [
         {
+          "op": "rows-to-children",
+          "type": "navigation-bar",
+          "field": "items",
+          "slot": "content",
+          "childType": "navigation-bar-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "parentFields": {
+            "alwaysShowLabel": "alwaysShowLabel"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "short-navigation-bar",
+          "field": "items",
+          "slot": "content",
+          "childType": "short-navigation-bar-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "parentFields": {
+            "iconPosition": "iconPosition"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "navigation-rail",
+          "field": "items",
+          "slot": "content",
+          "childType": "wide-navigation-rail-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "when": {
+            "style": ["wide", "modal-wide"]
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "navigation-rail",
+          "field": "items",
+          "slot": "content",
+          "childType": "navigation-rail-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "parentFields": {
+            "alwaysShowLabel": "alwaysShowLabel"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "navigation-drawer",
+          "field": "items",
+          "slot": "content",
+          "childType": "navigation-drawer-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected",
+            "badge": "badge"
+          }
+        },
+        {
           "op": "field-to-marking",
           "type": "surface",
           "field": "weight",
@@ -36261,259 +36496,345 @@
           "op": "map-values",
           "type": "scaffold",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "scaffold",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "surface",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "surface",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "box",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "box",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "row",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "row",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "column",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "column",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "lazy-column",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "lazy-column",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "lazy-row",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "lazy-row",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "lazy-vertical-grid",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "lazy-vertical-grid",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "flow-row",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "flow-row",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "spacer",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "spacer",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "horizontal-pager",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "horizontal-pager",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "text",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "text",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "image",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "image",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "button",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "button",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "text-field",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "text-field",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "card",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "card",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "slider",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "search-bar",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "search-bar",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "secure-text-field",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "secure-text-field",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "carousel",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "carousel",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "pull-to-refresh",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "pull-to-refresh",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "swipe-to-dismiss",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "swipe-to-dismiss",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         }
       ]
     },
@@ -36522,6 +36843,84 @@
       "to": 27,
       "steps": [
         {
+          "op": "rows-to-children",
+          "type": "navigation-bar",
+          "field": "items",
+          "slot": "content",
+          "childType": "navigation-bar-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "parentFields": {
+            "alwaysShowLabel": "alwaysShowLabel"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "short-navigation-bar",
+          "field": "items",
+          "slot": "content",
+          "childType": "short-navigation-bar-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "parentFields": {
+            "iconPosition": "iconPosition"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "navigation-rail",
+          "field": "items",
+          "slot": "content",
+          "childType": "wide-navigation-rail-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "when": {
+            "style": ["wide", "modal-wide"]
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "navigation-rail",
+          "field": "items",
+          "slot": "content",
+          "childType": "navigation-rail-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "parentFields": {
+            "alwaysShowLabel": "alwaysShowLabel"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "navigation-drawer",
+          "field": "items",
+          "slot": "content",
+          "childType": "navigation-drawer-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected",
+            "badge": "badge"
+          }
+        },
+        {
           "op": "field-to-marking",
           "type": "surface",
           "field": "weight",
@@ -36765,259 +37164,345 @@
           "op": "map-values",
           "type": "scaffold",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "scaffold",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "surface",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "surface",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "box",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "box",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "row",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "row",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "column",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "column",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "lazy-column",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "lazy-column",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "lazy-row",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "lazy-row",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "lazy-vertical-grid",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "lazy-vertical-grid",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "flow-row",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "flow-row",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "spacer",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "spacer",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "horizontal-pager",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "horizontal-pager",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "text",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "text",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "image",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "image",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "button",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "button",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "text-field",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "text-field",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "card",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "card",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "slider",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "search-bar",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "search-bar",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "secure-text-field",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "secure-text-field",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "carousel",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "carousel",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "pull-to-refresh",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "pull-to-refresh",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
           "type": "swipe-to-dismiss",
           "field": "width",
-          "values": { "fill": "fillMaxWidth" }
+          "values": {
+            "fill": "fillMaxWidth"
+          }
         },
         {
           "op": "map-values",
           "type": "swipe-to-dismiss",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         }
       ]
     }

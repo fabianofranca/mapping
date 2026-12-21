@@ -1,0 +1,339 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 6,
+  "id": "wide-navigation-rail-item",
+  "name": "Wide navigation rail item",
+  "description": "One destination of the wide navigation rail: collapsed, the icon above the label (64 high); expanded, the icon beside the label in a 56 pill (20 from the edge). The rail says which one (`railExpanded`, from its initial value).",
+  "size": {
+    "width": 220,
+    "height": 56
+  },
+  "sizing": {
+    "width": "fill",
+    "height": "hug"
+  },
+  "preview": {
+    "label": "Home",
+    "icon": "home",
+    "selected": "true"
+  },
+  "template": {
+    "type": "frame",
+    "name": "wide navigation rail item",
+    "width": "fill",
+    "layout": {
+      "type": "column",
+      "padding": {
+        "$if": {
+          "$field": "$slot.railExpanded",
+          "default": 1
+        },
+        "then": [0, 20],
+        "else": 0
+      }
+    },
+    "children": [
+      {
+        "type": "frame",
+        "name": "icon above",
+        "width": "fill",
+        "height": 64,
+        "visible": {
+          "$not": {
+            "$field": "$slot.railExpanded",
+            "default": 1
+          }
+        },
+        "layout": {
+          "type": "column",
+          "gap": 4,
+          "align": "center",
+          "justify": {
+            "$if": {
+              "$has": "label"
+            },
+            "then": "start",
+            "else": "center"
+          }
+        },
+        "children": [
+          {
+            "type": "frame",
+            "name": "indicator",
+            "width": 56,
+            "height": 32,
+            "cornerRadius": {
+              "$token": "corner-full"
+            },
+            "fill": {
+              "$if": {
+                "$field": "selected"
+              },
+              "then": {
+                "$token": "secondary-container"
+              },
+              "else": "none"
+            },
+            "layout": {
+              "type": "none"
+            },
+            "children": [
+              {
+                "type": "rect",
+                "name": "state",
+                "anchors": {
+                  "left": 0,
+                  "right": 0,
+                  "top": 0,
+                  "bottom": 0
+                },
+                "cornerRadius": {
+                  "$token": "corner-full"
+                },
+                "fill": {
+                  "$token": "on-surface"
+                },
+                "opacity": {
+                  "$switch": "$slot.interaction",
+                  "cases": {
+                    "hovered": {
+                      "$token": "state-hover"
+                    },
+                    "focused": {
+                      "$token": "state-focus"
+                    },
+                    "pressed": {
+                      "$token": "state-pressed"
+                    }
+                  },
+                  "default": 0
+                },
+                "visible": {
+                  "$and": [
+                    {
+                      "$field": "selected"
+                    },
+                    {
+                      "$or": [
+                        {
+                          "$eq": ["$slot.interaction", "hovered"]
+                        },
+                        {
+                          "$eq": ["$slot.interaction", "focused"]
+                        },
+                        {
+                          "$eq": ["$slot.interaction", "pressed"]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "frame",
+                "name": "content",
+                "width": "fill",
+                "height": "fill",
+                "layout": {
+                  "type": "row",
+                  "align": "center",
+                  "justify": "center"
+                },
+                "children": [
+                  {
+                    "type": "icon",
+                    "name": {
+                      "$field": "icon"
+                    },
+                    "color": {
+                      "$if": {
+                        "$field": "selected"
+                      },
+                      "then": {
+                        "$token": "on-secondary-container"
+                      },
+                      "else": {
+                        "$token": "on-surface-variant"
+                      }
+                    },
+                    "width": 24,
+                    "height": 24,
+                    "visible": {
+                      "$has": "icon"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "name": "label",
+            "text": {
+              "$field": "label"
+            },
+            "font": {
+              "$token": "label-medium",
+              "verticalAlign": "cap-middle",
+              "align": "center"
+            },
+            "color": {
+              "$if": {
+                "$field": "selected"
+              },
+              "then": {
+                "$token": "secondary"
+              },
+              "else": {
+                "$token": "on-surface-variant"
+              }
+            },
+            "visible": {
+              "$has": "label"
+            }
+          }
+        ]
+      },
+      {
+        "type": "frame",
+        "name": "indicator",
+        "width": "hug",
+        "height": 56,
+        "visible": {
+          "$field": "$slot.railExpanded",
+          "default": 1
+        },
+        "cornerRadius": {
+          "$token": "corner-full"
+        },
+        "fill": {
+          "$if": {
+            "$field": "selected"
+          },
+          "then": {
+            "$token": "secondary-container"
+          },
+          "else": "none"
+        },
+        "layout": {
+          "type": "none"
+        },
+        "children": [
+          {
+            "type": "rect",
+            "name": "state",
+            "anchors": {
+              "left": 0,
+              "right": 0,
+              "top": 0,
+              "bottom": 0
+            },
+            "cornerRadius": {
+              "$token": "corner-full"
+            },
+            "fill": {
+              "$token": "on-surface"
+            },
+            "opacity": {
+              "$switch": "$slot.interaction",
+              "cases": {
+                "hovered": {
+                  "$token": "state-hover"
+                },
+                "focused": {
+                  "$token": "state-focus"
+                },
+                "pressed": {
+                  "$token": "state-pressed"
+                }
+              },
+              "default": 0
+            },
+            "visible": {
+              "$and": [
+                {
+                  "$field": "selected"
+                },
+                {
+                  "$or": [
+                    {
+                      "$eq": ["$slot.interaction", "hovered"]
+                    },
+                    {
+                      "$eq": ["$slot.interaction", "focused"]
+                    },
+                    {
+                      "$eq": ["$slot.interaction", "pressed"]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "type": "frame",
+            "name": "content",
+            "width": "hug",
+            "height": "fill",
+            "layout": {
+              "type": "row",
+              "gap": 8,
+              "padding": [0, 16],
+              "align": "center"
+            },
+            "children": [
+              {
+                "type": "icon",
+                "name": {
+                  "$field": "icon"
+                },
+                "color": {
+                  "$if": {
+                    "$field": "selected"
+                  },
+                  "then": {
+                    "$token": "on-secondary-container"
+                  },
+                  "else": {
+                    "$token": "on-surface-variant"
+                  }
+                },
+                "width": 24,
+                "height": 24,
+                "visible": {
+                  "$has": "icon"
+                }
+              },
+              {
+                "type": "text",
+                "name": "label",
+                "text": {
+                  "$field": "label"
+                },
+                "font": {
+                  "$token": "label-large",
+                  "verticalAlign": "cap-middle"
+                },
+                "color": {
+                  "$if": {
+                    "$field": "selected"
+                  },
+                  "then": {
+                    "$token": "secondary"
+                  },
+                  "else": {
+                    "$token": "on-surface-variant"
+                  }
+                },
+                "visible": {
+                  "$has": "label"
+                },
+                "height": "fill"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
