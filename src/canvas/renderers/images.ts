@@ -20,19 +20,13 @@ import { HALO_WIDTH, fontStyle, sameInputs } from './metrics';
 /**
  * The bitmap node. `isClosed` only acts when a node receives a bitmap; the display closes a bitmap on a
  * frame, after the node got it, so the node also checks at draw time and draws nothing with a closed
- * one (decision 6 of #5670). The next render puts the reserved space, the map no longer having it.
+ * one (decision 6 of #5670; the hit area stays, it draws no image). The next render puts the reserved space, the map no longer having it.
  */
 class GuardedImage extends KonvaImage {
   override _sceneFunc(context: Parameters<KonvaImage['_sceneFunc']>[0]): void {
     const image = this.image() as ImageBitmap | undefined;
     if (image && isClosed(image)) return;
     super._sceneFunc(context);
-  }
-
-  override _hitFunc(context: Parameters<KonvaImage['_hitFunc']>[0]): void {
-    const image = this.image() as ImageBitmap | undefined;
-    if (image && isClosed(image)) return;
-    super._hitFunc(context);
   }
 }
 
