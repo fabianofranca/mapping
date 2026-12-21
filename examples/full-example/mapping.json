@@ -743,6 +743,57 @@
       "locked": false,
       "floating": true,
       "source": null
+    },
+    {
+      "id": "e6a67009-db5e-589e-9f91-dea16f424bd0",
+      "containerId": "eba6abfa-9d4d-4c49-b1e6-baa81fc0bc86",
+      "parentId": "8f92eca4-7a1d-4797-9c6b-0e4b97bb0770",
+      "pageId": null,
+      "name": null,
+      "rect": {
+        "x": 0,
+        "y": 720,
+        "width": 115,
+        "height": 80
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    },
+    {
+      "id": "9d7d5a8f-35a8-557b-93cc-8bcc08bba692",
+      "containerId": "eba6abfa-9d4d-4c49-b1e6-baa81fc0bc86",
+      "parentId": "8f92eca4-7a1d-4797-9c6b-0e4b97bb0770",
+      "pageId": null,
+      "name": null,
+      "rect": {
+        "x": 123,
+        "y": 720,
+        "width": 114,
+        "height": 80
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    },
+    {
+      "id": "c5a087a7-e16d-5aaa-86da-ce3307703b84",
+      "containerId": "eba6abfa-9d4d-4c49-b1e6-baa81fc0bc86",
+      "parentId": "8f92eca4-7a1d-4797-9c6b-0e4b97bb0770",
+      "pageId": null,
+      "name": null,
+      "rect": {
+        "x": 245,
+        "y": 720,
+        "width": 115,
+        "height": 80
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
     }
   ],
   "arrows": [],
@@ -1503,29 +1554,7 @@
         "specId": "material3-compose",
         "typeId": "navigation-bar"
       },
-      "values": {
-        "items": [
-          {
-            "_id": "7ed1f7b9-1bad-4991-9323-e28414d9caa8",
-            "label": "Home",
-            "icon": "home",
-            "selected": "false"
-          },
-          {
-            "_id": "d3ec78de-a84f-4dcb-9e99-4a3d32ee322e",
-            "label": "Search",
-            "icon": "search",
-            "selected": "false"
-          },
-          {
-            "_id": "9c741738-2965-4504-a39b-bb5131a2f099",
-            "label": "Profile",
-            "icon": "person",
-            "selected": "true"
-          }
-        ],
-        "alwaysShowLabel": "true"
-      },
+      "values": {},
       "entries": []
     },
     {
@@ -1659,6 +1688,63 @@
         "text": "The Register button should only enable when name, age and email are filled in and the email is valid. After submitting, the app takes the person to the Login screen.",
         "width": 240,
         "height": 160
+      },
+      "entries": []
+    },
+    {
+      "id": "da163c9d-66f4-58c9-bc18-92fbe0fed92a",
+      "markingId": "e6a67009-db5e-589e-9f91-dea16f424bd0",
+      "layerId": "b00f8727-d7bd-4ffc-8e2c-d174ac3134f2",
+      "name": null,
+      "parentAnnotationId": null,
+      "parentRole": null,
+      "type": {
+        "specId": "material3-compose",
+        "typeId": "navigation-bar-item"
+      },
+      "values": {
+        "alwaysShowLabel": "true",
+        "label": "Home",
+        "icon": "home",
+        "selected": "false"
+      },
+      "entries": []
+    },
+    {
+      "id": "d8ef2b6e-0b48-5d6e-abb8-0b588350594a",
+      "markingId": "9d7d5a8f-35a8-557b-93cc-8bcc08bba692",
+      "layerId": "b00f8727-d7bd-4ffc-8e2c-d174ac3134f2",
+      "name": null,
+      "parentAnnotationId": null,
+      "parentRole": null,
+      "type": {
+        "specId": "material3-compose",
+        "typeId": "navigation-bar-item"
+      },
+      "values": {
+        "alwaysShowLabel": "true",
+        "label": "Search",
+        "icon": "search",
+        "selected": "false"
+      },
+      "entries": []
+    },
+    {
+      "id": "47492849-c785-5c34-b6d1-7dc768d9dbf3",
+      "markingId": "c5a087a7-e16d-5aaa-86da-ce3307703b84",
+      "layerId": "b00f8727-d7bd-4ffc-8e2c-d174ac3134f2",
+      "name": null,
+      "parentAnnotationId": null,
+      "parentRole": null,
+      "type": {
+        "specId": "material3-compose",
+        "typeId": "navigation-bar-item"
+      },
+      "values": {
+        "alwaysShowLabel": "true",
+        "label": "Profile",
+        "icon": "person",
+        "selected": "true"
       },
       "entries": []
     }
