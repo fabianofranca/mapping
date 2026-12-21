@@ -437,6 +437,7 @@ export const templatePtBR: {
   'model.spec.mustBeTextOrNumber': 'deve ser texto ou número',
   'model.spec.migrationModeRemoveType': 'use "convert" ou "delete"',
   'model.spec.migrationModeRemoveRole': 'use "clear" ou "unlink"',
+  'model.spec.migrationPropertyInvalid': 'use "weight", "align", "justify" ou "span"',
   'model.spec.migrationOpInvalid':
     '"op" inválido; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field", "add-field", "custom-columns", "section-rows", "field-to-marking", "rows-to-children", "fields-to-children" ou "fields-to-anchor"',
   'model.spec.notEmptyList': 'não pode ser vazia',
