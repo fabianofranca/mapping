@@ -71,6 +71,13 @@ describe('anchor.flip in the snap', () => {
     ).toBe('bottom');
   });
 
+  it('flips only for the edge the declared side pushes toward', () => {
+    // Bottom with offset.main -250: the rectangle starts above the top edge but ends inside: no flip.
+    const anchor = { ...FLIP, offset: { main: -250, cross: 0 }, flip: true };
+    const bounds = { x: 0, y: 0, width: 1000, height: 800 };
+    expect(usedAnchorSide(field(100), MENU, anchor, 'ltr', bounds)).toBe('bottom');
+  });
+
   it('without flip the snap behaves as before (clamped)', () => {
     const p = project(800, 700);
     expect(snapped(p, {}).y).toBe(800 - MENU.height);

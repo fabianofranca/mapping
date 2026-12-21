@@ -3963,9 +3963,9 @@ function checkAnchor(value: unknown, path: string, version: unknown, out: Ctx): 
 
 /** `anchor.flip` (version 6): a boolean; an earlier version refuses it. */
 function checkAnchorFlip(value: unknown, path: string, version: unknown, out: Ctx): void {
-  checkBoolean(value, path, out);
   if (typeof version === 'number' && version < COMPONENT_FORMAT_VERSION_SLOT_VALUES)
-    add(out, path, V6_ONLY_MESSAGE);
+    return add(out, path, V6_ONLY_MESSAGE);
+  checkBoolean(value, path, out);
 }
 
 /** An `anchor.offset` axis: a number or a numeric expression (evaluated with the instance's values, as `weight` is). */

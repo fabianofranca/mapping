@@ -561,6 +561,7 @@ function workingAnchor(
   rects: ReadonlyMap<string, Rect>,
   fallback: (id: string) => Rect | undefined,
   values: FieldValues | undefined,
+  direction: ReadingDirection,
 ): InstanceAnchor | undefined {
   const { anchor } = marking;
   const rect = rects.get(marking.id);
@@ -573,6 +574,7 @@ function workingAnchor(
     side: anchor.side,
     component,
     density: 1,
+    direction,
     ...(values === undefined ? {} : { values }),
   });
 }
@@ -725,6 +727,7 @@ function arrangeOnce(
             return target === undefined ? undefined : rectToUnits(target.rect, density);
           },
           drawingValues(p, mc.annotation, mc.type).values,
+          effectiveDirection(p, (index.markings.get(id) as Marking).containerId),
         );
   };
   const labelOf = (id: string): string => {
@@ -1745,16 +1748,17 @@ function snappedRect(
   );
   const container =
     marking.containerId === null ? undefined : index.containers.get(marking.containerId);
+  const bounds = container === undefined ? undefined : imagePixelRect(container);
   const wanted = anchoredRect(
     target.rect,
     marking.rect,
     resolved,
     effectiveDirection(p, marking.containerId),
-    container === undefined ? undefined : imagePixelRect(container),
+    bounds,
   );
-  return container === undefined
+  return bounds === undefined
     ? { rect: wanted, clamped: false }
-    : clampedInto(wanted, imagePixelRect(container));
+    : clampedInto(wanted, bounds);
 }
 
 /** The warning that the snap went past the container and was clamped inside it. */

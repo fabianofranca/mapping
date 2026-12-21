@@ -122,17 +122,24 @@ const OPPOSITE: Readonly<Record<AnchorSide, AnchorSide>> = {
   end: 'start',
 };
 
-/** Whether `rect` stays inside `bounds` on the axis of `side` (vertical for `top`/`bottom`, horizontal for the others). */
-function fitsAlong(rect: Rect, side: AnchorSide, bounds: Rect): boolean {
-  return side === 'top' || side === 'bottom'
-    ? rect.y >= bounds.y && bottom(rect) <= bottom(bounds)
-    : rect.x >= bounds.x && right(rect) <= right(bounds);
+/** Whether `rect`, placed on `side`, passes the container's edge that side pushes toward (top, bottom, or the physical left/right). */
+function passesEdge(
+  rect: Rect,
+  side: AnchorSide,
+  bounds: Rect,
+  direction: ReadingDirection,
+): boolean {
+  if (side === 'top') return rect.y < bounds.y;
+  if (side === 'bottom') return bottom(rect) > bottom(bounds);
+  return (side === 'start') !== (direction === 'rtl')
+    ? rect.x < bounds.x
+    : right(rect) > right(bounds);
 }
 
 /**
  * The side the snap uses (`anchor.flip`, A3 of #5493): the declared one, unless the component flips, the
- * rectangle on the declared side passes `bounds` (the container's image) on that axis and the opposite side
- * fits there. Without `flip` or `bounds` (a canvas marking) it is the declared side. The stored
+ * rectangle on the declared side passes the `bounds` edge (the container's image) that side pushes toward and the
+ * opposite side does not pass its own. Without `flip` or `bounds` (a canvas marking) it is the declared side. The stored
  * `anchor.side` is never changed; `$anchor.side` reads this one.
  */
 export function usedAnchorSide(
@@ -143,11 +150,11 @@ export function usedAnchorSide(
   bounds?: Rect,
 ): AnchorSide {
   if (anchor.flip !== true || bounds === undefined) return anchor.side;
-  if (fitsAlong(placedRect(target, size, anchor, direction), anchor.side, bounds))
-    return anchor.side;
+  const declared = placedRect(target, size, anchor, direction);
+  if (!passesEdge(declared, anchor.side, bounds, direction)) return anchor.side;
   const opposite = OPPOSITE[anchor.side];
   const flipped = placedRect(target, size, { ...anchor, side: opposite }, direction);
-  return fitsAlong(flipped, opposite, bounds) ? opposite : anchor.side;
+  return passesEdge(flipped, opposite, bounds, direction) ? anchor.side : opposite;
 }
 
 /**

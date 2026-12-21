@@ -41,9 +41,10 @@ import {
   anchoredRect,
   clampedInto,
   outsideWarning,
-  placedAnchorSide,
   resolveMarkingAnchor,
+  usedAnchorSide,
   type AnchorDefaultsUnits,
+  type ResolvedMarkingAnchor,
 } from './anchorPlacement';
 import { checkAnchorTarget, setNewMarkingAnchor } from './anchors';
 import { effectiveDirection } from './direction';
@@ -99,6 +100,7 @@ import type {
   Project,
   ProjectContainer,
   ReadingDirection,
+  AnchorSide,
   Rect,
   TypedValues,
 } from './types';
@@ -1619,6 +1621,33 @@ export function previewEntries(
   return entries;
 }
 
+/** A size snapped to its anchor: the rectangle, whether the clamp moved it, and the side used (`anchor.flip`). */
+interface SnappedSize {
+  readonly rect: Rect;
+  readonly clamped: boolean;
+  readonly side: AnchorSide;
+}
+
+/** The container's image rectangle, none on the canvas. */
+function boundsOf(container: ProjectContainer | undefined): Rect | undefined {
+  return container === undefined ? undefined : imagePixelRect(container);
+}
+
+/** `size` attached to `target`, clamped inside `bounds` (the container's image; none on the canvas). */
+function snapInto(
+  target: Rect,
+  size: Size,
+  anchor: ResolvedMarkingAnchor,
+  direction: ReadingDirection,
+  bounds: Rect | undefined,
+): SnappedSize {
+  const side = usedAnchorSide(target, size, anchor, direction, bounds);
+  const wanted = anchoredRect(target, size, anchor, direction, bounds);
+  return bounds === undefined
+    ? { rect: wanted, clamped: false, side }
+    : { ...clampedInto(wanted, bounds), side };
+}
+
 /** How many times the creation measures with the anchor before it stops (decision 7 of #1893). */
 const ANCHOR_MEASURES = 3;
 
@@ -1665,18 +1694,9 @@ export function componentAnchoredPlacement(
       ? undefined
       : projectIndex(p).containers.get(args.containerId);
   /** The size attached to the anchor, clamped to the container's image (and whether it had to be). */
-  const snap = (size: Size): { readonly rect: Rect; readonly clamped: boolean } => {
-    const wanted = anchoredRect(
-      target.rect,
-      size,
-      resolved,
-      direction,
-      container === undefined ? undefined : imagePixelRect(container),
-    );
-    return container === undefined
-      ? { rect: wanted, clamped: false }
-      : clampedInto(wanted, imagePixelRect(container));
-  };
+  const bounds = boundsOf(container);
+  const snap = (size: Size): SnappedSize =>
+    snapInto(target.rect, size, resolved, direction, bounds);
   // The `$anchor.*` enters the measure (a size that depends on the anchor measures on the branch it draws).
   // The instance's `rect` does not exist yet: it measures once without the anchor, snaps that size, and then
   // repeats (reads the anchor at the last snapped and clamped box, measures, snaps) until the size repeats,
@@ -1689,7 +1709,7 @@ export function componentAnchoredPlacement(
     const instanceAnchor = anchorValues({
       rect: placed.rect,
       anchorRect: target.rect,
-      side: placedAnchorSide(placed.rect, target.rect, resolved, direction),
+      side: placed.side,
       defaults: { side: resolved.side },
       density,
     });
