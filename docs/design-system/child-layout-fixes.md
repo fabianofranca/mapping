@@ -1,4 +1,4 @@
-# Child layout fixes — 2026-12-21 (épico `epic/child-layout-fixes`)
+# Child layout fixes — [Não lançado] (épico `epic/child-layout-fixes`)
 
 ## Pendências
 
