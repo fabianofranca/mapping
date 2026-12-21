@@ -1,0 +1,9 @@
+# The queue runs on the 5.6 models by exact id — [Não lançado] (épico `epic/queue-models-5-6`, PR #0, MCP unchanged, schema v34 unchanged)
+
+For whoever drives the delivery workflow (#5727).
+
+## Alterado
+
+- The coordinator successor is created on `claude-sonnet-5-6` and the supervisor on `claude-opus-5-6` (`implementar-fila`, `session-spawner`, `supervisionar-fila`, `docs/FLOW.md` and the default `tier_map` of `painel.py`), with the same efforts. Haiku 5.5 stays.
+- Every session the workflow creates (phase, fix, sync, closing, fast track, detailing, reviewer) gets the exact model id, never the alias. "Model use" of `docs/PROCESS.md` holds the ids, and `tests/tooling/queueModelIds.test.ts` fails on a text that names another version.
+- `painel.py cost` warns when `model=` is an alias and `served=` is missing (it still writes), and the archiving command of `implementar-fila` carries `served=`.

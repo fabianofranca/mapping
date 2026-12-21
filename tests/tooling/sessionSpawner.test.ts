@@ -48,7 +48,7 @@ describe('the coordinator is always Sonnet at effort medium (#5226)', () => {
 
   it('the spawner creates the coordinator with the exact model id and effort medium', () => {
     const item = coordinatorItem();
-    expect(item).toContain('model `claude-sonnet-5-5`');
+    expect(item).toContain('model `claude-sonnet-5-6`');
     expect(item).toContain('(the exact id, not the alias');
     expect(item).toContain('effort `medium`');
     expect(item).not.toMatch(/model `sonnet`/);
@@ -62,7 +62,7 @@ describe('the coordinator is always Sonnet at effort medium (#5226)', () => {
     const stop = step.indexOf("- the repository's `source_url`");
     expect(stop).toBeGreaterThan(0);
     const bullets = step.slice(0, stop);
-    expect(bullets).toContain('`model` `claude-sonnet-5-5` (the exact id, not the alias');
+    expect(bullets).toContain('`model` `claude-sonnet-5-6` (the exact id, not the alias');
     expect(bullets).toContain('`effort` `medium`');
     expect(bullets).not.toContain('- the same `model`;');
   });
@@ -71,7 +71,7 @@ describe('the coordinator is always Sonnet at effort medium (#5226)', () => {
     const spawner = coordinatorItem();
     const old = section(QUEUE, '## Session switch');
     for (const text of [spawner, old]) {
-      expect(text).toContain('claude-sonnet-5-5');
+      expect(text).toContain('claude-sonnet-5-6');
       expect(text).toContain('`medium`');
     }
   });
@@ -91,7 +91,7 @@ describe('the coordinator is always Sonnet at effort medium (#5226)', () => {
 
   it('docs/FLOW.md states the successor model and effort next to the spawner', () => {
     const text = section(FLOW, '## Queue supervision');
-    expect(text).toContain('`claude-sonnet-5-5` at effort `medium`');
+    expect(text).toContain('`claude-sonnet-5-6` at effort `medium`');
   });
 });
 
@@ -366,7 +366,7 @@ describe('skill session-spawner: formats equal the two requesters (decisions 4 a
     expect(creation).toContain('`Fila — coordenador <n> · linhagem <depth + 1>/<limit>`');
     expect(creation).toContain('` · último da linhagem`');
     expect(creation).toContain('`depth + 1 + 2 > limit`');
-    expect(creation).toContain('`claude-opus-5-5`');
+    expect(creation).toContain('`claude-opus-5-6`');
     expect(creation).toContain('`high`');
     expect(creation).toContain('`Supervisor <n>`');
     // the old path's messages (the requesters' own checks)

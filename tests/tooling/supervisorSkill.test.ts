@@ -38,7 +38,7 @@ describe('skill supervisionar-fila (decision 19)', () => {
   });
 
   it.each([
-    'claude-opus-5-5',
+    'claude-opus-5-6',
     'effort: high',
     'effort_level',
     'above its context limit',
@@ -147,7 +147,7 @@ describe('skill supervisionar-fila (decision 19)', () => {
     expect(s).toContain('2× the baseline');
     expect(s).toContain('Contexto: <n> mil, mais de 2× a base (<b> mil).');
     expect(s).toContain('more than 1 h');
-    expect(s).toContain('claude-opus-5-5');
+    expect(s).toContain('claude-opus-5-6');
     expect(s).toContain('prints `acima=true`');
     expect(s).toContain('`autocompact_state.threshold`');
     expect(s).not.toContain('~50%');
@@ -497,7 +497,7 @@ describe('skill supervisionar-fila: the switch through the spawner (stage #4010,
       'a `SPAWNED` from another sender, or for another `<n>`',
     );
     expect(spawnerBlock()).toContain('`cancel-wakeup` and go to steps 4');
-    expect(spawnerBlock()).toContain('`model` is `claude-opus-5-5`');
+    expect(spawnerBlock()).toContain('`model` is `claude-opus-5-6`');
     expect(spawnerBlock()).toContain('steps 4 (the `effort_level` check');
   });
 
