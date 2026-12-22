@@ -414,7 +414,11 @@ test('restoring HEAD from a clean project says it is the same, with no restore r
   // The ended restore review closes by itself (stage #5290, E1) and the restored notice takes over (E2).
   await expect(page.locator('[data-restored-notice]')).toBeVisible();
 
-  await page.locator('[data-strip-window="history"]').click();
+  // The review closed the bottom panel and gives History back open (#5731, decision 41).
+  await expect(page.locator('[data-strip-window="history"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await row(page, 'Add banner').locator('[data-history-key]').click();
   const bar = page.locator('[data-history-bar]');
   await bar.getByRole('button', { name: 'Restore this version' }).click();

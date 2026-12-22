@@ -73,6 +73,25 @@ export function mergeSideOf(
   return sides.size === 1 ? ([...sides][0] ?? 'none') : 'mixed';
 }
 
+/** The decision of a row of a restore review (stage #5731, decision 39). */
+export type DecisionState = 'undecided' | 'accepted' | 'rejected' | 'mixed';
+
+/** The state of a row from the ids of the changes under it: `mixed` when they differ. */
+export function decisionStateOf(
+  ids: readonly string[],
+  decisions: ProposalDecisions,
+): DecisionState {
+  const states = new Set<DecisionState>(
+    ids.map((id) => decisions[id]?.state ?? 'undecided'),
+  );
+  return states.size > 1 ? 'mixed' : ([...states][0] ?? 'undecided');
+}
+
+/** The word of a decision badge: Undecided, Accepted, Rejected or Mixed. */
+export function decisionStateText(state: DecisionState): string {
+  return t(`history.changes.decision.${state}`);
+}
+
 /** The word of a state badge: No side, Ours, Theirs, Edited or Mixed. */
 export function mergeSideText(side: MergeSide): string {
   return t(`history.changes.side.${side}`);
@@ -91,6 +110,8 @@ export interface PageRow {
   readonly expanded: boolean;
   /** A merge review only: the state of the conflicts under the page. */
   readonly side?: MergeSide;
+  /** A restore review only: the decision of the changes under the page. */
+  readonly state?: DecisionState;
 }
 
 export interface ContainerRow {
@@ -102,6 +123,7 @@ export interface ContainerRow {
   readonly count: number;
   readonly expanded: boolean;
   readonly side?: MergeSide;
+  readonly state?: DecisionState;
 }
 
 /** The group of the conflicting entries of a merge review (D15), above the pages. */
@@ -113,6 +135,8 @@ export interface ConflictsRow {
   readonly count: number;
   readonly expanded: boolean;
   readonly side?: MergeSide;
+  /** Never set: a merge review has sides, not decisions. */
+  readonly state?: DecisionState;
 }
 
 /** The group of what a merge brings in with no conflict (RV8, D9), read only. */
@@ -125,6 +149,7 @@ export interface IncomingRow {
   readonly expanded: boolean;
   /** Never set: the group is read only and has no side. */
   readonly side?: MergeSide;
+  readonly state?: DecisionState;
 }
 
 export interface ChangeRow {
@@ -149,6 +174,10 @@ export interface ChangeRow {
   readonly text: string;
   /** A merge review only: the side of the entry's conflicts; absent when none conflicts. */
   readonly side?: MergeSide;
+  /** A restore review only: the entry's decision. */
+  readonly state?: DecisionState;
+  /** The marking or arrow of an item row. */
+  readonly itemId?: string;
   /** A merge review only, which has no page tree (stage #5731): "Page › Container", "Page" or "Project". */
   readonly place?: string;
   /** A row of "Coming in directly" (RV8): the changes of its entry, the item it is about and no decision. */
@@ -181,6 +210,8 @@ export interface ChangesRowsInput {
   readonly collapsed: ReadonlySet<string>;
   /** A merge review: the conflicts and decisions, for the Conflicts group and the state badges. */
   readonly merge?: MergeStates;
+  /** A restore review: the decisions, for the badge of every row of the page tree. */
+  readonly restore?: ProposalDecisions;
   /** A merge review set on All: what comes in directly, listed after the Conflicts group (read only). */
   readonly incoming?: IncomingSection;
 }
@@ -276,6 +307,14 @@ function sideOf(
   return side === null ? {} : { side };
 }
 
+/** The `state` field of a row over `ids`, only in a restore review. */
+function stateOf(
+  input: ChangesRowsInput,
+  ids: readonly string[],
+): { readonly state?: DecisionState } {
+  return input.restore ? { state: decisionStateOf(ids, input.restore) } : {};
+}
+
 function changeRow(
   group: PageGroup,
   c: Change,
@@ -296,7 +335,9 @@ function changeRow(
     changeIds: entry.changeIds,
     isItem: entry.entity === 'marking' || entry.entity === 'arrow',
     text: entryText(input, c, entry),
+    ...(entry.markingId !== null ? { itemId: entry.markingId } : {}),
     ...sideOf(input, entry.changeIds),
+    ...stateOf(input, entry.changeIds),
   };
 }
 
@@ -462,6 +503,7 @@ function treeRows(
       deleted: group.deleted,
       expanded,
       ...sideOf(input, group.ids),
+      ...stateOf(input, group.ids),
     });
     if (!expanded) continue;
     const { own, containers } = bucket(group, byId, entries);
@@ -485,6 +527,7 @@ function treeRows(
         count: changes.length,
         expanded: open,
         ...sideOf(input, idsOfEntries(changes, entries)),
+        ...stateOf(input, idsOfEntries(changes, entries)),
       });
       if (open) {
         for (const c of changes) {

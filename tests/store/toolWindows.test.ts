@@ -25,9 +25,9 @@ import {
   setHistoryAvailable,
   enterBottomReview,
   leaveBottomReview,
-  enterMergeReviewLayout,
+  enterChangesReviewLayout,
   isToolWindowAvailable,
-  leaveMergeReviewLayout,
+  leaveChangesReviewLayout,
   setChangesAvailable,
   enterHistoryLayout,
   leaveHistoryLayout,
@@ -681,9 +681,9 @@ function openToolWindowsHas(id: 'changes'): boolean {
   return openToolWindows.value.has(id);
 }
 
-describe('the Changes window of a merge review (stage #5229, RV6, D37)', () => {
+describe('the Changes window of a merge or restore review (stage #5229, RV6, D37)', () => {
   afterEach(() => {
-    leaveMergeReviewLayout();
+    leaveChangesReviewLayout();
     setChangesAvailable(false);
     hideToolWindow('changes');
   });
@@ -691,7 +691,7 @@ describe('the Changes window of a merge review (stage #5229, RV6, D37)', () => {
   it('is available while a merge review is open, with no History view', () => {
     showToolWindow('tree');
     expect(isToolWindowAvailable('changes')).toBe(false);
-    enterMergeReviewLayout();
+    enterChangesReviewLayout();
     expect(isToolWindowAvailable('changes')).toBe(true);
     expect(openWindowsOf('left')).toEqual(['changes']);
     // `App` keeps the History flag in step on every render: it must not turn the merge's off.
@@ -701,8 +701,8 @@ describe('the Changes window of a merge review (stage #5229, RV6, D37)', () => {
 
   it('leaving brings the left windows back and removes the window', () => {
     showToolWindow('tree');
-    enterMergeReviewLayout();
-    leaveMergeReviewLayout();
+    enterChangesReviewLayout();
+    leaveChangesReviewLayout();
     expect(isToolWindowAvailable('changes')).toBe(false);
     expect(openWindowsOf('left')).toEqual(['tree']);
   });

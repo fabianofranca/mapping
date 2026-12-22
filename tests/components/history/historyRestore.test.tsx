@@ -241,3 +241,103 @@ describe('Review first waits for the merged project (#5294)', () => {
     expect(view.restoredProposal.value).toBeNull();
   });
 });
+
+// Stage #5731, decisions 1, 4, 35 and 36: the restore review takes the window layout of a merge.
+describe('the review of a restored version', () => {
+  const RID = 'restore-abc1234';
+
+  async function setupReview() {
+    vi.resetModules();
+    vi.doUnmock('../../../src/ui/review/useReviewCommands');
+    vi.doUnmock('../../../src/ui/EditorContext');
+    vi.doUnmock('../../../src/store/historyRestore');
+    const windows = await import('../../../src/store/toolWindows');
+    const { openReviewHarness } = await import('../review/reviewHarness');
+    const { richScenario } = await import('../../store/proposalHarness');
+    const { openReviewIn: open } =
+      await import('../../../src/ui/review/useReviewCommands');
+    const { useReviewSync } = await import('../../../src/app/useReviewSync');
+    const { EditorPanel } = await import('../../../src/app/EditorPanel');
+    const { EditorContext } = await import('../../../src/ui/EditorContext');
+    const { ProposalsWindow, ProposalsHeaderActions } =
+      await import('../../../src/ui/review/ProposalsWindow');
+    const made = richScenario(RID);
+    const h = await openReviewHarness({
+      project: made.base,
+      proposals: [made.proposal, { ...made.proposal, id: 'P2', title: 'By an agent' }],
+    });
+    const { useShowProblem } = await import('../../../src/ui/review/useReview');
+    function Problem() {
+      const show = useShowProblem();
+      return <button onClick={show}>show problem</button>;
+    }
+    windows.setHistoryAvailable(true);
+    windows.showToolWindow('history');
+    function Sync() {
+      useReviewSync();
+      return null;
+    }
+    render(
+      <EditorContext.Provider value={h.context}>
+        <Sync />
+        <EditorPanel
+          busy={false}
+          dialogs={{} as never}
+          onReplace={() => undefined}
+          onGoToAnnotation={() => undefined}
+        />
+        <ProposalsHeaderActions />
+        <ProposalsWindow onHelp={() => undefined} />
+        <Problem />
+      </EditorContext.Provider>,
+    );
+    return { h, windows, open, title: made.proposal.title };
+  }
+
+  it('opens Details and Changes, closes the bottom, and leaving brings it back', async () => {
+    const { h, windows, open } = await setupReview();
+    act(() => {
+      expect(open(h.context, RID)).toBe(true);
+    });
+    expect(windows.openWindowsOf('left')).toEqual(['changes']);
+    expect(windows.openWindowsOf('right')).toContain('details');
+    expect(windows.openWindowsOf('bottom')).toEqual([]);
+    act(() => {
+      h.review.close();
+    });
+    expect(windows.openWindowsOf('bottom')).toEqual(['history']);
+    expect(windows.openWindowsOf('left')).not.toContain('changes');
+  });
+
+  it('Proposals never lists the restore nor its tree, and keeps the folder check', async () => {
+    const { h, open, title } = await setupReview();
+    act(() => {
+      open(h.context, RID);
+    });
+    expect(screen.queryByText(title)).toBeNull();
+    expect(screen.queryByRole('tree')).toBeNull();
+    expect(
+      screen.getAllByRole('button', { name: t('proposals.scan') }).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: t('review.nextPending') })).toBeNull();
+    // The agent proposal stays listed, with its Review off (decision 36).
+    expect(screen.getByText('By an agent')).toBeTruthy();
+    expect(document.body.textContent).toContain(t('proposals.finishReviewFirst'));
+  });
+
+  it('Go to the problem opens Changes', async () => {
+    const { h, windows, open } = await setupReview();
+    act(() => {
+      open(h.context, RID);
+    });
+    const first = h.review.derived.proposal.peek()?.changes[0]?.id ?? '';
+    vi.spyOn(h.review.derived.invalid, 'peek').mockReturnValue({
+      changeIds: new Set([first]),
+      related: new Set<string>(),
+    });
+    act(() => windows.hideToolWindow('changes'));
+    fireEvent.click(screen.getByRole('button', { name: 'show problem' }));
+    expect(windows.openWindowsOf('left')).toEqual(['changes']);
+    expect(windows.openWindowsOf('bottom')).toEqual([]);
+  });
+});

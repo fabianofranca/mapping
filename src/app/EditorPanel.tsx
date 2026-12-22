@@ -8,16 +8,16 @@ import {
 } from '../store/ui';
 import {
   enterBottomReview,
-  enterMergeReviewLayout,
+  enterChangesReviewLayout,
   leaveBottomReview,
-  leaveMergeReviewLayout,
+  leaveChangesReviewLayout,
 } from '../store/toolWindows';
 import { useEditor } from '../ui/EditorContext';
 import { ArrowPanel } from '../ui/ArrowPanel';
 import { MarkingPanel } from '../ui/MarkingPanel';
 import { MultiSelectionPanel } from '../ui/MultiSelectionPanel';
 import { SelectionPanel } from '../ui/SelectionPanel';
-import { isMergeProposal } from '../ui/review/mergeText';
+import { isChangesReview } from '../ui/review/useReviewCommands';
 import { ReviewPanel } from '../ui/review/ReviewPanel';
 import { ReviewReturnNotice } from '../ui/review/ReviewReturnNotice';
 import type { EditorDialogs } from './useEditorDialogs';
@@ -30,29 +30,29 @@ export interface EditorPanelProps {
 }
 
 /**
- * A merge review of the live project shows the Changes window on the left (stage #5229, RV6, D37): it
- * takes the column and closes the bottom panel when the review opens, and gives both back when the
- * review closes. Leaving Details with the review still open leaves them as they are; a review that
- * closes with Details hidden is seen by `useReviewSync`.
+ * A merge or restore review of the live project shows the Changes window on the left (stage #5229,
+ * RV6, D37; stage #5731, decision 41): it takes the column and closes the bottom panel when the
+ * review opens, and gives both back when the review closes. Leaving Details with the review still
+ * open leaves them as they are; a review that closes with Details hidden is seen by `useReviewSync`.
  */
-function useMergeReviewChanges(): void {
+function useChangesReviewLayout(): void {
   const { review } = useEditor();
-  const merge = isMergeProposal(review.derived.proposal.value);
+  const inChanges = isChangesReview(review.derived.proposal.value);
   useEffect(() => {
-    if (!merge) return;
-    enterMergeReviewLayout();
+    if (!inChanges) return;
+    enterChangesReviewLayout();
     enterBottomReview();
     return () => {
-      if (isMergeProposal(review.derived.proposal.peek())) return;
-      leaveMergeReviewLayout();
+      if (isChangesReview(review.derived.proposal.peek())) return;
+      leaveChangesReviewLayout();
       leaveBottomReview();
     };
-  }, [merge, review]);
+  }, [inChanges, review]);
 }
 
 /** Details: the window on the right, with the way back to a review that was left at the top. */
 export function EditorPanel(props: EditorPanelProps) {
-  useMergeReviewChanges();
+  useChangesReviewLayout();
   return (
     <>
       <ReviewReturnNotice />
