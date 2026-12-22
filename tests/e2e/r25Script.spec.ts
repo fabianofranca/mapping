@@ -2580,15 +2580,15 @@ test.describe('fiel-g3: MC0 to MC4 in the app', () => {
       height: 100,
       background: '#FFFFFF',
     });
-    for (const [x, style] of [
-      [0, 'small'],
-      [150, 'center'],
-      [300, 'medium'],
+    for (const [x, composable] of [
+      [0, 'TopAppBar'],
+      [150, 'CenterAlignedTopAppBar'],
+      [300, 'MediumTopAppBar'],
     ] as const) {
       await addFromPalette(page, 'Lines', 'Top app bar', x, 0);
       await page
-        .getByRole('combobox', { name: 'style', exact: true })
-        .selectOption(style);
+        .getByRole('combobox', { name: 'composable', exact: true })
+        .selectOption(composable);
     }
     const raw = await settled(page, G3);
     await selectRow(page, 'Lines');

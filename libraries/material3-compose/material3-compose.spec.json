@@ -6082,12 +6082,17 @@
               ]
             },
             {
-              "key": "style",
-              "label": "style",
+              "key": "composable",
+              "label": "composable",
               "type": "enum",
-              "default": "small",
-              "options": ["small", "center", "medium", "large"],
-              "description": "small, center (centered title), medium or large (large title on two lines)."
+              "default": "TopAppBar",
+              "options": [
+                "TopAppBar",
+                "CenterAlignedTopAppBar",
+                "MediumTopAppBar",
+                "LargeTopAppBar"
+              ],
+              "description": "The composable: TopAppBar (small), CenterAlignedTopAppBar (centered title), MediumTopAppBar or LargeTopAppBar (large title on two lines)."
             },
             {
               "key": "navigationIcon",
@@ -6096,36 +6101,10 @@
               "description": "Icon on the left (Menu or ArrowBack, for example). Empty = no icon."
             },
             {
-              "key": "navigationIconDescription",
-              "label": "navigationIconDescription",
+              "key": "navigationIconContentDescription",
+              "label": "navigationIconContentDescription",
               "type": "string",
               "description": "Accessible name of the navigation icon (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
-              "codeOnly": true
-            },
-            {
-              "key": "actionIcon1",
-              "label": "actionIcon1",
-              "type": "icon",
-              "description": "First action icon on the right. Empty = no action."
-            },
-            {
-              "key": "actionIcon1Description",
-              "label": "actionIcon1Description",
-              "type": "string",
-              "description": "Accessible name of action 1 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
-              "codeOnly": true
-            },
-            {
-              "key": "actionIcon2",
-              "label": "actionIcon2",
-              "type": "icon",
-              "description": "Second action icon on the right. Empty = no action."
-            },
-            {
-              "key": "actionIcon2Description",
-              "label": "actionIcon2Description",
-              "type": "string",
-              "description": "Accessible name of action 2 (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
               "codeOnly": true
             },
             {
@@ -6359,7 +6338,8 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Content color used on the actions."
+              "description": "Content color used on the action icons. The action markings in `actions` do not read it in the drawing.",
+              "codeOnly": true
             },
             {
               "key": "subtitleContentColor",
@@ -6416,17 +6396,17 @@
             "compose": {
               "symbol": "androidx.compose.material3.TopAppBar",
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/AppBar.kt",
-              "notes": "`title = { Text(<title>) }`; with `navigationIcon` filled, `navigationIcon = { IconButton(onClick = …) { Icon(Icons.Filled.<navigationIcon>, contentDescription = <navigationIconDescription>) } }`, and each filled `actionIcon1`/`actionIcon2` becomes an `IconButton` inside `actions = { … }`. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. None of the four variants requires an opt-in; only `scrollBehavior` (`TopAppBarDefaults.pinnedScrollBehavior()` and relatives) requires `@OptIn(ExperimentalMaterial3Api::class)`. With child markings in the `navigationIcon` or `actions` slots the node carries `navigationIcon = { … }` and `actions = { … }` with them, and the `navigationIcon`, `actionIcon1` and `actionIcon2` of `values` are the default content that the children replace (they are not arguments then). Without child markings the arguments are the ones above. The accessible name of each action is a field (`navigationIconDescription`, `actionIcon1Description`, `actionIcon2Description`): it goes in the `contentDescription` of the `Icon` inside the matching `IconButton` and is not an argument of the bar (`get_code_hints` hands it over in `accessibility.parts`). A child in a slot answers for its own label (the `icon-button` has `contentDescription`). The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "notes": "`title = { Text(<title>) }`; with `navigationIcon` filled, `navigationIcon = { IconButton(onClick = …) { Icon(Icons.Filled.<navigationIcon>, contentDescription = <navigationIconContentDescription>) } }`; the actions are the `icon-button` (or `icon-toggle-button`, `icon`) child markings of the `actions` slot, inside `actions = { … }`. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. None of the four variants requires an opt-in; only `scrollBehavior` (`TopAppBarDefaults.pinnedScrollBehavior()` and relatives) requires `@OptIn(ExperimentalMaterial3Api::class)`. With child markings in the `navigationIcon` or `actions` slots the node carries `navigationIcon = { … }` and `actions = { … }` with them, and the `navigationIcon` of `values` is the default content that the children replace (it is not an argument then). The accessible name of the navigation icon is a field (`navigationIconContentDescription`): it goes in the `contentDescription` of the `Icon` inside the matching `IconButton` and is not an argument of the bar (`get_code_hints` hands it over in `accessibility.parts`). A child in a slot answers for its own label (the `icon-button` has `contentDescription`). The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
               "variants": {
-                "field": "style",
+                "field": "composable",
                 "cases": {
-                  "center": {
+                  "CenterAlignedTopAppBar": {
                     "symbol": "androidx.compose.material3.CenterAlignedTopAppBar",
                     "params": {
                       "subtitle": null
                     }
                   },
-                  "medium": {
+                  "MediumTopAppBar": {
                     "symbol": "androidx.compose.material3.MediumTopAppBar",
                     "params": {
                       "collapsedHeight": "collapsedHeight",
@@ -6436,7 +6416,7 @@
                       "collapsedHeight": "{value}.dp"
                     }
                   },
-                  "large": {
+                  "LargeTopAppBar": {
                     "symbol": "androidx.compose.material3.LargeTopAppBar",
                     "params": {
                       "collapsedHeight": "collapsedHeight",
@@ -6704,66 +6684,56 @@
               "name": "Default",
               "values": {
                 "title": "Home",
-                "style": "small",
+                "composable": "TopAppBar",
                 "navigationIcon": "menu",
-                "navigationIconDescription": "Open the menu",
-                "actionIcon1": "search",
-                "actionIcon1Description": "Search",
-                "actionIcon2": "more_vert",
-                "actionIcon2Description": "More options"
+                "navigationIconContentDescription": "Open the menu"
               }
             },
             {
               "name": "Centered",
               "values": {
                 "title": "Profile",
-                "style": "center",
+                "composable": "CenterAlignedTopAppBar",
                 "navigationIcon": "arrow_back",
-                "navigationIconDescription": "Back"
+                "navigationIconContentDescription": "Back"
               }
             },
             {
               "name": "Large",
               "values": {
                 "title": "Settings",
-                "style": "large",
+                "composable": "LargeTopAppBar",
                 "navigationIcon": "arrow_back",
-                "navigationIconDescription": "Back"
+                "navigationIconContentDescription": "Back"
               }
             },
             {
               "name": "Labeled actions",
               "values": {
                 "title": "Inbox",
-                "style": "small",
+                "composable": "TopAppBar",
                 "navigationIcon": "menu",
-                "navigationIconDescription": "Open the menu",
-                "actionIcon1": "search",
-                "actionIcon1Description": "Search",
-                "actionIcon2": "more_vert",
-                "actionIcon2Description": "More options"
+                "navigationIconContentDescription": "Open the menu"
               }
             },
             {
               "name": "Actions without a label",
               "values": {
                 "title": "Inbox",
-                "style": "small",
-                "navigationIcon": "menu",
-                "actionIcon1": "search",
-                "actionIcon2": "more_vert"
+                "composable": "TopAppBar",
+                "navigationIcon": "menu"
               }
             }
           ],
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: changing `style` does not resize the marking (64 small and center, 112 medium, 152 large); use Fit to materialization (`fit_marking`) after changing it",
+              "message": "compose: changing `composable` does not resize the marking (64 small and center, 112 medium, 152 large); use Fit to materialization (`fit_marking`)",
               "ref": "docs/top-app-bar.md"
             },
             {
               "kind": "diverges",
-              "message": "compose: the subtitle draws only in style small and is internal API here",
+              "message": "compose: the subtitle draws only in `TopAppBar` and is internal API here",
               "ref": "docs/top-app-bar.md"
             }
           ],
@@ -6778,7 +6748,7 @@
             {
               "id": "actions",
               "name": "Actions",
-              "description": "The action icons on the right of the title (the RowScope of `actions`).",
+              "description": "Action icons after the title (`actions` RowScope).",
               "accepts": ["icon-button", "icon-toggle-button", "icon"]
             }
           ],
@@ -6790,25 +6760,7 @@
                 "when": "navigationIcon",
                 "role": "button",
                 "label": {
-                  "fields": ["navigationIconDescription"]
-                }
-              },
-              {
-                "id": "actionIcon1",
-                "name": "Action icon 1",
-                "when": "actionIcon1",
-                "role": "button",
-                "label": {
-                  "fields": ["actionIcon1Description"]
-                }
-              },
-              {
-                "id": "actionIcon2",
-                "name": "Action icon 2",
-                "when": "actionIcon2",
-                "role": "button",
-                "label": {
-                  "fields": ["actionIcon2Description"]
+                  "fields": ["navigationIconContentDescription"]
                 }
               }
             ]
@@ -8309,12 +8261,12 @@
               ]
             },
             {
-              "key": "style",
-              "label": "style",
+              "key": "composable",
+              "label": "composable",
               "type": "enum",
-              "default": "filled",
-              "options": ["filled", "outlined"],
-              "description": "filled (TextField) or outlined (OutlinedTextField)."
+              "default": "TextField",
+              "options": ["TextField", "OutlinedTextField"],
+              "description": "The composable: TextField (filled) or OutlinedTextField."
             },
             {
               "key": "enabled",
@@ -8361,8 +8313,8 @@
               "description": "Icon before the text. Empty = no icon."
             },
             {
-              "key": "leadingIconDescription",
-              "label": "leadingIconDescription",
+              "key": "leadingIconContentDescription",
+              "label": "leadingIconContentDescription",
               "type": "string",
               "description": "Accessible description of the leading icon, read by a screen reader. Empty = the icon is decorative and is not announced.",
               "codeOnly": true
@@ -8374,8 +8326,8 @@
               "description": "Icon after the text. Empty = no icon."
             },
             {
-              "key": "trailingIconDescription",
-              "label": "trailingIconDescription",
+              "key": "trailingIconContentDescription",
+              "label": "trailingIconContentDescription",
               "type": "string",
               "description": "Accessible name of the trailing icon (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
               "codeOnly": true
@@ -8469,11 +8421,11 @@
                 "suffix": "suffix",
                 "supportingText": "supportingText"
               },
-              "notes": "`value` and `onValueChange` connect to a screen state. Filled `label`, `placeholder` and `supportingText` become `{ Text(<field>) }`; `leadingIcon` and `trailingIcon` become `{ Icon(Icons.Filled.<name>, contentDescription = <leadingIconDescription or trailingIconDescription>) }` (`null` when the description is empty). `maxLines` is emitted only when filled; filled and outlined do not require an opt-in. Size: `fillMaxWidth` becomes `Modifier.fillMaxWidth()` and `fillMaxHeight` becomes `Modifier.fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and the marking's `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row or Column). The trailing icon is the action (clear, show the password): its description is required by the accessibility audit; the leading one is decorative when it has no description. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\"). As the anchor of an exposed dropdown menu (`dropdown-menu` with `composable` ExposedDropdownMenu): `readOnly = true`, `onValueChange = {}`, `trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) }` and `Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable)`, inside the `ExposedDropdownMenuBox`.",
+              "notes": "`value` and `onValueChange` connect to a screen state. Filled `label`, `placeholder` and `supportingText` become `{ Text(<field>) }`; `leadingIcon` and `trailingIcon` become `{ Icon(Icons.Filled.<name>, contentDescription = <leadingIconContentDescription or trailingIconContentDescription>) }` (`null` when the description is empty). `maxLines` is emitted only when filled; `TextField` and `OutlinedTextField` do not require an opt-in. Size: `fillMaxWidth` becomes `Modifier.fillMaxWidth()` and `fillMaxHeight` becomes `Modifier.fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and the marking's `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row or Column). The trailing icon is the action (clear, show the password): its description is required by the accessibility audit; the leading one is decorative when it has no description. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\"). As the anchor of an exposed dropdown menu (`dropdown-menu` with `composable` ExposedDropdownMenu): `readOnly = true`, `onValueChange = {}`, `trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) }` and `Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable)`, inside the `ExposedDropdownMenuBox`.",
               "variants": {
-                "field": "style",
+                "field": "composable",
                 "cases": {
-                  "outlined": {
+                  "OutlinedTextField": {
                     "symbol": "androidx.compose.material3.OutlinedTextField",
                     "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/OutlinedTextField.kt"
                   }
@@ -8503,7 +8455,7 @@
               "name": "Filled",
               "values": {
                 "label": "Name",
-                "style": "filled"
+                "composable": "TextField"
               }
             },
             {
@@ -8511,7 +8463,7 @@
               "values": {
                 "label": "Email",
                 "placeholder": "name@example.com",
-                "style": "outlined",
+                "composable": "OutlinedTextField",
                 "leadingIcon": "email",
                 "singleLine": "true"
               }
@@ -8522,10 +8474,10 @@
                 "label": "Password",
                 "value": "123",
                 "supportingText": "At least 8 characters",
-                "style": "outlined",
+                "composable": "OutlinedTextField",
                 "isError": "true",
                 "trailingIcon": "lock",
-                "trailingIconDescription": "Lock"
+                "trailingIconContentDescription": "Lock"
               }
             },
             {
@@ -8533,7 +8485,7 @@
               "values": {
                 "label": "Name",
                 "value": "Maria Silva",
-                "style": "filled",
+                "composable": "TextField",
                 "interaction": "hovered"
               }
             },
@@ -8542,7 +8494,7 @@
               "values": {
                 "label": "Email",
                 "value": "name@example.com",
-                "style": "outlined",
+                "composable": "OutlinedTextField",
                 "interaction": "focused"
               }
             },
@@ -8551,7 +8503,7 @@
               "values": {
                 "label": "Name",
                 "supportingText": "As it appears on your profile",
-                "style": "filled"
+                "composable": "TextField"
               }
             }
           ],
@@ -8572,7 +8524,7 @@
                 "when": "leadingIcon",
                 "role": "image",
                 "label": {
-                  "fields": ["leadingIconDescription"],
+                  "fields": ["leadingIconContentDescription"],
                   "required": false
                 }
               },
@@ -8582,7 +8534,7 @@
                 "when": "trailingIcon",
                 "role": "button",
                 "label": {
-                  "fields": ["trailingIconDescription"]
+                  "fields": ["trailingIconContentDescription"]
                 }
               }
             ]
@@ -8640,8 +8592,8 @@
               "description": "Resting look of the interaction state: hovered, focused or pressed (pressed, the handle goes to 28); none = no state layer. It only changes the drawing and does not go into the code. With enabled false nothing is drawn (disabled wins)."
             },
             {
-              "key": "thumbIcon",
-              "label": "thumbIcon",
+              "key": "thumbContent",
+              "label": "thumbContent",
               "type": "enum",
               "default": "false",
               "options": ["true", "false"],
@@ -8655,8 +8607,8 @@
               ]
             },
             {
-              "key": "thumbIconDescription",
-              "label": "thumbIconDescription",
+              "key": "thumbContentContentDescription",
+              "label": "thumbContentContentDescription",
               "type": "string",
               "description": "Accessible description of the thumb icon, read by a screen reader. Empty = the icon is decorative and is not announced.",
               "codeOnly": true
@@ -9390,7 +9342,7 @@
                 "disabledUncheckedBorderColor": "colors.disabledUncheckedBorderColor",
                 "disabledUncheckedIconColor": "colors.disabledUncheckedIconColor"
               },
-              "notes": "`onCheckedChange` connects to the screen's logic. The Switch has no label: `label` becomes a `Text` beside it, in a `Row`. With `thumbIcon = true`, pass `thumbContent = { Icon(Icons.Filled.Check, contentDescription = null, Modifier.size(SwitchDefaults.IconSize)) }`. `thumbIconDescription`, when filled, goes in the `contentDescription` of the thumb `Icon` (decorative, `null`, by default).",
+              "notes": "`onCheckedChange` connects to the screen's logic. The Switch has no label: `label` becomes a `Text` beside it, in a `Row`. With the `thumbContent` field `true`, pass `thumbContent = { Icon(Icons.Filled.Check, contentDescription = null, Modifier.size(SwitchDefaults.IconSize)) }`. `thumbContentContentDescription`, when filled, goes in the `contentDescription` of the thumb `Icon` (decorative, `null`, by default).",
               "calls": {
                 "colors": "androidx.compose.material3.SwitchDefaults.colors"
               },
@@ -10019,7 +9971,7 @@
               "values": {
                 "label": "Airplane mode",
                 "checked": "true",
-                "thumbIcon": "true"
+                "thumbContent": "true"
               }
             },
             {
@@ -10035,7 +9987,7 @@
               "values": {
                 "label": "Wi-Fi",
                 "checked": "true",
-                "thumbIcon": "true",
+                "thumbContent": "true",
                 "interaction": "focused"
               }
             },
@@ -10066,10 +10018,10 @@
               {
                 "id": "thumbIcon",
                 "name": "Thumb icon",
-                "when": "thumbIcon",
+                "when": "thumbContent",
                 "role": "image",
                 "label": {
-                  "fields": ["thumbIconDescription"],
+                  "fields": ["thumbContentContentDescription"],
                   "required": false
                 }
               }
@@ -16147,16 +16099,19 @@
           "doc": "docs/segmented-button.md",
           "fields": [
             {
-              "key": "selection",
-              "label": "selection",
+              "key": "composable",
+              "label": "composable",
               "type": "enum",
-              "default": "single",
-              "options": ["single", "multi"],
-              "description": "single (SingleChoiceSegmentedButtonRow) checks one segment; multi (MultiChoiceSegmentedButtonRow) accepts several.",
+              "default": "SingleChoiceSegmentedButtonRow",
+              "options": [
+                "SingleChoiceSegmentedButtonRow",
+                "MultiChoiceSegmentedButtonRow"
+              ],
+              "description": "The composable: SingleChoiceSegmentedButtonRow checks one segment; MultiChoiceSegmentedButtonRow accepts several.",
               "notices": [
                 {
                   "kind": "diverges",
-                  "message": "compose: `single` and `multi` draw the same check; `selection` picks `SingleChoiceSegmentedButtonRow` or `MultiChoiceSegmentedButtonRow`.",
+                  "message": "compose: `SingleChoiceSegmentedButtonRow` and `MultiChoiceSegmentedButtonRow` draw the same check; `composable` picks one.",
                   "ref": "docs/segmented-button.md"
                 }
               ],
@@ -16186,9 +16141,9 @@
               },
               "notes": "The segments are the child markings (`segmented-button-item`, two to five): they are written inside `SingleChoiceSegmentedButtonRow { … }`, each one as its own call. No type requires an opt-in.",
               "variants": {
-                "field": "selection",
+                "field": "composable",
                 "cases": {
-                  "multi": {
+                  "MultiChoiceSegmentedButtonRow": {
                     "symbol": "androidx.compose.material3.MultiChoiceSegmentedButtonRow",
                     "notes": "The segments are the child markings (`segmented-button-item`): they are written inside `MultiChoiceSegmentedButtonRow { … }`, each one as its own call."
                   }
@@ -16206,33 +16161,33 @@
             {
               "name": "Single selection",
               "values": {
-                "selection": "single"
+                "composable": "SingleChoiceSegmentedButtonRow"
               }
             },
             {
               "name": "Multiple selection",
               "values": {
-                "selection": "multi"
+                "composable": "MultiChoiceSegmentedButtonRow"
               }
             },
             {
               "name": "Hovered",
               "values": {
-                "selection": "single",
+                "composable": "SingleChoiceSegmentedButtonRow",
                 "interaction": "hovered"
               }
             },
             {
               "name": "Focused",
               "values": {
-                "selection": "multi",
+                "composable": "MultiChoiceSegmentedButtonRow",
                 "interaction": "focused"
               }
             },
             {
               "name": "Pressed",
               "values": {
-                "selection": "single",
+                "composable": "SingleChoiceSegmentedButtonRow",
                 "interaction": "pressed"
               }
             }
@@ -16809,37 +16764,37 @@
           "doc": "docs/slider.md",
           "fields": [
             {
-              "key": "type",
-              "label": "type",
+              "key": "composable",
+              "label": "composable",
               "type": "enum",
-              "default": "single",
-              "options": ["single", "range"],
-              "description": "single (Slider) chooses one value; range (RangeSlider) chooses a range with two thumbs."
+              "default": "Slider",
+              "options": ["Slider", "RangeSlider"],
+              "description": "The composable: Slider chooses one value; RangeSlider chooses a range with two thumbs."
             },
             {
               "key": "value",
               "label": "value",
               "type": "number",
               "default": 0.5,
-              "description": "Thumb position in the single type, from 0 to 1 (valueRange 0f..1f); with steps, the thumb goes to the nearest step. Ignored in range."
+              "description": "Thumb position in Slider, from 0 to 1 (valueRange 0f..1f); with steps, the thumb goes to the nearest step. Ignored in RangeSlider."
             },
             {
               "key": "valueStart",
               "label": "valueStart",
               "type": "number",
               "default": 0.2,
-              "description": "Start of the range in the range type, from 0 to 1; with steps, it goes to the nearest step. Ignored in single."
+              "description": "Start of the range in RangeSlider, from 0 to 1; with steps, it goes to the nearest step. Ignored in Slider."
             },
             {
-              "key": "valueEnd",
-              "label": "valueEnd",
+              "key": "valueEndInclusive",
+              "label": "valueEndInclusive",
               "type": "number",
               "default": 0.8,
-              "description": "End of the range in the range type, from 0 to 1, greater than or equal to the start; with steps, it goes to the nearest step. Ignored in single.",
+              "description": "End of the range in RangeSlider, from 0 to 1, greater than or equal to the start; with steps, it goes to the nearest step. Ignored in Slider.",
               "notices": [
                 {
                   "kind": "diverges",
-                  "message": "compose: in a range with steps the end handle at 1 (start at 0) is inset from the track end; keep valueEnd >= valueStart (an end below it is drawn as is)",
+                  "message": "compose: in a range with steps the end handle at 1 (start at 0) is inset from the end; keep valueEndInclusive >= valueStart (a lower end is drawn as is)",
                   "ref": "docs/slider.md"
                 }
               ]
@@ -17352,11 +17307,11 @@
               },
               "notes": "`Slider(value = <value>f, onValueChange = { … })`: `value` and `onValueChange` connect to a screen state, `valueRange` stays at the default `0f..1f` and `steps` is emitted only when filled and greater than 0; `onValueChangeFinished` is optional. Use the stable overload `(value, onValueChange, modifier, enabled, valueRange, steps, onValueChangeFinished, colors, interactionSource)`: the ones that take `SliderState` or the `thumb` and `track` slots require `@OptIn(ExperimentalMaterial3Api::class)` and are not the ones indicated here. Size: `fill` becomes `Modifier.fillMaxWidth()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)` and the marking's `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row or Column).",
               "variants": {
-                "field": "type",
+                "field": "composable",
                 "cases": {
-                  "range": {
+                  "RangeSlider": {
                     "symbol": "androidx.compose.material3.RangeSlider",
-                    "notes": "`RangeSlider(value = <valueStart>f..<valueEnd>f, onValueChange = { range -> … })`: the value is a `ClosedFloatingPointRange<Float>` (`range.start`, `range.endInclusive`) connected to a screen state, with `valueRange = 0f..1f`. Use the stable overload `(value, onValueChange, …, steps, onValueChangeFinished, colors)`; the one that takes `RangeSliderState` requires `@OptIn(ExperimentalMaterial3Api::class)` and is not the one indicated here. Size: `fill` becomes `Modifier.fillMaxWidth()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow)."
+                    "notes": "`RangeSlider(value = <valueStart>f..<valueEndInclusive>f, onValueChange = { range -> … })`: the value is a `ClosedFloatingPointRange<Float>` (`range.start`, `range.endInclusive`) connected to a screen state, with `valueRange = 0f..1f`. Use the stable overload `(value, onValueChange, …, steps, onValueChangeFinished, colors)`; the one that takes `RangeSliderState` requires `@OptIn(ExperimentalMaterial3Api::class)` and is not the one indicated here. Size: `fill` becomes `Modifier.fillMaxWidth()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow)."
                   }
                 }
               },
@@ -17751,14 +17706,14 @@
             {
               "name": "Single value",
               "values": {
-                "type": "single",
+                "composable": "Slider",
                 "value": 0.5
               }
             },
             {
               "name": "With steps",
               "values": {
-                "type": "single",
+                "composable": "Slider",
                 "value": 0.4,
                 "steps": 4
               }
@@ -17766,7 +17721,7 @@
             {
               "name": "Snap to step",
               "values": {
-                "type": "single",
+                "composable": "Slider",
                 "value": 0.37,
                 "steps": 4
               }
@@ -17774,15 +17729,15 @@
             {
               "name": "Range",
               "values": {
-                "type": "range",
+                "composable": "RangeSlider",
                 "valueStart": 0.2,
-                "valueEnd": 0.8
+                "valueEndInclusive": 0.8
               }
             },
             {
               "name": "Hovered",
               "values": {
-                "type": "single",
+                "composable": "Slider",
                 "value": 0.5,
                 "interaction": "hovered"
               }
@@ -17790,7 +17745,7 @@
             {
               "name": "Focused",
               "values": {
-                "type": "single",
+                "composable": "Slider",
                 "value": 0.4,
                 "steps": 4,
                 "interaction": "focused"
@@ -17799,9 +17754,9 @@
             {
               "name": "Pressed",
               "values": {
-                "type": "range",
+                "composable": "RangeSlider",
                 "valueStart": 0.2,
-                "valueEnd": 0.8,
+                "valueEndInclusive": 0.8,
                 "interaction": "pressed"
               }
             }
@@ -17851,8 +17806,8 @@
               "description": "Icon before the text (usually Search). Empty = no icon."
             },
             {
-              "key": "leadingIconDescription",
-              "label": "leadingIconDescription",
+              "key": "leadingIconContentDescription",
+              "label": "leadingIconContentDescription",
               "type": "string",
               "description": "Accessible description of the leading icon, read by a screen reader. Empty = the icon is decorative and is not announced.",
               "codeOnly": true
@@ -17864,8 +17819,8 @@
               "description": "Icon after the text (for example Close to clear). Empty = no icon."
             },
             {
-              "key": "trailingIconDescription",
-              "label": "trailingIconDescription",
+              "key": "trailingIconContentDescription",
+              "label": "trailingIconContentDescription",
               "type": "string",
               "description": "Accessible name of the trailing icon (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
               "codeOnly": true
@@ -17879,12 +17834,12 @@
               "description": "true opens the search: the container gets the results divider (the child markings are the results)."
             },
             {
-              "key": "style",
-              "label": "style",
+              "key": "composable",
+              "label": "composable",
               "type": "enum",
-              "default": "bar",
-              "options": ["bar", "docked"],
-              "description": "bar (SearchBar) or docked (DockedSearchBar)."
+              "default": "SearchBar",
+              "options": ["SearchBar", "DockedSearchBar"],
+              "description": "The composable: SearchBar (expands over the screen) or DockedSearchBar (results below the field)."
             },
             {
               "key": "width",
@@ -18048,11 +18003,11 @@
                 "tonalElevation": "tonalElevation",
                 "shadowElevation": "shadowElevation"
               },
-              "notes": "Requires @OptIn(ExperimentalMaterial3Api::class): the whole SearchBar family is experimental at the pinned commit. Use the `SearchBar(inputField, expanded, onExpandedChange, …, content)` overload; the overloads with `query` and `active` are `@Deprecated`. The field goes in `inputField = { SearchBarDefaults.InputField(query = <query>, onQueryChange = …, onSearch = …, expanded = <expanded>, onExpandedChange = …, placeholder = { Text(<placeholder>) }, leadingIcon = { Icon(Icons.Filled.<leadingIcon>, contentDescription = <leadingIconDescription>) }, trailingIcon = { Icon(Icons.Filled.<trailingIcon>, contentDescription = <trailingIconDescription>) }) }`, with `query` and `expanded` connected to screen states; `placeholder`, `leadingIcon` and `trailingIcon` are emitted only when filled. The child markings (results and suggestions) go in `content = { … }` (a Column), which only appears with `expanded = true`. Size: `fillMaxWidth` becomes `Modifier.fillMaxWidth()` and `fillMaxHeight` becomes `Modifier.fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and the marking's `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row or Column). An empty description is `contentDescription = null`; the trailing icon is the action (clear the query) and its description is required by the accessibility audit. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "notes": "Requires @OptIn(ExperimentalMaterial3Api::class): the whole SearchBar family is experimental at the pinned commit. Use the `SearchBar(inputField, expanded, onExpandedChange, …, content)` overload; the overloads with `query` and `active` are `@Deprecated`. The field goes in `inputField = { SearchBarDefaults.InputField(query = <query>, onQueryChange = …, onSearch = …, expanded = <expanded>, onExpandedChange = …, placeholder = { Text(<placeholder>) }, leadingIcon = { Icon(Icons.Filled.<leadingIcon>, contentDescription = <leadingIconContentDescription>) }, trailingIcon = { Icon(Icons.Filled.<trailingIcon>, contentDescription = <trailingIconContentDescription>) }) }`, with `query` and `expanded` connected to screen states; `placeholder`, `leadingIcon` and `trailingIcon` are emitted only when filled. The child markings (results and suggestions) go in `content = { … }` (a Column), which only appears with `expanded = true`. Size: `fillMaxWidth` becomes `Modifier.fillMaxWidth()` and `fillMaxHeight` becomes `Modifier.fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and the marking's `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row or Column). An empty description is `contentDescription = null`; the trailing icon is the action (clear the query) and its description is required by the accessibility audit. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
               "variants": {
-                "field": "style",
+                "field": "composable",
                 "cases": {
-                  "docked": {
+                  "DockedSearchBar": {
                     "symbol": "androidx.compose.material3.DockedSearchBar",
                     "notes": "Requires the same @OptIn(ExperimentalMaterial3Api::class). `DockedSearchBar(inputField, expanded, onExpandedChange, …, content)` takes the same `inputField` (`SearchBarDefaults.InputField(query = <query>, …, expanded = <expanded>, …)`) and the same `content`, but the results open in a panel right below the field, with 28 corners, instead of taking the screen: it is meant for wide screens (tablet and desktop). `placeholder`, `leadingIcon` and `trailingIcon` stay as in the base one."
                   }
@@ -18159,7 +18114,7 @@
               "values": {
                 "placeholder": "Search songs",
                 "leadingIcon": "search",
-                "style": "bar"
+                "composable": "SearchBar"
               }
             },
             {
@@ -18169,8 +18124,8 @@
                 "placeholder": "Search songs",
                 "leadingIcon": "search",
                 "trailingIcon": "close",
-                "trailingIconDescription": "Close",
-                "style": "bar"
+                "trailingIconContentDescription": "Close",
+                "composable": "SearchBar"
               }
             },
             {
@@ -18180,9 +18135,9 @@
                 "placeholder": "Search",
                 "leadingIcon": "search",
                 "trailingIcon": "close",
-                "trailingIconDescription": "Close",
+                "trailingIconContentDescription": "Close",
                 "expanded": "true",
-                "style": "docked"
+                "composable": "DockedSearchBar"
               }
             },
             {
@@ -18207,7 +18162,7 @@
                 "placeholder": "Search",
                 "leadingIcon": "search",
                 "trailingIcon": "mic",
-                "trailingIconDescription": "Voice search",
+                "trailingIconContentDescription": "Voice search",
                 "interaction": "pressed"
               }
             }
@@ -18215,12 +18170,12 @@
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: `SearchBar` adds the status bar's height above the field's 8, and the expanded `bar` fills the screen; the drawing has no status bar",
+              "message": "compose: `SearchBar` adds the status bar's height above the field's 8, and the expanded `SearchBar` fills the screen; the drawing has no status bar",
               "ref": "docs/search-bar.md"
             },
             {
               "kind": "diverges",
-              "message": "compose: the drawing keeps the marking width and does not apply the 720 (`bar`) or 360 (`docked`) limits; mark the width Compose will give.",
+              "message": "compose: the drawing keeps the marking width and does not apply the 720 (`SearchBar`) or 360 (`DockedSearchBar`) limits; mark the width Compose will give.",
               "ref": "docs/search-bar.md"
             }
           ],
@@ -18241,7 +18196,7 @@
                 "when": "leadingIcon",
                 "role": "image",
                 "label": {
-                  "fields": ["leadingIconDescription"],
+                  "fields": ["leadingIconContentDescription"],
                   "required": false
                 }
               },
@@ -18251,7 +18206,7 @@
                 "when": "trailingIcon",
                 "role": "button",
                 "label": {
-                  "fields": ["trailingIconDescription"]
+                  "fields": ["trailingIconContentDescription"]
                 }
               }
             ]
@@ -20547,22 +20502,22 @@
               "description": "Title of the dialog (the `title` of the TimePickerDialog). Empty = no title."
             },
             {
-              "key": "mode",
-              "label": "mode",
+              "key": "composable",
+              "label": "composable",
               "type": "enum",
-              "default": "picker",
-              "options": ["picker", "input"],
-              "description": "picker is the clock (TimePicker); input is only the hour and minute fields (TimeInput)."
+              "default": "TimePicker",
+              "options": ["TimePicker", "TimeInput"],
+              "description": "The composable: TimePicker (the clock) or TimeInput (only the hour and minute fields)."
             },
             {
-              "key": "hour",
-              "label": "hour",
+              "key": "initialHour",
+              "label": "initialHour",
               "type": "number",
               "description": "Hour from 0 to 23 (initialHour), always in 24-hour format."
             },
             {
-              "key": "minute",
-              "label": "minute",
+              "key": "initialMinute",
+              "label": "initialMinute",
               "type": "number",
               "description": "Minute from 0 to 59 (initialMinute)."
             },
@@ -21226,17 +21181,17 @@
                 "timeSelectorUnselectedContainerColor": "colors.timeSelectorUnselectedContainerColor",
                 "timeSelectorSelectedContentColor": "colors.timeSelectorSelectedContentColor",
                 "timeSelectorUnselectedContentColor": "colors.timeSelectorUnselectedContentColor",
-                "hour": "state.initialHour",
-                "minute": "state.initialMinute",
+                "initialHour": "state.initialHour",
+                "initialMinute": "state.initialMinute",
                 "is24Hour": "state.is24Hour"
               },
-              "notes": "Requires @OptIn(ExperimentalMaterial3Api::class): `TimePicker`, `TimeInput`, `rememberTimePickerState` and `TimePickerState` are experimental at the pinned commit. The `params` names are those of `rememberTimePickerState(initialHour = <hour>, initialMinute = <minute>, is24Hour = <is24Hour>)`, which creates the state; the call is `TimePicker(state = state)`. The composable has no title or buttons: in a dialog use `TimePickerDialog(onDismissRequest = …, confirmButton = { … }, title = { Text(<title>) }) { TimePicker(state = state) }` (the `TimePickerDialog` is stable). The result comes from `state.hour` and `state.minute`; `selection` is the initial `state.selection` (`TimePickerSelectionMode.Hour` or `Minute`).",
+              "notes": "Requires @OptIn(ExperimentalMaterial3Api::class): `TimePicker`, `TimeInput`, `rememberTimePickerState` and `TimePickerState` are experimental at the pinned commit. The `params` names are those of `rememberTimePickerState(initialHour = <initialHour>, initialMinute = <initialMinute>, is24Hour = <is24Hour>)`, which creates the state; the call is `TimePicker(state = state)`. The composable has no title or buttons: in a dialog use `TimePickerDialog(onDismissRequest = …, confirmButton = { … }, title = { Text(<title>) }) { TimePicker(state = state) }` (the `TimePickerDialog` is stable). The result comes from `state.hour` and `state.minute`; `selection` is the initial `state.selection` (`TimePickerSelectionMode.Hour` or `Minute`).",
               "variants": {
-                "field": "mode",
+                "field": "composable",
                 "cases": {
-                  "input": {
+                  "TimeInput": {
                     "symbol": "androidx.compose.material3.TimeInput",
-                    "notes": "Requires the same @OptIn(ExperimentalMaterial3Api::class). `TimeInput(state = state)` uses the same `state` from `rememberTimePickerState(initialHour = <hour>, initialMinute = <minute>, is24Hour = <is24Hour>)`, but draws only the hour and minute fields, without the clock; `selection` says which field starts focused. In a dialog, use the `TimePickerDialog` as in the base one."
+                    "notes": "Requires the same @OptIn(ExperimentalMaterial3Api::class). `TimeInput(state = state)` uses the same `state` from `rememberTimePickerState(initialHour = <initialHour>, initialMinute = <initialMinute>, is24Hour = <is24Hour>)`, but draws only the hour and minute fields, without the clock; `selection` says which field starts focused. In a dialog, use the `TimePickerDialog` as in the base one."
                   }
                 }
               },
@@ -21785,9 +21740,9 @@
               "name": "Clock, hours",
               "values": {
                 "title": "Select time",
-                "mode": "picker",
-                "hour": 14,
-                "minute": 30,
+                "composable": "TimePicker",
+                "initialHour": 14,
+                "initialMinute": 30,
                 "is24Hour": "true",
                 "selection": "hour"
               }
@@ -21796,9 +21751,9 @@
               "name": "Clock, minutes in 12 hours",
               "values": {
                 "title": "Select time",
-                "mode": "picker",
-                "hour": 9,
-                "minute": 45,
+                "composable": "TimePicker",
+                "initialHour": 9,
+                "initialMinute": 45,
                 "is24Hour": "false",
                 "selection": "minute"
               }
@@ -21807,9 +21762,9 @@
               "name": "Fields",
               "values": {
                 "title": "Enter time",
-                "mode": "input",
-                "hour": 8,
-                "minute": 5,
+                "composable": "TimeInput",
+                "initialHour": 8,
+                "initialMinute": 5,
                 "is24Hour": "false"
               }
             },
@@ -21817,9 +21772,9 @@
               "name": "24 hours, fields",
               "values": {
                 "title": "Enter time",
-                "mode": "input",
-                "hour": 18,
-                "minute": 5,
+                "composable": "TimeInput",
+                "initialHour": 18,
+                "initialMinute": 5,
                 "is24Hour": "true"
               }
             },
@@ -21827,9 +21782,9 @@
               "name": "10:37 in 24 hours, minutes",
               "values": {
                 "title": "Select time",
-                "mode": "picker",
-                "hour": 10,
-                "minute": 37,
+                "composable": "TimePicker",
+                "initialHour": 10,
+                "initialMinute": 37,
                 "is24Hour": "true",
                 "selection": "minute"
               }
@@ -21838,9 +21793,9 @@
               "name": "22:05 in 12 hours (PM)",
               "values": {
                 "title": "Select time",
-                "mode": "picker",
-                "hour": 22,
-                "minute": 5,
+                "composable": "TimePicker",
+                "initialHour": 22,
+                "initialMinute": 5,
                 "is24Hour": "false",
                 "selection": "hour"
               }
@@ -21849,9 +21804,9 @@
               "name": "Hovered",
               "values": {
                 "title": "Select time",
-                "mode": "picker",
-                "hour": 14,
-                "minute": 30,
+                "composable": "TimePicker",
+                "initialHour": 14,
+                "initialMinute": 30,
                 "is24Hour": "true",
                 "selection": "hour",
                 "interaction": "hovered"
@@ -21861,9 +21816,9 @@
               "name": "Focused",
               "values": {
                 "title": "Select time",
-                "mode": "picker",
-                "hour": 9,
-                "minute": 45,
+                "composable": "TimePicker",
+                "initialHour": 9,
+                "initialMinute": 45,
                 "is24Hour": "false",
                 "selection": "minute",
                 "interaction": "focused"
@@ -21873,9 +21828,9 @@
               "name": "Pressed",
               "values": {
                 "title": "Enter time",
-                "mode": "input",
-                "hour": 8,
-                "minute": 5,
+                "composable": "TimeInput",
+                "initialHour": 8,
+                "initialMinute": 5,
                 "is24Hour": "false",
                 "selection": "hour",
                 "interaction": "pressed"
@@ -22597,12 +22552,12 @@
           "doc": "docs/tooltip.md",
           "fields": [
             {
-              "key": "style",
-              "label": "style",
+              "key": "composable",
+              "label": "composable",
               "type": "enum",
-              "default": "plain",
-              "options": ["plain", "rich"],
-              "description": "plain (PlainTooltip, text only) or rich (RichTooltip, with title and action)."
+              "default": "PlainTooltip",
+              "options": ["PlainTooltip", "RichTooltip"],
+              "description": "The composable: PlainTooltip (text only) or RichTooltip (with title and action)."
             },
             {
               "key": "text",
@@ -22615,13 +22570,13 @@
               "key": "title",
               "label": "title",
               "type": "string",
-              "description": "Title of the rich tooltip. Empty = no title. Only applies to rich."
+              "description": "Title of the RichTooltip. Empty = no title. Only applies to RichTooltip."
             },
             {
               "key": "action",
               "label": "action",
               "type": "string",
-              "description": "Text of the rich tooltip's action button. Empty = no action. Only applies to rich.",
+              "description": "Text of the RichTooltip's action button. Empty = no action. Only applies to RichTooltip.",
               "notices": [
                 {
                   "kind": "diverges",
@@ -22634,7 +22589,7 @@
               "key": "maxWidth",
               "label": "maxWidth",
               "type": "number",
-              "description": "Maximum width of the plain tooltip, in dp."
+              "description": "Maximum width of the PlainTooltip, in dp."
             },
             {
               "key": "shape",
@@ -22928,9 +22883,9 @@
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Tooltip.kt",
               "notes": "Requires @OptIn(ExperimentalMaterial3Api::class) (TooltipBox, PlainTooltip and RichTooltip are experimental at the pinned commit). The tooltip does not exist on its own: wrap the anchor element in `TooltipBox(positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above), tooltip = { PlainTooltip { Text(<text>) } }, state = rememberTooltipState()) { <anchor> }`; the argument-less `rememberTooltipPositionProvider()` overload is `@Deprecated` at the pinned commit, hence the position argument (`Above`, `Below`, `Start`, `End`, `Left`, `Right`). `PlainTooltip` and `RichTooltip` are extensions of the `TooltipScope` received by the `tooltip` lambda. The anchor is the marking under the tooltip; the text goes in the `content` lambda of the `PlainTooltip`. With the marking anchored (`anchor`), its side picks the position (`top` → `TooltipAnchorPosition.Above`, `bottom` → `Below`, `start` → `Start`, `end` → `End`, which follow the direction) and the spacing is Compose's `SpacingBetweenTooltipAndAnchor`, 4 dp (the default of `rememberTooltipPositionProvider`); the 16 × 8 dp arrow under the center of the anchor is `caretShape = TooltipDefaults.caretShape()` on the `PlainTooltip`; without an anchor the marking has no arrow, like Compose's `caretShape = null`.",
               "variants": {
-                "field": "style",
+                "field": "composable",
                 "cases": {
-                  "rich": {
+                  "RichTooltip": {
                     "symbol": "androidx.compose.material3.RichTooltip",
                     "notes": "Requires @OptIn(ExperimentalMaterial3Api::class). Same `TooltipBox`, with `tooltip = { RichTooltip(title = { Text(<title>) }, action = { TextButton(onClick = { /* ... */ }) { Text(<action>) } }) { Text(<text>) } }`, `state = rememberTooltipState(isPersistent = true)` when there is an `action` (so the tooltip does not disappear before the tap) and `TooltipBox(hasAction = true, …)`. `title` and `action` are emitted only when filled; the `text` goes in the trailing lambda (the `text` parameter). Anchored, it also takes `caretShape = TooltipDefaults.caretShape()` on the `RichTooltip`.",
                     "params": {
@@ -23214,7 +23169,7 @@
             {
               "name": "Plain",
               "values": {
-                "style": "plain",
+                "composable": "PlainTooltip",
                 "text": "Add to favorites"
               }
             }
@@ -23222,7 +23177,7 @@
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: the rich tooltip measures from 28 to over 100 high but starts at the plain 240 x 24; set style rich and Fit to materialization (`fit_marking`, hug)",
+              "message": "compose: the rich tooltip is 28 to over 100 high but starts at the plain 240 x 24; set `composable` RichTooltip and Fit to materialization (`fit_marking`)",
               "ref": "docs/tooltip.md"
             }
           ]
@@ -23247,12 +23202,12 @@
           "doc": "docs/progress-indicator.md",
           "fields": [
             {
-              "key": "shape",
-              "label": "shape",
+              "key": "composable",
+              "label": "composable",
               "type": "enum",
-              "default": "circular",
-              "options": ["circular", "linear"],
-              "description": "circular (CircularProgressIndicator) or linear (LinearProgressIndicator)."
+              "default": "CircularProgressIndicator",
+              "options": ["CircularProgressIndicator", "LinearProgressIndicator"],
+              "description": "The composable: CircularProgressIndicator or LinearProgressIndicator."
             },
             {
               "key": "progress",
@@ -23405,9 +23360,9 @@
               },
               "notes": "Stable, no opt-in. With `progress` filled, pass it as a lambda: `progress = { <progress>f }` (or connected to the screen's state, for example `progress = { uploadProgress }`); the overload with `progress: Float` is `@Deprecated`. With `progress` empty, call without the parameter (indeterminate). The size comes from the `Modifier` (`Modifier.size(<marking width>.dp)` on the circular, which is 40 dp by default; `Modifier.fillMaxWidth()` on the linear). With `trackColor` filled, pass `trackColor = <trackColor>`; `strokeCap = <strokeCap>` (`StrokeCap` from `androidx.compose.ui.graphics`) only when the field differs from Round, the Compose default.",
               "variants": {
-                "field": "shape",
+                "field": "composable",
                 "cases": {
-                  "linear": {
+                  "LinearProgressIndicator": {
                     "symbol": "androidx.compose.material3.LinearProgressIndicator",
                     "notes": "Stable, no opt-in. With `progress` filled, `progress = { <progress>f }`; empty is indeterminate (without the parameter). The bar takes the marking's width: `Modifier.fillMaxWidth()` or `Modifier.width(<marking width>.dp)`.",
                     "params": {
@@ -23513,27 +23468,27 @@
             {
               "name": "Indeterminate circular",
               "values": {
-                "shape": "circular"
+                "composable": "CircularProgressIndicator"
               }
             },
             {
               "name": "Circular at 60%",
               "values": {
-                "shape": "circular",
+                "composable": "CircularProgressIndicator",
                 "progress": 0.6
               }
             },
             {
               "name": "Linear at 30%",
               "values": {
-                "shape": "linear",
+                "composable": "LinearProgressIndicator",
                 "progress": 0.3
               }
             },
             {
               "name": "Colored track and butt cap",
               "values": {
-                "shape": "linear",
+                "composable": "LinearProgressIndicator",
                 "progress": 0.4,
                 "trackColor": "errorContainer",
                 "strokeCap": "Butt"
@@ -23586,12 +23541,12 @@
               "description": "Supporting or error text below the field."
             },
             {
-              "key": "style",
-              "label": "style",
+              "key": "composable",
+              "label": "composable",
               "type": "enum",
-              "default": "filled",
-              "options": ["filled", "outlined"],
-              "description": "filled (SecureTextField) or outlined (OutlinedSecureTextField)."
+              "default": "SecureTextField",
+              "options": ["SecureTextField", "OutlinedSecureTextField"],
+              "description": "The composable: SecureTextField (filled) or OutlinedSecureTextField."
             },
             {
               "key": "enabled",
@@ -23624,8 +23579,8 @@
               "description": "Icon before the text. Empty = no icon."
             },
             {
-              "key": "leadingIconDescription",
-              "label": "leadingIconDescription",
+              "key": "leadingIconContentDescription",
+              "label": "leadingIconContentDescription",
               "type": "string",
               "description": "Accessible description of the leading icon, read by a screen reader. Empty = the icon is decorative and is not announced.",
               "codeOnly": true
@@ -23637,8 +23592,8 @@
               "description": "Icon after the text, usually the show or hide password button. Empty = no icon."
             },
             {
-              "key": "trailingIconDescription",
-              "label": "trailingIconDescription",
+              "key": "trailingIconContentDescription",
+              "label": "trailingIconContentDescription",
               "type": "string",
               "description": "Accessible name of the trailing icon (it is an action): what a screen reader reads (\"Search\", \"Open the menu\"). Empty = a pending item.",
               "codeOnly": true
@@ -23685,16 +23640,16 @@
               "description": "Defines the shape of the text field container."
             },
             {
-              "key": "horizontal",
-              "label": "horizontal",
+              "key": "contentPaddingHorizontal",
+              "label": "contentPaddingHorizontal",
               "type": "number",
-              "description": "Horizontal measure, in dp."
+              "description": "Horizontal content padding, in dp (contentPadding)."
             },
             {
-              "key": "vertical",
-              "label": "vertical",
+              "key": "contentPaddingVertical",
+              "label": "contentPaddingVertical",
               "type": "number",
-              "description": "Vertical measure, in dp."
+              "description": "Vertical content padding, in dp (contentPadding)."
             },
             {
               "key": "prefix",
@@ -23717,19 +23672,19 @@
                 "enabled": "enabled",
                 "isError": "isError",
                 "shape": "shape",
-                "horizontal": "contentPadding.horizontal",
-                "vertical": "contentPadding.vertical",
+                "contentPaddingHorizontal": "contentPadding.horizontal",
+                "contentPaddingVertical": "contentPadding.vertical",
                 "placeholder": "placeholder",
                 "prefix": "prefix",
                 "suffix": "suffix",
                 "supportingText": "supportingText",
                 "label": "label"
               },
-              "notes": "Stable, no opt-in. Instead of `value`/`onValueChange`, the field takes `state = rememberTextFieldState()` (`androidx.compose.foundation.text.input.TextFieldState`), which holds the text; `hasText` only affects the drawing and is not a parameter. Filled `label`, `placeholder` and `supportingText` become `{ Text(<field>) }`; `leadingIcon` and `trailingIcon` become `{ Icon(Icons.Filled.<name>, contentDescription = <leadingIconDescription or trailingIconDescription>) }` (`null` when the description is empty) (to show and hide the password, connect the icon to a `textObfuscationMode` that toggles `TextObfuscationMode.Visible` and `TextObfuscationMode.RevealLastTyped`). Size: `fillMaxWidth` becomes `Modifier.fillMaxWidth()` and `fillMaxHeight` becomes `Modifier.fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and the marking's `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row or Column). The trailing icon is the action (clear, show the password): its description is required by the accessibility audit; the leading one is decorative when it has no description. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "notes": "Stable, no opt-in. Instead of `value`/`onValueChange`, the field takes `state = rememberTextFieldState()` (`androidx.compose.foundation.text.input.TextFieldState`), which holds the text; `hasText` only affects the drawing and is not a parameter. Filled `label`, `placeholder` and `supportingText` become `{ Text(<field>) }`; `leadingIcon` and `trailingIcon` become `{ Icon(Icons.Filled.<name>, contentDescription = <leadingIconContentDescription or trailingIconContentDescription>) }` (`null` when the description is empty) (to show and hide the password, connect the icon to a `textObfuscationMode` that toggles `TextObfuscationMode.Visible` and `TextObfuscationMode.RevealLastTyped`). Size: `fillMaxWidth` becomes `Modifier.fillMaxWidth()` and `fillMaxHeight` becomes `Modifier.fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and the marking's `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row or Column). The trailing icon is the action (clear, show the password): its description is required by the accessibility audit; the leading one is decorative when it has no description. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
               "variants": {
-                "field": "style",
+                "field": "composable",
                 "cases": {
-                  "outlined": {
+                  "OutlinedSecureTextField": {
                     "symbol": "androidx.compose.material3.OutlinedSecureTextField"
                   }
                 }
@@ -23749,8 +23704,8 @@
               },
               "formats": {
                 "label": "{ Text(\"{value}\") }",
-                "horizontal": "{value}.dp",
-                "vertical": "{value}.dp",
+                "contentPaddingHorizontal": "{value}.dp",
+                "contentPaddingVertical": "{value}.dp",
                 "placeholder": "{ Text(\"{value}\") }",
                 "prefix": "{ Text(\"{value}\") }",
                 "suffix": "{ Text(\"{value}\") }",
@@ -23763,7 +23718,7 @@
               "name": "Filled",
               "values": {
                 "label": "Password",
-                "style": "filled"
+                "composable": "SecureTextField"
               }
             },
             {
@@ -23771,10 +23726,10 @@
               "values": {
                 "label": "Password",
                 "hasText": "true",
-                "style": "outlined",
+                "composable": "OutlinedSecureTextField",
                 "leadingIcon": "lock",
                 "trailingIcon": "done",
-                "trailingIconDescription": "Done"
+                "trailingIconContentDescription": "Done"
               }
             },
             {
@@ -23783,7 +23738,7 @@
                 "label": "Password",
                 "hasText": "true",
                 "supportingText": "Incorrect password",
-                "style": "outlined",
+                "composable": "OutlinedSecureTextField",
                 "isError": "true"
               }
             },
@@ -23792,7 +23747,7 @@
               "values": {
                 "label": "Password",
                 "hasText": "true",
-                "style": "outlined",
+                "composable": "OutlinedSecureTextField",
                 "interaction": "hovered"
               }
             },
@@ -23801,7 +23756,7 @@
               "values": {
                 "label": "Password",
                 "hasText": "true",
-                "style": "filled",
+                "composable": "SecureTextField",
                 "interaction": "focused"
               }
             },
@@ -23810,7 +23765,7 @@
               "values": {
                 "label": "Password",
                 "supportingText": "At least 8 characters",
-                "style": "filled"
+                "composable": "SecureTextField"
               }
             }
           ],
@@ -23843,7 +23798,7 @@
                 "when": "leadingIcon",
                 "role": "image",
                 "label": {
-                  "fields": ["leadingIconDescription"],
+                  "fields": ["leadingIconContentDescription"],
                   "required": false
                 }
               },
@@ -23853,7 +23808,7 @@
                 "when": "trailingIcon",
                 "role": "button",
                 "label": {
-                  "fields": ["trailingIconDescription"]
+                  "fields": ["trailingIconContentDescription"]
                 }
               }
             ]
@@ -25050,7 +25005,7 @@
         {
           "id": "navigation-rail",
           "name": "Navigation rail",
-          "description": "Side navigation bar for wide screens. The narrow rail (rail), the wide (wide) and the wide modal (modal-wide) take their destinations as child markings: `navigation-rail-item` in the rail, `wide-navigation-rail-item` in the other two.",
+          "description": "Side navigation bar for wide screens. The narrow rail (`NavigationRail`), the wide (`WideNavigationRail`) and the wide modal (`ModalWideNavigationRail`) take their destinations as child markings: `navigation-rail-item` in the rail, `wide-navigation-rail-item` in the other two.",
           "usage": {
             "when": "Switch between three to seven top-level destinations on a medium or wide window, such as a tablet or a desktop, in a bar on the side of the screen.",
             "whenNot": "A phone-sized window: navigation-bar. Many destinations or a drawer of sections: navigation-drawer. Views inside one screen: tabs.",
@@ -25073,12 +25028,16 @@
           "doc": "docs/navigation-rail.md",
           "fields": [
             {
-              "key": "style",
-              "label": "style",
+              "key": "composable",
+              "label": "composable",
               "type": "enum",
-              "default": "rail",
-              "options": ["rail", "wide", "modal-wide"],
-              "description": "rail (NavigationRail, 80 wide), wide (WideNavigationRail, collapsed or expanded) or modal-wide (ModalWideNavigationRail, which expands over the screen)."
+              "default": "NavigationRail",
+              "options": [
+                "NavigationRail",
+                "WideNavigationRail",
+                "ModalWideNavigationRail"
+              ],
+              "description": "The composable: NavigationRail (80 wide), WideNavigationRail (collapsed or expanded) or ModalWideNavigationRail (which expands over the screen)."
             },
             {
               "key": "initialValue",
@@ -25086,7 +25045,7 @@
               "type": "enum",
               "default": "Expanded",
               "options": ["Collapsed", "Expanded"],
-              "description": "Only for wide and modal-wide: Expanded shows the icon beside the label; Collapsed, the icon above (rememberWideNavigationRailState). The wide items read it."
+              "description": "Only for WideNavigationRail and ModalWideNavigationRail: Expanded shows the icon beside the label; Collapsed, the icon above (rememberWideNavigationRailState). The wide items read it."
             },
             {
               "key": "interaction",
@@ -25540,9 +25499,9 @@
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/NavigationRail.kt",
               "notes": "Stable, no opt-in. The destinations are the child markings (`navigation-rail-item` in `NavigationRail { … }`, `wide-navigation-rail-item` in the wide rails), each one as its own call. The rail's `header = { … }` slot (a FAB or the menu button) is not a field. The minimum width is 80 dp, coming from the composable; the height fills the screen (`fillMaxHeight`). The Scaffold has no slot for the rail: it goes in a `Row` before the content, inside `content = { innerPadding -> Row(Modifier.padding(innerPadding)) { rail; Box(Modifier.weight(1f)) { … } } }`.",
               "variants": {
-                "field": "style",
+                "field": "composable",
                 "cases": {
-                  "wide": {
+                  "WideNavigationRail": {
                     "symbol": "androidx.compose.material3.WideNavigationRail",
                     "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/WideNavigationRail.kt",
                     "params": {
@@ -25766,7 +25725,7 @@
                       "state": "androidx.compose.material3.rememberWideNavigationRailState"
                     }
                   },
-                  "modal-wide": {
+                  "ModalWideNavigationRail": {
                     "symbol": "androidx.compose.material3.ModalWideNavigationRail",
                     "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/WideNavigationRail.kt",
                     "params": {
@@ -25983,48 +25942,48 @@
             {
               "name": "Narrow rail",
               "values": {
-                "style": "rail"
+                "composable": "NavigationRail"
               }
             },
             {
               "name": "Expanded wide",
               "values": {
-                "style": "wide",
+                "composable": "WideNavigationRail",
                 "initialValue": "Expanded"
               }
             },
             {
               "name": "Collapsed wide",
               "values": {
-                "style": "wide",
+                "composable": "WideNavigationRail",
                 "initialValue": "Collapsed"
               }
             },
             {
               "name": "Expanded modal",
               "values": {
-                "style": "modal-wide",
+                "composable": "ModalWideNavigationRail",
                 "initialValue": "Expanded"
               }
             },
             {
               "name": "Hovered",
               "values": {
-                "style": "rail",
+                "composable": "NavigationRail",
                 "interaction": "hovered"
               }
             },
             {
               "name": "Focused",
               "values": {
-                "style": "rail",
+                "composable": "NavigationRail",
                 "interaction": "focused"
               }
             },
             {
               "name": "Pressed",
               "values": {
-                "style": "rail",
+                "composable": "NavigationRail",
                 "interaction": "pressed"
               }
             }
@@ -26032,7 +25991,7 @@
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: the drawing has no scrim or `header`, and `modal-wide` draws only the sheet; mark them as separate markings and pass `header` in the code.",
+              "message": "compose: the drawing has no scrim or `header`, and `ModalWideNavigationRail` draws only the sheet; mark them as separate markings and pass `header` in the code.",
               "ref": "docs/navigation-rail.md"
             }
           ],
@@ -26053,7 +26012,7 @@
           "name": "Navigation rail item",
           "description": "One destination of the narrow navigation rail: the icon above the label, or only the icon.",
           "usage": {
-            "when": "A destination of a `navigation-rail` of style `rail`.",
+            "when": "A destination of a `navigation-rail` with `composable` `NavigationRail`.",
             "whenNot": "In a wide or modal-wide rail: `wide-navigation-rail-item`.",
             "related": ["navigation-rail", "wide-navigation-rail-item"]
           },
@@ -26143,7 +26102,7 @@
           "name": "Wide navigation rail item",
           "description": "One destination of a wide navigation rail: the icon above the label when collapsed, beside it when expanded.",
           "usage": {
-            "when": "A destination of a `navigation-rail` of style `wide` or `modal-wide`.",
+            "when": "A destination of a `navigation-rail` with `composable` `WideNavigationRail` or `ModalWideNavigationRail`.",
             "whenNot": "In the narrow rail: `navigation-rail-item`.",
             "related": ["navigation-rail", "navigation-rail-item"]
           },
@@ -26627,12 +26586,16 @@
               "description": "Optional title at the top of the sheet, above the items."
             },
             {
-              "key": "style",
-              "label": "style",
+              "key": "composable",
+              "label": "composable",
               "type": "enum",
-              "default": "modal",
-              "options": ["modal", "dismissible", "permanent"],
-              "description": "modal (ModalNavigationDrawer), dismissible (DismissibleNavigationDrawer) or permanent (PermanentNavigationDrawer)."
+              "default": "ModalNavigationDrawer",
+              "options": [
+                "ModalNavigationDrawer",
+                "DismissibleNavigationDrawer",
+                "PermanentNavigationDrawer"
+              ],
+              "description": "The composable: ModalNavigationDrawer, DismissibleNavigationDrawer or PermanentNavigationDrawer."
             },
             {
               "key": "interaction",
@@ -26703,16 +26666,16 @@
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/NavigationDrawer.kt",
               "notes": "Stable, no opt-in. `ModalNavigationDrawer(drawerContent = { ModalDrawerSheet { … } }, drawerState = rememberDrawerState(DrawerValue.Closed)) { <screen content> }`; inside the `ModalDrawerSheet` go the child markings (`navigation-drawer-item`, `divider`, `text`), each one as its own call; the `headline` becomes a `Text(<headline>, Modifier.padding(16.dp), style = MaterialTheme.typography.titleSmall)` before the items. The marking is the sheet: the screen content goes in the last parameter (`content`) and the scrim belongs to the composable. Open and close: `drawerState.open()` and `close()` in a coroutine. The drawer wraps the `Scaffold` (`ModalNavigationDrawer { Scaffold { … } }`), it does not take a slot of it. The width (up to 360 dp) belongs to the composable, and `Modifier.width(<marking width>.dp)` adjusts the sheet. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`.",
               "variants": {
-                "field": "style",
+                "field": "composable",
                 "cases": {
-                  "dismissible": {
+                  "DismissibleNavigationDrawer": {
                     "symbol": "androidx.compose.material3.DismissibleNavigationDrawer",
                     "notes": "Stable, no opt-in. `DismissibleNavigationDrawer(drawerContent = { DismissibleDrawerSheet { … } }, drawerState = rememberDrawerState(DrawerValue.Closed)) { <screen content> }`; inside the `DismissibleDrawerSheet`: the child markings (`navigation-drawer-item`, `divider`, `text`) go inside, each one as its own call; the `headline` becomes a `Text(<headline>, Modifier.padding(16.dp), style = MaterialTheme.typography.titleSmall)` before them. No scrim: when opened, the sheet pushes the content beside it. Open and close: `drawerState.open()` and `close()` in a coroutine. The drawer wraps the `Scaffold` (`DismissibleNavigationDrawer { Scaffold { … } }`), it does not take a slot of it. The width (up to 360 dp) belongs to the composable. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
                     "params": {
                       "scrimColor": null
                     }
                   },
-                  "permanent": {
+                  "PermanentNavigationDrawer": {
                     "symbol": "androidx.compose.material3.PermanentNavigationDrawer",
                     "notes": "Stable, no opt-in. `PermanentNavigationDrawer(drawerContent = { PermanentDrawerSheet { … } }) { <screen content> }`, without `drawerState` (always visible, beside the content in a `Row`); inside the `PermanentDrawerSheet`: the child markings (`navigation-drawer-item`, `divider`, `text`) go inside, each one as its own call; the `headline` becomes a `Text(<headline>, Modifier.padding(16.dp), style = MaterialTheme.typography.titleSmall)` before them. The drawer wraps the `Scaffold` (`PermanentNavigationDrawer { Scaffold { … } }`), it does not take a slot of it. The width (from 240 to 360 dp) belongs to the composable, and `PermanentDrawerSheet(Modifier.width(<marking width>.dp))` adjusts it. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
                     "params": {
@@ -26775,27 +26738,27 @@
             {
               "name": "Modal with headline",
               "values": {
-                "style": "modal",
+                "composable": "ModalNavigationDrawer",
                 "headline": "Mapping"
               }
             },
             {
               "name": "Dismissible",
               "values": {
-                "style": "dismissible",
+                "composable": "DismissibleNavigationDrawer",
                 "headline": "Folders"
               }
             },
             {
               "name": "Permanent without headline",
               "values": {
-                "style": "permanent"
+                "composable": "PermanentNavigationDrawer"
               }
             },
             {
               "name": "Hovered",
               "values": {
-                "style": "modal",
+                "composable": "ModalNavigationDrawer",
                 "headline": "Mapping",
                 "interaction": "hovered"
               }
@@ -26803,7 +26766,7 @@
             {
               "name": "Focused",
               "values": {
-                "style": "modal",
+                "composable": "ModalNavigationDrawer",
                 "headline": "Mapping",
                 "interaction": "focused"
               }
@@ -26811,7 +26774,7 @@
             {
               "name": "Pressed",
               "values": {
-                "style": "modal",
+                "composable": "ModalNavigationDrawer",
                 "headline": "Mapping",
                 "interaction": "pressed"
               }
@@ -26966,15 +26929,15 @@
           "doc": "docs/tabs.md",
           "fields": [
             {
-              "key": "style",
-              "label": "style",
+              "key": "composable",
+              "label": "composable",
               "type": "enum",
-              "default": "primary",
+              "default": "PrimaryTabRow",
               "options": [
-                "primary",
-                "secondary",
-                "primary-scrollable",
-                "secondary-scrollable"
+                "PrimaryTabRow",
+                "SecondaryTabRow",
+                "PrimaryScrollableTabRow",
+                "SecondaryScrollableTabRow"
               ],
               "description": "primary (3 indicator the size of the content), secondary (2 indicator the width of the tab) or the scrollable version of each (tabs with the width of the content, at least 90, and a start inset of 52)."
             },
@@ -27097,14 +27060,14 @@
             "compose": {
               "symbol": "androidx.compose.material3.PrimaryTabRow",
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/TabRow.kt",
-              "notes": "The tabs are the child markings (`tab` or `leading-icon-tab`), each one written inside `PrimaryTabRow(selectedTabIndex = <selectedTabIndex, or the position of the tab with selected = true>) { … }` as its own call (`style` chooses the row). `TabRow` and `ScrollableTabRow` are `@Deprecated` (replaced by the four rows): do not use them. The four rows are stable, with no opt-in. The fixed row splits the width equally; the scrollable ones (`edgePadding` 52, `minTabWidth` 90, `scrollState`) give each tab the width of its content. Width and position come from the `Modifier` (the row has no size of its own; it usually goes under the `TopAppBar` or above the page content).",
+              "notes": "The tabs are the child markings (`tab` or `leading-icon-tab`), each one written inside `PrimaryTabRow(selectedTabIndex = <selectedTabIndex, or the position of the tab with selected = true>) { … }` as its own call (`composable` chooses the row). `TabRow` and `ScrollableTabRow` are `@Deprecated` (replaced by the four rows): do not use them. The four rows are stable, with no opt-in. The fixed row splits the width equally; the scrollable ones (`edgePadding` 52, `minTabWidth` 90, `scrollState`) give each tab the width of its content. Width and position come from the `Modifier` (the row has no size of its own; it usually goes under the `TopAppBar` or above the page content).",
               "variants": {
-                "field": "style",
+                "field": "composable",
                 "cases": {
-                  "secondary": {
+                  "SecondaryTabRow": {
                     "symbol": "androidx.compose.material3.SecondaryTabRow"
                   },
-                  "primary-scrollable": {
+                  "PrimaryScrollableTabRow": {
                     "symbol": "androidx.compose.material3.PrimaryScrollableTabRow",
                     "params": {
                       "edgePadding": "edgePadding",
@@ -27115,7 +27078,7 @@
                       "minTabWidth": "{value}.dp"
                     }
                   },
-                  "secondary-scrollable": {
+                  "SecondaryScrollableTabRow": {
                     "symbol": "androidx.compose.material3.SecondaryScrollableTabRow",
                     "params": {
                       "edgePadding": "edgePadding",
@@ -27220,39 +27183,39 @@
             {
               "name": "Primary",
               "values": {
-                "style": "primary"
+                "composable": "PrimaryTabRow"
               }
             },
             {
               "name": "Secondary",
               "values": {
-                "style": "secondary"
+                "composable": "SecondaryTabRow"
               }
             },
             {
               "name": "Scrollable primary",
               "values": {
-                "style": "primary-scrollable"
+                "composable": "PrimaryScrollableTabRow"
               }
             },
             {
               "name": "Hovered",
               "values": {
-                "style": "primary",
+                "composable": "PrimaryTabRow",
                 "interaction": "hovered"
               }
             },
             {
               "name": "Focused",
               "values": {
-                "style": "primary",
+                "composable": "PrimaryTabRow",
                 "interaction": "focused"
               }
             },
             {
               "name": "Pressed",
               "values": {
-                "style": "primary",
+                "composable": "PrimaryTabRow",
                 "interaction": "pressed"
               }
             }
@@ -27685,7 +27648,7 @@
             {
               "id": "actions",
               "name": "Actions",
-              "description": "The action icons on the left of the bar (the RowScope of `actions`).",
+              "description": "Action icons at the start (`actions` RowScope).",
               "accepts": ["icon-button", "icon-toggle-button", "icon"]
             },
             {
@@ -28137,26 +28100,26 @@
             ],
             "related": ["list-item", "snackbar", "alert-dialog", "pull-to-refresh"]
           },
-          "labelField": "title",
+          "labelField": "headlineContent",
           "component": "components/swipe-to-dismiss.json",
           "doc": "docs/swipe-to-dismiss.md",
           "fields": [
             {
-              "key": "title",
-              "label": "title",
+              "key": "headlineContent",
+              "label": "headlineContent",
               "type": "string",
               "required": true,
               "description": "Main line of the dismissible item (the content belongs to the app; the drawing shows a list item)."
             },
             {
-              "key": "supportingText",
-              "label": "supportingText",
+              "key": "supportingContent",
+              "label": "supportingContent",
               "type": "string",
               "description": "Supporting line below the title. Empty = no line."
             },
             {
-              "key": "direction",
-              "label": "direction",
+              "key": "initialValue",
+              "label": "initialValue",
               "type": "enum",
               "default": "Settled",
               "options": ["Settled", "StartToEnd", "EndToStart"],
@@ -28179,14 +28142,14 @@
               "description": "false prevents swiping against the reading direction (enableDismissFromEndToStart)."
             },
             {
-              "key": "icon",
-              "label": "icon",
+              "key": "backgroundContent",
+              "label": "backgroundContent",
               "type": "icon",
               "description": "Icon of the revealed background (the drawing shows Delete, Done, Check, Favorite, Edit, Star, Share, Add and Close; others fall back to Delete). Empty = Delete."
             },
             {
-              "key": "iconDescription",
-              "label": "iconDescription",
+              "key": "backgroundContentContentDescription",
+              "label": "backgroundContentContentDescription",
               "type": "string",
               "description": "Accessible description of the background icon, read by a screen reader. Empty = the icon is decorative and is not announced.",
               "codeOnly": true
@@ -28243,16 +28206,16 @@
                 "enableDismissFromStartToEnd": "enableDismissFromStartToEnd",
                 "enableDismissFromEndToStart": "enableDismissFromEndToStart",
                 "gesturesEnabled": "gesturesEnabled",
-                "direction": "state.initialValue"
+                "initialValue": "state.initialValue"
               },
               "values": {
-                "direction": {
+                "initialValue": {
                   "Settled": "SwipeToDismissBoxValue.Settled",
                   "StartToEnd": "SwipeToDismissBoxValue.StartToEnd",
                   "EndToStart": "SwipeToDismissBoxValue.EndToStart"
                 }
               },
-              "notes": "Stable, no opt-in. Use the overload with `onDismiss` (the one that only takes `content` and `backgroundContent` and reads `state.currentValue` is `@Deprecated`). `state = rememberSwipeToDismissBoxState(initialValue = <direction>)`: the `direction` field is the state's `initialValue` (it is not a parameter of `SwipeToDismissBox`) and, in general, stays at `Settled`; the two `enableDismiss…` are parameters of the box. `onDismiss = { value -> … }` removes the item (the app handles `StartToEnd` and `EndToStart`). `backgroundContent` (a `RowScope`) is the revealed background: a `Box(Modifier.fillMaxSize().background(<color>).padding(horizontal = 24.dp), contentAlignment = if (state.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd) { Icon(Icons.Filled.<icon>, contentDescription = <iconDescription>) }`; the background colors belong to the app. The `content` (a `RowScope`) is the item, usually a `ListItem` or `Card` (the child marking, or whatever the app already has). Size: `fillMaxWidth` becomes `Modifier.fillMaxWidth()` and `fillMaxHeight` becomes `Modifier.fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and the marking's `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row or Column). `iconDescription` is empty (`null`) when the icon is decorative. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "notes": "Stable, no opt-in. Use the overload with `onDismiss` (the one that only takes `content` and `backgroundContent` and reads `state.currentValue` is `@Deprecated`). `state = rememberSwipeToDismissBoxState(initialValue = <initialValue>)`: the `initialValue` field is the state's `initialValue` (it is not a parameter of `SwipeToDismissBox`) and, in general, stays at `Settled`; the two `enableDismiss…` are parameters of the box. `onDismiss = { value -> … }` removes the item (the app handles `StartToEnd` and `EndToStart`). `backgroundContent` (a `RowScope`) is the revealed background: a `Box(Modifier.fillMaxSize().background(<color>).padding(horizontal = 24.dp), contentAlignment = if (state.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd) { Icon(Icons.Filled.<backgroundContent>, contentDescription = <backgroundContentContentDescription>) }`; the background colors belong to the app. The `content` (a `RowScope`) is the item, usually a `ListItem` or `Card` (the child marking, or whatever the app already has). Size: `fillMaxWidth` becomes `Modifier.fillMaxWidth()` and `fillMaxHeight` becomes `Modifier.fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and the marking's `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row or Column). `backgroundContentContentDescription` is empty (`null`) when the icon is decorative. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
               "calls": {
                 "state": "androidx.compose.material3.rememberSwipeToDismissBoxState"
               }
@@ -28262,31 +28225,31 @@
             {
               "name": "Resting",
               "values": {
-                "title": "Team meeting",
-                "supportingText": "Today, 2:00 PM",
-                "direction": "Settled",
-                "icon": "delete",
+                "headlineContent": "Team meeting",
+                "supportingContent": "Today, 2:00 PM",
+                "initialValue": "Settled",
+                "backgroundContent": "delete",
                 "width": "fillMaxWidth"
               }
             },
             {
               "name": "Delete by dragging to the start",
               "values": {
-                "title": "Team meeting",
-                "supportingText": "Today, 2:00 PM",
-                "direction": "EndToStart",
+                "headlineContent": "Team meeting",
+                "supportingContent": "Today, 2:00 PM",
+                "initialValue": "EndToStart",
                 "enableDismissFromStartToEnd": "false",
-                "icon": "delete",
+                "backgroundContent": "delete",
                 "width": "fillMaxWidth"
               }
             },
             {
               "name": "Complete by dragging to the end",
               "values": {
-                "title": "Invitation from Ana",
-                "direction": "StartToEnd",
+                "headlineContent": "Invitation from Ana",
+                "initialValue": "StartToEnd",
                 "enableDismissFromEndToStart": "false",
-                "icon": "done",
+                "backgroundContent": "done",
                 "width": "fillMaxWidth"
               }
             }
@@ -28308,10 +28271,10 @@
               {
                 "id": "icon",
                 "name": "Icon",
-                "when": "icon",
+                "when": "backgroundContent",
                 "role": "image",
                 "label": {
-                  "fields": ["iconDescription"],
+                  "fields": ["backgroundContentContentDescription"],
                   "required": false
                 }
               }
@@ -34590,6 +34553,22 @@
           ]
         },
         {
+          "op": "fields-to-children",
+          "type": "top-app-bar",
+          "slot": "actions",
+          "childType": "icon-button",
+          "groups": [
+            {
+              "actionIcon1": "content",
+              "actionIcon1Description": "contentDescription"
+            },
+            {
+              "actionIcon2": "content",
+              "actionIcon2Description": "contentDescription"
+            }
+          ]
+        },
+        {
           "op": "rows-to-children",
           "type": "navigation-bar",
           "field": "items",
@@ -34622,6 +34601,22 @@
           }
         },
         {
+          "op": "rename-field",
+          "type": "navigation-rail",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "map-values",
+          "type": "navigation-rail",
+          "field": "composable",
+          "values": {
+            "rail": "NavigationRail",
+            "wide": "WideNavigationRail",
+            "modal-wide": "ModalWideNavigationRail"
+          }
+        },
+        {
           "op": "rows-to-children",
           "type": "navigation-rail",
           "field": "items",
@@ -34634,7 +34629,7 @@
             "selected": "selected"
           },
           "when": {
-            "style": ["wide", "modal-wide"]
+            "composable": ["WideNavigationRail", "ModalWideNavigationRail"]
           }
         },
         {
@@ -35765,6 +35760,290 @@
           "op": "remove-field",
           "type": "badge",
           "field": "style"
+        },
+        {
+          "op": "rename-field",
+          "type": "search-bar",
+          "from": "leadingIconDescription",
+          "to": "leadingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "search-bar",
+          "from": "trailingIconDescription",
+          "to": "trailingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "search-bar",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "secure-text-field",
+          "from": "leadingIconDescription",
+          "to": "leadingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "secure-text-field",
+          "from": "trailingIconDescription",
+          "to": "trailingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "secure-text-field",
+          "from": "horizontal",
+          "to": "contentPaddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "secure-text-field",
+          "from": "vertical",
+          "to": "contentPaddingVertical"
+        },
+        {
+          "op": "rename-field",
+          "type": "secure-text-field",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "text-field",
+          "from": "leadingIconDescription",
+          "to": "leadingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "text-field",
+          "from": "trailingIconDescription",
+          "to": "trailingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "text-field",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "top-app-bar",
+          "from": "navigationIconDescription",
+          "to": "navigationIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "top-app-bar",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "slider",
+          "from": "valueEnd",
+          "to": "valueEndInclusive"
+        },
+        {
+          "op": "rename-field",
+          "type": "slider",
+          "from": "type",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "time-picker",
+          "from": "hour",
+          "to": "initialHour"
+        },
+        {
+          "op": "rename-field",
+          "type": "time-picker",
+          "from": "minute",
+          "to": "initialMinute"
+        },
+        {
+          "op": "rename-field",
+          "type": "time-picker",
+          "from": "mode",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "swipe-to-dismiss",
+          "from": "title",
+          "to": "headlineContent"
+        },
+        {
+          "op": "rename-field",
+          "type": "swipe-to-dismiss",
+          "from": "supportingText",
+          "to": "supportingContent"
+        },
+        {
+          "op": "rename-field",
+          "type": "swipe-to-dismiss",
+          "from": "icon",
+          "to": "backgroundContent"
+        },
+        {
+          "op": "rename-field",
+          "type": "swipe-to-dismiss",
+          "from": "iconDescription",
+          "to": "backgroundContentContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "swipe-to-dismiss",
+          "from": "direction",
+          "to": "initialValue"
+        },
+        {
+          "op": "rename-field",
+          "type": "switch",
+          "from": "thumbIcon",
+          "to": "thumbContent"
+        },
+        {
+          "op": "rename-field",
+          "type": "switch",
+          "from": "thumbIconDescription",
+          "to": "thumbContentContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "navigation-drawer",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "progress-indicator",
+          "from": "shape",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "segmented-button",
+          "from": "selection",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "tabs",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "tooltip",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "map-values",
+          "type": "navigation-drawer",
+          "field": "composable",
+          "values": {
+            "modal": "ModalNavigationDrawer",
+            "dismissible": "DismissibleNavigationDrawer",
+            "permanent": "PermanentNavigationDrawer"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "progress-indicator",
+          "field": "composable",
+          "values": {
+            "circular": "CircularProgressIndicator",
+            "linear": "LinearProgressIndicator"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "search-bar",
+          "field": "composable",
+          "values": {
+            "bar": "SearchBar",
+            "docked": "DockedSearchBar"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "secure-text-field",
+          "field": "composable",
+          "values": {
+            "filled": "SecureTextField",
+            "outlined": "OutlinedSecureTextField"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "segmented-button",
+          "field": "composable",
+          "values": {
+            "single": "SingleChoiceSegmentedButtonRow",
+            "multi": "MultiChoiceSegmentedButtonRow"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "slider",
+          "field": "composable",
+          "values": {
+            "single": "Slider",
+            "range": "RangeSlider"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "tabs",
+          "field": "composable",
+          "values": {
+            "primary": "PrimaryTabRow",
+            "secondary": "SecondaryTabRow",
+            "primary-scrollable": "PrimaryScrollableTabRow",
+            "secondary-scrollable": "SecondaryScrollableTabRow"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "text-field",
+          "field": "composable",
+          "values": {
+            "filled": "TextField",
+            "outlined": "OutlinedTextField"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "time-picker",
+          "field": "composable",
+          "values": {
+            "picker": "TimePicker",
+            "input": "TimeInput"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "tooltip",
+          "field": "composable",
+          "values": {
+            "plain": "PlainTooltip",
+            "rich": "RichTooltip"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "top-app-bar",
+          "field": "composable",
+          "values": {
+            "small": "TopAppBar",
+            "center": "CenterAlignedTopAppBar",
+            "medium": "MediumTopAppBar",
+            "large": "LargeTopAppBar"
+          }
         }
       ]
     },
@@ -35797,6 +36076,22 @@
           ]
         },
         {
+          "op": "fields-to-children",
+          "type": "top-app-bar",
+          "slot": "actions",
+          "childType": "icon-button",
+          "groups": [
+            {
+              "actionIcon1": "content",
+              "actionIcon1Description": "contentDescription"
+            },
+            {
+              "actionIcon2": "content",
+              "actionIcon2Description": "contentDescription"
+            }
+          ]
+        },
+        {
           "op": "rows-to-children",
           "type": "navigation-bar",
           "field": "items",
@@ -35829,6 +36124,22 @@
           }
         },
         {
+          "op": "rename-field",
+          "type": "navigation-rail",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "map-values",
+          "type": "navigation-rail",
+          "field": "composable",
+          "values": {
+            "rail": "NavigationRail",
+            "wide": "WideNavigationRail",
+            "modal-wide": "ModalWideNavigationRail"
+          }
+        },
+        {
           "op": "rows-to-children",
           "type": "navigation-rail",
           "field": "items",
@@ -35841,7 +36152,7 @@
             "selected": "selected"
           },
           "when": {
-            "style": ["wide", "modal-wide"]
+            "composable": ["WideNavigationRail", "ModalWideNavigationRail"]
           }
         },
         {
@@ -36972,6 +37283,290 @@
           "op": "remove-field",
           "type": "badge",
           "field": "style"
+        },
+        {
+          "op": "rename-field",
+          "type": "search-bar",
+          "from": "leadingIconDescription",
+          "to": "leadingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "search-bar",
+          "from": "trailingIconDescription",
+          "to": "trailingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "search-bar",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "secure-text-field",
+          "from": "leadingIconDescription",
+          "to": "leadingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "secure-text-field",
+          "from": "trailingIconDescription",
+          "to": "trailingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "secure-text-field",
+          "from": "horizontal",
+          "to": "contentPaddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "secure-text-field",
+          "from": "vertical",
+          "to": "contentPaddingVertical"
+        },
+        {
+          "op": "rename-field",
+          "type": "secure-text-field",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "text-field",
+          "from": "leadingIconDescription",
+          "to": "leadingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "text-field",
+          "from": "trailingIconDescription",
+          "to": "trailingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "text-field",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "top-app-bar",
+          "from": "navigationIconDescription",
+          "to": "navigationIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "top-app-bar",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "slider",
+          "from": "valueEnd",
+          "to": "valueEndInclusive"
+        },
+        {
+          "op": "rename-field",
+          "type": "slider",
+          "from": "type",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "time-picker",
+          "from": "hour",
+          "to": "initialHour"
+        },
+        {
+          "op": "rename-field",
+          "type": "time-picker",
+          "from": "minute",
+          "to": "initialMinute"
+        },
+        {
+          "op": "rename-field",
+          "type": "time-picker",
+          "from": "mode",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "swipe-to-dismiss",
+          "from": "title",
+          "to": "headlineContent"
+        },
+        {
+          "op": "rename-field",
+          "type": "swipe-to-dismiss",
+          "from": "supportingText",
+          "to": "supportingContent"
+        },
+        {
+          "op": "rename-field",
+          "type": "swipe-to-dismiss",
+          "from": "icon",
+          "to": "backgroundContent"
+        },
+        {
+          "op": "rename-field",
+          "type": "swipe-to-dismiss",
+          "from": "iconDescription",
+          "to": "backgroundContentContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "swipe-to-dismiss",
+          "from": "direction",
+          "to": "initialValue"
+        },
+        {
+          "op": "rename-field",
+          "type": "switch",
+          "from": "thumbIcon",
+          "to": "thumbContent"
+        },
+        {
+          "op": "rename-field",
+          "type": "switch",
+          "from": "thumbIconDescription",
+          "to": "thumbContentContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "navigation-drawer",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "progress-indicator",
+          "from": "shape",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "segmented-button",
+          "from": "selection",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "tabs",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "tooltip",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "map-values",
+          "type": "navigation-drawer",
+          "field": "composable",
+          "values": {
+            "modal": "ModalNavigationDrawer",
+            "dismissible": "DismissibleNavigationDrawer",
+            "permanent": "PermanentNavigationDrawer"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "progress-indicator",
+          "field": "composable",
+          "values": {
+            "circular": "CircularProgressIndicator",
+            "linear": "LinearProgressIndicator"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "search-bar",
+          "field": "composable",
+          "values": {
+            "bar": "SearchBar",
+            "docked": "DockedSearchBar"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "secure-text-field",
+          "field": "composable",
+          "values": {
+            "filled": "SecureTextField",
+            "outlined": "OutlinedSecureTextField"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "segmented-button",
+          "field": "composable",
+          "values": {
+            "single": "SingleChoiceSegmentedButtonRow",
+            "multi": "MultiChoiceSegmentedButtonRow"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "slider",
+          "field": "composable",
+          "values": {
+            "single": "Slider",
+            "range": "RangeSlider"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "tabs",
+          "field": "composable",
+          "values": {
+            "primary": "PrimaryTabRow",
+            "secondary": "SecondaryTabRow",
+            "primary-scrollable": "PrimaryScrollableTabRow",
+            "secondary-scrollable": "SecondaryScrollableTabRow"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "text-field",
+          "field": "composable",
+          "values": {
+            "filled": "TextField",
+            "outlined": "OutlinedTextField"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "time-picker",
+          "field": "composable",
+          "values": {
+            "picker": "TimePicker",
+            "input": "TimeInput"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "tooltip",
+          "field": "composable",
+          "values": {
+            "plain": "PlainTooltip",
+            "rich": "RichTooltip"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "top-app-bar",
+          "field": "composable",
+          "values": {
+            "small": "TopAppBar",
+            "center": "CenterAlignedTopAppBar",
+            "medium": "MediumTopAppBar",
+            "large": "LargeTopAppBar"
+          }
         }
       ]
     },
@@ -37004,1191 +37599,8 @@
           ]
         },
         {
-          "op": "rows-to-children",
-          "type": "navigation-bar",
-          "field": "items",
-          "slot": "content",
-          "childType": "navigation-bar-item",
-          "columns": {
-            "label": "label",
-            "icon": "icon",
-            "iconDescription": "iconContentDescription",
-            "selected": "selected"
-          },
-          "parentFields": {
-            "alwaysShowLabel": "alwaysShowLabel"
-          }
-        },
-        {
-          "op": "rows-to-children",
-          "type": "short-navigation-bar",
-          "field": "items",
-          "slot": "content",
-          "childType": "short-navigation-bar-item",
-          "columns": {
-            "label": "label",
-            "icon": "icon",
-            "iconDescription": "iconContentDescription",
-            "selected": "selected"
-          },
-          "parentFields": {
-            "iconPosition": "iconPosition"
-          }
-        },
-        {
-          "op": "rows-to-children",
-          "type": "navigation-rail",
-          "field": "items",
-          "slot": "content",
-          "childType": "wide-navigation-rail-item",
-          "columns": {
-            "label": "label",
-            "icon": "icon",
-            "iconDescription": "iconContentDescription",
-            "selected": "selected"
-          },
-          "when": {
-            "style": ["wide", "modal-wide"]
-          }
-        },
-        {
-          "op": "rows-to-children",
-          "type": "navigation-rail",
-          "field": "items",
-          "slot": "content",
-          "childType": "navigation-rail-item",
-          "columns": {
-            "label": "label",
-            "icon": "icon",
-            "iconDescription": "iconContentDescription",
-            "selected": "selected"
-          },
-          "parentFields": {
-            "alwaysShowLabel": "alwaysShowLabel"
-          }
-        },
-        {
-          "op": "rows-to-children",
-          "type": "navigation-drawer",
-          "field": "items",
-          "slot": "content",
-          "childType": "navigation-drawer-item",
-          "columns": {
-            "label": "label",
-            "icon": "icon",
-            "iconDescription": "iconContentDescription",
-            "selected": "selected",
-            "badge": "badge"
-          }
-        },
-        {
-          "op": "rows-to-children",
-          "type": "tabs",
-          "field": "items",
-          "slot": "tabs",
-          "childType": "leading-icon-tab",
-          "columns": {
-            "label": "text",
-            "icon": "icon",
-            "iconDescription": "iconContentDescription",
-            "selected": "selected"
-          },
-          "when": {
-            "iconPosition": ["leading"]
-          }
-        },
-        {
-          "op": "rows-to-children",
-          "type": "tabs",
-          "field": "items",
-          "slot": "tabs",
-          "childType": "tab",
-          "columns": {
-            "label": "text",
-            "icon": "icon",
-            "iconDescription": "iconContentDescription",
-            "selected": "selected"
-          }
-        },
-        {
-          "op": "rows-to-children",
-          "type": "segmented-button",
-          "field": "options",
-          "slot": "content",
-          "childType": "segmented-button-item",
-          "columns": {
-            "label": "label",
-            "icon": "icon",
-            "iconDescription": "iconContentDescription",
-            "selected": "selected"
-          },
-          "parentFields": {
-            "enabled": "enabled"
-          }
-        },
-        {
-          "op": "rows-to-children",
-          "type": "dropdown-menu",
-          "field": "items",
-          "slot": "content",
-          "childType": "dropdown-menu-item",
-          "columns": {
-            "text": "text",
-            "leadingIcon": "leadingIcon",
-            "trailingIcon": "trailingIcon",
-            "enabled": "enabled"
-          }
-        },
-        {
-          "op": "rows-to-children",
-          "type": "bottom-sheet",
-          "field": "items",
-          "slot": "content",
-          "childType": "list-item",
-          "columns": {
-            "label": "headlineContent",
-            "icon": "leadingContentIcon"
-          }
-        },
-        {
-          "op": "rows-to-children",
-          "type": "carousel",
-          "field": "items",
-          "slot": "content",
-          "childType": "carousel-item",
-          "columns": {
-            "image": "image",
-            "label": "label"
-          }
-        },
-        {
-          "op": "field-to-marking",
-          "type": "surface",
-          "field": "weight",
-          "property": "weight"
-        },
-        {
-          "op": "field-to-marking",
-          "type": "box",
-          "field": "weight",
-          "property": "weight"
-        },
-        {
-          "op": "field-to-marking",
-          "type": "row",
-          "field": "weight",
-          "property": "weight"
-        },
-        {
-          "op": "field-to-marking",
-          "type": "column",
-          "field": "weight",
-          "property": "weight"
-        },
-        {
-          "op": "field-to-marking",
-          "type": "lazy-column",
-          "field": "weight",
-          "property": "weight"
-        },
-        {
-          "op": "field-to-marking",
-          "type": "lazy-row",
-          "field": "weight",
-          "property": "weight"
-        },
-        {
-          "op": "field-to-marking",
-          "type": "lazy-vertical-grid",
-          "field": "weight",
-          "property": "weight"
-        },
-        {
-          "op": "field-to-marking",
-          "type": "flow-row",
-          "field": "weight",
-          "property": "weight"
-        },
-        {
-          "op": "field-to-marking",
-          "type": "spacer",
-          "field": "weight",
-          "property": "weight"
-        },
-        {
-          "op": "field-to-marking",
-          "type": "horizontal-pager",
-          "field": "weight",
-          "property": "weight"
-        },
-        {
-          "op": "field-to-marking",
-          "type": "text",
-          "field": "weight",
-          "property": "weight"
-        },
-        {
-          "op": "field-to-marking",
-          "type": "image",
-          "field": "weight",
-          "property": "weight"
-        },
-        {
-          "op": "field-to-marking",
-          "type": "button",
-          "field": "weight",
-          "property": "weight"
-        },
-        {
-          "op": "field-to-marking",
-          "type": "text-field",
-          "field": "weight",
-          "property": "weight"
-        },
-        {
-          "op": "field-to-marking",
-          "type": "card",
-          "field": "weight",
-          "property": "weight"
-        },
-        {
-          "op": "field-to-marking",
-          "type": "slider",
-          "field": "weight",
-          "property": "weight"
-        },
-        {
-          "op": "field-to-marking",
-          "type": "search-bar",
-          "field": "weight",
-          "property": "weight"
-        },
-        {
-          "op": "field-to-marking",
-          "type": "secure-text-field",
-          "field": "weight",
-          "property": "weight"
-        },
-        {
-          "op": "field-to-marking",
-          "type": "carousel",
-          "field": "weight",
-          "property": "weight"
-        },
-        {
-          "op": "field-to-marking",
-          "type": "pull-to-refresh",
-          "field": "weight",
-          "property": "weight"
-        },
-        {
-          "op": "field-to-marking",
-          "type": "swipe-to-dismiss",
-          "field": "weight",
-          "property": "weight"
-        },
-        {
-          "op": "rename-field",
-          "type": "row",
-          "from": "spacing",
-          "to": "horizontalArrangementSpacedBy"
-        },
-        {
-          "op": "rename-field",
-          "type": "row",
-          "from": "scroll",
-          "to": "horizontalScroll"
-        },
-        {
-          "op": "rename-field",
-          "type": "column",
-          "from": "spacing",
-          "to": "verticalArrangementSpacedBy"
-        },
-        {
-          "op": "rename-field",
-          "type": "column",
-          "from": "scroll",
-          "to": "verticalScroll"
-        },
-        {
-          "op": "rename-field",
-          "type": "lazy-column",
-          "from": "spacing",
-          "to": "verticalArrangementSpacedBy"
-        },
-        {
-          "op": "rename-field",
-          "type": "lazy-column",
-          "from": "horizontal",
-          "to": "contentPaddingHorizontal"
-        },
-        {
-          "op": "rename-field",
-          "type": "lazy-column",
-          "from": "vertical",
-          "to": "contentPaddingVertical"
-        },
-        {
-          "op": "rename-field",
-          "type": "lazy-row",
-          "from": "spacing",
-          "to": "horizontalArrangementSpacedBy"
-        },
-        {
-          "op": "rename-field",
-          "type": "lazy-row",
-          "from": "horizontal",
-          "to": "contentPaddingHorizontal"
-        },
-        {
-          "op": "rename-field",
-          "type": "lazy-row",
-          "from": "vertical",
-          "to": "contentPaddingVertical"
-        },
-        {
-          "op": "rename-field",
-          "type": "lazy-vertical-grid",
-          "from": "minColumnWidth",
-          "to": "minSize"
-        },
-        {
-          "op": "rename-field",
-          "type": "lazy-vertical-grid",
-          "from": "verticalSpacing",
-          "to": "verticalArrangementSpacedBy"
-        },
-        {
-          "op": "rename-field",
-          "type": "lazy-vertical-grid",
-          "from": "horizontalSpacing",
-          "to": "horizontalArrangementSpacedBy"
-        },
-        {
-          "op": "rename-field",
-          "type": "lazy-vertical-grid",
-          "from": "horizontal",
-          "to": "contentPaddingHorizontal"
-        },
-        {
-          "op": "rename-field",
-          "type": "lazy-vertical-grid",
-          "from": "vertical",
-          "to": "contentPaddingVertical"
-        },
-        {
-          "op": "rename-field",
-          "type": "flow-row",
-          "from": "spacing",
-          "to": "horizontalArrangementSpacedBy"
-        },
-        {
-          "op": "rename-field",
-          "type": "flow-row",
-          "from": "verticalSpacing",
-          "to": "verticalArrangementSpacedBy"
-        },
-        {
-          "op": "rename-field",
-          "type": "horizontal-pager",
-          "from": "horizontal",
-          "to": "contentPaddingHorizontal"
-        },
-        {
-          "op": "rename-field",
-          "type": "horizontal-pager",
-          "from": "vertical",
-          "to": "contentPaddingVertical"
-        },
-        {
-          "op": "rename-field",
-          "type": "button",
-          "from": "label",
-          "to": "contentText"
-        },
-        {
-          "op": "rename-field",
-          "type": "button",
-          "from": "icon",
-          "to": "contentIcon"
-        },
-        {
-          "op": "rename-field",
-          "type": "button",
-          "from": "style",
-          "to": "composable"
-        },
-        {
-          "op": "rename-field",
-          "type": "button",
-          "from": "color",
-          "to": "borderColor"
-        },
-        {
-          "op": "rename-field",
-          "type": "button",
-          "from": "horizontal",
-          "to": "contentPaddingHorizontal"
-        },
-        {
-          "op": "rename-field",
-          "type": "button",
-          "from": "vertical",
-          "to": "contentPaddingVertical"
-        },
-        {
-          "op": "rename-field",
-          "type": "fab",
-          "from": "icon",
-          "to": "content"
-        },
-        {
-          "op": "rename-field",
-          "type": "fab",
-          "from": "size",
-          "to": "composable"
-        },
-        {
-          "op": "rename-field",
-          "type": "chip",
-          "from": "style",
-          "to": "composable"
-        },
-        {
-          "op": "rename-field",
-          "type": "chip",
-          "from": "leadingIconDescription",
-          "to": "leadingIconContentDescription"
-        },
-        {
-          "op": "rename-field",
-          "type": "chip",
-          "from": "trailingIconDescription",
-          "to": "trailingIconContentDescription"
-        },
-        {
-          "op": "rename-field",
-          "type": "chip",
-          "from": "width",
-          "to": "borderWidth"
-        },
-        {
-          "op": "rename-field",
-          "type": "chip",
-          "from": "color",
-          "to": "borderColor"
-        },
-        {
-          "op": "rename-field",
-          "type": "card",
-          "from": "style",
-          "to": "composable"
-        },
-        {
-          "op": "rename-field",
-          "type": "card",
-          "from": "color",
-          "to": "borderColor"
-        },
-        {
-          "op": "rename-field",
-          "type": "list-item",
-          "from": "leadingIcon",
-          "to": "leadingContentIcon"
-        },
-        {
-          "op": "rename-field",
-          "type": "list-item",
-          "from": "leadingImage",
-          "to": "leadingContentImage"
-        },
-        {
-          "op": "rename-field",
-          "type": "list-item",
-          "from": "trailingContent",
-          "to": "trailingContentText"
-        },
-        {
-          "op": "rename-field",
-          "type": "list-item",
-          "from": "trailingIcon",
-          "to": "trailingContentIcon"
-        },
-        {
-          "op": "rename-field",
-          "type": "bottom-sheet",
-          "from": "style",
-          "to": "composable"
-        },
-        {
-          "op": "rename-field",
-          "type": "icon-button",
-          "from": "icon",
-          "to": "content"
-        },
-        {
-          "op": "rename-field",
-          "type": "icon-button",
-          "from": "style",
-          "to": "composable"
-        },
-        {
-          "op": "rename-field",
-          "type": "icon-button",
-          "from": "width",
-          "to": "borderWidth"
-        },
-        {
-          "op": "rename-field",
-          "type": "icon-button",
-          "from": "color",
-          "to": "borderColor"
-        },
-        {
-          "op": "rename-field",
-          "type": "icon-toggle-button",
-          "from": "icon",
-          "to": "content"
-        },
-        {
-          "op": "rename-field",
-          "type": "icon-toggle-button",
-          "from": "style",
-          "to": "composable"
-        },
-        {
-          "op": "rename-field",
-          "type": "icon-toggle-button",
-          "from": "width",
-          "to": "borderWidth"
-        },
-        {
-          "op": "rename-field",
-          "type": "icon-toggle-button",
-          "from": "color",
-          "to": "borderColor"
-        },
-        {
-          "op": "rename-field",
-          "type": "date-picker",
-          "from": "selection",
-          "to": "composable"
-        },
-        {
-          "op": "rename-field",
-          "type": "divider",
-          "from": "orientation",
-          "to": "composable"
-        },
-        {
-          "op": "rename-field",
-          "type": "divider",
-          "from": "inset",
-          "to": "paddingHorizontal"
-        },
-        {
-          "op": "rename-field",
-          "type": "divider",
-          "from": "insetStart",
-          "to": "paddingStart"
-        },
-        {
-          "op": "rename-field",
-          "type": "divider",
-          "from": "insetEnd",
-          "to": "paddingEnd"
-        },
-        {
-          "op": "rename-field",
-          "type": "dropdown-menu",
-          "from": "style",
-          "to": "composable"
-        },
-        {
-          "op": "rename-field",
-          "type": "dropdown-menu",
-          "from": "width",
-          "to": "borderWidth"
-        },
-        {
-          "op": "rename-field",
-          "type": "dropdown-menu",
-          "from": "color",
-          "to": "borderColor"
-        },
-        {
-          "op": "rename-field",
-          "type": "alert-dialog",
-          "from": "style",
-          "to": "composable"
-        },
-        {
-          "op": "rename-field",
-          "type": "alert-dialog",
-          "from": "contentDescription",
-          "to": "iconContentDescription"
-        },
-        {
-          "op": "rename-field",
-          "type": "badge",
-          "from": "count",
-          "to": "content"
-        },
-        {
-          "op": "rename-field",
-          "type": "bottom-app-bar",
-          "from": "floatingActionButtonDescription",
-          "to": "floatingActionButtonContentDescription"
-        },
-        {
-          "op": "rename-field",
-          "type": "bottom-app-bar",
-          "from": "horizontal",
-          "to": "contentPaddingHorizontal"
-        },
-        {
-          "op": "rename-field",
-          "type": "bottom-app-bar",
-          "from": "vertical",
-          "to": "contentPaddingVertical"
-        },
-        {
-          "op": "rename-field",
-          "type": "carousel",
-          "from": "style",
-          "to": "composable"
-        },
-        {
-          "op": "rename-field",
-          "type": "carousel",
-          "from": "horizontal",
-          "to": "contentPaddingHorizontal"
-        },
-        {
-          "op": "rename-field",
-          "type": "carousel",
-          "from": "vertical",
-          "to": "contentPaddingVertical"
-        },
-        {
-          "op": "map-values",
-          "type": "scaffold",
-          "field": "width",
-          "values": {
-            "fill": "fillMaxWidth"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "scaffold",
-          "field": "height",
-          "values": {
-            "fill": "fillMaxHeight"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "surface",
-          "field": "width",
-          "values": {
-            "fill": "fillMaxWidth"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "surface",
-          "field": "height",
-          "values": {
-            "fill": "fillMaxHeight"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "box",
-          "field": "width",
-          "values": {
-            "fill": "fillMaxWidth"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "box",
-          "field": "height",
-          "values": {
-            "fill": "fillMaxHeight"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "row",
-          "field": "width",
-          "values": {
-            "fill": "fillMaxWidth"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "row",
-          "field": "height",
-          "values": {
-            "fill": "fillMaxHeight"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "column",
-          "field": "width",
-          "values": {
-            "fill": "fillMaxWidth"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "column",
-          "field": "height",
-          "values": {
-            "fill": "fillMaxHeight"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "lazy-column",
-          "field": "width",
-          "values": {
-            "fill": "fillMaxWidth"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "lazy-column",
-          "field": "height",
-          "values": {
-            "fill": "fillMaxHeight"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "lazy-row",
-          "field": "width",
-          "values": {
-            "fill": "fillMaxWidth"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "lazy-row",
-          "field": "height",
-          "values": {
-            "fill": "fillMaxHeight"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "lazy-vertical-grid",
-          "field": "width",
-          "values": {
-            "fill": "fillMaxWidth"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "lazy-vertical-grid",
-          "field": "height",
-          "values": {
-            "fill": "fillMaxHeight"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "flow-row",
-          "field": "width",
-          "values": {
-            "fill": "fillMaxWidth"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "flow-row",
-          "field": "height",
-          "values": {
-            "fill": "fillMaxHeight"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "spacer",
-          "field": "width",
-          "values": {
-            "fill": "fillMaxWidth"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "spacer",
-          "field": "height",
-          "values": {
-            "fill": "fillMaxHeight"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "horizontal-pager",
-          "field": "width",
-          "values": {
-            "fill": "fillMaxWidth"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "horizontal-pager",
-          "field": "height",
-          "values": {
-            "fill": "fillMaxHeight"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "text",
-          "field": "width",
-          "values": {
-            "fill": "fillMaxWidth"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "text",
-          "field": "height",
-          "values": {
-            "fill": "fillMaxHeight"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "image",
-          "field": "width",
-          "values": {
-            "fill": "fillMaxWidth"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "image",
-          "field": "height",
-          "values": {
-            "fill": "fillMaxHeight"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "button",
-          "field": "width",
-          "values": {
-            "fill": "fillMaxWidth"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "button",
-          "field": "height",
-          "values": {
-            "fill": "fillMaxHeight"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "text-field",
-          "field": "width",
-          "values": {
-            "fill": "fillMaxWidth"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "text-field",
-          "field": "height",
-          "values": {
-            "fill": "fillMaxHeight"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "card",
-          "field": "width",
-          "values": {
-            "fill": "fillMaxWidth"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "card",
-          "field": "height",
-          "values": {
-            "fill": "fillMaxHeight"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "slider",
-          "field": "width",
-          "values": {
-            "fill": "fillMaxWidth"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "search-bar",
-          "field": "width",
-          "values": {
-            "fill": "fillMaxWidth"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "search-bar",
-          "field": "height",
-          "values": {
-            "fill": "fillMaxHeight"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "secure-text-field",
-          "field": "width",
-          "values": {
-            "fill": "fillMaxWidth"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "secure-text-field",
-          "field": "height",
-          "values": {
-            "fill": "fillMaxHeight"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "carousel",
-          "field": "width",
-          "values": {
-            "fill": "fillMaxWidth"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "carousel",
-          "field": "height",
-          "values": {
-            "fill": "fillMaxHeight"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "pull-to-refresh",
-          "field": "width",
-          "values": {
-            "fill": "fillMaxWidth"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "pull-to-refresh",
-          "field": "height",
-          "values": {
-            "fill": "fillMaxHeight"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "swipe-to-dismiss",
-          "field": "width",
-          "values": {
-            "fill": "fillMaxWidth"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "swipe-to-dismiss",
-          "field": "height",
-          "values": {
-            "fill": "fillMaxHeight"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "button",
-          "field": "composable",
-          "values": {
-            "filled": "Button",
-            "tonal": "FilledTonalButton",
-            "outlined": "OutlinedButton",
-            "text": "TextButton",
-            "elevated": "ElevatedButton"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "fab",
-          "field": "composable",
-          "values": {
-            "small": "SmallFloatingActionButton",
-            "regular": "FloatingActionButton",
-            "large": "LargeFloatingActionButton"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "chip",
-          "field": "composable",
-          "values": {
-            "assist": "AssistChip",
-            "assist-elevated": "ElevatedAssistChip",
-            "filter": "FilterChip",
-            "filter-elevated": "ElevatedFilterChip",
-            "input": "InputChip",
-            "suggestion": "SuggestionChip",
-            "suggestion-elevated": "ElevatedSuggestionChip"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "card",
-          "field": "composable",
-          "values": {
-            "filled": "Card",
-            "elevated": "ElevatedCard",
-            "outlined": "OutlinedCard"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "bottom-sheet",
-          "field": "composable",
-          "values": {
-            "modal": "ModalBottomSheet",
-            "standard": "BottomSheetScaffold"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "icon-button",
-          "field": "composable",
-          "values": {
-            "standard": "IconButton",
-            "filled": "FilledIconButton",
-            "tonal": "FilledTonalIconButton",
-            "outlined": "OutlinedIconButton"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "icon-toggle-button",
-          "field": "composable",
-          "values": {
-            "standard": "IconToggleButton",
-            "filled": "FilledIconToggleButton",
-            "tonal": "FilledTonalIconToggleButton",
-            "outlined": "OutlinedIconToggleButton"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "date-picker",
-          "field": "composable",
-          "values": {
-            "single": "DatePicker",
-            "range": "DateRangePicker"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "divider",
-          "field": "composable",
-          "values": {
-            "horizontal": "HorizontalDivider",
-            "vertical": "VerticalDivider"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "dropdown-menu",
-          "field": "composable",
-          "values": {
-            "menu": "DropdownMenu",
-            "exposed": "ExposedDropdownMenu"
-          }
-        },
-        {
-          "op": "fields-to-anchor",
-          "type": "dropdown-menu",
-          "childType": "text-field",
-          "fields": {
-            "label": "label",
-            "value": "value",
-            "interaction": "interaction"
-          },
-          "anchor": {
-            "side": "bottom",
-            "align": "start"
-          },
-          "when": {
-            "composable": ["ExposedDropdownMenu"]
-          }
-        },
-        {
-          "op": "remove-field",
-          "type": "tabs",
-          "field": "iconPosition"
-        },
-        {
-          "op": "remove-field",
-          "type": "dropdown-menu",
-          "field": "label"
-        },
-        {
-          "op": "remove-field",
-          "type": "dropdown-menu",
-          "field": "value"
-        },
-        {
-          "op": "remove-field",
-          "type": "dropdown-menu",
-          "field": "interaction"
-        },
-        {
-          "op": "map-values",
-          "type": "alert-dialog",
-          "field": "composable",
-          "values": {
-            "standard": "AlertDialog",
-            "basic": "BasicAlertDialog"
-          }
-        },
-        {
-          "op": "map-values",
-          "type": "carousel",
-          "field": "composable",
-          "values": {
-            "multi-browse": "HorizontalMultiBrowseCarousel",
-            "uncontained": "HorizontalUncontainedCarousel",
-            "centered-hero": "HorizontalCenteredHeroCarousel"
-          }
-        },
-        {
-          "op": "remove-field",
-          "type": "badge",
-          "field": "style"
-        }
-      ]
-    },
-    {
-      "from": 26,
-      "to": 27,
-      "steps": [
-        {
           "op": "fields-to-children",
-          "type": "bottom-app-bar",
+          "type": "top-app-bar",
           "slot": "actions",
           "childType": "icon-button",
           "groups": [
@@ -38199,14 +37611,6 @@
             {
               "actionIcon2": "content",
               "actionIcon2Description": "contentDescription"
-            },
-            {
-              "actionIcon3": "content",
-              "actionIcon3Description": "contentDescription"
-            },
-            {
-              "actionIcon4": "content",
-              "actionIcon4Description": "contentDescription"
             }
           ]
         },
@@ -38243,6 +37647,22 @@
           }
         },
         {
+          "op": "rename-field",
+          "type": "navigation-rail",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "map-values",
+          "type": "navigation-rail",
+          "field": "composable",
+          "values": {
+            "rail": "NavigationRail",
+            "wide": "WideNavigationRail",
+            "modal-wide": "ModalWideNavigationRail"
+          }
+        },
+        {
           "op": "rows-to-children",
           "type": "navigation-rail",
           "field": "items",
@@ -38255,7 +37675,7 @@
             "selected": "selected"
           },
           "when": {
-            "style": ["wide", "modal-wide"]
+            "composable": ["WideNavigationRail", "ModalWideNavigationRail"]
           }
         },
         {
@@ -39386,6 +38806,1813 @@
           "op": "remove-field",
           "type": "badge",
           "field": "style"
+        },
+        {
+          "op": "rename-field",
+          "type": "search-bar",
+          "from": "leadingIconDescription",
+          "to": "leadingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "search-bar",
+          "from": "trailingIconDescription",
+          "to": "trailingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "search-bar",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "secure-text-field",
+          "from": "leadingIconDescription",
+          "to": "leadingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "secure-text-field",
+          "from": "trailingIconDescription",
+          "to": "trailingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "secure-text-field",
+          "from": "horizontal",
+          "to": "contentPaddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "secure-text-field",
+          "from": "vertical",
+          "to": "contentPaddingVertical"
+        },
+        {
+          "op": "rename-field",
+          "type": "secure-text-field",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "text-field",
+          "from": "leadingIconDescription",
+          "to": "leadingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "text-field",
+          "from": "trailingIconDescription",
+          "to": "trailingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "text-field",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "top-app-bar",
+          "from": "navigationIconDescription",
+          "to": "navigationIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "top-app-bar",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "slider",
+          "from": "valueEnd",
+          "to": "valueEndInclusive"
+        },
+        {
+          "op": "rename-field",
+          "type": "slider",
+          "from": "type",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "time-picker",
+          "from": "hour",
+          "to": "initialHour"
+        },
+        {
+          "op": "rename-field",
+          "type": "time-picker",
+          "from": "minute",
+          "to": "initialMinute"
+        },
+        {
+          "op": "rename-field",
+          "type": "time-picker",
+          "from": "mode",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "swipe-to-dismiss",
+          "from": "title",
+          "to": "headlineContent"
+        },
+        {
+          "op": "rename-field",
+          "type": "swipe-to-dismiss",
+          "from": "supportingText",
+          "to": "supportingContent"
+        },
+        {
+          "op": "rename-field",
+          "type": "swipe-to-dismiss",
+          "from": "icon",
+          "to": "backgroundContent"
+        },
+        {
+          "op": "rename-field",
+          "type": "swipe-to-dismiss",
+          "from": "iconDescription",
+          "to": "backgroundContentContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "swipe-to-dismiss",
+          "from": "direction",
+          "to": "initialValue"
+        },
+        {
+          "op": "rename-field",
+          "type": "switch",
+          "from": "thumbIcon",
+          "to": "thumbContent"
+        },
+        {
+          "op": "rename-field",
+          "type": "switch",
+          "from": "thumbIconDescription",
+          "to": "thumbContentContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "navigation-drawer",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "progress-indicator",
+          "from": "shape",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "segmented-button",
+          "from": "selection",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "tabs",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "tooltip",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "map-values",
+          "type": "navigation-drawer",
+          "field": "composable",
+          "values": {
+            "modal": "ModalNavigationDrawer",
+            "dismissible": "DismissibleNavigationDrawer",
+            "permanent": "PermanentNavigationDrawer"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "progress-indicator",
+          "field": "composable",
+          "values": {
+            "circular": "CircularProgressIndicator",
+            "linear": "LinearProgressIndicator"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "search-bar",
+          "field": "composable",
+          "values": {
+            "bar": "SearchBar",
+            "docked": "DockedSearchBar"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "secure-text-field",
+          "field": "composable",
+          "values": {
+            "filled": "SecureTextField",
+            "outlined": "OutlinedSecureTextField"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "segmented-button",
+          "field": "composable",
+          "values": {
+            "single": "SingleChoiceSegmentedButtonRow",
+            "multi": "MultiChoiceSegmentedButtonRow"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "slider",
+          "field": "composable",
+          "values": {
+            "single": "Slider",
+            "range": "RangeSlider"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "tabs",
+          "field": "composable",
+          "values": {
+            "primary": "PrimaryTabRow",
+            "secondary": "SecondaryTabRow",
+            "primary-scrollable": "PrimaryScrollableTabRow",
+            "secondary-scrollable": "SecondaryScrollableTabRow"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "text-field",
+          "field": "composable",
+          "values": {
+            "filled": "TextField",
+            "outlined": "OutlinedTextField"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "time-picker",
+          "field": "composable",
+          "values": {
+            "picker": "TimePicker",
+            "input": "TimeInput"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "tooltip",
+          "field": "composable",
+          "values": {
+            "plain": "PlainTooltip",
+            "rich": "RichTooltip"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "top-app-bar",
+          "field": "composable",
+          "values": {
+            "small": "TopAppBar",
+            "center": "CenterAlignedTopAppBar",
+            "medium": "MediumTopAppBar",
+            "large": "LargeTopAppBar"
+          }
+        }
+      ]
+    },
+    {
+      "from": 26,
+      "to": 27,
+      "steps": [
+        {
+          "op": "fields-to-children",
+          "type": "bottom-app-bar",
+          "slot": "actions",
+          "childType": "icon-button",
+          "groups": [
+            {
+              "actionIcon1": "content",
+              "actionIcon1Description": "contentDescription"
+            },
+            {
+              "actionIcon2": "content",
+              "actionIcon2Description": "contentDescription"
+            },
+            {
+              "actionIcon3": "content",
+              "actionIcon3Description": "contentDescription"
+            },
+            {
+              "actionIcon4": "content",
+              "actionIcon4Description": "contentDescription"
+            }
+          ]
+        },
+        {
+          "op": "fields-to-children",
+          "type": "top-app-bar",
+          "slot": "actions",
+          "childType": "icon-button",
+          "groups": [
+            {
+              "actionIcon1": "content",
+              "actionIcon1Description": "contentDescription"
+            },
+            {
+              "actionIcon2": "content",
+              "actionIcon2Description": "contentDescription"
+            }
+          ]
+        },
+        {
+          "op": "rows-to-children",
+          "type": "navigation-bar",
+          "field": "items",
+          "slot": "content",
+          "childType": "navigation-bar-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "parentFields": {
+            "alwaysShowLabel": "alwaysShowLabel"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "short-navigation-bar",
+          "field": "items",
+          "slot": "content",
+          "childType": "short-navigation-bar-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "parentFields": {
+            "iconPosition": "iconPosition"
+          }
+        },
+        {
+          "op": "rename-field",
+          "type": "navigation-rail",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "map-values",
+          "type": "navigation-rail",
+          "field": "composable",
+          "values": {
+            "rail": "NavigationRail",
+            "wide": "WideNavigationRail",
+            "modal-wide": "ModalWideNavigationRail"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "navigation-rail",
+          "field": "items",
+          "slot": "content",
+          "childType": "wide-navigation-rail-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "when": {
+            "composable": ["WideNavigationRail", "ModalWideNavigationRail"]
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "navigation-rail",
+          "field": "items",
+          "slot": "content",
+          "childType": "navigation-rail-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "parentFields": {
+            "alwaysShowLabel": "alwaysShowLabel"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "navigation-drawer",
+          "field": "items",
+          "slot": "content",
+          "childType": "navigation-drawer-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected",
+            "badge": "badge"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "tabs",
+          "field": "items",
+          "slot": "tabs",
+          "childType": "leading-icon-tab",
+          "columns": {
+            "label": "text",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "when": {
+            "iconPosition": ["leading"]
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "tabs",
+          "field": "items",
+          "slot": "tabs",
+          "childType": "tab",
+          "columns": {
+            "label": "text",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "segmented-button",
+          "field": "options",
+          "slot": "content",
+          "childType": "segmented-button-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "parentFields": {
+            "enabled": "enabled"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "dropdown-menu",
+          "field": "items",
+          "slot": "content",
+          "childType": "dropdown-menu-item",
+          "columns": {
+            "text": "text",
+            "leadingIcon": "leadingIcon",
+            "trailingIcon": "trailingIcon",
+            "enabled": "enabled"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "bottom-sheet",
+          "field": "items",
+          "slot": "content",
+          "childType": "list-item",
+          "columns": {
+            "label": "headlineContent",
+            "icon": "leadingContentIcon"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "carousel",
+          "field": "items",
+          "slot": "content",
+          "childType": "carousel-item",
+          "columns": {
+            "image": "image",
+            "label": "label"
+          }
+        },
+        {
+          "op": "field-to-marking",
+          "type": "surface",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "box",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "row",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "column",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "lazy-column",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "lazy-row",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "lazy-vertical-grid",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "flow-row",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "spacer",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "horizontal-pager",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "text",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "image",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "button",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "text-field",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "card",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "slider",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "search-bar",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "secure-text-field",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "carousel",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "pull-to-refresh",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "field-to-marking",
+          "type": "swipe-to-dismiss",
+          "field": "weight",
+          "property": "weight"
+        },
+        {
+          "op": "rename-field",
+          "type": "row",
+          "from": "spacing",
+          "to": "horizontalArrangementSpacedBy"
+        },
+        {
+          "op": "rename-field",
+          "type": "row",
+          "from": "scroll",
+          "to": "horizontalScroll"
+        },
+        {
+          "op": "rename-field",
+          "type": "column",
+          "from": "spacing",
+          "to": "verticalArrangementSpacedBy"
+        },
+        {
+          "op": "rename-field",
+          "type": "column",
+          "from": "scroll",
+          "to": "verticalScroll"
+        },
+        {
+          "op": "rename-field",
+          "type": "lazy-column",
+          "from": "spacing",
+          "to": "verticalArrangementSpacedBy"
+        },
+        {
+          "op": "rename-field",
+          "type": "lazy-column",
+          "from": "horizontal",
+          "to": "contentPaddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "lazy-column",
+          "from": "vertical",
+          "to": "contentPaddingVertical"
+        },
+        {
+          "op": "rename-field",
+          "type": "lazy-row",
+          "from": "spacing",
+          "to": "horizontalArrangementSpacedBy"
+        },
+        {
+          "op": "rename-field",
+          "type": "lazy-row",
+          "from": "horizontal",
+          "to": "contentPaddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "lazy-row",
+          "from": "vertical",
+          "to": "contentPaddingVertical"
+        },
+        {
+          "op": "rename-field",
+          "type": "lazy-vertical-grid",
+          "from": "minColumnWidth",
+          "to": "minSize"
+        },
+        {
+          "op": "rename-field",
+          "type": "lazy-vertical-grid",
+          "from": "verticalSpacing",
+          "to": "verticalArrangementSpacedBy"
+        },
+        {
+          "op": "rename-field",
+          "type": "lazy-vertical-grid",
+          "from": "horizontalSpacing",
+          "to": "horizontalArrangementSpacedBy"
+        },
+        {
+          "op": "rename-field",
+          "type": "lazy-vertical-grid",
+          "from": "horizontal",
+          "to": "contentPaddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "lazy-vertical-grid",
+          "from": "vertical",
+          "to": "contentPaddingVertical"
+        },
+        {
+          "op": "rename-field",
+          "type": "flow-row",
+          "from": "spacing",
+          "to": "horizontalArrangementSpacedBy"
+        },
+        {
+          "op": "rename-field",
+          "type": "flow-row",
+          "from": "verticalSpacing",
+          "to": "verticalArrangementSpacedBy"
+        },
+        {
+          "op": "rename-field",
+          "type": "horizontal-pager",
+          "from": "horizontal",
+          "to": "contentPaddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "horizontal-pager",
+          "from": "vertical",
+          "to": "contentPaddingVertical"
+        },
+        {
+          "op": "rename-field",
+          "type": "button",
+          "from": "label",
+          "to": "contentText"
+        },
+        {
+          "op": "rename-field",
+          "type": "button",
+          "from": "icon",
+          "to": "contentIcon"
+        },
+        {
+          "op": "rename-field",
+          "type": "button",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "button",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "button",
+          "from": "horizontal",
+          "to": "contentPaddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "button",
+          "from": "vertical",
+          "to": "contentPaddingVertical"
+        },
+        {
+          "op": "rename-field",
+          "type": "fab",
+          "from": "icon",
+          "to": "content"
+        },
+        {
+          "op": "rename-field",
+          "type": "fab",
+          "from": "size",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "chip",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "chip",
+          "from": "leadingIconDescription",
+          "to": "leadingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "chip",
+          "from": "trailingIconDescription",
+          "to": "trailingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "chip",
+          "from": "width",
+          "to": "borderWidth"
+        },
+        {
+          "op": "rename-field",
+          "type": "chip",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "card",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "card",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "list-item",
+          "from": "leadingIcon",
+          "to": "leadingContentIcon"
+        },
+        {
+          "op": "rename-field",
+          "type": "list-item",
+          "from": "leadingImage",
+          "to": "leadingContentImage"
+        },
+        {
+          "op": "rename-field",
+          "type": "list-item",
+          "from": "trailingContent",
+          "to": "trailingContentText"
+        },
+        {
+          "op": "rename-field",
+          "type": "list-item",
+          "from": "trailingIcon",
+          "to": "trailingContentIcon"
+        },
+        {
+          "op": "rename-field",
+          "type": "bottom-sheet",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-button",
+          "from": "icon",
+          "to": "content"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-button",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-button",
+          "from": "width",
+          "to": "borderWidth"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-button",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-toggle-button",
+          "from": "icon",
+          "to": "content"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-toggle-button",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-toggle-button",
+          "from": "width",
+          "to": "borderWidth"
+        },
+        {
+          "op": "rename-field",
+          "type": "icon-toggle-button",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "date-picker",
+          "from": "selection",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "divider",
+          "from": "orientation",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "divider",
+          "from": "inset",
+          "to": "paddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "divider",
+          "from": "insetStart",
+          "to": "paddingStart"
+        },
+        {
+          "op": "rename-field",
+          "type": "divider",
+          "from": "insetEnd",
+          "to": "paddingEnd"
+        },
+        {
+          "op": "rename-field",
+          "type": "dropdown-menu",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "dropdown-menu",
+          "from": "width",
+          "to": "borderWidth"
+        },
+        {
+          "op": "rename-field",
+          "type": "dropdown-menu",
+          "from": "color",
+          "to": "borderColor"
+        },
+        {
+          "op": "rename-field",
+          "type": "alert-dialog",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "alert-dialog",
+          "from": "contentDescription",
+          "to": "iconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "badge",
+          "from": "count",
+          "to": "content"
+        },
+        {
+          "op": "rename-field",
+          "type": "bottom-app-bar",
+          "from": "floatingActionButtonDescription",
+          "to": "floatingActionButtonContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "bottom-app-bar",
+          "from": "horizontal",
+          "to": "contentPaddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "bottom-app-bar",
+          "from": "vertical",
+          "to": "contentPaddingVertical"
+        },
+        {
+          "op": "rename-field",
+          "type": "carousel",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "carousel",
+          "from": "horizontal",
+          "to": "contentPaddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "carousel",
+          "from": "vertical",
+          "to": "contentPaddingVertical"
+        },
+        {
+          "op": "map-values",
+          "type": "scaffold",
+          "field": "width",
+          "values": {
+            "fill": "fillMaxWidth"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "scaffold",
+          "field": "height",
+          "values": {
+            "fill": "fillMaxHeight"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "surface",
+          "field": "width",
+          "values": {
+            "fill": "fillMaxWidth"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "surface",
+          "field": "height",
+          "values": {
+            "fill": "fillMaxHeight"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "box",
+          "field": "width",
+          "values": {
+            "fill": "fillMaxWidth"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "box",
+          "field": "height",
+          "values": {
+            "fill": "fillMaxHeight"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "row",
+          "field": "width",
+          "values": {
+            "fill": "fillMaxWidth"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "row",
+          "field": "height",
+          "values": {
+            "fill": "fillMaxHeight"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "column",
+          "field": "width",
+          "values": {
+            "fill": "fillMaxWidth"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "column",
+          "field": "height",
+          "values": {
+            "fill": "fillMaxHeight"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "lazy-column",
+          "field": "width",
+          "values": {
+            "fill": "fillMaxWidth"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "lazy-column",
+          "field": "height",
+          "values": {
+            "fill": "fillMaxHeight"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "lazy-row",
+          "field": "width",
+          "values": {
+            "fill": "fillMaxWidth"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "lazy-row",
+          "field": "height",
+          "values": {
+            "fill": "fillMaxHeight"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "lazy-vertical-grid",
+          "field": "width",
+          "values": {
+            "fill": "fillMaxWidth"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "lazy-vertical-grid",
+          "field": "height",
+          "values": {
+            "fill": "fillMaxHeight"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "flow-row",
+          "field": "width",
+          "values": {
+            "fill": "fillMaxWidth"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "flow-row",
+          "field": "height",
+          "values": {
+            "fill": "fillMaxHeight"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "spacer",
+          "field": "width",
+          "values": {
+            "fill": "fillMaxWidth"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "spacer",
+          "field": "height",
+          "values": {
+            "fill": "fillMaxHeight"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "horizontal-pager",
+          "field": "width",
+          "values": {
+            "fill": "fillMaxWidth"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "horizontal-pager",
+          "field": "height",
+          "values": {
+            "fill": "fillMaxHeight"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "text",
+          "field": "width",
+          "values": {
+            "fill": "fillMaxWidth"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "text",
+          "field": "height",
+          "values": {
+            "fill": "fillMaxHeight"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "image",
+          "field": "width",
+          "values": {
+            "fill": "fillMaxWidth"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "image",
+          "field": "height",
+          "values": {
+            "fill": "fillMaxHeight"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "button",
+          "field": "width",
+          "values": {
+            "fill": "fillMaxWidth"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "button",
+          "field": "height",
+          "values": {
+            "fill": "fillMaxHeight"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "text-field",
+          "field": "width",
+          "values": {
+            "fill": "fillMaxWidth"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "text-field",
+          "field": "height",
+          "values": {
+            "fill": "fillMaxHeight"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "card",
+          "field": "width",
+          "values": {
+            "fill": "fillMaxWidth"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "card",
+          "field": "height",
+          "values": {
+            "fill": "fillMaxHeight"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "slider",
+          "field": "width",
+          "values": {
+            "fill": "fillMaxWidth"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "search-bar",
+          "field": "width",
+          "values": {
+            "fill": "fillMaxWidth"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "search-bar",
+          "field": "height",
+          "values": {
+            "fill": "fillMaxHeight"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "secure-text-field",
+          "field": "width",
+          "values": {
+            "fill": "fillMaxWidth"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "secure-text-field",
+          "field": "height",
+          "values": {
+            "fill": "fillMaxHeight"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "carousel",
+          "field": "width",
+          "values": {
+            "fill": "fillMaxWidth"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "carousel",
+          "field": "height",
+          "values": {
+            "fill": "fillMaxHeight"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "pull-to-refresh",
+          "field": "width",
+          "values": {
+            "fill": "fillMaxWidth"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "pull-to-refresh",
+          "field": "height",
+          "values": {
+            "fill": "fillMaxHeight"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "swipe-to-dismiss",
+          "field": "width",
+          "values": {
+            "fill": "fillMaxWidth"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "swipe-to-dismiss",
+          "field": "height",
+          "values": {
+            "fill": "fillMaxHeight"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "button",
+          "field": "composable",
+          "values": {
+            "filled": "Button",
+            "tonal": "FilledTonalButton",
+            "outlined": "OutlinedButton",
+            "text": "TextButton",
+            "elevated": "ElevatedButton"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "fab",
+          "field": "composable",
+          "values": {
+            "small": "SmallFloatingActionButton",
+            "regular": "FloatingActionButton",
+            "large": "LargeFloatingActionButton"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "chip",
+          "field": "composable",
+          "values": {
+            "assist": "AssistChip",
+            "assist-elevated": "ElevatedAssistChip",
+            "filter": "FilterChip",
+            "filter-elevated": "ElevatedFilterChip",
+            "input": "InputChip",
+            "suggestion": "SuggestionChip",
+            "suggestion-elevated": "ElevatedSuggestionChip"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "card",
+          "field": "composable",
+          "values": {
+            "filled": "Card",
+            "elevated": "ElevatedCard",
+            "outlined": "OutlinedCard"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "bottom-sheet",
+          "field": "composable",
+          "values": {
+            "modal": "ModalBottomSheet",
+            "standard": "BottomSheetScaffold"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "icon-button",
+          "field": "composable",
+          "values": {
+            "standard": "IconButton",
+            "filled": "FilledIconButton",
+            "tonal": "FilledTonalIconButton",
+            "outlined": "OutlinedIconButton"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "icon-toggle-button",
+          "field": "composable",
+          "values": {
+            "standard": "IconToggleButton",
+            "filled": "FilledIconToggleButton",
+            "tonal": "FilledTonalIconToggleButton",
+            "outlined": "OutlinedIconToggleButton"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "date-picker",
+          "field": "composable",
+          "values": {
+            "single": "DatePicker",
+            "range": "DateRangePicker"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "divider",
+          "field": "composable",
+          "values": {
+            "horizontal": "HorizontalDivider",
+            "vertical": "VerticalDivider"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "dropdown-menu",
+          "field": "composable",
+          "values": {
+            "menu": "DropdownMenu",
+            "exposed": "ExposedDropdownMenu"
+          }
+        },
+        {
+          "op": "fields-to-anchor",
+          "type": "dropdown-menu",
+          "childType": "text-field",
+          "fields": {
+            "label": "label",
+            "value": "value",
+            "interaction": "interaction"
+          },
+          "anchor": {
+            "side": "bottom",
+            "align": "start"
+          },
+          "when": {
+            "composable": ["ExposedDropdownMenu"]
+          }
+        },
+        {
+          "op": "remove-field",
+          "type": "tabs",
+          "field": "iconPosition"
+        },
+        {
+          "op": "remove-field",
+          "type": "dropdown-menu",
+          "field": "label"
+        },
+        {
+          "op": "remove-field",
+          "type": "dropdown-menu",
+          "field": "value"
+        },
+        {
+          "op": "remove-field",
+          "type": "dropdown-menu",
+          "field": "interaction"
+        },
+        {
+          "op": "map-values",
+          "type": "alert-dialog",
+          "field": "composable",
+          "values": {
+            "standard": "AlertDialog",
+            "basic": "BasicAlertDialog"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "carousel",
+          "field": "composable",
+          "values": {
+            "multi-browse": "HorizontalMultiBrowseCarousel",
+            "uncontained": "HorizontalUncontainedCarousel",
+            "centered-hero": "HorizontalCenteredHeroCarousel"
+          }
+        },
+        {
+          "op": "remove-field",
+          "type": "badge",
+          "field": "style"
+        },
+        {
+          "op": "rename-field",
+          "type": "search-bar",
+          "from": "leadingIconDescription",
+          "to": "leadingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "search-bar",
+          "from": "trailingIconDescription",
+          "to": "trailingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "search-bar",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "secure-text-field",
+          "from": "leadingIconDescription",
+          "to": "leadingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "secure-text-field",
+          "from": "trailingIconDescription",
+          "to": "trailingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "secure-text-field",
+          "from": "horizontal",
+          "to": "contentPaddingHorizontal"
+        },
+        {
+          "op": "rename-field",
+          "type": "secure-text-field",
+          "from": "vertical",
+          "to": "contentPaddingVertical"
+        },
+        {
+          "op": "rename-field",
+          "type": "secure-text-field",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "text-field",
+          "from": "leadingIconDescription",
+          "to": "leadingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "text-field",
+          "from": "trailingIconDescription",
+          "to": "trailingIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "text-field",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "top-app-bar",
+          "from": "navigationIconDescription",
+          "to": "navigationIconContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "top-app-bar",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "slider",
+          "from": "valueEnd",
+          "to": "valueEndInclusive"
+        },
+        {
+          "op": "rename-field",
+          "type": "slider",
+          "from": "type",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "time-picker",
+          "from": "hour",
+          "to": "initialHour"
+        },
+        {
+          "op": "rename-field",
+          "type": "time-picker",
+          "from": "minute",
+          "to": "initialMinute"
+        },
+        {
+          "op": "rename-field",
+          "type": "time-picker",
+          "from": "mode",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "swipe-to-dismiss",
+          "from": "title",
+          "to": "headlineContent"
+        },
+        {
+          "op": "rename-field",
+          "type": "swipe-to-dismiss",
+          "from": "supportingText",
+          "to": "supportingContent"
+        },
+        {
+          "op": "rename-field",
+          "type": "swipe-to-dismiss",
+          "from": "icon",
+          "to": "backgroundContent"
+        },
+        {
+          "op": "rename-field",
+          "type": "swipe-to-dismiss",
+          "from": "iconDescription",
+          "to": "backgroundContentContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "swipe-to-dismiss",
+          "from": "direction",
+          "to": "initialValue"
+        },
+        {
+          "op": "rename-field",
+          "type": "switch",
+          "from": "thumbIcon",
+          "to": "thumbContent"
+        },
+        {
+          "op": "rename-field",
+          "type": "switch",
+          "from": "thumbIconDescription",
+          "to": "thumbContentContentDescription"
+        },
+        {
+          "op": "rename-field",
+          "type": "navigation-drawer",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "progress-indicator",
+          "from": "shape",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "segmented-button",
+          "from": "selection",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "tabs",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "rename-field",
+          "type": "tooltip",
+          "from": "style",
+          "to": "composable"
+        },
+        {
+          "op": "map-values",
+          "type": "navigation-drawer",
+          "field": "composable",
+          "values": {
+            "modal": "ModalNavigationDrawer",
+            "dismissible": "DismissibleNavigationDrawer",
+            "permanent": "PermanentNavigationDrawer"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "progress-indicator",
+          "field": "composable",
+          "values": {
+            "circular": "CircularProgressIndicator",
+            "linear": "LinearProgressIndicator"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "search-bar",
+          "field": "composable",
+          "values": {
+            "bar": "SearchBar",
+            "docked": "DockedSearchBar"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "secure-text-field",
+          "field": "composable",
+          "values": {
+            "filled": "SecureTextField",
+            "outlined": "OutlinedSecureTextField"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "segmented-button",
+          "field": "composable",
+          "values": {
+            "single": "SingleChoiceSegmentedButtonRow",
+            "multi": "MultiChoiceSegmentedButtonRow"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "slider",
+          "field": "composable",
+          "values": {
+            "single": "Slider",
+            "range": "RangeSlider"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "tabs",
+          "field": "composable",
+          "values": {
+            "primary": "PrimaryTabRow",
+            "secondary": "SecondaryTabRow",
+            "primary-scrollable": "PrimaryScrollableTabRow",
+            "secondary-scrollable": "SecondaryScrollableTabRow"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "text-field",
+          "field": "composable",
+          "values": {
+            "filled": "TextField",
+            "outlined": "OutlinedTextField"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "time-picker",
+          "field": "composable",
+          "values": {
+            "picker": "TimePicker",
+            "input": "TimeInput"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "tooltip",
+          "field": "composable",
+          "values": {
+            "plain": "PlainTooltip",
+            "rich": "RichTooltip"
+          }
+        },
+        {
+          "op": "map-values",
+          "type": "top-app-bar",
+          "field": "composable",
+          "values": {
+            "small": "TopAppBar",
+            "center": "CenterAlignedTopAppBar",
+            "medium": "MediumTopAppBar",
+            "large": "LargeTopAppBar"
+          }
         }
       ]
     }

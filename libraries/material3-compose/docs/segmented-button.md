@@ -6,11 +6,11 @@ Annotation type: `segmented-button` (Components layer). Each segment is a child 
 
 ## Fields
 
-| Key           | Label       | Type   | Required | Options                                 | Default  | Description                                                                                                                                                                                                           |
-| ------------- | ----------- | ------ | -------- | --------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `selection`   | selection   | enum   | no       | `single`, `multi`                       | `single` | single (SingleChoiceSegmentedButtonRow) checks one segment; multi (MultiChoiceSegmentedButtonRow) accepts several.                                                                                                    |
-| `interaction` | interaction | enum   | no       | `none`, `hovered`, `focused`, `pressed` | `none`   | Resting look of the interaction state: hovered, focused or pressed; none = no state layer. It only changes the drawing and does not go into the code. Applies to the selected segments; a disabled one draws nothing. |
-| `space`       | space       | number | no       |                                         |          | Amount of overlap between the buttons, in dp; empty = 1, the border width used on the items.                                                                                                                          |
+| Key           | Label       | Type   | Required | Options                                                           | Default                          | Description                                                                                                                                                                                                           |
+| ------------- | ----------- | ------ | -------- | ----------------------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `composable`  | composable  | enum   | no       | `SingleChoiceSegmentedButtonRow`, `MultiChoiceSegmentedButtonRow` | `SingleChoiceSegmentedButtonRow` | The composable: SingleChoiceSegmentedButtonRow checks one segment; MultiChoiceSegmentedButtonRow accepts several.                                                                                                     |
+| `interaction` | interaction | enum   | no       | `none`, `hovered`, `focused`, `pressed`                           | `none`                           | Resting look of the interaction state: hovered, focused or pressed; none = no state layer. It only changes the drawing and does not go into the code. Applies to the selected segments; a disabled one draws nothing. |
+| `space`       | space       | number | no       |                                                                   |                                  | Amount of overlap between the buttons, in dp; empty = 1, the border width used on the items.                                                                                                                          |
 
 ## Slots
 
@@ -33,17 +33,17 @@ Notes from `code` (what the tool hands to the agent):
 
 > The segments are the child markings (`segmented-button-item`, two to five): they are written inside `SingleChoiceSegmentedButtonRow { … }`, each one as its own call. No type requires an opt-in.
 
-Case `multi` (`androidx.compose.material3.MultiChoiceSegmentedButtonRow`):
+Case `MultiChoiceSegmentedButtonRow` (`androidx.compose.material3.MultiChoiceSegmentedButtonRow`):
 
 > The segments are the child markings (`segmented-button-item`): they are written inside `MultiChoiceSegmentedButtonRow { … }`, each one as its own call.
 
 ## Examples
 
-- **Single selection**: selection=single
-- **Multiple selection**: selection=multi
-- **Hovered**: selection=single, interaction=hovered
-- **Focused**: selection=multi, interaction=focused
-- **Pressed**: selection=single, interaction=pressed
+- **Single selection**: composable=SingleChoiceSegmentedButtonRow
+- **Multiple selection**: composable=MultiChoiceSegmentedButtonRow
+- **Hovered**: composable=SingleChoiceSegmentedButtonRow, interaction=hovered
+- **Focused**: composable=MultiChoiceSegmentedButtonRow, interaction=focused
+- **Pressed**: composable=SingleChoiceSegmentedButtonRow, interaction=pressed
 
 ## Fidelity
 
@@ -64,7 +64,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 **What still differs from Compose**
 
 - No animated transition of the check or of the label shift.
-- The `selection` does not change the drawing (single and multi use the same check); it only changes the row symbol, and `selected` against `checked` in the segment call.
+- The `composable` does not change the drawing (both rows use the same check); it only changes the row symbol, and `selected` against `checked` in the segment call.
 
 ## Accessibility
 

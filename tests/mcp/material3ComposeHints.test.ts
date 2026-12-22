@@ -106,10 +106,10 @@ describe('button elevation (decision 20)', () => {
 });
 
 describe('secure text field label (decision 21)', () => {
-  it.each(['filled', 'outlined'])(
+  it.each(['SecureTextField', 'OutlinedSecureTextField'])(
     'writes label = { Text("Password") } (%s)',
-    async (style) => {
-      const out = await hintsOf('secure-text-field', { label: 'Password', style });
+    async (composable) => {
+      const out = await hintsOf('secure-text-field', { label: 'Password', composable });
       expect(out).toContain(
         '{"field":"label","name":"label","value":"{ Text(\\"Password\\") }"}',
       );

@@ -27,7 +27,9 @@ describe.each(['text-field', 'secure-text-field'])(
       const catalog = sharedCatalog;
       const entry = findEntry(catalog, id);
       const example = entry?.examples.find((e) => e.name === 'Error');
-      expect(example?.values?.style).toBe('outlined');
+      expect(example?.values?.composable).toBe(
+        id === 'text-field' ? 'OutlinedTextField' : 'OutlinedSecureTextField',
+      );
       const drawing = drawIn(catalog, entry!, example?.values ?? {}, mode);
       expect(drawing.warnings).toEqual([]);
       const height = entry!.component!.size.height;

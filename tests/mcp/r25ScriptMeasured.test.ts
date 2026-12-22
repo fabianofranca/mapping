@@ -699,13 +699,13 @@ describe('g3: MC0 to MC3 through the MCP (the fiel project)', () => {
       piece('Base', { x: 0, y: 0, width: 140, height: 80 }, 'snackbar'),
       container('Lines', 440, 100),
       piece('Lines', { x: 0, y: 0, width: 140, height: 100 }, 'top-app-bar', {
-        style: 'small',
+        composable: 'TopAppBar',
       }),
       piece('Lines', { x: 150, y: 0, width: 140, height: 100 }, 'top-app-bar', {
-        style: 'center',
+        composable: 'CenterAlignedTopAppBar',
       }),
       piece('Lines', { x: 300, y: 0, width: 140, height: 100 }, 'top-app-bar', {
-        style: 'medium',
+        composable: 'MediumTopAppBar',
       }),
       container('Fit', 300, 200),
       piece('Fit', { x: 20, y: 20, width: 120, height: 40 }, 'button'),
@@ -1064,11 +1064,11 @@ describe('g3b: MC2 top app bar heights through the MCP (the fiel project)', () =
       (await call('create_project', { path: 'fiel-g3b', name: 'fiel-g3b' })).isError,
     ).toBe(false);
     const dir = join(root, 'fiel-g3b');
-    const bar = (x: number, style: string) => ({
+    const bar = (x: number, composable: string) => ({
       op: 'create_marking',
       container: 'Lines',
       rect: { x, y: 0, width: 140, height: 100 },
-      annotation: { type: 'material3-compose/top-app-bar', values: { style } },
+      annotation: { type: 'material3-compose/top-app-bar', values: { composable } },
     });
     const proposed = await propose(connection, 'fiel-g3b', [
       { op: 'apply_specialization', file: 'm3-fiel' },
@@ -1079,9 +1079,9 @@ describe('g3b: MC2 top app bar heights through the MCP (the fiel project)', () =
         height: 100,
         background: '#FFFFFF',
       },
-      bar(0, 'small'),
-      bar(150, 'center'),
-      bar(300, 'medium'),
+      bar(0, 'TopAppBar'),
+      bar(150, 'CenterAlignedTopAppBar'),
+      bar(300, 'MediumTopAppBar'),
     ]);
     acceptAllAndApply(dir, proposed.proposal.id);
     cpSync(join(dir, 'proposals', proposed.proposal.id, 'specs'), join(dir, 'specs'), {

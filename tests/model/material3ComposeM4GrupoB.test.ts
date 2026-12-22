@@ -360,7 +360,9 @@ describe('M4 group B — navigation-rail', () => {
       'navigation-rail',
       values,
       asKids(
-        values.style === 'rail' ? 'navigation-rail-item' : 'wide-navigation-rail-item',
+        values.composable === 'NavigationRail'
+          ? 'navigation-rail-item'
+          : 'wide-navigation-rail-item',
         rows,
         extra,
       ),
@@ -370,7 +372,7 @@ describe('M4 group B — navigation-rail', () => {
 
   it('narrow rail: 80 sheet in surface, 4 vertical padding and 56 destinations with 4 between them', () => {
     for (const mode of MODES) {
-      const d = rail({ style: 'rail' }, mode);
+      const d = rail({ composable: 'NavigationRail' }, mode);
       const sheet = named(d, 'rail sheet');
       expect(at(d, sheet)).toMatchObject({ x: 0, y: 0, w: 80, h: 400 });
       expect(fillOf(sheet)).toBe(tok('surface', mode));
@@ -385,7 +387,7 @@ describe('M4 group B — navigation-rail', () => {
 
   it('narrow rail: 56 × 32 indicator at the top of the destination, icon at 4, label at 36 (label-medium)', () => {
     for (const mode of MODES) {
-      const d = rail({ style: 'rail' }, mode);
+      const d = rail({ composable: 'NavigationRail' }, mode);
       const ind = at(d, all(d, 'indicator')[0]);
       expect(ind).toEqual({ x: 12, y: 4, w: 56, h: 32 });
       expect(radiusOf(all(d, 'indicator')[0])).toBeGreaterThanOrEqual(16);
@@ -403,7 +405,9 @@ describe('M4 group B — navigation-rail', () => {
   });
 
   it('alwaysShowLabel=false (on each destination): the label disappears on unselected ones and the icon is centered in the 56 destination (y = 16)', () => {
-    const d = rail({ style: 'rail' }, 'light', { alwaysShowLabel: 'false' });
+    const d = rail({ composable: 'NavigationRail' }, 'light', {
+      alwaysShowLabel: 'false',
+    });
     expect(all(d, 'label')).toHaveLength(1);
     expect(at(d, named(d, 'home')).y).toBe(4 + 4);
     expect(at(d, named(d, 'search')).y).toBe(64 + 16);
@@ -411,7 +415,10 @@ describe('M4 group B — navigation-rail', () => {
 
   it('wide collapsed: 96 sheet in surface, 44 top, 64 destinations with 4 between them and 56 indicator 20 from the edge', () => {
     for (const mode of MODES) {
-      const d = rail({ style: 'wide', initialValue: 'Collapsed' }, mode);
+      const d = rail(
+        { composable: 'WideNavigationRail', initialValue: 'Collapsed' },
+        mode,
+      );
       const sheet = named(d, 'rail sheet');
       expect(at(d, sheet)).toMatchObject({ w: 96, h: 400 });
       expect(fillOf(sheet)).toBe(tok('surface', mode));
@@ -428,7 +435,10 @@ describe('M4 group B — navigation-rail', () => {
 
   it('wide expanded: 220 sheet, 56 destinations with no space, pill 20 from the edge with 16 of padding and 8 between icon and label', () => {
     for (const mode of MODES) {
-      const d = rail({ style: 'wide', initialValue: 'Expanded' }, mode);
+      const d = rail(
+        { composable: 'WideNavigationRail', initialValue: 'Expanded' },
+        mode,
+      );
       const sheet = named(d, 'rail sheet');
       expect(at(d, sheet)).toMatchObject({ w: 220, h: 400 });
       expect(fillOf(sheet)).toBe(tok('surface', mode));
@@ -468,27 +478,32 @@ describe('M4 group B — navigation-rail', () => {
     const big = { width: 500, height: 400 };
     const drawn = (values: Values) => rail(values, 'light', {}, rows, big);
     const sheetWidth = (d: Drawing) => at(d, named(d, 'rail sheet')).w;
-    const open = drawn({ style: 'wide', initialValue: 'Expanded' });
+    const open = drawn({ composable: 'WideNavigationRail', initialValue: 'Expanded' });
     // the marking hugs its destination (the layout of the materialized tree): 360, not the 500 it started at
     expect(open.parentRect.width).toBe(360);
-    expect(drawn({ style: 'wide', initialValue: 'Collapsed' }).parentRect.width).toBe(96);
+    expect(
+      drawn({ composable: 'WideNavigationRail', initialValue: 'Collapsed' }).parentRect
+        .width,
+    ).toBe(96);
     const pill = at(open, named(open, 'indicator'));
     // pill + 20 on each side (ItemHorizontalPadding) would exceed 360: the rail stops at the maximum
     expect(pill.x + pill.w + 20).toBeGreaterThanOrEqual(360);
     expect(sheetWidth(open)).toBe(360);
-    expect(sheetWidth(drawn({ style: 'wide', initialValue: 'Collapsed' }))).toBe(96);
+    expect(
+      sheetWidth(drawn({ composable: 'WideNavigationRail', initialValue: 'Collapsed' })),
+    ).toBe(96);
   });
 
   it('modal-wide: expanded in surface-container with corners of 16 (CornerLarge); collapsed same as wide, in surface', () => {
     for (const mode of MODES) {
       const open = named(
-        rail({ style: 'modal-wide', initialValue: 'Expanded' }, mode),
+        rail({ composable: 'ModalWideNavigationRail', initialValue: 'Expanded' }, mode),
         'rail sheet',
       );
       expect(fillOf(open)).toBe(tok('surface-container', mode));
       expect(radiusOf(open)).toBe(16);
       const closed = named(
-        rail({ style: 'modal-wide', initialValue: 'Collapsed' }, mode),
+        rail({ composable: 'ModalWideNavigationRail', initialValue: 'Collapsed' }, mode),
         'rail sheet',
       );
       expect(fillOf(closed)).toBe(tok('surface', mode));
@@ -514,13 +529,16 @@ describe('M4 group B — navigation-drawer', () => {
 
   it('modal: surface-container-low with end corners of 16 (CornerLargeEnd); dismissible and permanent: surface, no corner', () => {
     for (const mode of MODES) {
-      const modal = drawer({ style: 'modal' }, mode);
+      const modal = drawer({ composable: 'ModalNavigationDrawer' }, mode);
       expect(at(modal, modal.root)).toMatchObject({ w: 360 });
       expect(fillOf(modal.root)).toBe(tok('surface-container-low', mode));
       expect(radiusOf(modal.root)).toEqual([0, 16, 16, 0]);
       expect(modal.root.effects).toEqual([]);
-      for (const style of ['dismissible', 'permanent']) {
-        const d = drawer({ style }, mode);
+      for (const composable of [
+        'DismissibleNavigationDrawer',
+        'PermanentNavigationDrawer',
+      ]) {
+        const d = drawer({ composable }, mode);
         expect(fillOf(d.root)).toBe(tok('surface', mode));
         expect(radiusOf(d.root)).toBe(0);
       }
@@ -529,7 +547,7 @@ describe('M4 group B — navigation-drawer', () => {
 
   it('56 items with a 12 margin (ItemPadding), 336 wide, full shape and no space between them', () => {
     for (const mode of MODES) {
-      const d = drawer({ style: 'modal' }, mode);
+      const d = drawer({ composable: 'ModalNavigationDrawer' }, mode);
       const items = all(d, 'destination');
       expect(items.map((n) => at(d, n))).toEqual([
         { x: 12, y: 12, w: 336, h: 56 },
@@ -544,7 +562,7 @@ describe('M4 group B — navigation-drawer', () => {
 
   it('24 icon 16 from the edge of the item and label 12 after, in label-large; selected on-secondary-container', () => {
     for (const mode of MODES) {
-      const d = drawer({ style: 'modal' }, mode);
+      const d = drawer({ composable: 'ModalNavigationDrawer' }, mode);
       expect(at(d, named(d, 'email'))).toEqual({ x: 28, y: 28, w: 24, h: 24 });
       expect(iconColor(named(d, 'email'))).toBe(tok('on-secondary-container', mode));
       expect(iconColor(named(d, 'favorite'))).toBe(tok('on-surface-variant', mode));
@@ -559,7 +577,7 @@ describe('M4 group B — navigation-drawer', () => {
 
   it('badge at the end of the item (24 of padding on the right), in the color of the label and in label-large', () => {
     for (const mode of MODES) {
-      const d = drawer({ style: 'modal' }, mode);
+      const d = drawer({ composable: 'ModalNavigationDrawer' }, mode);
       // `badge` also names the slot and its frame: the text is the badge that draws
       const texts = all(d, 'badge').filter((n) => n.type === 'text');
       expect(texts).toHaveLength(1);
@@ -572,7 +590,10 @@ describe('M4 group B — navigation-drawer', () => {
 
   it('56 header in title-small and on-surface-variant, with a 16 margin; the items move down 56', () => {
     for (const mode of MODES) {
-      const d = drawer({ style: 'modal', headline: 'Mapping' }, mode);
+      const d = drawer(
+        { composable: 'ModalNavigationDrawer', headline: 'Mapping' },
+        mode,
+      );
       const title = named(d, 'title');
       expect(fontOf(title)).toEqual(typo('title-small'));
       expect(fillOf(title)).toBe(tok('on-surface-variant', mode));
@@ -580,6 +601,8 @@ describe('M4 group B — navigation-drawer', () => {
       expect(at(d, title).y + at(d, title).h / 2).toBe(12 + 28);
       expect(at(d, all(d, 'destination')[0]).y).toBe(12 + 56);
     }
-    expect(named(drawer({ style: 'modal' }), 'title')).toBeUndefined();
+    expect(
+      named(drawer({ composable: 'ModalNavigationDrawer' }), 'title'),
+    ).toBeUndefined();
   });
 });

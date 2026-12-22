@@ -48,8 +48,8 @@ function put(
   );
 }
 
-const OFF = { direction: 'StartToEnd', enableDismissFromStartToEnd: 'false' };
-const ON = { direction: 'StartToEnd' };
+const OFF = { initialValue: 'StartToEnd', enableDismissFromStartToEnd: 'false' };
+const ON = { initialValue: 'StartToEnd' };
 
 /** A swipe-to-dismiss with `child` ('icon' directly, or a plain marking holding an icon) in its start strip. */
 function scene(values: Record<string, string>, child: 'direct'): Project {

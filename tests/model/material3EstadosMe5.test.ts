@@ -66,7 +66,9 @@ const ITEM_TYPES: Record<string, (v: Values) => string> = {
   'navigation-bar': () => 'navigation-bar-item',
   'short-navigation-bar': () => 'short-navigation-bar-item',
   'navigation-rail': (v) =>
-    v.style === 'rail' ? 'navigation-rail-item' : 'wide-navigation-rail-item',
+    v.composable === 'NavigationRail'
+      ? 'navigation-rail-item'
+      : 'wide-navigation-rail-item',
   'navigation-drawer': () => 'navigation-drawer-item',
 };
 /**
@@ -239,8 +241,12 @@ describe('the layer stays behind the content where Compose draws it behind (indi
     ['navigation-bar', {}, {}],
     ['short-navigation-bar', { arrangement: 'EqualWeight' }, { iconPosition: 'Top' }],
     ['short-navigation-bar', { arrangement: 'Centered' }, { iconPosition: 'Start' }],
-    ['navigation-rail', { style: 'rail' }, {}],
-    ['navigation-rail', { style: 'wide', initialValue: 'Expanded' }, {}],
+    ['navigation-rail', { composable: 'NavigationRail' }, {}],
+    [
+      'navigation-rail',
+      { composable: 'WideNavigationRail', initialValue: 'Expanded' },
+      {},
+    ],
   ];
   it.each(cases)('%s: the state comes before the content', (id, values, kid) => {
     for (const mode of MODES) {
@@ -273,17 +279,18 @@ describe('the catalog shows the state in the preview (the item comes from the pr
 
 describe('tabs (PrimaryNavigationTabTokens.kt, SecondaryNavigationTabTokens.kt)', () => {
   const tabStyle = (style: string, iconPosition: string): Variant => ({
-    values: { style, iconPosition },
+    values: { composable: style, iconPosition },
   });
   suite({
     id: 'tabs',
     variants: [
-      tabStyle('primary', 'top'),
-      tabStyle('secondary', 'leading'),
-      tabStyle('primary-scrollable', 'leading'),
-      tabStyle('secondary-scrollable', 'top'),
+      tabStyle('PrimaryTabRow', 'top'),
+      tabStyle('SecondaryTabRow', 'leading'),
+      tabStyle('PrimaryScrollableTabRow', 'leading'),
+      tabStyle('SecondaryScrollableTabRow', 'top'),
     ],
-    color: (v) => (String(v.style).startsWith('secondary') ? 'on-surface' : 'primary'),
+    color: (v) =>
+      String(v.composable).startsWith('Secondary') ? 'on-surface' : 'primary',
   });
 });
 
@@ -322,10 +329,10 @@ describe('navigation-rail (NavigationRailCollapsedTokens.kt)', () => {
   suite({
     id: 'navigation-rail',
     variants: [
-      { values: { style: 'rail' }, kid: { alwaysShowLabel: 'true' } },
-      { values: { style: 'wide', initialValue: 'Collapsed' } },
-      { values: { style: 'wide', initialValue: 'Expanded' } },
-      { values: { style: 'modal-wide', initialValue: 'Expanded' } },
+      { values: { composable: 'NavigationRail' }, kid: { alwaysShowLabel: 'true' } },
+      { values: { composable: 'WideNavigationRail', initialValue: 'Collapsed' } },
+      { values: { composable: 'WideNavigationRail', initialValue: 'Expanded' } },
+      { values: { composable: 'ModalWideNavigationRail', initialValue: 'Expanded' } },
     ],
     color: () => 'on-surface',
   });
@@ -335,8 +342,8 @@ describe('navigation-drawer (NavigationDrawerTokens.kt)', () => {
   suite({
     id: 'navigation-drawer',
     variants: [
-      { values: { style: 'modal', headline: 'Mapping' } },
-      { values: { style: 'permanent' } },
+      { values: { composable: 'ModalNavigationDrawer', headline: 'Mapping' } },
+      { values: { composable: 'PermanentNavigationDrawer' } },
     ],
     color: () => 'on-secondary-container',
   });
@@ -346,7 +353,7 @@ describe('navigation-drawer (NavigationDrawerTokens.kt)', () => {
       const [layer] = layersOf(
         render(
           'navigation-drawer',
-          { style: 'modal', interaction: 'focused' },
+          { composable: 'ModalNavigationDrawer', interaction: 'focused' },
           items,
           {},
           mode,

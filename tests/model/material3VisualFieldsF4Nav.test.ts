@@ -1,6 +1,7 @@
 // F4 (stage #5492, decisions 45 to 48): the visual fields of Material 3's `navigation-rail` and `tabs` change the
 // drawing like Compose's `NavigationRail`, `WideNavigationRail`, `ModalWideNavigationRail` and `PrimaryTabRow`, and an
 // empty field draws exactly what the component drew before.
+import { renameV1Values } from '../support/material3Renames';
 import { describe, expect, it } from 'vitest';
 import { GitUnavailableError, gitShowAtHead } from '../support/gitBaseline';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
@@ -15,8 +16,9 @@ type Values = Record<string, unknown>;
 
 const catalog = buildCatalog(files);
 const entryOf = (id: string, cat = catalog) => findEntry(cat, id)!;
+/** The tables name the values by the short keys; `renameV1Values` gives the Compose names (B3 of #5493). */
 const draw = (id: string, values: Values, mode: Mode = 'light') =>
-  drawIn(catalog, entryOf(id), values as never, mode);
+  drawIn(catalog, entryOf(id), renameV1Values(id, values) as never, mode);
 const tokens = (mode: Mode = 'light') => resolveTokens(catalog.library!.tokens, {}, mode);
 const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 const roleColor = (role: string, mode: Mode = 'light') =>
@@ -89,7 +91,12 @@ function visibleOnly(n: unknown): unknown {
 }
 function expectSameAsBefore(id: string, values: Values, mode: Mode = 'light') {
   if (before === null) return;
-  const old = drawIn(before, entryOf(id, before), values as never, mode);
+  const old = drawIn(
+    before,
+    entryOf(id, before),
+    renameV1Values(id, values) as never,
+    mode,
+  );
   const now = draw(id, values, mode);
   expect(visibleOnly(now.root), JSON.stringify(values)).toEqual(visibleOnly(old.root));
   expect(now.provides).toEqual(old.provides);
@@ -112,11 +119,11 @@ const items = [
 describe('navigation-rail', () => {
   const sheet = (values: Values, mode: Mode = 'light') =>
     named(draw('navigation-rail', { ...values }, mode).root, 'rail sheet')[0]!;
-  const RAIL = { style: 'rail' };
-  const WIDE_E = { style: 'wide', initialValue: 'Expanded' };
-  const WIDE_C = { style: 'wide', initialValue: 'Collapsed' };
-  const MODAL_E = { style: 'modal-wide', initialValue: 'Expanded' };
-  const MODAL_C = { style: 'modal-wide', initialValue: 'Collapsed' };
+  const RAIL = { composable: 'NavigationRail' };
+  const WIDE_E = { composable: 'WideNavigationRail', initialValue: 'Expanded' };
+  const WIDE_C = { composable: 'WideNavigationRail', initialValue: 'Collapsed' };
+  const MODAL_E = { composable: 'ModalWideNavigationRail', initialValue: 'Expanded' };
+  const MODAL_C = { composable: 'ModalWideNavigationRail', initialValue: 'Collapsed' };
 
   describe('container color by variant and state', () => {
     const cases: [string, Values, string, string][] = [
@@ -257,7 +264,8 @@ describe('tabs', () => {
   const fixed = STYLES.filter((s) => !s.endsWith('scrollable'));
   // The tabs are child markings: the row and its tabs are laid out and drawn together.
   const drawn = (values: Values, mode: Mode = 'light') =>
-    drawComposed('tabs', { items, ...values }, mode).root;
+    drawComposed('tabs', renameV1Values('tabs', { items, ...values }) as never, mode)
+      .root;
   const visibleTabs = (root: SceneNode) => shown(root).filter((n) => n.name === 'tab');
   const labelColors = (root: SceneNode) =>
     shown(root)
@@ -332,9 +340,9 @@ describe('tabs', () => {
       }
     });
     it('an index outside the rows selects none', () => {
-      expect(selectedIndexes(drawn({ style: 'primary', selectedTabIndex: 7 }))).toEqual(
-        [],
-      );
+      expect(
+        selectedIndexes(drawn({ composable: 'PrimaryTabRow', selectedTabIndex: 7 })),
+      ).toEqual([]);
     });
   });
 

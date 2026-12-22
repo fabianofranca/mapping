@@ -51,6 +51,23 @@ const withoutWeightCaption = (nodes: readonly string[]): string[] =>
     return parts.join('|').replace(/ · weight \d+/, '');
   });
 
+/**
+ * B3 (#5565): the action icons of the top app bar left the type (they are `icon-button` children now), so the recording
+ * keeps what was drawn in the 96 at the end of the bar, and the title, which no longer reserves that room, is wider.
+ * Both sides compare the top app bar without those lines.
+ */
+const withoutTopBarActions = (id: string, nodes: readonly string[]): string[] =>
+  id !== 'top-app-bar'
+    ? [...nodes]
+    : nodes.filter((line) => {
+        const [, name, rect] = line.split('|');
+        const [x, , width] = (rect ?? '').split(',').map(Number) as number[];
+        return (
+          !/^(title|title \(box\)|subtitle)$/.test(name ?? '') &&
+          !(x! >= 312 && width! <= 96)
+        );
+      });
+
 /** A2 (#5441): the old height of each control that now lays out at 48, with the old root's width kept for the others. */
 const TOUCH_HEIGHT: Record<string, number> = {
   button: 40,
@@ -192,9 +209,12 @@ describe('Material 3 named values — parity with the loose tokens', () => {
           undoTouchTarget(now[key]!.id, legacySizing(now[key]!.nodes)),
         ),
       );
-      const wanted = withoutWeightCaption(recorded.nodes);
+      const wanted = withoutTopBarActions(
+        now[key]!.id,
+        withoutWeightCaption(recorded.nodes),
+      );
       if (!PARENTS.has(now[key]!.id)) {
-        expect(drawn, key).toEqual(wanted);
+        expect(withoutTopBarActions(now[key]!.id, drawn), key).toEqual(wanted);
         continue;
       }
       // The example no longer carries the `items` rows (they are child markings now, drawn by the item types), so the

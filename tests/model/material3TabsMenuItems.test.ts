@@ -231,7 +231,7 @@ const drawingsOf = (project: Parameters<ReturnType<typeof createDrawingCache>>[0
 function boxHeights(style: string): { width: number; height: number }[] {
   const { project } = layoutNavigation(
     'tabs',
-    { style },
+    { composable: style === 'primary' ? 'PrimaryTabRow' : 'SecondaryTabRow' },
     [
       { type: 'tab', values: { text: 'Home', selected: 'true' } },
       { type: 'tab', values: { text: 'Search', selected: 'false' } },
@@ -338,8 +338,8 @@ describe('A5 — get_code_hints', () => {
   it.each([
     ['primary', 'PrimaryTabRow'],
     ['secondary', 'SecondaryTabRow'],
-  ])('writes %s as %s { Tab × 3 }', (style, symbol) => {
-    const h = hints('tabs', { style }, ['tab', 'tab', 'tab'], 'tabs');
+  ])('writes %s as %s { Tab × 3 }', (_name, symbol) => {
+    const h = hints('tabs', { composable: symbol }, ['tab', 'tab', 'tab'], 'tabs');
     expect(JSON.stringify(h.call)).toContain(`androidx.compose.material3.${symbol}`);
     expect(h.types).toEqual(['tab', 'tab', 'tab']);
     expect(typeOf('tab').code?.['compose']?.symbol).toBe(

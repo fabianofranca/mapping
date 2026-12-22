@@ -146,7 +146,11 @@ describe('create_tree with no values', () => {
     const defaults = defaultValues(typeOf(id));
     for (const [key, v] of stored) expect(defaults[key], `${id}.${key}`).toBe(v);
     for (const hint of HINT_TYPES[id]!.hints)
-      expect(JSON.stringify(annotation!.values), id).not.toContain(hint);
+      // `composable` holds the function name (`SearchBar`), which is not a hint
+      expect(
+        JSON.stringify({ ...annotation!.values, composable: undefined }),
+        id,
+      ).not.toContain(hint);
   });
 
   it('render_container draws the hints of an alert dialog and of a search bar', async () => {

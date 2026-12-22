@@ -143,20 +143,20 @@ describe('Material 3 (Compose): the library without sheets (decision 14 of #1079
     expect(swipe?.calls).toMatchObject({
       state: 'androidx.compose.material3.rememberSwipeToDismissBoxState',
     });
-    expect(swipe?.params).toMatchObject({ direction: 'state.initialValue' });
+    expect(swipe?.params).toMatchObject({ initialValue: 'state.initialValue' });
 
     const picker = typeOf('time-picker').code?.compose;
     expect(picker?.calls).toMatchObject({
       state: 'androidx.compose.material3.rememberTimePickerState',
     });
     expect(picker?.params).toMatchObject({
-      hour: 'state.initialHour',
-      minute: 'state.initialMinute',
+      initialHour: 'state.initialHour',
+      initialMinute: 'state.initialMinute',
       is24Hour: 'state.is24Hour',
     });
 
     const rail = typeOf('navigation-rail').code?.compose;
-    for (const name of ['wide', 'modal-wide']) {
+    for (const name of ['WideNavigationRail', 'ModalWideNavigationRail']) {
       const kase = rail?.variants?.cases[name];
       expect(kase?.calls, name).toMatchObject({
         state: 'androidx.compose.material3.rememberWideNavigationRailState',
@@ -194,12 +194,12 @@ describe('Material 3 (Compose): the library without sheets (decision 14 of #1079
       layerId: layerOf(p, spec.id, layer?.id ?? ''),
       type: { specId: spec.id, typeId: 'swipe-to-dismiss' },
     });
-    p = setFieldValue(p, 'SW', 'direction', 'StartToEnd');
+    p = setFieldValue(p, 'SW', 'initialValue', 'StartToEnd');
     const annotation = codeBlueprint(p, 'MS', 'compose').root.annotations[0];
     const state = annotation?.params.find((param) => param.name === 'state');
     expect(state?.call).toBe('androidx.compose.material3.rememberSwipeToDismissBoxState');
     expect(state?.args).toContainEqual({
-      key: 'direction',
+      key: 'initialValue',
       name: 'initialValue',
       value: 'SwipeToDismissBoxValue.StartToEnd',
     });
@@ -348,10 +348,14 @@ describe('Material 3 (Compose): the drawing follows the imported fields (decisio
   });
 
   it('top-app-bar: subtitle draws one more text, and the colors change the background and the title', () => {
-    const base = draw('top-app-bar', { title: 'Title', style: 'small' }, 'light');
+    const base = draw(
+      'top-app-bar',
+      { title: 'Title', composable: 'TopAppBar' },
+      'light',
+    );
     const sub = draw(
       'top-app-bar',
-      { title: 'Title', style: 'small', subtitle: 'Sub' },
+      { title: 'Title', composable: 'TopAppBar', subtitle: 'Sub' },
       'light',
     );
     expect(allText(sub.root)).toContain('Sub');
@@ -455,9 +459,14 @@ const DROPPED: readonly {
   params: string[];
   slots: string[];
 }[] = [
-  { type: 'top-app-bar', kase: 'center', params: ['subtitle'], slots: [] },
-  { type: 'top-app-bar', kase: 'medium', params: ['subtitle'], slots: [] },
-  { type: 'top-app-bar', kase: 'large', params: ['subtitle'], slots: [] },
+  {
+    type: 'top-app-bar',
+    kase: 'CenterAlignedTopAppBar',
+    params: ['subtitle'],
+    slots: [],
+  },
+  { type: 'top-app-bar', kase: 'MediumTopAppBar', params: ['subtitle'], slots: [] },
+  { type: 'top-app-bar', kase: 'LargeTopAppBar', params: ['subtitle'], slots: [] },
   {
     type: 'chip',
     kase: 'FilterChip',
@@ -527,11 +536,16 @@ const DROPPED: readonly {
   },
   {
     type: 'tooltip',
-    kase: 'rich',
+    kase: 'RichTooltip',
     params: ['contentColor', 'containerColor'],
     slots: [],
   },
-  { type: 'progress-indicator', kase: 'linear', params: ['strokeWidth'], slots: [] },
+  {
+    type: 'progress-indicator',
+    kase: 'LinearProgressIndicator',
+    params: ['strokeWidth'],
+    slots: [],
+  },
   {
     type: 'alert-dialog',
     kase: 'BasicAlertDialog',
@@ -564,20 +578,25 @@ const DROPPED: readonly {
   },
   {
     type: 'navigation-rail',
-    kase: 'wide',
+    kase: 'WideNavigationRail',
     params: ['containerColor', 'contentColor'],
     slots: [],
   },
   {
     type: 'navigation-rail',
-    kase: 'modal-wide',
+    kase: 'ModalWideNavigationRail',
     params: ['containerColor', 'contentColor'],
     slots: [],
   },
-  { type: 'navigation-drawer', kase: 'dismissible', params: ['scrimColor'], slots: [] },
   {
     type: 'navigation-drawer',
-    kase: 'permanent',
+    kase: 'DismissibleNavigationDrawer',
+    params: ['scrimColor'],
+    slots: [],
+  },
+  {
+    type: 'navigation-drawer',
+    kase: 'PermanentNavigationDrawer',
     params: ['gesturesEnabled', 'scrimColor'],
     slots: [],
   },

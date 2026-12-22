@@ -39,7 +39,14 @@ function screen({ top = 'small', bottom = true, order }: Options): Project {
           parentId: 'S',
           slot: 'topBar',
           rect: { x: 0, y: 0, width: 360, height: 64 },
-          values: { style: top, title: 'Title' } as NewComponentArgs['values'],
+          values: {
+            composable: {
+              small: 'TopAppBar',
+              medium: 'MediumTopAppBar',
+              large: 'LargeTopAppBar',
+            }[top],
+            title: 'Title',
+          } as NewComponentArgs['values'],
         });
   const nav = (p0: Project) =>
     bottom

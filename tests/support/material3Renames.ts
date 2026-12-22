@@ -75,11 +75,58 @@ export const V1_FIELD_RENAMES: Record<string, Record<string, string>> = {
   },
   'dropdown-menu': { style: 'composable', width: 'borderWidth', color: 'borderColor' },
   'alert-dialog': { style: 'composable', contentDescription: 'iconContentDescription' },
+  // B3 (#5565): the Compose names of the components from `navigation-bar` to `top-app-bar`.
+  'navigation-drawer': { style: 'composable' },
+  'navigation-rail': { style: 'composable' },
+  'progress-indicator': { shape: 'composable' },
+  'search-bar': {
+    style: 'composable',
+    leadingIconDescription: 'leadingIconContentDescription',
+    trailingIconDescription: 'trailingIconContentDescription',
+  },
+  'secure-text-field': {
+    style: 'composable',
+    leadingIconDescription: 'leadingIconContentDescription',
+    trailingIconDescription: 'trailingIconContentDescription',
+    horizontal: 'contentPaddingHorizontal',
+    vertical: 'contentPaddingVertical',
+  },
+  'segmented-button': { selection: 'composable' },
+  slider: { type: 'composable', valueEnd: 'valueEndInclusive' },
+  'swipe-to-dismiss': {
+    title: 'headlineContent',
+    supportingText: 'supportingContent',
+    icon: 'backgroundContent',
+    iconDescription: 'backgroundContentContentDescription',
+    direction: 'initialValue',
+  },
+  switch: {
+    thumbIcon: 'thumbContent',
+    thumbIconDescription: 'thumbContentContentDescription',
+  },
+  tabs: { style: 'composable' },
+  'text-field': {
+    style: 'composable',
+    leadingIconDescription: 'leadingIconContentDescription',
+    trailingIconDescription: 'trailingIconContentDescription',
+  },
+  'time-picker': { mode: 'composable', hour: 'initialHour', minute: 'initialMinute' },
+  tooltip: { style: 'composable' },
+  'top-app-bar': {
+    style: 'composable',
+    navigationIconDescription: 'navigationIconContentDescription',
+  },
 };
 
 /** The v1 fields the library no longer has (they became child markings or were removed), per component id. */
 export const V1_DROPPED_FIELDS: Record<string, readonly string[]> = {
   badge: ['style'],
+  'top-app-bar': [
+    'actionIcon1',
+    'actionIcon1Description',
+    'actionIcon2',
+    'actionIcon2Description',
+  ],
   'bottom-app-bar': [
     'actionIcon1',
     'actionIcon1Description',
@@ -147,6 +194,56 @@ export const V1_VALUE_RENAMES: Record<string, Record<string, Record<string, stri
   },
   'dropdown-menu': { style: { menu: 'DropdownMenu', exposed: 'ExposedDropdownMenu' } },
   'alert-dialog': { style: { standard: 'AlertDialog', basic: 'BasicAlertDialog' } },
+  'navigation-drawer': {
+    style: {
+      modal: 'ModalNavigationDrawer',
+      dismissible: 'DismissibleNavigationDrawer',
+      permanent: 'PermanentNavigationDrawer',
+    },
+  },
+  'navigation-rail': {
+    style: {
+      rail: 'NavigationRail',
+      wide: 'WideNavigationRail',
+      'modal-wide': 'ModalWideNavigationRail',
+    },
+  },
+  'progress-indicator': {
+    shape: {
+      circular: 'CircularProgressIndicator',
+      linear: 'LinearProgressIndicator',
+    },
+  },
+  'search-bar': { style: { bar: 'SearchBar', docked: 'DockedSearchBar' } },
+  'secure-text-field': {
+    style: { filled: 'SecureTextField', outlined: 'OutlinedSecureTextField' },
+  },
+  'segmented-button': {
+    selection: {
+      single: 'SingleChoiceSegmentedButtonRow',
+      multi: 'MultiChoiceSegmentedButtonRow',
+    },
+  },
+  slider: { type: { single: 'Slider', range: 'RangeSlider' } },
+  tabs: {
+    style: {
+      primary: 'PrimaryTabRow',
+      secondary: 'SecondaryTabRow',
+      'primary-scrollable': 'PrimaryScrollableTabRow',
+      'secondary-scrollable': 'SecondaryScrollableTabRow',
+    },
+  },
+  'text-field': { style: { filled: 'TextField', outlined: 'OutlinedTextField' } },
+  'time-picker': { mode: { picker: 'TimePicker', input: 'TimeInput' } },
+  tooltip: { style: { plain: 'PlainTooltip', rich: 'RichTooltip' } },
+  'top-app-bar': {
+    style: {
+      small: 'TopAppBar',
+      center: 'CenterAlignedTopAppBar',
+      medium: 'MediumTopAppBar',
+      large: 'LargeTopAppBar',
+    },
+  },
 };
 
 const FILL_OPTION: Record<string, string> = {

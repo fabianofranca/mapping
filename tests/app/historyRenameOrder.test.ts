@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { afterAll, describe, expect, it } from 'vitest';
 import { computeChanges, reviewEntries, type Project } from '../../src/model';
+import { EXAMPLE_SPECS } from '../../scripts/exampleProject.mjs';
 import { openGitRepo } from '../../src/storage/git/repo';
 import { openHistorySession, type HistoryTarget } from '../../src/store/historySession';
 import { GitFixture } from '../support/gitFixture';
@@ -13,6 +14,17 @@ import { openHarness } from '../store/proposalHarness';
 // the order of `markings` on disk after each save.
 
 const FULL_EXAMPLE = readFileSync('examples/full-example/mapping.json', 'utf8');
+/** The example's specializations as files: the slot children need them to open. */
+const SPEC_FILES = Object.fromEntries(
+  (JSON.parse(FULL_EXAMPLE) as Project).specializations.map(({ file }) => {
+    const path = file.slice('specs/'.length);
+    const entry = EXAMPLE_SPECS.find(
+      (s) => path === s.target || path.startsWith(`${s.target}/`),
+    );
+    if (!entry) throw new Error(`${file}: not in the example's specializations`);
+    return [file, readFileSync(entry.source + path.slice(entry.target.length), 'utf8')];
+  }),
+);
 const inflate = async (bytes: Uint8Array) => new Uint8Array(inflateSync(bytes));
 
 const fixtures: GitFixture[] = [];
@@ -40,7 +52,7 @@ describe('R84: renaming Email keeps the order of markings (1.4)', () => {
   it('keeps the order and reads "1 changed" after each save, across the History view', async () => {
     const fixture = new GitFixture();
     fixtures.push(fixture);
-    const harness = await openHarness({ project: loadExample() });
+    const harness = await openHarness({ project: loadExample(), files: SPEC_FILES });
     const { root, session } = harness;
     const read = async () => (await root.read('mapping.json')) ?? '';
     const project = () => session.store.committed.peek();
@@ -61,7 +73,12 @@ describe('R84: renaming Email keeps the order of markings (1.4)', () => {
       (project()?.markings ?? []).filter((m) => m.name === name).map((m) => m.id);
 
     // R84.2: C4, rename the first `Title` to `Heading` and delete `Age`.
-    fixture.commit('Full example', { 'projeto/mapping.json': await read() });
+    fixture.commit('Full example', {
+      'projeto/mapping.json': await read(),
+      ...Object.fromEntries(
+        Object.entries(SPEC_FILES).map(([path, text]) => [`projeto/${path}`, text]),
+      ),
+    });
     const [firstTitle] = idsOf('Title');
     expect(session.actions.renameMarking(firstTitle!, 'Heading').ok).toBe(true);
     const age = markingNamed('Age');
@@ -129,6 +146,7 @@ describe('R84: renaming Email keeps the order of markings (1.4)', () => {
     const reopened = await openHarness({
       project: JSON.parse(afterSecond) as Project,
       folderName: 'projeto',
+      files: SPEC_FILES,
     });
     const reopenedEmail = reopened.session.store.committed
       .peek()

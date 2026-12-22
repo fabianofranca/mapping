@@ -1,6 +1,6 @@
 # Wide navigation rail item
 
-One destination of a wide `navigation-rail` (styles `wide` and `modal-wide`): the icon above the label when the rail is collapsed, the icon beside the label when it is expanded.
+One destination of a wide `navigation-rail` (`WideNavigationRail` and `ModalWideNavigationRail`): the icon above the label when the rail is collapsed, the icon beside the label when it is expanded.
 
 Annotation type: `wide-navigation-rail-item` (Components layer). Child of `navigation-rail`.
 

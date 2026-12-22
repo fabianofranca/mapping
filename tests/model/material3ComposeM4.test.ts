@@ -109,7 +109,8 @@ describe('M4 — navigation and lists in format 4', () => {
         // The examples of the parent only set fields v1 set in its examples (the text and the added variants differ).
         const v1Keys = new Set(
           ((before.examples ?? []) as { values?: Rec }[]).flatMap((e) =>
-            Object.keys(withoutMoved(e.values)),
+            // under the Compose key names (B3 of #5493: the rail's and drawer's `style` is `composable`)
+            Object.keys(renameV1Values(id, withoutMoved(e.values)) ?? {}),
           ),
         );
         for (const e of (type.examples ?? []) as { values?: Rec }[])

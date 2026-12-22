@@ -26,7 +26,7 @@
     "flip": true
   },
   "preview": {
-    "style": "plain",
+    "composable": "PlainTooltip",
     "text": "Adicionar aos favoritos",
     "title": "",
     "action": ""
@@ -38,7 +38,7 @@
     "let": {
       "corDaSeta": {
         "$if": {
-          "$eq": ["style", "rich"]
+          "$eq": ["composable", "RichTooltip"]
         },
         "then": {
           "$var": "richContainer"
@@ -858,7 +858,7 @@
         },
         "visible": {
           "$not": {
-            "$eq": ["style", "rich"]
+            "$eq": ["composable", "RichTooltip"]
           }
         },
         "layout": {
@@ -1268,7 +1268,7 @@
           }
         ],
         "visible": {
-          "$eq": ["style", "rich"]
+          "$eq": ["composable", "RichTooltip"]
         },
         "layout": {
           "type": "column",

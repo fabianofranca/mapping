@@ -90,25 +90,25 @@ const fontOf = (node: TextNode | undefined) =>
 
 const PICKER_24: Values = {
   title: 'Select time',
-  mode: 'picker',
-  hour: 14,
-  minute: 30,
+  composable: 'TimePicker',
+  initialHour: 14,
+  initialMinute: 30,
   is24Hour: 'true',
   selection: 'hour',
 };
 const PICKER_12_MINUTE: Values = {
   title: 'Select time',
-  mode: 'picker',
-  hour: 9,
-  minute: 45,
+  composable: 'TimePicker',
+  initialHour: 9,
+  initialMinute: 45,
   is24Hour: 'false',
   selection: 'minute',
 };
 const INPUT_12: Values = {
   title: 'Enter time',
-  mode: 'input',
-  hour: 8,
-  minute: 5,
+  composable: 'TimeInput',
+  initialHour: 8,
+  initialMinute: 5,
   is24Hour: 'false',
 };
 
@@ -186,11 +186,17 @@ describe('M5 — time-picker: hour and minute selectors', () => {
       expect(textOf(d, NAMES.hour)).toBe('09');
       expect(textOf(d, NAMES.minute)).toBe('45');
     }
-    expect(textOf(draw({ ...PICKER_24, hour: 0, minute: 5 }, 'light'), NAMES.hour)).toBe(
-      '00',
-    );
     expect(
-      textOf(draw({ ...PICKER_24, hour: 0, minute: 5 }, 'light'), NAMES.minute),
+      textOf(
+        draw({ ...PICKER_24, initialHour: 0, initialMinute: 5 }, 'light'),
+        NAMES.hour,
+      ),
+    ).toBe('00');
+    expect(
+      textOf(
+        draw({ ...PICKER_24, initialHour: 0, initialMinute: 5 }, 'light'),
+        NAMES.minute,
+      ),
     ).toBe('05');
   });
 
@@ -204,9 +210,9 @@ describe('M5 — time-picker: hour and minute selectors', () => {
       [23, '11'],
     ];
     for (const [hour, label] of hours) {
-      expect(textOf(draw({ ...PICKER_12_MINUTE, hour }, 'light'), NAMES.hour)).toBe(
-        label,
-      );
+      expect(
+        textOf(draw({ ...PICKER_12_MINUTE, initialHour: hour }, 'light'), NAMES.hour),
+      ).toBe(label);
     }
     const d = draw(PICKER_12_MINUTE, 'light');
     expect(rect(d, NAMES.hour)).toEqual([24, 60, 96, 80]);
@@ -238,14 +244,14 @@ describe('M5 — time-picker: AM/PM selector', () => {
 
   it('afternoon (12 to 23) selects PM', () => {
     for (const hour of [12, 13, 17, 23]) {
-      const d = draw({ ...PICKER_12_MINUTE, hour }, 'dark');
+      const d = draw({ ...PICKER_12_MINUTE, initialHour: hour }, 'dark');
       expect(fillOf(d, 'PM'), String(hour)).toBe(tok('tertiary-container', 'dark'));
       expect(colorOf(d, 'PM')).toBe(tok('on-tertiary-container', 'dark'));
       expect(fillOf(d, 'AM')).toBeUndefined();
       expect(colorOf(d, 'AM')).toBe(tok('on-surface-variant', 'dark'));
     }
     for (const hour of [0, 1, 11]) {
-      const d = draw({ ...PICKER_12_MINUTE, hour }, 'dark');
+      const d = draw({ ...PICKER_12_MINUTE, initialHour: hour }, 'dark');
       expect(fillOf(d, 'AM'), String(hour)).toBe(tok('tertiary-container', 'dark'));
       expect(fillOf(d, 'PM')).toBeUndefined();
     }
@@ -339,7 +345,7 @@ describe('M5 — time-picker: dial (clock)', () => {
     near(handle.y - face.y + 24, cy);
     expect(underHandle(d)?.text).toBe('45');
     for (const minute of [7, 59]) {
-      const off = draw({ ...PICKER_12_MINUTE, minute }, 'light');
+      const off = draw({ ...PICKER_12_MINUTE, initialMinute: minute }, 'light');
       const [ox, oy] = handleCenter(minute * 6, 101);
       const h = box(off, NAMES.handle);
       near(h.x - box(off, NAMES.face).x + 24, ox);
@@ -355,7 +361,7 @@ describe('M5 — time-picker: dial (clock)', () => {
     near(h.x - box(twelve, NAMES.face).x + 24, cx);
     near(h.y - box(twelve, NAMES.face).y + 24, cy);
     expect(underHandle(twelve)?.text).toBe('2');
-    const day = draw({ ...PICKER_24, hour: 3 }, 'light');
+    const day = draw({ ...PICKER_24, initialHour: 3 }, 'light');
     const [dx, dy] = handleCenter(90, 101);
     const g = box(day, NAMES.handle);
     near(g.x - box(day, NAMES.face).x + 24, dx);
@@ -475,10 +481,10 @@ describe('M5 — time-picker: input mode (fields)', () => {
     expect(fillOf(d, 'AM')).toBe(tok('tertiary-container', 'light'));
     expect(colorOf(d, 'AM')).toBe(tok('on-tertiary-container', 'light'));
     expect(colorOf(d, 'PM')).toBe(tok('on-surface-variant', 'light'));
-    const pm = draw({ ...INPUT_12, hour: 20 }, 'dark');
+    const pm = draw({ ...INPUT_12, initialHour: 20 }, 'dark');
     expect(fillOf(pm, 'PM')).toBe(tok('tertiary-container', 'dark'));
     expect(fillOf(pm, 'AM')).toBeUndefined();
-    const day = draw({ ...INPUT_12, is24Hour: 'true', hour: 20 }, 'light');
+    const day = draw({ ...INPUT_12, is24Hour: 'true', initialHour: 20 }, 'light');
     expect(named(day, NAMES.amPm)).toBeUndefined();
     expect(textOf(day, NAMES.hour)).toBe('20');
   });

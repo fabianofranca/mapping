@@ -69,9 +69,9 @@ const wrapOf = (id: string, axis: SizingAxis): Spec => WRAP[id]?.[axis] ?? 'hug'
 
 /** The values that pick one `style` branch (the `sizing` of these reads it), the plain one. */
 const STYLE: Record<string, FieldValues> = {
-  'text-field': { style: 'filled' },
-  'secure-text-field': { style: 'filled' },
-  'search-bar': { style: 'bar' },
+  'text-field': { composable: 'TextField' },
+  'secure-text-field': { composable: 'SecureTextField' },
+  'search-bar': { composable: 'SearchBar' },
 };
 const fixedKey = (axis: SizingAxis) => (axis === 'width' ? 'fixedWidth' : 'fixedHeight');
 /** The fill option's name per axis (`fillMaxWidth` / `fillMaxHeight`). */
@@ -128,18 +128,26 @@ describe('the 22 types: the sizing follows the Width/Height option (decision 11)
   });
 
   it('search-bar: docked keeps its 360 width on wrap', () => {
-    expect(sized('search-bar', { style: 'docked', width: 'wrap' }, 'width')).toBe(360);
-    expect(sized('search-bar', { style: 'bar', width: 'wrap' }, 'width')).toBe('hug');
+    expect(
+      sized('search-bar', { composable: 'DockedSearchBar', width: 'wrap' }, 'width'),
+    ).toBe(360);
+    expect(sized('search-bar', { composable: 'SearchBar', width: 'wrap' }, 'width')).toBe(
+      'hug',
+    );
   });
 
   it.each([
-    [{ style: 'filled' }, 56],
-    [{ style: 'filled', supportingText: 'Help' }, 76],
-    [{ style: 'outlined' }, 64],
-    [{ style: 'outlined', supportingText: 'Help' }, 84],
+    [{ composable: 'SecureTextField' }, 56],
+    [{ composable: 'SecureTextField', supportingText: 'Help' }, 76],
+    [{ composable: 'OutlinedSecureTextField' }, 64],
+    [{ composable: 'OutlinedSecureTextField', supportingText: 'Help' }, 84],
   ])('text-field and secure-text-field: the wrap height by style %j is %i', (v, h) => {
-    for (const id of ['text-field', 'secure-text-field'])
-      expect(sized(id, { ...v, height: 'wrap' }, 'height')).toBe(h);
+    // the same two styles of each field, named by its own function
+    for (const [id, values] of [
+      ['text-field', { ...v, composable: v.composable.replace('Secure', '') }],
+      ['secure-text-field', v],
+    ] as const)
+      expect(sized(id, { ...values, height: 'wrap' }, 'height')).toBe(h);
   });
 
   it('box: the height no longer reads the option by itself (`fixed` is the field, not `fillMaxHeight`)', () => {
@@ -206,10 +214,15 @@ describe('the 28 other types keep their sizing (decision 20)', () => {
     const found = (JSON.parse(file.text!) as { sizing?: unknown }).sizing ?? '__none__';
     // B2 of #5493: the dropdown menu's `style` field is `composable`, and `exposed` is `ExposedDropdownMenu`.
     const renamed = JSON.parse(
-      JSON.stringify(sizing).replace(
-        '"style","exposed"',
-        '"composable","ExposedDropdownMenu"',
-      ),
+      JSON.stringify(sizing)
+        .replace('"style","exposed"', '"composable","ExposedDropdownMenu"')
+        // B3 of #5493: the progress indicator's `shape` and the top app bar's `style` are `composable` too.
+        .replaceAll('"shape","linear"', '"composable","LinearProgressIndicator"')
+        .replace('"$switch":"style"', '"$switch":"composable"')
+        .replace('"small":', '"TopAppBar":')
+        .replace('"center":', '"CenterAlignedTopAppBar":')
+        .replace('"medium":', '"MediumTopAppBar":')
+        .replace('"large":', '"LargeTopAppBar":'),
     ) as unknown;
     if (id === 'dropdown-menu') {
       expect(found).toMatchObject({ width: { else: 'hug' } });

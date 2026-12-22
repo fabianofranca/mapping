@@ -42,12 +42,13 @@ function iconFields(spec: Spec): { type: string; path: string[] }[] {
   return found;
 }
 
-describe('the 31 icon fields (decision 14 of #5319; 35 before B2 of #5493 turned the bottom bar actions into children)', () => {
+describe('the 31 icon fields (decision 14 of #5319; 35 before B2 and B3 of #5493 turned the bar actions into children)', () => {
   it('are all `icon`, with no suggestions and a snake_case default', () => {
     // A4 (#5493): the four `items.icon` columns became the `icon` field of the five item types (32 after B2 and A4).
     // A5: the four columns of tabs, segments and menu are five fields of the item types (two tab types).
+    // B3 (#5565): the two action icons of the top app bar are `icon-button` children now.
     // A6: the sheet's `items.icon` column left too (its rows are list items, which already have their icon fields).
-    expect(iconFields(spec23)).toHaveLength(32);
+    expect(iconFields(spec23)).toHaveLength(30);
     const text = readFileSync(join(LIB, 'material3-compose.spec.json'), 'utf8');
     expect(text).not.toContain('"suggestions"');
     expect(spec23.version).toBe(27);

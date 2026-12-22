@@ -23,10 +23,10 @@
     "height": 48
   },
   "preview": {
-    "type": "single",
+    "composable": "Slider",
     "value": 0.5,
     "valueStart": 0.2,
-    "valueEnd": 0.8,
+    "valueEndInclusive": 0.8,
     "steps": null,
     "enabled": "true"
   },
@@ -131,10 +131,10 @@
               "$clamp": [
                 {
                   "$if": {
-                    "$eq": ["type", "range"]
+                    "$eq": ["composable", "RangeSlider"]
                   },
                   "then": {
-                    "$field": "valueEnd",
+                    "$field": "valueEndInclusive",
                     "default": 0.8
                   },
                   "else": {
@@ -1315,7 +1315,7 @@
             "name": "before start",
             "width": {
               "$if": {
-                "$eq": ["type", "range"]
+                "$eq": ["composable", "RangeSlider"]
               },
               "then": {
                 "$add": [
@@ -1437,7 +1437,7 @@
             },
             "height": "fill",
             "visible": {
-              "$eq": ["type", "range"]
+              "$eq": ["composable", "RangeSlider"]
             },
             "layout": {
               "type": "row",
@@ -1508,7 +1508,7 @@
               "align": "center",
               "padding": {
                 "$if": {
-                  "$eq": ["type", "range"]
+                  "$eq": ["composable", "RangeSlider"]
                 },
                 "then": [0, 8],
                 "else": [0, 8, 0, 0]
@@ -1535,7 +1535,7 @@
                 ],
                 "visible": {
                   "$not": {
-                    "$eq": ["type", "range"]
+                    "$eq": ["composable", "RangeSlider"]
                   }
                 },
                 "fill": {
@@ -1579,7 +1579,7 @@
                   "$token": "corner-track-inside"
                 },
                 "visible": {
-                  "$eq": ["type", "range"]
+                  "$eq": ["composable", "RangeSlider"]
                 },
                 "fill": {
                   "$if": {
@@ -1643,7 +1643,7 @@
                       {
                         "$or": [
                           {
-                            "$eq": ["type", "range"]
+                            "$eq": ["composable", "RangeSlider"]
                           },
                           {
                             "$lt": [
@@ -1659,10 +1659,10 @@
                                                 "$clamp": [
                                                   {
                                                     "$if": {
-                                                      "$eq": ["type", "range"]
+                                                      "$eq": ["composable", "RangeSlider"]
                                                     },
                                                     "then": {
-                                                      "$field": "valueEnd",
+                                                      "$field": "valueEndInclusive",
                                                       "default": 0.8
                                                     },
                                                     "else": {
@@ -1733,10 +1733,10 @@
                                       "$clamp": [
                                         {
                                           "$if": {
-                                            "$eq": ["type", "range"]
+                                            "$eq": ["composable", "RangeSlider"]
                                           },
                                           "then": {
-                                            "$field": "valueEnd",
+                                            "$field": "valueEndInclusive",
                                             "default": 0.8
                                           },
                                           "else": {
@@ -1823,10 +1823,10 @@
                                   "$clamp": [
                                     {
                                       "$if": {
-                                        "$eq": ["type", "range"]
+                                        "$eq": ["composable", "RangeSlider"]
                                       },
                                       "then": {
-                                        "$field": "valueEnd",
+                                        "$field": "valueEndInclusive",
                                         "default": 0.8
                                       },
                                       "else": {
@@ -2045,7 +2045,7 @@
             {
               "$and": [
                 {
-                  "$eq": ["type", "range"]
+                  "$eq": ["composable", "RangeSlider"]
                 },
                 {
                   "$gte": [
@@ -2112,7 +2112,7 @@
                     },
                     {
                       "$if": {
-                        "$eq": ["type", "range"]
+                        "$eq": ["composable", "RangeSlider"]
                       },
                       "then": {
                         "$add": [
@@ -2143,7 +2143,7 @@
                 "$mul": [
                   {
                     "$if": {
-                      "$eq": ["type", "range"]
+                      "$eq": ["composable", "RangeSlider"]
                     },
                     "then": {
                       "$add": [
@@ -2180,7 +2180,7 @@
                 },
                 {
                   "$if": {
-                    "$eq": ["type", "range"]
+                    "$eq": ["composable", "RangeSlider"]
                   },
                   "then": {
                     "$add": [
@@ -2310,7 +2310,7 @@
           "centerY": true,
           "left": {
             "$if": {
-              "$eq": ["type", "range"]
+              "$eq": ["composable", "RangeSlider"]
             },
             "then": {
               "$add": [
@@ -2466,7 +2466,7 @@
           }
         },
         "visible": {
-          "$eq": ["type", "range"]
+          "$eq": ["composable", "RangeSlider"]
         }
       },
       {
@@ -2514,7 +2514,7 @@
                     {
                       "$or": [
                         {
-                          "$eq": ["type", "range"]
+                          "$eq": ["composable", "RangeSlider"]
                         },
                         {
                           "$lt": [
@@ -2530,10 +2530,10 @@
                                               "$clamp": [
                                                 {
                                                   "$if": {
-                                                    "$eq": ["type", "range"]
+                                                    "$eq": ["composable", "RangeSlider"]
                                                   },
                                                   "then": {
-                                                    "$field": "valueEnd",
+                                                    "$field": "valueEndInclusive",
                                                     "default": 0.8
                                                   },
                                                   "else": {
@@ -2604,10 +2604,10 @@
                                     "$clamp": [
                                       {
                                         "$if": {
-                                          "$eq": ["type", "range"]
+                                          "$eq": ["composable", "RangeSlider"]
                                         },
                                         "then": {
-                                          "$field": "valueEnd",
+                                          "$field": "valueEndInclusive",
                                           "default": 0.8
                                         },
                                         "else": {
@@ -2694,10 +2694,10 @@
                                 "$clamp": [
                                   {
                                     "$if": {
-                                      "$eq": ["type", "range"]
+                                      "$eq": ["composable", "RangeSlider"]
                                     },
                                     "then": {
-                                      "$field": "valueEnd",
+                                      "$field": "valueEndInclusive",
                                       "default": 0.8
                                     },
                                     "else": {
@@ -2959,7 +2959,7 @@
                       },
                       {
                         "$if": {
-                          "$eq": ["type", "range"]
+                          "$eq": ["composable", "RangeSlider"]
                         },
                         "then": {
                           "$if": {
@@ -3032,10 +3032,10 @@
                                 "$clamp": [
                                   {
                                     "$if": {
-                                      "$eq": ["type", "range"]
+                                      "$eq": ["composable", "RangeSlider"]
                                     },
                                     "then": {
-                                      "$field": "valueEnd",
+                                      "$field": "valueEndInclusive",
                                       "default": 0.8
                                     },
                                     "else": {
@@ -3064,10 +3064,10 @@
                           "$clamp": [
                             {
                               "$if": {
-                                "$eq": ["type", "range"]
+                                "$eq": ["composable", "RangeSlider"]
                               },
                               "then": {
-                                "$field": "valueEnd",
+                                "$field": "valueEndInclusive",
                                 "default": 0.8
                               },
                               "else": {
@@ -3132,7 +3132,7 @@
                           },
                           {
                             "$if": {
-                              "$eq": ["type", "range"]
+                              "$eq": ["composable", "RangeSlider"]
                             },
                             "then": {
                               "$if": {
@@ -3205,10 +3205,10 @@
                                     "$clamp": [
                                       {
                                         "$if": {
-                                          "$eq": ["type", "range"]
+                                          "$eq": ["composable", "RangeSlider"]
                                         },
                                         "then": {
-                                          "$field": "valueEnd",
+                                          "$field": "valueEndInclusive",
                                           "default": 0.8
                                         },
                                         "else": {
@@ -3237,10 +3237,10 @@
                               "$clamp": [
                                 {
                                   "$if": {
-                                    "$eq": ["type", "range"]
+                                    "$eq": ["composable", "RangeSlider"]
                                   },
                                   "then": {
-                                    "$field": "valueEnd",
+                                    "$field": "valueEndInclusive",
                                     "default": 0.8
                                   },
                                   "else": {
@@ -3268,7 +3268,7 @@
                         ]
                       },
                       {
-                        "$eq": ["type", "range"]
+                        "$eq": ["composable", "RangeSlider"]
                       },
                       {
                         "$gte": [

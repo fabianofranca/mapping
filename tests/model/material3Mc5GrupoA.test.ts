@@ -223,7 +223,7 @@ function* walk0(node: unknown): Generator<Record<string, unknown>> {
 
 describe('MC5 group A: tooltip rich', () => {
   const rich = (extra: Values = {}): Values => ({
-    style: 'rich',
+    composable: 'RichTooltip',
     text: 'Turns off Wi-Fi.',
     ...extra,
   });

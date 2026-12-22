@@ -1,6 +1,7 @@
 // F4 (stage #5492, decisions 45 to 48): the visual fields of Material 3's `top-app-bar`, `search-bar` and `carousel`
 // change the drawing like Compose's `TopAppBar`, `SearchBar` and carousels, and an empty field draws exactly what the
 // component drew before.
+import { renameV1Values } from '../support/material3Renames';
 import { describe, expect, it } from 'vitest';
 import { GitUnavailableError, gitShowAtHead } from '../support/gitBaseline';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
@@ -16,8 +17,9 @@ type Values = Record<string, unknown>;
 type Size = { width: number; height: number };
 
 const entryOf = (id: string) => findEntry(catalog, id)!;
+/** The tables name the values by the short keys; `renameV1Values` gives the Compose names (B3 of #5493). */
 const draw = (id: string, values: Values, mode: Mode = 'light', size?: Size) =>
-  drawIn(catalog, entryOf(id), values as never, mode, size);
+  drawIn(catalog, entryOf(id), renameV1Values(id, values) as never, mode, size);
 const tokens = (mode: Mode = 'light') => resolveTokens(catalog.library!.tokens, {}, mode);
 
 /** The catalog of the library as the component files were before F4 (`git show HEAD:`), or null without git. */
@@ -75,7 +77,13 @@ function expectSameAsBefore(
   size?: Size,
 ) {
   if (before === null) return;
-  const old = drawIn(before, findEntry(before, id)!, values as never, mode, size);
+  const old = drawIn(
+    before,
+    findEntry(before, id)!,
+    renameV1Values(id, values) as never,
+    mode,
+    size,
+  );
   const now = draw(id, values, mode, size);
   expect(visibleOnly(now.root), JSON.stringify(values)).toEqual(visibleOnly(old.root));
   expect(now.provides).toEqual(old.provides);
@@ -133,8 +141,10 @@ const barDraw = (values: Values, mode: Mode = 'light', height?: number) => {
   return draw('top-app-bar', { ...BAR, ...values }, mode, barSize(style, height));
 };
 const fittedHeight = (values: Values) =>
-  resolveSizing(entryOf('top-app-bar').component!, { ...BAR, ...values } as never).height
-    .spec;
+  resolveSizing(
+    entryOf('top-app-bar').component!,
+    renameV1Values('top-app-bar', { ...BAR, ...values }) as never,
+  ).height.spec;
 
 describe('top-app-bar expandedHeight', () => {
   for (const style of ['small', 'center', 'medium', 'large'])
@@ -175,7 +185,7 @@ describe('top-app-bar collapsedHeight', () => {
       expect(heightOf(one(root, 'bar'))).toBe(64);
     });
   it('a collapsedHeight larger than the bar is capped by the expanded height', () => {
-    const { root } = barDraw({ style: 'medium', collapsedHeight: 300 });
+    const { root } = barDraw({ composable: 'MediumTopAppBar', collapsedHeight: 300 });
     expect(heightOf(one(root, 'bar'))).toBe(112);
   });
 });
@@ -209,21 +219,21 @@ const searchDraw = (values: Values, mode: Mode = 'light') =>
   draw('search-bar', { ...SEARCH, ...values }, mode);
 /** The node that holds the container: `field` (collapsed bar) or the root. */
 const container = (root: SceneNode, values: Values) =>
-  values['style'] !== 'docked' && values['expanded'] !== 'true'
+  values['composable'] !== 'DockedSearchBar' && values['expanded'] !== 'true'
     ? one(root, 'field')
     : root;
 const CONTAINER_SCENES: Values[] = [
-  { style: 'bar', expanded: 'false' },
-  { style: 'bar', expanded: 'true' },
-  { style: 'docked', expanded: 'false' },
-  { style: 'docked', expanded: 'true' },
+  { composable: 'SearchBar', expanded: 'false' },
+  { composable: 'SearchBar', expanded: 'true' },
+  { composable: 'DockedSearchBar', expanded: 'false' },
+  { composable: 'DockedSearchBar', expanded: 'true' },
 ];
 
 describe('search-bar shape', () => {
   for (const [shape, token] of CORNERS)
     it(`${shape} sets the corner to ${token} on every radius node of the collapsed bar and the docked one`, () => {
       for (const scene of CONTAINER_SCENES) {
-        if (scene['style'] === 'bar' && scene['expanded'] === 'true') continue;
+        if (scene['composable'] === 'SearchBar' && scene['expanded'] === 'true') continue;
         const { root } = searchDraw({
           ...scene,
           shape,
@@ -246,14 +256,18 @@ describe('search-bar shape', () => {
       }
     });
   it('the expanded bar is always the full-screen shape (corner none)', () => {
-    const { root } = searchDraw({ style: 'bar', expanded: 'true', shape: 'large' });
+    const { root } = searchDraw({
+      composable: 'SearchBar',
+      expanded: 'true',
+      shape: 'large',
+    });
     expect(radius(root)).toBe(Number(tokens()['corner-none']));
   });
   it('empty keeps full for the bar and extra-large for the docked one', () => {
-    expect(radius(one(searchDraw({ style: 'bar' }).root, 'field'))).toBe(
+    expect(radius(one(searchDraw({ composable: 'SearchBar' }).root, 'field'))).toBe(
       Number(tokens()['corner-full']),
     );
-    expect(radius(searchDraw({ style: 'docked' }).root)).toBe(
+    expect(radius(searchDraw({ composable: 'DockedSearchBar' }).root)).toBe(
       Number(tokens()['corner-extra-large']),
     );
   });
@@ -276,10 +290,10 @@ describe('search-bar containerColor', () => {
 
 describe('search-bar dividerColor', () => {
   for (const scene of [
-    { style: 'bar', expanded: 'true', node: 'divider (bar)' },
-    { style: 'docked', expanded: 'true', node: 'divider' },
+    { composable: 'SearchBar', expanded: 'true', node: 'divider (bar)' },
+    { composable: 'DockedSearchBar', expanded: 'true', node: 'divider' },
   ])
-    it(`${scene.style}: a role colors the results divider, outline by default`, () => {
+    it(`${String(scene.composable)}: a role colors the results divider, outline by default`, () => {
       const { node, ...values } = scene;
       const withColor = searchDraw({ ...values, dividerColor: 'primary' }).root;
       expect(fillOf(one(withColor, node))).toBe(tokens()['primary']);
@@ -320,9 +334,9 @@ describe('search-bar tonalElevation', () => {
 
 describe('search-bar shadowElevation', () => {
   const scenes = [
-    { style: 'bar' },
-    { style: 'bar', expanded: 'true' },
-    { style: 'docked' },
+    { composable: 'SearchBar' },
+    { composable: 'SearchBar', expanded: 'true' },
+    { composable: 'DockedSearchBar' },
   ];
   for (const scene of scenes) {
     for (const dp of FILLED_ELEVATIONS)

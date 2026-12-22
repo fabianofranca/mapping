@@ -70,7 +70,7 @@ describe('M3 group C — slider', () => {
   const GAP = 8; // endGap = half the thumb (2) + ThumbTrackGapSize (6)
 
   it('single continuous: track of 16 (inactive secondary-container, active primary), 4 by 44 thumb and stop indicator', () => {
-    const { light, dark } = both('slider', { type: 'single', value: '0.5' });
+    const { light, dark } = both('slider', { composable: 'Slider', value: '0.5' });
     expect([light.root.width, light.root.height]).toEqual([W, 48]);
 
     const active = box(light, 'active track');
@@ -132,7 +132,7 @@ describe('M3 group C — slider', () => {
       '1',
     ]) {
       const f = Number(value);
-      const d = draw('slider', { type: 'single', value });
+      const d = draw('slider', { composable: 'Slider', value });
       near(box(d, 'handle').x, T * f);
       const active = shown(d, 'active track');
       const inactive = shown(d, 'inactive track');
@@ -148,7 +148,7 @@ describe('M3 group C — slider', () => {
 
   it('disabled (SliderTokens): thumb and active segment on-surface at 0.38, inactive segment at 0.12, composited over surface in an opaque color', () => {
     const { light, dark } = both('slider', {
-      type: 'single',
+      composable: 'Slider',
       value: '0.5',
       enabled: 'false',
     });
@@ -175,9 +175,9 @@ describe('M3 group C — slider', () => {
 
   it('range: two thumbs, active segment with inner corners of 2 and the outer segments with the outer corner of 8', () => {
     const { light, dark } = both('slider', {
-      type: 'range',
+      composable: 'RangeSlider',
       valueStart: '0.2',
-      valueEnd: '0.8',
+      valueEndInclusive: '0.8',
     });
     const [thumbA, thumbB] = allNamed(light, 'handle');
     near(boxOf(light, thumbA!).x, T * 0.2);
@@ -214,7 +214,7 @@ describe('M3 group C — slider', () => {
 
   it('steps: the ticks sit at 8 + (width - 16) * k / (steps + 1), the thumb lands on one of them and the colors invert per segment', () => {
     const { light, dark } = both('slider', {
-      type: 'single',
+      composable: 'Slider',
       value: '0.4',
       steps: 4,
     });
@@ -247,11 +247,11 @@ describe('M3 group C — slider', () => {
   });
 
   it('steps: at the first and last step the thumb goes to the end (full width), as in Slider.kt', () => {
-    const first = draw('slider', { type: 'single', value: '0', steps: 4 });
+    const first = draw('slider', { composable: 'Slider', value: '0', steps: 4 });
     near(box(first, 'handle').x, 0);
     expect(shown(first, 'active track')).toBeUndefined();
     near(box(first, 'inactive track').x, 2 + GAP);
-    const last = draw('slider', { type: 'single', value: '1', steps: 4 });
+    const last = draw('slider', { composable: 'Slider', value: '1', steps: 4 });
     near(box(last, 'handle').x, T);
     near(box(last, 'active track').width, T - GAP);
     expect(shown(last, 'inactive track')).toBeUndefined();
@@ -266,8 +266,8 @@ describe('M3 group C — slider', () => {
         (_, k) => 2 + 8 + ((T - 16) * k) / (steps + 1),
       );
       for (const values of [
-        { type: 'single', value: '0.5', steps },
-        { type: 'range', valueStart: '0.2', valueEnd: '0.8', steps },
+        { composable: 'Slider', value: '0.5', steps },
+        { composable: 'RangeSlider', valueStart: '0.2', valueEndInclusive: '0.8', steps },
       ]) {
         const d = draw('slider', values);
         // EX6: the tick that would fall under a thumb is not drawn (the thumb covered it)
@@ -286,14 +286,14 @@ describe('M3 group C — slider', () => {
   });
 
   it('without steps there are no ticks besides the stop indicators', () => {
-    const xs = dotCenters(draw('slider', { type: 'single', value: '0.3' }));
+    const xs = dotCenters(draw('slider', { composable: 'Slider', value: '0.3' }));
     expect(xs).toHaveLength(1);
     near(xs[0], 2 + T - 8);
   });
 
   it('width: the track follows the rectangle (fill) keeping the thumb and gaps', () => {
     const entry = entryOf('slider');
-    const wide = instantiateAt(entry, { type: 'single', value: '0.5' }, 500);
+    const wide = instantiateAt(entry, { composable: 'Slider', value: '0.5' }, 500);
     near(box(wide, 'handle').x, (500 - 4) * 0.5);
     near(box(wide, 'inactive track').x + box(wide, 'inactive track').width, 498);
   });
@@ -384,7 +384,10 @@ describe('M3 group C — segmented-button', () => {
       const options = Array.from({ length: count }, (_, i) =>
         option(`Option ${i + 1}`, i === 0 ? 'true' : 'false'),
       );
-      const d = draw('segmented-button', { options, selection: 'single' } as never);
+      const d = draw('segmented-button', {
+        options,
+        composable: 'SingleChoiceSegmentedButtonRow',
+      } as never);
       const row = (d as unknown as { parent: { width: number; height: number } }).parent;
       expect(row.height).toBe(48);
       const segs = segments(d);
@@ -515,8 +518,14 @@ describe('M3 group C — segmented-button', () => {
   });
 
   it('the multi selector draws the same as the single one', () => {
-    const single = draw('segmented-button', { options: three, selection: 'single' });
-    const multi = draw('segmented-button', { options: three, selection: 'multi' });
+    const single = draw('segmented-button', {
+      options: three,
+      composable: 'SingleChoiceSegmentedButtonRow',
+    });
+    const multi = draw('segmented-button', {
+      options: three,
+      composable: 'MultiChoiceSegmentedButtonRow',
+    });
     expect(segments(multi).map((s) => [s.x, s.width])).toEqual(
       segments(single).map((s) => [s.x, s.width]),
     );

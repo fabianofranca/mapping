@@ -17,7 +17,7 @@
     "height": 48
   },
   "preview": {
-    "selection": "single"
+    "composable": "SingleChoiceSegmentedButtonRow"
   },
   "template": {
     "type": "frame",

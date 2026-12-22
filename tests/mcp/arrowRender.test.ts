@@ -373,11 +373,11 @@ describe('an arrow whose end is hidden is not drawn', () => {
   };
 
   it('draws it with the slot visible and drops it when the slot is hidden', async () => {
-    expect((await paint(scene({ direction: 'StartToEnd' }))).arrows).toBe(1);
+    expect((await paint(scene({ initialValue: 'StartToEnd' }))).arrows).toBe(1);
     expect(
       (
         await paint(
-          scene({ direction: 'StartToEnd', enableDismissFromStartToEnd: 'false' }),
+          scene({ initialValue: 'StartToEnd', enableDismissFromStartToEnd: 'false' }),
         )
       ).arrows,
     ).toBe(0);

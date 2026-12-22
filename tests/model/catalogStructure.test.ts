@@ -102,14 +102,17 @@ describe('structure preview of empty layout containers', () => {
     expect(samples(root).length).toBeGreaterThan(0);
   });
 
-  it.each([
-    'top-app-bar',
-    'switch',
-    'swipe-to-dismiss',
-    'lazy-column',
-    'pull-to-refresh',
-  ])('%s draws as before', (id) => {
-    expect(samples(draw(id).root)).toHaveLength(0);
+  it.each(['switch', 'swipe-to-dismiss', 'lazy-column', 'pull-to-refresh'])(
+    '%s draws as before',
+    (id) => {
+      expect(samples(draw(id).root)).toHaveLength(0);
+    },
+  );
+
+  it('top-app-bar draws sample blocks only in its `actions` row slot', () => {
+    // B3 (#5565): the two `actionIcon` fields became icon-button children of the `actions` slot.
+    const { root } = draw('top-app-bar');
+    expect(samples(root)).toHaveLength(3);
   });
 
   it('bottom-sheet draws sample blocks in its `content` slot, empty since its items are children', () => {

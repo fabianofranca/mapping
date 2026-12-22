@@ -174,6 +174,17 @@ export function asVersion22(spec: Spec): Spec {
         .map((t) => oldIconType(withItems(t))),
     })),
     // a v22 spec cannot carry a migration beyond 22
-    migrations: (spec.migrations ?? []).filter((m) => m.to <= 22),
+    // B3 of #5493: an older step that fills a field renamed since (`slider.valueEnd`) points at the current key,
+    // which is the one this reconstruction keeps.
+    migrations: (spec.migrations ?? [])
+      .filter((m) => m.to <= 22)
+      .map((m) => ({
+        ...m,
+        steps: m.steps.map((x) => {
+          if (x.op !== 'fill-field') return x;
+          const rename = renames.find((r) => r.type === x.type && r.from === x.field);
+          return rename === undefined ? x : { ...x, field: rename.to };
+        }),
+      })),
   } as Spec;
 }

@@ -40,7 +40,7 @@
         "type": "Top app bar",
         "values": {
           "title": "Profile",
-          "style": "small",
+          "composable": "TopAppBar",
           "navigationIcon": "arrow_back"
         }
       }
@@ -265,9 +265,8 @@
         },
         "values": {
           "title": "Profile",
-          "style": "small",
-          "navigationIcon": "arrow_back",
-          "actionIcon1": "more_vert"
+          "composable": "TopAppBar",
+          "navigationIcon": "arrow_back"
         },
         "entries": []
       }

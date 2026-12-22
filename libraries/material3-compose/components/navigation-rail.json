@@ -3,7 +3,7 @@
   "formatVersion": 4,
   "id": "navigation-rail",
   "name": "Navigation rail",
-  "description": "Side navigation bar with its items as child markings. The narrow rail is 80 wide (56 × 32 indicator under the icon) in surface; the collapsed wide is 96, with 44 at the top, and the expanded 220 or more, with the icon beside the label (56 pill, 20 from the edge); the expanded modal uses surface container and 16 corners (no scrim or shadow, which belong to the composable). The sheet is drawn at the left of the marking with the width of the style; the rest of the rectangle stays empty.",
+  "description": "Side navigation bar with its items as child markings. The narrow rail is 80 wide (56 × 32 indicator under the icon) in surface; the collapsed wide is 96, with 44 at the top, and the expanded 220 or more, with the icon beside the label (56 pill, 20 from the edge); the expanded modal uses surface container and 16 corners (no scrim or shadow, which belong to the composable). The sheet is drawn at the left of the marking with the width of the `composable`; the rest of the rectangle stays empty.",
   "size": {
     "width": 220,
     "height": 400
@@ -13,7 +13,7 @@
     "height": 400
   },
   "preview": {
-    "style": "rail",
+    "composable": "NavigationRail",
     "initialValue": "Expanded"
   },
   "template": {
@@ -29,7 +29,7 @@
         "width": {
           "$if": {
             "$and": [
-              { "$not": { "$eq": ["style", "rail"] } },
+              { "$not": { "$eq": ["composable", "NavigationRail"] } },
               { "$not": { "$eq": ["initialValue", "Collapsed"] } }
             ]
           },
@@ -39,7 +39,7 @@
         "height": "fill",
         "minWidth": {
           "$if": {
-            "$eq": ["style", "rail"]
+            "$eq": ["composable", "NavigationRail"]
           },
           "then": 80,
           "else": {
@@ -55,7 +55,7 @@
             "$and": [
               {
                 "$not": {
-                  "$eq": ["style", "rail"]
+                  "$eq": ["composable", "NavigationRail"]
                 }
               },
               {
@@ -69,7 +69,7 @@
           "else": {
             "$if": {
               "$not": {
-                "$eq": ["style", "rail"]
+                "$eq": ["composable", "NavigationRail"]
               }
             },
             "then": 96
@@ -77,14 +77,14 @@
         },
         "fill": {
           "$if": {
-            "$eq": ["style", "rail"]
+            "$eq": ["composable", "NavigationRail"]
           },
           "then": {
             "$var": "railFill"
           },
           "else": {
             "$if": {
-              "$eq": ["style", "wide"]
+              "$eq": ["composable", "WideNavigationRail"]
             },
             "then": {
               "$var": "wideFill"
@@ -104,14 +104,14 @@
         },
         "cornerRadius": {
           "$if": {
-            "$eq": ["style", "wide"]
+            "$eq": ["composable", "WideNavigationRail"]
           },
           "then": {
             "$var": "wideShape"
           },
           "else": {
             "$if": {
-              "$eq": ["style", "modal-wide"]
+              "$eq": ["composable", "ModalWideNavigationRail"]
             },
             "then": {
               "$if": {
@@ -131,7 +131,7 @@
           "type": "column",
           "padding": {
             "$if": {
-              "$eq": ["style", "rail"]
+              "$eq": ["composable", "NavigationRail"]
             },
             "then": [4, 0],
             "else": [
@@ -142,7 +142,7 @@
                     "$if": {
                       "$and": [
                         {
-                          "$eq": ["style", "modal-wide"]
+                          "$eq": ["composable", "ModalWideNavigationRail"]
                         },
                         {
                           "$not": {
@@ -178,7 +178,7 @@
                   "$and": [
                     {
                       "$not": {
-                        "$eq": ["style", "rail"]
+                        "$eq": ["composable", "NavigationRail"]
                       }
                     },
                     {
@@ -202,7 +202,7 @@
                   "$and": [
                     {
                       "$not": {
-                        "$eq": ["style", "rail"]
+                        "$eq": ["composable", "NavigationRail"]
                       }
                     },
                     {
@@ -222,7 +222,7 @@
           "$not": {
             "$and": [
               {
-                "$eq": ["style", "modal-wide"]
+                "$eq": ["composable", "ModalWideNavigationRail"]
               },
               {
                 "$eq": ["initialValue", "Collapsed"]

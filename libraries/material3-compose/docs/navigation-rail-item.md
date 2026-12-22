@@ -1,6 +1,6 @@
 # Navigation rail item
 
-One destination of the narrow `navigation-rail` (style `rail`): the icon in a 56 × 32 indicator with the label under it, or only the icon.
+One destination of the narrow `navigation-rail` (`NavigationRail`): the icon in a 56 × 32 indicator with the label under it, or only the icon.
 
 Annotation type: `navigation-rail-item` (Components layer). Child of `navigation-rail`.
 

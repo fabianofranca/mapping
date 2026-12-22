@@ -506,7 +506,8 @@ describe('layoutAfterOperation: budget of 200 changed trees', () => {
 
   budgetIt(
     'a text changed in each of 200 trees (1,000 markings) lays out in under 470 ms',
-    BUDGET_OPTIONS,
+    // The 15 rounds take ~5.4 s per attempt on the CI runner, above the default 5 s timeout (#5493, owner's request).
+    { ...BUDGET_OPTIONS, timeout: 8_000 },
     () => {
       // Measured in the cloud (median of 9 rounds after a warm-up, each on a new version of the project): ~157 ms with
       // the one settle per pass, ~295 ms with the settle per tree. The cap is 3× the measurement; the growth case of

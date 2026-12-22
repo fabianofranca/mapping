@@ -173,6 +173,18 @@ describe('the steps that create markings: the checks', () => {
     expect(jsonValidator.safeParse(spec).success).toBe(true);
   });
 
+  it('reports a `null` item in the slot `accepts` instead of crashing', () => {
+    const slots = [
+      { id: 'content', accepts: [null] },
+    ] as unknown as SpecAnnotationType['slots'];
+    const spec = file(
+      V,
+      [GROUPS],
+      [newList({ slots }), itemType(), newMenu(), fieldType()],
+    );
+    expect(issuesOf(spec).length).toBeGreaterThan(0);
+  });
+
   it('are refused below the version: only allowed with formatVersion <n>', () => {
     for (const [i, step] of [ROWS, GROUPS, ANCHOR].entries()) {
       expect(issuesOf(file(V - 1, [step]))).toContainEqual({

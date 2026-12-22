@@ -17,9 +17,9 @@
       "$switch": "width",
       "cases": {
         "wrap": {
-          "$switch": "style",
+          "$switch": "composable",
           "cases": {
-            "docked": 360
+            "DockedSearchBar": 360
           },
           "default": "hug"
         },
@@ -29,9 +29,9 @@
         }
       },
       "default": {
-        "$switch": "style",
+        "$switch": "composable",
         "cases": {
-          "docked": 360
+          "DockedSearchBar": 360
         },
         "default": "hug"
       }
@@ -41,7 +41,7 @@
       "cases": {
         "wrap": {
           "$if": {
-            "$eq": ["style", "docked"]
+            "$eq": ["composable", "DockedSearchBar"]
           },
           "then": 56,
           "else": 64
@@ -53,7 +53,7 @@
       },
       "default": {
         "$if": {
-          "$eq": ["style", "docked"]
+          "$eq": ["composable", "DockedSearchBar"]
         },
         "then": 56,
         "else": 64
@@ -66,7 +66,7 @@
     "leadingIcon": "search",
     "trailingIcon": null,
     "expanded": "false",
-    "style": "bar"
+    "composable": "SearchBar"
   },
   "template": {
     "type": "frame",
@@ -82,7 +82,7 @@
       "$if": {
         "$and": [
           {
-            "$eq": ["style", "bar"]
+            "$eq": ["composable", "SearchBar"]
           },
           {
             "$not": {
@@ -113,7 +113,7 @@
             "$if": {
               "$and": [
                 {
-                  "$eq": ["style", "bar"]
+                  "$eq": ["composable", "SearchBar"]
                 },
                 {
                   "$not": {
@@ -129,7 +129,7 @@
             "$if": {
               "$and": [
                 {
-                  "$eq": ["style", "bar"]
+                  "$eq": ["composable", "SearchBar"]
                 },
                 {
                   "$not": {
@@ -201,7 +201,7 @@
             "$if": {
               "$and": [
                 {
-                  "$eq": ["style", "bar"]
+                  "$eq": ["composable", "SearchBar"]
                 },
                 {
                   "$not": {
@@ -217,7 +217,7 @@
             "$if": {
               "$and": [
                 {
-                  "$eq": ["style", "bar"]
+                  "$eq": ["composable", "SearchBar"]
                 },
                 {
                   "$not": {
@@ -289,7 +289,7 @@
             "$if": {
               "$and": [
                 {
-                  "$eq": ["style", "bar"]
+                  "$eq": ["composable", "SearchBar"]
                 },
                 {
                   "$not": {
@@ -305,7 +305,7 @@
             "$if": {
               "$and": [
                 {
-                  "$eq": ["style", "bar"]
+                  "$eq": ["composable", "SearchBar"]
                 },
                 {
                   "$not": {
@@ -377,7 +377,7 @@
             "$if": {
               "$and": [
                 {
-                  "$eq": ["style", "bar"]
+                  "$eq": ["composable", "SearchBar"]
                 },
                 {
                   "$not": {
@@ -393,7 +393,7 @@
             "$if": {
               "$and": [
                 {
-                  "$eq": ["style", "bar"]
+                  "$eq": ["composable", "SearchBar"]
                 },
                 {
                   "$not": {
@@ -465,7 +465,7 @@
             "$if": {
               "$and": [
                 {
-                  "$eq": ["style", "bar"]
+                  "$eq": ["composable", "SearchBar"]
                 },
                 {
                   "$not": {
@@ -481,7 +481,7 @@
             "$if": {
               "$and": [
                 {
-                  "$eq": ["style", "bar"]
+                  "$eq": ["composable", "SearchBar"]
                 },
                 {
                   "$not": {
@@ -546,7 +546,7 @@
         "visible": {
           "$and": [
             {
-              "$eq": ["style", "bar"]
+              "$eq": ["composable", "SearchBar"]
             },
             {
               "$not": {
@@ -609,7 +609,7 @@
             "$if": {
               "$and": [
                 {
-                  "$eq": ["style", "bar"]
+                  "$eq": ["composable", "SearchBar"]
                 },
                 {
                   "$not": {
@@ -625,7 +625,7 @@
             "$if": {
               "$and": [
                 {
-                  "$eq": ["style", "bar"]
+                  "$eq": ["composable", "SearchBar"]
                 },
                 {
                   "$not": {
@@ -675,7 +675,7 @@
           "right": 0,
           "top": {
             "$if": {
-              "$eq": ["style", "bar"]
+              "$eq": ["composable", "SearchBar"]
             },
             "then": 8,
             "else": 0
@@ -717,7 +717,7 @@
           "right": 0,
           "top": {
             "$if": {
-              "$eq": ["style", "bar"]
+              "$eq": ["composable", "SearchBar"]
             },
             "then": 8,
             "else": 0
@@ -754,7 +754,7 @@
           "type": "column",
           "padding": {
             "$if": {
-              "$eq": ["style", "bar"]
+              "$eq": ["composable", "SearchBar"]
             },
             "then": [8, 0, 0, 0],
             "else": 0
@@ -891,7 +891,7 @@
             },
             {
               "$not": {
-                "$eq": ["style", "bar"]
+                "$eq": ["composable", "SearchBar"]
               }
             }
           ]
@@ -927,7 +927,7 @@
               "$eq": ["expanded", "true"]
             },
             {
-              "$eq": ["style", "bar"]
+              "$eq": ["composable", "SearchBar"]
             }
           ]
         }
@@ -936,7 +936,7 @@
     "minWidth": 360,
     "maxWidth": {
       "$if": {
-        "$eq": ["style", "docked"]
+        "$eq": ["composable", "DockedSearchBar"]
       },
       "then": 360,
       "else": 720
@@ -949,7 +949,7 @@
               "$eq": ["expanded", "true"]
             },
             {
-              "$eq": ["style", "bar"]
+              "$eq": ["composable", "SearchBar"]
             }
           ]
         },
@@ -980,7 +980,7 @@
           },
           "default": {
             "$if": {
-              "$eq": ["style", "bar"]
+              "$eq": ["composable", "SearchBar"]
             },
             "then": {
               "$token": "corner-full"

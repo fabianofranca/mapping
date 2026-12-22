@@ -13,9 +13,13 @@ const tok = (name: string, mode: Mode = 'light'): string => {
   return typeof value === 'string' ? value : value[mode];
 };
 const circ = (values: Values = {}, mode: Mode = 'light'): Drawing =>
-  draw('progress-indicator', { shape: 'circular', ...values }, mode);
+  draw(
+    'progress-indicator',
+    { composable: 'CircularProgressIndicator', ...values },
+    mode,
+  );
 const lin = (values: Values = {}, mode: Mode = 'light'): Drawing =>
-  draw('progress-indicator', { shape: 'linear', ...values }, mode);
+  draw('progress-indicator', { composable: 'LinearProgressIndicator', ...values }, mode);
 const visible = (d: Drawing): SceneNode[] => [...walk(d.root)].filter((n) => n.visible);
 const named = (d: Drawing, name: string): SceneNode[] =>
   visible(d).filter((n) => n.name === name);

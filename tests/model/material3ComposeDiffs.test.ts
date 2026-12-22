@@ -32,14 +32,17 @@ const named = (root: SceneNode, name: string): SceneNode[] =>
 
 describe('progress indicator sizes (decision 16)', () => {
   it('a linear one in a 328 column lays out 328 × 4', () => {
-    const { rect } = inColumn('progress-indicator', { shape: 'linear', progress: 0.5 });
+    const { rect } = inColumn('progress-indicator', {
+      composable: 'LinearProgressIndicator',
+      progress: 0.5,
+    });
     expect(rect.width).toBe(328);
     expect(rect.height).toBe(4);
   });
 
   it('a circular one lays out 40 × 40', () => {
     const { rect } = inColumn('progress-indicator', {
-      shape: 'circular',
+      composable: 'CircularProgressIndicator',
       progress: 0.5,
     });
     expect(rect.width).toBe(40);
@@ -77,7 +80,7 @@ describe('search bar height (decision 17)', () => {
   };
 
   it('the collapsed bar is 64 high with the 56 field at y 8 and nothing painted above it', () => {
-    const { rect, drawing } = drawn({ style: 'bar', expanded: 'false' });
+    const { rect, drawing } = drawn({ composable: 'SearchBar', expanded: 'false' });
     expect(rect.height).toBe(64);
     const field = named(drawing.root, 'field');
     expect(field).toHaveLength(1);
@@ -90,12 +93,14 @@ describe('search bar height (decision 17)', () => {
   });
 
   it('the docked bar stays 56 high', () => {
-    expect(drawn({ style: 'docked', expanded: 'false' }).rect.height).toBe(56);
+    expect(drawn({ composable: 'DockedSearchBar', expanded: 'false' }).rect.height).toBe(
+      56,
+    );
   });
 
   it('the expanded bar keeps its field at y 8 and the divider at 72', () => {
     const { drawing } = drawn({
-      style: 'bar',
+      composable: 'SearchBar',
       expanded: 'true',
       height: 'fixed',
       fixedHeight: 200,

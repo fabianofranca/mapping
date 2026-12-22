@@ -27,7 +27,7 @@ function bottomOf(node: SceneNode, parent: Matrix = IDENTITY, isRoot = true): nu
 
 /**
  * The `sizing` height of each type (the `size` comes from `COMPOSE_SIZES`, the single source of the library tests).
- * `by style`: expression by the `style` (MC5, decision 20: top-app-bar 64, 112 and 152), checked in px below.
+ * `by style`: expression by the `composable` (MC5, decision 20: top-app-bar 64, 112 and 152), checked in px below.
  */
 const SIZING_HEIGHT: Record<string, number | 'hug' | 'by style'> = {
   'top-app-bar': 'by style',
@@ -47,14 +47,21 @@ describe.each(Object.keys(SIZING_HEIGHT))('%s: Compose size', (id) => {
     expect(entry.component!.size).toEqual(size);
     const expected = SIZING_HEIGHT[id];
     if (expected === 'by style') {
-      // MC5: the px comes from the expression evaluated by `style` (AppBar{Small,Medium,Large}Tokens `ContainerHeight`)
+      // MC5: the px comes from the expression evaluated by `composable` (AppBar{Small,Medium,Large}Tokens `ContainerHeight`)
       const heights = Object.fromEntries(
-        ['small', 'center', 'medium', 'large'].map((style) => [
-          style,
-          resolveSizing(entry.component!, { style }).height.spec,
-        ]),
+        ['TopAppBar', 'CenterAlignedTopAppBar', 'MediumTopAppBar', 'LargeTopAppBar'].map(
+          (composable) => [
+            composable,
+            resolveSizing(entry.component!, { composable }).height.spec,
+          ],
+        ),
       );
-      expect(heights).toEqual({ small: 64, center: 64, medium: 112, large: 152 });
+      expect(heights).toEqual({
+        TopAppBar: 64,
+        CenterAlignedTopAppBar: 64,
+        MediumTopAppBar: 112,
+        LargeTopAppBar: 152,
+      });
     } else expect(entry.component!.sizing?.height).toBe(expected);
   });
 

@@ -6,13 +6,13 @@ Annotation type: `navigation-drawer` (Components layer).
 
 ## Fields
 
-| Key               | Label           | Type   | Required | Options                                 | Default | Description                                                                                                                                                                                                                                                                                           |
-| ----------------- | --------------- | ------ | -------- | --------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `headline`        | headline        | string | no       | free text                               |         | Optional title at the top of the sheet, above the items.                                                                                                                                                                                                                                              |
-| `style`           | style           | enum   | no       | `modal`, `dismissible`, `permanent`     | `modal` | modal (ModalNavigationDrawer), dismissible (DismissibleNavigationDrawer) or permanent (PermanentNavigationDrawer).                                                                                                                                                                                    |
-| `interaction`     | interaction     | enum   | no       | `none`, `hovered`, `focused`, `pressed` | `none`  | Resting look of the interaction state of the selected destination: hovered, focused or pressed; none = no state layer. It only changes the drawing, it does not go into the code. The type has no disabled state (no enabled): the state always draws. With no selected destination, nothing changes. |
-| `gesturesEnabled` | gesturesEnabled | enum   | no       | `true`, `false`                         | `true`  | Defines whether the drawer can be operated by gestures.                                                                                                                                                                                                                                               |
-| `scrimColor`      | scrimColor      | enum   | no       | one of the 36 color roles               |         | Color of the overlay (scrim) that covers the content when the drawer is open.                                                                                                                                                                                                                         |
+| Key               | Label           | Type   | Required | Options                                                                             | Default                 | Description                                                                                                                                                                                                                                                                                           |
+| ----------------- | --------------- | ------ | -------- | ----------------------------------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `headline`        | headline        | string | no       | free text                                                                           |                         | Optional title at the top of the sheet, above the items.                                                                                                                                                                                                                                              |
+| `composable`      | composable      | enum   | no       | `ModalNavigationDrawer`, `DismissibleNavigationDrawer`, `PermanentNavigationDrawer` | `ModalNavigationDrawer` | The composable: ModalNavigationDrawer, DismissibleNavigationDrawer or PermanentNavigationDrawer.                                                                                                                                                                                                      |
+| `interaction`     | interaction     | enum   | no       | `none`, `hovered`, `focused`, `pressed`                                             | `none`                  | Resting look of the interaction state of the selected destination: hovered, focused or pressed; none = no state layer. It only changes the drawing, it does not go into the code. The type has no disabled state (no enabled): the state always draws. With no selected destination, nothing changes. |
+| `gesturesEnabled` | gesturesEnabled | enum   | no       | `true`, `false`                                                                     | `true`                  | Defines whether the drawer can be operated by gestures.                                                                                                                                                                                                                                               |
+| `scrimColor`      | scrimColor      | enum   | no       | one of the 36 color roles                                                           |                         | Color of the overlay (scrim) that covers the content when the drawer is open.                                                                                                                                                                                                                         |
 
 ## Slots
 
@@ -26,18 +26,18 @@ The slot provides `interaction` to its destinations.
 
 - Symbol: `androidx.compose.material3.ModalNavigationDrawer`
 - File (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/NavigationDrawer.kt`
-- The `style` field chooses the symbol; values without a case of their own use the base one.
+- The `composable` field chooses the symbol; values without a case of their own use the base one.
 
-| `style`        | style                                                          |
-| -------------- | -------------------------------------------------------------- |
-| `modal` (base) | `ModalNavigationDrawer` (sheet `ModalDrawerSheet`)             |
-| `dismissible`  | `DismissibleNavigationDrawer` (sheet `DismissibleDrawerSheet`) |
-| `permanent`    | `PermanentNavigationDrawer` (sheet `PermanentDrawerSheet`)     |
+| `composable`                   | symbol                                                         |
+| ------------------------------ | -------------------------------------------------------------- |
+| `ModalNavigationDrawer` (base) | `ModalNavigationDrawer` (sheet `ModalDrawerSheet`)             |
+| `DismissibleNavigationDrawer`  | `DismissibleNavigationDrawer` (sheet `DismissibleDrawerSheet`) |
+| `PermanentNavigationDrawer`    | `PermanentNavigationDrawer` (sheet `PermanentDrawerSheet`)     |
 
 How the annotation becomes the call (the values below are examples; the parameter names and the expressions are those of `params` and `values` in `code`):
 
 ```kotlin
-// style modal: the drawer wraps the Scaffold; the marking is the sheet
+// ModalNavigationDrawer: the drawer wraps the Scaffold; the marking is the sheet
 ModalNavigationDrawer(
     drawerContent = {
         ModalDrawerSheet {
@@ -57,21 +57,21 @@ ModalNavigationDrawer(
     Scaffold { innerPadding -> /* screen content */ }
 }
 
-// style dismissible: DismissibleNavigationDrawer + DismissibleDrawerSheet (same items)
-// style permanent: PermanentNavigationDrawer + PermanentDrawerSheet (no drawerState)
+// DismissibleNavigationDrawer + DismissibleDrawerSheet (same items)
+// PermanentNavigationDrawer + PermanentDrawerSheet (no drawerState)
 ```
 
 Notes from `code` (what the tool hands to the agent):
 
 > Stable, no opt-in. `ModalNavigationDrawer(drawerContent = { ModalDrawerSheet { … } }, drawerState = rememberDrawerState(DrawerValue.Closed)) { <screen content> }`; inside the `ModalDrawerSheet` go the child markings (`navigation-drawer-item`, `divider`, `text`), each one as its own call; the `headline` becomes a `Text(<headline>, Modifier.padding(16.dp), style = MaterialTheme.typography.titleSmall)` before the items. The marking is the sheet: the screen content goes in the last parameter (`content`) and the scrim belongs to the composable. Opening and closing: `drawerState.open()` and `close()` in a coroutine. The drawer wraps the `Scaffold` (`ModalNavigationDrawer { Scaffold { … } }`), it does not take a slot of it. The width (up to 360 dp) belongs to the composable, and `Modifier.width(<marking width>.dp)` adjusts the sheet.
 
-The `dismissible` and `permanent` variants use the same children; `permanent` has no `drawerState` (the sheet is always visible, beside the content). `gesturesEnabled` and `scrimColor` are parameters of the drawer.
+The `DismissibleNavigationDrawer` and `PermanentNavigationDrawer` variants use the same children; `PermanentNavigationDrawer` has no `drawerState` (the sheet is always visible, beside the content). `gesturesEnabled` and `scrimColor` are parameters of the drawer.
 
 ## Examples
 
-- **Modal with headline**: style=modal, headline=Mapping
-- **Dismissible**: style=dismissible, headline=Folders
-- **Permanent without headline**: style=permanent
+- **Modal with headline**: composable=ModalNavigationDrawer, headline=Mapping
+- **Dismissible**: composable=DismissibleNavigationDrawer, headline=Folders
+- **Permanent without headline**: composable=PermanentNavigationDrawer
 
 ## Fidelity
 
@@ -95,7 +95,7 @@ The field chooses the resting look of a state for the selected destination; it d
 
 **Fields that change the drawing**
 
-- `headline` shows or hides the header; `style` chooses the sheet's container (the modal one has the tinted container and its corners; the others have none).
+- `headline` shows or hides the header; `composable` chooses the sheet's container (the modal one has the tinted container and its corners; the others have none).
 - `scrimColor` belongs to the `ModalNavigationDrawer`, which paints it over the screen content outside the sheet; the component draws only the sheet, so the field changes nothing in this drawing. `gesturesEnabled` is a parameter of the composable and is not drawn.
 
 **What still differs from Compose**
