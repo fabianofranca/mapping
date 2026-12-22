@@ -12,6 +12,7 @@ import {
   SideValue,
   stacksSide,
   useChangeSides,
+  useIncomingSides,
   useMergeField,
   type MergeField,
 } from './MergeValue';
@@ -170,7 +171,8 @@ function SideLine({
   value,
 }: {
   readonly merge: MergeField;
-  readonly label: 'review.merge.edit.base' | 'review.merge.side.theirs';
+  readonly label:
+    'review.merge.edit.base' | 'review.merge.side.ours' | 'review.merge.side.theirs';
   readonly value: JsonValue;
 }) {
   return (
@@ -178,6 +180,20 @@ function SideLine({
       {`${t(label)}: `}
       <SideValue merge={merge} value={value} />
     </p>
+  );
+}
+
+/** The open area of a field that came in directly (decision 91): Ours, Theirs and Base, with no control. */
+export function IncomingSides({ change }: { readonly change: Change }) {
+  const sides = useIncomingSides(change);
+  if (!sides) return null;
+  return (
+    <div class="merge-options">
+      <p class="merge-options-title">{t('review.incoming.title')}</p>
+      <SideLine merge={sides} label="review.merge.side.ours" value={sides.ours ?? null} />
+      <SideLine merge={sides} label="review.merge.side.theirs" value={sides.theirs} />
+      <SideLine merge={sides} label="review.merge.edit.base" value={sides.base} />
+    </div>
   );
 }
 

@@ -160,6 +160,7 @@ export function useReviewItemExtension(item: ShownItem | null): ReviewItemExtens
   const { review, store } = useEditor();
   const d = review.derived;
   const index = d.fieldIndex.value;
+  const incoming = d.incomingIndex.value;
   const tree = d.tree.value;
   const current = store.committed.value;
   const view = review.view.value;
@@ -189,6 +190,7 @@ export function useReviewItemExtension(item: ShownItem | null): ReviewItemExtens
             project,
             current,
             index,
+            incoming,
             view,
             onShowCurrent: () => review.setView('before'),
             proposal: d.proposal,
@@ -204,6 +206,7 @@ export function useReviewItemExtension(item: ShownItem | null): ReviewItemExtens
       project,
       current,
       index,
+      incoming,
       view,
       review,
       d.proposal,

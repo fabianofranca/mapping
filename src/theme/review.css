@@ -2359,6 +2359,24 @@ del.identity-name {
   cursor: pointer;
 }
 
+/* A field a merge brought in with no conflict (stage #5731, decision 90): a thin blue bar, no background. A field
+   with no value cell (a pair, the annotation header, a table) draws the bar on the box of the value. */
+.props-value:has(> [data-incoming]) {
+  border-left: 2px solid var(--color-accent);
+  padding-left: var(--space-2);
+  cursor: pointer;
+}
+
+:not(.props-value) > .merge-value[data-incoming] {
+  border-left: 2px solid var(--color-accent);
+}
+
+.merge-options-title {
+  margin: 0;
+  font: var(--t-micro);
+  color: var(--color-text-muted);
+}
+
 /* A disabled control takes no click in the browser: the click goes through it to the cell. */
 .props-value:has(> .field-change) :disabled:not(.field-change-panel :disabled) {
   pointer-events: none;

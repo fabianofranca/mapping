@@ -79,6 +79,45 @@ export function useChangeSides(change: Change): MergeField | null {
   };
 }
 
+/**
+ * The sides of a change a merge brought in with no conflict (decision 91): Ours is the value at `HEAD`, Theirs the
+ * merged one and Base the common ancestor's, which a direct change has equal to Ours.
+ */
+export function useIncomingSides(change: Change): MergeField | null {
+  const { review } = useEditor();
+  const names = useReviewNames();
+  const head = review.incoming.value?.head;
+  if (!names || !head) return null;
+  return {
+    // Theirs first, then `HEAD`: a name that left with the merge is still found.
+    names: { ...names, current: head, preview: names.current },
+    change,
+    ours: change.from,
+    theirs: change.to,
+    base: change.from,
+    edited: undefined,
+    chosen: null,
+    locked: true,
+  };
+}
+
+/** What a field that came in directly draws in place of its control (decision 90): the merged value, tagged Theirs. */
+export function IncomingValue({ change }: { readonly change: Change }) {
+  const sides = useIncomingSides(change);
+  if (!sides) return null;
+  return (
+    <div
+      class={classes('merge-value', stacksSide(sides, sides.theirs) && 'is-stacked')}
+      data-incoming=""
+    >
+      <span class="merge-value-content">
+        <SideValue merge={sides} value={sides.theirs} />
+      </span>
+      <span class="merge-value-tag">{t(TAG_KEY.theirs)}</span>
+    </div>
+  );
+}
+
 /** The projects where the change's entity, tags and targets are looked up: theirs first. */
 const projectsOf = (names: ReviewNames): Project[] =>
   names.preview ? [names.preview, names.current] : [names.current];
