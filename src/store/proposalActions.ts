@@ -4,6 +4,7 @@ import {
   buildRestoreProposal,
   concludeProposal as concludeProposalOf,
   decide,
+  type Change,
   type JsonValue,
   decideEdited as decideEditedModel,
   mergeEditProblem,
@@ -516,6 +517,10 @@ async function readImageSources(
   });
 }
 
+/** A name is stored as the rename actions store it: without the spaces around it. */
+const storedEdit = (change: Change | undefined, value: JsonValue): JsonValue =>
+  change?.field === 'name' && typeof value === 'string' ? value.trim() : value;
+
 export function createProposalActions(deps: ProposalActionsDeps): ProposalActions {
   const { store, proposals, storage, now } = deps;
   /** The catalog and the names every settle of a proposal reads, at the time of use. */
@@ -605,9 +610,7 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
         }
         const by = signer();
         const change = p.changes.find((c) => c.id === changeId);
-        // A name is stored as the rename actions store it: without the spaces around it.
-        const edited =
-          change?.field === 'name' && typeof value === 'string' ? value.trim() : value;
+        const edited = storedEdit(change, value);
         const decided = decideEditedModel(p, changeId, edited, now(), by);
         if (!decided.ok) {
           return {

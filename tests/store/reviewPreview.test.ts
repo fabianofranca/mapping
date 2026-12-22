@@ -279,7 +279,7 @@ describe('the preview carries the merge review’s edited value (stage #5731, D1
     store.apply((p) => setFieldValue(p, 'A_L1', 'text', EDIT));
     const current = proposals.peek()[0] as Proposal;
     proposals.value = [
-      { ...current, applied: { [first]: '2026-12-03T00:00:00.000Z' } } as Proposal,
+      { ...current, applied: { [first]: { at: '2026-12-03T00:00:00.000Z' } } },
     ];
     expect(derived.fullPreview.value).toBe(derived.preview.value?.project);
   });
