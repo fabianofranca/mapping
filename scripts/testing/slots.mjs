@@ -13,7 +13,7 @@
 //
 // What `propose` creates: the **Slots** container (400 x 2400, blank, #FFFFFF) and, for the type k (in the
 // order below) in a band of 400 px, a `<Type> bare` at (20, 400k + 20) and a `<Type> full` at (20, 400k + 200),
-// each with an annotation of `material3-compose/<type>` and empty `values` (except the `scaffold` ones, fixed at 360 x 240, and the `swipe-to-dismiss` ones, with `width` `fill`). The children's offsets are (x, y)
+// each with an annotation of `material3-compose/<type>` and empty `values` (except the `scaffold` ones, fixed at 360 x 240, and the `swipe-to-dismiss` ones, with `width` `fillMaxWidth`). The children's offsets are (x, y)
 // from the parent's top-left corner; each child's rect is the parent's (x, y) plus the offset.
 //   k  type              size      children (size at offset)
 //   0  bottom-app-bar    360 x 80  icon-button 48 x 48 at (+4, +16) and (+56, +16)
@@ -120,8 +120,8 @@ const TYPES = [
     width: 360,
     height: 72,
     // The type's `sizing` follows the Width option (LA4, #3177) and its default `wrap` hugs the slot's child (66
-    // wide): `fill` keeps the marking 360 wide, so the bare and the full drawings differ (R17.57).
-    values: { width: 'fill' },
+    // wide): `fillMaxWidth` keeps the marking 360 wide, so the bare and the full drawings differ (R17.57).
+    values: { width: 'fillMaxWidth' },
     kids: [
       {
         id: 'list-item',
