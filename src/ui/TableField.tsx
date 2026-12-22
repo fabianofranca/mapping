@@ -102,7 +102,7 @@ interface SummaryProps {
   readonly count?: string;
 }
 
-/** The label row: label, help, review mark, the count and **Edit table**. */
+/** The label row: label, help, review mark, the count and **Edit table** (**Open table** in a review). */
 function SummaryHead({
   field,
   rows,
@@ -111,6 +111,8 @@ function SummaryHead({
   annotationId,
 }: SummaryProps & { readonly annotationId: string }) {
   const ext = useDetailsExtension();
+  // In a review the window opens read only (decision 87).
+  const reviewing = useEditor().review.proposalId.value !== null;
   const label = fieldLabel(field);
   return (
     <div class="table-field-head">
@@ -132,7 +134,7 @@ function SummaryHead({
         <span class="table-field-count">{count ?? countText(rows.length)}</span>
       )}
       <Button size="sm" class="button-link" onClick={() => open(null)}>
-        {t('tableWindow.edit')}
+        {t(reviewing ? 'tableWindow.open' : 'tableWindow.edit')}
       </Button>
     </div>
   );

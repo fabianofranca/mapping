@@ -5,6 +5,7 @@ import { t } from '../../i18n';
 import {
   fieldOf,
   typeOfAnnotation,
+  VALUES_FIELD_PREFIX,
   type Annotation,
   type Project,
   type SpecField,
@@ -26,9 +27,11 @@ import {
   tableLocation,
   tableView,
 } from '../../store/tableWindow';
+import type { EditDraft } from '../../store/editDraft';
 import type { Selection } from '../../store/ui';
 import { DetailsExtensionContext } from '../DetailsExtension';
 import { useEditor } from '../EditorContext';
+import { DraftContext } from '../fieldActions';
 import { annotationLabel, arrowText, markingLabel } from '../labels';
 import { OpenMarkContext } from '../review/ChangeMark';
 import { OpenFieldsContext } from '../review/FieldChange';
@@ -157,9 +160,30 @@ function useFocusRequest(root: RefObject<HTMLDivElement | null>): void {
   });
 }
 
+/** The draft of the conflict on the table the location points to (decision 85); `null` for any other table. */
+function useTableDraft(location: TableLocation | null): EditDraft | null {
+  const { review } = useEditor();
+  const drafts = review.drafts.value;
+  if (!location || !review.decidable.value) return null;
+  const field = `${VALUES_FIELD_PREFIX}${location.fieldKey}`;
+  for (const draft of drafts.values()) {
+    if (draft.change.entityId === location.annotationId && draft.change.field === field) {
+      return draft;
+    }
+  }
+  return null;
+}
+
+/** `1`, `2` and Backspace in the draft are not the review's: they would choose a side and drop the draft. */
+function keepReviewKeys(e: KeyboardEvent): void {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === '1' || e.key === '2' || e.key === 'Backspace') e.stopPropagation();
+}
+
 /**
  * What the window shows: the project in view and the selection it follows. In a review (TW5) it
  * follows the item the Details show, read-only, over that item's project, with the review's marks.
+ * On the table being edited it shows the conflict's draft instead, editable and without marks.
  */
 function useSource() {
   const { ui, review } = useEditor();
@@ -167,23 +191,34 @@ function useSource() {
   const reviewed = useShownReviewItem();
   const item = reviewing ? reviewed : null;
   const { ext, openMark, openFields } = useReviewItemExtension(item);
-  const project = item?.project ?? review.derived.shownProject.value;
+  const draft = useTableDraft(tableLocation.value);
+  const viewed = item?.project ?? review.derived.shownProject.value;
+  const project = draft ? draft.project.value : viewed;
   const selection: Selection = item
     ? { kind: item.arrow ? 'arrow' : item.kind, id: item.id }
     : ui.selection.value;
-  return { project, selection, ext, openMark, openFields, reviewing };
+  return {
+    project,
+    selection,
+    ext: draft ? null : ext,
+    openMark,
+    openFields,
+    reviewing,
+    draft,
+  };
 }
 
 export function TableWindow({ panel }: { readonly panel: EditorPanelProps }) {
   const { store } = useEditor();
-  const { project, selection, ext, openMark, openFields, reviewing } = useSource();
+  const { project, selection, ext, openMark, openFields, reviewing, draft } = useSource();
   const location = tableLocation.value;
   const body = useRef<HTMLDivElement>(null);
   useLocationSync(project, selection);
   useFocusRequest(body);
   if (!project) return null;
 
-  const readOnly = store.locked.value || panel.busy || reviewing;
+  const locked = draft ? store.readOnly.value : store.locked.value || reviewing;
+  const readOnly = locked || panel.busy;
   const shown = location
     ? shownOf(project, location.annotationId, location.fieldKey)
     : null;
@@ -194,66 +229,80 @@ export function TableWindow({ panel }: { readonly panel: EditorPanelProps }) {
 
   return (
     <ToolWindow id="table">
-      <DetailsExtensionContext.Provider value={ext}>
-        <OpenMarkContext.Provider value={openMark}>
-          <OpenFieldsContext.Provider value={openFields}>
-            <div class="table-window" ref={body}>
-              {location && shown ? (
-                <TableNavigator
-                  annotationName={ownerName(project, shown.annotation)}
-                  tables={tables}
-                  location={location}
-                  view={tableView.value}
-                  onLocation={setTableLocation}
-                  actions={actions}
-                  bindLevel={(level, index) => {
-                    const bound = levelBinding(shown.fields, location, level.rows, index);
-                    if (!bound) return null;
-                    const levelReadOnly = readOnly || (index > 0 && followsStyle);
-                    return {
-                      aside: (ctx, rowId) => {
-                        const row = level.rows.find((r) => r._id === rowId);
-                        return row ? (
-                          <ObjectPane
-                            key={row._id}
-                            project={project}
+      <DraftContext.Provider value={draft}>
+        <DetailsExtensionContext.Provider value={ext}>
+          <OpenMarkContext.Provider value={openMark}>
+            <OpenFieldsContext.Provider value={openFields}>
+              <div
+                class="table-window"
+                ref={body}
+                onKeyDown={draft ? keepReviewKeys : undefined}
+              >
+                {draft && (
+                  <p class="table-draft-line">{t('review.merge.edit.tableLine')}</p>
+                )}
+                {location && shown ? (
+                  <TableNavigator
+                    annotationName={ownerName(project, shown.annotation)}
+                    tables={tables}
+                    location={location}
+                    view={tableView.value}
+                    onLocation={setTableLocation}
+                    actions={actions}
+                    bindLevel={(level, index) => {
+                      const bound = levelBinding(
+                        shown.fields,
+                        location,
+                        level.rows,
+                        index,
+                      );
+                      if (!bound) return null;
+                      const levelReadOnly = readOnly || (index > 0 && followsStyle);
+                      return {
+                        aside: (ctx, rowId) => {
+                          const row = level.rows.find((r) => r._id === rowId);
+                          return row ? (
+                            <ObjectPane
+                              key={row._id}
+                              project={project}
+                              annotation={shown.annotation}
+                              readOnly={levelReadOnly}
+                              onGoToAnnotation={panel.onGoToAnnotation}
+                              rootKey={location.fieldKey}
+                              table={bound.field}
+                              row={row}
+                              subTables={ctx.subTables}
+                            />
+                          ) : null;
+                        },
+                        render: (ctx) => (
+                          <BoundTable
+                            field={bound.field}
+                            {...(bound.level ? { level: bound.level } : {})}
                             annotation={shown.annotation}
+                            project={project}
                             readOnly={levelReadOnly}
                             onGoToAnnotation={panel.onGoToAnnotation}
-                            rootKey={location.fieldKey}
-                            table={bound.field}
-                            row={row}
                             subTables={ctx.subTables}
+                            chrome="pane"
                           />
-                        ) : null;
-                      },
-                      render: (ctx) => (
-                        <BoundTable
-                          field={bound.field}
-                          {...(bound.level ? { level: bound.level } : {})}
-                          annotation={shown.annotation}
-                          project={project}
-                          readOnly={levelReadOnly}
-                          onGoToAnnotation={panel.onGoToAnnotation}
-                          subTables={ctx.subTables}
-                          chrome="pane"
-                        />
-                      ),
-                    };
-                  }}
-                />
-              ) : (
-                <>
-                  <div class="table-bar table-bar-end">{actions}</div>
-                  <p class="table-window-empty">
-                    {emptyText(selection, location !== null)}
-                  </p>
-                </>
-              )}
-            </div>
-          </OpenFieldsContext.Provider>
-        </OpenMarkContext.Provider>
-      </DetailsExtensionContext.Provider>
+                        ),
+                      };
+                    }}
+                  />
+                ) : (
+                  <>
+                    <div class="table-bar table-bar-end">{actions}</div>
+                    <p class="table-window-empty">
+                      {emptyText(selection, location !== null)}
+                    </p>
+                  </>
+                )}
+              </div>
+            </OpenFieldsContext.Provider>
+          </OpenMarkContext.Provider>
+        </DetailsExtensionContext.Provider>
+      </DraftContext.Provider>
     </ToolWindow>
   );
 }

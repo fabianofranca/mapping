@@ -5,6 +5,7 @@ import {
   isMergeEditable,
   isRecord,
   projectIndex,
+  resolvedValues,
   typeOfAnnotation,
   type Annotation,
   type Change,
@@ -42,7 +43,7 @@ interface Target {
   readonly field: SpecField | null;
 }
 
-/** What Edit writes for a change; `null` when it has no editor (a table, an entity or a field that is gone). */
+/** What Edit writes for a change; `null` when it has no editor (an entity or a field that is gone). */
 export function editTarget(project: Project, change: Change): Target | null {
   if (!isMergeEditable(change)) return null;
   const index = projectIndex(project);
@@ -59,15 +60,36 @@ export function editTarget(project: Project, change: Change): Target | null {
   return field ? { kind: 'field', key, field } : null;
 }
 
-/** The field of the annotation's type that has a control: a table is edited in its own window. */
+/** The field of the annotation's type; a table is edited in the Table window (decision 85). */
 function typedField(p: Project, annotationId: string, key: string): SpecField | null {
   const annotation = projectIndex(p).annotations.get(annotationId);
   const resolved = annotation && typeOfAnnotation(p, annotation);
   const field = resolved?.type.fields.find((f) => f.key === key);
-  return !field || field.type === 'table' ? null : field;
+  return field ?? null;
 }
 
 const textOf = (value: unknown): string => (typeof value === 'string' ? value : '');
+
+/**
+ * A table with no value of its own that follows its style shows the style's rows read only (decision 15 of
+ * #4118): its draft starts from a copy of them, so they can be edited row by row.
+ */
+function startOf(
+  p: Project,
+  change: Change,
+  target: Target,
+  start: JsonValue | undefined,
+): JsonValue | undefined {
+  if (target.field?.type !== 'table' || (start !== undefined && start !== null))
+    return start;
+  const annotation = projectIndex(p).annotations.get(change.entityId);
+  const resolved = annotation && typeOfAnnotation(p, annotation);
+  if (!resolved) return start;
+  const bare = { ...annotation, values: { ...annotation.values } as TypedValues };
+  delete (bare.values as Record<string, unknown>)[target.key];
+  const meaning = resolvedValues(p, bare, resolved.type)[target.key];
+  return meaning?.from === 'style' ? (meaning.value as JsonValue) : start;
+}
 
 /** The pair of the draft: the start's, else the change's with an empty value. */
 function pairStart(to: JsonValue, start: JsonValue | undefined) {
@@ -155,7 +177,8 @@ export function createEditDraft(
   const target = editTarget(project, change);
   if (!target) return null;
   const store = createProjectStore();
-  store.load(withStart(project, change, target, start));
+  const own = startOf(project, change, target, start);
+  store.load(withStart(project, change, target, own));
   const loaded = store.project;
   const current = computed(() => loaded.value ?? project);
   const problems: Signal<ReadonlyMap<string, string>> = signal(new Map());

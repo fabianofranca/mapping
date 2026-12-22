@@ -16,6 +16,7 @@ import { rowObjectSection } from '../../store/tableWindow';
 import { isSectionCollapsed, toggleSection } from '../../store/ui';
 import { Button } from '../controls';
 import { useEditor } from '../EditorContext';
+import { useFieldActions, useFieldIssues } from '../fieldActions';
 import { SimpleEditor, StringEditor, type FieldContext } from '../FieldEditors';
 import { FieldGroup, HiddenFieldsLine } from '../FieldGroups';
 import { useIconSetOf } from '../IconPickerField';
@@ -23,7 +24,6 @@ import { Icon } from '../icons';
 import { Property, PropertyGrid } from '../PropertyGrid';
 import { RefCell } from '../RefCell';
 import { issueMessage } from '../typedText';
-import { useIssuesOf } from '../useIssues';
 import type { SubTableCell } from './TableGrid';
 
 type TableFieldDef = Extract<SpecField, { type: 'table' }>;
@@ -93,9 +93,9 @@ function InnerTable({ field, path, row, subTables }: InnerProps) {
 /** A simple or `ref` inner field: its editor, the pending reason below it, the write to the row's path. */
 function InnerValue(props: InnerProps) {
   const { field, path, project, annotation, readOnly, rootKey, row } = props;
-  const { actions } = useEditor();
+  const actions = useFieldActions();
   const id = useId();
-  const issues = useIssuesOf(annotation.id);
+  const issues = useFieldIssues(annotation.id);
   const iconSet = useIconSetOf(annotation.type?.specId);
   const key = pathText(path);
   const issue = issues.find(
@@ -173,7 +173,7 @@ function recordAt(
 function ObjectSection(props: InnerProps & { readonly field: ObjectColumn }) {
   const { field, path, annotation, project, rootKey, row } = props;
   const { ui } = useEditor();
-  const issues = useIssuesOf(annotation.id);
+  const issues = useFieldIssues(annotation.id);
   const [showAll, setShowAll] = useState(false);
   const resolved = typeOfAnnotation(project, annotation);
   const key = pathText(path);

@@ -421,18 +421,20 @@ function GridHead({
       ) : (
         <span role="columnheader" aria-hidden="true" />
       )}
-      {ctx.props.columnControls && ctx.props.editColumns && (
-        <span class="grid-head-add" role="columnheader">
-          <Button
-            size="sm"
-            class="button-link"
-            disabled={ctx.props.readOnly}
-            onClick={() => ctx.props.columnControls?.onAdd()}
-          >
-            {t('typed.addColumn')}
-          </Button>
-        </span>
-      )}
+      {ctx.props.columnControls?.locked !== true &&
+        ctx.props.editColumns &&
+        ctx.props.columnControls && (
+          <span class="grid-head-add" role="columnheader">
+            <Button
+              size="sm"
+              class="button-link"
+              disabled={ctx.props.readOnly}
+              onClick={() => ctx.props.columnControls?.onAdd()}
+            >
+              {t('typed.addColumn')}
+            </Button>
+          </span>
+        )}
     </div>
   );
 }

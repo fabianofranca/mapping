@@ -6,6 +6,7 @@ import {
   isRecord,
   mergeEditProblem,
   projectIndex,
+  tableRows,
   type JsonValue,
 } from '../../model';
 import type { EditDraft } from '../../store/editDraft';
@@ -13,6 +14,9 @@ import { Button, TextField } from '../controls';
 import { DetailsExtensionContext } from '../DetailsExtension';
 import { useEditor } from '../EditorContext';
 import { DraftContext } from '../fieldActions';
+import { countText } from '../TableField';
+import { openTableAt } from '../table/tableFocus';
+import { fieldLocation } from '../../store/tableWindow';
 import { FieldControl } from '../TypedFields';
 import { useReviewNavigate } from './useReview';
 
@@ -56,6 +60,36 @@ function TextDraft({ draft }: { readonly draft: EditDraft }) {
   );
 }
 
+/** A table: the row count of the draft and the way into the Table window, where it is edited (decision 84). */
+function TableDraft({
+  draft,
+  fieldKey,
+}: {
+  readonly draft: EditDraft;
+  readonly fieldKey: string;
+}) {
+  const editor = useEditor();
+  const { change } = draft;
+  const project = draft.project.value;
+  const rows = tableRows(
+    projectIndex(project).annotations.get(change.entityId)?.values?.[fieldKey],
+  );
+  return (
+    <div class="table-field-head">
+      <span class="table-field-count">{countText(rows.length)}</span>
+      <Button
+        size="sm"
+        class="button-link"
+        onClick={() =>
+          openTableAt(editor, project, fieldLocation(change.entityId, fieldKey), null)
+        }
+      >
+        {t('tableWindow.open')}
+      </Button>
+    </div>
+  );
+}
+
 function DraftControl({
   draft,
   invalid,
@@ -70,6 +104,7 @@ function DraftControl({
   const project = draft.project.value;
   const annotation = projectIndex(project).annotations.get(change.entityId);
   if (!annotation) return null;
+  if (field.type === 'table') return <TableDraft draft={draft} fieldKey={field.key} />;
   return (
     <div role="group" aria-label={fieldLabel(field)}>
       <FieldControl

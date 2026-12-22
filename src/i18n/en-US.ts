@@ -294,6 +294,7 @@ export const enUS = {
   'tableWindow.objectPane': 'Object fields of {row}',
   'tableWindow.openRowsOne': '1 row ›',
   'tableWindow.edit': 'Edit table',
+  'tableWindow.open': 'Open table',
   'tableWindow.moreRows': 'and {count} more',
   'tableWindow.openRow': 'Open row {row} in the Table window',
   'window.bottomTabs': 'Bottom windows',
