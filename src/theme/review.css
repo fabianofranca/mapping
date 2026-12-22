@@ -595,14 +595,16 @@
 }
 
 /* ---------- ReviewBar (40px, below the main bar) ---------- */
+/* What does not fit (wider fonts, a longer language) goes to a second line instead of being cut. */
 .review-bar {
   flex: none;
   display: flex;
   align-items: center;
   gap: var(--space-3);
   min-width: 0;
-  height: var(--size-stripe);
-  padding: 0 var(--space-2) 0 var(--space-3);
+  flex-wrap: wrap;
+  min-height: var(--size-stripe);
+  padding: var(--space-0-5) var(--space-2) var(--space-0-5) var(--space-3);
   background: var(--color-selection);
   border-bottom: 1px solid var(--color-accent);
 }
@@ -669,6 +671,7 @@
 .review-bar-actions {
   flex: none;
   display: flex;
+  margin-left: auto;
   align-items: center;
   gap: var(--space-1-5);
 }
@@ -681,14 +684,7 @@
   white-space: nowrap;
 }
 
-/* A terminal merge's help takes its own line, and the bar grows to hold it. */
-.review-bar:has(> .review-bar-help) {
-  flex-wrap: wrap;
-  height: auto;
-  min-height: var(--size-stripe);
-  padding-block: var(--space-1);
-}
-
+/* A terminal merge's help takes its own line. */
 .review-bar-help {
   flex-basis: 100%;
   white-space: normal;

@@ -281,6 +281,14 @@ for (const locale of ['en-US', 'pt-BR']) {
         .evaluate((el) => el.scrollWidth - el.clientWidth);
       expect(spill, part).toBeLessThanOrEqual(0);
     }
+    // Wider fonts (the CI runner's) need more room than this machine's: a narrower bar stands in for them.
+    const squeezed = await page.locator('.review-bar').evaluate((el: HTMLElement) => {
+      el.style.width = '840px';
+      const spill = el.scrollWidth - el.clientWidth;
+      el.style.width = '';
+      return spill;
+    });
+    expect(squeezed, 'squeezed bar').toBeLessThanOrEqual(0);
     const bar = (await page.locator('.review-bar').boundingBox())!;
     for (const button of await page.locator('.review-bar button').all()) {
       const box = (await button.boundingBox())!;
