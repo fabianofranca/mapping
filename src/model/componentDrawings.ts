@@ -172,6 +172,8 @@ export interface ComponentDrawing {
    * `null` for the child that no visible slot receives. Empty with `screen`.
    */
   readonly slotOf: ReadonlyMap<string, string | null>;
+  /** The component declares a slot with `provideTo`, so a child's slot matters even when it is the only one drawn. */
+  readonly scopedSlots?: true;
   /**
    * The default-content fields of the slots that hold child markings (they mean nothing while a
    * child fills the slot), by field name, with the `id` of the filled slot (`fallbackFields`).
@@ -1329,6 +1331,7 @@ function draw(input: DrawInput): Drawn {
     ...placement(screen, rect, received),
     ...(anchor === undefined ? {} : { anchor }),
     ...linksOf(instantiated.links, screen === undefined, space),
+    ...scopedSlotsOf(mc.component),
   };
   return {
     drawing,
@@ -1338,6 +1341,12 @@ function draw(input: DrawInput): Drawn {
     slotClips:
       screen === undefined ? slotClipsOf(instantiated.root, space) : NO_SLOT_CLIPS,
   };
+}
+
+function scopedSlotsOf(component: ComponentFile): { scopedSlots?: true } {
+  return componentSlots(component).some((slot) => slot.provideTo !== undefined)
+    ? { scopedSlots: true }
+    : {};
 }
 
 /** `links` of a drawing: the instance's boxes (component units) in image pixels; nothing with `screen` or without a link. */

@@ -376,12 +376,16 @@ export class ScreenRenderer {
     scopes: Map<string, ProvidedValues>,
   ): ProvidedValues {
     const scope = scopes.get(instance.parentId ?? '') ?? NO_PROVIDED;
+    return extendProvided(scope, this.scopedOffer(instance));
+  }
+
+  private scopedOffer(instance: Instance): ProvidedValues | undefined {
     const parent = this.mounted.get(instance.parentId ?? '');
-    if (parent?.slotOffers === undefined) return scope;
+    if (parent?.slotOffers === undefined) return undefined;
+    // Like the editor's drawing, a `screen` component assigns no slot.
+    if (this.typesById.get(parent.instance.typeId)?.component?.screen) return undefined;
     const slot = this.slotOfChild(instance, parent.instance);
-    return slot === undefined
-      ? scope
-      : extendProvided(scope, parent.slotOffers.get(slot));
+    return slot === undefined ? undefined : parent.slotOffers.get(slot);
   }
 
   /** Of the inherited values, those the instance's component reads (none if it reads nothing). */

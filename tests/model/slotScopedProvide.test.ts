@@ -15,6 +15,7 @@ import {
 } from '../../src/model';
 import { parseComponentText } from '../../src/model/components/parseComponent';
 import type { SceneNode } from '../../src/model/components/scene';
+import { instancesOf } from '../../src/model/formatScreen';
 import { markingSlotOffers, markingComponent } from '../../src/model/componentCatalog';
 import { emptyProject } from './fixtures';
 
@@ -65,6 +66,12 @@ const COMPONENTS: Record<string, unknown> = {
   duo: component('duo', [slotA(), slotB]),
   // The same without `provideTo`: today's marking-wide offer (the first slot with `provide`).
   plain: component('plain', [slotA({ provideTo: undefined }), slotB]),
+  // Slot `a` is hidden while empty, so only `b` (scoped) is drawn; the same on a `screen` component.
+  half: component('half', [
+    slotA({ visible: false, provideTo: undefined, provide: undefined }),
+    { ...slotB, provideTo: 'slot' },
+  ]),
+  pinned: { ...component('pinned', [slotA()]), screen: { anchor: 'center' } },
   box: component('box', [{ type: 'slot', anchors: { left: 0, right: 0, ...full } }], {
     width: 100,
     height: 40,
@@ -227,6 +234,31 @@ describe('provideTo: "slot" in the drawing', () => {
       markingSlotOffers(p, cat, id, markingComponent(p, cat, id)!);
     expect(offers('RA')).toMatchObject({ tag: 'A', ink: '#ff0000' });
     expect(offers('RB')).toMatchObject({ tag: 'B', ink: '#0000ff' });
+  });
+});
+
+describe('provideTo where the slots are not all drawn', () => {
+  const parentAndChild = (parent: string): Project => {
+    const p = add(base(), 'P', parent, {
+      rect: { x: 100, y: 100, width: 300, height: 100 },
+    });
+    return add(p, 'C', 'reader', { parentId: 'P', slot: 'b', rect: rect(260) });
+  };
+
+  it('the screen output names the slot of a child even when it is the only slot drawn', () => {
+    const p = parentAndChild('half');
+    const drawings = draw(p);
+    const { instances } = instancesOf(p, p.markings, drawings, 1);
+    expect(instances.find((i) => i.parentId !== undefined)?.slot).toBe('b');
+  });
+
+  it('a screen component assigns no slot: only the marking-wide offer', () => {
+    let p = add(base(), 'P', 'pinned', {
+      rect: { x: 100, y: 100, width: 300, height: 100 },
+    });
+    p = add(p, 'C', 'reader', { parentId: 'P', rect: rect(110) });
+    const offers = markingSlotOffers(p, cat, 'C', markingComponent(p, cat, 'C')!);
+    expect(offers.tag).toBeUndefined();
   });
 });
 

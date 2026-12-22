@@ -379,6 +379,8 @@ export function markingSlotAssignment(
 /** The slot of a child outside the drawing cache (`SlotOfChild`), with the same assignment as the drawing. */
 function assignedSlotOf(p: Project, catalog: ComponentCatalog): SlotOfChild {
   return (mc, values, childId) => {
+    // Like the drawing: a `screen` component assigns no slot.
+    if (mc.component.screen !== undefined) return undefined;
     const slots = componentSlots(mc.component);
     const only = slots[0];
     if (slots.length === 1 && only !== undefined) return slotKey(only);
