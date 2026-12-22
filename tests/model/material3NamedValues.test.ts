@@ -136,6 +136,11 @@ describe('Material 3 named values — parity with the loose tokens', () => {
       'navigation-rail-item',
       'wide-navigation-rail-item',
       'navigation-drawer-item',
+      // A5 (#5493): the tabs, segments and menu items are item types too.
+      'tab',
+      'leading-icon-tab',
+      'segmented-button-item',
+      'dropdown-menu-item',
     ];
     const PARENTS = new Set([
       'navigation-bar',
@@ -146,15 +151,17 @@ describe('Material 3 named values — parity with the loose tokens', () => {
     // B2 (#5564): the bottom app bar's scenes left the recording: `actionIcon1` to `actionIcon4` are gone (the
     // actions are `icon-button` children now), so its examples draw no action icons and are not compared.
     const BAB = 'bottom-app-bar';
+    // A5 (#5493): the three parents of the new item types were redrawn: their scenes left the recording too.
+    const REDRAWN = new Set([BAB, 'tabs', 'segmented-button', 'dropdown-menu']);
     const isNew = (k: string): boolean =>
       k.startsWith('card-ex7-') ||
       PARENTS.has(now[k]!.id) ||
-      now[k]!.id === BAB ||
+      REDRAWN.has(now[k]!.id) ||
       ITEM_TYPES.some((t) => k.startsWith(`${t}-ex`));
     // The parents' examples are renumbered: they are matched with the recording by id, name and mode.
     const recordedOf = (key: string): Before['scenes'][string] | undefined => {
       const now1 = now[key]!;
-      if (now1.id === BAB) return undefined;
+      if (REDRAWN.has(now1.id)) return undefined;
       if (!PARENTS.has(now1.id)) return before.scenes[key];
       return Object.values(before.scenes).find(
         (r) => r.id === now1.id && r.example === now1.example && r.mode === now1.mode,
@@ -164,7 +171,8 @@ describe('Material 3 named values — parity with the loose tokens', () => {
     expect(fresh.filter((k) => !isNew(k))).toEqual([]);
     expect(fresh.filter((k) => !k.startsWith('card-ex7-')).length).toBeGreaterThan(0);
     for (const key of Object.keys(before.scenes)) {
-      if (PARENTS.has(before.scenes[key]!.id) || before.scenes[key]!.id === BAB) continue;
+      if (PARENTS.has(before.scenes[key]!.id) || REDRAWN.has(before.scenes[key]!.id))
+        continue;
       expect(key in now, `${key} is still drawn`).toBe(true);
     }
     let compared = 0;

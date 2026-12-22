@@ -25,7 +25,6 @@ const TOUCHED = [
   'extended-fab',
   'chip',
   'bottom-sheet',
-  'dropdown-menu',
   'list-item',
   'pull-to-refresh',
   'snackbar',
@@ -35,7 +34,6 @@ const TOUCHED = [
   'text-field',
   'secure-text-field',
   'time-picker',
-  'tabs',
 ];
 
 type Rec = [string, string, number, number, number, number];
@@ -72,10 +70,6 @@ const EXCEPTIONS = {
   },
   // Number under the handle: `valor selecionado` goes away and the copy of the numbers enters inside the `alça`.
   'time-picker': { rename: {}, drop: ['valor selecionado'] },
-  // MC5 (#1033): the label under the icon moved from the Roboto 14/20 estimate (text 12 above the bottom) to the Compose
-  // baseline (`baselinePadding`): the node becomes `rótulo empilhado` and its box includes the baseline distances
-  // (29 high instead of 20). `material3Mc5GrupoB.test.ts` checks the position; the rest of the scene stays equal.
-  tabs: { rename: {}, drop: ['rótulo', 'rótulo empilhado', 'rótulo empilhado rolável'] },
   // MC5 (#1033): the rich tooltip moved from the Roboto 14/20 estimate (13, 9, 4 and 16 of padding) to the Compose
   // baseline distances (`baselinePadding`): the boxes of the title, the text and the action change place and the height
   // of the card with a title goes from 73 to 78 (`TooltipTest.kt` line 260: the text sits 24 below the END of the title
@@ -91,10 +85,6 @@ const EXCEPTIONS = {
   button: { rename: {}, drop: ['conteúdo', 'rótulo'] },
   'extended-fab': { rename: {}, drop: ['conteúdo', 'texto'] },
   chip: { rename: {}, drop: ['conteúdo', 'rótulo'] },
-  // MC6 (#1034): the menu item text now sits between the icons through the `left` and `right` anchors of the item frame
-  // (`none`), instead of the `texto (caixa)` frame with the `padding`: the frame goes away and the text stays in the same
-  // place (the menu box is the same, 200 wide). The menu width by the widest item is checked by `material3Mc6.test.ts`.
-  'dropdown-menu': { rename: {}, drop: ['texto (caixa)'] },
   // L2 (#1078): no node exceeds the parent box (warning `content larger than the box`). The switch state layer went from
   // 40 to 32 (the rail height, in the `chave` frame) and, when pressed, the handle area grows from 24 to 28 to fit the 28 handle;
   // the rest of the scene (rail, travel, handle, icons) stays equal.
@@ -145,10 +135,6 @@ const RECORDED_VALUES: Record<string, Record<string, Record<string, unknown>>> =
     'Mouse sobre': { text: 'Criar' },
     'Com foco': { text: 'Editar' },
   },
-  'dropdown-menu': {
-    'Campo exposto aberto': { label: 'Idioma', value: 'Português' },
-    'Com foco': { label: 'Idioma', value: 'Português' },
-  },
   snackbar: {
     'Com ação': { message: 'Mensagem arquivada', actionLabel: 'Desfazer' },
     'Com ação e fechar': { message: 'Sem conexão', actionLabel: 'Tentar de novo' },
@@ -177,57 +163,6 @@ const RECORDED_VALUES: Record<string, Record<string, Record<string, unknown>>> =
     'Mouse sobre': { title: 'Selecionar horário' },
     'Com foco': { title: 'Selecionar horário' },
     Pressionado: { title: 'Informe o horário' },
-  },
-  tabs: {
-    preview: {
-      items: [
-        { label: 'Início', icon: 'home', selected: 'true' },
-        { label: 'Buscar', icon: 'search', selected: 'false' },
-        { label: 'Perfil', icon: 'person', selected: 'false' },
-      ],
-    },
-    'Primárias com ícone acima': {
-      items: [
-        { label: 'Início', icon: 'home', selected: 'true' },
-        { label: 'Buscar', icon: 'search', selected: 'false' },
-        { label: 'Perfil', icon: 'person', selected: 'false' },
-      ],
-    },
-    'Secundárias com ícone à esquerda': {
-      items: [
-        { label: 'Início', icon: 'home', selected: 'true' },
-        { label: 'Buscar', icon: 'search', selected: 'false' },
-        { label: 'Perfil', icon: 'person', selected: 'false' },
-      ],
-    },
-    'Primárias roláveis': {
-      items: [
-        { label: 'Início', icon: 'home', selected: 'true' },
-        { label: 'Buscar', icon: 'search', selected: 'false' },
-        { label: 'Perfil', icon: 'person', selected: 'false' },
-      ],
-    },
-    'Mouse sobre': {
-      items: [
-        { label: 'Início', icon: 'home', selected: 'true' },
-        { label: 'Buscar', icon: 'search', selected: 'false' },
-        { label: 'Perfil', icon: 'person', selected: 'false' },
-      ],
-    },
-    'Com foco': {
-      items: [
-        { label: 'Início', icon: 'home', selected: 'true' },
-        { label: 'Buscar', icon: 'search', selected: 'false' },
-        { label: 'Perfil', icon: 'person', selected: 'false' },
-      ],
-    },
-    Pressionado: {
-      items: [
-        { label: 'Início', icon: 'home', selected: 'true' },
-        { label: 'Buscar', icon: 'search', selected: 'false' },
-        { label: 'Perfil', icon: 'person', selected: 'false' },
-      ],
-    },
   },
 };
 

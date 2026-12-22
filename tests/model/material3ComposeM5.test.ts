@@ -49,7 +49,7 @@ const shared = buildCatalog(files);
 describe('M5 — surfaces and selectors in format 4', () => {
   it.each(M5)('%s is format 4, with no literal color and no literal family', (id) => {
     const raw = text(`components/${id}.json`);
-    expect([4, 5]).toContain(component(id).formatVersion);
+    expect([4, 5, 6, 7]).toContain(component(id).formatVersion);
     expect(raw).not.toMatch(/"family"/);
     expect(raw).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(raw).not.toMatch(/rgba?\(/);
@@ -104,11 +104,11 @@ describe('M5 — surfaces and selectors in format 4', () => {
     expect(withoutFieldOnlyInCode(report.warnings)).toEqual([]);
   }, 30_000);
 
-  it('all 55 components are format 4, with no literal color and no literal family', () => {
+  it('all 59 components are format 4, with no literal color and no literal family', () => {
     const ids = files
       .map((f) => /^components\/([^/]+)\.json$/.exec(f.path)?.[1])
       .filter((id): id is string => id !== undefined);
-    expect(ids).toHaveLength(55);
+    expect(ids).toHaveLength(59);
     for (const id of ids) {
       const raw = text(`components/${id}.json`);
       expect([4, 5, 6, 7], id).toContain(component(id).formatVersion);

@@ -38,7 +38,7 @@ const INTERACTION_OPTIONS: Record<string, string[]> = {
   'text-field': ['none', 'hovered', 'focused'],
   'secure-text-field': ['none', 'hovered', 'focused'],
   'search-bar': ['none', 'hovered', 'focused', 'pressed'],
-  'dropdown-menu': ['none', 'hovered', 'focused'],
+  'dropdown-menu-item': ['none', 'hovered', 'focused'],
   'list-item': ['none', 'hovered', 'focused', 'pressed', 'dragged'],
   tabs: ['none', 'hovered', 'focused', 'pressed'],
   'navigation-bar': ['none', 'hovered', 'focused', 'pressed'],

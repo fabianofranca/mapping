@@ -29,6 +29,7 @@ import {
   typeOf,
   types,
 } from '../support/material3Library';
+import { drawComposed } from '../support/material3Composed';
 import { drawFitted } from '../support/material3Fitted';
 import autoMirroredFixture from '../fixtures/material3-automirrored-filled.json';
 import { instantiate } from '../../src/model/components/instantiate';
@@ -68,15 +69,22 @@ const LAYERS: Record<string, string[]> = {
       'icon-button',
       'icon-toggle-button',
       'segmented-button',
+      'segmented-button-item',
       'radio-button',
       'slider',
     ],
     ...['search-bar', 'date-picker', 'time-picker', 'badge', 'snackbar', 'tooltip'],
     ...['progress-indicator', 'secure-text-field'],
-    ...['divider', 'alert-dialog', 'dropdown-menu', 'navigation-rail'],
+    ...[
+      'divider',
+      'alert-dialog',
+      'dropdown-menu',
+      'dropdown-menu-item',
+      'navigation-rail',
+    ],
     ...['navigation-rail-item', 'wide-navigation-rail-item', 'short-navigation-bar'],
     ...['short-navigation-bar-item', 'navigation-drawer', 'navigation-drawer-item'],
-    ...['tabs', 'bottom-app-bar'],
+    ...['tabs', 'tab', 'leading-icon-tab', 'bottom-app-bar'],
     ...['carousel', 'pull-to-refresh', 'swipe-to-dismiss'],
   ],
   flow: ['transition'],
@@ -245,7 +253,7 @@ const VARIANT_SYMBOLS: Record<
     field: 'composable',
     symbols: {
       DropdownMenu: 'DropdownMenu',
-      ExposedDropdownMenu: 'ExposedDropdownMenuBox',
+      ExposedDropdownMenu: 'ExposedDropdownMenu',
     },
   },
   'navigation-rail': {
@@ -359,7 +367,7 @@ describe('Material 3 (Compose) library', () => {
         f.path.startsWith('docs/') &&
         !LIBRARY_DOCUMENTS.some((id) => f.path === `docs/${id}.md`),
     );
-    expect(docs).toHaveLength(56);
+    expect(docs).toHaveLength(60);
     for (const doc of docs) {
       const body = text(doc.path);
       // the translation of the docs words it in three ways ("the container density converts [it] to", "the container's density")
@@ -370,12 +378,12 @@ describe('Material 3 (Compose) library', () => {
     }
   });
 
-  it('has 56 types in the layout, content, components and flow layers, in order', () => {
+  it('has 60 types in the layout, content, components and flow layers, in order', () => {
     expect(spec.layers.map((l) => l.id)).toEqual(Object.keys(LAYERS));
     for (const layer of spec.layers) {
       expect(layer.annotationTypes.map((t) => t.id)).toEqual(LAYERS[layer.id]);
     }
-    expect(types).toHaveLength(56);
+    expect(types).toHaveLength(60);
   });
 
   it('validates with no error or warning at the three levels', () => {
@@ -384,9 +392,9 @@ describe('Material 3 (Compose) library', () => {
     expect(report.ok).toBe(true);
     expect(report.summary).toMatchObject({
       level: 3,
-      types: 56,
-      components: 55,
-      docs: 58,
+      types: 60,
+      components: 59,
+      docs: 62,
     });
     // The package validates with no warnings: the fonts come in it and a `variants` case no longer inherits a base
     // parameter that its own sheet lacks.
@@ -545,19 +553,21 @@ describe('Material 3 (Compose) library', () => {
     }
   });
 
-  it('bottom-sheet repeats the table rows (component with repeat); the navigation parents do not, their items are children', () => {
+  it('bottom-sheet repeats the table rows (component with repeat); the navigation, tab, segmented and menu parents do not, their items are children', () => {
     const catalog = sharedCatalog;
-    for (const id of [...['bottom-sheet', 'dropdown-menu', 'tabs', 'carousel']]) {
+    for (const id of ['bottom-sheet', 'carousel']) {
       expect(findEntry(catalog, id)?.component?.formatVersion, id).toBeGreaterThanOrEqual(
         2,
       );
       expect(text(`components/${id}.json`), id).toContain('"type": "repeat"');
     }
-    // A4 of #5493: each destination is a child marking of its own type, so no navigation component repeats rows
+    // A4 and A5 of #5493: each item is a child marking of its own type, so no such parent repeats rows
     for (const id of [
       ...['navigation-bar', 'short-navigation-bar', 'navigation-rail'],
       ...['navigation-drawer', 'navigation-bar-item', 'short-navigation-bar-item'],
       ...['navigation-rail-item', 'wide-navigation-rail-item', 'navigation-drawer-item'],
+      ...['tabs', 'tab', 'leading-icon-tab', 'segmented-button', 'segmented-button-item'],
+      ...['dropdown-menu', 'dropdown-menu-item'],
     ])
       expect(text(`components/${id}.json`), id).not.toContain('"type": "repeat"');
   });
@@ -594,11 +604,7 @@ describe('Material 3 (Compose) library', () => {
         }
       });
     }
-    expect(checked.sort()).toEqual(
-      [
-        ...['bottom-sheet', 'carousel', 'dropdown-menu', 'segmented-button', 'tabs'],
-      ].sort(),
-    );
+    expect(checked.sort()).toEqual(['bottom-sheet', 'carousel']);
   });
 });
 
@@ -738,10 +744,10 @@ describe('Material 3 (Compose) library — named values of the tokens (stage #19
     return names;
   };
 
-  it('has 94 tokens and none of the 101 removed names', () => {
+  it('has 95 tokens and none of the 101 removed names', () => {
     expect(removedNames()).toHaveLength(101);
     expect(new Set(removedNames()).size).toBe(101);
-    expect(Object.keys(tokenEntries)).toHaveLength(94);
+    expect(Object.keys(tokenEntries)).toHaveLength(95);
     for (const name of removedNames()) expect(tokenEntries[name], name).toBeUndefined();
     expect(Object.keys(tokenEntries).filter((n) => REMOVED.test(n))).toEqual([]);
   });
@@ -796,7 +802,7 @@ describe('Material 3 (Compose) library — named values of the tokens (stage #19
     expect(Object.fromEntries(groups)).toEqual({
       color: 49,
       typography: 15,
-      shape: 10,
+      shape: 11,
       elevation: 12,
       state: 7,
       font: 1,
@@ -1014,11 +1020,11 @@ describe('Material 3 (Compose) library v2 icon set', () => {
 
 describe('components migrated in M1 (text, icon, divider, surface)', () => {
   it.each(MIGRATED)(
-    '%s is format 4 or 5, with no literal color and no literal family',
+    '%s is format 4 to 7, with no literal color and no literal family',
     (id) => {
       const raw = text(`components/${id}.json`);
       const component = JSON.parse(raw) as Rec;
-      expect([4, 5]).toContain(component.formatVersion);
+      expect([4, 5, 6, 7]).toContain(component.formatVersion);
       expect(raw).not.toMatch(/"family"/);
       // no #hex or rgb()/rgba() in the file (color only through `$token` or `none`; pure layout has no color)
       expect(raw).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
@@ -1167,15 +1173,15 @@ describe('Material 3 (Compose) fidelity notices (C1 of #1134)', () => {
     }
   });
 
-  it('snackbar.actionOnNewLine describes the 92 height of the code and tabs.style the 3 indicator of the secondary', () => {
+  it('snackbar.actionOnNewLine describes the 92 height of the code and tabs.style the 2 indicator of the secondary', () => {
     const on =
       typeOf('snackbar').fields.find((f) => f.key === 'actionOnNewLine')?.description ??
       '';
     expect(on).toContain('48 to 92');
     expect(on).not.toContain('48 to 68');
     const style = typeOf('tabs').fields.find((f) => f.key === 'style')?.description ?? '';
-    expect(style).toContain('secondary (3 indicator');
-    expect(style).not.toContain('secondary (2');
+    expect(style).toContain('secondary (2 indicator');
+    expect(style).not.toContain('secondary (3');
   });
 
   it('the list-item no longer carries the free-content lambdas notice (notice 56, deleted by A3 of #5511)', () => {
@@ -1471,6 +1477,7 @@ describe('reading direction and anchor in the Material 3 (Compose) library (R5, 
         side: 'top',
         align: 'center',
         offset: { main: 4, cross: 0 },
+        flip: true,
       });
     });
 
@@ -1488,6 +1495,7 @@ describe('reading direction and anchor in the Material 3 (Compose) library (R5, 
         side: 'bottom',
         align: 'start',
         offset: { main: 0, cross: 0 },
+        flip: true,
       });
     });
 
@@ -1656,7 +1664,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     {
       type: 'segmented-button',
       old: 'compose: a segment too narrow for "check + label" shows the label on one line cut with an ellipsis; Compose does not truncate, so mark the row wide enough or shorten the labels.',
-      neu: 'compose: a segment too narrow for check + label cuts the label with an ellipsis, Compose wraps it onto more lines; mark the row wide enough or shorten labels',
     },
     {
       type: 'slider',
@@ -1730,7 +1737,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     {
       type: 'tabs',
       old: 'compose: the drawing paints unselected tabs on-surface-variant; Compose only does so if you pass selectedContentColor and unselectedContentColor, otherwise all tabs share one color',
-      neu: 'compose: unselected tabs are drawn on-surface-variant, Compose uses the row content color unless `unselectedContentColor` is passed; pass it in the code',
     },
     {
       type: 'carousel',
@@ -2095,19 +2101,19 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     it('segmented-button: a too narrow segment cuts its label on one line with an ellipsis', () => {
       const options = ['A', 'Whole week', 'Mon'].map((label, i) => ({
         label,
-        icon: '',
+        icon: null,
         selected: i === 1 ? 'true' : 'false',
       }));
       for (const mode of MODES) {
-        const wide = drawFitted('segmented-button', { options }, mode);
-        const narrow = drawFitted('segmented-button', { options }, mode, {
-          width: 209,
-          height: 40,
-        });
-        const labelOf = (d: typeof wide) => texts(d.drawing.root, 'label')[1]!;
-        const cut = labelOf(narrow);
+        const labelOf = (width: number) =>
+          texts(
+            drawComposed('segmented-button', { options }, mode, { width, height: 400 })
+              .root,
+            'label',
+          )[1]!;
+        const cut = labelOf(209);
         expect(cut.style).toMatchObject({ wrap: 'none', ellipsis: true, maxLines: 1 });
-        expect(cut.width, mode).toBeLessThan(labelOf(wide).width);
+        expect(cut.width, mode).toBeLessThan(labelOf(412).width);
       }
     });
 
@@ -2420,9 +2426,9 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       }
     });
 
-    it('tabs: unselected tabs are drawn on-surface-variant and the selected one primary', () => {
+    it('tabs: every tab takes the row content color (primary)', () => {
       for (const mode of MODES) {
-        const d = drawAtBox(
+        const d = drawComposed(
           'tabs',
           {
             items: itemsOf(['Home', 'Search', 'Profile']),
@@ -2430,7 +2436,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
             iconPosition: 'top',
           },
           mode,
-          { width: 360, height: 72 },
+          { width: 360, height: 200 },
         );
         const colorOf = (token: string) => {
           const entry = (
@@ -2442,11 +2448,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
           .filter((n): n is TextNode => n.type === 'text' && n.visible)
           .map((n) => solid(n.fills));
         expect(fills).toHaveLength(3);
-        expect(fills[0]).toBe(colorOf('primary'));
-        expect(fills.slice(1)).toEqual([
-          colorOf('on-surface-variant'),
-          colorOf('on-surface-variant'),
-        ]);
+        expect(fills).toEqual(Array(3).fill(colorOf('primary')));
       }
     });
 

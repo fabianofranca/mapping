@@ -877,6 +877,10 @@
         "$value": 2,
         "$group": "shape"
       },
+      "corner-tab-indicator": {
+        "$value": 3,
+        "$group": "shape"
+      },
       "corner-track-inside": {
         "$value": 2,
         "$group": "shape"
@@ -8465,7 +8469,7 @@
                 "suffix": "suffix",
                 "supportingText": "supportingText"
               },
-              "notes": "`value` and `onValueChange` connect to a screen state. Filled `label`, `placeholder` and `supportingText` become `{ Text(<field>) }`; `leadingIcon` and `trailingIcon` become `{ Icon(Icons.Filled.<name>, contentDescription = <leadingIconDescription or trailingIconDescription>) }` (`null` when the description is empty). `maxLines` is emitted only when filled; filled and outlined do not require an opt-in. Size: `fillMaxWidth` becomes `Modifier.fillMaxWidth()` and `fillMaxHeight` becomes `Modifier.fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and the marking's `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row or Column). The trailing icon is the action (clear, show the password): its description is required by the accessibility audit; the leading one is decorative when it has no description. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "notes": "`value` and `onValueChange` connect to a screen state. Filled `label`, `placeholder` and `supportingText` become `{ Text(<field>) }`; `leadingIcon` and `trailingIcon` become `{ Icon(Icons.Filled.<name>, contentDescription = <leadingIconDescription or trailingIconDescription>) }` (`null` when the description is empty). `maxLines` is emitted only when filled; filled and outlined do not require an opt-in. Size: `fillMaxWidth` becomes `Modifier.fillMaxWidth()` and `fillMaxHeight` becomes `Modifier.fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and the marking's `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row or Column). The trailing icon is the action (clear, show the password): its description is required by the accessibility audit; the leading one is decorative when it has no description. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\"). As the anchor of an exposed dropdown menu (`dropdown-menu` with `composable` ExposedDropdownMenu): `readOnly = true`, `onValueChange = {}`, `trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) }` and `Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable)`, inside the `ExposedDropdownMenuBox`.",
               "variants": {
                 "field": "style",
                 "cases": {
@@ -12844,9 +12848,15 @@
             "variants": {
               "field": "composable",
               "cases": {
-                "FilterChip": { "role": "checkbox" },
-                "ElevatedFilterChip": { "role": "checkbox" },
-                "InputChip": { "role": "checkbox" }
+                "FilterChip": {
+                  "role": "checkbox"
+                },
+                "ElevatedFilterChip": {
+                  "role": "checkbox"
+                },
+                "InputChip": {
+                  "role": "checkbox"
+                }
               }
             },
             "parts": [
@@ -13281,7 +13291,10 @@
                       "colors": "androidx.compose.material3.CardDefaults.elevatedCardColors",
                       "elevation": "androidx.compose.material3.CardDefaults.elevatedCardElevation"
                     },
-                    "params": { "borderWidth": null, "borderColor": null }
+                    "params": {
+                      "borderWidth": null,
+                      "borderColor": null
+                    }
                   },
                   "OutlinedCard": {
                     "symbol": "androidx.compose.material3.OutlinedCard",
@@ -15755,8 +15768,12 @@
                       "borderWidth": "border.width",
                       "borderColor": "border.color"
                     },
-                    "calls": { "border": "BorderStroke" },
-                    "formats": { "borderWidth": "{value}.dp" },
+                    "calls": {
+                      "border": "BorderStroke"
+                    },
+                    "formats": {
+                      "borderWidth": "{value}.dp"
+                    },
                     "values": {
                       "borderColor": {
                         "primary": "MaterialTheme.colorScheme.primary",
@@ -16027,8 +16044,12 @@
                       "borderWidth": "border.width",
                       "borderColor": "border.color"
                     },
-                    "calls": { "border": "BorderStroke" },
-                    "formats": { "borderWidth": "{value}.dp" },
+                    "calls": {
+                      "border": "BorderStroke"
+                    },
+                    "formats": {
+                      "borderWidth": "{value}.dp"
+                    },
                     "values": {
                       "borderColor": {
                         "primary": "MaterialTheme.colorScheme.primary",
@@ -16152,8 +16173,8 @@
         },
         {
           "id": "segmented-button",
-          "name": "Segmented button",
-          "description": "Row of two to five segments to choose one option (single selection) or several (multiple selection). Each row of Options is a segment.",
+          "name": "Segmented button row",
+          "description": "Row of two to five segments to choose one option (single selection) or several (multiple selection). Each segment is a `segmented-button-item` child marking.",
           "usage": {
             "when": "Pick one of a few options (two to five) of equal weight, or several of them, shown side by side as one row, such as a view mode or a filter set.",
             "whenNot": "More than five options: dropdown-menu or radio-button. A single option that turns on or off: switch or chip. Views of the same screen with their own content: tabs.",
@@ -16163,47 +16184,17 @@
               "toggle group",
               "choice row"
             ],
-            "related": ["radio-button", "chip", "tabs", "dropdown-menu"]
+            "related": [
+              "segmented-button-item",
+              "radio-button",
+              "chip",
+              "tabs",
+              "dropdown-menu"
+            ]
           },
           "component": "components/segmented-button.json",
           "doc": "docs/segmented-button.md",
           "fields": [
-            {
-              "key": "options",
-              "label": "options",
-              "type": "table",
-              "required": true,
-              "columns": [
-                {
-                  "key": "label",
-                  "label": "Label",
-                  "type": "string",
-                  "required": true,
-                  "description": "Text of the segment."
-                },
-                {
-                  "key": "icon",
-                  "label": "Icon",
-                  "type": "icon",
-                  "description": "Icon of the unchecked segment; when checked, the segment shows the check. Empty = text only (and the check when checked)."
-                },
-                {
-                  "key": "iconDescription",
-                  "label": "Icon description",
-                  "type": "string",
-                  "description": "Accessible description of the icon, for an item with no text (icon only); with `label` filled, the text already names the item. Empty with no label = a pending item."
-                },
-                {
-                  "key": "selected",
-                  "label": "Selected",
-                  "type": "enum",
-                  "default": "false",
-                  "options": ["true", "false"],
-                  "description": "true checks the segment. In single selection, only one."
-                }
-              ],
-              "description": "One segment per row, in the order they appear (two to five)."
-            },
             {
               "key": "selection",
               "label": "selection",
@@ -16221,26 +16212,18 @@
               "codeOnly": true
             },
             {
-              "key": "enabled",
-              "label": "enabled",
-              "type": "enum",
-              "default": "true",
-              "options": ["true", "false"],
-              "description": "false disables the segments."
-            },
-            {
               "key": "interaction",
               "label": "interaction",
               "type": "enum",
               "default": "none",
               "options": ["none", "hovered", "focused", "pressed"],
-              "description": "Resting look of the interaction state: hovered, focused or pressed; none = no state layer. It only changes the drawing and does not go into the code. Applies to the selected segment (each of the selected ones, in multiple selection). With enabled false nothing is drawn (disabled wins)."
+              "description": "Resting look of the interaction state: hovered, focused or pressed; none = no state layer. It only changes the drawing and does not go into the code. Applies to the selected segments; with `enabled` false on a segment nothing is drawn on it."
             },
             {
               "key": "space",
               "label": "space",
               "type": "number",
-              "description": "Amount of overlap between the buttons, in dp. It must equal the border width used on the items."
+              "description": "Amount of overlap between the buttons, in dp; empty = 1, the border width used on the items."
             }
           ],
           "code": {
@@ -16250,18 +16233,21 @@
               "params": {
                 "space": "space"
               },
-              "notes": "One `SegmentedButton` per row of `options`, inside `SingleChoiceSegmentedButtonRow { … }`: `selected`, `onClick`, `shape = SegmentedButtonDefaults.itemShape(index = <row position>, count = <number of rows>)` (required), `enabled = <enabled>` (a segment parameter, not a row one), `icon = { SegmentedButtonDefaults.Icon(active = <selected>) }` (the check) and `label = { Text(<label>) }`. With the `icon` column filled, pass `inactiveContent = { Icon(Icons.Filled.<icon>, contentDescription = <iconDescription>, Modifier.size(SegmentedButtonDefaults.IconSize)) }` to `SegmentedButtonDefaults.Icon`. `SegmentedButton` is an extension function of the row scope: import `androidx.compose.material3.SegmentedButton`. No type requires an opt-in. 1.4.0 does not ship the icons: the app adds `androidx.compose.material:material-icons-core` (or `-extended`) or uses a Material Symbol with `painterResource`. `iconDescription` names an icon-only segment (no `label`). The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "notes": "The segments are the child markings (`segmented-button-item`, two to five): they are written inside `SingleChoiceSegmentedButtonRow { … }`, each one as its own call. No type requires an opt-in.",
               "variants": {
                 "field": "selection",
                 "cases": {
                   "multi": {
                     "symbol": "androidx.compose.material3.MultiChoiceSegmentedButtonRow",
-                    "notes": "One `SegmentedButton` per row of `options`, inside `MultiChoiceSegmentedButtonRow { … }`, with `checked = <selected>` and `onCheckedChange` in place of `selected` and `onClick` (each segment toggles on its own); `shape = SegmentedButtonDefaults.itemShape(index = <row position>, count = <number of rows>)`, `enabled = <enabled>`, `icon = { SegmentedButtonDefaults.Icon(active = <selected>) }` and `label = { Text(<label>) }`. Import `androidx.compose.material3.SegmentedButton`."
+                    "notes": "The segments are the child markings (`segmented-button-item`): they are written inside `MultiChoiceSegmentedButtonRow { … }`, each one as its own call."
                   }
                 }
               },
               "formats": {
                 "space": "{value}.dp"
+              },
+              "slots": {
+                "content": "content"
               }
             }
           },
@@ -16269,166 +16255,146 @@
             {
               "name": "Single selection",
               "values": {
-                "selection": "single",
-                "options": [
-                  {
-                    "label": "Day",
-                    "icon": null,
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Week",
-                    "icon": null,
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Month",
-                    "icon": null,
-                    "selected": "false"
-                  }
-                ]
+                "selection": "single"
               }
             },
             {
               "name": "Multiple selection",
               "values": {
-                "selection": "multi",
-                "options": [
-                  {
-                    "label": "Day",
-                    "icon": null,
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Week",
-                    "icon": null,
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Month",
-                    "icon": null,
-                    "selected": "false"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "Disabled",
-              "values": {
-                "selection": "single",
-                "enabled": "false",
-                "options": [
-                  {
-                    "label": "Day",
-                    "icon": null,
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Week",
-                    "icon": null,
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Month",
-                    "icon": null,
-                    "selected": "false"
-                  }
-                ]
+                "selection": "multi"
               }
             },
             {
               "name": "Hovered",
               "values": {
                 "selection": "single",
-                "interaction": "hovered",
-                "options": [
-                  {
-                    "label": "Day",
-                    "icon": null,
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Week",
-                    "icon": null,
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Month",
-                    "icon": null,
-                    "selected": "false"
-                  }
-                ]
+                "interaction": "hovered"
               }
             },
             {
               "name": "Focused",
               "values": {
                 "selection": "multi",
-                "interaction": "focused",
-                "options": [
-                  {
-                    "label": "Day",
-                    "icon": null,
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Week",
-                    "icon": null,
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Month",
-                    "icon": null,
-                    "selected": "false"
-                  }
-                ]
+                "interaction": "focused"
               }
             },
             {
               "name": "Pressed",
               "values": {
                 "selection": "single",
-                "interaction": "pressed",
-                "options": [
-                  {
-                    "label": "Day",
-                    "icon": null,
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Week",
-                    "icon": null,
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Month",
-                    "icon": null,
-                    "selected": "false"
-                  }
-                ]
+                "interaction": "pressed"
+              }
+            }
+          ],
+          "slots": [
+            {
+              "id": "content",
+              "name": "Segments",
+              "description": "The segments (the `content` lambda of the row).",
+              "accepts": ["segmented-button-item"]
+            }
+          ]
+        },
+        {
+          "id": "segmented-button-item",
+          "name": "SegmentedButton",
+          "description": "One segment of a segmented button row: the label, or an icon, and the check when selected.",
+          "usage": {
+            "when": "An option of a `segmented-button` row: one per option, inside the row.",
+            "whenNot": "Outside a row: a single on/off option is a switch or chip.",
+            "related": ["segmented-button"]
+          },
+          "component": "components/segmented-button-item.json",
+          "doc": "docs/segmented-button-item.md",
+          "fields": [
+            {
+              "key": "label",
+              "label": "label",
+              "type": "string",
+              "description": "Text of the segment."
+            },
+            {
+              "key": "icon",
+              "label": "icon",
+              "type": "icon",
+              "description": "Icon of the unchecked segment; when checked, the segment shows the check. Empty = text only (and the check when checked)."
+            },
+            {
+              "key": "iconContentDescription",
+              "label": "iconContentDescription",
+              "type": "string",
+              "description": "Accessible description of the icon, for an item with no text (icon only); with `label` filled, the text already names the item. Empty with no label = a pending item.",
+              "codeOnly": true
+            },
+            {
+              "key": "selected",
+              "label": "selected",
+              "type": "enum",
+              "default": "false",
+              "options": ["true", "false"],
+              "description": "true checks the segment. In single selection, only one."
+            },
+            {
+              "key": "enabled",
+              "label": "enabled",
+              "type": "enum",
+              "default": "true",
+              "options": ["true", "false"],
+              "description": "false disables the segment."
+            }
+          ],
+          "code": {
+            "compose": {
+              "symbol": "androidx.compose.material3.SegmentedButton",
+              "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/SegmentedButton.kt",
+              "notes": "Written inside the row's lambda: `SegmentedButton(selected = <selected>, onClick = { /* screen logic */ }, shape = SegmentedButtonDefaults.itemShape(index = <position.index>, count = <position.count>), enabled = <enabled>, icon = { SegmentedButtonDefaults.Icon(active = <selected>) }, label = { Text(<label>) })`; `index` and `count` are the `position` of the marking in the hints. In a `MultiChoiceSegmentedButtonRow` the same value is `checked` and the callback `onCheckedChange`, in place of `selected` and `onClick`. With `icon` filled, pass `inactiveContent = { Icon(Icons.Filled.<icon>, contentDescription = <iconContentDescription>, Modifier.size(SegmentedButtonDefaults.IconSize)) }` to `SegmentedButtonDefaults.Icon`. `SegmentedButton` is an extension function of the row scope: import `androidx.compose.material3.SegmentedButton`. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "params": {
+                "selected": "selected",
+                "label": "label",
+                "enabled": "enabled"
+              },
+              "formats": {
+                "label": "{ Text(\"{value}\") }"
+              }
+            }
+          },
+          "examples": [
+            {
+              "name": "Selected",
+              "values": {
+                "label": "Day",
+                "selected": "true"
+              }
+            },
+            {
+              "name": "Unselected",
+              "values": {
+                "label": "Week",
+                "selected": "false"
+              }
+            },
+            {
+              "name": "Icon only",
+              "values": {
+                "icon": "home",
+                "iconContentDescription": "Home",
+                "selected": "false"
+              }
+            },
+            {
+              "name": "Disabled",
+              "values": {
+                "label": "Month",
+                "enabled": "false"
               }
             }
           ],
           "accessibility": {
-            "parts": [
-              {
-                "id": "option",
-                "name": "Option",
-                "when": "options",
-                "role": "radio",
-                "label": {
-                  "fields": ["options.label", "options.iconDescription"]
-                }
-              }
-            ]
-          },
-          "notices": [
-            {
-              "kind": "diverges",
-              "message": "compose: a segment too narrow for check + label cuts the label with an ellipsis, Compose wraps it onto more lines; mark the row wide enough or shorten labels",
-              "ref": "docs/segmented-button.md"
+            "role": "radio",
+            "label": {
+              "fields": ["label", "iconContentDescription"]
             }
-          ]
+          }
         },
         {
           "id": "radio-button",
@@ -22042,7 +22008,9 @@
               "key": "containerColorCustom",
               "label": "containerColorCustom",
               "type": "color",
-              "visibleWhen": { "containerColor": "custom" },
+              "visibleWhen": {
+                "containerColor": "custom"
+              },
               "description": "Free color (`#RRGGBB`) used when `containerColor` is `custom`; written as `Color(0xFFRRGGBB)`."
             },
             {
@@ -22094,7 +22062,9 @@
               "key": "contentColorCustom",
               "label": "contentColorCustom",
               "type": "color",
-              "visibleWhen": { "contentColor": "custom" },
+              "visibleWhen": {
+                "contentColor": "custom"
+              },
               "description": "Free color (`#RRGGBB`) used when `contentColor` is `custom`; written as `Color(0xFFRRGGBB)`."
             }
           ],
@@ -24427,7 +24397,9 @@
                       "title": null,
                       "text": null
                     },
-                    "slots": { "content": null }
+                    "slots": {
+                      "content": null
+                    }
                   }
                 }
               },
@@ -24700,7 +24672,7 @@
         {
           "id": "dropdown-menu",
           "name": "Dropdown menu",
-          "description": "Dropdown menu with a list of actions or options. Menu opens over an anchor element (an icon button, for example); exposed is attached to a text field and chooses a value among the options.",
+          "description": "Dropdown menu with a list of actions or options, anchored to the element that opens it. Menu anchors to an icon button, for example; exposed anchors to a text field and chooses a value among the options. The items are child markings.",
           "usage": {
             "when": "A list of actions or options that opens over an anchor, such as the overflow of an icon button, or a field that picks one value from a list (exposed).",
             "whenNot": "Two to five options of equal weight that should stay visible: segmented-button or radio-button. Switching between destinations: navigation-bar. A long decision flow: bottom-sheet.",
@@ -24712,7 +24684,14 @@
               "combo box",
               "spinner"
             ],
-            "related": ["radio-button", "segmented-button", "bottom-sheet", "icon-button"]
+            "related": [
+              "dropdown-menu-item",
+              "text-field",
+              "radio-button",
+              "segmented-button",
+              "bottom-sheet",
+              "icon-button"
+            ]
           },
           "component": "components/dropdown-menu.json",
           "doc": "docs/dropdown-menu.md",
@@ -24726,83 +24705,12 @@
               "description": "The composable that draws it: DropdownMenu, ExposedDropdownMenu."
             },
             {
-              "key": "items",
-              "label": "items",
-              "type": "table",
-              "required": true,
-              "columns": [
-                {
-                  "key": "text",
-                  "label": "Text",
-                  "type": "string",
-                  "required": true,
-                  "description": "Text of the item."
-                },
-                {
-                  "key": "leadingIcon",
-                  "label": "Leading icon",
-                  "type": "icon",
-                  "description": "Icon before the text. Empty = no icon."
-                },
-                {
-                  "key": "trailingIcon",
-                  "label": "Trailing icon",
-                  "type": "icon",
-                  "description": "Icon after the text. Empty = no icon."
-                },
-                {
-                  "key": "enabled",
-                  "label": "Enabled",
-                  "type": "enum",
-                  "default": "true",
-                  "options": ["true", "false"],
-                  "description": "false disables the item (dimmed text)."
-                },
-                {
-                  "key": "selected",
-                  "label": "Selected",
-                  "type": "enum",
-                  "default": "false",
-                  "options": ["true", "false"],
-                  "description": "true checks the item (secondary-container background). It is the item that receives the menu's interaction state."
-                }
-              ],
-              "description": "One item per row, in the order they appear in the menu.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: rows come only from the `items` table; free content, custom `colors` and `contentPadding` are not drawn, so write them in `DropdownMenuItem` in code.",
-                  "ref": "docs/dropdown-menu.md"
-                }
-              ]
-            },
-            {
               "key": "expanded",
               "label": "expanded",
               "type": "enum",
               "default": "true",
               "options": ["true", "false"],
-              "description": "true shows the menu; false hides it (in exposed only the field remains). In code it is the screen's `expanded` state."
-            },
-            {
-              "key": "label",
-              "label": "label",
-              "type": "string",
-              "description": "Label of the exposed text field. Empty = no label. Only applies to exposed."
-            },
-            {
-              "key": "value",
-              "label": "value",
-              "type": "string",
-              "description": "Chosen option, shown in the exposed text field. Only applies to exposed."
-            },
-            {
-              "key": "interaction",
-              "label": "interaction",
-              "type": "enum",
-              "default": "none",
-              "options": ["none", "hovered", "focused"],
-              "description": "Resting look of the interaction state, on the exposed field (hovered or focused: 2 indicator in primary and label in primary) and on the selected item of the open menu (state layer); none = no emphasis. It only changes the drawing and does not go into the code. The menu has no enabled in the type (no enabled): the field always draws; the disabled item does not get the layer."
+              "description": "true shows the menu; false hides it. In code it is the screen's `expanded` state."
             },
             {
               "key": "shape",
@@ -24859,7 +24767,7 @@
               "key": "tonalElevation",
               "label": "tonalElevation",
               "type": "number",
-              "description": "Tonal elevation of the menu, in dp. When `containerColor` is `ColorScheme.surface`, a translucent overlay of the primary color is applied: the larger the value, the darker in the light theme and the lighter in the dark theme."
+              "description": "Tonal elevation of the menu, in dp. When `containerColor` is `surface`, a translucent overlay of the primary color is applied: the larger the value, the darker in the light theme and the lighter in the dark theme."
             },
             {
               "key": "shadowElevation",
@@ -24931,14 +24839,14 @@
                 "borderWidth": "border.width",
                 "borderColor": "border.color"
               },
-              "notes": "Stable, no opt-in. The menu is a popup anchored to the composable where it is declared: put it in a `Box` next to the anchor element (the `IconButton` that opens it) and connect `expanded` to a screen state (`var expanded by remember { mutableStateOf(<expanded>) }`), with `onDismissRequest = { expanded = false }`. Inside, one `DropdownMenuItem` per row of `items`: `text = { Text(<text>) }`, `onClick = { expanded = false; … }`, `leadingIcon = { Icon(Icons.Filled.<leadingIcon>, contentDescription = null) }` and `trailingIcon = { Icon(Icons.Filled.<trailingIcon>, contentDescription = null) }` only when filled, and `enabled = <enabled>`. The width goes from 112 to 280 dp by content. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`. Anchored (`anchor`, side `bottom`, alignment `start`), the menu opens right below the element, aligned to its start: it is the `DropdownMenu` declared next to the element, with the default `offset` `DpOffset(0.dp, 0.dp)`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "notes": "Stable, no opt-in. The menu is a popup anchored to the composable where it is declared: put it in a `Box` next to the anchor element (the `IconButton` that opens it) and connect `expanded` to a screen state (`var expanded by remember { mutableStateOf(<expanded>) }`), with `onDismissRequest = { expanded = false }`. The items are the child markings (`dropdown-menu-item`, `divider` or `text`), written inside `DropdownMenu { … }`, each one as its own call. The width goes from 112 to 280 dp by content. Anchored (`anchor`, side `bottom`, alignment `start`), the menu opens right below the element, aligned to its start, and above it without room, as Compose does; the default `offset` is `DpOffset(0.dp, 0.dp)`.",
               "variants": {
                 "field": "composable",
                 "cases": {
                   "ExposedDropdownMenu": {
-                    "symbol": "androidx.compose.material3.ExposedDropdownMenuBox",
+                    "symbol": "androidx.compose.material3.ExposedDropdownMenu",
                     "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/ExposedDropdownMenu.kt",
-                    "notes": "Requires @OptIn(ExperimentalMaterial3Api::class) (the `ExposedDropdownMenuBox` and the `ExposedDropdownMenu` are experimental at the pinned commit). `ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) { … }`, with `expanded` connected to a screen state (`var expanded by remember { mutableStateOf(<expanded>) }`). Inside go a `TextField` (or `OutlinedTextField`, as in the text-field type) with `value = <value>`, `onValueChange = {}`, `readOnly = true`, `label = { Text(<label>) }`, `trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) }` and `Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)` (the argument-less `menuAnchor()` is `@Deprecated`), and then `ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) { … }`, an extension of the `ExposedDropdownMenuBoxScope`, with one `DropdownMenuItem` per row of `items` (`onClick` stores the choice, updates `<value>` and closes with `expanded = false`; `contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding`). The menu has the width of the field (`matchAnchorWidth = true`, the default).",
+                    "notes": "Requires @OptIn(ExperimentalMaterial3Api::class) (`ExposedDropdownMenuBox` and `ExposedDropdownMenu` are experimental at the pinned commit). The anchor is a `text-field` marking: `ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) { … }` holds that field and, after it, `ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) { … }`, an extension of the `ExposedDropdownMenuBoxScope`. The items are the child markings (`dropdown-menu-item`), written inside its lambda, each one as its own call, with `onClick` storing the choice and closing with `expanded = false` and `contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding`. The menu has the width of the field (`matchAnchorWidth = true`, the default).",
                     "params": {
                       "shape": null,
                       "containerColor": null,
@@ -25043,6 +24951,9 @@
               },
               "calls": {
                 "border": "BorderStroke"
+              },
+              "slots": {
+                "content": "content"
               }
             }
           },
@@ -25051,189 +24962,138 @@
               "name": "Open menu",
               "values": {
                 "composable": "DropdownMenu",
-                "expanded": "true",
-                "items": [
-                  {
-                    "text": "Edit",
-                    "leadingIcon": "edit",
-                    "trailingIcon": null,
-                    "enabled": "true",
-                    "selected": "false"
-                  },
-                  {
-                    "text": "Share",
-                    "leadingIcon": "share",
-                    "trailingIcon": null,
-                    "enabled": "true",
-                    "selected": "false"
-                  },
-                  {
-                    "text": "Delete",
-                    "leadingIcon": "delete",
-                    "trailingIcon": null,
-                    "enabled": "true",
-                    "selected": "false"
-                  }
-                ]
+                "expanded": "true"
               }
             },
             {
-              "name": "Closed exposed field",
+              "name": "Open exposed menu",
               "values": {
                 "composable": "ExposedDropdownMenu",
-                "expanded": "false",
-                "label": "Country",
-                "value": "Brazil",
-                "items": [
-                  {
-                    "text": "Edit",
-                    "leadingIcon": "edit",
-                    "trailingIcon": null,
-                    "enabled": "true",
-                    "selected": "false"
-                  },
-                  {
-                    "text": "Share",
-                    "leadingIcon": "share",
-                    "trailingIcon": null,
-                    "enabled": "true",
-                    "selected": "false"
-                  },
-                  {
-                    "text": "Delete",
-                    "leadingIcon": "delete",
-                    "trailingIcon": null,
-                    "enabled": "true",
-                    "selected": "false"
-                  }
-                ]
+                "expanded": "true"
               }
             },
             {
-              "name": "Open exposed field",
-              "values": {
-                "composable": "ExposedDropdownMenu",
-                "expanded": "true",
-                "label": "Language",
-                "value": "Portuguese",
-                "items": [
-                  {
-                    "text": "Edit",
-                    "leadingIcon": "edit",
-                    "trailingIcon": null,
-                    "enabled": "true",
-                    "selected": "false"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "Hovered",
-              "values": {
-                "composable": "ExposedDropdownMenu",
-                "expanded": "false",
-                "label": "Country",
-                "value": "Brazil",
-                "interaction": "hovered",
-                "items": [
-                  {
-                    "text": "Edit",
-                    "leadingIcon": "edit",
-                    "trailingIcon": null,
-                    "enabled": "true",
-                    "selected": "false"
-                  },
-                  {
-                    "text": "Share",
-                    "leadingIcon": "share",
-                    "trailingIcon": null,
-                    "enabled": "true",
-                    "selected": "false"
-                  },
-                  {
-                    "text": "Delete",
-                    "leadingIcon": "delete",
-                    "trailingIcon": null,
-                    "enabled": "true",
-                    "selected": "false"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "Focused",
-              "values": {
-                "composable": "ExposedDropdownMenu",
-                "expanded": "true",
-                "label": "Language",
-                "value": "Portuguese",
-                "interaction": "focused",
-                "items": [
-                  {
-                    "text": "Edit",
-                    "leadingIcon": "edit",
-                    "trailingIcon": null,
-                    "enabled": "true",
-                    "selected": "false"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "Items of different widths",
+              "name": "Closed menu",
               "values": {
                 "composable": "DropdownMenu",
-                "expanded": "true",
-                "items": [
-                  {
-                    "text": "Edit",
-                    "leadingIcon": "edit",
-                    "trailingIcon": null,
-                    "enabled": "true",
-                    "selected": "false"
-                  },
-                  {
-                    "text": "Share with the team",
-                    "leadingIcon": "share",
-                    "trailingIcon": null,
-                    "enabled": "true",
-                    "selected": "false"
-                  },
-                  {
-                    "text": "Delete",
-                    "leadingIcon": "delete",
-                    "trailingIcon": null,
-                    "enabled": "true",
-                    "selected": "false"
-                  }
-                ]
+                "expanded": "false"
               }
             }
           ],
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: item text over 280 wraps and the menu hugs the widest line (Compose keeps 280); the field value is clipped to one line and a long menu does not scroll.",
-              "ref": "docs/dropdown-menu.md"
-            },
-            {
-              "kind": "diverges",
-              "message": "compose: the menu is drawn right below the field at its own width; Compose may flip it upward without space, so mark it on the requested side.",
+              "message": "compose: item text over 280 wraps and the menu hugs the widest line (Compose keeps 280); a long menu does not scroll.",
               "ref": "docs/dropdown-menu.md"
             }
           ],
-          "accessibility": {
-            "parts": [
-              {
-                "id": "item",
-                "name": "Item",
-                "when": "items",
-                "role": "menuitem",
-                "label": {
-                  "fields": ["items.text"]
-                }
+          "slots": [
+            {
+              "id": "content",
+              "name": "Items",
+              "description": "The items (the `content` lambda of the menu).",
+              "accepts": ["dropdown-menu-item", "divider", "text"]
+            }
+          ]
+        },
+        {
+          "id": "dropdown-menu-item",
+          "name": "Dropdown menu item",
+          "description": "One item of a dropdown menu: the text with an optional icon on each side.",
+          "usage": {
+            "when": "An action or option of a `dropdown-menu`: one per item, inside the menu.",
+            "whenNot": "Outside a menu: a row of a list is `list-item`.",
+            "related": ["dropdown-menu", "divider"]
+          },
+          "component": "components/dropdown-menu-item.json",
+          "doc": "docs/dropdown-menu-item.md",
+          "fields": [
+            {
+              "key": "text",
+              "label": "text",
+              "type": "string",
+              "required": true,
+              "description": "Text of the item."
+            },
+            {
+              "key": "leadingIcon",
+              "label": "leadingIcon",
+              "type": "icon",
+              "description": "Icon before the text. Empty = no icon."
+            },
+            {
+              "key": "trailingIcon",
+              "label": "trailingIcon",
+              "type": "icon",
+              "description": "Icon after the text. Empty = no icon."
+            },
+            {
+              "key": "enabled",
+              "label": "enabled",
+              "type": "enum",
+              "default": "true",
+              "options": ["true", "false"],
+              "description": "false disables the item (dimmed text)."
+            },
+            {
+              "key": "interaction",
+              "label": "interaction",
+              "type": "enum",
+              "default": "none",
+              "options": ["none", "hovered", "focused"],
+              "description": "Resting look of the interaction state: hovered or focused (state layer, and a ring when focused); none = no emphasis. It only changes the drawing and does not go into the code. A disabled item draws nothing."
+            }
+          ],
+          "code": {
+            "compose": {
+              "symbol": "androidx.compose.material3.DropdownMenuItem",
+              "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Menu.kt",
+              "notes": "Stable, no opt-in. Written inside the menu's lambda: `DropdownMenuItem(text = { Text(<text>) }, onClick = { expanded = false }, leadingIcon = { Icon(Icons.Filled.<leadingIcon>, contentDescription = null) }, trailingIcon = { Icon(Icons.Filled.<trailingIcon>, contentDescription = null) }, enabled = <enabled>)`, with the icons only when filled. It has no `selected`: an exposed menu shows the choice in its text field. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "params": {
+                "text": "text",
+                "enabled": "enabled"
+              },
+              "formats": {
+                "text": "{ Text(\"{value}\") }"
               }
-            ]
+            }
+          },
+          "examples": [
+            {
+              "name": "With leading icon",
+              "values": {
+                "text": "Edit",
+                "leadingIcon": "edit"
+              }
+            },
+            {
+              "name": "Disabled",
+              "values": {
+                "text": "Delete",
+                "enabled": "false"
+              }
+            },
+            {
+              "name": "Hovered",
+              "values": {
+                "text": "Share",
+                "trailingIcon": "share",
+                "interaction": "hovered"
+              }
+            },
+            {
+              "name": "Focused",
+              "values": {
+                "text": "Share",
+                "interaction": "focused"
+              }
+            }
+          ],
+          "accessibility": {
+            "role": "menuitem",
+            "label": {
+              "fields": ["text"]
+            }
           }
         },
         {
@@ -27137,12 +26997,14 @@
         {
           "id": "tabs",
           "name": "Tabs",
-          "description": "Row of tabs to switch between views at the same level. Primary sits under the top bar; Secondary separates content inside an area; the scrollable ones accept more tabs than fit. Each row of Tabs is a tab.",
+          "description": "Row of tabs to switch between views at the same level. Primary sits under the top bar; Secondary separates content inside an area; the scrollable ones accept more tabs than fit. Each tab is a `tab` or `leading-icon-tab` child marking.",
           "usage": {
             "when": "Switch between views of the same level inside a screen, such as the sections of a profile. Primary tabs sit under the top bar; secondary tabs split the content of a view.",
             "whenNot": "Top-level destinations of the app: navigation-bar or navigation-rail. Two to five options that change a setting: segmented-button. Pages the person swipes through: horizontal-pager.",
             "aliases": ["tab bar", "tab row", "tab layout", "sections"],
             "related": [
+              "tab",
+              "leading-icon-tab",
               "navigation-bar",
               "segmented-button",
               "horizontal-pager",
@@ -27152,42 +27014,6 @@
           "component": "components/tabs.json",
           "doc": "docs/tabs.md",
           "fields": [
-            {
-              "key": "items",
-              "label": "items",
-              "type": "table",
-              "required": true,
-              "columns": [
-                {
-                  "key": "label",
-                  "label": "Label",
-                  "type": "string",
-                  "required": true,
-                  "description": "Text of the tab."
-                },
-                {
-                  "key": "icon",
-                  "label": "Icon",
-                  "type": "icon",
-                  "description": "Icon of the tab. Empty = text only."
-                },
-                {
-                  "key": "iconDescription",
-                  "label": "Icon description",
-                  "type": "string",
-                  "description": "Accessible description of the icon, for an item with no text (icon only); with `label` filled, the text already names the item. Empty with no label = a pending item."
-                },
-                {
-                  "key": "selected",
-                  "label": "Selected",
-                  "type": "enum",
-                  "default": "false",
-                  "options": ["true", "false"],
-                  "description": "true marks the current tab (the row's selectedTabIndex)."
-                }
-              ],
-              "description": "One tab per row, in the order they appear; only one with Selected = true."
-            },
             {
               "key": "style",
               "label": "style",
@@ -27199,15 +27025,7 @@
                 "primary-scrollable",
                 "secondary-scrollable"
               ],
-              "description": "primary (3 indicator the size of the label), secondary (3 indicator the width of the tab) or the scrollable version of each (tabs with the width of the content, at least 90, and a start inset of 52)."
-            },
-            {
-              "key": "iconPosition",
-              "label": "iconPosition",
-              "type": "enum",
-              "default": "top",
-              "options": ["top", "leading"],
-              "description": "top (Tab) puts the icon above the text, and the row goes from 48 to 72; leading (LeadingIconTab) puts the icon to the left of the text, at 48. Only applies to tabs with icon and text."
+              "description": "primary (3 indicator the size of the content), secondary (2 indicator the width of the tab) or the scrollable version of each (tabs with the width of the content, at least 90, and a start inset of 52)."
             },
             {
               "key": "interaction",
@@ -27215,7 +27033,7 @@
               "type": "enum",
               "default": "none",
               "options": ["none", "hovered", "focused", "pressed"],
-              "description": "Resting look of the interaction state of the selected item: hovered, focused or pressed; none = no state layer. It only changes the drawing and does not go into the code. The type has no disabled state (no enabled): the state always draws. With no selected item, nothing changes."
+              "description": "Resting look of the interaction state of the selected tab: hovered, focused or pressed; none = no state layer. It only changes the drawing and does not go into the code. The type has no disabled state (no enabled): the state always draws. With no selected tab, nothing changes."
             },
             {
               "key": "selectedTabIndex",
@@ -27328,7 +27146,7 @@
             "compose": {
               "symbol": "androidx.compose.material3.PrimaryTabRow",
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/TabRow.kt",
-              "notes": "The row is `PrimaryTabRow(selectedTabIndex = <index of the row of items with selected = true>) { … }` (`style` chooses the row). Inside, one tab per row of `items`: with `iconPosition = top` (or without an icon), `Tab(selected = <selected>, onClick = …, text = { Text(<label>) }, icon = { Icon(Icons.Filled.<icon>, contentDescription = <iconDescription>) })` (omit `icon` when the column is empty); with `iconPosition = leading`, `LeadingIconTab(selected, onClick, text = { Text(<label>) }, icon = { Icon(…) })`, which requires `text` and `icon`. `Tab` and `LeadingIconTab` are in `Tab.kt`, in the same package, and come from `androidx.compose.material3`. `TabRow` and `ScrollableTabRow` are `@Deprecated` (replaced by the four rows): do not use them. The four rows and the two tabs are stable, with no opt-in. The fixed row splits the width equally; the scrollable ones (`edgePadding` 52, `minTabWidth` 90, `scrollState`) give each tab the width of its content. Width and position come from the `Modifier` (the row has no size of its own; it usually goes under the `TopAppBar` or above the page content). Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. `iconDescription` names an icon-only row (no `label`), and is `null` when the row has a `label` that already names it. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "notes": "The tabs are the child markings (`tab` or `leading-icon-tab`), each one written inside `PrimaryTabRow(selectedTabIndex = <selectedTabIndex, or the position of the tab with selected = true>) { … }` as its own call (`style` chooses the row). `TabRow` and `ScrollableTabRow` are `@Deprecated` (replaced by the four rows): do not use them. The four rows are stable, with no opt-in. The fixed row splits the width equally; the scrollable ones (`edgePadding` 52, `minTabWidth` 90, `scrollState`) give each tab the width of its content. Width and position come from the `Modifier` (the row has no size of its own; it usually goes under the `TopAppBar` or above the page content).",
               "variants": {
                 "field": "style",
                 "cases": {
@@ -27441,188 +27259,222 @@
                   "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 }
+              },
+              "slots": {
+                "tabs": "tabs"
               }
             }
           },
           "examples": [
             {
-              "name": "Primary with icon above",
+              "name": "Primary",
               "values": {
-                "style": "primary",
-                "iconPosition": "top",
-                "items": [
-                  {
-                    "label": "Home",
-                    "icon": "home",
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Search",
-                    "icon": "search",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Profile",
-                    "icon": "person",
-                    "selected": "false"
-                  }
-                ]
+                "style": "primary"
               }
             },
             {
-              "name": "Secondary with icon on the left",
+              "name": "Secondary",
               "values": {
-                "style": "secondary",
-                "iconPosition": "leading",
-                "items": [
-                  {
-                    "label": "Home",
-                    "icon": "home",
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Search",
-                    "icon": "search",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Profile",
-                    "icon": "person",
-                    "selected": "false"
-                  }
-                ]
+                "style": "secondary"
               }
             },
             {
               "name": "Scrollable primary",
               "values": {
-                "style": "primary-scrollable",
-                "iconPosition": "leading",
-                "items": [
-                  {
-                    "label": "Home",
-                    "icon": "home",
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Search",
-                    "icon": "search",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Profile",
-                    "icon": "person",
-                    "selected": "false"
-                  }
-                ]
+                "style": "primary-scrollable"
               }
             },
             {
               "name": "Hovered",
               "values": {
                 "style": "primary",
-                "iconPosition": "top",
-                "interaction": "hovered",
-                "items": [
-                  {
-                    "label": "Home",
-                    "icon": "home",
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Search",
-                    "icon": "search",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Profile",
-                    "icon": "person",
-                    "selected": "false"
-                  }
-                ]
+                "interaction": "hovered"
               }
             },
             {
               "name": "Focused",
               "values": {
                 "style": "primary",
-                "iconPosition": "top",
-                "interaction": "focused",
-                "items": [
-                  {
-                    "label": "Home",
-                    "icon": "home",
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Search",
-                    "icon": "search",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Profile",
-                    "icon": "person",
-                    "selected": "false"
-                  }
-                ]
+                "interaction": "focused"
               }
             },
             {
               "name": "Pressed",
               "values": {
                 "style": "primary",
-                "iconPosition": "top",
-                "interaction": "pressed",
-                "items": [
-                  {
-                    "label": "Home",
-                    "icon": "home",
-                    "selected": "true"
-                  },
-                  {
-                    "label": "Search",
-                    "icon": "search",
-                    "selected": "false"
-                  },
-                  {
-                    "label": "Profile",
-                    "icon": "person",
-                    "selected": "false"
-                  }
-                ]
+                "interaction": "pressed"
+              }
+            }
+          ],
+          "slots": [
+            {
+              "id": "tabs",
+              "name": "Tabs",
+              "description": "The tabs (the `tabs` lambda of the tab rows).",
+              "accepts": ["tab", "leading-icon-tab"]
+            }
+          ]
+        },
+        {
+          "id": "tab",
+          "name": "Tab",
+          "description": "One tab of a tab row: the icon above the text.",
+          "usage": {
+            "when": "A tab of a `tabs` row: one per view, inside the row.",
+            "whenNot": "The icon to the left of the text: `leading-icon-tab`. Outside a row it does not exist.",
+            "related": ["tabs", "leading-icon-tab"]
+          },
+          "component": "components/tab.json",
+          "doc": "docs/tab.md",
+          "fields": [
+            {
+              "key": "text",
+              "label": "text",
+              "type": "string",
+              "required": true,
+              "description": "Text of the tab."
+            },
+            {
+              "key": "icon",
+              "label": "icon",
+              "type": "icon",
+              "description": "Icon of the tab. Empty = text only."
+            },
+            {
+              "key": "iconContentDescription",
+              "label": "iconContentDescription",
+              "type": "string",
+              "description": "Accessible description of the icon, for an item with no text (icon only); with `text` filled, the text already names the item. Empty with no text = a pending item.",
+              "codeOnly": true
+            },
+            {
+              "key": "selected",
+              "label": "selected",
+              "type": "enum",
+              "default": "false",
+              "options": ["true", "false"],
+              "description": "true marks the current tab of the row (with `selectedTabIndex` empty on the row)."
+            }
+          ],
+          "code": {
+            "compose": {
+              "symbol": "androidx.compose.material3.Tab",
+              "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Tab.kt",
+              "notes": "Stable, no opt-in. Written inside the `tabs` lambda of the row: `Tab(selected = <selected>, onClick = { /* screen logic */ }, text = { Text(<text>) }, icon = { Icon(Icons.Filled.<icon>, contentDescription = <iconContentDescription>) })`. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. `iconContentDescription` names an icon-only tab (no `text`), and is `null` when the tab has a `text` that already names it. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "params": {
+                "selected": "selected",
+                "text": "text"
+              },
+              "formats": {
+                "text": "{ Text(\"{value}\") }"
+              }
+            }
+          },
+          "examples": [
+            {
+              "name": "Selected",
+              "values": {
+                "text": "Home",
+                "icon": "home",
+                "selected": "true"
+              }
+            },
+            {
+              "name": "Unselected",
+              "values": {
+                "text": "Search",
+                "icon": "search",
+                "selected": "false"
               }
             }
           ],
           "accessibility": {
-            "parts": [
-              {
-                "id": "tab",
-                "name": "Tab",
-                "when": "items",
-                "role": "tab",
-                "label": {
-                  "fields": ["items.label", "items.iconDescription"]
-                }
-              }
-            ]
-          },
-          "notices": [
-            {
-              "kind": "diverges",
-              "message": "compose: each tab is a row of `items` (label, icon); a Tab with free content or a badge on the icon is not drawn, so write it in code",
-              "ref": "docs/tabs.md"
-            },
-            {
-              "kind": "diverges",
-              "message": "compose: unselected tabs are drawn on-surface-variant, Compose uses the row content color unless `unselectedContentColor` is passed; pass it in the code",
-              "ref": "docs/tabs.md"
-            },
-            {
-              "kind": "diverges",
-              "message": "compose: the row height is the marking's (72 one line, 84 for a two-line label under the icon) and a label past two lines is cut, where Compose grows the tab",
-              "ref": "docs/tabs.md"
+            "role": "tab",
+            "label": {
+              "fields": ["text", "iconContentDescription"]
             }
-          ]
+          }
+        },
+        {
+          "id": "leading-icon-tab",
+          "name": "Leading icon tab",
+          "description": "One tab of a tab row with the icon to the left of the text.",
+          "usage": {
+            "when": "A tab of a `tabs` row with the icon to the left of the text.",
+            "whenNot": "The icon above the text, or a tab with text only: `tab`.",
+            "related": ["tabs", "tab"]
+          },
+          "component": "components/leading-icon-tab.json",
+          "doc": "docs/leading-icon-tab.md",
+          "fields": [
+            {
+              "key": "text",
+              "label": "text",
+              "type": "string",
+              "required": true,
+              "description": "Text of the tab."
+            },
+            {
+              "key": "icon",
+              "label": "icon",
+              "type": "icon",
+              "required": true,
+              "description": "Icon of the tab. Empty = text only."
+            },
+            {
+              "key": "iconContentDescription",
+              "label": "iconContentDescription",
+              "type": "string",
+              "description": "Accessible description of the icon, for an item with no text (icon only); with `text` filled, the text already names the item. Empty with no text = a pending item.",
+              "codeOnly": true
+            },
+            {
+              "key": "selected",
+              "label": "selected",
+              "type": "enum",
+              "default": "false",
+              "options": ["true", "false"],
+              "description": "true marks the current tab of the row (with `selectedTabIndex` empty on the row)."
+            }
+          ],
+          "code": {
+            "compose": {
+              "symbol": "androidx.compose.material3.LeadingIconTab",
+              "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Tab.kt",
+              "notes": "Stable, no opt-in. Written inside the `tabs` lambda of the row: `LeadingIconTab(selected = <selected>, onClick = { /* screen logic */ }, text = { Text(<text>) }, icon = { Icon(Icons.Filled.<icon>, contentDescription = <iconContentDescription>) })`, with `text` and `icon` both required. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. `iconContentDescription` names an icon-only tab (no `text`), and is `null` when the tab has a `text` that already names it. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "params": {
+                "selected": "selected",
+                "text": "text"
+              },
+              "formats": {
+                "text": "{ Text(\"{value}\") }"
+              }
+            }
+          },
+          "examples": [
+            {
+              "name": "Selected",
+              "values": {
+                "text": "Home",
+                "icon": "home",
+                "selected": "true"
+              }
+            },
+            {
+              "name": "Unselected",
+              "values": {
+                "text": "Search",
+                "icon": "search",
+                "selected": "false"
+              }
+            }
+          ],
+          "accessibility": {
+            "role": "tab",
+            "label": {
+              "fields": ["text", "iconContentDescription"]
+            }
+          }
         },
         {
           "id": "bottom-app-bar",
@@ -28070,7 +27922,9 @@
                 "field": "composable",
                 "cases": {
                   "HorizontalMultiBrowseCarousel": {
-                    "params": { "preferredItemWidth": "preferredItemWidth" }
+                    "params": {
+                      "preferredItemWidth": "preferredItemWidth"
+                    }
                   },
                   "HorizontalUncontainedCarousel": {
                     "symbol": "androidx.compose.material3.carousel.HorizontalUncontainedCarousel",
@@ -28080,7 +27934,9 @@
                       "minSmallItemWidth": null,
                       "maxSmallItemWidth": null
                     },
-                    "formats": { "itemWidth": "{value}.dp" }
+                    "formats": {
+                      "itemWidth": "{value}.dp"
+                    }
                   },
                   "HorizontalCenteredHeroCarousel": {
                     "symbol": "androidx.compose.material3.carousel.HorizontalCenteredHeroCarousel",
@@ -28088,7 +27944,9 @@
                       "maxItemWidth": "maxItemWidth",
                       "preferredItemWidth": null
                     },
-                    "formats": { "maxItemWidth": "{value}.dp" }
+                    "formats": {
+                      "maxItemWidth": "{value}.dp"
+                    }
                   }
                 }
               },
@@ -34866,6 +34724,64 @@
           }
         },
         {
+          "op": "rows-to-children",
+          "type": "tabs",
+          "field": "items",
+          "slot": "tabs",
+          "childType": "leading-icon-tab",
+          "columns": {
+            "label": "text",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "when": {
+            "iconPosition": ["leading"]
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "tabs",
+          "field": "items",
+          "slot": "tabs",
+          "childType": "tab",
+          "columns": {
+            "label": "text",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "segmented-button",
+          "field": "options",
+          "slot": "content",
+          "childType": "segmented-button-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "parentFields": {
+            "enabled": "enabled"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "dropdown-menu",
+          "field": "items",
+          "slot": "content",
+          "childType": "dropdown-menu-item",
+          "columns": {
+            "text": "text",
+            "leadingIcon": "leadingIcon",
+            "trailingIcon": "trailingIcon",
+            "enabled": "enabled"
+          }
+        },
+        {
           "op": "field-to-marking",
           "type": "surface",
           "field": "weight",
@@ -35715,7 +35631,9 @@
           "op": "map-values",
           "type": "swipe-to-dismiss",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
@@ -35767,7 +35685,10 @@
           "op": "map-values",
           "type": "bottom-sheet",
           "field": "composable",
-          "values": { "modal": "ModalBottomSheet", "standard": "BottomSheetScaffold" }
+          "values": {
+            "modal": "ModalBottomSheet",
+            "standard": "BottomSheetScaffold"
+          }
         },
         {
           "op": "map-values",
@@ -35795,25 +35716,74 @@
           "op": "map-values",
           "type": "date-picker",
           "field": "composable",
-          "values": { "single": "DatePicker", "range": "DateRangePicker" }
+          "values": {
+            "single": "DatePicker",
+            "range": "DateRangePicker"
+          }
         },
         {
           "op": "map-values",
           "type": "divider",
           "field": "composable",
-          "values": { "horizontal": "HorizontalDivider", "vertical": "VerticalDivider" }
+          "values": {
+            "horizontal": "HorizontalDivider",
+            "vertical": "VerticalDivider"
+          }
         },
         {
           "op": "map-values",
           "type": "dropdown-menu",
           "field": "composable",
-          "values": { "menu": "DropdownMenu", "exposed": "ExposedDropdownMenu" }
+          "values": {
+            "menu": "DropdownMenu",
+            "exposed": "ExposedDropdownMenu"
+          }
+        },
+        {
+          "op": "fields-to-anchor",
+          "type": "dropdown-menu",
+          "childType": "text-field",
+          "fields": {
+            "label": "label",
+            "value": "value",
+            "interaction": "interaction"
+          },
+          "anchor": {
+            "side": "bottom",
+            "align": "start"
+          },
+          "when": {
+            "composable": ["ExposedDropdownMenu"]
+          }
+        },
+        {
+          "op": "remove-field",
+          "type": "tabs",
+          "field": "iconPosition"
+        },
+        {
+          "op": "remove-field",
+          "type": "dropdown-menu",
+          "field": "label"
+        },
+        {
+          "op": "remove-field",
+          "type": "dropdown-menu",
+          "field": "value"
+        },
+        {
+          "op": "remove-field",
+          "type": "dropdown-menu",
+          "field": "interaction"
         },
         {
           "op": "map-values",
           "type": "alert-dialog",
           "field": "composable",
-          "values": { "standard": "AlertDialog", "basic": "BasicAlertDialog" }
+          "values": {
+            "standard": "AlertDialog",
+            "basic": "BasicAlertDialog"
+          }
         },
         {
           "op": "map-values",
@@ -35825,7 +35795,11 @@
             "centered-hero": "HorizontalCenteredHeroCarousel"
           }
         },
-        { "op": "remove-field", "type": "badge", "field": "style" }
+        {
+          "op": "remove-field",
+          "type": "badge",
+          "field": "style"
+        }
       ]
     },
     {
@@ -35935,6 +35909,64 @@
           }
         },
         {
+          "op": "rows-to-children",
+          "type": "tabs",
+          "field": "items",
+          "slot": "tabs",
+          "childType": "leading-icon-tab",
+          "columns": {
+            "label": "text",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "when": {
+            "iconPosition": ["leading"]
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "tabs",
+          "field": "items",
+          "slot": "tabs",
+          "childType": "tab",
+          "columns": {
+            "label": "text",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "segmented-button",
+          "field": "options",
+          "slot": "content",
+          "childType": "segmented-button-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "parentFields": {
+            "enabled": "enabled"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "dropdown-menu",
+          "field": "items",
+          "slot": "content",
+          "childType": "dropdown-menu-item",
+          "columns": {
+            "text": "text",
+            "leadingIcon": "leadingIcon",
+            "trailingIcon": "trailingIcon",
+            "enabled": "enabled"
+          }
+        },
+        {
           "op": "field-to-marking",
           "type": "surface",
           "field": "weight",
@@ -36784,7 +36816,9 @@
           "op": "map-values",
           "type": "swipe-to-dismiss",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
@@ -36836,7 +36870,10 @@
           "op": "map-values",
           "type": "bottom-sheet",
           "field": "composable",
-          "values": { "modal": "ModalBottomSheet", "standard": "BottomSheetScaffold" }
+          "values": {
+            "modal": "ModalBottomSheet",
+            "standard": "BottomSheetScaffold"
+          }
         },
         {
           "op": "map-values",
@@ -36864,25 +36901,74 @@
           "op": "map-values",
           "type": "date-picker",
           "field": "composable",
-          "values": { "single": "DatePicker", "range": "DateRangePicker" }
+          "values": {
+            "single": "DatePicker",
+            "range": "DateRangePicker"
+          }
         },
         {
           "op": "map-values",
           "type": "divider",
           "field": "composable",
-          "values": { "horizontal": "HorizontalDivider", "vertical": "VerticalDivider" }
+          "values": {
+            "horizontal": "HorizontalDivider",
+            "vertical": "VerticalDivider"
+          }
         },
         {
           "op": "map-values",
           "type": "dropdown-menu",
           "field": "composable",
-          "values": { "menu": "DropdownMenu", "exposed": "ExposedDropdownMenu" }
+          "values": {
+            "menu": "DropdownMenu",
+            "exposed": "ExposedDropdownMenu"
+          }
+        },
+        {
+          "op": "fields-to-anchor",
+          "type": "dropdown-menu",
+          "childType": "text-field",
+          "fields": {
+            "label": "label",
+            "value": "value",
+            "interaction": "interaction"
+          },
+          "anchor": {
+            "side": "bottom",
+            "align": "start"
+          },
+          "when": {
+            "composable": ["ExposedDropdownMenu"]
+          }
+        },
+        {
+          "op": "remove-field",
+          "type": "tabs",
+          "field": "iconPosition"
+        },
+        {
+          "op": "remove-field",
+          "type": "dropdown-menu",
+          "field": "label"
+        },
+        {
+          "op": "remove-field",
+          "type": "dropdown-menu",
+          "field": "value"
+        },
+        {
+          "op": "remove-field",
+          "type": "dropdown-menu",
+          "field": "interaction"
         },
         {
           "op": "map-values",
           "type": "alert-dialog",
           "field": "composable",
-          "values": { "standard": "AlertDialog", "basic": "BasicAlertDialog" }
+          "values": {
+            "standard": "AlertDialog",
+            "basic": "BasicAlertDialog"
+          }
         },
         {
           "op": "map-values",
@@ -36894,7 +36980,11 @@
             "centered-hero": "HorizontalCenteredHeroCarousel"
           }
         },
-        { "op": "remove-field", "type": "badge", "field": "style" }
+        {
+          "op": "remove-field",
+          "type": "badge",
+          "field": "style"
+        }
       ]
     },
     {
@@ -37004,6 +37094,64 @@
           }
         },
         {
+          "op": "rows-to-children",
+          "type": "tabs",
+          "field": "items",
+          "slot": "tabs",
+          "childType": "leading-icon-tab",
+          "columns": {
+            "label": "text",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "when": {
+            "iconPosition": ["leading"]
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "tabs",
+          "field": "items",
+          "slot": "tabs",
+          "childType": "tab",
+          "columns": {
+            "label": "text",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "segmented-button",
+          "field": "options",
+          "slot": "content",
+          "childType": "segmented-button-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "parentFields": {
+            "enabled": "enabled"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "dropdown-menu",
+          "field": "items",
+          "slot": "content",
+          "childType": "dropdown-menu-item",
+          "columns": {
+            "text": "text",
+            "leadingIcon": "leadingIcon",
+            "trailingIcon": "trailingIcon",
+            "enabled": "enabled"
+          }
+        },
+        {
           "op": "field-to-marking",
           "type": "surface",
           "field": "weight",
@@ -37853,7 +38001,9 @@
           "op": "map-values",
           "type": "swipe-to-dismiss",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
@@ -37905,7 +38055,10 @@
           "op": "map-values",
           "type": "bottom-sheet",
           "field": "composable",
-          "values": { "modal": "ModalBottomSheet", "standard": "BottomSheetScaffold" }
+          "values": {
+            "modal": "ModalBottomSheet",
+            "standard": "BottomSheetScaffold"
+          }
         },
         {
           "op": "map-values",
@@ -37933,25 +38086,74 @@
           "op": "map-values",
           "type": "date-picker",
           "field": "composable",
-          "values": { "single": "DatePicker", "range": "DateRangePicker" }
+          "values": {
+            "single": "DatePicker",
+            "range": "DateRangePicker"
+          }
         },
         {
           "op": "map-values",
           "type": "divider",
           "field": "composable",
-          "values": { "horizontal": "HorizontalDivider", "vertical": "VerticalDivider" }
+          "values": {
+            "horizontal": "HorizontalDivider",
+            "vertical": "VerticalDivider"
+          }
         },
         {
           "op": "map-values",
           "type": "dropdown-menu",
           "field": "composable",
-          "values": { "menu": "DropdownMenu", "exposed": "ExposedDropdownMenu" }
+          "values": {
+            "menu": "DropdownMenu",
+            "exposed": "ExposedDropdownMenu"
+          }
+        },
+        {
+          "op": "fields-to-anchor",
+          "type": "dropdown-menu",
+          "childType": "text-field",
+          "fields": {
+            "label": "label",
+            "value": "value",
+            "interaction": "interaction"
+          },
+          "anchor": {
+            "side": "bottom",
+            "align": "start"
+          },
+          "when": {
+            "composable": ["ExposedDropdownMenu"]
+          }
+        },
+        {
+          "op": "remove-field",
+          "type": "tabs",
+          "field": "iconPosition"
+        },
+        {
+          "op": "remove-field",
+          "type": "dropdown-menu",
+          "field": "label"
+        },
+        {
+          "op": "remove-field",
+          "type": "dropdown-menu",
+          "field": "value"
+        },
+        {
+          "op": "remove-field",
+          "type": "dropdown-menu",
+          "field": "interaction"
         },
         {
           "op": "map-values",
           "type": "alert-dialog",
           "field": "composable",
-          "values": { "standard": "AlertDialog", "basic": "BasicAlertDialog" }
+          "values": {
+            "standard": "AlertDialog",
+            "basic": "BasicAlertDialog"
+          }
         },
         {
           "op": "map-values",
@@ -37963,7 +38165,11 @@
             "centered-hero": "HorizontalCenteredHeroCarousel"
           }
         },
-        { "op": "remove-field", "type": "badge", "field": "style" }
+        {
+          "op": "remove-field",
+          "type": "badge",
+          "field": "style"
+        }
       ]
     },
     {
@@ -38073,6 +38279,64 @@
           }
         },
         {
+          "op": "rows-to-children",
+          "type": "tabs",
+          "field": "items",
+          "slot": "tabs",
+          "childType": "leading-icon-tab",
+          "columns": {
+            "label": "text",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "when": {
+            "iconPosition": ["leading"]
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "tabs",
+          "field": "items",
+          "slot": "tabs",
+          "childType": "tab",
+          "columns": {
+            "label": "text",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "segmented-button",
+          "field": "options",
+          "slot": "content",
+          "childType": "segmented-button-item",
+          "columns": {
+            "label": "label",
+            "icon": "icon",
+            "iconDescription": "iconContentDescription",
+            "selected": "selected"
+          },
+          "parentFields": {
+            "enabled": "enabled"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "dropdown-menu",
+          "field": "items",
+          "slot": "content",
+          "childType": "dropdown-menu-item",
+          "columns": {
+            "text": "text",
+            "leadingIcon": "leadingIcon",
+            "trailingIcon": "trailingIcon",
+            "enabled": "enabled"
+          }
+        },
+        {
           "op": "field-to-marking",
           "type": "surface",
           "field": "weight",
@@ -38922,7 +39186,9 @@
           "op": "map-values",
           "type": "swipe-to-dismiss",
           "field": "height",
-          "values": { "fill": "fillMaxHeight" }
+          "values": {
+            "fill": "fillMaxHeight"
+          }
         },
         {
           "op": "map-values",
@@ -38974,7 +39240,10 @@
           "op": "map-values",
           "type": "bottom-sheet",
           "field": "composable",
-          "values": { "modal": "ModalBottomSheet", "standard": "BottomSheetScaffold" }
+          "values": {
+            "modal": "ModalBottomSheet",
+            "standard": "BottomSheetScaffold"
+          }
         },
         {
           "op": "map-values",
@@ -39002,25 +39271,74 @@
           "op": "map-values",
           "type": "date-picker",
           "field": "composable",
-          "values": { "single": "DatePicker", "range": "DateRangePicker" }
+          "values": {
+            "single": "DatePicker",
+            "range": "DateRangePicker"
+          }
         },
         {
           "op": "map-values",
           "type": "divider",
           "field": "composable",
-          "values": { "horizontal": "HorizontalDivider", "vertical": "VerticalDivider" }
+          "values": {
+            "horizontal": "HorizontalDivider",
+            "vertical": "VerticalDivider"
+          }
         },
         {
           "op": "map-values",
           "type": "dropdown-menu",
           "field": "composable",
-          "values": { "menu": "DropdownMenu", "exposed": "ExposedDropdownMenu" }
+          "values": {
+            "menu": "DropdownMenu",
+            "exposed": "ExposedDropdownMenu"
+          }
+        },
+        {
+          "op": "fields-to-anchor",
+          "type": "dropdown-menu",
+          "childType": "text-field",
+          "fields": {
+            "label": "label",
+            "value": "value",
+            "interaction": "interaction"
+          },
+          "anchor": {
+            "side": "bottom",
+            "align": "start"
+          },
+          "when": {
+            "composable": ["ExposedDropdownMenu"]
+          }
+        },
+        {
+          "op": "remove-field",
+          "type": "tabs",
+          "field": "iconPosition"
+        },
+        {
+          "op": "remove-field",
+          "type": "dropdown-menu",
+          "field": "label"
+        },
+        {
+          "op": "remove-field",
+          "type": "dropdown-menu",
+          "field": "value"
+        },
+        {
+          "op": "remove-field",
+          "type": "dropdown-menu",
+          "field": "interaction"
         },
         {
           "op": "map-values",
           "type": "alert-dialog",
           "field": "composable",
-          "values": { "standard": "AlertDialog", "basic": "BasicAlertDialog" }
+          "values": {
+            "standard": "AlertDialog",
+            "basic": "BasicAlertDialog"
+          }
         },
         {
           "op": "map-values",
@@ -39032,7 +39350,11 @@
             "centered-hero": "HorizontalCenteredHeroCarousel"
           }
         },
-        { "op": "remove-field", "type": "badge", "field": "style" }
+        {
+          "op": "remove-field",
+          "type": "badge",
+          "field": "style"
+        }
       ]
     }
   ],

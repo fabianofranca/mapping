@@ -484,6 +484,8 @@ interface StepEnv {
   readonly spec: MigrationSpec;
   /** A `remove-field` that a later `add-field` of the same field, in the same migration, brings back. */
   readonly readded: boolean;
+  /** The `type`.`field` keys that a later `remove-field` of the same migration deletes (a `when` may read them). */
+  readonly removedLater: ReadonlySet<string>;
 }
 
 /** The type exists in this version (the step deals with one of its fields). */
@@ -1222,7 +1224,10 @@ function checkFieldMap(
   }
 }
 
-/** `when` names top-level fields of the type: the ones of this version or the ones the step itself consumes. */
+/**
+ * `when` names top-level fields of the type: the ones of this version, the ones the step itself consumes or the ones
+ * a later `remove-field` of the same migration deletes (the value is still there when the step runs).
+ */
 function checkChildWhen(
   step: ChildStepShape,
   consumed: readonly string[],
@@ -1232,6 +1237,7 @@ function checkChildWhen(
   if (parent.placeholder) return;
   for (const key of Object.keys(step.when ?? {})) {
     if (parent.fields.has(key) || consumed.includes(key)) continue;
+    if (env.removedLater.has(`${step.type}.${key}`)) continue;
     env.add(['when', key], specMsg('spec.notFieldOfType', { key, typeId: step.type }));
   }
 }
@@ -1395,6 +1401,18 @@ function isReadded(steps: readonly SpecMigrationStep[], index: number): boolean 
     .some((s) => s.op === 'add-field' && s.type === step.type && s.field === field);
 }
 
+/** The `type.field` keys that the `remove-field` steps after `index` delete. */
+function removedAfter(
+  steps: readonly SpecMigrationStep[],
+  index: number,
+): ReadonlySet<string> {
+  return new Set(
+    steps
+      .slice(index + 1)
+      .flatMap((s) => (s.op === 'remove-field' ? [`${s.type}.${s.field}`] : [])),
+  );
+}
+
 /** Checks `migrations` (see the top of the file); the errors go to `ctx` at the exact paths. */
 export function checkMigrations(
   spec: MigrationSpec,
@@ -1426,6 +1444,7 @@ export function checkMigrations(
         add: stepAdd,
         spec,
         readded: isReadded(migration.steps, si),
+        removedLater: removedAfter(migration.steps, si),
       });
     });
   });

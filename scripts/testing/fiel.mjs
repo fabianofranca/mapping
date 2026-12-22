@@ -580,6 +580,12 @@ for (const migration of spec.migrations ?? [])
   migration.steps = migration.steps.filter(
     (s) => !(s.op === 'rows-to-children' && s.type === 'navigation-bar'),
   );
+// The swapped `text-field` draws no `interaction` (removed above): the step that moves the menu's field into the
+// text field (A5 of #5493) must not carry it either.
+for (const migration of spec.migrations ?? [])
+  for (const step of migration.steps)
+    if (step.op === 'fields-to-anchor' && step.childType === 'text-field')
+      delete step.fields.interaction;
 // The `button`'s long-label example only fits the adjusted size, and the proof at `size` warns (MC3).
 for (const layer of spec.layers)
   for (const type of layer.annotationTypes)

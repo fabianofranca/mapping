@@ -59,7 +59,6 @@ const CASES: readonly Case[] = [
     node: 'visible',
     visible: { height: 32 },
   },
-  { typeId: 'segmented-button', height: 48, node: 'visible', visible: { height: 40 } },
 ];
 
 /** A node named `name` under `parent` and its top edge in the root's box (frames are only translated, never rotated). */

@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
 import type { SceneNode } from '../../src/model/components/scene';
+import { drawComposed } from '../support/material3Composed';
 import { drawIn, files, typeOf } from '../support/material3Library';
 
 const NAMES = {
@@ -371,8 +372,13 @@ describe('segmented-button: interaction field', () => {
       icon: '',
       selected: s ? 'true' : 'false',
     }));
+  // The segments are child markings: the row and its segments are laid out and drawn together.
   const draw = (values: Values, mode: 'light' | 'dark') =>
-    drawIn(catalog, entry, { options: rows(false, true, false), ...values }, mode);
+    drawComposed(
+      'segmented-button',
+      { options: rows(false, true, false), ...values },
+      mode,
+    );
   const STATES = ['hovered', 'focused', 'pressed'];
 
   it.each(['single', 'multi'].flatMap((s) => MODES.map((m) => [s, m] as const)))(

@@ -13,6 +13,7 @@
 import { describe, expect, it } from 'vitest';
 import { absoluteBoxes, walk } from '../../src/model/components/scene';
 import type { SceneNode, TextNode } from '../../src/model/components/scene';
+import { drawComposed } from '../support/material3Composed';
 import {
   drawFitted,
   entryOf,
@@ -84,17 +85,9 @@ const TWO_LINES = [
 ];
 const STYLES = ['primary', 'secondary', 'primary-scrollable', 'secondary-scrollable'];
 
-/** The tab table (a single row, icon above) at the given marking height. */
-const drawTabs = (
-  items: Row[],
-  style: string,
-  height: number,
-  mode: Mode = 'light',
-): Drawing =>
-  drawFitted('tabs', { items, style, iconPosition: 'top' } as unknown as Values, mode, {
-    width: 412,
-    height,
-  }).drawing;
+/** The row and its tabs (icon above), laid out together: the height comes from the tabs' content. */
+const drawTabs = (items: Row[], style: string, mode: Mode = 'light'): Drawing =>
+  drawComposed('tabs', { items, style, iconPosition: 'top' }, mode) as never as Drawing;
 
 /** The label baseline: it only exists when the node carries `baselinePadding.top` (the estimate had none). */
 function baselineOf(node: TextNode, y: number): number {
@@ -105,13 +98,13 @@ function baselineOf(node: TextNode, y: number): number {
 }
 
 describe('MC5 group B — tabs, icon above the text by the baseline (Tab.kt 367 to 417)', () => {
-  it('the stacked label carries baselinePadding.top 20 and the stack lost the estimated [0,0,12,0] padding', () => {
-    // Fixed and scrollable: one text node each, with top = IconDistanceFromBaseline (Tab.kt 438).
-    const labels = textsWithBaseline('tabs');
-    expect(labels).toHaveLength(2);
+  it('the stacked label carries baselinePadding.top 20 and the content lost the estimated [0,0,12,0] padding', () => {
+    // One text node, with top = IconDistanceFromBaseline (Tab.kt 438).
+    const labels = textsWithBaseline('tab');
+    expect(labels).toHaveLength(1);
     for (const label of labels)
       expect((label.baselinePadding as { top: number }).top).toBe(20);
-    const stacks = templateNodes('tabs', 'stack');
+    const stacks = templateNodes('tab', 'content');
     expect(stacks.length).toBeGreaterThan(0);
     for (const stack of stacks)
       expect(
@@ -123,7 +116,7 @@ describe('MC5 group B — tabs, icon above the text by the baseline (Tab.kt 367 
     '%s, one line: the last baseline sits 17 above the bottom (14 + 3 indicator) and the icon 20 above it, in light and dark',
     (style) => {
       for (const mode of MODES) {
-        const d = drawTabs(THREE, style, 72, mode);
+        const d = drawTabs(THREE, style, mode);
         const label = textBox(d, 'Home');
         const baseline = baselineOf(label.node, label.y);
         near(72 - baseline, 17);
@@ -136,24 +129,16 @@ describe('MC5 group B — tabs, icon above the text by the baseline (Tab.kt 367 
     },
   );
 
-  it('the 72 tab leaves the others alone: the icon of an icon-only tab and the text one stay centered', () => {
-    const only = drawFitted(
-      'tabs',
-      {
-        items: [row('', true), row('', false, 'Search')],
-        style: 'primary',
-        iconPosition: 'top',
-      } as unknown as Values,
-      'light',
-      { width: 412, height: 72 },
-    ).drawing;
-    near(iconBoxes(only)[0]!.y, 24);
+  it('the 72 tab leaves the others alone: the icon of an icon-only tab stays centered', () => {
+    // next to a stacked tab, the icon-only one is stretched to the row's 72
+    const only = drawTabs([row('Home', true), row('', false, 'search')], 'primary');
+    near(iconBoxes(only)[1]!.y, 24);
   });
 
   it('two lines (fixed row): the label breaks in two, the last baseline sits 9 above the bottom (6 + 3) and the icon 20 above the first', () => {
-    // In the Compose tab the height becomes max(72, icon + text + 20) = 84; here the marking provides the height.
+    // The Compose tab height becomes max(72, icon + text + 20) = 84.
     for (const mode of MODES) {
-      const d = drawTabs(TWO_LINES, 'primary', 84, mode);
+      const d = drawTabs(TWO_LINES, 'primary', mode);
       const long = boxesOf(d, 'stacked label').find(
         (b) => (b.node as TextNode).text === 'Account settings',
       )!;
@@ -170,7 +155,7 @@ describe('MC5 group B — tabs, icon above the text by the baseline (Tab.kt 367 
   });
 
   it('two lines: the text takes the tab width minus the 2 × 16 of HorizontalTextPadding', () => {
-    const d = drawTabs(TWO_LINES, 'primary', 84);
+    const d = drawTabs(TWO_LINES, 'primary');
     const tab = boxesOf(d, 'tab')[0]!;
     const long = textBox(d, 'Account settings');
     expect(long.width).toBeLessThanOrEqual(tab.width - 32 + 1e-6);
@@ -178,10 +163,10 @@ describe('MC5 group B — tabs, icon above the text by the baseline (Tab.kt 367 
   });
 
   it('the primary indicator stays the size of the content (matchContentSize)', () => {
-    const d = drawTabs(THREE, 'primary', 72);
+    const d = drawTabs(THREE, 'primary');
     const indicator = boxesOf(d, 'primary indicator')[0]!;
     near(indicator.width, textBox(d, 'Home').width);
-    const long = drawTabs(TWO_LINES, 'primary', 84);
+    const long = drawTabs(TWO_LINES, 'primary');
     const wide = boxesOf(long, 'primary indicator')[0]!;
     const text = textBox(long, 'Account settings');
     near(wide.width, text.width);
@@ -210,8 +195,7 @@ describe('MC5 group B — tabs, icon above the text by the baseline (Tab.kt 367 
     '%s: the two-line label draws without warnings, in light and dark',
     (style) => {
       for (const mode of MODES) {
-        expect(drawTabs(TWO_LINES, style, 84, mode).warnings).toEqual([]);
-        expect(drawTabs(TWO_LINES, style, 72, mode).warnings).toEqual([]);
+        expect(drawTabs(TWO_LINES, style, mode).warnings).toEqual([]);
       }
     },
   );

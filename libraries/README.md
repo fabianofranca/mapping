@@ -87,11 +87,11 @@ Specialization `formatVersion` 48, library `version` 27 (`id` `material3-compose
 
 **Pinned version.** `androidx.compose.material3:material3` **1.4.0**, commit `5113b82a4ed6416d6344efa50e41db8cb65928ff` of androidx (the GitHub mirror has no tags, hence the commit; it is what `platforms[].repo` and the `path` of each type point to). No type requires the expressive API: it does not even exist as a public composable at that commit.
 
-**Layers and types in this version (56).**
+**Layers and types in this version (60).**
 
 - Layout: `scaffold`, `surface`, `box`, `row`, `column`, `lazy-column`, `lazy-row`, `lazy-vertical-grid`, `flow-row`, `spacer`, `horizontal-pager`.
 - Content: `text`, `icon`, `image`.
-- Components (41): `top-app-bar`, `button`, `fab`, `extended-fab`, `text-field`, `switch`, `checkbox`, `chip`, `card`, `list-item`, `navigation-bar`, `bottom-sheet`, `icon-button`, `icon-toggle-button`, `segmented-button`, `radio-button`, `slider`, `search-bar`, `date-picker`, `time-picker`, `badge`, `snackbar`, `tooltip`, `progress-indicator`, `secure-text-field`, `divider`, `alert-dialog`, `dropdown-menu`, `navigation-rail`, `short-navigation-bar`, `navigation-drawer`, `tabs`, `bottom-app-bar`, `carousel`, `pull-to-refresh`, `swipe-to-dismiss`, `navigation-bar-item`, `short-navigation-bar-item`, `navigation-rail-item`, `wide-navigation-rail-item`, `navigation-drawer-item`.
+- Components (45): `top-app-bar`, `button`, `fab`, `extended-fab`, `text-field`, `switch`, `checkbox`, `chip`, `card`, `list-item`, `navigation-bar`, `bottom-sheet`, `icon-button`, `icon-toggle-button`, `segmented-button`, `radio-button`, `slider`, `search-bar`, `date-picker`, `time-picker`, `badge`, `snackbar`, `tooltip`, `progress-indicator`, `secure-text-field`, `divider`, `alert-dialog`, `dropdown-menu`, `navigation-rail`, `short-navigation-bar`, `navigation-drawer`, `tabs`, `bottom-app-bar`, `carousel`, `pull-to-refresh`, `swipe-to-dismiss`, `navigation-bar-item`, `short-navigation-bar-item`, `navigation-rail-item`, `wide-navigation-rail-item`, `navigation-drawer-item`, `tab`, `leading-icon-tab`, `segmented-button-item`, `dropdown-menu-item`.
 - Flow: `transition` (arrow only, no component).
 
 Each type but `transition` has a component; each has a document in `material3-compose/docs/` and one to three examples. The catalog of stable Material 3 in the pinned Compose is complete (the side sheet has no public composable).

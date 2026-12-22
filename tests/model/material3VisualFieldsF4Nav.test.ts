@@ -7,6 +7,7 @@ import { buildCatalog, findEntry } from '../../src/model/catalog';
 import type { SceneNode } from '../../src/model/components/scene';
 import { resolveTokens } from '../../src/model/components/tokens';
 import { drawIn, files, solid, typeOf } from '../support/material3Library';
+import { drawComposed } from '../support/material3Composed';
 import { layoutNavigation } from '../support/material3NavLayout';
 
 type Mode = 'light' | 'dark';
@@ -25,7 +26,7 @@ const radiusOf = (shape: string) => Number(tokens()[`corner-${kebab(shape)}`] ??
 /** The catalog of the library as the component files were before F4 (`git show HEAD:`), or null without git. */
 function beforeCatalog() {
   try {
-    const ids = ['navigation-rail', 'tabs'];
+    const ids = ['navigation-rail'];
     return buildCatalog(
       files.map((f) => {
         const id = ids.find((x) => f.path === `components/${x}.json`);
@@ -254,8 +255,9 @@ describe('tabs', () => {
   const STYLES = ['primary', 'secondary', 'primary-scrollable', 'secondary-scrollable'];
   const scrollable = STYLES.filter((s) => s.endsWith('scrollable'));
   const fixed = STYLES.filter((s) => !s.endsWith('scrollable'));
+  // The tabs are child markings: the row and its tabs are laid out and drawn together.
   const drawn = (values: Values, mode: Mode = 'light') =>
-    draw('tabs', { items, ...values }, mode).root;
+    drawComposed('tabs', { items, ...values }, mode).root;
   const visibleTabs = (root: SceneNode) => shown(root).filter((n) => n.name === 'tab');
   const labelColors = (root: SceneNode) =>
     shown(root)
@@ -300,30 +302,23 @@ describe('tabs', () => {
           }
       },
     );
-    it('empty keeps primary or on-surface for the selected tab and on-surface-variant for the others', () => {
-      expect(labelColors(drawn({ style: 'primary' }))).toEqual([
-        tokens()['primary'],
-        tokens()['on-surface-variant'],
-        tokens()['on-surface-variant'],
-      ]);
+    it.each([
+      ['primary', 'primary'],
+      ['secondary', 'on-surface'],
+    ])('empty: every tab of a %s row takes the row content color', (style, token) => {
+      expect(labelColors(drawn({ style }))).toEqual(Array(3).fill(tokens()[token]));
     });
   });
 
   describe('selectedTabIndex', () => {
     it.each(STYLES)(
-      '%s: the tab at the index is the selected one, whatever the rows say',
+      '%s: the tab at the index is the selected one, whatever the tabs say',
       (style) => {
-        const base = drawn({ style });
-        const pick = (idx: number) =>
-          labelColors(drawn({ style, selectedTabIndex: idx })).map(
-            (c) => c !== tokens()['on-surface-variant'],
-          );
-        expect(pick(0)).toEqual([true, false, false]);
-        expect(pick(1)).toEqual([false, true, false]);
-        expect(pick(2)).toEqual([false, false, true]);
-        expect(labelColors(drawn({ style, selectedTabIndex: 0 }))).toEqual(
-          labelColors(base),
-        );
+        for (const index of [0, 1, 2])
+          expect(selectedIndexes(drawn({ style, selectedTabIndex: index }))).toEqual([
+            index,
+          ]);
+        expect(selectedIndexes(drawn({ style }))).toEqual([0]);
       },
     );
     it('moves the indicator and the state layer', () => {
@@ -353,7 +348,9 @@ describe('tabs', () => {
       for (const dp of [0, 16, 100]) expect(firstX(style, { edgePadding: dp })).toBe(dp);
     });
     it.each(fixed)('%s: edgePadding and minTabWidth do not apply', (style) => {
-      expectSameAsBefore('tabs', { items, style, edgePadding: 8, minTabWidth: 200 });
+      expect(visibleOnly(drawn({ style, edgePadding: 8, minTabWidth: 200 }))).toEqual(
+        visibleOnly(drawn({ style })),
+      );
     });
     // Conflict between #5491 (the floors yield to the cut: a hug child takes at most the space left in its row) and
     // #5492 F4 (every tab at least `minTabWidth`): the test follows the child-layout engine, so only the tabs that
@@ -366,19 +363,5 @@ describe('tabs', () => {
         expect(widths({ minTabWidth: w })[0]).toBeGreaterThanOrEqual(w);
       expect(Math.min(...widths({ minTabWidth: 60 }))).toBeLessThan(90);
     });
-  });
-
-  describe('an empty field draws what the component drew before', () => {
-    for (const style of STYLES)
-      for (const iconPosition of ['top', 'leading'])
-        for (const interaction of ['none', 'pressed'])
-          for (const mode of ['light', 'dark'] as const)
-            it(`${style} ${iconPosition} ${interaction} (${mode})`, () => {
-              expectSameAsBefore(
-                'tabs',
-                { items, style, iconPosition, interaction },
-                mode,
-              );
-            });
   });
 });

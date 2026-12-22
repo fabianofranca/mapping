@@ -38,11 +38,11 @@ describe('R25.1 to R25.2: the material3-compose test library (fiel.mjs)', () => 
     expect(data['valid']).toBe(true);
     expect(errors).toEqual([]);
     expect(withoutFieldOnlyInCode(data['warnings'])).toEqual([]);
-    expect(data['summary']).toMatchObject({ types: 56, components: 55 });
+    expect(data['summary']).toMatchObject({ types: 60, components: 59 });
     const components = readdirSync(join(dir, 'components')).filter((f) =>
       f.endsWith('.json'),
     );
-    expect(components).toHaveLength(55);
+    expect(components).toHaveLength(59);
     for (const file of components) {
       // Version 27 (formatVersion 48): the components that use `fillMaxWidth` and the like are at formatVersion 5.
       // A4 of #5493: the navigation item components are at formatVersion 7.
@@ -99,7 +99,7 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     expect(data['valid']).toBe(true);
     expect(errors).toEqual([]);
     expect(withoutFieldOnlyInCode(data['warnings'])).toEqual([]);
-    expect(data['summary']).toMatchObject({ types: 56, components: 55 });
+    expect(data['summary']).toMatchObject({ types: 60, components: 59 });
     const spec = readJson(join(dir, 'material3-compose.spec.json'));
     expect(spec['formatVersion']).toBe(48);
     expect(spec['tokens'].modes).toEqual(['light', 'dark']);
@@ -112,7 +112,7 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     expect(card['formatVersion']).toBe(4);
     expect(card['template'].fill).toEqual({ $token: 'primary' });
     const others = readdirSync(join(dir, 'components')).filter((f) => f !== 'card.json');
-    expect(others).toHaveLength(54);
+    expect(others).toHaveLength(58);
   });
 
   it('R25.23 — validation refuses a missing token, a wrong-type one and tokens in an old version', async () => {
@@ -145,7 +145,7 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     expect(by(21)).toBe(0);
     expect(by(23)).toBe(0);
     // F1 (#5529): the 34 (41 after F2, 42 after F3, 51 after F4, 63 after F5, 60 before B2 of #5564 renamed fields, 57 after) `codeOnly` fields of Material 3 are errors below `formatVersion` 24.
-    expect(by(24)).toBe(62);
+    expect(by(24)).toBe(65);
     expect(by(26)).toBe(0);
     expect(by(29)).toBe(0);
     expect(by(30)).toBe(0);
@@ -160,7 +160,25 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
       // B4 (#5347): one more `usage` error (the Transition type) and one for its `arrows` look.
       // D3 (#5527): the library has no sheet (98 `signature` and 98 `ignore` keys fewer) and carries 60 `null`s (45).
       // F1 (#5529): the 34 (41 after F2, 42 after F3, 51 after F4, 63 after F5) `codeOnly` fields of Material 3 are errors below `formatVersion` 24.
-      362 + 3 + 50 + 6 + 71 + 44 + 4 + 1 + 1 - 196 + 60 + 60 + 1 + 1 + 64 + 21 - 3 + 49, // A4 of #5493: the 5 new types add 49 errors (5 `usage`, 5 `codeOnly`, 39 of the new `icon`/color fields). C1 (#5619): the card `enabled` is no longer `codeOnly` (3 fewer), and its `true` value (43) is 1 more.  B2 (#5511): the button's `filled` case, 1 more (no sheet to absorb it); version 27: 64 more errors of the renamed fields and the 21 `field-to-marking` steps of the migration from 26; B2 (#5564): 3 fewer `codeOnly` errors (renamed or removed fields)
+      362 +
+        3 +
+        50 +
+        6 +
+        71 +
+        44 +
+        4 +
+        1 +
+        1 -
+        196 +
+        60 +
+        60 +
+        1 +
+        1 +
+        64 +
+        21 -
+        3 +
+        49 +
+        39, // A5 of #5493: the 4 new item types (usage, codeOnly, format 16 keys) add 39. A4 of #5493: the 5 new types add 49 errors (5 `usage`, 5 `codeOnly`, 39 of the new `icon`/color fields). C1 (#5619): the card `enabled` is no longer `codeOnly` (3 fewer), and its `true` value (43) is 1 more.  B2 (#5511): the button's `filled` case, 1 more (no sheet to absorb it); version 27: 64 more errors of the renamed fields and the 21 `field-to-marking` steps of the migration from 26; B2 (#5564): 3 fewer `codeOnly` errors (renamed or removed fields)
     );
     expect(snapshot(dir)).toEqual(before);
   });
@@ -271,7 +289,7 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
     expect(st.errors).toEqual([
       expect.objectContaining({
         file: 'material3-compose.spec.json',
-        path: 'layers[2].annotationTypes[26].structural',
+        path: 'layers[2].annotationTypes[27].structural',
         message: 'a structural type does not draw: it cannot have a component',
       }),
     ]);
@@ -287,7 +305,7 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
     // The cap of 100 pushes `icons` and `tokens` out of the visible part (the `usage` errors of C1
     // and the `icon` field errors of A3 come first).
     expect(at15.map((e) => e.path).sort()).toEqual(
-      ['layers[2].annotationTypes[26].structural'].sort(),
+      ['layers[2].annotationTypes[27].structural'].sort(),
     );
     expect(by(17)).toBe(0);
     expect(by(18)).toBe(0);
@@ -300,7 +318,7 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
     expect(by(32)).toBe(0);
     // A3 (#5319): each `icon` field is also an error of its `imageVector` mapping (31) and of 43.
     // A4 (#5319): the `<key>Custom` color fields (31) and the `null` values of the free colors (43) come before them.
-    expect(by(31)).toBe(37);
+    expect(by(31)).toBe(34);
     // (the 63 `codeOnly` errors of F1 to F5 take 63 of the 100 places: 44 became 0)
     expect(by(43)).toBe(0);
     // The cap of 100 hides the rest: every visible error is one of the listed versions.
@@ -321,7 +339,25 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
       // B4 (#5347): one more `usage` error (the Transition type) and one for its `arrows` look.
       // D3 (#5527): 196 sheet keys fewer and 60 `null`s (45).
       // F1 (#5529): the 34 (41 after F2, 42 after F3, 51 after F4, 63 after F5) `codeOnly` fields of Material 3 are errors below `formatVersion` 24.
-      363 + 3 + 50 + 8 + 71 + 44 + 4 + 1 + 1 - 196 + 60 + 60 + 1 + 1 + 64 + 21 - 3 + 49, // A4 of #5493: the 5 new types add 49 errors (5 `usage`, 5 `codeOnly`, 39 of the new `icon`/color fields). C1 (#5619): the card `enabled` is no longer `codeOnly` (3 fewer), and its `true` value (43) is 1 more.  B2 (#5511): the button's `filled` case, 1 more (no sheet to absorb it); version 27: 64 more errors of the renamed fields and the 21 `field-to-marking` steps of the migration from 26; B2 (#5564): 3 fewer `codeOnly` errors (renamed or removed fields)
+      363 +
+        3 +
+        50 +
+        8 +
+        71 +
+        44 +
+        4 +
+        1 +
+        1 -
+        196 +
+        60 +
+        60 +
+        1 +
+        1 +
+        64 +
+        21 -
+        3 +
+        49 +
+        39, // A5 of #5493: the 4 new item types (usage, codeOnly, format 16 keys) add 39. A4 of #5493: the 5 new types add 49 errors (5 `usage`, 5 `codeOnly`, 39 of the new `icon`/color fields). C1 (#5619): the card `enabled` is no longer `codeOnly` (3 fewer), and its `true` value (43) is 1 more.  B2 (#5511): the button's `filled` case, 1 more (no sheet to absorb it); version 27: 64 more errors of the renamed fields and the 21 `field-to-marking` steps of the migration from 26; B2 (#5564): 3 fewer `codeOnly` errors (renamed or removed fields)
     );
     expect(snapshot(tela)).toEqual(beforeTela);
   });

@@ -121,7 +121,7 @@ beforeAll(async () => {
     recursive: true,
   });
 
-  // The tabs example with text in the `items` (table) field: the validator refuses it.
+  // The bottom sheet example with text in the `items` (table) field: the validator refuses it.
   cpSync(
     'libraries/material3-compose',
     join(root, 'text-in-table', 'material3-compose'),
@@ -139,8 +139,8 @@ beforeAll(async () => {
     layers: { annotationTypes: { id: string; examples: { values: unknown }[] }[] }[];
   };
   for (const layer of tableJson.layers) {
-    const tabs = layer.annotationTypes.find((t) => t.id === 'tabs');
-    if (tabs) tabs.examples[0]!.values = { items: 'text' };
+    const sheet = layer.annotationTypes.find((t) => t.id === 'bottom-sheet');
+    if (sheet) sheet.examples[0]!.values = { items: 'text' };
   }
   writeFileSync(tableSpec, JSON.stringify(tableJson));
 
@@ -776,21 +776,21 @@ describe('list_components and get_component', () => {
     expect('usage' in got).toBe(false);
   });
 
-  it('get_component of tabs: each example brings the items rows as they are in the file (EX5)', async () => {
+  // A5 (#5493): the tabs have no table anymore (the tabs are child markings); the bottom sheet keeps one.
+  it('get_component of bottom-sheet: each example brings the items rows as they are in the file (EX5)', async () => {
     const got = ok(
       await mcp.call<Component>('get_component', {
         path: 'compose/material3-compose',
-        type: 'tabs',
+        type: 'bottom-sheet',
       }),
     );
-    expect(got.examples).toHaveLength(6);
+    expect(got.examples).toHaveLength(2);
     for (const example of got.examples) {
       const items = example.values?.items;
       expect(Array.isArray(items), example.name).toBe(true);
-      expect((items as { label: string; _id?: string }[]).map((r) => r.label)).toEqual([
-        'Home',
-        'Search',
-        'Profile',
+      expect((items as { label: string }[]).map((r) => r.label).slice(0, 2)).toEqual([
+        'Favorites',
+        'Edit',
       ]);
       expect(JSON.stringify(items), example.name).not.toContain('_id');
     }

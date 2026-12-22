@@ -21,8 +21,11 @@ const LABELS: Record<string, Group[]> = {
   button: [{ names: ['label'] }],
   'extended-fab': [{ names: ['text'] }],
   chip: [{ names: ['label'] }],
-  tabs: [{ names: ['label'], fill: true }],
-  'segmented-button': [{ names: ['label'], fill: true }],
+  // A5 of #5493: tabs, segments and menu items are child types of their own
+  tab: [{ names: ['label'], fill: true }],
+  'leading-icon-tab': [{ names: ['label'] }],
+  'segmented-button-item': [{ names: ['label'] }],
+  'dropdown-menu-item': [{ names: ['text'] }],
   // A4 of #5493: each destination is a child type of its own, so the labels moved to the item components
   'navigation-bar-item': [{ names: ['label'] }],
   'navigation-rail-item': [{ names: ['label'] }],
@@ -38,7 +41,6 @@ const LABELS: Record<string, Group[]> = {
     { names: ['action label'], fill: true },
     { names: ['text'], some: true },
   ],
-  'dropdown-menu': [{ names: ['label', 'value', 'text'] }],
   'text-field': [{ names: ['label', 'value'] }],
   'secure-text-field': [{ names: ['label', 'value'] }],
   'list-item': [{ names: ['title', 'trailing content'] }],

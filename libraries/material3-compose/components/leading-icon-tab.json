@@ -1,0 +1,262 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 7,
+  "id": "leading-icon-tab",
+  "name": "Leading icon tab",
+  "description": "One tab of a tab row with the icon to the left of the text, 48 high (taller when the label wraps); the selected one carries the indicator of its row.",
+  "size": {
+    "width": 137,
+    "height": 48
+  },
+  "sizing": {
+    "width": {
+      "$if": {
+        "$eq": ["$slot.scrollable", "yes"]
+      },
+      "then": "hug",
+      "else": "fill"
+    },
+    "height": "hug"
+  },
+  "preview": {
+    "text": "Home",
+    "icon": "home",
+    "selected": "true"
+  },
+  "template": {
+    "type": "frame",
+    "name": "leading icon tab",
+    "width": {
+      "$if": {
+        "$eq": ["$slot.scrollable", "yes"]
+      },
+      "then": "hug",
+      "else": "fill"
+    },
+    "height": "hug",
+    "minWidth": {
+      "$if": {
+        "$eq": ["$slot.scrollable", "yes"]
+      },
+      "then": {
+        "$field": "$slot.minTabWidth",
+        "default": 90
+      }
+    },
+    "minHeight": 48,
+    "layout": {
+      "type": "row",
+      "padding": [0, 16],
+      "align": "stretch",
+      "justify": "center"
+    },
+    "children": [
+      {
+        "type": "rect",
+        "name": "state",
+        "position": "absolute",
+        "anchors": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+        },
+        "fill": {
+          "$provided": "contentColor",
+          "default": {
+            "$token": "primary"
+          }
+        },
+        "opacity": {
+          "$switch": "$slot.interaction",
+          "cases": {
+            "hovered": {
+              "$token": "state-hover"
+            },
+            "focused": {
+              "$token": "state-focus"
+            },
+            "pressed": {
+              "$token": "state-pressed"
+            }
+          },
+          "default": 0
+        },
+        "visible": {
+          "$and": [
+            {
+              "$var": "sel"
+            },
+            {
+              "$or": [
+                {
+                  "$eq": ["$slot.interaction", "hovered"]
+                },
+                {
+                  "$eq": ["$slot.interaction", "focused"]
+                },
+                {
+                  "$eq": ["$slot.interaction", "pressed"]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "type": "frame",
+        "name": "content",
+        "width": "hug",
+        "minWidth": 24,
+        "height": "fill",
+        "layout": {
+          "type": "row",
+          "gap": 8,
+          "align": "center",
+          "justify": "center"
+        },
+        "children": [
+          {
+            "type": "icon",
+            "name": {
+              "$field": "icon"
+            },
+            "width": 24,
+            "height": 24,
+            "color": {
+              "$provided": "contentColor",
+              "default": {
+                "$token": "primary"
+              }
+            },
+            "visible": {
+              "$has": "icon"
+            }
+          },
+          {
+            "type": "text",
+            "name": "label",
+            "text": {
+              "$field": "text"
+            },
+            "color": {
+              "$provided": "contentColor",
+              "default": {
+                "$token": "primary"
+              }
+            },
+            "visible": {
+              "$has": "text"
+            },
+            "font": {
+              "$token": "title-small",
+              "verticalAlign": "cap-middle"
+            },
+            "height": "fill"
+          },
+          {
+            "type": "rect",
+            "name": "primary indicator",
+            "position": "absolute",
+            "height": 3,
+            "anchors": {
+              "left": 0,
+              "right": 0,
+              "bottom": 0
+            },
+            "cornerRadius": [
+              { "$token": "corner-tab-indicator" },
+              { "$token": "corner-tab-indicator" },
+              0,
+              0
+            ],
+            "fill": {
+              "$token": "primary"
+            },
+            "visible": {
+              "$and": [
+                {
+                  "$var": "sel"
+                },
+                {
+                  "$not": {
+                    "$eq": ["$slot.indicator", "secondary"]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "type": "rect",
+        "name": "secondary indicator",
+        "position": "absolute",
+        "height": 2,
+        "anchors": {
+          "left": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "fill": {
+          "$token": "primary"
+        },
+        "visible": {
+          "$and": [
+            {
+              "$var": "sel"
+            },
+            {
+              "$eq": ["$slot.indicator", "secondary"]
+            }
+          ]
+        }
+      }
+    ],
+    "let": {
+      "sel": {
+        "$or": [
+          {
+            "$and": [
+              {
+                "$has": "$slot.selectedTabIndex"
+              },
+              {
+                "$gte": [
+                  {
+                    "$field": "$sibling.index"
+                  },
+                  {
+                    "$field": "$slot.selectedTabIndex"
+                  }
+                ]
+              },
+              {
+                "$lte": [
+                  {
+                    "$field": "$sibling.index"
+                  },
+                  {
+                    "$field": "$slot.selectedTabIndex"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$and": [
+              {
+                "$not": {
+                  "$has": "$slot.selectedTabIndex"
+                }
+              },
+              {
+                "$field": "selected"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

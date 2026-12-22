@@ -1,5 +1,5 @@
 // Material 3 stage with interaction states (#869), phase ME4 (#916): the `interaction` field of
-// `text-field`, `secure-text-field`, `search-bar`, `dropdown-menu` and `list-item`, following the
+// `text-field`, `secure-text-field`, `search-bar`, `dropdown-menu-item` and `list-item`, following the
 // `button` pattern (ME1, `material3Estados.test.ts`). Reference: Compose `material3` 1.4.0, commit 5113b82a….
 import { describe, expect, it } from 'vitest';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
@@ -338,125 +338,26 @@ describe('list-item (ListTokens.kt)', () => {
   });
 });
 
-describe('dropdown-menu (MenuTokens.kt)', () => {
-  const row = (text: string, leadingIcon: string, selected?: string) => ({
-    text,
-    leadingIcon,
-    trailingIcon: '',
-    enabled: 'true',
-    ...(selected === undefined ? {} : { selected }),
-  });
-  const items = [
-    row('Edit', 'edit', 'true'),
-    row('Share', 'share'),
-    row('Delete', 'delete'),
-  ];
-  const one = items.slice(0, 1);
+describe('dropdown-menu-item (MenuTokens.kt)', () => {
   interactionSuite({
-    id: 'dropdown-menu',
+    id: 'dropdown-menu-item',
     states: FIELD_STATES,
-    hasEnabled: false,
     examples: FIELD_EXAMPLES,
     variants: [
-      { composable: 'DropdownMenu', expanded: 'true', items },
-      {
-        composable: 'ExposedDropdownMenu',
-        expanded: 'false',
-        label: 'Country',
-        value: 'Brazil',
-        items,
-      },
-      {
-        composable: 'ExposedDropdownMenu',
-        expanded: 'true',
-        label: 'Language',
-        value: 'Portuguese',
-        items: one,
-      },
+      { text: 'Edit', leadingIcon: 'edit' },
+      { text: 'Share', trailingIcon: 'share' },
     ],
   });
 
-  it('the description says the state applies to the field and to the selected item', () => {
-    const d =
-      typeOf('dropdown-menu').fields.find((f) => f.key === 'interaction')?.description ??
-      '';
-    expect(d).toMatch(/field/i);
-    expect(d).toMatch(/selected/i);
-  });
-
-  it('the exposed field has the indicator of 2 in primary with focus', () => {
+  it('the state layer covers the item, and only a focused one gets the ring', () => {
     for (const mode of MODES) {
-      const v = {
-        composable: 'ExposedDropdownMenu',
-        expanded: 'false',
-        label: 'Country',
-        value: 'Brazil',
-        items,
-        interaction: 'focused',
-      };
-      expect(strokeOf('dropdown-menu', v, mode, 'indicator')).toEqual({
-        width: 2,
-        color: hex('primary', mode),
-      });
-      expect(paintedWith('dropdown-menu', v, mode, 'label', 'primary')).toBe(true);
-    }
-  });
-
-  it('in the menu only the selected item gets the layer; with no selected item, nothing changes', () => {
-    for (const mode of MODES) {
-      const layers = (its: unknown[], interaction: string) =>
-        visibleNamed(
-          'dropdown-menu',
-          { composable: 'DropdownMenu', expanded: 'true', items: its, interaction },
-          mode,
-          'state',
-        );
-      expect(layers(items, 'hovered')).toHaveLength(1);
-      expect(layers(items, 'none')).toHaveLength(0);
-      const none = items.map((r) => ({ ...r, selected: 'false' }));
-      const base = json(
-        'dropdown-menu',
-        { composable: 'DropdownMenu', expanded: 'true', items: none },
-        mode,
-      );
+      const nodes = (interaction: string, name: string) =>
+        visibleNamed('dropdown-menu-item', { text: 'Edit', interaction }, mode, name);
+      expect(nodes('none', 'state')).toHaveLength(0);
       for (const interaction of FIELD_STATES)
-        expect(
-          json(
-            'dropdown-menu',
-            { composable: 'DropdownMenu', expanded: 'true', items: none, interaction },
-            mode,
-          ),
-        ).toBe(base);
-    }
-  });
-
-  it('the selected and disabled item ignores the state', () => {
-    for (const mode of MODES) {
-      const its = [{ ...row('Edit', 'edit', 'true'), enabled: 'false' }];
-      const layers = visibleNamed(
-        'dropdown-menu',
-        {
-          composable: 'DropdownMenu',
-          expanded: 'true',
-          items: its,
-          interaction: 'focused',
-        },
-        mode,
-        'state',
-      );
-      expect(layers).toHaveLength(0);
-    }
-  });
-
-  it('the selected and disabled item does not get the secondary-container background', () => {
-    for (const mode of MODES) {
-      const its = [{ ...row('Edit', 'edit', 'true'), enabled: 'false' }];
-      const on = json(
-        'dropdown-menu',
-        { composable: 'DropdownMenu', expanded: 'true', items: its },
-        mode,
-      );
-      expect(on.toLowerCase()).not.toContain(hex('secondary-container', mode));
+        expect(nodes(interaction, 'state')).toHaveLength(1);
+      expect(nodes('focused', 'focus ring')).toHaveLength(1);
+      expect(nodes('hovered', 'focus ring')).toHaveLength(0);
     }
   });
 });

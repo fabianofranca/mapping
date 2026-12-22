@@ -61,6 +61,15 @@ const ROLES: Record<string, Expected> = {
   ),
 };
 
+// A5 of #5493: tabs, segments and menu items are child markings, each with its own role.
+for (const id of ['tab', 'leading-icon-tab'])
+  ROLES[id] = { role: 'tab', label: ['text', 'iconContentDescription'] };
+ROLES['segmented-button-item'] = {
+  role: 'radio',
+  label: ['label', 'iconContentDescription'],
+};
+ROLES['dropdown-menu-item'] = { role: 'menuitem', label: ['text'] };
+
 /** Types that the audit does not read by themselves (they have no `role`; their parts, if any, are still audited). */
 const NO_ROLE = [
   ...['tabs', 'dropdown-menu', 'segmented-button', 'top-app-bar', 'bottom-app-bar'],
@@ -89,6 +98,7 @@ type ExpectedPart = {
 /** The label field of an icon field: `<field>Description`, or `<field>ContentDescription` where Compose names it so (B2 of #5564). */
 const descriptionKey = (id: string, key: string): string =>
   (id === 'chip' && key.endsWith('Icon')) ||
+  ['tab', 'leading-icon-tab', 'segmented-button-item'].includes(id) ||
   (id === 'bottom-app-bar' && key === 'floatingActionButton')
     ? `${key}ContentDescription`
     : `${key}Description`;
@@ -104,20 +114,7 @@ const field = (
   label: [label],
   ...(required === undefined ? {} : { required }),
 });
-const row = (
-  id: string,
-  table: string,
-  role: string,
-  columns: string[],
-): ExpectedPart => ({
-  id,
-  when: table,
-  role,
-  label: columns.map((c) => `${table}.${c}`),
-});
-const NAVIGATION_ITEM = row('item', 'items', 'tab', ['label', 'iconDescription']);
-
-/** Decision 11: the parts by field and by table row. */
+/** Decision 11: the parts by field. */
 const PARTS: Record<string, ExpectedPart[]> = {
   'top-app-bar': ['navigationIcon', 'actionIcon1', 'actionIcon2'].map((k) =>
     field(k, 'button'),
@@ -152,9 +149,6 @@ const PARTS: Record<string, ExpectedPart[]> = {
       required: false,
     },
   ],
-  tabs: [{ ...NAVIGATION_ITEM, id: 'tab' }],
-  'dropdown-menu': [row('item', 'items', 'menuitem', ['text'])],
-  'segmented-button': [row('option', 'options', 'radio', ['label', 'iconDescription'])],
 };
 
 /** The new optional `string` fields (`<field>Description`) and the new columns (`iconDescription`). */
@@ -167,12 +161,10 @@ const NEW_FIELDS: Record<string, string[]> = {
   chip: ['leadingIcon', 'trailingIcon'],
   switch: ['thumbIcon'],
   'swipe-to-dismiss': ['icon'],
+  tab: ['icon'],
+  'leading-icon-tab': ['icon'],
+  'segmented-button-item': ['icon'],
 };
-const NEW_COLUMNS: Record<string, string> = {
-  tabs: 'items',
-  'segmented-button': 'options',
-};
-
 const accessibilityOf = (id: string) => typeAccessibility(spec, typeOf(id));
 
 describe('Material 3 (Compose): accessibility of the library (A4, decision 11)', () => {
@@ -293,7 +285,7 @@ describe('Material 3 (Compose): accessibility of the library (A4, decision 11)',
   });
 });
 
-describe('Material 3 (Compose): the label fields and columns are new, optional and complete', () => {
+describe('Material 3 (Compose): the label fields are new, optional and complete', () => {
   const find = (type: SpecAnnotationType, key: string) =>
     type.fields.find((f) => f.key === key);
 
@@ -312,18 +304,6 @@ describe('Material 3 (Compose): the label fields and columns are new, optional a
         ).toBeUndefined();
         expect(find(type, key), `${id}.${key}: the icon field`).toBeDefined();
       }
-    },
-  );
-
-  it.each(Object.entries(NEW_COLUMNS))(
-    '%s: the table has the optional iconDescription column',
-    (id, table) => {
-      const f = find(typeOf(id), table);
-      expect(f?.type).toBe('table');
-      if (f?.type !== 'table') return;
-      const column = f.columns.find((c) => c.key === 'iconDescription');
-      expect(column?.type).toBe('string');
-      expect(column?.required ?? false).toBe(false);
     },
   );
 
@@ -491,7 +471,7 @@ describe('Material 3 (Compose): the Fidelity cites the Compose and the roadmap i
     },
   );
 
-  it.each(['chip', 'segmented-button'])(
+  it.each(['chip', 'segmented-button-item'])(
     '%s: the Fidelity records the role of the base case and no longer cites the role-by-case roadmap',
     (id) => {
       const f = fidelity(id);
@@ -504,10 +484,6 @@ describe('Material 3 (Compose): the Fidelity cites the Compose and the roadmap i
     const f = fidelity('chip');
     expect(f).toContain('Role.Checkbox');
     expect(f).toContain('accessibility.variants');
-  });
-
-  it('the segmented button Fidelity says a case cannot change parts', () => {
-    expect(fidelity('segmented-button')).toMatch(/cannot change `parts`/);
   });
 
   it('the docs that registered the minimum as text no longer say it is not a field of the type', () => {

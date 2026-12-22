@@ -57,7 +57,7 @@ TextField(    // style outlined: OutlinedTextField (same parameters)
 
 `code` notes (what the tool hands to the agent):
 
-> `value` and `onValueChange` bind to a screen state. A filled `label`, `placeholder` and `supportingText` become `{ Text(<field>) }`; `leadingIcon` and `trailingIcon` become `{ Icon(Icons.Filled.<name>, contentDescription = null) }`. `maxLines` is only included when filled; filled and outlined do not require opt-in. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).
+> `value` and `onValueChange` bind to a screen state. A filled `label`, `placeholder` and `supportingText` become `{ Text(<field>) }`; `leadingIcon` and `trailingIcon` become `{ Icon(Icons.Filled.<name>, contentDescription = null) }`. `maxLines` is only included when filled; filled and outlined do not require opt-in. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). As the anchor of an exposed dropdown menu (`dropdown-menu` with `composable` ExposedDropdownMenu): `readOnly = true`, `onValueChange = {}`, `trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) }` and `Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable)`, inside the `ExposedDropdownMenuBox`.
 
 ## Examples
 

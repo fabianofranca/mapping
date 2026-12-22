@@ -9,6 +9,7 @@ import { resolveTokens } from '../../src/model/components/tokens';
 import { defaultValues } from '../../src/model/libraryDrawing';
 import { absoluteBoxes, walk } from '../../src/model/components/scene';
 import type { PathNode, SceneNode, TextNode } from '../../src/model/components/scene';
+import { drawComposed } from '../support/material3Composed';
 import { drawIn, files, solid, plainTokens } from '../support/material3Library';
 
 const catalog = buildCatalog(files);
@@ -63,8 +64,6 @@ const box = (d: Drawing, name: string) => {
 };
 const fillOf = (d: Drawing, name: string): string | undefined =>
   solid(named(d, name)?.fills ?? []);
-const strokeOf = (d: Drawing, name: string): string | undefined =>
-  solid(named(d, name)?.stroke?.paints ?? []);
 /** The icon drawn inside the `name` node: the `PathNode`, the icon node's box and the color. */
 const iconIn = (d: Drawing, name: string) => {
   const holder = named(d, name);
@@ -323,6 +322,8 @@ describe('M4 group A — bottom-app-bar', () => {
 describe('M4 group A — dropdown-menu', () => {
   const items = (rows: Record<string, string>[]): Values =>
     ({ items: rows }) as unknown as Values;
+  const composedItems = (values: Values, mode: Mode = 'light') =>
+    composed({ composable: 'DropdownMenu', ...values }, mode);
   const menu = (extra: Record<string, unknown> = {}): Values =>
     ({
       composable: 'DropdownMenu',
@@ -335,9 +336,23 @@ describe('M4 group A — dropdown-menu', () => {
       ...extra,
     }) as unknown as Values;
 
+  // The items are child markings: the menu and its items are laid out and drawn together.
+  const composed = (values: Values, mode: Mode = 'light', anchorWidth?: number) =>
+    drawComposed(
+      'dropdown-menu',
+      values,
+      mode,
+      { width: 412, height: 400 },
+      anchorWidth,
+    ) as unknown as Drawing;
+  const menuBoth = (values: Values) => ({
+    light: composed(values),
+    dark: composed(values, 'dark'),
+  });
+
   it('menu: surface-container, extra-small shape (4), level 2 shadow and vertical padding of 8', () => {
     for (const mode of MODES) {
-      const d = both('dropdown-menu', menu())[mode];
+      const d = menuBoth(menu())[mode];
       const m = box(d, 'menu');
       expect('cornerRadius' in m.node && m.node.cornerRadius).toBe(
         num('corner-extra-small'),
@@ -361,7 +376,7 @@ describe('M4 group A — dropdown-menu', () => {
 
   it('item: text in label-large (14/20/500/0.1) on-surface, 24 leading icon in on-surface-variant 12 from the edge and text at 48', () => {
     for (const mode of MODES) {
-      const d = both('dropdown-menu', menu())[mode];
+      const d = menuBoth(menu())[mode];
       const label = textIn(d, 'item')!;
       expect(label.text).toBe('Edit');
       expect(fontOf(label)).toEqual(scale('label-large'));
@@ -376,8 +391,7 @@ describe('M4 group A — dropdown-menu', () => {
 
   it('disabled item: text and icons in on-surface at 0.38 (state-disabled-content)', () => {
     for (const mode of MODES) {
-      const d = drawBox(
-        'dropdown-menu',
+      const d = composedItems(
         items([
           {
             text: 'Delete',
@@ -386,8 +400,6 @@ describe('M4 group A — dropdown-menu', () => {
             enabled: 'false',
           },
         ]),
-        200,
-        160,
         mode,
       );
       const label = textIn(d, 'item')!;
@@ -407,11 +419,8 @@ describe('M4 group A — dropdown-menu', () => {
   });
 
   it('trailing icon: 24 in on-surface-variant, 12 from the right edge', () => {
-    const d = drawBox(
-      'dropdown-menu',
+    const d = composedItems(
       items([{ text: 'Save', leadingIcon: '', trailingIcon: 'check', enabled: 'true' }]),
-      200,
-      160,
     );
     const item = box(d, 'item');
     const icon = iconIn(d, 'item')!;
@@ -424,134 +433,34 @@ describe('M4 group A — dropdown-menu', () => {
   it('a one-line item is 48 (minHeight) and the long-text one grows with the lines', () => {
     const long =
       'A very long item text that needs to wrap onto more than one line inside the menu';
-    const d = drawBox(
-      'dropdown-menu',
-      items([{ text: long, enabled: 'true' }]),
-      200,
-      160,
-    );
+    const d = composedItems(items([{ text: long, enabled: 'true' }]));
     expect(box(d, 'item').height).toBeGreaterThan(48);
-    const short = drawBox(
-      'dropdown-menu',
-      items([{ text: 'Ok', enabled: 'true' }]),
-      200,
-      160,
-    );
+    const short = composedItems(items([{ text: 'Ok', enabled: 'true' }]));
     expect(box(short, 'item').height).toBe(48);
   });
 
   it('menu: width between 112 and 280 (DropdownMenuItemDefaultMinWidth and MaxWidth)', () => {
-    const wide = drawBox('dropdown-menu', menu(), 400, 200);
-    expect(box(wide, 'menu').width).toBe(280);
-    const narrow = drawBox('dropdown-menu', menu(), 80, 200);
-    expect(box(narrow, 'menu').width).toBe(112);
-    const regular = drawBox('dropdown-menu', menu(), 200, 160);
-    expect(box(regular, 'menu').width).toBe(200);
+    const width = (text: string) =>
+      box(composedItems(items([{ text, enabled: 'true' }])), 'menu').width;
+    expect(
+      width('A very long item text that needs more than the widest menu allows'),
+    ).toBeCloseTo(280, -1);
+    expect(width('Ok')).toBe(112);
   });
 
-  it('exposed: 56 field (filled) in surface-container-highest with a 1 indicator in on-surface-variant, and the menu right below with the width of the field', () => {
+  it('exposed: the menu takes the width of the field it is anchored to, its items 16 from the edge', () => {
     for (const mode of MODES) {
-      const d = drawBox(
-        'dropdown-menu',
-        menu({
-          composable: 'ExposedDropdownMenu',
-          label: 'Language',
-          value: 'Portuguese',
-        }),
-        412,
-        300,
-        mode,
-      );
-      const field = box(d, 'field');
-      expect([field.y, field.height]).toEqual([0, 56]);
-      expect(fillOf(d, 'background')).toBe(tok('surface-container-highest', mode));
-      expect(strokeOf(d, 'indicator')).toBe(tok('on-surface-variant', mode));
-      expect(named(d, 'indicator')?.stroke).toMatchObject({
-        width: 1,
-        sides: ['bottom'],
-      });
+      const d = composed(menu({ composable: 'ExposedDropdownMenu' }), mode, 300);
       const m = box(d, 'menu');
-      expect([m.y, m.width]).toEqual([56, 412]);
+      expect(m.width).toBe(300);
       // ExposedDropdownMenuDefaults.ItemContentPadding: 16 on the items
       expect(box(d, 'item').x - m.x).toBe(0);
       expect(iconIn(d, 'item')!.box.x - box(d, 'item').x).toBe(16);
     }
   });
 
-  it('exposed: 12/16 label over the 16/24 value when there is a value; in body-large when empty', () => {
-    const filled = drawBox(
-      'dropdown-menu',
-      menu({
-        composable: 'ExposedDropdownMenu',
-        expanded: 'false',
-        label: 'Country',
-        value: 'Brazil',
-      }),
-      280,
-      200,
-    );
-    expect(fontOf(textIn(filled, 'label')!)).toEqual(scale('body-small'));
-    expect(fontOf(textIn(filled, 'value')!)).toEqual(scale('body-large'));
-    expect(solid(textIn(filled, 'label')!.fills)).toBe(
-      tok('on-surface-variant', 'light'),
-    );
-    expect(solid(textIn(filled, 'value')!.fills)).toBe(tok('on-surface', 'light'));
-    const empty = drawBox(
-      'dropdown-menu',
-      menu({
-        composable: 'ExposedDropdownMenu',
-        expanded: 'false',
-        label: 'Country',
-        value: '',
-      }),
-      280,
-      200,
-    );
-    expect(fontOf(textIn(empty, 'label')!)).toEqual(scale('body-large'));
-    expect(textIn(empty, 'value')).toBeUndefined();
-  });
-
-  it('exposed: 24 arrow in on-surface-variant 12 from the right, down when closed and up when open; closed hides the menu', () => {
-    for (const mode of MODES) {
-      const closed = drawBox(
-        'dropdown-menu',
-        menu({
-          composable: 'ExposedDropdownMenu',
-          expanded: 'false',
-          label: 'Country',
-          value: 'Brazil',
-        }),
-        280,
-        200,
-        mode,
-      );
-      const arrow = iconIn(closed, 'field')!;
-      expect(named(closed, 'arrow_drop_down')).toBeDefined();
-      expect(named(closed, 'arrow_drop_up')).toBeUndefined();
-      expect(arrow.color).toBe(tok('on-surface-variant', mode));
-      expect([arrow.box.width, 280 - (arrow.box.x + arrow.box.width)]).toEqual([24, 12]);
-      expect(named(closed, 'menu')).toBeUndefined();
-      const open = drawBox(
-        'dropdown-menu',
-        menu({ composable: 'ExposedDropdownMenu', label: 'Country', value: 'Brazil' }),
-        280,
-        300,
-        mode,
-      );
-      expect(named(open, 'arrow_drop_up')).toBeDefined();
-      expect(named(open, 'arrow_drop_down')).toBeUndefined();
-    }
-  });
-
-  it('closed menu (expanded=false) does not draw the menu; an icon outside the set warns', () => {
-    const closed = drawBox('dropdown-menu', menu({ expanded: 'false' }), 200, 160);
-    expect(named(closed, 'menu')).toBeUndefined();
-    const bad = drawBox(
-      'dropdown-menu',
-      items([{ text: 'X', leadingIcon: 'Does-not-exist', enabled: 'true' }]),
-      200,
-      160,
-    );
-    expect(bad.warnings.some((w) => /unknown icon/.test(w))).toBe(true);
+  it('closed (expanded false) hides the menu', () => {
+    const d = composed(menu({ expanded: 'false' }));
+    expect(named(d, 'menu')).toBeUndefined();
   });
 });

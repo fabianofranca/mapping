@@ -30,7 +30,10 @@ function beforeCatalog() {
   try {
     return buildCatalog(
       files.map((f) => {
-        const id = IDS.find((x) => f.path === `components/${x}.json`);
+        // A5 of #5493 redrew the dropdown menu (its items are child markings): there is nothing of before to compare.
+        const id = IDS.filter((x) => x !== 'dropdown-menu').find(
+          (x) => f.path === `components/${x}.json`,
+        );
         if (id === undefined) return f;
         const text = gitShowAtHead(`libraries/material3-compose/components/${id}.json`);
         return { ...f, text };
@@ -534,26 +537,6 @@ describe('empty fields draw what they drew before', () => {
     ['alert-dialog', { ...DIALOG, composable: 'BasicAlertDialog' }],
     ['alert-dialog', { confirmButton: 'OK' }],
     ['alert-dialog', {}],
-    ['dropdown-menu', { composable: 'DropdownMenu', items: ITEMS }],
-    ['dropdown-menu', { composable: 'DropdownMenu', items: ITEMS, expanded: 'false' }],
-    [
-      'dropdown-menu',
-      {
-        composable: 'ExposedDropdownMenu',
-        items: ITEMS,
-        label: 'Country',
-        value: 'Brazil',
-      },
-    ],
-    [
-      'dropdown-menu',
-      {
-        composable: 'ExposedDropdownMenu',
-        items: ITEMS,
-        label: 'Country',
-        interaction: 'focused',
-      },
-    ],
   ];
   for (const [id, values] of cases)
     for (const mode of ['light', 'dark'] as const)

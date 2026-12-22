@@ -276,23 +276,20 @@ const MISSING_TODAY: string[] = [
   'spec:migrations[].steps[].op=copy-field',
   // Steps that create markings (formatVersion 48, delivery #5493, A1): the Material 3 library adopts them in A4 to A6;
   // covered by tests/model/migrationChildren.test.ts.
-  'spec:migrations[].steps[].op=fields-to-anchor',
-  'spec:migrations[].steps[].anchor',
-  'spec:migrations[].steps[].anchor.align',
   'spec:migrations[].steps[].anchor.align=center',
   'spec:migrations[].steps[].anchor.align=corner-end',
   'spec:migrations[].steps[].anchor.align=corner-start',
   'spec:migrations[].steps[].anchor.align=end',
-  'spec:migrations[].steps[].anchor.align=start',
-  'spec:migrations[].steps[].anchor.side',
-  'spec:migrations[].steps[].anchor.side=bottom',
   'spec:migrations[].steps[].anchor.side=end',
   'spec:migrations[].steps[].anchor.side=start',
   'spec:migrations[].steps[].anchor.side=top',
-  'spec:migrations[].steps[].fields',
   'spec:migrations[].steps[].property=align',
   'spec:migrations[].steps[].property=justify',
   'spec:migrations[].steps[].property=span',
+  // A5 (#5493): the tab row and the segmented row lay out child markings in a slot, so no distributed library
+  // repeats with a `repeat.layout` anymore; covered by tests/model/components.
+  'component:node.repeat.distribute',
+  'component:node.repeat.layout',
   // `weightFill` (formatVersion 47, stage #5622, WF4): no distributed library cites it (decision 17: Material 3 follows in
   // a later stage); covered by tests/model/weightFillCode.test.ts, libraryMigrationWeightFill.test.ts and
   // tests/mcp/codeHintsWeightFill.test.ts.
@@ -398,7 +395,6 @@ const MISSING_TODAY: string[] = [
   // layoutDirection.test.ts, tests/mcp/directionRaster.test.ts and by script R27.
   'component:node.direction',
   // The logical anchors `start` and `end` already have an example: the arrow of the Material 3 tooltip (stage #1096, R5).
-  'component:cond.$direction',
   'component:node.icon.mirror',
   // Anchor (stage #1096, R3 and R5): `anchor` on the component root and the `$anchor.*` already have an example in the tooltip,
   // the badge and the Material 3 menu, and the `mirror` of `path`, in the tooltip arrow (R5).

@@ -1,37 +1,19 @@
 {
   "format": "mapping-component",
-  "formatVersion": 4,
+  "formatVersion": 7,
   "id": "tabs",
   "name": "Tabs",
-  "description": "Row of 48 tabs (72 with the icon above the text): 3 indicator in primary, the label size on the primary ones and the tab width on the secondary ones; the scrollable ones have a 52 inset and tabs of at least 90.",
+  "description": "Row of tabs: the tabs are its child markings (`tab` or `leading-icon-tab`), which give the row its height; fixed rows split the width equally, scrollable ones have a 52 inset and tabs of at least 90.",
   "size": {
     "width": 412,
-    "height": 72
+    "height": 48
   },
   "sizing": {
     "width": "fill",
-    "height": 48
+    "height": "hug"
   },
   "preview": {
-    "items": [
-      {
-        "label": "Home",
-        "icon": "home",
-        "selected": "true"
-      },
-      {
-        "label": "Buscar",
-        "icon": "search",
-        "selected": "false"
-      },
-      {
-        "label": "Perfil",
-        "icon": "person",
-        "selected": "false"
-      }
-    ],
-    "style": "primary",
-    "iconPosition": "top"
+    "style": "primary"
   },
   "template": {
     "type": "frame",
@@ -39,8 +21,11 @@
     "fill": {
       "$var": "cFill"
     },
+    "width": "fill",
+    "height": "hug",
+    "minHeight": 48,
     "layout": {
-      "type": "none"
+      "type": "column"
     },
     "children": [
       {
@@ -59,1374 +44,215 @@
           "width": 1,
           "align": "inside",
           "sides": ["bottom"]
-        }
+        },
+        "position": "absolute"
       },
       {
-        "type": "frame",
-        "name": "fixed tabs",
-        "anchors": {
-          "left": 0,
-          "right": 0,
-          "top": 0,
-          "bottom": 0
-        },
-        "visible": {
-          "$not": {
-            "$or": [
-              {
-                "$eq": ["style", "primary-scrollable"]
-              },
-              {
-                "$eq": ["style", "secondary-scrollable"]
-              }
-            ]
-          }
-        },
-        "layout": {
-          "type": "row"
-        },
-        "children": [
-          {
-            "type": "repeat",
-            "name": "tabs",
-            "field": "items",
-            "direction": "row",
-            "distribute": "fill",
-            "width": "fill",
-            "height": "fill",
-            "template": {
-              "type": "frame",
-              "name": "tab",
-              "width": "fill",
-              "height": "fill",
-              "layout": {
-                "type": "none"
-              },
-              "children": [
-                {
-                  "type": "rect",
-                  "name": "state",
-                  "anchors": {
-                    "left": 0,
-                    "right": 0,
-                    "top": 0,
-                    "bottom": 0
-                  },
-                  "fill": {
-                    "$var": "stateInk"
-                  },
-                  "opacity": {
-                    "$switch": "interaction",
-                    "cases": {
-                      "hovered": {
-                        "$token": "state-hover"
-                      },
-                      "focused": {
-                        "$token": "state-focus"
-                      },
-                      "pressed": {
-                        "$token": "state-pressed"
-                      }
-                    },
-                    "default": 0
-                  },
-                  "visible": {
-                    "$and": [
-                      {
-                        "$var": "sel"
-                      },
-                      {
-                        "$not": {
-                          "$eq": ["interaction", "none"]
-                        }
-                      }
-                    ]
-                  }
-                },
-                {
-                  "type": "frame",
-                  "name": "body",
-                  "anchors": {
-                    "left": 0,
-                    "right": 0,
-                    "top": 0,
-                    "bottom": 0
-                  },
-                  "layout": {
-                    "type": "row",
-                    "padding": [0, 16],
-                    "align": "stretch",
-                    "justify": "center"
-                  },
-                  "children": [
-                    {
-                      "type": "frame",
-                      "name": "content",
-                      "width": "hug",
-                      "minWidth": 24,
-                      "height": "fill",
-                      "layout": {
-                        "type": "none"
-                      },
-                      "children": [
-                        {
-                          "type": "frame",
-                          "name": "stack",
-                          "anchors": {
-                            "left": 0,
-                            "right": 0,
-                            "top": 0,
-                            "bottom": 0
-                          },
-                          "layout": {
-                            "type": {
-                              "$if": {
-                                "$and": [
-                                  {
-                                    "$has": "icon"
-                                  },
-                                  {
-                                    "$has": "label"
-                                  },
-                                  {
-                                    "$not": {
-                                      "$eq": ["iconPosition", "leading"]
-                                    }
-                                  }
-                                ]
-                              },
-                              "then": "column",
-                              "else": "row"
-                            },
-                            "gap": {
-                              "$if": {
-                                "$eq": ["iconPosition", "leading"]
-                              },
-                              "then": 8,
-                              "else": 0
-                            },
-                            "padding": {
-                              "$if": {
-                                "$and": [
-                                  {
-                                    "$has": "icon"
-                                  },
-                                  {
-                                    "$has": "label"
-                                  },
-                                  {
-                                    "$not": {
-                                      "$eq": ["iconPosition", "leading"]
-                                    }
-                                  }
-                                ]
-                              },
-                              "then": {
-                                "$if": {
-                                  "$gt": [
-                                    {
-                                      "$lines": "stacked label"
-                                    },
-                                    1
-                                  ]
-                                },
-                                "then": 0,
-                                "else": [0, 0, 8, 0]
-                              },
-                              "else": 0
-                            },
-                            "align": "center",
-                            "justify": {
-                              "$if": {
-                                "$and": [
-                                  {
-                                    "$has": "icon"
-                                  },
-                                  {
-                                    "$has": "label"
-                                  },
-                                  {
-                                    "$not": {
-                                      "$eq": ["iconPosition", "leading"]
-                                    }
-                                  }
-                                ]
-                              },
-                              "then": "end",
-                              "else": "center"
-                            }
-                          },
-                          "children": [
-                            {
-                              "type": "icon",
-                              "name": {
-                                "$field": "icon"
-                              },
-                              "width": 24,
-                              "height": 24,
-                              "color": {
-                                "$var": "ink"
-                              },
-                              "visible": {
-                                "$has": "icon"
-                              }
-                            },
-                            {
-                              "type": "text",
-                              "name": "label",
-                              "text": {
-                                "$field": "label"
-                              },
-                              "font": {
-                                "$token": "title-small",
-                                "verticalAlign": "cap-middle"
-                              },
-                              "color": {
-                                "$var": "ink"
-                              },
-                              "visible": {
-                                "$and": [
-                                  {
-                                    "$has": "label"
-                                  },
-                                  {
-                                    "$not": {
-                                      "$and": [
-                                        {
-                                          "$has": "icon"
-                                        },
-                                        {
-                                          "$has": "label"
-                                        },
-                                        {
-                                          "$not": {
-                                            "$eq": ["iconPosition", "leading"]
-                                          }
-                                        }
-                                      ]
-                                    }
-                                  }
-                                ]
-                              },
-                              "height": "fill"
-                            },
-                            {
-                              "type": "text",
-                              "name": "stacked label",
-                              "text": {
-                                "$field": "label"
-                              },
-                              "font": {
-                                "$token": "title-small",
-                                "align": "center",
-                                "maxLines": 2
-                              },
-                              "color": {
-                                "$var": "ink"
-                              },
-                              "visible": {
-                                "$and": [
-                                  {
-                                    "$has": "icon"
-                                  },
-                                  {
-                                    "$has": "label"
-                                  },
-                                  {
-                                    "$not": {
-                                      "$eq": ["iconPosition", "leading"]
-                                    }
-                                  }
-                                ]
-                              },
-                              "height": "hug",
-                              "width": "fill",
-                              "baselinePadding": {
-                                "top": 20,
-                                "bottom": 9
-                              }
-                            }
-                          ]
-                        },
-                        {
-                          "type": "rect",
-                          "name": "primary indicator",
-                          "height": 3,
-                          "anchors": {
-                            "left": 0,
-                            "right": 0,
-                            "bottom": 0
-                          },
-                          "cornerRadius": 3,
-                          "fill": {
-                            "$token": "primary"
-                          },
-                          "visible": {
-                            "$and": [
-                              {
-                                "$var": "sel"
-                              },
-                              {
-                                "$not": {
-                                  "$or": [
-                                    {
-                                      "$eq": ["style", "secondary"]
-                                    },
-                                    {
-                                      "$eq": ["style", "secondary-scrollable"]
-                                    }
-                                  ]
-                                }
-                              }
-                            ]
-                          }
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "name": "secondary indicator",
-                  "height": 3,
-                  "anchors": {
-                    "left": 0,
-                    "right": 0,
-                    "bottom": 0
-                  },
-                  "stroke": {
-                    "color": {
-                      "$token": "primary"
-                    },
-                    "width": 3,
-                    "align": "inside",
-                    "sides": ["bottom"]
-                  },
-                  "visible": {
-                    "$and": [
-                      {
-                        "$var": "sel"
-                      },
-                      {
-                        "$or": [
-                          {
-                            "$eq": ["style", "secondary"]
-                          },
-                          {
-                            "$eq": ["style", "secondary-scrollable"]
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                }
-              ],
-              "let": {
-                "sel": {
-                  "$or": [
-                    {
-                      "$and": [
-                        {
-                          "$has": "selectedTabIndex"
-                        },
-                        {
-                          "$gte": [
-                            {
-                              "$field": "$index"
-                            },
-                            {
-                              "$field": "selectedTabIndex"
-                            }
-                          ]
-                        },
-                        {
-                          "$lte": [
-                            {
-                              "$field": "$index"
-                            },
-                            {
-                              "$field": "selectedTabIndex"
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    {
-                      "$and": [
-                        {
-                          "$not": {
-                            "$has": "selectedTabIndex"
-                          }
-                        },
-                        {
-                          "$field": "selected"
-                        }
-                      ]
-                    }
-                  ]
-                },
-                "ink": {
-                  "$switch": "contentColor",
-                  "cases": {
-                    "primary": {
-                      "$token": "primary"
-                    },
-                    "onPrimary": {
-                      "$token": "on-primary"
-                    },
-                    "primaryContainer": {
-                      "$token": "primary-container"
-                    },
-                    "onPrimaryContainer": {
-                      "$token": "on-primary-container"
-                    },
-                    "secondary": {
-                      "$token": "secondary"
-                    },
-                    "onSecondary": {
-                      "$token": "on-secondary"
-                    },
-                    "secondaryContainer": {
-                      "$token": "secondary-container"
-                    },
-                    "onSecondaryContainer": {
-                      "$token": "on-secondary-container"
-                    },
-                    "tertiary": {
-                      "$token": "tertiary"
-                    },
-                    "onTertiary": {
-                      "$token": "on-tertiary"
-                    },
-                    "tertiaryContainer": {
-                      "$token": "tertiary-container"
-                    },
-                    "onTertiaryContainer": {
-                      "$token": "on-tertiary-container"
-                    },
-                    "error": {
-                      "$token": "error"
-                    },
-                    "onError": {
-                      "$token": "on-error"
-                    },
-                    "errorContainer": {
-                      "$token": "error-container"
-                    },
-                    "onErrorContainer": {
-                      "$token": "on-error-container"
-                    },
-                    "background": {
-                      "$token": "background"
-                    },
-                    "onBackground": {
-                      "$token": "on-background"
-                    },
-                    "surface": {
-                      "$token": "surface"
-                    },
-                    "onSurface": {
-                      "$token": "on-surface"
-                    },
-                    "surfaceVariant": {
-                      "$token": "surface-variant"
-                    },
-                    "onSurfaceVariant": {
-                      "$token": "on-surface-variant"
-                    },
-                    "surfaceTint": {
-                      "$token": "surface-tint"
-                    },
-                    "inverseSurface": {
-                      "$token": "inverse-surface"
-                    },
-                    "inverseOnSurface": {
-                      "$token": "inverse-on-surface"
-                    },
-                    "inversePrimary": {
-                      "$token": "inverse-primary"
-                    },
-                    "outline": {
-                      "$token": "outline"
-                    },
-                    "outlineVariant": {
-                      "$token": "outline-variant"
-                    },
-                    "scrim": {
-                      "$token": "scrim"
-                    },
-                    "surfaceBright": {
-                      "$token": "surface-bright"
-                    },
-                    "surfaceDim": {
-                      "$token": "surface-dim"
-                    },
-                    "surfaceContainerLowest": {
-                      "$token": "surface-container-lowest"
-                    },
-                    "surfaceContainerLow": {
-                      "$token": "surface-container-low"
-                    },
-                    "surfaceContainer": {
-                      "$token": "surface-container"
-                    },
-                    "surfaceContainerHigh": {
-                      "$token": "surface-container-high"
-                    },
-                    "surfaceContainerHighest": {
-                      "$token": "surface-container-highest"
-                    }
-                  },
-                  "default": {
-                    "$if": {
-                      "$var": "sel"
-                    },
-                    "then": {
-                      "$if": {
-                        "$or": [
-                          {
-                            "$eq": ["style", "secondary"]
-                          },
-                          {
-                            "$eq": ["style", "secondary-scrollable"]
-                          }
-                        ]
-                      },
-                      "then": {
-                        "$token": "on-surface"
-                      },
-                      "else": {
-                        "$token": "primary"
-                      }
-                    },
-                    "else": {
-                      "$token": "on-surface-variant"
-                    }
-                  }
-                },
-                "stateInk": {
-                  "$switch": "contentColor",
-                  "cases": {
-                    "primary": {
-                      "$token": "primary"
-                    },
-                    "onPrimary": {
-                      "$token": "on-primary"
-                    },
-                    "primaryContainer": {
-                      "$token": "primary-container"
-                    },
-                    "onPrimaryContainer": {
-                      "$token": "on-primary-container"
-                    },
-                    "secondary": {
-                      "$token": "secondary"
-                    },
-                    "onSecondary": {
-                      "$token": "on-secondary"
-                    },
-                    "secondaryContainer": {
-                      "$token": "secondary-container"
-                    },
-                    "onSecondaryContainer": {
-                      "$token": "on-secondary-container"
-                    },
-                    "tertiary": {
-                      "$token": "tertiary"
-                    },
-                    "onTertiary": {
-                      "$token": "on-tertiary"
-                    },
-                    "tertiaryContainer": {
-                      "$token": "tertiary-container"
-                    },
-                    "onTertiaryContainer": {
-                      "$token": "on-tertiary-container"
-                    },
-                    "error": {
-                      "$token": "error"
-                    },
-                    "onError": {
-                      "$token": "on-error"
-                    },
-                    "errorContainer": {
-                      "$token": "error-container"
-                    },
-                    "onErrorContainer": {
-                      "$token": "on-error-container"
-                    },
-                    "background": {
-                      "$token": "background"
-                    },
-                    "onBackground": {
-                      "$token": "on-background"
-                    },
-                    "surface": {
-                      "$token": "surface"
-                    },
-                    "onSurface": {
-                      "$token": "on-surface"
-                    },
-                    "surfaceVariant": {
-                      "$token": "surface-variant"
-                    },
-                    "onSurfaceVariant": {
-                      "$token": "on-surface-variant"
-                    },
-                    "surfaceTint": {
-                      "$token": "surface-tint"
-                    },
-                    "inverseSurface": {
-                      "$token": "inverse-surface"
-                    },
-                    "inverseOnSurface": {
-                      "$token": "inverse-on-surface"
-                    },
-                    "inversePrimary": {
-                      "$token": "inverse-primary"
-                    },
-                    "outline": {
-                      "$token": "outline"
-                    },
-                    "outlineVariant": {
-                      "$token": "outline-variant"
-                    },
-                    "scrim": {
-                      "$token": "scrim"
-                    },
-                    "surfaceBright": {
-                      "$token": "surface-bright"
-                    },
-                    "surfaceDim": {
-                      "$token": "surface-dim"
-                    },
-                    "surfaceContainerLowest": {
-                      "$token": "surface-container-lowest"
-                    },
-                    "surfaceContainerLow": {
-                      "$token": "surface-container-low"
-                    },
-                    "surfaceContainer": {
-                      "$token": "surface-container"
-                    },
-                    "surfaceContainerHigh": {
-                      "$token": "surface-container-high"
-                    },
-                    "surfaceContainerHighest": {
-                      "$token": "surface-container-highest"
-                    }
-                  },
-                  "default": {
-                    "$if": {
-                      "$or": [
-                        {
-                          "$eq": ["style", "secondary"]
-                        },
-                        {
-                          "$eq": ["style", "secondary-scrollable"]
-                        }
-                      ]
-                    },
-                    "then": {
-                      "$token": "on-surface"
-                    },
-                    "else": {
-                      "$token": "primary"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        ]
-      },
-      {
-        "type": "frame",
-        "name": "scrollable tabs",
-        "anchors": {
-          "left": 0,
-          "right": 0,
-          "top": 0,
-          "bottom": 0
-        },
-        "visible": {
-          "$or": [
-            {
-              "$eq": ["style", "primary-scrollable"]
-            },
-            {
-              "$eq": ["style", "secondary-scrollable"]
-            }
-          ]
-        },
+        "type": "slot",
+        "id": "tabs",
+        "name": "tabs",
+        "width": "fill",
+        "height": "hug",
+        "minHeight": 48,
+        "clip": true,
         "layout": {
           "type": "row",
+          "align": "stretch",
           "padding": [
             0,
             0,
             0,
             {
-              "$field": "edgePadding",
-              "default": 52
+              "$if": {
+                "$or": [
+                  {
+                    "$eq": ["style", "primary-scrollable"]
+                  },
+                  {
+                    "$eq": ["style", "secondary-scrollable"]
+                  }
+                ]
+              },
+              "then": {
+                "$field": "edgePadding",
+                "default": 52
+              },
+              "else": 0
             }
           ]
         },
-        "children": [
-          {
-            "type": "repeat",
-            "name": "tabs",
-            "field": "items",
-            "direction": "row",
-            "width": "hug",
-            "height": "fill",
-            "template": {
-              "type": "frame",
-              "name": "tab",
-              "width": "hug",
-              "minWidth": {
-                "$field": "minTabWidth",
-                "default": 90
-              },
-              "height": "fill",
-              "layout": {
-                "type": "none"
-              },
-              "children": [
+        "provide": {
+          "indicator": {
+            "$if": {
+              "$or": [
                 {
-                  "type": "rect",
-                  "name": "state",
-                  "anchors": {
-                    "left": 0,
-                    "right": 0,
-                    "top": 0,
-                    "bottom": 0
-                  },
-                  "fill": {
-                    "$var": "stateInk"
-                  },
-                  "opacity": {
-                    "$switch": "interaction",
-                    "cases": {
-                      "hovered": {
-                        "$token": "state-hover"
-                      },
-                      "focused": {
-                        "$token": "state-focus"
-                      },
-                      "pressed": {
-                        "$token": "state-pressed"
-                      }
-                    },
-                    "default": 0
-                  },
-                  "visible": {
-                    "$and": [
-                      {
-                        "$var": "sel"
-                      },
-                      {
-                        "$not": {
-                          "$eq": ["interaction", "none"]
-                        }
-                      }
-                    ]
-                  }
+                  "$eq": ["style", "secondary"]
                 },
                 {
-                  "type": "frame",
-                  "name": "body",
-                  "anchors": {
-                    "left": 0,
-                    "right": 0,
-                    "top": 0,
-                    "bottom": 0
-                  },
-                  "layout": {
-                    "type": "row",
-                    "padding": [0, 16],
-                    "align": "stretch",
-                    "justify": "center"
-                  },
-                  "children": [
-                    {
-                      "type": "frame",
-                      "name": "content",
-                      "width": "hug",
-                      "minWidth": 24,
-                      "height": "fill",
-                      "layout": {
-                        "type": "none"
-                      },
-                      "children": [
-                        {
-                          "type": "frame",
-                          "name": "stack",
-                          "anchors": {
-                            "left": 0,
-                            "right": 0,
-                            "top": 0,
-                            "bottom": 0
-                          },
-                          "layout": {
-                            "type": {
-                              "$if": {
-                                "$and": [
-                                  {
-                                    "$has": "icon"
-                                  },
-                                  {
-                                    "$has": "label"
-                                  },
-                                  {
-                                    "$not": {
-                                      "$eq": ["iconPosition", "leading"]
-                                    }
-                                  }
-                                ]
-                              },
-                              "then": "column",
-                              "else": "row"
-                            },
-                            "gap": {
-                              "$if": {
-                                "$eq": ["iconPosition", "leading"]
-                              },
-                              "then": 8,
-                              "else": 0
-                            },
-                            "padding": {
-                              "$if": {
-                                "$and": [
-                                  {
-                                    "$has": "icon"
-                                  },
-                                  {
-                                    "$has": "label"
-                                  },
-                                  {
-                                    "$not": {
-                                      "$eq": ["iconPosition", "leading"]
-                                    }
-                                  }
-                                ]
-                              },
-                              "then": {
-                                "$if": {
-                                  "$gt": [
-                                    {
-                                      "$lines": "scrollable stacked label"
-                                    },
-                                    1
-                                  ]
-                                },
-                                "then": 0,
-                                "else": [0, 0, 8, 0]
-                              },
-                              "else": 0
-                            },
-                            "align": "center",
-                            "justify": {
-                              "$if": {
-                                "$and": [
-                                  {
-                                    "$has": "icon"
-                                  },
-                                  {
-                                    "$has": "label"
-                                  },
-                                  {
-                                    "$not": {
-                                      "$eq": ["iconPosition", "leading"]
-                                    }
-                                  }
-                                ]
-                              },
-                              "then": "end",
-                              "else": "center"
-                            }
-                          },
-                          "children": [
-                            {
-                              "type": "icon",
-                              "name": {
-                                "$field": "icon"
-                              },
-                              "width": 24,
-                              "height": 24,
-                              "color": {
-                                "$var": "ink"
-                              },
-                              "visible": {
-                                "$has": "icon"
-                              }
-                            },
-                            {
-                              "type": "text",
-                              "name": "label",
-                              "text": {
-                                "$field": "label"
-                              },
-                              "font": {
-                                "$token": "title-small",
-                                "verticalAlign": "cap-middle"
-                              },
-                              "color": {
-                                "$var": "ink"
-                              },
-                              "visible": {
-                                "$and": [
-                                  {
-                                    "$has": "label"
-                                  },
-                                  {
-                                    "$not": {
-                                      "$and": [
-                                        {
-                                          "$has": "icon"
-                                        },
-                                        {
-                                          "$has": "label"
-                                        },
-                                        {
-                                          "$not": {
-                                            "$eq": ["iconPosition", "leading"]
-                                          }
-                                        }
-                                      ]
-                                    }
-                                  }
-                                ]
-                              },
-                              "height": "fill"
-                            },
-                            {
-                              "type": "text",
-                              "name": "scrollable stacked label",
-                              "text": {
-                                "$field": "label"
-                              },
-                              "font": {
-                                "$token": "title-small",
-                                "align": "center",
-                                "maxLines": 2
-                              },
-                              "color": {
-                                "$var": "ink"
-                              },
-                              "visible": {
-                                "$and": [
-                                  {
-                                    "$has": "icon"
-                                  },
-                                  {
-                                    "$has": "label"
-                                  },
-                                  {
-                                    "$not": {
-                                      "$eq": ["iconPosition", "leading"]
-                                    }
-                                  }
-                                ]
-                              },
-                              "height": "hug",
-                              "baselinePadding": {
-                                "top": 20,
-                                "bottom": 9
-                              }
-                            }
-                          ]
-                        },
-                        {
-                          "type": "rect",
-                          "name": "primary indicator",
-                          "height": 3,
-                          "anchors": {
-                            "left": 0,
-                            "right": 0,
-                            "bottom": 0
-                          },
-                          "cornerRadius": 3,
-                          "fill": {
-                            "$token": "primary"
-                          },
-                          "visible": {
-                            "$and": [
-                              {
-                                "$var": "sel"
-                              },
-                              {
-                                "$not": {
-                                  "$or": [
-                                    {
-                                      "$eq": ["style", "secondary"]
-                                    },
-                                    {
-                                      "$eq": ["style", "secondary-scrollable"]
-                                    }
-                                  ]
-                                }
-                              }
-                            ]
-                          }
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "name": "secondary indicator",
-                  "height": 3,
-                  "anchors": {
-                    "left": 0,
-                    "right": 0,
-                    "bottom": 0
-                  },
-                  "stroke": {
-                    "color": {
-                      "$token": "primary"
-                    },
-                    "width": 3,
-                    "align": "inside",
-                    "sides": ["bottom"]
-                  },
-                  "visible": {
-                    "$and": [
-                      {
-                        "$var": "sel"
-                      },
-                      {
-                        "$or": [
-                          {
-                            "$eq": ["style", "secondary"]
-                          },
-                          {
-                            "$eq": ["style", "secondary-scrollable"]
-                          }
-                        ]
-                      }
-                    ]
-                  }
+                  "$eq": ["style", "secondary-scrollable"]
                 }
-              ],
-              "let": {
-                "sel": {
-                  "$or": [
-                    {
-                      "$and": [
-                        {
-                          "$has": "selectedTabIndex"
-                        },
-                        {
-                          "$gte": [
-                            {
-                              "$field": "$index"
-                            },
-                            {
-                              "$field": "selectedTabIndex"
-                            }
-                          ]
-                        },
-                        {
-                          "$lte": [
-                            {
-                              "$field": "$index"
-                            },
-                            {
-                              "$field": "selectedTabIndex"
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    {
-                      "$and": [
-                        {
-                          "$not": {
-                            "$has": "selectedTabIndex"
-                          }
-                        },
-                        {
-                          "$field": "selected"
-                        }
-                      ]
-                    }
-                  ]
+              ]
+            },
+            "then": "secondary",
+            "else": "primary"
+          },
+          "scrollable": {
+            "$if": {
+              "$or": [
+                {
+                  "$eq": ["style", "primary-scrollable"]
                 },
-                "ink": {
-                  "$switch": "contentColor",
-                  "cases": {
-                    "primary": {
-                      "$token": "primary"
-                    },
-                    "onPrimary": {
-                      "$token": "on-primary"
-                    },
-                    "primaryContainer": {
-                      "$token": "primary-container"
-                    },
-                    "onPrimaryContainer": {
-                      "$token": "on-primary-container"
-                    },
-                    "secondary": {
-                      "$token": "secondary"
-                    },
-                    "onSecondary": {
-                      "$token": "on-secondary"
-                    },
-                    "secondaryContainer": {
-                      "$token": "secondary-container"
-                    },
-                    "onSecondaryContainer": {
-                      "$token": "on-secondary-container"
-                    },
-                    "tertiary": {
-                      "$token": "tertiary"
-                    },
-                    "onTertiary": {
-                      "$token": "on-tertiary"
-                    },
-                    "tertiaryContainer": {
-                      "$token": "tertiary-container"
-                    },
-                    "onTertiaryContainer": {
-                      "$token": "on-tertiary-container"
-                    },
-                    "error": {
-                      "$token": "error"
-                    },
-                    "onError": {
-                      "$token": "on-error"
-                    },
-                    "errorContainer": {
-                      "$token": "error-container"
-                    },
-                    "onErrorContainer": {
-                      "$token": "on-error-container"
-                    },
-                    "background": {
-                      "$token": "background"
-                    },
-                    "onBackground": {
-                      "$token": "on-background"
-                    },
-                    "surface": {
-                      "$token": "surface"
-                    },
-                    "onSurface": {
-                      "$token": "on-surface"
-                    },
-                    "surfaceVariant": {
-                      "$token": "surface-variant"
-                    },
-                    "onSurfaceVariant": {
-                      "$token": "on-surface-variant"
-                    },
-                    "surfaceTint": {
-                      "$token": "surface-tint"
-                    },
-                    "inverseSurface": {
-                      "$token": "inverse-surface"
-                    },
-                    "inverseOnSurface": {
-                      "$token": "inverse-on-surface"
-                    },
-                    "inversePrimary": {
-                      "$token": "inverse-primary"
-                    },
-                    "outline": {
-                      "$token": "outline"
-                    },
-                    "outlineVariant": {
-                      "$token": "outline-variant"
-                    },
-                    "scrim": {
-                      "$token": "scrim"
-                    },
-                    "surfaceBright": {
-                      "$token": "surface-bright"
-                    },
-                    "surfaceDim": {
-                      "$token": "surface-dim"
-                    },
-                    "surfaceContainerLowest": {
-                      "$token": "surface-container-lowest"
-                    },
-                    "surfaceContainerLow": {
-                      "$token": "surface-container-low"
-                    },
-                    "surfaceContainer": {
-                      "$token": "surface-container"
-                    },
-                    "surfaceContainerHigh": {
-                      "$token": "surface-container-high"
-                    },
-                    "surfaceContainerHighest": {
-                      "$token": "surface-container-highest"
-                    }
-                  },
-                  "default": {
-                    "$if": {
-                      "$var": "sel"
-                    },
-                    "then": {
-                      "$if": {
-                        "$or": [
-                          {
-                            "$eq": ["style", "secondary"]
-                          },
-                          {
-                            "$eq": ["style", "secondary-scrollable"]
-                          }
-                        ]
-                      },
-                      "then": {
-                        "$token": "on-surface"
-                      },
-                      "else": {
-                        "$token": "primary"
-                      }
-                    },
-                    "else": {
-                      "$token": "on-surface-variant"
-                    }
-                  }
-                },
-                "stateInk": {
-                  "$switch": "contentColor",
-                  "cases": {
-                    "primary": {
-                      "$token": "primary"
-                    },
-                    "onPrimary": {
-                      "$token": "on-primary"
-                    },
-                    "primaryContainer": {
-                      "$token": "primary-container"
-                    },
-                    "onPrimaryContainer": {
-                      "$token": "on-primary-container"
-                    },
-                    "secondary": {
-                      "$token": "secondary"
-                    },
-                    "onSecondary": {
-                      "$token": "on-secondary"
-                    },
-                    "secondaryContainer": {
-                      "$token": "secondary-container"
-                    },
-                    "onSecondaryContainer": {
-                      "$token": "on-secondary-container"
-                    },
-                    "tertiary": {
-                      "$token": "tertiary"
-                    },
-                    "onTertiary": {
-                      "$token": "on-tertiary"
-                    },
-                    "tertiaryContainer": {
-                      "$token": "tertiary-container"
-                    },
-                    "onTertiaryContainer": {
-                      "$token": "on-tertiary-container"
-                    },
-                    "error": {
-                      "$token": "error"
-                    },
-                    "onError": {
-                      "$token": "on-error"
-                    },
-                    "errorContainer": {
-                      "$token": "error-container"
-                    },
-                    "onErrorContainer": {
-                      "$token": "on-error-container"
-                    },
-                    "background": {
-                      "$token": "background"
-                    },
-                    "onBackground": {
-                      "$token": "on-background"
-                    },
-                    "surface": {
-                      "$token": "surface"
-                    },
-                    "onSurface": {
-                      "$token": "on-surface"
-                    },
-                    "surfaceVariant": {
-                      "$token": "surface-variant"
-                    },
-                    "onSurfaceVariant": {
-                      "$token": "on-surface-variant"
-                    },
-                    "surfaceTint": {
-                      "$token": "surface-tint"
-                    },
-                    "inverseSurface": {
-                      "$token": "inverse-surface"
-                    },
-                    "inverseOnSurface": {
-                      "$token": "inverse-on-surface"
-                    },
-                    "inversePrimary": {
-                      "$token": "inverse-primary"
-                    },
-                    "outline": {
-                      "$token": "outline"
-                    },
-                    "outlineVariant": {
-                      "$token": "outline-variant"
-                    },
-                    "scrim": {
-                      "$token": "scrim"
-                    },
-                    "surfaceBright": {
-                      "$token": "surface-bright"
-                    },
-                    "surfaceDim": {
-                      "$token": "surface-dim"
-                    },
-                    "surfaceContainerLowest": {
-                      "$token": "surface-container-lowest"
-                    },
-                    "surfaceContainerLow": {
-                      "$token": "surface-container-low"
-                    },
-                    "surfaceContainer": {
-                      "$token": "surface-container"
-                    },
-                    "surfaceContainerHigh": {
-                      "$token": "surface-container-high"
-                    },
-                    "surfaceContainerHighest": {
-                      "$token": "surface-container-highest"
-                    }
-                  },
-                  "default": {
-                    "$if": {
-                      "$or": [
-                        {
-                          "$eq": ["style", "secondary"]
-                        },
-                        {
-                          "$eq": ["style", "secondary-scrollable"]
-                        }
-                      ]
-                    },
-                    "then": {
-                      "$token": "on-surface"
-                    },
-                    "else": {
-                      "$token": "primary"
-                    }
-                  }
+                {
+                  "$eq": ["style", "secondary-scrollable"]
                 }
+              ]
+            },
+            "then": "yes",
+            "else": "no"
+          },
+          "minTabWidth": {
+            "$field": "minTabWidth",
+            "default": 90
+          },
+          "selectedTabIndex": {
+            "$field": "selectedTabIndex"
+          },
+          "interaction": {
+            "$field": "interaction",
+            "default": "none"
+          },
+          "contentColor": {
+            "$switch": "contentColor",
+            "cases": {
+              "primary": {
+                "$token": "primary"
+              },
+              "onPrimary": {
+                "$token": "on-primary"
+              },
+              "primaryContainer": {
+                "$token": "primary-container"
+              },
+              "onPrimaryContainer": {
+                "$token": "on-primary-container"
+              },
+              "secondary": {
+                "$token": "secondary"
+              },
+              "onSecondary": {
+                "$token": "on-secondary"
+              },
+              "secondaryContainer": {
+                "$token": "secondary-container"
+              },
+              "onSecondaryContainer": {
+                "$token": "on-secondary-container"
+              },
+              "tertiary": {
+                "$token": "tertiary"
+              },
+              "onTertiary": {
+                "$token": "on-tertiary"
+              },
+              "tertiaryContainer": {
+                "$token": "tertiary-container"
+              },
+              "onTertiaryContainer": {
+                "$token": "on-tertiary-container"
+              },
+              "error": {
+                "$token": "error"
+              },
+              "onError": {
+                "$token": "on-error"
+              },
+              "errorContainer": {
+                "$token": "error-container"
+              },
+              "onErrorContainer": {
+                "$token": "on-error-container"
+              },
+              "background": {
+                "$token": "background"
+              },
+              "onBackground": {
+                "$token": "on-background"
+              },
+              "surface": {
+                "$token": "surface"
+              },
+              "onSurface": {
+                "$token": "on-surface"
+              },
+              "surfaceVariant": {
+                "$token": "surface-variant"
+              },
+              "onSurfaceVariant": {
+                "$token": "on-surface-variant"
+              },
+              "surfaceTint": {
+                "$token": "surface-tint"
+              },
+              "inverseSurface": {
+                "$token": "inverse-surface"
+              },
+              "inverseOnSurface": {
+                "$token": "inverse-on-surface"
+              },
+              "inversePrimary": {
+                "$token": "inverse-primary"
+              },
+              "outline": {
+                "$token": "outline"
+              },
+              "outlineVariant": {
+                "$token": "outline-variant"
+              },
+              "scrim": {
+                "$token": "scrim"
+              },
+              "surfaceBright": {
+                "$token": "surface-bright"
+              },
+              "surfaceDim": {
+                "$token": "surface-dim"
+              },
+              "surfaceContainerLowest": {
+                "$token": "surface-container-lowest"
+              },
+              "surfaceContainerLow": {
+                "$token": "surface-container-low"
+              },
+              "surfaceContainer": {
+                "$token": "surface-container"
+              },
+              "surfaceContainerHigh": {
+                "$token": "surface-container-high"
+              },
+              "surfaceContainerHighest": {
+                "$token": "surface-container-highest"
+              }
+            },
+            "default": {
+              "$if": {
+                "$or": [
+                  {
+                    "$eq": ["style", "secondary"]
+                  },
+                  {
+                    "$eq": ["style", "secondary-scrollable"]
+                  }
+                ]
+              },
+              "then": {
+                "$token": "on-surface"
+              },
+              "else": {
+                "$token": "primary"
               }
             }
           }
-        ]
+        }
       }
     ],
     "let": {

@@ -6,6 +6,7 @@ import { gitShowAtHead } from '../support/gitBaseline';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
 import type { SceneNode } from '../../src/model/components/scene';
 import { resolveTokens } from '../../src/model/components/tokens';
+import { drawComposed } from '../support/material3Composed';
 import { drawIn, files, solid, ROOT } from '../support/material3Library';
 
 type Mode = 'light' | 'dark';
@@ -38,7 +39,6 @@ const oldCatalog = headCatalog([
   'switch',
   'checkbox',
   'slider',
-  'segmented-button',
 ]);
 const drawOld = (id: string, values: Values, mode: Mode = 'light') =>
   drawIn(oldCatalog, entryOf(id, oldCatalog), values as never, mode);
@@ -440,14 +440,11 @@ describe('segmented-button space', () => {
     { label: 'Week', icon: null, selected: 'true' },
     { label: 'Month', icon: null, selected: 'false' },
   ];
-  const WIDTH = 328;
-  const segments = (values: Values) => {
-    const { root } = draw('segmented-button', { options, ...values });
-    return named(root, 'segment').map((n) => {
-      const t = (n as unknown as { transform: number[] }).transform;
-      return { x: t[4]!, width: (n as unknown as { width: number }).width };
-    });
-  };
+  // The segments are child markings: their places are the layout's, in whole pixels.
+  const rowOf = (values: Values) =>
+    drawComposed('segmented-button', { options, ...values });
+  const segments = (values: Values) =>
+    rowOf(values).kids.map((n) => ({ x: n.transform[4], width: n.width }));
   it.each([0, 1, 4, 8])(
     'space %s overlaps consecutive segments by that many dp',
     (space) => {
@@ -455,25 +452,17 @@ describe('segmented-button space', () => {
       expect(s).toHaveLength(3);
       expect(s[0]!.x).toBeCloseTo(0, 6);
       for (let k = 0; k < 2; k++)
-        expect(s[k + 1]!.x - s[k]!.x).toBeCloseTo(s[k]!.width - space, 6);
-      const last = s[2]!;
-      expect(last.x + last.width).toBeCloseTo(WIDTH, 6);
-      expect(s[0]!.width).toBeCloseTo((WIDTH + 2 * space) / 3, 6);
+        expect(
+          Math.abs(s[k + 1]!.x - s[k]!.x - (s[k]!.width - space)),
+        ).toBeLessThanOrEqual(1);
     },
   );
-  it('a filled space hides the first divider, which sits on the outline', () => {
-    const { root } = draw('segmented-button', { options, space: 4 });
-    expect(named(root, 'divider')).toHaveLength(2);
-  });
-  it('empty keeps the segments exactly as before', () => {
-    for (const enabled of ['true', 'false'])
-      for (const interaction of ['none', 'hovered', 'pressed'])
-        for (const selection of ['single', 'multi'])
-          sameAsBefore('segmented-button', { options, enabled, interaction, selection });
+  it('empty overlaps by 1, the border width', () => {
+    expect(segments({})).toEqual(segments({ space: 1 }));
   });
   it('selection draws the same in single and multi (it is code only)', () => {
-    expect(draw('segmented-button', { options, selection: 'multi' }).root).toEqual(
-      draw('segmented-button', { options, selection: 'single' }).root,
+    expect(rowOf({ selection: 'multi' }).root).toEqual(
+      rowOf({ selection: 'single' }).root,
     );
   });
 });
