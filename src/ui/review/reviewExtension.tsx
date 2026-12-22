@@ -4,6 +4,7 @@ import {
   ENTRIES_FIELD_PREFIX,
   VALUES_FIELD_PREFIX,
   annotationsOf,
+  arrowLinksOf,
   changeLayerId,
   findTableRow,
   isRecord,
@@ -52,7 +53,7 @@ import { removalFlag } from './removalState';
 import { useReviewOrigin } from './useReview';
 import { OtherChangesSection } from './OtherChanges';
 import { WholeDecision } from './ReviewHeader';
-import { ChangedControls } from './ReviewSummary';
+import { ChangedControls, changedFieldIds } from './ReviewSummary';
 
 // The review in the Details extension point (phase 9.5): builds, for the shown item, what the
 // normal panel asks field by field (markers, badges, ghosts, sections that open, hidden
@@ -310,15 +311,87 @@ function incomingChangeOf(
   return e && !e.whole ? (e.fields.get(field) ?? null) : null;
 }
 
-/** The field has no change (proposal or incoming) while its entity has others. */
-function isUnchanged(
-  args: Pick<ReviewExtensionArgs, 'index' | 'incoming'>,
-  entityId: string,
-  field: string,
-): boolean {
-  const sides = [args.index, args.incoming].map((i) => i.entities.get(entityId));
-  if (sides.some((e) => e?.whole || e?.fields.has(field))) return false;
-  return sides.some((e) => e !== undefined && e.fields.size > 0);
+type Indexes = Pick<ReviewExtensionArgs, 'index' | 'incoming'>;
+
+/** The entity in each side of the review (proposal and what a merge brought in). */
+function sidesOf({ index, incoming }: Indexes, entityId: string) {
+  return [index, incoming].flatMap((i) => i.entities.get(entityId) ?? []);
+}
+
+/** The entity has a change: a field, or its creation or removal. */
+function isChanged(args: Indexes, entityId: string): boolean {
+  return sidesOf(args, entityId).some((e) => e.whole !== null || e.fields.size > 0);
+}
+
+/** A subfield of a changed object is unchanged when both sides hold the same value there. */
+function sameSubfield(e: EntityChanges, field: string): boolean {
+  const sub = subfieldOf(field);
+  const c = sub && e.fields.get(sub.top);
+  return !c || jsonEqual(getIn(c.from, sub.rest), getIn(c.to, sub.rest));
+}
+
+/** The field's own change: its own, or the type swap, which carries the values and the pairs. */
+function holdsChange(e: EntityChanges, field: string): boolean {
+  if (e.fields.has(field) || !sameSubfield(e, field)) return true;
+  return (
+    e.fields.has('type') &&
+    (field.startsWith(VALUES_FIELD_PREFIX) || field.startsWith(ENTRIES_FIELD_PREFIX))
+  );
+}
+
+/** The field has no change and its entity is neither new nor removed (decision 93). */
+function isUnchanged(args: Indexes, entityId: string, field: string): boolean {
+  return !sidesOf(args, entityId).some((e) => e.whole !== null || holdsChange(e, field));
+}
+
+/** The marking's fields each Details section shows; a section with none of them changed leaves. */
+const SECTION_FIELDS: Partial<Record<DetailsSection['kind'], readonly string[]>> = {
+  marking: ['name', 'floating', 'decorative', 'position', 'rect', 'space'],
+  materializedMarking: ['name', 'floating', 'decorative', 'position', 'rect', 'space'],
+  anchor: ['anchor'],
+  materializedAnchor: ['anchor'],
+  childLayout: ['align', 'justify', 'weight', 'span'],
+  image: [
+    'name',
+    'file',
+    'size',
+    'background',
+    'drawingMode',
+    'direction',
+    'classes',
+    'density',
+    'markingColor',
+  ],
+  variants: ['variantGroup'],
+  // No change is ever shown in these: an arrow has no field changes, and the other two draw the project as it is.
+  arrow: [],
+  perspectives: [],
+  design: [],
+};
+
+/** An arrow of the item was created or removed. */
+function hasArrowChange(args: ReviewExtensionArgs): boolean {
+  return [args.project, args.current].some((p) =>
+    arrowLinksOf(p, args.id).some((l) => isChanged(args, l.arrow.id)),
+  );
+}
+
+/** An annotation of the item, or one that leaves it, has a change. */
+function hasAnnotationChange(args: ReviewExtensionArgs): boolean {
+  return [args.index, args.incoming].some(
+    (i) =>
+      (i.annotationsOf.get(args.id)?.length ?? 0) +
+        (i.leaving.get(args.id)?.length ?? 0) >
+      0,
+  );
+}
+
+function sectionChanged(args: ReviewExtensionArgs, section: DetailsSection): boolean {
+  if (section.kind === 'annotations') return hasAnnotationChange(args);
+  if (section.kind === 'annotation') return isChanged(args, section.id);
+  if (section.kind === 'arrowLinks') return hasArrowChange(args);
+  const fields = SECTION_FIELDS[section.kind];
+  return !fields || fields.some((f) => !isUnchanged(args, args.id, f));
 }
 
 /** The Details extension for the item shown in the review. */
@@ -591,6 +664,8 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
     row,
     below,
     unchanged,
+    changedSection: (section) => sectionChanged(args, section),
+    filterable: changedFieldIds([args.index, args.incoming], args.id).length > 0,
     // The decision card and the flags live in the summary above the form (`ReviewSummary`); an item the proposal
     // does not touch has no summary, so its "Only changed" and "Show values" for incoming fields go here.
     header: (entityId) =>

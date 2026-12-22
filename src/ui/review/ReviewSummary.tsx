@@ -1,6 +1,7 @@
 import { useContext } from 'preact/hooks';
 import { t } from '../../i18n';
 import type { Change, Proposal, ReviewTarget } from '../../model';
+import type { FieldChangeIndex } from '../../store/derived';
 import { Button, Choice } from '../controls';
 import { useEditor } from '../EditorContext';
 import { partsText, targetName, valueParts, type ReviewNames } from './changeText';
@@ -93,6 +94,17 @@ const MERGE_TOGGLE = {
   hide: 'review.merge.hideValues',
 } as const;
 
+/** The changed fields of the item and its annotations: with none, there is no "Only changed" to offer. */
+export function changedFieldIds(
+  indexes: readonly FieldChangeIndex[],
+  id: string,
+): string[] {
+  return indexes.flatMap((index) => {
+    const annotations = (index.annotationsOf.get(id) ?? []).map((c) => c.entityId);
+    return previousIds(index, [...new Set([id, ...annotations])]);
+  });
+}
+
 /**
  * "Only changed" and "Show previous / Hide previous" (stage #5229, RV4, D5): in an item with changed fields, the first
  * hides the unchanged ones (UI state, off by default) and the second opens or closes every previous value at once. In a
@@ -103,13 +115,10 @@ export function ChangedControls({ id }: { readonly id: string }) {
   const { review, ui } = useEditor();
   const open = useContext(OpenFieldsContext);
   const words = useMergeReview() ? MERGE_TOGGLE : TOGGLE;
-  const ids = [
-    review.derived.fieldIndex.value,
-    review.derived.incomingIndex.value,
-  ].flatMap((index) => {
-    const annotations = (index.annotationsOf.get(id) ?? []).map((c) => c.entityId);
-    return previousIds(index, [...new Set([id, ...annotations])]);
-  });
+  const ids = changedFieldIds(
+    [review.derived.fieldIndex.value, review.derived.incomingIndex.value],
+    id,
+  );
   if (!open || ids.length === 0) return null;
   const allOpen = ids.every((x) => open.value.has(x));
   return (
