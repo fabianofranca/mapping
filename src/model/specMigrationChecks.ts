@@ -1183,7 +1183,8 @@ function checkChildSlot(step: ChildStepShape, env: StepEnv): void {
     return;
   }
   if (slot.accepts === undefined) return;
-  const taken = slot.accepts.some((item) => {
+  // an item that is not one (a `null`) is reported where the slots are checked, not here
+  const taken = slot.accepts.filter(Boolean).some((item) => {
     const excepted = typeof item === 'string' ? undefined : item.except;
     return resolveTypeItems(env.spec, [item]).some(
       (id) => id === step.childType && !(excepted ?? []).includes(id),
