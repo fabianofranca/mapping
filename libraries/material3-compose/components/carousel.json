@@ -3,7 +3,7 @@
   "formatVersion": 7,
   "id": "carousel",
   "name": "Carousel",
-  "description": "Horizontal carousel of items one carousel-item child per item: multi-browse (large, medium and small items that follow the marking width), uncontained (fixed-width items) and centered-hero (one large item between two small ones). Sizes are those of the Compose strategy at the start of the scroll; scrolling does not exist.",
+  "description": "Horizontal carousel with one carousel-item child per item: multi-browse (large, medium and small items that follow the marking width), uncontained (fixed-width items) and centered-hero (one large item between two small ones). Sizes are those of the Compose strategy at the start of the scroll; scrolling does not exist.",
   "size": {
     "width": 360,
     "height": 205
@@ -12,13 +12,13 @@
     "width": {
       "$switch": "width",
       "cases": {
-        "wrap": "hug",
+        "wrap": 360,
         "fillMaxWidth": "fill-max",
         "fixed": {
           "$field": "fixedWidth"
         }
       },
-      "default": "hug"
+      "default": 360
     },
     "height": {
       "$switch": "height",
@@ -763,21 +763,20 @@
             "name": "content",
             "width": {
               "$if": {
-                "$and": [
-                  { "$eq": ["width", "wrap"] },
+                "$eq": ["composable", "HorizontalCenteredHeroCarousel"]
+              },
+              "then": {
+                "$sub": [
                   {
-                    "$or": [
-                      { "$eq": ["composable", "HorizontalUncontainedCarousel"] },
-                      { "$eq": ["composable", "HorizontalCenteredHeroCarousel"] }
-                    ]
+                    "$var": "availW"
+                  },
+                  {
+                    "$var": "heroStart"
                   }
                 ]
               },
-              "then": "hug",
               "else": {
-                "$if": { "$eq": ["composable", "HorizontalCenteredHeroCarousel"] },
-                "then": { "$sub": [{ "$var": "availW" }, { "$var": "heroStart" }] },
-                "else": { "$var": "availW" }
+                "$var": "availW"
               }
             },
             "height": "fill",

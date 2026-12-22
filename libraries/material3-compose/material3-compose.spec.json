@@ -27972,7 +27972,7 @@
           ],
           "code": {
             "compose": {
-              "symbol": "androidx.compose.material3.carousel.CarouselItemScope",
+              "symbol": "androidx.compose.material3.carousel.CarouselItemScope.maskClip",
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/carousel/CarouselItemScope.kt",
               "notes": "Written inside the carousel's `content` lambda, one branch per child in `position.index` order: a remote image with the app's loader (for example Coil `AsyncImage(model = <image>, contentDescription = <label>, contentScale = ContentScale.Crop, modifier = Modifier.height(205.dp).maskClip(MaterialTheme.shapes.extraLarge))`, outside androidx). `maskClip` belongs to the `CarouselItemScope` and gives the clip that follows the scroll; a filled `label` becomes a `Text(<label>)` over the image, in a `Box`. The width is not written on the item: the carousel gives it."
             }

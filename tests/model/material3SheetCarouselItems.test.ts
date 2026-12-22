@@ -3,7 +3,11 @@
 // siblings, the sheet's rows and what `get_code_hints` writes.
 import { describe, expect, it } from 'vitest';
 import {
+  addComponentMarking,
+  addContainer,
+  applySpecialization,
   approximateMeasurer,
+  layoutAfterOperation,
   codeBlueprint,
   createDrawingCache,
   runLibraryMigrations,
@@ -14,6 +18,7 @@ import { walk } from '../../src/model/components/scene';
 import { catalog as projectCatalog } from '../support/material3Adoption';
 import { files, spec, typeOf } from '../support/material3Library';
 import { layoutNavigation } from '../support/material3NavLayout';
+import { emptyProject } from './fixtures';
 import { libProject, row } from './libraryMigrationFixtures';
 import { idGen } from './specFixtures';
 
@@ -299,5 +304,65 @@ describe('A6 — get_code_hints', () => {
       'carousel-item',
     ]);
     expect(children.map((c) => c.position?.index)).toEqual([0, 1, 2]);
+  });
+});
+
+/** The carousel with `width: wrap` (the default), its items added one at a time and each followed by the layout. */
+function wrapCarousel(composable: string, count: number): number[] {
+  let n = 0;
+  const empty = applySpecialization(emptyProject(), spec, {
+    newId: () => `LS${++n}`,
+    packageSpecName: 'material3-compose.spec.json',
+  });
+  const size = { width: 360, height: 205 };
+  let p = addContainer(empty, { id: 'I1', file: null, ...size } as never);
+  const step = (id: string, typeId: string, values: object, parentId: string | null) => {
+    const next = addComponentMarking(
+      p,
+      projectCatalog,
+      {
+        markingId: id,
+        annotationId: `A_${id}`,
+        containerId: 'I1',
+        parentId,
+        specId: spec.id,
+        typeId,
+        rect: parentId ? { x: 0, y: 0, width: 40, height: 40 } : { x: 0, y: 0, ...size },
+        values: values as never,
+      },
+      approximateMeasurer,
+    );
+    p = layoutAfterOperation(p, next, projectCatalog, approximateMeasurer).project;
+  };
+  step('P', 'carousel', { composable, width: 'wrap', itemWidth: 140 }, null);
+  const width = () => p.markings.find((m) => m.id === 'P')!.rect.width;
+  const widths = [width()];
+  for (let i = 0; i < count; i++) {
+    step(`K${i}`, 'carousel-item', { image: '', label: `L${i}` }, 'P');
+    widths.push(width());
+  }
+  // Editing an item lays the carousel out again.
+  for (let i = 0; i < 3; i++) {
+    p = layoutAfterOperation(p, p, projectCatalog, approximateMeasurer).project;
+    widths.push(width());
+  }
+  return widths;
+}
+
+describe('A6 — a wrap carousel keeps its width', () => {
+  it.each([MULTI, UNCONTAINED, HERO])(
+    '%s with items added one at a time',
+    (composable) => {
+      expect(new Set(wrapCarousel(composable, 6))).toEqual(new Set([360]));
+    },
+  );
+});
+
+describe('A6 — an item past the multi-browse arrangement takes no room', () => {
+  it.each([4, 10])('is 1 wide with %i items', (count) => {
+    const got = carousel({ composable: MULTI, preferredItemWidth: 186 }, count);
+    const hidden = got.kidRects.slice(got.drawn.length);
+    expect(hidden.length).toBeGreaterThan(0);
+    expect(hidden.map((r) => r.width)).toEqual(hidden.map(() => 1));
   });
 });
