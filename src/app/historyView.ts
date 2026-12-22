@@ -327,18 +327,29 @@ const IDLE: RestoreStatus = { status: 'idle' };
 /** The restore's status line (History bar, or History window when no view is open). */
 export const restoreStatus = signal<RestoreStatus>(IDLE);
 
+/** A review to open: its proposal and, for a merge with no conflict, the revision to wait for. */
+export interface RestoredHandOff {
+  readonly id: string;
+  /** The review is built only once the committed project has this revision or a later one (#5294). */
+  readonly revision?: number;
+}
+
 /**
  * The proposal a restore just created, until the open project's editor opens its review (the
  * one-shot signal `RestoredReview` consumes).
  */
-export const restoredProposal = signal<string | null>(null);
+export const restoredProposal = signal<RestoredHandOff | null>(null);
 
 /**
  * Opens the review on a merge proposal that "Prepare merge" just wrote (stage #4763, GW5, decision
  * 25): the same hand-off as a restore's, through the one-shot `restoredProposal`.
  */
-export function openMergeReview(base: OpenProject | null, proposalId: string): void {
-  restoredProposal.value = proposalId;
+export function openMergeReview(
+  base: OpenProject | null,
+  proposalId: string,
+  revision?: number,
+): void {
+  restoredProposal.value = { id: proposalId, revision };
   if (base) leaveHistoryView(base);
 }
 
@@ -444,7 +455,7 @@ export async function restoreFromHistory(
   if (!result.ok) return;
   // The project switched while the restore ran: the proposal stays in its own project.
   if (switchHooks !== null && switchHooks.current() !== base) return;
-  restoredProposal.value = result.proposalId;
+  restoredProposal.value = { id: result.proposalId };
   leaveHistoryView(base);
 }
 
