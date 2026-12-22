@@ -100,6 +100,7 @@ import {
 import type { SceneNode } from '../model/components/scene';
 import { changesByPage, NO_PAGE_CHANGES, type PageChanges } from './changePages';
 import type { ProjectStore } from './history';
+import type { MergeIncoming } from './mergeIncoming';
 import * as imagePermissions from './imagePermissions';
 import type { PackageImages } from '../storage/packageImages';
 import { annotationsHoldingTags } from './tagActions';
@@ -1259,6 +1260,8 @@ export function reviewSide(view: ReviewView): 'current' | 'proposed' {
  * chose (open proposal, view, filters, proposals this device has already opened).
  */
 export interface ReviewSources {
+  /** What the open merge review brings in with no conflict (`review.incoming`). */
+  readonly incoming?: ReadonlySignal<MergeIncoming | null>;
   readonly proposals: ReadonlySignal<readonly Proposal[]>;
   readonly proposalId: ReadonlySignal<string | null>;
   readonly view: ReadonlySignal<ReviewView>;
@@ -1538,6 +1541,11 @@ export interface ReviewDerived {
   readonly changePages: ReadonlySignal<PageChanges>;
   /** Changes by entity and field (the Details markers); memoized by the changes. */
   readonly fieldIndex: ReadonlySignal<FieldChangeIndex>;
+  /**
+   * The same index over what a merge brought in with no conflict (stage #5731, decision 89); empty outside a merge
+   * review and with no History connected.
+   */
+  readonly incomingIndex: ReadonlySignal<FieldChangeIndex>;
   /**
    * The replacement pairs of the open proposal (stage #3206, RV7, decision 11): geometry only, computed once
    * per proposal and project version (a decision does not recompute them). Empty with no proposal open.
@@ -2162,6 +2170,11 @@ export function createReviewDerived(
     return changes ? fieldChangeIndex(changes) : NO_FIELD_INDEX;
   });
 
+  const incomingIndex = computed((): FieldChangeIndex => {
+    const changes = sources.incoming?.value?.changes;
+    return changes ? fieldChangeIndex(changes) : NO_FIELD_INDEX;
+  });
+
   const replacements = computed((): ReplacementPairs => {
     const changes = changesOf.value;
     const applied = appliedOf.value;
@@ -2255,6 +2268,7 @@ export function createReviewDerived(
     fullPreview,
     changePages,
     fieldIndex,
+    incomingIndex,
     replacements,
     replacementWarnings,
     visibleIds,

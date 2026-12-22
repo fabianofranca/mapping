@@ -501,6 +501,7 @@ export function createReviewState(session: ProjectSession): ReviewState {
       return mine === null ? proposals.list.value : [...proposals.list.value, mine];
     }),
     proposalId,
+    incoming,
     view,
     filters,
     seen,

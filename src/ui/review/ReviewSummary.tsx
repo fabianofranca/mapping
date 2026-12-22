@@ -96,15 +96,20 @@ const MERGE_TOGGLE = {
 /**
  * "Only changed" and "Show previous / Hide previous" (stage #5229, RV4, D5): in an item with changed fields, the first
  * hides the unchanged ones (UI state, off by default) and the second opens or closes every previous value at once. In a
- * merge the second reads "Show values / Hide values" (stage #5731, decision 73).
+ * merge the second reads "Show values / Hide values" (stage #5731, decision 73). The fields that came in directly count
+ * as changed.
  */
-function ChangedControls({ id }: { readonly id: string }) {
+export function ChangedControls({ id }: { readonly id: string }) {
   const { review, ui } = useEditor();
   const open = useContext(OpenFieldsContext);
   const words = useMergeReview() ? MERGE_TOGGLE : TOGGLE;
-  const index = review.derived.fieldIndex.value;
-  const entityIds = [id, ...(index.annotationsOf.get(id) ?? []).map((c) => c.entityId)];
-  const ids = previousIds(index, [...new Set(entityIds)]);
+  const ids = [
+    review.derived.fieldIndex.value,
+    review.derived.incomingIndex.value,
+  ].flatMap((index) => {
+    const annotations = (index.annotationsOf.get(id) ?? []).map((c) => c.entityId);
+    return previousIds(index, [...new Set([id, ...annotations])]);
+  });
   if (!open || ids.length === 0) return null;
   const allOpen = ids.every((x) => open.value.has(x));
   return (

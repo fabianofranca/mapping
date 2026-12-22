@@ -18,7 +18,7 @@ import { IconButton } from '../controls';
 import { useEditor } from '../EditorContext';
 import { ChangeBadge } from './ChangeBadge';
 import { ChangeBelow } from './ChangeBelow';
-import { MergeOptions } from './MergeOptions';
+import { IncomingSides, MergeOptions } from './MergeOptions';
 import {
   ClosedLine,
   markFieldLabel,
@@ -438,6 +438,70 @@ export function FieldChangeFlag({
     <>
       {flag}
       {isOpen && <FieldChangePanel change={change} field={field} />}
+    </>
+  );
+}
+
+// The fields a merge brought in with no conflict (stage #5731, decisions 28, 30 and 90): no warning background and
+// nothing to decide, so the arrow neither selects a change nor takes the keys.
+
+function IncomingPanel({ change }: { readonly change: Change }) {
+  return (
+    <div class="field-change-panel" data-field-change-panel="" data-incoming-panel="">
+      <IncomingSides change={change} />
+    </div>
+  );
+}
+
+/** The arrow of a field that came in directly. */
+export function IncomingFlag({
+  change,
+  field,
+}: {
+  readonly change: Change;
+  readonly field: string;
+}) {
+  const names = useReviewNames();
+  const open = useContext(OpenFieldsContext);
+  if (!names || !open) return null;
+  const isOpen = open.value.has(change.id);
+  return (
+    <IconButton
+      icon={isOpen ? 'chevronDown' : 'chevronRight'}
+      size="sm"
+      label={t('review.incoming.toggle', {
+        field: markFieldLabel(names, { change, field, part: false }),
+      })}
+      aria-expanded={isOpen}
+      data-change={change.id}
+      onClick={() => (open.value = toggled(open.peek(), change.id))}
+    />
+  );
+}
+
+/** The panel of a field that came in directly, where its arrow sits in a narrow cell. */
+export function IncomingRow({
+  change,
+}: {
+  readonly change: Change;
+  readonly field: string;
+}) {
+  const open = useContext(OpenFieldsContext);
+  return open?.value.has(change.id) ? <IncomingPanel change={change} /> : null;
+}
+
+/** What goes below a field that came in directly: the marker a click on its cell reads, and the panel. */
+export function IncomingBelow({
+  change,
+}: {
+  readonly change: Change;
+  readonly field: string;
+}) {
+  const open = useContext(OpenFieldsContext);
+  return (
+    <>
+      <div data-field-change="" data-change={change.id} />
+      {open?.value.has(change.id) && <IncomingPanel change={change} />}
     </>
   );
 }

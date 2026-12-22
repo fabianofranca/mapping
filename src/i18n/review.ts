@@ -763,6 +763,8 @@ export const reviewEnUS = {
   'review.fieldChange.changedOnly': 'Only changed',
   'review.fieldChange.showPrevious': 'Show previous',
   'review.fieldChange.hidePrevious': 'Hide previous',
+  'review.incoming.toggle': 'Came in directly: {field}',
+  'review.incoming.title': 'Came in directly, no conflict',
   'review.note.suggested':
     'Leave a note on what to change: the agent reads it in the next round.',
   'review.note.edit': 'Note for the agent',
@@ -1633,6 +1635,8 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.fieldChange.changedOnly': 'Só alterados',
   'review.fieldChange.showPrevious': 'Mostrar anteriores',
   'review.fieldChange.hidePrevious': 'Esconder anteriores',
+  'review.incoming.toggle': 'Entrou direto: {field}',
+  'review.incoming.title': 'Entrou direto, sem conflito',
   'review.note.suggested':
     'Deixe uma nota sobre o que mudar: o agente lê na próxima rodada.',
   'review.note.edit': 'Nota para o agente',

@@ -7,3 +7,4 @@
 - Edited merge conflicts (D2, #5745): the side badge gains the **Edited** state; a toast ("1 edited conflict kept") says what a side button kept. Existing tokens and toast only.
 - Details of a merge conflict (D3, #5746): the field's box (value and side tag, stacked for long text, person and object), the list of options (a radio group of full-width lines with a dot, the Base line below) and the value looks by field type (color dot, icon, tag chips, person, reference, "N rows", object subfields, the three-line changed excerpt). Existing tokens and `Button` only.
 - Changes window of a restore review (A3, #5743): a decision badge (`.changes-row-state`: Undecided, Accepted, Rejected, Mixed) on each row, using the existing success and danger tokens.
+- Fields that came in directly (E1, #5749): a field marked with a thin blue bar (`--color-accent`, 2px, no background) and the **Theirs** tag; its open area lists Ours, Theirs and Base with no control. Existing tokens only.

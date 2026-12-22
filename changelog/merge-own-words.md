@@ -14,3 +14,4 @@
 ## Alterado
 
 - D3 (#5746): in a merge review, a conflicting field shows the value that will be used, tagged Ours, Theirs, Edited or No choice, with a list below it that is decided by tapping a line (Ours, Theirs, another value…, and Base for reference). Fields with no choice start open; "Show previous" reads "Show values" / "Hide values"; the struck "Before" and the Ours | Theirs | Edit control leave the field. Agent proposals, History and restore are unchanged.
+- E1 (#5749): in a merge review with the repository connected, Details marks each field that came in directly (a thin blue bar and the tag Theirs); its arrow opens Ours, Theirs and Base, read only. An item with only such changes has "Only changed" and "Show values". The style row has its change mark, also in agent proposals.
