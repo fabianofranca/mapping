@@ -319,21 +319,24 @@ describe('EX6 carousel — multi-browse by the width of the marking', () => {
    * docs/carousel.md, "What still differs"); the tight arrangement of the first period, in which
    * Compose picks `ceil(width / target)` shrunken larges, counts and is part of what gets wrong.
    */
-  it('checks the grid from 200 to 900 against the Compose algorithm (≤ 1 px, ≥ 96% of the cases)', () => {
-    let total = 0;
-    let wrong = 0;
-    const same = (
-      a: (number | undefined)[],
-      b: (number | undefined)[],
-      eps: number,
-    ): boolean =>
-      a.length === b.length &&
-      a.every(
-        (v, i) =>
-          (v === undefined) === (b[i] === undefined) &&
-          (v === undefined || near(v, b[i]!, eps)),
-      );
-    for (const n of [1, 3, 12])
+  // One test per item count: each point lays out the carousel with its child markings (A6 of #5493), so the whole
+  // grid in one test passes the timeout under coverage.
+  it.each([1, 3, 12])(
+    'checks the grid from 200 to 900 against the Compose algorithm with %i items (≤ 1 px, ≥ 96% of the cases)',
+    (n) => {
+      let total = 0;
+      let wrong = 0;
+      const same = (
+        a: (number | undefined)[],
+        b: (number | undefined)[],
+        eps: number,
+      ): boolean =>
+        a.length === b.length &&
+        a.every(
+          (v, i) =>
+            (v === undefined) === (b[i] === undefined) &&
+            (v === undefined || near(v, b[i]!, eps)),
+        );
       for (const preferred of [150, 186, 240])
         for (const spacing of [0, 8, 16])
           for (let width = 200; width <= 900; width += 7) {
@@ -360,9 +363,11 @@ describe('EX6 carousel — multi-browse by the width of the marking', () => {
             )
               wrong++;
           }
-    expect(total).toBeGreaterThan(1000);
-    expect(wrong, `${wrong} of ${total}`).toBeLessThanOrEqual(Math.floor(total * 0.04));
-  }, 120_000);
+      expect(total).toBeGreaterThan(333);
+      expect(wrong, `${wrong} of ${total}`).toBeLessThanOrEqual(Math.floor(total * 0.04));
+    },
+    120_000,
+  );
 
   it('in the flat ranges (large on target) the computation is exact: 410 to 480 with 5 items has 2 larges of 186 and the small one between 40 and 56', () => {
     for (const width of [430, 436, 440]) {
