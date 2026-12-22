@@ -442,7 +442,10 @@ test('R91.6 — a component on the canvas exports in canvas units', async () => 
   await page.getByPlaceholder('No name').fill('Cmp');
   await page.keyboard.press('Enter');
   await page.getByRole('button', { name: 'Add annotation…' }).click();
-  await page.getByRole('menuitem', { name: /Components M3/ }).click();
+  await page
+    .getByRole('group', { name: /Material 3/ })
+    .getByRole('menuitem', { name: 'Components' })
+    .click();
   await page
     .getByRole('dialog')
     .getByRole('button', { name: /^Button/ })
