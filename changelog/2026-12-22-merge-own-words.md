@@ -1,4 +1,4 @@
-# Merge review in its own words — [Não lançado] (épico `epic/merge-own-words`, PR #5752, MCP 0.139.2, schema v35)
+# Merge review in its own words — 2026-12-22 (épico `epic/merge-own-words`, PR #5752, MCP 0.139.2, schema v35)
 
 ## Corrigido
 
