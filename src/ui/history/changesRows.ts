@@ -39,9 +39,10 @@ export const INCOMING_KEY = 'incoming:';
 
 /**
  * The state of a row of a merge review (stage #5229, RV6, D13, D37): the side its conflicts took
- * (`ours` is rejected, `theirs` is accepted), `none` when one still has no side, `mixed` when they differ.
+ * (`ours` is rejected, `theirs` is accepted, `edited` is accepted with its own value), `none` when one
+ * still has no side, `mixed` when they differ.
  */
-export type MergeSide = 'none' | 'ours' | 'theirs' | 'mixed';
+export type MergeSide = 'none' | 'ours' | 'theirs' | 'edited' | 'mixed';
 
 /** What a merge review hands in: which changes conflict and what was decided. */
 export interface MergeStates {
@@ -62,15 +63,17 @@ export function mergeSideOf(
   const sides = new Set<MergeSide>();
   for (const id of ids) {
     if (!merge.conflictIds.has(id)) continue;
-    const state = merge.decisions[id]?.state;
-    sides.add(state === undefined ? 'none' : SIDE_OF[state]);
+    const decision = merge.decisions[id];
+    if (decision === undefined) sides.add('none');
+    else if (decision.value !== undefined) sides.add('edited');
+    else sides.add(SIDE_OF[decision.state]);
   }
   if (sides.size === 0) return null;
   if (sides.has('none')) return 'none';
   return sides.size === 1 ? ([...sides][0] ?? 'none') : 'mixed';
 }
 
-/** The word of a state badge: No side, Ours, Theirs or Mixed. */
+/** The word of a state badge: No side, Ours, Theirs, Edited or Mixed. */
 export function mergeSideText(side: MergeSide): string {
   return t(`history.changes.side.${side}`);
 }

@@ -2,13 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { ariaKeys } from '../../app/shortcuts';
 import { t } from '../../i18n';
-import {
-  bulkDecidable,
-  effectiveFilters,
-  hasActiveFilters,
-  type Proposal,
-  type ReviewTarget,
-} from '../../model';
+import { effectiveFilters, hasActiveFilters, type Proposal } from '../../model';
 import type { GitHistory, MergeInProgressState } from '../../store/gitHistory';
 import { INCOMING_REVIEW_ID } from '../../store/mergeIncoming';
 import { BREAKPOINTS } from '../../theme/breakpoints';
@@ -34,11 +28,11 @@ import {
   useApplyAccepted,
   useConcludeReview,
   useDecidable,
+  useDecideSides,
   useDecideVisible,
   useShowProblem,
   useMergeReview,
 } from './useReview';
-import { useReviewCommands } from './useReviewCommands';
 
 // Review mode strip (HANDOFF-PROPOSALS 5.2, ReviewBar): REVIEW badge, title,
 // source, progress, counts and the four actions (Reject all changes, Accept all changes, Apply
@@ -99,18 +93,9 @@ function MergeStats({ narrow }: { readonly narrow: boolean }) {
 /** "All ours" / "All theirs": decide every conflict of the whole merge, in one decision. */
 function MergeBulk({ open }: { readonly open: boolean }) {
   const { review } = useEditor();
-  const { report } = useReviewCommands();
-  const decideAll = (state: 'accepted' | 'rejected'): void => {
-    const p = review.derived.proposal.value;
-    const ids = p
-      ? bulkDecidable(p, review.derived.conflictIds.value)
-      : [...review.derived.conflictIds.value];
-    if (ids.length === 0) return;
-    const targets = ids.map((id): ReviewTarget => ({ level: 'change', id }));
-    void review.decideMany(targets, state).then((result) => {
-      if (result && !result.ok) report(result.error);
-    });
-  };
+  const decideSides = useDecideSides();
+  const decideAll = (state: 'accepted' | 'rejected'): void =>
+    decideSides([...review.derived.conflictIds.value], state);
   const disabled = !open || review.derived.conflictIds.value.size === 0;
   return (
     <>

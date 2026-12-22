@@ -1,6 +1,6 @@
 import { useContext } from 'preact/hooks';
 import { t } from '../../i18n';
-import type { JsonValue, ReviewTarget } from '../../model';
+import { bulkDecidable, type JsonValue, type ReviewTarget } from '../../model';
 import type { DecisionResult } from '../../store/proposalActions';
 import { showToast } from '../../store/ui';
 import { EditorContext, useEditor } from '../EditorContext';
@@ -43,11 +43,24 @@ export function useDecidable(): boolean {
   return useContext(EditorContext)?.review.decidable.value ?? true;
 }
 
-/** Decides a target and notifies if the decision was refused (e.g. the proposal is no longer open). */
+/**
+ * Decides a target and notifies if the decision was refused (e.g. the proposal is no longer open).
+ * In a merge, a level above a change goes through `useDecideSides`, which keeps edited values.
+ */
 export function useDecide(): (target: ReviewTarget, state: DecisionValue) => void {
   const { review } = useEditor();
   const { report } = useReviewCommands();
+  const decideSides = useDecideSides();
   return (target, state) => {
+    const tree = review.derived.tree.peek();
+    if (
+      target.level !== 'change' &&
+      tree &&
+      isMergeProposal(review.derived.proposal.peek())
+    ) {
+      decideSides(tree.changeIdsOf(target), state);
+      return;
+    }
     void review.decide(target, state).then((result: DecisionResult) => {
       if (!result.ok) report(result.error);
     });
@@ -65,15 +78,25 @@ export function useDecideEdited(): (changeId: string, value: JsonValue) => void 
   };
 }
 
-/** Decides several changes in a single decision (one "Undo"); an error is reported once. */
-export function useDecideMany(): (
-  ids: readonly string[],
-  state: 'accepted' | 'rejected',
-) => void {
-  const { review } = useEditor();
+/**
+ * The one path of the side buttons (stage #5731, decision 63): decides several changes in a single
+ * decision (one "Undo"), skips the edited merge conflicts and says how many it kept. A side picked on
+ * the field itself does not come here: it replaces the edit. An error is reported once.
+ */
+export function useDecideSides(): (ids: readonly string[], state: DecisionValue) => void {
+  const { review, ui } = useEditor();
   const { report } = useReviewCommands();
   return (ids, state) => {
-    const targets = ids.map((id): ReviewTarget => ({ level: 'change', id }));
+    const proposal = review.derived.proposal.peek();
+    if (!proposal) return;
+    const decidable = bulkDecidable(proposal, ids);
+    const kept = ids.length - decidable.length;
+    if (kept > 0) {
+      const key = kept === 1 ? 'review.merge.keptOne' : 'review.merge.keptMany';
+      showToast(ui, t(key, { count: kept }));
+    }
+    if (decidable.length === 0) return;
+    const targets = decidable.map((id): ReviewTarget => ({ level: 'change', id }));
     void review.decideMany(targets, state).then((result) => {
       if (result && !result.ok) report(result.error);
     });

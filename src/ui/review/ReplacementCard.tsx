@@ -16,7 +16,7 @@ import { IssueNotices } from './ReviewHeader';
 import { Thumb } from './ReviewPreview';
 import { replacementRows, sideName, sideType, type SideRead } from './replacementRows';
 import { setDecideEach } from './replacementUi';
-import { useDecidable, useDecideMany } from './useReview';
+import { useDecidable, useDecideSides } from './useReview';
 
 // The Replacement card (stage #3206, RV7, decision 12): a removed marking and the marking created
 // in its place, reviewed as one replacement: Before and After side by side, a table of what
@@ -81,7 +81,7 @@ function ReplacementActions({
   onNote,
 }: ReplacementActionsProps) {
   const { review } = useEditor();
-  const decideMany = useDecideMany();
+  const decideSides = useDecideSides();
   const decidable = useDecidable();
   const notesAllowed = useNotesAllowed();
   if (!decidable) return null;
@@ -91,14 +91,14 @@ function ReplacementActions({
         variant="primary"
         size="sm"
         disabled={!open}
-        onClick={() => decideMany(pair.changeIds, 'accepted')}
+        onClick={() => decideSides(pair.changeIds, 'accepted')}
       >
         {t('review.replacement.accept')}
       </Button>
       <Button
         size="sm"
         disabled={!open}
-        onClick={() => decideMany(pair.changeIds, 'rejected')}
+        onClick={() => decideSides(pair.changeIds, 'rejected')}
       >
         {t('review.replacement.keep', { name: oldName })}
       </Button>
