@@ -2490,15 +2490,17 @@ del.identity-name {
   margin-left: auto;
 }
 
+/* Readable in both themes (stage #5731, decision 56); No choice and Mixed keep the muted pair. */
 .changes-row-side[data-merge-side='ours'],
-.changes-row-side[data-merge-side='theirs'] {
-  color: var(--color-accent-text);
+.changes-row-side[data-merge-side='theirs'],
+.changes-row-side[data-merge-side='edited'] {
+  color: var(--color-accent);
   background: var(--color-selection);
 }
 
-.changes-row-side[data-merge-side='mixed'] {
-  color: var(--color-warning);
-  background: var(--color-warning-bg);
+/* A selected row already has the selection background. */
+.changes-row.is-selected .changes-row-side {
+  background: var(--color-bg);
 }
 
 /* The merge-waiting notice sits in the top-left corner, clear of the proposal notices on the right. */
@@ -2545,7 +2547,7 @@ del.identity-name {
   padding: 0 var(--space-1-5);
   font: var(--t-micro);
   white-space: nowrap;
-  color: var(--color-accent-text);
+  color: var(--color-accent);
   background: var(--color-selection);
   border-radius: var(--radius-full);
 }

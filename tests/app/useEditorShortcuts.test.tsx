@@ -29,6 +29,12 @@ import { locale } from '../../src/store/settings';
 import { clearTabCopy, tabCopy } from '../../src/app/itemClipboard';
 import { selectItems, setEditing } from '../../src/store/ui';
 import { createHarness, type Harness } from '../components/harness';
+import { buildMergeProposal, mergeProjects, renameMarking } from '../../src/model';
+import {
+  PanelWithShortcuts,
+  openReviewHarness,
+  renderInEditor,
+} from '../components/review/reviewHarness';
 import { sampleProject } from '../model/fixtures';
 import { cadastroProject } from '../model/specFixtures';
 import { viewProject } from '../support/viewDrawingFixtures';
@@ -1643,5 +1649,46 @@ describe('useEditorShortcuts: View (editing off)', () => {
     const edit = setup();
     edit.press('Escape');
     expect(edit.harness.ui.editing.value).toBe(true);
+  });
+});
+
+// Stage #5731, decision 53: the review keys follow the origin of the review under way.
+describe('useEditorShortcuts: the keys of a merge review', () => {
+  async function openMerge() {
+    const base = sampleProject();
+    const result = mergeProjects(
+      base,
+      renameMarking(base, 'M1', 'Ours M1'),
+      renameMarking(base, 'M1', 'Theirs M1'),
+    );
+    if ('refused' in result) throw new Error('merge refused');
+    const proposal = {
+      ...buildMergeProposal(result, { id: 'P1', createdAt: '2026-11-29T12:00:00.000Z' }),
+      baseRevision: 3,
+    };
+    const h = await openReviewHarness({ project: result.project, proposals: [proposal] });
+    expect(h.review.open('P1').ok).toBe(true);
+    renderInEditor(h, <PanelWithShortcuts />, { form: false });
+    const [conflict] = h.review.derived.conflictIds.value;
+    if (!conflict) throw new Error('no conflict');
+    h.review.select({ level: 'change', id: conflict });
+    const state = () => h.review.derived.proposal.value?.decisions[conflict]?.state;
+    const type = (key: string) =>
+      act(() => {
+        window.dispatchEvent(
+          new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+        );
+      });
+    return { state, type };
+  }
+
+  it('1 chooses Ours and 2 Theirs; A and R decide nothing', async () => {
+    const { state, type } = await openMerge();
+    type('a');
+    type('r');
+    type('1');
+    await vi.waitFor(() => expect(state()).toBe('rejected'));
+    type('2');
+    await vi.waitFor(() => expect(state()).toBe('accepted'));
   });
 });

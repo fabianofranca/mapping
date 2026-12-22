@@ -1,7 +1,7 @@
 import { SHORTCUT_LABELS } from '../app/shortcuts';
 import { t, type TranslationKey } from '../i18n';
 import { TOOL_WINDOWS, WINDOW_NUMBER } from '../store/toolWindows';
-import { REVIEW_KEYS } from './review/DecisionControl';
+import { MERGE_KEYS, REVIEW_KEYS } from './review/DecisionControl';
 import { toolWindowMeta, toolWindowShortcut } from './toolWindowMeta';
 
 // List of shortcuts for the Shortcuts section of Help (P10). The windows come from `TOOL_WINDOWS`,
@@ -124,6 +124,8 @@ export function shortcutGroups(): readonly ShortcutGroup[] {
       rows: [
         row('shortcuts.review.accept', combo(REVIEW_KEYS.accept)),
         row('shortcuts.review.reject', combo(REVIEW_KEYS.reject)),
+        row('shortcuts.review.ours', combo(MERGE_KEYS.ours)),
+        row('shortcuts.review.theirs', combo(MERGE_KEYS.theirs)),
         row('shortcuts.review.clear', combo(REVIEW_KEYS.clear)),
         row(
           'shortcuts.review.pending',

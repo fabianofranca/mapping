@@ -1,6 +1,6 @@
 import { t } from '../../i18n';
 import { Segmented } from '../controls';
-import type { DecisionValue } from './DecisionControl';
+import { MERGE_KEYS, type DecisionValue } from './DecisionControl';
 
 // "Ours | Theirs" of a merge review (stage #5229, RV6): the merge's own decision control. Ours is
 // the `rejected` decision (keeps the current value), Theirs is `accepted` (takes the other side);
@@ -56,12 +56,14 @@ export function MergeSide({
             label: t('review.merge.side.ours'),
             showLabel: true,
             tooltip: t('review.merge.pop.keepCurrent'),
+            shortcut: MERGE_KEYS.ours,
           },
           {
             id: 'theirs',
             label: t('review.merge.side.theirs'),
             showLabel: true,
             tooltip: t('review.merge.pop.overwrite'),
+            shortcut: MERGE_KEYS.theirs,
           },
           ...(onEdit === undefined
             ? []

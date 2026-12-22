@@ -2609,6 +2609,10 @@ export const ANNOTATED_FILES: readonly PathException[] = [
       'shared fixture data (sampleProject) asserted by tests/model, tests/components',
   },
   {
+    path: 'tests/components/review/shortcutFooter.test.tsx',
+    reason: 'locale test: the pt-BR words of the shortcut foot of a merge',
+  },
+  {
     path: 'tests/components/review/mergeWords.test.tsx',
     reason: 'locale test: the pt-BR words a merge review must never say',
   },

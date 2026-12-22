@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { t } from '../../i18n';
-import { BREAKPOINTS } from '../../theme/breakpoints';
 import {
   CANVAS_FILTER,
   CHANGE_TYPES,
@@ -18,7 +17,6 @@ import { useEditor } from '../EditorContext';
 import { Icon } from '../icons';
 import { Popover } from '../Popover';
 import { Notice } from '../Notice';
-import { useMediaQuery } from '../useMediaQuery';
 import { Button, Chip, Choice, IconButton, Segmented, Select } from '../controls';
 import { ChangeKind, changeKindLabel } from './ChangeKind';
 import {
@@ -30,13 +28,14 @@ import {
   tellsPages,
   type ReviewNames,
 } from './changeText';
-import { REVIEW_KEYS, type DecisionValue } from './DecisionControl';
+import type { DecisionValue } from './DecisionControl';
 import { Flag } from './Flag';
 import { useReviewTitle } from './HeaderKind';
 import { LevelCounts } from './ProposalRow';
 import { ProgressBar } from './ProgressBar';
 import { changeBadge, levelBadge } from './RevisedFlag';
 import { ReviewRow } from './ReviewRow';
+import { ReviewShortcuts } from './ReviewShortcuts';
 import { StaleConflicts } from './StaleConflicts';
 import { isMergeProposal } from './mergeText';
 import {
@@ -426,53 +425,6 @@ export function ReviewFilters({ names }: { readonly names: ReviewNames }) {
           </Button>
         </>
       )}
-    </div>
-  );
-}
-
-/**
- * Footer with the main shortcuts (desktop). In a narrow window (same threshold as
- * `ReviewBar`) it shows only the first three, on one line; the others still work by
- * keyboard and in Help › Shortcuts.
- */
-function ShortcutFooter() {
-  const { review } = useEditor();
-  const decidable = useDecidable();
-  const compact = useMediaQuery(`(max-width: ${BREAKPOINTS.compact}px)`);
-  // A history session decides and applies nothing: only the navigation keys are offered.
-  const all: readonly [string, string][] = decidable
-    ? [
-        [REVIEW_KEYS.accept, t('review.accept')],
-        [REVIEW_KEYS.reject, t('review.reject')],
-        [REVIEW_KEYS.nextPending, t('review.nextPending')],
-        [REVIEW_KEYS.nextConflict, t('review.nextConflict')],
-        [REVIEW_KEYS.toggleView, t('review.view.toggle')],
-        [
-          REVIEW_KEYS.apply,
-          t(
-            review.derived.canConclude.value
-              ? 'review.concludeShort'
-              : 'review.applyShort',
-          ),
-        ],
-      ]
-    : [
-        [REVIEW_KEYS.nextConflict, t('review.nextConflict')],
-        [REVIEW_KEYS.toggleView, t('review.view.toggle')],
-      ];
-  const items = compact ? all.slice(0, 3) : all;
-  return (
-    <div
-      class={compact ? 'review-footer review-footer-compact' : 'review-footer'}
-      role="group"
-      aria-label={t('review.shortcuts')}
-    >
-      {items.map(([key, label]) => (
-        <span key={key}>
-          <kbd class="kbd">{key}</kbd>
-          {label}
-        </span>
-      ))}
     </div>
   );
 }
@@ -959,7 +911,7 @@ export function ReviewLevels() {
         <div style={{ height: `${win.after}px` }} aria-hidden="true" />
         {count === 0 && <p class="muted review-none">{t('review.noneShown')}</p>}
       </div>
-      <ShortcutFooter />
+      <ReviewShortcuts />
     </div>
   );
 }
