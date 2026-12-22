@@ -272,4 +272,15 @@ describe('the preview carries the merge review’s edited value (stage #5731, D1
     expect(textOf(derived.preview.value?.project)).toBe(EDIT);
     expect(textOf(derived.fullPreview.value)).toBe(LONG);
   });
+
+  it('shares the full preview again once the edited change is applied', () => {
+    const { derived, edit, first, proposals, store } = editing();
+    edit(EDIT);
+    store.apply((p) => setFieldValue(p, 'A_L1', 'text', EDIT));
+    const current = proposals.peek()[0] as Proposal;
+    proposals.value = [
+      { ...current, applied: { [first]: '2026-12-03T00:00:00.000Z' } } as Proposal,
+    ];
+    expect(derived.fullPreview.value).toBe(derived.preview.value?.project);
+  });
 });

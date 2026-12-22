@@ -3,3 +3,4 @@
 ## Corrigido
 
 - Stage #5731 (integrated delivery with #5732, #5733, #5734 and #5735). MCP 0.138.1 (patch, provisional until the closing). No schema or format change. The entries are below, phase by phase.
+- D1 (#5744): in a merge review, an edited value that does not fit its field (a bad number, date, color, option, reference or tag, or a blank name) is refused and never written; an edited name loses the spaces around it; after Save the canvas draws the edited value; and choosing a side on another change no longer drops an edit.

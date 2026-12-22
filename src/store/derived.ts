@@ -1981,7 +1981,10 @@ export function createReviewDerived(
   const editedValues = computed((): string =>
     JSON.stringify(
       Object.entries(proposal.value?.decisions ?? {}).flatMap(([id, d]) =>
-        d.value === undefined ? [] : [[id, d.value]],
+        // An applied edit is already in the project: the previews no longer patch it.
+        d.value === undefined || Object.hasOwn(proposal.value?.applied ?? {}, id)
+          ? []
+          : [[id, d.value]],
       ),
     ),
   );

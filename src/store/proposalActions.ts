@@ -605,16 +605,20 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
         }
         const by = signer();
         const change = p.changes.find((c) => c.id === changeId);
-        const committed = store.committed.peek();
-        if (change && committed && mergeEditProblem(committed, change, value) !== null) {
-          return { ok: false, error: 'invalid-value' };
-        }
-        const decided = decideEditedModel(p, changeId, value, now(), by);
+        // A name is stored as the rename actions store it: without the spaces around it.
+        const edited =
+          change?.field === 'name' && typeof value === 'string' ? value.trim() : value;
+        const decided = decideEditedModel(p, changeId, edited, now(), by);
         if (!decided.ok) {
           return {
             ok: false,
             error: decided.reason === 'not-open' ? 'not-open' : 'unknown-target',
           };
+        }
+        // After the decision, so that only an editable change has its value checked.
+        const committed = store.committed.peek();
+        if (change && committed && mergeEditProblem(committed, change, edited) !== null) {
+          return { ok: false, error: 'invalid-value' };
         }
         const written = withMergeEditFormat({ ...p, decisions: decided.decisions });
         return {
