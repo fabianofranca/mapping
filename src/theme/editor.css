@@ -1178,7 +1178,8 @@
 /* Perspective picker (stage #659, PE3): button beside the project and the list in a popover */
 .perspective-picker {
   flex: 0 1 auto;
-  min-width: 0;
+  /* Holds the icons, the padding and a short name ("Full"): narrower, the content would spill over the page menu (stage #5731, CL1). */
+  min-width: calc(4 * var(--space-6));
 }
 
 .perspective-trigger {
@@ -1193,8 +1194,13 @@
   white-space: nowrap;
 }
 
+/* Gives way before the name. */
 .perspective-trigger-who {
-  flex: none;
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font: var(--t-text-small);
   color: var(--color-text-muted);
 }

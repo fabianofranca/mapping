@@ -42,6 +42,8 @@ export type MergeWorded =
   | 'diff.current'
   | 'diff.before'
   | 'diff.after'
+  | 'decidedBy.accepted'
+  | 'decidedBy.rejected'
   | 'pop.proposed'
   | 'pop.decidedBy.accepted'
   | 'pop.decidedBy.rejected'
@@ -95,6 +97,8 @@ const HISTORY_WORDED: ReadonlySet<MergeWorded> = new Set<HistoryWorded>([
 /** The texts a restore says in its own words (`review.restore.<name>`): Current and Restored. */
 type RestoreWorded = Exclude<
   MergeWorded,
+  | 'decidedBy.accepted'
+  | 'decidedBy.rejected'
   | 'pop.decidedBy.accepted'
   | 'pop.decidedBy.rejected'
   | 'pop.overwrite'

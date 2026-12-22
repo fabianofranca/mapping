@@ -437,6 +437,17 @@ describe('a merge review', () => {
     expect(document.querySelector('[data-changes-page]')).toBeNull();
   });
 
+  // Stage #5731, CL1 (finding 3.3): the rows are memoized; the language is part of what they say.
+  it('a language change redraws the group label and the row texts', async () => {
+    await mountMerge();
+    expect(conflictsRow()?.textContent).toContain('Conflicts');
+    act(() => {
+      locale.value = 'pt-BR';
+    });
+    expect(conflictsRow()?.textContent).toContain('Conflitos');
+    expect(conflictsRow()?.textContent).not.toContain('Conflicts');
+  });
+
   // Stage #5731, decisions 42 to 44: each change once, with its place on a second line.
   it('draws two lines per entry, the side badge at the end of the second', async () => {
     await mountMerge();

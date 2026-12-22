@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { isCommitView } from '../../app/historyView';
 import { t } from '../../i18n';
+import { locale } from '../../store/settings';
 import {
   projectIndex,
   reviewEntries,
@@ -441,6 +442,8 @@ function useChangeRows(
     [names.proposal, decisions],
   );
   const restore = reviewOrigin(names.proposal) === 'restore' ? decisions : undefined;
+  // The rows hold translated text, so a language change rebuilds them.
+  const lang = locale.value;
   const all = useMemo(
     () =>
       changesRows({
@@ -453,7 +456,9 @@ function useChangeRows(
         restore,
         ...(incoming ? { incoming } : {}),
       }),
-    [names, pages, proposed, types, merge, restore, incoming],
+    // `lang`: what `t()` returns inside `changesRows`, which the rule does not see.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [names, pages, proposed, types, merge, restore, incoming, lang],
   );
   const rows = useMemo(
     () =>
@@ -469,7 +474,9 @@ function useChangeRows(
             restore,
             ...(incoming ? { incoming } : {}),
           }),
-    [all, names, pages, proposed, types, collapsed, merge, restore, incoming],
+    // `lang`: what `t()` returns inside `changesRows`, which the rule does not see.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [all, names, pages, proposed, types, collapsed, merge, restore, incoming, lang],
   );
   const positions = useMemo(() => positionsOf(rows), [rows]);
   return { all, rows, positions };

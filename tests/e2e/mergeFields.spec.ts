@@ -245,3 +245,50 @@ test('a merge edited field by field with each control reaches mapping.json', asy
     removeDisk(dir);
   }
 });
+
+// Stage #5731, CL1 (findings 1.2 and 3.4 to 3.7): at the smallest window nothing of the merge review is cut.
+// The pt-BR texts are longer, so both languages are measured.
+for (const locale of ['en-US', 'pt-BR']) {
+  test(`at 900×720 the changes, the shortcuts and the progress bar fit (${locale})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 900, height: 720 });
+    await installGitFixture(page, fixture);
+    await page.getByRole('button', { name: /Open folder/ }).click();
+    await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
+    await page.locator('[data-strip-window="history"]').click();
+    await page.getByRole('button', { name: 'Connect repository…' }).click();
+    await page.getByRole('button', { name: 'Merge branch…' }).click();
+    await dialog(page).locator('[data-merge-branch="feature"]').click();
+    await dialog(page).locator('[data-merge-prepare]').click();
+    await expect(page.locator('[data-review-view]')).toBeVisible();
+    await page.keyboard.press('Control+,');
+    await dialog(page)
+      .locator('select')
+      .filter({ hasText: 'English (US)' })
+      .selectOption(locale);
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toHaveCount(0);
+    await page
+      .locator('[data-window="changes"] [data-change] .changes-row-label')
+      .first()
+      .click();
+    await expect(page.locator('[data-change-inline]')).toBeVisible();
+
+    for (const part of ['.changes-list', '.review-footer', '.review-bar']) {
+      const spill = await page
+        .locator(part)
+        .evaluate((el) => el.scrollWidth - el.clientWidth);
+      expect(spill, part).toBeLessThanOrEqual(0);
+    }
+    const bar = (await page.locator('.review-bar').boundingBox())!;
+    for (const button of await page.locator('.review-bar button').all()) {
+      const box = (await button.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(bar.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(bar.x + bar.width);
+    }
+    const badge = (await page.locator('.review-badge').boundingBox())!;
+    const progress = (await page.locator('.review-bar .review-progress').boundingBox())!;
+    expect(progress.x).toBeGreaterThanOrEqual(badge.x + badge.width);
+  });
+}

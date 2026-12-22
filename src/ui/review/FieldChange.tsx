@@ -159,7 +159,12 @@ function DecidedLines({
   return (
     <>
       {decided?.by !== undefined && (
-        <PopoverState state={decided.state} by={decided.by} merge={names.proposal} />
+        <PopoverState
+          state={decided.state}
+          by={decided.by}
+          at={decided.at}
+          merge={names.proposal}
+        />
       )}
       {decided && applied && (
         <ClosedLine

@@ -14,7 +14,7 @@ import { useMergeEnd } from './mergeEnd';
 import { Icon } from '../icons';
 import { MenuPopover } from '../MenuPopover';
 import { mergeCommitRequested } from './MergeCommitHost';
-import { MergeApplyButton, MergeDiscard } from './MergeApplyButton';
+import { MergeApplyButton, MergeDiscard, MergeTerminalHelp } from './MergeApplyButton';
 import { useMediaQuery } from '../useMediaQuery';
 import { REVIEW_KEYS } from './DecisionControl';
 import { DecisionMark } from './DecisionMark';
@@ -91,31 +91,51 @@ function MergeStats({ narrow }: { readonly narrow: boolean }) {
   );
 }
 
-/** "All ours" / "All theirs": decide every conflict of the whole merge, in one decision. */
-function MergeBulk({ open }: { readonly open: boolean }) {
+/**
+ * "All ours" / "All theirs": decide every change of the whole merge, in one decision, what goes with a conflict
+ * included (the annotations of a removed marking).
+ */
+function MergeBulk({
+  open,
+  compact,
+}: {
+  readonly open: boolean;
+  readonly compact: boolean;
+}) {
   const { review } = useEditor();
   const decideSides = useDecideSides();
-  const decideAll = (state: 'accepted' | 'rejected'): void =>
-    decideSides([...review.derived.conflictIds.value], state);
+  const decideAll = (state: 'accepted' | 'rejected'): void => {
+    const changes = review.derived.proposal.peek()?.changes ?? [];
+    decideSides(
+      changes.map((c) => c.id),
+      state,
+    );
+  };
   const disabled = !open || review.derived.conflictIds.value.size === 0;
-  return (
+  const button = (side: 'ours' | 'theirs', role?: 'menuitem') => {
+    const ours = side === 'ours';
+    return (
+      <Button
+        role={role}
+        data-merge-all={side}
+        title={t(ours ? 'review.merge.allOursTip' : 'review.merge.allTheirsTip')}
+        disabled={disabled}
+        onClick={() => decideAll(ours ? 'rejected' : 'accepted')}
+      >
+        {t(ours ? 'review.merge.allOurs' : 'review.merge.allTheirs')}
+      </Button>
+    );
+  };
+  // As in an ordinary review, a compact window keeps the two in a menu (the pt-BR bar does not fit otherwise).
+  return compact ? (
+    <MenuPopover label={t('review.bulk')} buttonLabel={t('review.bulkName')}>
+      {button('ours', 'menuitem')}
+      {button('theirs', 'menuitem')}
+    </MenuPopover>
+  ) : (
     <>
-      <Button
-        data-merge-all="ours"
-        title={t('review.merge.allOursTip')}
-        disabled={disabled}
-        onClick={() => decideAll('rejected')}
-      >
-        {t('review.merge.allOurs')}
-      </Button>
-      <Button
-        data-merge-all="theirs"
-        title={t('review.merge.allTheirsTip')}
-        disabled={disabled}
-        onClick={() => decideAll('accepted')}
-      >
-        {t('review.merge.allTheirs')}
-      </Button>
+      {button('ours')}
+      {button('theirs')}
     </>
   );
 }
@@ -341,7 +361,7 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
   const bulkDisabled = !open || (filtered && shown === 0);
 
   const bulk = merge ? (
-    <MergeBulk open={open} />
+    <MergeBulk open={open} compact={compact} />
   ) : compact ? (
     <MenuPopover label={t('review.bulk')} buttonLabel={t('review.bulkName')}>
       <Button
@@ -505,6 +525,9 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
             {t('review.exit')}
           </Button>
         </div>
+        {decidable && merge && history !== null && (
+          <MergeTerminalHelp history={history} />
+        )}
       </section>
       <ReplacementApplyDialog />
     </>

@@ -283,10 +283,13 @@ export function popoverTitle(names: ReviewNames, subject: MarkSubject): string {
 export function PopoverState({
   state,
   by,
+  at,
   merge,
 }: {
   readonly state: DecisionState | 'undecided';
   readonly by: ProposalPerson | undefined;
+  /** When it was decided, for the face's name. */
+  readonly at: string | undefined;
   readonly merge: Proposal;
 }) {
   const decided = state !== 'undecided' && by !== undefined;
@@ -299,7 +302,16 @@ export function PopoverState({
       />
       {decided ? (
         <>
-          {t(proposalKey(merge, `pop.decidedBy.${state}`))} <PersonTag by={by} />
+          {t(proposalKey(merge, `pop.decidedBy.${state}`))}{' '}
+          <PersonTag
+            by={by}
+            label={(name) =>
+              t(proposalKey(merge, `decidedBy.${state}`), {
+                name,
+                date: formatFullDate(at ?? '', locale.value),
+              })
+            }
+          />
         </>
       ) : (
         t('review.pop.decision', {
@@ -725,7 +737,9 @@ export function ChangePopover({
           <p class="muted">{partHint(c)}</p>
         ) : (
           <>
-            {decidable && <PopoverState state={state} by={decision?.by} merge={p} />}
+            {decidable && (
+              <PopoverState state={state} by={decision?.by} at={decision?.at} merge={p} />
+            )}
             {decision && appliedEntry && (
               <ClosedLine decision={decision} applied={appliedEntry} when={when} />
             )}

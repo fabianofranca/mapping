@@ -899,6 +899,8 @@ export const reviewEnUS = {
   'review.pop.closedBy.appliedBy': 'applied on {date} by {name}',
   'review.decidedBy.accepted': 'Accepted by {name} · {date}',
   'review.decidedBy.rejected': 'Rejected by {name} · {date}',
+  'review.merge.decidedBy.accepted': 'Theirs taken by {name} · {date}',
+  'review.merge.decidedBy.rejected': 'Ours kept by {name} · {date}',
 } as const;
 
 // portuguese-guard:begin pt-BR part of the bilingual module (decision 2 of #741)
@@ -1790,5 +1792,7 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.pop.closedBy.appliedBy': 'aplicada em {date} por {name}',
   'review.decidedBy.accepted': 'Aceita por {name} · {date}',
   'review.decidedBy.rejected': 'Rejeitada por {name} · {date}',
+  'review.merge.decidedBy.accepted': 'Usado o deles por {name} · {date}',
+  'review.merge.decidedBy.rejected': 'Mantido o nosso por {name} · {date}',
 };
 // portuguese-guard:end
