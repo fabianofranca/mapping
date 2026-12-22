@@ -198,6 +198,8 @@ export const reviewEnUS = {
   'review.merge.edit.unsaved': 'Save or cancel your edit first',
   'review.merge.edit.badge': 'Edited',
   'review.merge.edit.other': 'another value…',
+  'review.merge.edit.tableLine':
+    "Editing this conflict's own value. Save or cancel in Details.",
   'review.merge.showValues': 'Show values',
   'review.merge.hideValues': 'Hide values',
   'review.merge.value.empty': 'empty',
@@ -1073,6 +1075,8 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.merge.edit.unsaved': 'Salve ou cancele a sua edição primeiro',
   'review.merge.edit.badge': 'Editado',
   'review.merge.edit.other': 'outro valor…',
+  'review.merge.edit.tableLine':
+    'Editando o valor próprio deste conflito. Salve ou cancele em Detalhes.',
   'review.merge.showValues': 'Mostrar valores',
   'review.merge.hideValues': 'Ocultar valores',
   'review.merge.value.empty': 'vazio',
