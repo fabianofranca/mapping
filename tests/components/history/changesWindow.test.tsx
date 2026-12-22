@@ -432,7 +432,118 @@ describe('a merge review', () => {
     expect(document.querySelector('.changes-list [role="treeitem"]')).toBe(
       conflictsRow(),
     );
-    expect(changeRows().length).toBeGreaterThanOrEqual(4);
+    expect(changeRows()).toHaveLength(2);
+    expect(document.querySelector('[data-changes-page]')).toBeNull();
+  });
+
+  // Stage #5731, decisions 42 to 44: each change once, with its place on a second line.
+  it('draws two lines per entry, the side badge at the end of the second', async () => {
+    await mountMerge();
+    for (const row of changeRows()) {
+      const second = row.querySelector('.changes-row-line2');
+      const place = second?.querySelector<HTMLElement>('.changes-row-place');
+      expect(place?.textContent).toMatch(/^Page 1 › /);
+      expect(place?.getAttribute('title')).toBe(place?.textContent);
+      expect(second?.lastElementChild?.getAttribute('data-merge-side')).toBe('none');
+      expect(row.getAttribute('aria-label')).toContain(place?.textContent);
+      expect(row.classList.contains('changes-row-two')).toBe(true);
+    }
+  });
+
+  it('↑ ↓ Home End ← → work over the flat list', async () => {
+    const h = await mountMerge();
+    const [a, b] = changeRows().map((r) => r.dataset.change);
+    const selected = () => h.review.selected.value?.id;
+    const press = (key: string) => fireEvent.keyDown(tree(), { key });
+    press('ArrowDown');
+    expect(selected()).toBe(a);
+    press('ArrowDown');
+    expect(selected()).toBe(b);
+    press('ArrowUp');
+    expect(selected()).toBe(a);
+    press('End');
+    expect(selected()).toBe(b);
+    press('Home');
+    expect(selected()).toBe(a);
+    press('ArrowLeft'); // up to the group
+    press('ArrowLeft'); // closes it
+    expect(changeRows()).toHaveLength(0);
+    press('ArrowRight');
+    expect(changeRows()).toHaveLength(2);
+  });
+
+  it('opens its group and keeps the row of a change selected elsewhere', async () => {
+    const h = await mountMerge();
+    const [, b] = changeRows().map((r) => r.dataset.change);
+    fireEvent.keyDown(tree(), { key: 'ArrowDown' });
+    fireEvent.keyDown(tree(), { key: 'ArrowLeft' });
+    fireEvent.keyDown(tree(), { key: 'ArrowLeft' });
+    act(() => {
+      h.review.select({ level: 'change', id: b ?? '' });
+    });
+    expect(rowOf(b ?? '').classList.contains('is-selected')).toBe(true);
+    expect(rowOf(b ?? '').classList.contains('is-cursor')).toBe(true);
+  });
+
+  it('measures the tall rows of a list above the virtual limit', async () => {
+    let base = sampleProject();
+    for (let i = 0; i < 200; i++) {
+      base = addLayer(base, { id: `LX${i}`, name: `L${i}`, color: '#FF0000' });
+    }
+    const rename = (p: Project, by: string) => ({
+      ...p,
+      layers: p.layers.map((l) => ({ ...l, name: `${by} ${l.name}` })),
+    });
+    const result = mergeProjects(base, rename(base, 'Ours'), rename(base, 'Theirs'));
+    if ('refused' in result) throw new Error('merge refused');
+    const proposal = {
+      ...buildMergeProposal(result, { id: 'P1', createdAt: '2026-11-29T12:00:00.000Z' }),
+      baseRevision: 3,
+    };
+    expect(proposal.changes.length).toBeGreaterThan(150);
+    // jsdom has no layout: a two-line row is 48 px, a group header 24 px, the list 240 px.
+    const size = (name: string, get: (el: HTMLElement) => number) =>
+      vi
+        .spyOn(HTMLElement.prototype, name as 'offsetHeight', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return get(this);
+        });
+    const heights = size('offsetHeight', (el) => {
+      if (!el.classList.contains('changes-row')) return 0;
+      return el.classList.contains('changes-row-two') ? 48 : 24;
+    });
+    const client = vi
+      .spyOn(Element.prototype, 'clientHeight', 'get')
+      .mockReturnValue(240);
+    try {
+      const h = await openReviewHarness({
+        project: result.project,
+        proposals: [proposal],
+      });
+      expect(h.review.open('P1').ok).toBe(true);
+      render(
+        <EditorContext.Provider value={h.context}>
+          <Sync />
+          <ChangesWindow />
+        </EditorContext.Provider>,
+      );
+      const list = tree();
+      Object.defineProperty(list, 'scrollTop', { value: 4800, writable: true });
+      act(() => {
+        fireEvent.scroll(list);
+      });
+      // Only tall rows are drawn there: the window still knows the ordinary height.
+      act(() => {
+        fireEvent.scroll(list);
+      });
+      const drawn = changeRows();
+      expect(drawn.length).toBeGreaterThan(0);
+      expect(drawn.length).toBeLessThan(30);
+      expect(drawn.map((r) => r.getAttribute('aria-posinset'))).toContain('101');
+    } finally {
+      heights.mockRestore();
+      client.mockRestore();
+    }
   });
 
   it('shows only a state badge on each row: No side first, never a control', async () => {
@@ -459,8 +570,6 @@ describe('a merge review', () => {
     });
     expect(sideOfRow(rowOf(b ?? ''))).toBe('Ours');
     expect(sideOfRow(conflictsRow())).toBe('Mixed');
-    const pages = [...document.querySelectorAll<HTMLElement>('[data-changes-page]')];
-    expect(pages.some((p) => sideOfRow(p) === 'Mixed')).toBe(true);
     await act(async () => {
       await h.review.decide({ level: 'change', id: a ?? '' }, 'rejected');
     });
@@ -597,6 +706,13 @@ describe('the merge filter: Only conflicts | All', () => {
     // The conflicts stay, with their state badges; the incoming rows have none.
     expect(document.querySelector('[data-changes-conflicts]')).not.toBeNull();
     expect(m9?.querySelector('[data-merge-side]')).toBeNull();
+    expect(m9?.querySelector('.changes-row-place')?.textContent).toMatch(/^Page 1 › /);
+    // Each change once, with its place, and no page tree on All either.
+    expect(document.querySelector('[data-changes-page]')).toBeNull();
+    for (const row of changeRows()) {
+      expect(row.querySelectorAll('.changes-row-place')).toHaveLength(1);
+    }
+    expect(changeRows()).toHaveLength(2);
     // The conflicting renames never come in twice.
     expect(rows.some((r) => r.textContent?.includes('Theirs M1'))).toBe(false);
   });
