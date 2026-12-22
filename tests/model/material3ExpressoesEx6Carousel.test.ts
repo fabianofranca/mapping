@@ -7,31 +7,20 @@ import { describe, expect, it } from 'vitest';
 import { findEntry } from '../../src/model/catalog';
 import { absoluteBoxes, walk } from '../../src/model/components/scene';
 import type { SceneNode } from '../../src/model/components/scene';
-import { approximateMeasurer, instantiate } from '../../src/model/components/instantiate';
-import { resolveTokens } from '../../src/model/components/tokens';
-import { defaultValues } from '../../src/model/libraryDrawing';
 import { text, typeOf } from '../support/material3Library';
-import { catalog, draw, missingNodes, oldScenes } from '../support/material3Ex6Fixture';
-import type { Drawing, Mode, Values } from '../support/material3Ex6Fixture';
+import { catalog, missingNodes, oldScenes } from '../support/material3Ex6Fixture';
+import type { Mode, Values } from '../support/material3Ex6Fixture';
+import { drawWithItems } from './material3Children';
 
 // pt-BR kept: node names of libraries/material3-compose and of tests/fixtures/material3-ex6-v1.json are Portuguese data
-const entry = findEntry(catalog, 'carousel')!;
-const library = catalog.library!;
-const HEIGHT = entry.component!.size.height;
+const HEIGHT = findEntry(catalog, 'carousel')!.component!.size.height;
 
-/** Draws the carousel on a marking of width `width` (the drawing proof uses the `size`). */
-function drawAt(width: number, values: Values, mode: Mode = 'light'): Drawing {
-  return instantiate(
-    entry.component!,
-    { ...defaultValues(entry.type), ...values },
-    { x: 0, y: 0, width, height: HEIGHT },
-    {
-      measure: approximateMeasurer,
-      tokens: resolveTokens(library.tokens, {}, mode),
-      ...(library.icons === undefined ? {} : { icons: library.icons }),
-    },
-  );
-}
+/**
+ * Draws the carousel on a marking of width `width`, the `items` of `values` as its `carousel-item` children (A6 of
+ * #5493). A marking's rect is whole pixels, so the boxes are compared within half a pixel.
+ */
+const drawAt = (width: number, values: Values, mode: Mode = 'light'): Drawing =>
+  drawWithItems('carousel', values as never, mode, { width, height: HEIGHT });
 
 const rows = (n: number) =>
   Array.from({ length: n }, (_, i) => ({
@@ -39,6 +28,7 @@ const rows = (n: number) =>
     label: `Item ${i}`,
   }));
 
+type Drawing = ReturnType<typeof drawWithItems>;
 const visible = (d: Drawing): SceneNode[] => [...walk(d.root)].filter((n) => n.visible);
 const itemBoxes = (d: Drawing): number[][] => {
   const boxes = absoluteBoxes(d.root);
@@ -50,12 +40,15 @@ const itemBoxes = (d: Drawing): number[][] => {
     });
 };
 const widths = (d: Drawing): number[] => itemBoxes(d).map((r) => r[2]!);
-const near = (a: number, b: number, eps = 0.5) => Math.abs(a - b) <= eps;
-/** The item boxes equal to the expected ones (the `fill` division leaves noise of 1e-13). */
+// A marking is placed and sized in whole pixels (both edges rounded), so a drawn width is within 1 of the keyline's.
+const near = (a: number, b: number, eps = 1) => Math.abs(a - b) <= eps;
+/** The item boxes equal to the expected ones, within the whole-pixel rounding of a marking. */
 function expectBoxes(actual: number[][], expected: number[][]) {
   expect(actual).toHaveLength(expected.length);
   actual.forEach((box, i) =>
-    box.forEach((v, j) => expect(v, `item ${i} [${j}]`).toBeCloseTo(expected[i]![j]!, 6)),
+    box.forEach((v, j) =>
+      expect(Math.abs(v - expected[i]![j]!), `item ${i} [${j}]`).toBeLessThanOrEqual(1),
+    ),
   );
 }
 
@@ -271,19 +264,19 @@ describe('EX6 carousel — multi-browse by the width of the marking', () => {
       167.31, 167.31, 167.31,
     ]);
     expect(widths(d).map((w, i) => near(w, expected[i]!))).toEqual([true, true, true]);
-    expect(itemBoxes(d)[1]![0]).toBeCloseTo(167.31 + 8, 1);
+    expect(near(itemBoxes(d)[1]![0]!, 167.31 + 8)).toBe(true);
   });
 
   it('at 600, with spare items (8), shows 2 larges, the medium and the small, and does not draw what goes past the edge', () => {
     const d = drawAt(600, multi(8));
     const w = widths(d);
     expect(w).toHaveLength(4);
-    expect(w[0]).toBeCloseTo(190.48, 2);
-    expect(w[1]).toBeCloseTo(190.48, 2);
-    expect(w[2]).toBeCloseTo(139.04, 2);
+    expect(near(w[0]!, 190.48)).toBe(true);
+    expect(near(w[1]!, 190.48)).toBe(true);
+    expect(near(w[2]!, 139.04)).toBe(true);
     expect(w[3]).toBe(56);
     const last = itemBoxes(d)[3]!;
-    expect(last[0]! + last[2]!).toBeCloseTo(600, 6);
+    expect(near(last[0]! + last[2]!, 600)).toBe(true);
   });
 
   it('at 240: a large of 186 and a small of 46 (the 3rd item does not fit)', () => {
@@ -326,21 +319,24 @@ describe('EX6 carousel — multi-browse by the width of the marking', () => {
    * docs/carousel.md, "What still differs"); the tight arrangement of the first period, in which
    * Compose picks `ceil(width / target)` shrunken larges, counts and is part of what gets wrong.
    */
-  it('checks the grid from 200 to 900 against the Compose algorithm (≤ 0.5 px, ≥ 96% of the cases)', () => {
-    let total = 0;
-    let wrong = 0;
-    const same = (
-      a: (number | undefined)[],
-      b: (number | undefined)[],
-      eps: number,
-    ): boolean =>
-      a.length === b.length &&
-      a.every(
-        (v, i) =>
-          (v === undefined) === (b[i] === undefined) &&
-          (v === undefined || near(v, b[i]!, eps)),
-      );
-    for (const n of [1, 3, 12])
+  // One test per item count: each point lays out the carousel with its child markings (A6 of #5493), so the whole
+  // grid in one test passes the timeout under coverage.
+  it.each([1, 3, 12])(
+    'checks the grid from 200 to 900 against the Compose algorithm with %i items (≤ 1 px, ≥ 96% of the cases)',
+    (n) => {
+      let total = 0;
+      let wrong = 0;
+      const same = (
+        a: (number | undefined)[],
+        b: (number | undefined)[],
+        eps: number,
+      ): boolean =>
+        a.length === b.length &&
+        a.every(
+          (v, i) =>
+            (v === undefined) === (b[i] === undefined) &&
+            (v === undefined || near(v, b[i]!, eps)),
+        );
       for (const preferred of [150, 186, 240])
         for (const spacing of [0, 8, 16])
           for (let width = 200; width <= 900; width += 7) {
@@ -362,14 +358,16 @@ describe('EX6 carousel — multi-browse by the width of the marking', () => {
               !same(
                 here.filter((w) => w !== undefined),
                 drawn,
-                0.5,
+                1,
               )
             )
               wrong++;
           }
-    expect(total).toBeGreaterThan(1000);
-    expect(wrong, `${wrong} of ${total}`).toBeLessThanOrEqual(Math.floor(total * 0.04));
-  }, 120_000);
+      expect(total).toBeGreaterThan(333);
+      expect(wrong, `${wrong} of ${total}`).toBeLessThanOrEqual(Math.floor(total * 0.04));
+    },
+    120_000,
+  );
 
   it('in the flat ranges (large on target) the computation is exact: 410 to 480 with 5 items has 2 larges of 186 and the small one between 40 and 56', () => {
     for (const width of [430, 436, 440]) {
@@ -510,25 +508,24 @@ describe('EX6 carousel — centered-hero by the width of the marking', () => {
     expect(itemBoxes(drawAt(480, heroValues(4)))[1]![0]).toBeCloseTo(480 - 40, 6);
   });
 
-  it('with 1 or 2 items Compose aligns to the start (shouldCenter requires 3): a single small of 40, large of width − spacing − 40, no inset', () => {
+  // A6 of #5493: the parent cannot count its children, so a hero with 1 or 2 of them keeps the inset and the two small
+  // items of the 3-item arrangement (docs/carousel.md), where the table aligned to the start.
+  it('with 1 or 2 items it keeps the inset and the large item of the 3-item arrangement', () => {
     for (const n of [1, 2]) {
-      const boxes = itemBoxes(drawAt(360, heroValues(n, 12)));
-      expect(boxes[0]).toEqual([0, 0, 360 - 12 - 40, HEIGHT]);
-      expect(boxes).toHaveLength(n);
-      if (n === 2) expect(boxes[1]).toEqual([360 - 40, 0, 40, HEIGHT]);
+      for (const spacing of [8, 12]) {
+        const boxes = itemBoxes(drawAt(360, heroValues(n, spacing)));
+        expectBoxes(boxes, heroBoxes(360, spacing, 3).slice(0, n));
+      }
     }
-    expectBoxes(itemBoxes(drawAt(360, heroValues(2, 8))), heroBoxes(360, 8, 2));
   });
 
-  it('the thresholds at which only the large fits come from the same computation: 130 with 3 items or more, 90 with fewer than 3', () => {
+  it('the thresholds at which only the large fits come from the same computation: 130, with any number of items', () => {
     // fullscreenThreshold = 40 × smalls + 50 (Keylines.kt, 241 to 244)
     for (const [width, items, only] of [
       [129, 3, true],
       [130, 3, false],
       [89, 2, true],
-      [90, 2, false],
       [120, 3, true],
-      [100, 2, false],
     ] as const) {
       const boxes = itemBoxes(drawAt(width, heroValues(items, 0)));
       expect(
@@ -536,6 +533,10 @@ describe('EX6 carousel — centered-hero by the width of the marking', () => {
         `${width}/${items}`,
       ).toBe(only);
       expectBoxes(boxes, heroBoxes(width, 0, items));
+    }
+    // With fewer than 3 items the table kept the small one from 90 on; the children keep the threshold of 3.
+    for (const width of [90, 100]) {
+      expectBoxes(itemBoxes(drawAt(width, heroValues(2, 0))), [[0, 0, width, HEIGHT]]);
     }
   });
 
@@ -559,14 +560,14 @@ const WENT_PAST_THE_BOX = {
 describe('EX6 carousel — regression against the scenes from before (≤ 0.5 px per node)', () => {
   it('uncontained at 360 (light and dark) matches node by node, except what went past the box', () => {
     for (const scene of oldScenes('carousel-ex1')) {
-      const d = draw(scene.id, scene.values, scene.mode);
+      const d = drawAt(360, scene.values, scene.mode);
       expect(missingNodes(d, scene.nodes, WENT_PAST_THE_BOX), scene.key).toEqual([]);
     }
   });
 
   it('multi-browse at 360: the first item (width, image, scrim and label) is the one from before (186)', () => {
     for (const scene of oldScenes('carousel-ex0')) {
-      const d = draw(scene.id, scene.values, scene.mode);
+      const d = drawAt(360, scene.values, scene.mode);
       // 0 root, 1 band; 3 to 6 = the first item with the image, the scrim and the label (2 is `itens`, which stayed the size of the marking)
       const first = [scene.nodes[0]!, scene.nodes[1]!, ...scene.nodes.slice(3, 7)];
       expect(missingNodes(d, first, WENT_PAST_THE_BOX), scene.key).toEqual([]);
@@ -579,7 +580,7 @@ describe('EX6 carousel — regression against the scenes from before (≤ 0.5 px
     // the equality: what stays is the band, the inset and what does not touch the width and x of the items (the image, the
     // scrim and the label follow the item, so they leave too).
     for (const scene of oldScenes('carousel-ex2')) {
-      const d = draw(scene.id, scene.values, scene.mode);
+      const d = drawAt(360, scene.values, scene.mode);
       const rest = scene.nodes.filter(
         (o) =>
           !['recuo', 'item', 'imagem', 'véu', 'rótulo'].includes(o.n) && o.t !== 'text',
@@ -642,10 +643,13 @@ describe('EX6 carousel — without enumerated tables', () => {
   });
 
   it('the item uses the width of the marking, the index and the number of items (no fixed 4000 or 232 in the widths)', () => {
-    const source = text('components/carousel.json');
-    expect(source).toContain('"$size"');
-    expect(source).toContain('"$index"');
-    expect(source).toContain('"$rows"');
-    expect(source).not.toContain('232');
+    // A6 of #5493: the carousel reads its width; each item reads its place among its siblings.
+    const parent = text('components/carousel.json');
+    const item = text('components/carousel-item.json');
+    expect(parent).toContain('"$size"');
+    expect(item).toContain('"$sibling.index"');
+    expect(item).toContain('"$sibling.count"');
+    expect(parent).not.toContain('232');
+    expect(item).not.toContain('232');
   });
 });

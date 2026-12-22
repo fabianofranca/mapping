@@ -38,8 +38,8 @@ describe('zip of the Material 3 (Compose) library', () => {
   it('the content is at the root of the zip, with the specialization next to components/ and docs/', async () => {
     const names = (await zipEntries()).map(([name]) => name);
     expect(names).toContain(SPEC_FILE);
-    expect(names.filter((n) => n.startsWith('components/')).length).toBe(59);
-    expect(names.filter((n) => n.startsWith('docs/')).length).toBe(62);
+    expect(names.filter((n) => n.startsWith('components/')).length).toBe(60);
+    expect(names.filter((n) => n.startsWith('docs/')).length).toBe(63);
   });
 
   it('is a valid package (levels 1 and 2 of the validation, no errors)', async () => {

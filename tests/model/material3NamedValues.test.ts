@@ -158,12 +158,18 @@ describe('Material 3 named values — parity with the loose tokens', () => {
       'leading-icon-tab',
       'segmented-button-item',
       'dropdown-menu-item',
+      // A6 (#5493): and the carousel items.
+      'carousel-item',
     ];
     const PARENTS = new Set([
       'navigation-bar',
       'navigation-rail',
       'short-navigation-bar',
       'navigation-drawer',
+      // A6 (#5493): the sheet's rows and the carousel's items are children too (their drawing:
+      // material3Mf4Regression and material3ExpressoesEx6Carousel).
+      'bottom-sheet',
+      'carousel',
     ]);
     // B2 (#5564): the bottom app bar's scenes left the recording: `actionIcon1` to `actionIcon4` are gone (the
     // actions are `icon-button` children now), so its examples draw no action icons and are not compared.

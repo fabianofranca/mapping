@@ -110,7 +110,9 @@ describe('Material 3 stopgaps replaced by the new keys (decision 24)', () => {
         if (typeof o === 'number' && o > 0 && o < 1) found.push(`${p}/opacity=${o}`);
       });
     expect(found).toEqual([]);
-    const carousel = JSON.stringify(components.find((c) => c.id === 'carousel')?.json);
+    const carousel = JSON.stringify(
+      components.find((c) => c.id === 'carousel-item')?.json,
+    );
     expect(carousel).toContain('"alpha":0.55');
     expect(carousel).toContain('"alpha":0');
   });

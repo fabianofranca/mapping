@@ -40,18 +40,26 @@
             "values": {
               "title": "Notes",
               "composable": "BottomSheetScaffold",
-              "sheetPeekHeight": 96,
-              "items": [
-                {
-                  "label": "Weather: sunny, 24 °C",
-                  "icon": "favorite"
-                },
-                {
-                  "label": "Tickets: tram pass for two days",
-                  "icon": "edit"
+              "sheetPeekHeight": 96
+            },
+            "children": [
+              {
+                "type": "list-item",
+                "slot": "content",
+                "values": {
+                  "headlineContent": "Weather: sunny, 24 °C",
+                  "leadingContentIcon": "favorite"
                 }
-              ]
-            }
+              },
+              {
+                "type": "list-item",
+                "slot": "content",
+                "values": {
+                  "headlineContent": "Tickets: tram pass for two days",
+                  "leadingContentIcon": "edit"
+                }
+              }
+            ]
           }
         ]
       }

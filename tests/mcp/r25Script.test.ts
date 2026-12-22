@@ -38,11 +38,11 @@ describe('R25.1 to R25.2: the material3-compose test library (fiel.mjs)', () => 
     expect(data['valid']).toBe(true);
     expect(errors).toEqual([]);
     expect(withoutFieldOnlyInCode(data['warnings'])).toEqual([]);
-    expect(data['summary']).toMatchObject({ types: 60, components: 59 });
+    expect(data['summary']).toMatchObject({ types: 61, components: 60 });
     const components = readdirSync(join(dir, 'components')).filter((f) =>
       f.endsWith('.json'),
     );
-    expect(components).toHaveLength(59);
+    expect(components).toHaveLength(60);
     for (const file of components) {
       // Version 27 (formatVersion 48): the components that use `fillMaxWidth` and the like are at formatVersion 5.
       // A4 of #5493: the navigation item components are at formatVersion 7.
@@ -99,7 +99,7 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     expect(data['valid']).toBe(true);
     expect(errors).toEqual([]);
     expect(withoutFieldOnlyInCode(data['warnings'])).toEqual([]);
-    expect(data['summary']).toMatchObject({ types: 60, components: 59 });
+    expect(data['summary']).toMatchObject({ types: 61, components: 60 });
     const spec = readJson(join(dir, 'material3-compose.spec.json'));
     expect(spec['formatVersion']).toBe(48);
     expect(spec['tokens'].modes).toEqual(['light', 'dark']);
@@ -112,7 +112,7 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     expect(card['formatVersion']).toBe(4);
     expect(card['template'].fill).toEqual({ $token: 'primary' });
     const others = readdirSync(join(dir, 'components')).filter((f) => f !== 'card.json');
-    expect(others).toHaveLength(58);
+    expect(others).toHaveLength(59);
   });
 
   it('R25.23 — validation refuses a missing token, a wrong-type one and tokens in an old version', async () => {
@@ -160,7 +160,9 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
       // B4 (#5347): one more `usage` error (the Transition type) and one for its `arrows` look.
       // D3 (#5527): the library has no sheet (98 `signature` and 98 `ignore` keys fewer) and carries 60 `null`s (45).
       // F1 (#5529): the 34 (41 after F2, 42 after F3, 51 after F4, 63 after F5) `codeOnly` fields of Material 3 are errors below `formatVersion` 24.
-      362 +
+      // A6 (#5565): 9 more for the `carousel-item` type and the sheet and carousel children.
+      9 +
+        362 +
         3 +
         50 +
         6 +
@@ -340,7 +342,9 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
       // B4 (#5347): one more `usage` error (the Transition type) and one for its `arrows` look.
       // D3 (#5527): 196 sheet keys fewer and 60 `null`s (45).
       // F1 (#5529): the 34 (41 after F2, 42 after F3, 51 after F4, 63 after F5) `codeOnly` fields of Material 3 are errors below `formatVersion` 24.
-      363 +
+      // A6 (#5565): 9 more for the `carousel-item` type and the sheet and carousel children.
+      9 +
+        363 +
         3 +
         50 +
         8 +

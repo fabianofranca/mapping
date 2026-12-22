@@ -9,6 +9,8 @@ import {
   createMarking,
   serialize,
   type Project,
+  type Spec,
+  type SpecField,
 } from '../../src/model';
 import { NOW } from '../model/fixtures';
 import { annotationOf, setRaw } from '../model/libraryMigrationFixtures';
@@ -35,9 +37,29 @@ let base: string;
 let dir: string;
 let mcp: Connection;
 
+/** Version 22 had the `items` table of the bottom sheet (children since A6 of #5493), its icon column mapped by 22 -> 23. */
+function v22Spec(): Spec {
+  const items: SpecField = {
+    key: 'items',
+    label: 'items',
+    type: 'table',
+    columns: [
+      { key: 'label', label: 'label', type: 'string' },
+      { key: 'icon', label: 'icon', type: 'icon' },
+    ],
+  };
+  const layers = spec23.layers.map((l) => ({
+    ...l,
+    annotationTypes: l.annotationTypes.map((t) =>
+      t.id === 'bottom-sheet' ? { ...t, fields: [...t.fields, items] } : t,
+    ),
+  }));
+  return asVersion22({ ...spec23, layers });
+}
+
 /** The v22 project: a text field and an icon with Compose names, a text with a role color and a card. */
 function v22Project(): Project {
-  const v22 = asVersion22(spec23);
+  const v22 = v22Spec();
   let p = projectWithLayer({
     name: 'Screens',
     now: NOW,
@@ -90,7 +112,7 @@ beforeAll(async () => {
   cpSync(LIB, join(dir, 'specs', 'material3-compose'), { recursive: true });
   writeFileSync(
     join(dir, 'specs', 'material3-compose', 'material3-compose.spec.json'),
-    JSON.stringify(asVersion22(spec23)),
+    JSON.stringify(v22Spec()),
   );
   cpSync(LIB, join(base, 'root', 'v23', 'material3-compose'), { recursive: true });
   mcp = await serveRoots([join(base, 'root')]);
