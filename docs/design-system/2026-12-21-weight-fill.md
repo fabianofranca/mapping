@@ -6,7 +6,7 @@
 
 ## Sincronização
 
-Gravado no artefato **Mapping** em 2026-12-21: versão 181. Written to the `MarkingPanel` guide (`components/MarkingPanel/README.md`, the "No pai" paragraph): the **Toma** `Segmented` under Peso, disabled while Peso is empty. Text only, no token, no preview, no DS file deleted. The index was read right before and its `lastChange` filled in.
+Gravado no artefato **Mapping** on 2026-12-21: version 181. Written to the `MarkingPanel` guide (`components/MarkingPanel/README.md`, the "In the parent" paragraph): the **Takes** `Segmented` under Weight, disabled while Weight is empty. Text only, no token, no preview, no DS file deleted. The index was read right before and its `lastChange` filled in.
 
 ## Ficou sem gravar
 
