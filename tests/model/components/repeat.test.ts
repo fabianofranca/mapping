@@ -152,10 +152,10 @@ describe('parseComponent: repeat', () => {
     ]);
   });
 
-  it('formatVersion 6 is refused and the accepted ones are cited', () => {
-    const v4 = raw({ formatVersion: 6 });
+  it('formatVersion 7 is refused and the accepted ones are cited', () => {
+    const v4 = raw({ formatVersion: 7 });
     v4.template.children.pop();
-    expect(errorsOf(v4)).toEqual(['formatVersion: expected 1, 2, 3, 4 or 5']);
+    expect(errorsOf(v4)).toEqual(['formatVersion: expected 1, 2, 3, 4, 5 or 6']);
   });
 
   it('the repeat is also valid in formatVersion 3', () => {

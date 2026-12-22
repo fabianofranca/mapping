@@ -7,6 +7,7 @@ import {
   type PassedSpace,
   isPlainNone,
   resolveSlotLayout,
+  settleOwnChildren,
   slotBoxOfScene,
   type FillLimits,
   type LayoutChild,
@@ -28,6 +29,7 @@ import {
   resolveWeight,
   resolveWeightLimits,
 } from './components/sizing';
+import { resolveWeightFill } from './components/sizingResolve';
 import type { NamedTokenLookup, ResolvedTokens } from './components/tokens';
 import {
   approximateMeasurer,
@@ -333,6 +335,11 @@ interface KidWeight {
    * children order, and it is never a weight.
    */
   readonly fillMax?: true;
+  /**
+   * The weight's `weightFill: false` (decision 6 of #5622): the child takes only what it needs within its share. The
+   * pair follows the weight: a marking's own `weight` reads its own `weightFill`, a root `weight` the root's.
+   */
+  readonly weightFill?: false;
   readonly messages: readonly ModelMessage[];
 }
 
@@ -367,6 +374,31 @@ function mainShareOf(
     implicit,
     bare: { ...(maxed ? { fillMax: true as const } : {}), messages: resolved.messages },
   };
+}
+
+/** A weighted child's floor and ceiling on the main axis, as the layout takes them. */
+function mainLimitsOf(limits: { min: number; max: number }): {
+  minMain: number;
+  maxMain?: number;
+} {
+  return {
+    minMain: Math.max(limits.min, MIN_STORED_MARKING_SIZE),
+    ...(Number.isFinite(limits.max) ? { maxMain: limits.max } : {}),
+  };
+}
+
+/**
+ * The pair (decision 6 of #5622): the marking's own `weight` reads its own `weightFill`, a root `weight` the root's
+ * (`root`), and the implicit weight of a `fill` axis takes its whole share.
+ */
+function weightFillOf(
+  kid: Marking,
+  implicit: boolean,
+  root: () => ReturnType<typeof resolveWeightFill>,
+): ReturnType<typeof resolveWeightFill> {
+  if (kid.weight !== undefined)
+    return { weightFill: kid.weightFill !== false, messages: [] };
+  return implicit ? { weightFill: true, messages: [] } : root();
 }
 
 /**
@@ -413,12 +445,15 @@ function kidWeight(
   );
   if (share === undefined) return bare;
   const limits = resolveWeightLimits(mc.component, values, main, drawn.tokens, drawn);
+  const fill = weightFillOf(kid, implicit, () =>
+    resolveWeightFill(mc.component, values, drawn.tokens, drawn),
+  );
   return {
     weight: share,
     ...(implicit ? { implicit: true as const } : {}),
-    minMain: Math.max(limits.min, MIN_STORED_MARKING_SIZE),
-    ...(Number.isFinite(limits.max) ? { maxMain: limits.max } : {}),
-    messages: [],
+    ...(fill.weightFill ? {} : { weightFill: false as const }),
+    ...mainLimitsOf(limits),
+    messages: fill.messages,
   };
 }
 
@@ -435,12 +470,27 @@ function weightedAxisOf(
   /** The names the drawing reads (`drawingValues`). */
   people?: PeopleLookup,
 ): 'width' | 'height' | undefined {
+  return weightedOf(p, catalog, parent, kid, anchor, people).axis;
+}
+
+/**
+ * `weightedAxisOf` and whether the child takes only what it needs within its share there (`weightFill: false`): the
+ * parent still owns the axis for Fit, but the sizing of a `px` or `hug` axis stays the child's own (decision 7 of #5622).
+ */
+function weightedOf(
+  p: Project,
+  catalog: ComponentCatalog,
+  parent: Container | null,
+  kid: Marking,
+  anchor: InstanceAnchor | undefined,
+  people?: PeopleLookup,
+): { axis: 'width' | 'height' | undefined; takesOwn: boolean } {
   const layout = parent === null ? undefined : layoutOfKid(parent, kid.id);
-  if (layout === undefined) return undefined;
+  if (layout === undefined) return { axis: undefined, takesOwn: false };
   const asked = kidWeight(p, catalog, kid, layout, anchor, people);
-  return asked.weight === undefined && asked.fillMax !== true
-    ? undefined
-    : mainAxisOf(layout);
+  if (asked.weight === undefined && asked.fillMax !== true)
+    return { axis: undefined, takesOwn: false };
+  return { axis: mainAxisOf(layout), takesOwn: asked.weightFill === false };
 }
 
 /** The marking's own `align`, `justify` and `span` as the layout reads them (only the ones that are set). */
@@ -750,12 +800,15 @@ function arrangeOnce(
   const stretchedByParent = (id: string, axis: AxisName): boolean => {
     const marking = index.markings.get(id) as Marking;
     const parent = marking.parentId === null ? null : containerAt(marking.parentId);
-    return (
+    if (
       stretchedBy(parent, id, axis, marking) ||
       slotFills(id, axis) ||
-      slotImposes(id, axis) ||
-      weightedAxisOf(p, catalog, parent, marking, anchorOf(id), people) === axis
-    );
+      slotImposes(id, axis)
+    )
+      return true;
+    const weighted = weightedOf(p, catalog, parent, marking, anchorOf(id), people);
+    // A `weightFill: false` child sizes its own `px`/`hug` main axis (a `fill` one counts as its content measure).
+    return weighted.axis === axis && !(weighted.takesOwn && !fillsAxis(id, axis));
   };
 
   /** The layout of the slot that holds the marking, if its parent is laid out. */
@@ -1040,7 +1093,37 @@ function arrangeOnce(
     };
   };
 
-  const workOf = (slot: ContainerSlot): SlotWork => {
+  /**
+   * What a `weightFill: false` child needs on the main axis (decision 7 of #5622): its own size, or, on a `fill` axis (which
+   * counts as `hug` there), its content measure, between its floor and its ceiling.
+   */
+  const ownMainOf = (kid: Marking, box: Rect, main: AxisName): number =>
+    fillsAxis(kid.id, main)
+      ? boundedShare(contentMeasure(kid.id, main), limitsOf(kid.id, main))
+      : box[main];
+
+  /**
+   * A `hug` main axis counts a `weightFill: false` child by its share of the space the marking was passed (decision 8 of
+   * #5622; no space passed: its own size). `passed` is last pass's space, so the first pass counts the own size.
+   */
+  const settledInHug = (
+    layout: ResolvedSlotLayout,
+    children: readonly LayoutChild[],
+    owner: string,
+  ): readonly LayoutChild[] => {
+    const main = mainAxisOf(layout);
+    if (main === undefined || !children.some((c) => c.weightFill === false))
+      return children;
+    if (!hugsAxis(owner, main)) return children;
+    const given = passed.get(owner)?.[main];
+    const { padding } = layout;
+    const inset =
+      main === 'width' ? padding.left + padding.right : padding.top + padding.bottom;
+    const space = given === undefined ? Infinity : Math.max(0, given - inset);
+    return settleOwnChildren(layout, children, space);
+  };
+
+  const workOf = (slot: ContainerSlot, owner: string): SlotWork => {
     const { layout, kids } = slot;
     const baselines =
       layout.align === 'baseline' ? kids.map((kid) => baselineOf(kid)) : [];
@@ -1076,6 +1159,9 @@ function arrangeOnce(
         baseline: kid.align === undefined ? baselines[i] : undefined,
         ...ownLayoutOf(kid),
         ...weighted,
+        ...(weighted.weightFill === false && main !== undefined
+          ? { ownMain: ownMainOf(kid, asked.box, main) }
+          : {}),
         ...(maxMain === undefined ? {} : { maxMain }),
         ...(contentMain === undefined ? {} : { contentMain }),
         fill,
@@ -1087,10 +1173,11 @@ function arrangeOnce(
       contentMain: undefined,
       box: floors[i] as Rect,
     }));
+    const settled = settledInHug(layout, children, owner);
     return {
       slot,
-      children,
-      content: paddedContent(layout, children, null),
+      children: settled,
+      content: paddedContent(layout, settled, null),
       floor: paddedContent(layout, floored, null),
     };
   };
@@ -1150,7 +1237,7 @@ function arrangeOnce(
     // lines by the main-axis space the slot has (the drawing with the single-line request gives the space).
     const work = info.slots
       .filter((slot) => !isPlainNone(slot.layout))
-      .map((slot) => workOf(slot));
+      .map((slot) => workOf(slot, id));
     const plain = info.slots.filter((slot) => isPlainNone(slot.layout));
     const contents = new Map(work.map((w) => [w.slot.id, w.content]));
     slotContents.set(id, contents);

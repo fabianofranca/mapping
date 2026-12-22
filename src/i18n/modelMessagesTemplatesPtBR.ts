@@ -453,14 +453,16 @@ export const templatePtBR: {
   'model.spec.onlyFormat': 'só é permitido com formatVersion {version}',
   // Layout por plataforma (`platforms[].layout`, `formatVersion` 46)
   'model.spec.fieldToMarkingValues':
-    '"values" só vale para as propriedades "align" e "justify"',
+    '"values" só vale para as propriedades "align", "justify" e "weightFill"',
   'model.spec.fieldToMarkingTarget': '"{value}" não é start, center, end nem stretch',
+  'model.spec.fieldToMarkingBoolean': '"{value}" não é "true" nem "false"',
+  'model.spec.layoutWeightFillValue': 'deve ser "true" ou "false"',
   'model.spec.layoutType':
     'tipo de layout "{key}" desconhecido; use row, column, grid ou none',
   'model.spec.layoutKey':
     'chave de layout "{key}" desconhecida; use weight, align, justify ou span',
   'model.spec.layoutPlaceholder':
-    'marcador "{name}" desconhecido; use weight, align, justify, span ou place',
+    'marcador "{name}" desconhecido; use weight, align, justify, span, place ou weightFill',
   'model.spec.onlyUpToFormat': 'só é permitido até a formatVersion {version}',
   'model.spec.nullNeedsBaseKey': 'null só remove uma chave que a base declara',
   'model.spec.sourceNeedsNameOrPath': 'obrigatório quando não há path',

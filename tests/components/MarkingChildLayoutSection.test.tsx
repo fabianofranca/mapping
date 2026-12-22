@@ -51,8 +51,8 @@ function renderMarking(harness: SlotsHarness, markingId: string | { value: strin
 
 describe('childLayoutFields', () => {
   it('lists what each slot layout reads', () => {
-    expect(childLayoutFields('row')).toEqual(['align', 'weight']);
-    expect(childLayoutFields('column')).toEqual(['align', 'weight']);
+    expect(childLayoutFields('row')).toEqual(['align', 'weight', 'weightFill']);
+    expect(childLayoutFields('column')).toEqual(['align', 'weight', 'weightFill']);
     expect(childLayoutFields('grid')).toEqual(['align', 'justify', 'span']);
     expect(childLayoutFields('none')).toEqual(['align', 'justify']);
   });
@@ -99,5 +99,27 @@ describe('Details: In the parent', () => {
       shown.value = second;
     });
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('Takes is disabled without a weight, writes false for "Only what it needs" and clears with "Its whole share"', async () => {
+    const harness = await slotsHarness();
+    const bar = place(harness, 'bar', null);
+    const pin = place(harness, 'pin', bar, 'actions');
+    renderMarking(harness, pin);
+    const stored = () => harness.project().markings.find((m) => m.id === pin);
+    const takes = () => screen.getByRole('group', { name: 'Takes' });
+    expect(
+      (
+        within(takes())
+          .getByText('Only what it needs')
+          .closest('button') as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    harness.actions.setChildLayout(pin, { weight: 1 });
+    fireEvent.click(within(takes()).getByText('Only what it needs'));
+    expect(stored()?.weightFill).toBe(false);
+    fireEvent.click(within(takes()).getByText('Its whole share'));
+    expect(stored() && 'weightFill' in stored()!).toBe(false);
+    expect(stored()?.weight).toBe(1);
   });
 });

@@ -555,7 +555,7 @@ describe('component.schema.json', () => {
       }
     });
 
-    it('rejects invalid values and formatVersion 6', () => {
+    it('rejects invalid values and formatVersion 7', () => {
       for (const stroke of [
         { cap: 'pontudo' },
         { join: 'redondo' },
@@ -566,9 +566,46 @@ describe('component.schema.json', () => {
           checkSchema(schema, v4(stroke)).length,
           JSON.stringify(stroke),
         ).toBeGreaterThan(0);
-      expect(checkSchema(schema, { ...v4({}), formatVersion: 6 }).length).toBeGreaterThan(
+      expect(checkSchema(schema, { ...v4({}), formatVersion: 7 }).length).toBeGreaterThan(
         0,
       );
+    });
+  });
+
+  describe('weightFill (formatVersion 6, WF2 of #5622)', () => {
+    const doc = (extra: Record<string, unknown>, node: Record<string, unknown> = {}) => ({
+      format: 'mapping-component',
+      formatVersion: 6,
+      id: 'wf',
+      name: 'WF',
+      size: { width: 10, height: 10 },
+      ...extra,
+      template: {
+        type: 'frame',
+        layout: { type: 'row' },
+        children: [{ type: 'rect', width: 'fill', height: 4, ...node }],
+      },
+    });
+
+    it('accepts a boolean or an expression on a node and at the root', () => {
+      expect(
+        checkSchema(
+          schema,
+          doc({ weight: 1, weightFill: false }, { weight: 1, weightFill: false }),
+        ),
+      ).toEqual([]);
+      expect(
+        checkSchema(schema, doc({}, { weight: 1, weightFill: { $field: 'f' } })),
+      ).toEqual([]);
+    });
+
+    it('rejects a text', () => {
+      expect(
+        checkSchema(schema, doc({}, { weight: 1, weightFill: 'no' })).length,
+      ).toBeGreaterThan(0);
+      expect(
+        checkSchema(schema, doc({ weight: 1, weightFill: 'no' })).length,
+      ).toBeGreaterThan(0);
     });
   });
 

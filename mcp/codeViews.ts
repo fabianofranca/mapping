@@ -326,7 +326,7 @@ function parentLayoutType(
 }
 
 /**
- * The child's own layout (stage #5491, A6, decision 26): the parent's slot layout type, the keys the marking sets and
+ * The child's own layout (stage #5491, A6, decision 26; `weightFill` from stage #5622, WF4): the parent's slot layout type, the keys the marking sets and
  * `code`, the lines of the platform's `layout` for them. Absent on a marking whose parent lays nothing out.
  */
 function hintLayout(
@@ -341,6 +341,7 @@ function hintLayout(
     ...(marking.align === undefined ? {} : { align: marking.align }),
     ...(marking.justify === undefined ? {} : { justify: marking.justify }),
     ...(marking.weight === undefined ? {} : { weight: marking.weight }),
+    ...(marking.weightFill === undefined ? {} : { weightFill: marking.weightFill }),
     ...(marking.span === undefined ? {} : { span: marking.span }),
   };
   const code = renderChildLayoutCode(data.layout, parent, own);

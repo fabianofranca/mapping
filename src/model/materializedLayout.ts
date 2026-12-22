@@ -345,8 +345,15 @@ function treeInputs(p: Project, root: string): readonly unknown[] {
     const marking = index.markings.get(id) as Marking;
     const annotations = index.annotationsByMarking.get(id) ?? [];
     // The child's own layout (decision 20 of #5491) is read by the parent's slot; the marking's identity already moves
-    // with it, and the four keys are named so the dependency stays visible.
-    inputs.push(marking, marking.align, marking.justify, marking.weight, marking.span);
+    // with it, and the five keys (`weightFill` included, decision 18 of #5622) are named so the dependency stays visible.
+    inputs.push(
+      marking,
+      marking.align,
+      marking.justify,
+      marking.weight,
+      marking.weightFill,
+      marking.span,
+    );
     inputs.push(annotations.length);
     for (const a of annotations)
       inputs.push(a, a.type === null ? null : index.specializations.get(a.type.specId));
