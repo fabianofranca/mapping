@@ -4,16 +4,16 @@
 // three styles, takes the veil alpha at the top of the text box of the label (`label`), composes the `scrim` over each placeholder
 // and checks contrast ≥ 4.5:1 (WCAG AA) against the label color (`secondary-fixed`).
 import { describe, expect, it } from 'vitest';
-import { buildCatalog, findEntry } from '../../src/model/catalog';
 import { absoluteBoxes, walk } from '../../src/model/components/scene';
 import type { SceneNode } from '../../src/model/components/scene';
-import { drawIn, files, plainTokens } from '../support/material3Library';
+import { plainTokens } from '../support/material3Library';
+import { drawWithItems } from './material3Children';
 
-const catalog = buildCatalog(files);
-const entry = findEntry(catalog, 'carousel')!;
-type Values = Parameters<typeof drawIn>[2];
+type Values = Record<string, unknown>;
 type Mode = 'light' | 'dark';
-type Drawing = ReturnType<typeof drawIn>;
+type Drawing = ReturnType<typeof drawWithItems>;
+const draw = (values: Values, mode: Mode): Drawing =>
+  drawWithItems('carousel', values, mode, { width: 360, height: 205 });
 
 const STYLES = ['multi-browse', 'uncontained', 'centered-hero'] as const;
 const MODES: Mode[] = ['light', 'dark'];
@@ -46,13 +46,12 @@ const contrast = (a: readonly number[], b: readonly number[]): number => {
 const over = (top: readonly number[], alpha: number, base: readonly number[]): number[] =>
   top.map((v, i) => v * alpha + base[i]! * (1 - alpha));
 
-const items = (): Values =>
-  ({
-    items: Array.from({ length: 3 }, (_, i) => ({
-      image: `https://example.com/${i}.jpg`,
-      label: `Item ${i}`,
-    })),
-  }) as unknown as Values;
+const items = (): Values => ({
+  items: Array.from({ length: 3 }, (_, i) => ({
+    image: `https://example.com/${i}.jpg`,
+    label: `Item ${i}`,
+  })),
+});
 
 const named = (d: Drawing, name: string): SceneNode => {
   for (const node of walk(d.root)) if (node.name === name && node.visible) return node;
@@ -79,7 +78,7 @@ describe('carousel — label legible over the placeholder (#1743)', () => {
   for (const style of STYLES) {
     for (const mode of MODES) {
       it(`${style}, ${mode}: label contrast ≥ 4.5:1 over the scrim over the four placeholders`, () => {
-        const d = drawIn(catalog, entry, { ...items(), style }, mode);
+        const d = draw({ ...items(), style }, mode);
         const veil = named(d, 'scrim');
         const label = named(d, 'label');
         const boxes = absoluteBoxes(d.root);
@@ -100,7 +99,7 @@ describe('carousel — label legible over the placeholder (#1743)', () => {
   }
 
   it('the veil is solid in the bottom 36 px and fades out at the top (0.55 up to 0.75 and 0 at 1)', () => {
-    const d = drawIn(catalog, entry, { ...items(), style: 'multi-browse' }, 'light');
+    const d = draw({ ...items(), style: 'multi-browse' }, 'light');
     const veil = named(d, 'scrim');
     expect(veilAlphaAt(veil, 48)).toBeCloseTo(0.55, 2);
     expect(veilAlphaAt(veil, 12)).toBeCloseTo(0.55, 2);

@@ -46,8 +46,8 @@ const LABELS: Record<string, Group[]> = {
   'list-item': [{ names: ['title', 'trailing content'] }],
   'search-bar': [{ names: ['hint', 'query'] }],
   'top-app-bar': [{ names: ['title', 'centered title'], fill: true }],
-  'bottom-sheet': [{ names: ['label'] }],
-  carousel: [{ names: ['label'] }],
+  // A6 of #5493: the carousel label is the item's (the sheet rows are list items, above)
+  'carousel-item': [{ names: ['label'] }],
   'date-picker': [{ pattern: /^((week)?day \d+|number|displayed month)$/ }],
   'time-picker': [
     { pattern: /^(value|separator|text|number( inner)? \d+|selected value)$/ },

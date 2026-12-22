@@ -20,6 +20,7 @@ import type {
   TextNode,
 } from '../../src/model/components/scene';
 import { files, solid, plainTokens } from '../support/material3Library';
+import { drawWithItems } from './material3Children';
 
 const NAMES = {
   dialog: 'dialog',
@@ -300,8 +301,9 @@ describe('M5 group A — bottom-sheet', () => {
     { label: 'Edit', icon: 'edit' },
     { label: 'Settings', icon: 'settings' },
   ];
+  // The rows are `list-item` children (A6 of #5493), each one drawn as the node `item`; the sheet hugs them.
   const sheet = (extra: Values = {}, mode: Mode = 'light') =>
-    drawHug(
+    drawWithItems(
       'bottom-sheet',
       {
         title: 'Share',
@@ -309,9 +311,9 @@ describe('M5 group A — bottom-sheet', () => {
         dragHandle: 'true',
         items,
         ...extra,
-      },
-      WIDTH,
+      } as never,
       mode,
+      { width: WIDTH, height: null },
     );
 
   it('sheet in surface-container-low with 28 top corners (ExpandedShape) and square bottom ones', () => {
@@ -398,13 +400,7 @@ describe('M5 group A — bottom-sheet', () => {
   });
 
   it('height hugs: handle 48 + header (8 + 28 + 16) + 3 items of 56 + 16', () => {
-    expect(
-      hugHeight(
-        'bottom-sheet',
-        { title: 'Share', dragHandle: 'true', composable: 'ModalBottomSheet', items },
-        WIDTH,
-      ),
-    ).toBe(48 + (8 + 28 + 16) + 3 * 56 + 16);
+    expect(sheet().root.height).toBe(48 + (8 + 28 + 16) + 3 * 56 + 16);
   });
 
   it('standard hugs at least the collapsed height (requiredHeightIn(min = peekHeight)) and the width reaches 640', () => {

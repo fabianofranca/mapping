@@ -15,6 +15,7 @@ import type {
   TextNode,
 } from '../../src/model/components/scene';
 import { drawIn, files, solid, text, plainTokens } from '../support/material3Library';
+import { drawWithItems } from './material3Children';
 
 const NAMES = {
   title: 'title',
@@ -484,15 +485,19 @@ describe('M5 group B — carousel', () => {
     }));
   const withItems = (extra: Record<string, unknown>, n = 3): Values =>
     ({ items: items(n), ...extra }) as unknown as Values;
+  // The items are `carousel-item` children (A6 of #5493); this draws the carousel 360 × 205 with them.
+  const draw = (values: Values, mode: Mode) =>
+    drawWithItems('carousel', values, mode, { width: 360, height: 205 });
+  const both = (values: Values) => ({
+    light: draw(values, 'light'),
+    dark: draw(values, 'dark'),
+  });
   const itemsOf = (d: Drawing): SceneNode[] =>
     [...walk(d.root)].filter((n) => n.name === 'item' && n.visible);
 
   it('items with a 28 corner (MaterialTheme.shapes.extraLarge, maskClip), clipped, with the image placeholder in surface-container-highest', () => {
     for (const mode of MODES) {
-      const d = both(
-        'carousel',
-        withItems({ composable: 'HorizontalMultiBrowseCarousel' }),
-      )[mode];
+      const d = both(withItems({ composable: 'HorizontalMultiBrowseCarousel' }))[mode];
       const [first] = itemsOf(d);
       expect(radiusOf(first)).toBe(num('corner-extra-large'));
       expect((first as { clip: boolean }).clip).toBe(true);
@@ -504,7 +509,6 @@ describe('M5 group B — carousel', () => {
   it('multi-browse: the item width comes from the Compose strategy (EX6: two large ones of 148 and the small one of 40 in 360, with 150 preferred), with itemSpacing between them', () => {
     for (const mode of MODES) {
       const d = both(
-        'carousel',
         withItems({
           composable: 'HorizontalMultiBrowseCarousel',
           preferredItemWidth: 150,
@@ -520,7 +524,6 @@ describe('M5 group B — carousel', () => {
 
   it('uncontained: the item width is the itemWidth, from the edge', () => {
     const d = both(
-      'carousel',
       withItems({
         composable: 'HorizontalUncontainedCarousel',
         itemWidth: 140,
@@ -535,7 +538,6 @@ describe('M5 group B — carousel', () => {
   it('centered-hero: 264 large item (360 - 2 x 40 of small items - 2 x 8) with the small item space before the first (40 + 8), like Compose without maxItemWidth', () => {
     // #1504: the Arrangement fit (Arrangement.kt, 198 to 206) shrinks the small ones down to the minimum of 40
     const d = both(
-      'carousel',
       withItems({ composable: 'HorizontalCenteredHeroCarousel', itemSpacing: 8 }),
     ).light;
     const boxes = itemsOf(d).map((n) => absOf(d, n));
@@ -545,14 +547,8 @@ describe('M5 group B — carousel', () => {
   });
 
   it('label over the item: label-large in a fixed color in both modes, over the veil in a bottom-to-top gradient, from scrim with alpha 0.55 (solid up to 75%) to 0 at the top (library choice for the 4.5:1 contrast, see material3CarouselRotulo.test.ts)', () => {
-    const light = both(
-      'carousel',
-      withItems({ composable: 'HorizontalMultiBrowseCarousel' }),
-    ).light;
-    const dark = both(
-      'carousel',
-      withItems({ composable: 'HorizontalMultiBrowseCarousel' }),
-    ).dark;
+    const light = both(withItems({ composable: 'HorizontalMultiBrowseCarousel' })).light;
+    const dark = both(withItems({ composable: 'HorizontalMultiBrowseCarousel' })).dark;
     for (const [mode, d] of [
       ['light', light],
       ['dark', dark],
@@ -579,7 +575,7 @@ describe('M5 group B — carousel', () => {
       expect(veil.opacity).toBe(1);
     }
     expect(tok('secondary-fixed', 'light')).toBe(tok('secondary-fixed', 'dark'));
-    const bare = both('carousel', {
+    const bare = both({
       items: items(2, false),
       composable: 'HorizontalMultiBrowseCarousel',
     } as Values).light;

@@ -74,7 +74,15 @@ ROLES['dropdown-menu-item'] = { role: 'menuitem', label: ['text'] };
 const NO_ROLE = [
   ...['tabs', 'dropdown-menu', 'segmented-button', 'top-app-bar', 'bottom-app-bar'],
   ...['swipe-to-dismiss', 'bottom-sheet', 'snackbar', 'tooltip', 'badge', 'card'],
-  ...['list-item', 'date-picker', 'time-picker', 'carousel', 'pull-to-refresh', 'text'],
+  ...[
+    'list-item',
+    'date-picker',
+    'time-picker',
+    'carousel',
+    'carousel-item',
+    'pull-to-refresh',
+    'text',
+  ],
   ...['divider', 'scaffold', 'surface', 'box', 'row', 'column', 'lazy-column'],
   ...['lazy-row', 'lazy-vertical-grid', 'flow-row', 'spacer', 'horizontal-pager'],
   'transition', // B4: an arrow-only type, so it has no role

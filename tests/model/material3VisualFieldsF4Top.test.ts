@@ -8,6 +8,7 @@ import type { SceneNode } from '../../src/model/components/scene';
 import { resolveSizing } from '../../src/model/components/sizing';
 import { resolveTokens } from '../../src/model/components/tokens';
 import { drawIn, files, solid } from '../support/material3Library';
+import { drawWithItems } from './material3Children';
 
 const catalog = buildCatalog(files);
 type Mode = 'light' | 'dark';
@@ -377,9 +378,9 @@ const carouselDraw = (
   size: Size = { width: 360, height: 205 },
   mode: Mode = 'light',
 ) =>
-  draw(
+  drawWithItems(
     'carousel',
-    { items: ITEMS(6), itemSpacing: 8, preferredItemWidth: 186, ...values },
+    { items: ITEMS(6), itemSpacing: 8, preferredItemWidth: 186, ...values } as never,
     mode,
     size,
   );

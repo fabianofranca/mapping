@@ -27958,7 +27958,7 @@
           "fields": [
             {
               "key": "image",
-              "label": "Image (URL)",
+              "label": "image",
               "type": "string",
               "required": true,
               "description": "https:// address of the item's image. Empty = the placeholder in place of the image."
