@@ -384,7 +384,7 @@ describe('validateLibrary: level 1 (each file)', () => {
       miniPackage(),
       'components/mini-button.json',
       ['formatVersion'],
-      7,
+      8,
     );
     const report = validate(files);
     expect(report.ok).toBe(false);

@@ -150,7 +150,7 @@ describe('the format', () => {
   });
 
   it('accepts a boolean flip in version 7 and reads it as a default', () => {
-    const parsed = parseComponent(root(6, { side: 'bottom', flip: true }));
+    const parsed = parseComponent(root(7, { side: 'bottom', flip: true }));
     expect(parsed.ok).toBe(true);
     if (parsed.ok) expect(fileAnchorDefaults(parsed.component)?.flip).toBe(true);
   });
@@ -160,11 +160,11 @@ describe('the format', () => {
     expect(early.ok).toBe(false);
     if (!early.ok)
       expect(JSON.stringify(early)).toContain('only allowed with formatVersion 7');
-    expect(parseComponent(root(6, { flip: 'yes' })).ok).toBe(false);
+    expect(parseComponent(root(7, { flip: 'yes' })).ok).toBe(false);
   });
 
   it('a component without flip declares none', () => {
-    const parsed = parseComponent(root(6, { side: 'bottom' }));
+    const parsed = parseComponent(root(7, { side: 'bottom' }));
     expect(parsed.ok).toBe(true);
     if (parsed.ok) expect(fileAnchorDefaults(parsed.component)?.flip).toBeUndefined();
   });
