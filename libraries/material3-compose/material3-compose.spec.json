@@ -6748,7 +6748,7 @@
             {
               "id": "actions",
               "name": "Actions",
-              "description": "The action icons on the right of the title (the RowScope of `actions`).",
+              "description": "Action icons after the title (`actions` RowScope).",
               "accepts": ["icon-button", "icon-toggle-button", "icon"]
             }
           ],
@@ -27648,7 +27648,7 @@
             {
               "id": "actions",
               "name": "Actions",
-              "description": "The action icons on the left of the bar (the RowScope of `actions`).",
+              "description": "Action icons at the start (`actions` RowScope).",
               "accepts": ["icon-button", "icon-toggle-button", "icon"]
             },
             {
