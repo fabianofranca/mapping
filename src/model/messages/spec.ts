@@ -254,7 +254,8 @@ export const specMessages = {
   'spec.mustBeTextOrNumber': 'must be text or a number',
   'spec.migrationModeRemoveType': 'use "convert" or "delete"',
   'spec.migrationModeRemoveRole': 'use "clear" or "unlink"',
-  'spec.migrationPropertyInvalid': 'use "weight", "align", "justify" or "span"',
+  'spec.migrationPropertyInvalid':
+    'use "weight", "align", "justify", "span" or "weightFill"',
   'spec.migrationOpInvalid':
     'invalid "op"; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field", "add-field", "custom-columns", "section-rows", "field-to-marking", "rows-to-children", "fields-to-children" or "fields-to-anchor"',
   'spec.notEmptyList': 'cannot be an empty list',
