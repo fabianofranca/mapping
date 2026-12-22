@@ -1,5 +1,12 @@
 import { signal } from '@preact/signals';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../../src/i18n';
 import { locale } from '../../../src/store/settings';
@@ -69,6 +76,9 @@ async function setup(options: { readOnly?: boolean; reviewing?: boolean } = {}) 
   return { view, Bar, RestoredReview };
 }
 
+/** Runs the pending effects: Preact defers them past a short sleep. */
+const flushEffects = () => act(async () => {});
+
 beforeEach(() => {
   locale.value = 'en-US';
 });
@@ -80,7 +90,9 @@ describe('Restore this version, from the button to the review', () => {
     restoreHistoryVersion.mockResolvedValue({ ok: true, proposalId: 'restore-aaaaaaa' });
     render(<Bar />);
     fireEvent.click(screen.getByRole('button', { name: t('history.restore.action') }));
-    await waitFor(() => expect(view.restoredProposal.value).toBe('restore-aaaaaaa'));
+    await waitFor(() =>
+      expect(view.restoredProposal.value).toEqual({ id: 'restore-aaaaaaa' }),
+    );
     expect(restoreHistoryVersion).toHaveBeenCalledWith(
       expect.anything(),
       expect.anything(),
@@ -140,17 +152,92 @@ describe('Restore this version, from the button to the review', () => {
 
   it('opens no review in a hidden editor, nor in a History view; the shown project editor takes it', async () => {
     const { view, RestoredReview } = await setup();
-    view.restoredProposal.value = 'restore-aaaaaaa';
+    view.restoredProposal.value = { id: 'restore-aaaaaaa' };
     render(<RestoredReview hidden />);
     cleanup();
     current = viewEditor;
     render(<RestoredReview />);
     cleanup();
     expect(openReviewIn).not.toHaveBeenCalled();
-    expect(view.restoredProposal.value).toBe('restore-aaaaaaa');
+    expect(view.restoredProposal.value).toEqual({ id: 'restore-aaaaaaa' });
     current = editor;
     render(<RestoredReview />);
     await waitFor(() => expect(openReviewIn).toHaveBeenCalledTimes(1));
+    expect(view.restoredProposal.value).toBeNull();
+  });
+});
+
+describe('Review first waits for the merged project (#5294)', () => {
+  const preMerge = { revision: 4 };
+  const merged = { revision: 5 };
+  const proposal = { id: 'merge-incoming-review' };
+  const incomingReviewProposal = vi.fn<(...args: unknown[]) => typeof proposal>(
+    () => proposal,
+  );
+
+  async function setupMerge() {
+    incomingReviewProposal.mockClear();
+    const committed = signal<{ revision: number }>(preMerge);
+    const mergeInProgress = signal<{ branchLabel: string } | null>({
+      branchLabel: 'feature/x',
+    });
+    vi.doMock('../../../src/store/mergeIncoming', () => ({
+      INCOMING_REVIEW_ID: 'merge-incoming-review',
+      incomingReviewProposal,
+    }));
+    vi.doMock('../../../src/ui/history/useMergeInProgress', () => ({
+      useProjectHistory: () => ({ mergeInProgress }),
+    }));
+    const { view, RestoredReview } = await setup();
+    const own = { open: {}, store: { committed } };
+    current = own;
+    view.openMergeReview(null, 'merge-incoming-review', merged.revision);
+    return { view, RestoredReview, committed, mergeInProgress, own };
+  }
+
+  afterEach(() => {
+    vi.doUnmock('../../../src/store/mergeIncoming');
+    vi.doUnmock('../../../src/ui/history/useMergeInProgress');
+  });
+
+  it('opens nothing over the pre-merge project, then once over the merged one', async () => {
+    const { view, RestoredReview, committed, own } = await setupMerge();
+    render(<RestoredReview />);
+    await flushEffects();
+    expect(openReviewIn).not.toHaveBeenCalled();
+    expect(view.restoredProposal.value).not.toBeNull();
+
+    committed.value = merged;
+    await waitFor(() => expect(openReviewIn).toHaveBeenCalledTimes(1));
+    expect(incomingReviewProposal).toHaveBeenCalledWith(merged, expect.anything());
+    expect(openReviewIn).toHaveBeenCalledWith(
+      own,
+      'merge-incoming-review',
+      undefined,
+      proposal,
+    );
+    expect(view.restoredProposal.value).toBeNull();
+    committed.value = { revision: 6 };
+    await flushEffects();
+    expect(openReviewIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops the hand-off of a merge that ended meanwhile', async () => {
+    const { view, RestoredReview, committed, mergeInProgress } = await setupMerge();
+    render(<RestoredReview />);
+    mergeInProgress.value = null;
+    await waitFor(() => expect(view.restoredProposal.value).toBeNull());
+    committed.value = merged;
+    await flushEffects();
+    expect(openReviewIn).not.toHaveBeenCalled();
+  });
+
+  it('drops a waiting hand-off when the project editor unmounts', async () => {
+    const { view, RestoredReview } = await setupMerge();
+    const shown = render(<RestoredReview />);
+    await flushEffects();
+    shown.rerender(<></>);
+    await flushEffects();
     expect(view.restoredProposal.value).toBeNull();
   });
 });

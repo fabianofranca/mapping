@@ -550,6 +550,7 @@ export function MergeBranchDialog({
     noConflict: boolean,
     proposalId: string | null,
     review: boolean,
+    revision?: number,
   ) => void;
   readonly onClose: () => void;
 }) {
