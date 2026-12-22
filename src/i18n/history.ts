@@ -113,7 +113,7 @@ export const historyEnUS = {
   'history.changes.filter.all': 'All',
   'history.changes.filter.noHistory':
     'Needs the History connected: what comes in is compared with the commit you are on (HEAD).',
-  'history.changes.side.none': 'No side',
+  'history.changes.side.none': 'No choice',
   'history.changes.side.ours': 'Ours',
   'history.changes.side.theirs': 'Theirs',
   'history.changes.side.mixed': 'Mixed',

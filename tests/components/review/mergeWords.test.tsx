@@ -10,6 +10,7 @@ import {
   type ReviewTarget,
 } from '../../../src/model';
 import { locale } from '../../../src/store/settings';
+import { useEditor } from '../../../src/ui/EditorContext';
 import { ExitReviewDialog } from '../../../src/ui/review/ExitReviewDialog';
 import { ReviewUndoNotice } from '../../../src/ui/review/ProposalNotices';
 import { ReviewBar } from '../../../src/ui/review/ReviewBar';
@@ -86,6 +87,12 @@ async function open(options: { project: Project; proposal: Proposal }) {
   return h;
 }
 
+/** The reminder only exists with something to apply: with nothing, it leaves the review at once. */
+function ExitWhenPending() {
+  const pending = useEditor().review.derived.counts.value.acceptedPending;
+  return pending > 0 ? <ExitReviewDialog onClose={() => {}} /> : null;
+}
+
 function Surfaces({ exit }: { readonly exit?: boolean }) {
   return (
     <>
@@ -93,7 +100,7 @@ function Surfaces({ exit }: { readonly exit?: boolean }) {
       <StatusBar />
       <ReviewUndoNotice />
       <PanelWithShortcuts />
-      {exit && <ExitReviewDialog onClose={() => {}} />}
+      {exit && <ExitWhenPending />}
     </>
   );
 }
@@ -181,7 +188,9 @@ describe('the header of a merge', () => {
     const bar = document.querySelector('.review-bar .review-progress');
     expect(bar?.querySelectorAll('i')).toHaveLength(1);
     expect(bar?.querySelector('.review-progress-chosen')).not.toBeNull();
-    expect(document.querySelector('.statusbar .status-item-ok')).toBeNull();
+    expect(
+      document.querySelector('.statusbar .status-item-ok.status-item-s4'),
+    ).toBeNull();
   });
 });
 
@@ -197,7 +206,9 @@ describe('an agent proposal', () => {
     expect(mark()).toBe('accepted');
     expect(document.querySelector('[data-tone="merge"]')).toBeNull();
     expect(document.querySelector('.review-progress-yes')).not.toBeNull();
-    expect(document.querySelector('.statusbar .status-item-ok')).not.toBeNull();
+    expect(
+      document.querySelector('.statusbar .status-item-ok.status-item-s4'),
+    ).not.toBeNull();
     expect(spoken()).toMatch(/Accept/);
   });
 });

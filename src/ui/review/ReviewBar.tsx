@@ -144,21 +144,29 @@ function applyBlockedReason(
 ): string | null {
   if (readOnly) return t('proposal.error.readOnly');
   if (applying) return t(merge ? 'review.merge.applying' : 'review.applying');
-  if (acceptedPending === 0) return t(merge ? 'review.merge.applyNone' : 'review.applyNone');
+  if (acceptedPending === 0)
+    return t(merge ? 'review.merge.applyNone' : 'review.applyNone');
   if (invalid) return t(merge ? 'review.merge.applyBlocked' : 'review.applyBlocked');
   return null;
 }
 
 /** Label of "Apply accepted · N" (or "Conclude review") and the reason it is disabled. */
+const APPLY_WORDS = {
+  agent: { count: 'review.applyCount', tip: 'review.applyTip' },
+  merge: { count: 'review.merge.applyCount', tip: 'review.merge.applyTip' },
+} as const;
+
+const applyWords = (merge: boolean) => APPLY_WORDS[merge ? 'merge' : 'agent'];
+
 export function useApplyState() {
   const { review, store } = useEditor();
   const d = review.derived;
   const end = useMergeEnd(d.proposal.value);
   const merge = useMergeReview();
-  const applyKey = merge ? 'review.merge.applyCount' : 'review.applyCount';
+  const words = applyWords(merge);
   if (end === 'concluded' && d.proposal.value?.status === 'open') {
     return {
-      label: t(applyKey, { count: d.counts.value.acceptedPending }),
+      label: t(words.count, { count: d.counts.value.acceptedPending }),
       disabled: true,
       tooltip: t('review.merge.concluded'),
       blocked: false,
@@ -180,7 +188,7 @@ export function useApplyState() {
       conclude: true,
     };
   }
-  const label = t(applyKey, { count: counts.acceptedPending });
+  const label = t(words.count, { count: counts.acceptedPending });
   const reason = applyBlockedReason(
     store.readOnly.value,
     d.applying.value,
@@ -191,7 +199,7 @@ export function useApplyState() {
   return {
     label,
     disabled: !canApply,
-    tooltip: reason ?? t(merge ? 'review.merge.applyTip' : 'review.applyTip'),
+    tooltip: reason ?? t(words.tip),
     blocked: validation !== null && !validation.ok,
     issues: validation?.issues.length ?? 0,
     conclude: false,

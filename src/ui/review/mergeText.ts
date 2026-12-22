@@ -55,7 +55,13 @@ export type MergeWorded =
   | 'decide.rejectConflictHint'
   | 'hint.conflict'
   | 'hint.conflictEntity'
-  | 'details.decideHint';
+  | 'details.decideHint'
+  | 'issue.closed'
+  | 'issue.generic'
+  | 'issue.styleMissing'
+  | 'locked.text'
+  | 'panel.rejectedNotice'
+  | 'panel.removesWith';
 
 /** The texts a History comparison says in its own words (`review.history.<name>`): the rest is the agent's. */
 type HistoryWorded =
@@ -84,6 +90,12 @@ type RestoreWorded = Exclude<
   | 'hint.conflict'
   | 'hint.conflictEntity'
   | 'details.decideHint'
+  | 'issue.closed'
+  | 'issue.generic'
+  | 'issue.styleMissing'
+  | 'locked.text'
+  | 'panel.rejectedNotice'
+  | 'panel.removesWith'
 >;
 
 const RESTORE_WORDED: ReadonlySet<MergeWorded> = new Set<RestoreWorded>([
@@ -167,17 +179,30 @@ export function mergeCounts(
   return counts;
 }
 
-/** "1 no choice, 1 ours": only the counts that are not zero, in the order none, ours, theirs, edited. */
+const COUNT_KEYS = {
+  none: ['review.merge.counts.none', 'review.merge.counts.none'],
+  ours: ['review.merge.counts.oursOne', 'review.merge.counts.oursMany'],
+  theirs: ['review.merge.counts.theirs', 'review.merge.counts.theirs'],
+  edited: ['review.merge.counts.editedOne', 'review.merge.counts.editedMany'],
+} as const satisfies Record<keyof MergeCounts, readonly [TranslationKey, TranslationKey]>;
+
+/** The counts that are not zero, each with its text, in the order none, ours, theirs, edited. */
+export function mergeCountParts(
+  c: MergeCounts,
+): { readonly side: keyof MergeCounts; readonly text: string }[] {
+  return (['none', 'ours', 'theirs', 'edited'] as const)
+    .filter((side) => c[side] > 0)
+    .map((side) => {
+      const [one, many] = COUNT_KEYS[side];
+      return { side, text: t(c[side] === 1 ? one : many, { count: c[side] }) };
+    });
+}
+
+/** "1 no choice, 1 ours". */
 export function mergeCountsText(c: MergeCounts): string {
-  const parts: string[] = [];
-  const say = (count: number, one: TranslationKey, many: TranslationKey) => {
-    if (count > 0) parts.push(t(count === 1 ? one : many, { count }));
-  };
-  say(c.none, 'review.merge.counts.none', 'review.merge.counts.none');
-  say(c.ours, 'review.merge.counts.oursOne', 'review.merge.counts.oursMany');
-  say(c.theirs, 'review.merge.counts.theirs', 'review.merge.counts.theirs');
-  say(c.edited, 'review.merge.counts.editedOne', 'review.merge.counts.editedMany');
-  return parts.join(', ');
+  return mergeCountParts(c)
+    .map((part) => part.text)
+    .join(', ');
 }
 
 /** The mark of a merge level: any side (Ours, Theirs or Edited) is a choice. */

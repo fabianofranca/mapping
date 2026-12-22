@@ -79,7 +79,8 @@ async function open(decision: 'accepted' | 'rejected' | null, asMerge = false) {
 
 const applyCommit = () =>
   document.querySelector<HTMLButtonElement>('[data-review-apply-commit]');
-const plainApply = () => screen.queryByRole('button', { name: /^Apply accepted/ });
+const plainApply = () =>
+  screen.queryByRole('button', { name: /^Apply (accepted|choices)/ });
 
 describe('Conclude merge… leaves no proposal behind (stage #5229, RV9, D32/D33)', () => {
   it('applies, then writes the line and removes the folder, then opens the commit dialog', async () => {
@@ -205,34 +206,34 @@ describe('Conclude merge… leaves no proposal behind (stage #5229, RV9, D32/D33
 });
 
 describe('Apply and commit…', () => {
-  it('a review with no merge in progress keeps Apply accepted', async () => {
+  it('a review with no merge in progress keeps the plain Apply', async () => {
     connect(null);
     await open('accepted');
     expect(applyCommit()).toBeNull();
     expect(plainApply()).not.toBeNull();
   });
 
-  it('a project without History keeps Apply accepted', async () => {
+  it('a project without History keeps the plain Apply', async () => {
     mocks.history = null;
     await open('accepted');
     expect(applyCommit()).toBeNull();
     expect(plainApply()).not.toBeNull();
   });
 
-  it('a merge that names another proposal keeps Apply accepted', async () => {
+  it('a merge that names another proposal keeps the plain Apply', async () => {
     connect({ ...MERGE, proposalId: 'other' });
     await open('accepted');
     expect(applyCommit()).toBeNull();
     expect(plainApply()).not.toBeNull();
   });
 
-  it('a merge from the terminal (no proposal) keeps Apply accepted', async () => {
+  it('a merge from the terminal (no proposal) keeps the plain Apply', async () => {
     connect({ ...MERGE, ownMerge: false, proposalId: null });
     await open('accepted');
     expect(applyCommit()).toBeNull();
   });
 
-  it('replaces Apply accepted for the merge proposal, disabled while a conflict is undecided', async () => {
+  it('replaces the plain Apply for the merge proposal, disabled while a conflict is undecided', async () => {
     connect(MERGE);
     await open(null);
     const button = applyCommit() as HTMLButtonElement;
@@ -277,13 +278,13 @@ describe('Apply and commit…', () => {
     expect(document.querySelector('[data-commit-merge]')).toBeNull();
   });
 
-  it('a merge proposal the app never saw a merge for (rebase, cherry-pick) keeps Apply accepted enabled', async () => {
+  it('a merge proposal the app never saw a merge for (rebase, cherry-pick) keeps the plain Apply enabled', async () => {
     connect(null);
     await open('accepted', true);
     expect((plainApply() as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it('G3: with the merge already concluded Apply accepted is disabled and the notice says why', async () => {
+  it('G3: with the merge already concluded Apply is disabled and the notice says why', async () => {
     connect(MERGE).set.mergeInProgress(null);
     await open('accepted', true);
     const button = plainApply() as HTMLButtonElement;

@@ -173,10 +173,9 @@ export function useApplyAccepted(): () => Promise<boolean> {
 }
 
 /** "Review concluded: proposal rejected." (or "…applied."), the toast of both Conclude review entry points. */
-export function concludedText(status: 'applied' | 'rejected'): string {
-  return t(
-    status === 'applied' ? 'review.concluded.applied' : 'review.concluded.rejected',
-  );
+export function concludedText(status: 'applied' | 'rejected', merge = false): string {
+  if (status === 'applied') return t('review.concluded.applied');
+  return t(merge ? 'review.merge.concludedOurs' : 'review.concluded.rejected');
 }
 
 /**
@@ -195,7 +194,10 @@ export function useConcludeReview(): () => Promise<boolean> {
       report(result.error);
       return false;
     }
-    showToast(ui, concludedText(result.status));
+    showToast(
+      ui,
+      concludedText(result.status, isMergeProposal(review.derived.proposal.peek())),
+    );
     return true;
   };
 }

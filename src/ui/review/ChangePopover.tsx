@@ -37,7 +37,12 @@ import { formatFullDate, joinParts } from './format';
 import { NoteField, useHasNote, useNotesAllowed } from './NoteField';
 import { RevisedBefore } from './RevisedBefore';
 import { replaceChangeOf } from './ReviewCanvasControls';
-import { proposalKey, reviewKey } from './mergeText';
+import {
+  proposalKey,
+  reviewKey,
+  isMergeProposal,
+  mergeAnnouncementKey,
+} from './mergeText';
 import { useDecidable, useDecide, useReviewOrigin, useReviewNames } from './useReview';
 
 // Content of a marker's popover (HANDOFF-REVIEW-DETAILS 2.1 and 5.3, phases 9.5 and 9.6):
@@ -505,13 +510,19 @@ export function ChangePopover({
   const lastDecision = useRef(decisionNow);
   const [announce, setAnnounce] = useState('');
   const fieldName = names ? markFieldLabel(names, subject) : '';
+  const merge = isMergeProposal(names?.proposal);
   useEffect(() => {
     if (lastDecision.current === decisionNow) return;
     lastDecision.current = decisionNow;
     setAnnounce(
-      t(`review.pop.announce.${decisionNow ?? 'cleared'}`, { field: fieldName }),
+      t(
+        merge
+          ? mergeAnnouncementKey(decisionNow)
+          : `review.pop.announce.${decisionNow ?? 'cleared'}`,
+        { field: fieldName },
+      ),
     );
-  }, [decisionNow, fieldName]);
+  }, [decisionNow, fieldName, merge]);
   if (!names) return null;
   const c = subject.change;
   const p = names.proposal;
