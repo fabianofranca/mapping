@@ -6,12 +6,13 @@ import type { ProposalActionError } from '../../store/proposalActions';
 import { useEditor, type EditorContextValue } from '../EditorContext';
 import { proposalErrorMessage } from '../labels';
 import { openToolWindow } from '../toolWindowLayout';
+import { reviewOrigin } from './reviewOrigin';
 
 /** How long a review error warning stays in view. */
 export const REVIEW_ERROR_MS = 6000;
 
 export interface ReviewCommands {
-  /** Opens the proposal in the review: Proposals and Details windows (and its conversation). */
+  /** Opens the proposal in the review: Details, Proposals outside a merge, its conversation. */
   openReview(proposalId: string): boolean;
   /** Shows the message of a refused action. */
   report(error: ProposalActionError, path?: string): void;
@@ -37,7 +38,7 @@ function reportOpenError(
 }
 
 /**
- * Opens the proposal in the review (Proposals and Details windows) and warns by toast when it
+ * Opens the proposal in the review (Details; Proposals outside a merge) and warns by toast when it
  * cannot; `inMemory` opens that proposal from memory, with nothing read or written in `proposals/`. Not a hook: it serves the click of a citation chip, which has the editor context at hand.
  */
 export function openReviewIn(
@@ -57,7 +58,10 @@ export function openReviewIn(
   // Edit is unavailable during a review (stage #3181, decision 15): it opens in View.
   setEditing(ui, false);
   openToolWindow('details');
-  openToolWindow('proposals');
+  // A merge never appears in Proposals: it is read in Changes and Details (decision 35).
+  if (reviewOrigin(review.derived.proposal.peek()) !== 'merge') {
+    openToolWindow('proposals');
+  }
   // The conversation of the proposal (the card's own, or the first one that linked it) stays in
   // view in the Conversation window; with none, the window is left as it is.
   const linked = threadId ?? derived.threads.proposalThreads.peek().get(proposalId);

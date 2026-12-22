@@ -59,6 +59,7 @@ export const reviewEnUS = {
   'proposals.withdrawnInfo':
     'This proposal was withdrawn by the agent: there is nothing to review.',
   'proposals.newCount': '{count} new',
+  'proposals.finishReviewFirst': 'Finish or leave this review first',
   'proposals.emptyTitle': 'No proposals yet',
   'proposals.emptyText':
     'When an agent sends changes through the MCP server, they show up here for you to review before they reach the project. The project only changes when you apply what you accepted.',
@@ -876,6 +877,7 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'proposals.withdrawnInfo':
     'Esta proposta foi retirada pelo agente: não há o que revisar.',
   'proposals.newCount': '{count} nova(s)',
+  'proposals.finishReviewFirst': 'Conclua ou saia desta revisão primeiro',
   'proposals.emptyTitle': 'Nenhuma proposta ainda',
   'proposals.emptyText':
     'Quando um agente enviar alterações pelo servidor MCP, elas aparecem aqui para você revisar antes de entrarem no projeto. O projeto só muda quando você aplica o que aceitou.',
