@@ -714,12 +714,24 @@ type FieldToMarkingStep = Extract<SpecMigrationStep, { op: 'field-to-marking' }>
 function markingPropertyValue(
   step: FieldToMarkingStep,
   value: JsonValue | undefined,
-): string | number | undefined {
+): string | number | boolean | undefined {
   if (step.property === 'weight') return isChildWeight(value) ? value : undefined;
   if (step.property === 'span') return isChildSpan(value) ? value : undefined;
+  if (step.property === 'weightFill') return weightFillValue(step, value);
   if (typeof value !== 'string') return undefined;
   const mapped = step.values?.[value] ?? value;
   return isChildAlign(mapped) ? mapped : undefined;
+}
+
+/** A `boolean` field's value, or an `enum` option through `values` to "true" or "false"; `undefined` otherwise. */
+function weightFillValue(
+  step: FieldToMarkingStep,
+  value: JsonValue | undefined,
+): boolean | undefined {
+  if (typeof value === 'boolean') return value;
+  if (typeof value !== 'string') return undefined;
+  const mapped = step.values?.[value];
+  return mapped === 'true' ? true : mapped === 'false' ? false : undefined;
 }
 
 /** What the step does with one value: the value to write to the marking (when it has none) and whether it is lost. */
@@ -727,7 +739,7 @@ function markingOutcome(
   step: FieldToMarkingStep,
   marking: Marking | undefined,
   value: JsonValue | undefined,
-): { readonly write?: string | number; readonly lost: boolean } {
+): { readonly write?: string | number | boolean; readonly lost: boolean } {
   const moved = markingPropertyValue(step, value);
   const current = marking?.[step.property];
   if (marking !== undefined && moved !== undefined && current === undefined) {

@@ -1,0 +1,41 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 6,
+  "id": "grid",
+  "name": "Grid",
+  "description": "A grid of two tracks, where a weight has nothing to share.",
+  "size": {
+    "width": 300,
+    "height": 120
+  },
+  "sizing": {
+    "width": 300,
+    "height": 120
+  },
+  "template": {
+    "type": "frame",
+    "layout": {
+      "type": "none"
+    },
+    "fill": "#FFFFFF",
+    "clip": true,
+    "children": [
+      {
+        "type": "slot",
+        "anchors": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+        },
+        "layout": {
+          "type": "grid",
+          "columns": 2,
+          "gap": 8
+        },
+        "name": "content",
+        "id": "content"
+      }
+    ]
+  }
+}

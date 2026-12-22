@@ -113,7 +113,7 @@ describe('implementar-fila: the spawner (stage #4010, SP2)', () => {
 
   it('decision 13: the successor is checked (model and first user message) before it is registered', () => {
     expect(spawnerBranch()).toMatch(/`read-session` of the new session/);
-    expect(spawnerBranch()).toMatch(/the metadata `model` is Sonnet/);
+    expect(spawnerBranch()).toMatch(/the metadata `model` is `claude-sonnet-5-6`/);
     expect(spawnerBranch()).toMatch(/first user message \(`events`, `kinds: \["user"\]`/);
     expect(spawnerBranch()).toContain(
       "`Run the repository skill implementar-fila (.agents/skills/implementar-fila/SKILL.md) with these arguments: retomar anterior=<this session's id> <args>`",

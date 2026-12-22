@@ -480,6 +480,7 @@ function withField(
         field === 'align' ||
         field === 'justify' ||
         field === 'weight' ||
+        field === 'weightFill' ||
         field === 'span'
       ) {
         return withChildLayoutField(m, field, to);

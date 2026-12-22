@@ -290,7 +290,7 @@ export function isSiblingFieldName(name: string): boolean {
   return name.startsWith(SIBLING_PREFIX);
 }
 
-/** The prefix of the slot pseudo-fields (`$slot.<name>`, what the nearest ancestor marking's slot offers; v6, stage #5493). */
+/** The prefix of the slot pseudo-fields (`$slot.<name>`, what the nearest ancestor marking's slot offers; v7, stage #5493). */
 export const SLOT_PREFIX = '$slot.';
 
 /** Is the name that of a slot pseudo-field (valid or not: the prefix is enough)? */

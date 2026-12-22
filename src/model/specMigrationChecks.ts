@@ -4,6 +4,7 @@ import type { CopyFieldWhen, RawField, SpecMigrationStep } from './spec';
 import { resolveTypeItems, type ChildClauseLike } from './specChildren';
 import { NESTING_MAX_DEPTH } from './nestingDepth';
 import { isColorValue, isIconValue } from './specStyles';
+import { WEIGHT_FILL_VALUES } from './specPlatformLayout';
 import { CHILD_ALIGN_VALUES } from './types';
 
 // Checks of the `migrations` that a single file allows: versions, unique `from` and, in each step,
@@ -52,6 +53,8 @@ export interface MigrationHelpers {
   readonly childLayoutVersion: number;
   /** `SPEC_CHILD_MARKINGS_FORMAT_VERSION`: from it the steps that create markings are allowed. */
   readonly childMarkingsVersion: number;
+  /** `SPEC_WEIGHT_FILL_FORMAT_VERSION`: from it `field-to-marking` may move a field into `weightFill`. */
+  readonly weightFillVersion: number;
 }
 
 interface MigrationLike {
@@ -1054,24 +1057,38 @@ function checkSectionRowsStep(step: StepOf<'section-rows'>, env: StepEnv): void 
 
 /**
  * `field-to-marking` (from `childLayoutVersion`): `type` exists, the field left this version's type (it moved to the
- * marking), and `values` (only for `align` and `justify`) maps to the property's set.
+ * marking), and `values` (only for `align`, `justify` and `weightFill`) maps to the property's set.
  */
 function checkFieldToMarkingStep(step: StepOf<'field-to-marking'>, env: StepEnv): void {
   if (env.formatVersion < env.h.childLayoutVersion) {
     env.add('op', onlyFormat(env.h.childLayoutVersion));
     return;
   }
+  if (step.property === 'weightFill' && env.formatVersion < env.h.weightFillVersion) {
+    env.add('property', onlyFormat(env.h.weightFillVersion));
+  }
   const state = typeHere(env, step.type);
   if (state && !env.readded) fieldGone(state, step.type, step.field, 'field', env);
-  if (step.values === undefined) return;
-  if (step.property !== 'align' && step.property !== 'justify') {
+  if (step.values !== undefined) checkMarkingValues(step, step.values, env);
+}
+
+/** `values` of a `field-to-marking` step: only on `align`, `justify` and `weightFill`, each target in the property's set. */
+function checkMarkingValues(
+  step: StepOf<'field-to-marking'>,
+  values: Readonly<Record<string, string>>,
+  env: StepEnv,
+): void {
+  const targets: readonly string[] | undefined = valueTargets(step.property);
+  if (targets === undefined) {
     env.add('values', specMsg('spec.fieldToMarkingValues'));
     return;
   }
-  for (const [from, to] of Object.entries(step.values)) {
-    if (!(CHILD_ALIGN_VALUES as readonly string[]).includes(to)) {
-      env.add(['values', from], specMsg('spec.fieldToMarkingTarget', { value: to }));
-    }
+  const key =
+    step.property === 'weightFill'
+      ? 'spec.fieldToMarkingBoolean'
+      : 'spec.fieldToMarkingTarget';
+  for (const [from, to] of Object.entries(values)) {
+    if (!targets.includes(to)) env.add(['values', from], specMsg(key, { value: to }));
   }
 }
 
@@ -1286,6 +1303,13 @@ function checkFieldsToAnchorStep(step: StepOf<'fields-to-anchor'>, env: StepEnv)
   if (!states) return;
   checkFieldMap(step.fields, ['fields'], step, states.parent, states.child, env);
   checkChildWhen(step, Object.keys(step.fields), states.parent, env);
+}
+
+/** The targets a `field-to-marking` `values` may name for the property, or `undefined` when it takes no `values`. */
+function valueTargets(property: string): readonly string[] | undefined {
+  if (property === 'weightFill') return WEIGHT_FILL_VALUES;
+  if (property === 'align' || property === 'justify') return CHILD_ALIGN_VALUES;
+  return undefined;
 }
 
 const isRoleStep = (step: SpecMigrationStep): step is RoleStep =>

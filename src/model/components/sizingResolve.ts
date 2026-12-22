@@ -213,6 +213,36 @@ export function resolveWeight(
   };
 }
 
+/**
+ * The component's root `weightFill` (v6, WF2 of #5622), evaluated like `resolveWeight` (same options): `true` (the default)
+ * takes the whole share, `false` only what the content needs within it. It is read next to a root `weight` only; a result
+ * that is not a boolean gives the default with the warning `invalid value in weightFill: <value>`.
+ */
+export function resolveWeightFill(
+  component: ComponentFile,
+  values: FieldValues,
+  tokens: ResolvedTokens | undefined = component.resolvedTokens,
+  reserved?: ReservedValues,
+): { readonly weightFill: boolean; readonly messages: readonly ModelMessage[] } {
+  const raw = component.weightFill as Expr<unknown> | undefined;
+  if (raw === undefined || component.weight === undefined)
+    return { weightFill: true, messages: [] };
+  const scope = reserved === undefined ? values : withReserved(values, reserved);
+  const resolved = substituteTokens(raw, tokens ?? {}) as Expr<unknown>;
+  const value = evaluate<unknown>(resolved, scope, undefined);
+  if (typeof value === 'boolean') return { weightFill: value, messages: [] };
+  if (value === undefined || value === null) return { weightFill: true, messages: [] };
+  return {
+    weightFill: true,
+    messages: [
+      templateMessage('engine.invalidValue', {
+        label: 'weightFill',
+        value: describeValue(value),
+      }),
+    ],
+  };
+}
+
 /** No value, `null` or a blank text: the weight is empty (not weighted, no warning). */
 function isEmptyWeight(value: unknown): boolean {
   return (

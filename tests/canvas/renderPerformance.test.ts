@@ -768,12 +768,14 @@ describe('grid with text', () => {
 // Intrinsic nested in 3 levels (decision 23 of #1078, L4): `row` `max-content` › 4 `column`
 // `min-content` › 3 `row` with 2 texts each, instantiated and drawn in Konva and with at most one
 // measurer call per distinct (text, limit).
-// Ceiling measured on the runner (stage #1765): two machine classes on the runner (on the fast jobs the
-// nested one measures ~2.9 ms; on the slow ones, ~4.7 to 5.1 ms; locally, ~2.4 ms). Computation (decision 7 of
-// #1698): largest 1st measurement on CI × 1.25 = 5.124 × 1.25 = 6.41, rounded up to 0.5 ms =
-// 6.5 ms. Source: 87 `build` jobs of CI and Deploy, from 2026-11-12T17:44Z to 2026-11-13T09:00Z.
+// Ceiling measured on the runner (stage #5754), by the rule of #1765: largest 1st measurement on CI ×
+// 1.25, rounded up to 0.5 ms = 9.229 × 1.25 = 11.54 → 12 ms (a job with a runner factor above 1
+// enters as value ÷ factor). Source: 47 `build` jobs of CI and Deploy, from 2026-12-21T10:31Z to
+// 2026-12-22T00:25Z, on `main`'s code, without the text width cache of #5702 (E1). Range per machine:
+// AMD EPYC 7763 7.7–9.2 ms (14 jobs, the slowest), 9V74 5.2–7.1, 9V45 3.9–5.0, Intel Xeon 4.3–7.5.
+// The cost over the earlier 6.5 ms comes from decision 30 of #5491 (a `hug` text wraps within its space).
 describe('intrinsic nested in 3 levels', () => {
-  const NESTED_BUDGET_MS = 6.5;
+  const NESTED_BUDGET_MS = 12;
   const BOX = { x: 0, y: 0, width: 800, height: 300 };
   const inner = (i: number, j: number) => ({
     type: 'frame',

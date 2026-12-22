@@ -43,14 +43,20 @@ export const COMPONENT_FORMAT_VERSION_FIDELITY = 4;
  */
 export const COMPONENT_FORMAT_VERSION_LAYOUT = 5;
 /**
- * Version 6 (`component (provisional)`, the Material 3 Compose parity stage #5493, A2) adds the `$slot.<name>` pseudo-fields:
+ * Version 6 (`component (provisional)`, the "weight fill" stage #5622, WF2) adds `weightFill` next to `weight` on a
+ * template node and at the component root (Compose's `Modifier.weight(w, fill = false)`). Each one in an earlier
+ * version is the error `only allowed with formatVersion 6`.
+ */
+export const COMPONENT_FORMAT_VERSION_WEIGHT_FILL = 6;
+/**
+ * Version 7 (`component (provisional)`, the Material 3 Compose parity stage #5493, A2) adds the `$slot.<name>` pseudo-fields:
  * a slot's `provide` offers every value (number, text, color) to its child markings, and the child reads
  * `{ "$field": "$slot.<name>" }` in any position. The nearest ancestor marking that offers the name wins; empty with none.
- * `$slot.*` in an earlier version is the error `only allowed with formatVersion 6`.
+ * `$slot.*` in an earlier version is the error `only allowed with formatVersion 7`.
  */
-export const COMPONENT_FORMAT_VERSION_SLOT_VALUES = 6;
+export const COMPONENT_FORMAT_VERSION_SLOT_VALUES = 7;
 /** Accepted versions. */
-export const COMPONENT_FORMAT_VERSIONS = [1, 2, 3, 4, 5, 6] as const;
+export const COMPONENT_FORMAT_VERSIONS = [1, 2, 3, 4, 5, 6, 7] as const;
 export type ComponentFormatVersion = (typeof COMPONENT_FORMAT_VERSIONS)[number];
 
 // ---------------------------------------------------------------------------------------
@@ -693,6 +699,12 @@ interface TemplateNodeBase {
    * `Modifier.weight` and CSS's `flex-grow`.
    */
   readonly weight?: Expr<number>;
+  /**
+   * Whether a weighted node takes its whole share (`true`, the default) or only what it needs within it
+   * (`false`; the leftover stays in the slot), like Compose's `Modifier.weight(w, fill)` (`formatVersion` 6;
+   * boolean, expression). Only valid next to `weight`.
+   */
+  readonly weightFill?: Expr<boolean>;
   /**
    * `formatVersion` 4: `"intended"` says that the node may go past its parent's box on purpose (a
    * 48 px touch target in a 44 px bar). The "does not fit" checks of the parent are repeated without
@@ -1423,7 +1435,7 @@ export interface ComponentAnchor {
   readonly align?: AnchorAlign;
   readonly offset?: { readonly main?: Expr<number>; readonly cross?: Expr<number> };
   /**
-   * Version 6: when true, the snap uses the OPPOSITE side (`top`/`bottom`, `start`/`end`) if the rectangle on the
+   * Version 7: when true, the snap uses the OPPOSITE side (`top`/`bottom`, `start`/`end`) if the rectangle on the
    * declared side would pass the container's edge on that axis and the opposite side has room (a menu under a
    * field near the container's bottom opens above it). Default false. `$anchor.side` reads the side used; the
    * stored `anchor.side` is untouched.
@@ -1451,6 +1463,8 @@ export interface ComponentFile {
    * weighted). The base is 0 and `minSize`/`minWidth`/`maxWidth` limit it.
    */
   readonly weight?: Expr<number>;
+  /** Root `weightFill` (v6): next to the root `weight`, `false` takes only the content within the share. Default `true`. */
+  readonly weightFill?: Expr<boolean>;
   /** Drawing in screen pixels anchored to the marking's rectangle (v4); see `ScreenSpec`. */
   readonly screen?: ScreenSpec;
   /** How the type prefers to touch the anchor (v4); see `ComponentAnchor`. */

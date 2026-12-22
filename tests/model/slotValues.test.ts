@@ -1,4 +1,4 @@
-// A2 of #5493: `$slot.<name>` (component format 6): a slot's `provide` offers every value (number, text, color) to its
+// A2 of #5493: `$slot.<name>` (component format 7): a slot's `provide` offers every value (number, text, color) to its
 // child markings; the child reads `{ "$field": "$slot.<name>" }` in any position.
 import { describe, expect, it } from 'vitest';
 import {

@@ -1602,11 +1602,11 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
       })(s)
     ),
   ],
-  // Steps that create markings (formatVersion 47, delivery #5493, A1)
+  // Steps that create markings (formatVersion 48, delivery #5493, A1)
   [
     'spec.childTypeNoComponent',
     (s) => (
-      (s.formatVersion = 47),
+      (s.formatVersion = 48),
       steps({
         op: 'rows-to-children',
         type: 't',
@@ -1620,7 +1620,7 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
   [
     'spec.slotNotOfType',
     (s) => (
-      (s.formatVersion = 47),
+      (s.formatVersion = 48),
       (type(s).slots = [{ id: 'a' }]),
       (type(s, 1).component = 'components/u.json'),
       steps({
@@ -1636,7 +1636,7 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
   [
     'spec.slotNotAccepting',
     (s) => (
-      (s.formatVersion = 47),
+      (s.formatVersion = 48),
       (type(s).slots = [{ id: 'a', accepts: ['t'] }]),
       (type(s, 1).component = 'components/u.json'),
       steps({
@@ -1647,6 +1647,32 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
         childType: 'u',
         columns: {},
       })(s)
+    ),
+  ],
+  [
+    'spec.fieldToMarkingBoolean',
+    (s) => (
+      (s.formatVersion = 48),
+      steps({
+        op: 'field-to-marking',
+        type: 't',
+        field: 'gone',
+        property: 'weightFill',
+        values: { a: 'zz' },
+      })(s)
+    ),
+  ],
+  [
+    'spec.layoutWeightFillValue',
+    (s) => (
+      (s.formatVersion = 48),
+      (s.platforms = [
+        {
+          id: 'a',
+          name: 'A',
+          layout: { values: { row: { weightFill: { maybe: 'x' } } } },
+        },
+      ])
     ),
   ],
   [

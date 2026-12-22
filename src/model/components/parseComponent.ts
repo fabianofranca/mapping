@@ -14,6 +14,7 @@ import {
   COMPONENT_FORMAT_VERSION_FIDELITY,
   COMPONENT_FORMAT_VERSION_LAYOUT,
   COMPONENT_FORMAT_VERSION_SLOT_VALUES,
+  COMPONENT_FORMAT_VERSION_WEIGHT_FILL,
   DIRECTIONS,
   IMAGE_FITS_V4,
   SCREEN_ANCHORS,
@@ -251,6 +252,7 @@ const BASE_KEYS = [
   'cornerRadius',
   'span',
   'weight',
+  'weightFill',
   'direction',
   'overflow',
   'position',
@@ -1987,6 +1989,8 @@ function acceptsLayout(type: string): boolean {
 const WEIGHT_MESSAGE =
   'weight: only valid on a fill child on the main axis of a row or column';
 
+const WEIGHT_FILL_MESSAGE = 'weightFill: only valid next to weight';
+
 /** The literal `weight` is valid: `row`/`column` parent (or uncertain) and a `fill` child on the main axis. */
 function weightApplies(value: Rec, type: string, parent: ParentKind): boolean {
   if (parent === 'unknown') return true;
@@ -2015,6 +2019,11 @@ function checkSpanWeight(
     checkExpr(value.weight, at, checkPositiveNumber, out);
     if (!isExprObject(value.weight) && !weightApplies(value, type, parent))
       add(out, at, WEIGHT_MESSAGE);
+  }
+  if ('weightFill' in value) {
+    const at = join(path, 'weightFill');
+    checkBoolExpr(value.weightFill, at, out);
+    if (!('weight' in value)) add(out, at, WEIGHT_FILL_MESSAGE);
   }
 }
 
@@ -2683,7 +2692,30 @@ function nestedRepeatIssues(version: unknown, template: unknown): ComponentIssue
 /** The error for every key, node or expression that only exists in formatVersion 4. */
 const V4_ONLY_MESSAGE = 'only allowed with formatVersion 4';
 
-const V6_ONLY_MESSAGE = `only allowed with formatVersion ${COMPONENT_FORMAT_VERSION_SLOT_VALUES}`;
+const V6_ONLY_MESSAGE = `only allowed with formatVersion ${COMPONENT_FORMAT_VERSION_WEIGHT_FILL}`;
+const V7_ONLY_MESSAGE = `only allowed with formatVersion ${COMPONENT_FORMAT_VERSION_SLOT_VALUES}`;
+
+/** `weightFill` (v6, WF2 of #5622) on any template node or at the root in a version before 6, at the key's path. */
+function weightFillVersionIssues(
+  version: unknown,
+  template: unknown,
+  root: Rec,
+): ComponentIssue[] {
+  const out: ComponentIssue[] = [];
+  if (typeof version === 'number' && version >= COMPONENT_FORMAT_VERSION_WEIGHT_FILL)
+    return out;
+  if ('weightFill' in root) addIssue(out, 'weightFill', V6_ONLY_MESSAGE);
+  const walk = (node: unknown, at: string): void => {
+    if (!isRecord(node)) return;
+    if ('weightFill' in node) addIssue(out, join(at, 'weightFill'), V6_ONLY_MESSAGE);
+    if (Array.isArray(node.children))
+      node.children.forEach((c: unknown, i) => walk(c, `${join(at, 'children')}[${i}]`));
+    if (node.type === 'repeat') walk(node.template, join(at, 'template'));
+    if (node.type === 'slot') walk(node.fallback, join(at, 'fallback'));
+  };
+  walk(template, 'template');
+  return out;
+}
 
 const V5_ONLY_MESSAGE = `only allowed with formatVersion ${COMPONENT_FORMAT_VERSION_LAYOUT}`;
 
@@ -3621,7 +3653,7 @@ function siblingFieldIssues(
 }
 
 /**
- * `$slot.*` (what the nearest ancestor marking's slot offers, A2 of #5493): before 6 `only allowed with formatVersion 6`;
+ * `$slot.*` (what the nearest ancestor marking's slot offers, A2 of #5493): before 7 `only allowed with formatVersion 7`;
  * in 6 the name after the prefix must be shaped like a `provide` name (another is `field does not exist: $slot.`). Which
  * names an ancestor offers is not known here (it depends on the marking tree). Walks the template and the `sizing`
  * (valid there too).
@@ -3632,7 +3664,7 @@ function slotFieldIssues(
   rootPath: string,
 ): ComponentIssue[] {
   const out: ComponentIssue[] = [];
-  const v6 =
+  const v7 =
     typeof version === 'number' && version >= COMPONENT_FORMAT_VERSION_SLOT_VALUES;
   const walk = (node: unknown, at: string): void => {
     if (Array.isArray(node)) return node.forEach((n, i) => walk(n, `${at}[${i}]`));
@@ -3642,7 +3674,7 @@ function slotFieldIssues(
       const cited = citedField(key, value);
       if (cited !== undefined && isSlotFieldName(cited.name)) {
         const where = `${here}${cited.suffix}`;
-        if (!v6) addIssue(out, where, V6_ONLY_MESSAGE);
+        if (!v7) addIssue(out, where, V7_ONLY_MESSAGE);
         else if (!isSlotFieldShape(cited.name))
           addIssue(out, where, `field does not exist: ${cited.name}`);
       }
@@ -3855,6 +3887,7 @@ const ROOT_KEYS = [
   'minSize',
   'sizing',
   'weight',
+  'weightFill',
   'screen',
   'anchor',
   'preview',
@@ -3930,12 +3963,17 @@ function checkRootWeight(value: unknown, version: unknown, out: Ctx): void {
   if (typeof version === 'number' && version < COMPONENT_FORMAT_VERSION_FIDELITY)
     return add(out, 'weight', V4_ONLY_MESSAGE);
   checkExpr(value, 'weight', checkPositiveNumber, out);
-  if (isExprObject(value)) sizingForbiddenOps(value, 'weight', out);
-  out.issues.push(...containerFieldIssues(version, value, 'weight'));
-  out.issues.push(...styleFieldIssues(version, value, 'weight'));
-  out.issues.push(...siblingFieldIssues(version, value, 'weight'));
-  out.issues.push(...slotFieldIssues(version, value, 'weight'));
-  out.issues.push(...authorshipFieldIssues(version, value, 'weight'));
+  rootExprIssues(value, version, 'weight', out);
+}
+
+/** The checks an instance-level root expression (`weight`, `weightFill`) shares: the forbidden operations and the reserved fields. */
+function rootExprIssues(value: unknown, version: unknown, key: string, out: Ctx): void {
+  if (isExprObject(value)) sizingForbiddenOps(value, key, out);
+  out.issues.push(...containerFieldIssues(version, value, key));
+  out.issues.push(...styleFieldIssues(version, value, key));
+  out.issues.push(...siblingFieldIssues(version, value, key));
+  out.issues.push(...slotFieldIssues(version, value, key));
+  out.issues.push(...authorshipFieldIssues(version, value, key));
 }
 
 /** `screen` (v4 only, root only): an object with an optional `anchor`, from `SCREEN_ANCHORS`. */
@@ -3945,7 +3983,7 @@ function checkScreen(value: unknown, path: string, out: Ctx): void {
   if ('anchor' in value) oneOf(SCREEN_ANCHORS)(value.anchor, join(path, 'anchor'), out);
 }
 
-/** `anchor` (v4 only, root only): `side`, `align`, `offset { main, cross }` and, in v6, `flip`, all optional. */
+/** `anchor` (v4 only, root only): `side`, `align`, `offset { main, cross }` and, in v7, `flip`, all optional. */
 function checkAnchor(value: unknown, path: string, version: unknown, out: Ctx): void {
   if (!isRecord(value)) return add(out, path, 'expected an object');
   checkKeys(value, ['side', 'align', 'offset', 'flip'], path, out);
@@ -3961,10 +3999,10 @@ function checkAnchor(value: unknown, path: string, version: unknown, out: Ctx): 
     if (axis in offset) checkOffsetAxis(offset[axis], join(at, axis), version, out);
 }
 
-/** `anchor.flip` (version 6): a boolean; an earlier version refuses it. */
+/** `anchor.flip` (version 7): a boolean; an earlier version refuses it. */
 function checkAnchorFlip(value: unknown, path: string, version: unknown, out: Ctx): void {
   if (typeof version === 'number' && version < COMPONENT_FORMAT_VERSION_SLOT_VALUES)
-    return add(out, path, V6_ONLY_MESSAGE);
+    return add(out, path, V7_ONLY_MESSAGE);
   checkBoolean(value, path, out);
 }
 
@@ -4118,6 +4156,11 @@ function collectIssues(
   }
 
   if ('weight' in input) checkRootWeight(input.weight, version, out);
+  if ('weightFill' in input) {
+    checkBoolExpr(input.weightFill, 'weightFill', out);
+    rootExprIssues(input.weightFill, version, 'weightFill', out);
+    if (!('weight' in input)) add(out, 'weightFill', WEIGHT_FILL_MESSAGE);
+  }
 
   if ('screen' in input) {
     checkScreen(input.screen, 'screen', out);
@@ -4181,6 +4224,7 @@ function collectIssues(
       ),
     );
     issues.push(...fillMaxVersionIssues(version, template, input.sizing));
+    issues.push(...weightFillVersionIssues(version, template, input));
     issues.push(...layoutV5KeyIssues(version, template));
     issues.push(...shadowListVersionIssues(version, template));
     issues.push(...innerShadowVersionIssues(version, template));
@@ -4538,6 +4582,7 @@ export function parseComponentText(text: string): ComponentParseResult {
 export function collectFieldKeys(component: ComponentFile): string[] {
   const keys = referencedFields(component.template);
   referencedFields(component.weight, keys);
+  referencedFields(component.weightFill, keys);
   referencedFields(component.sizing, keys);
   referencedFields(component.anchor?.offset?.main, keys);
   referencedFields(component.anchor?.offset?.cross, keys);

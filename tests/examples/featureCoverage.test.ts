@@ -274,7 +274,7 @@ const MISSING_TODAY: string[] = [
   // `copy-field` migration step and its `when` (formatVersion 19, stage #2164, CF1): the examples and libraries
   // carry no migrations with it in this stage; covered by tests/model/specCopyField.test.ts.
   'spec:migrations[].steps[].op=copy-field',
-  // Steps that create markings (formatVersion 47, delivery #5493, A1): the Material 3 library adopts them in A4 to A6;
+  // Steps that create markings (formatVersion 48, delivery #5493, A1): the Material 3 library adopts them in A4 to A6;
   // covered by tests/model/migrationChildren.test.ts.
   'spec:migrations[].steps[].anchor.align=center',
   'spec:migrations[].steps[].anchor.align=corner-end',
@@ -290,6 +290,10 @@ const MISSING_TODAY: string[] = [
   // repeats with a `repeat.layout` anymore; covered by tests/model/components.
   'component:node.repeat.distribute',
   'component:node.repeat.layout',
+  // `weightFill` (formatVersion 47, stage #5622, WF4): no distributed library cites it (decision 17: Material 3 follows in
+  // a later stage); covered by tests/model/weightFillCode.test.ts, libraryMigrationWeightFill.test.ts and
+  // tests/mcp/codeHintsWeightFill.test.ts.
+  'spec:migrations[].steps[].property=weightFill',
   // Component layout v4 (stage #747, CF2): the distributed libraries do not migrate to
   // format 4 in this stage ('Out' decision of #747); covered by
   // tests/model/components/layoutFidelity.test.ts, layoutV4Parse.test.ts and by script R25.
@@ -319,6 +323,10 @@ const MISSING_TODAY: string[] = [
   'spec:layers[].annotationTypes[].accessibility.touchTarget.spacing',
   'component:node.repeat.maxPerLine',
   'component:node.repeat.maxLines',
+  // `weightFill` (formatVersion 6, stage #5622, WF2): no distributed library opts a child out of filling its
+  // weight share yet; covered by tests/model/components/weightFillTemplate.test.ts and weightFillLayoutScreen.test.ts.
+  'component:node.weightFill',
+  'component:root.weightFill',
   'component:run.weight',
   'component:run.italic',
   'component:run.color',

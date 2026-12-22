@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 6,
+  "formatVersion": 7,
   "id": "navigation-rail-item",
   "name": "Navigation rail item",
   "description": "One destination of the narrow navigation rail: the 56 × 32 indicator with the icon and the label under it (56 high; an item with no label is the round icon-only one). 4 between the items, set by the rail.",

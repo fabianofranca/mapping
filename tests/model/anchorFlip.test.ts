@@ -108,7 +108,7 @@ describe('$anchor.side reads the side used', () => {
   const file = (flip: boolean): ComponentFile => {
     const parsed = parseComponent({
       format: COMPONENT_FORMAT,
-      formatVersion: 6,
+      formatVersion: 7,
       id: 'menu',
       name: 'Menu',
       size: MENU,
@@ -149,22 +149,22 @@ describe('the format', () => {
     template: { type: 'frame', layout: { type: 'none' }, children: [] },
   });
 
-  it('accepts a boolean flip in version 6 and reads it as a default', () => {
-    const parsed = parseComponent(root(6, { side: 'bottom', flip: true }));
+  it('accepts a boolean flip in version 7 and reads it as a default', () => {
+    const parsed = parseComponent(root(7, { side: 'bottom', flip: true }));
     expect(parsed.ok).toBe(true);
     if (parsed.ok) expect(fileAnchorDefaults(parsed.component)?.flip).toBe(true);
   });
 
-  it('refuses it before version 6 and refuses a non-boolean', () => {
+  it('refuses it before version 7 and refuses a non-boolean', () => {
     const early = parseComponent(root(5, { flip: true }));
     expect(early.ok).toBe(false);
     if (!early.ok)
-      expect(JSON.stringify(early)).toContain('only allowed with formatVersion 6');
-    expect(parseComponent(root(6, { flip: 'yes' })).ok).toBe(false);
+      expect(JSON.stringify(early)).toContain('only allowed with formatVersion 7');
+    expect(parseComponent(root(7, { flip: 'yes' })).ok).toBe(false);
   });
 
   it('a component without flip declares none', () => {
-    const parsed = parseComponent(root(6, { side: 'bottom' }));
+    const parsed = parseComponent(root(7, { side: 'bottom' }));
     expect(parsed.ok).toBe(true);
     if (parsed.ok) expect(fileAnchorDefaults(parsed.component)?.flip).toBeUndefined();
   });
