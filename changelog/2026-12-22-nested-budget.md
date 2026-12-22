@@ -1,4 +1,4 @@
-# Nested layout budget recalculated from CI measurements — [Não lançado] (épico `epic/nested-budget`, PR #5757, MCP unchanged, schema v34 unchanged)
+# Nested layout budget recalculated from CI measurements — 2026-12-22 (épico `epic/nested-budget`, PR #5757, MCP unchanged, schema v34 unchanged)
 
 ## Alterado
 
