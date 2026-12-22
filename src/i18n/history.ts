@@ -119,6 +119,10 @@ export const historyEnUS = {
   'history.changes.side.theirs': 'Theirs',
   'history.changes.side.edited': 'Edited',
   'history.changes.side.mixed': 'Mixed',
+  'history.changes.decision.undecided': 'Undecided',
+  'history.changes.decision.accepted': 'Accepted',
+  'history.changes.decision.rejected': 'Rejected',
+  'history.changes.decision.mixed': 'Mixed',
   'history.changes.noParent':
     "This commit's parent cannot be read, so there is nothing to compare.",
   // The branch strip and New branch (stage #4763, GW2)
@@ -616,6 +620,10 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.changes.side.theirs': 'Deles',
   'history.changes.side.edited': 'Editado',
   'history.changes.side.mixed': 'Misto',
+  'history.changes.decision.undecided': 'Sem decisão',
+  'history.changes.decision.accepted': 'Aceita',
+  'history.changes.decision.rejected': 'Rejeitada',
+  'history.changes.decision.mixed': 'Misto',
   'history.changes.noParent':
     'O pai deste commit não pode ser lido, então não há com o que comparar.',
   // A faixa da branch e Nova branch (etapa #4763, GW2)

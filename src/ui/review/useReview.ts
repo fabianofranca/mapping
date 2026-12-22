@@ -9,7 +9,7 @@ import type { DecisionValue } from './DecisionControl';
 import { isMergeProposal } from './mergeText';
 import { reviewOrigin, type ReviewOrigin } from './reviewOrigin';
 import { askReplacementApply } from './replacementUi';
-import { useReviewCommands } from './useReviewCommands';
+import { isChangesReview, useReviewCommands } from './useReviewCommands';
 import { openToolWindow } from '../toolWindowLayout';
 
 // Hooks shared by the review components: the names (current project + "how it would look"),
@@ -149,8 +149,8 @@ export function useShowProblem(): () => void {
     const first = review.derived.proposal.peek()?.changes.find((c) => invalid.has(c.id));
     if (!first) return;
     review.select({ level: 'change', id: first.id });
-    const merge = reviewOrigin(review.derived.proposal.peek()) === 'merge';
-    openToolWindow(merge ? 'changes' : 'proposals');
+    const inChanges = isChangesReview(review.derived.proposal.peek());
+    openToolWindow(inChanges ? 'changes' : 'proposals');
     openToolWindow('details');
     canvas.current?.centerSelection();
   };

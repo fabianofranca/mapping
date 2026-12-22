@@ -9,3 +9,4 @@
 - B1 (#5739): in a merge review, the Changes window lists each change once, under Conflicts or Coming in directly, with its place on a second line; the "new conflicts" notice is at the top of the window.
 - B2 (#5740): in a merge review, "Coming in directly" keeps its rows while it compares again, and the project at `HEAD` is read once per `HEAD` (#5295).
 - D2 (#5745): in a merge review, an edited conflict reads Edited (never Theirs) in the header and in Changes; Ours, Theirs, All ours, All theirs, the decision keys, the problem notices and the replacement card keep it and say how many they kept.
+- A3 (#5743): a restore is reviewed in the Changes window, with the bottom panel closed; a page or any other row that is not an item expands with Accept and Reject, and each row shows Undecided, Accepted, Rejected or Mixed.

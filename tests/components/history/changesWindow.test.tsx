@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addLayer,
@@ -20,7 +20,7 @@ import { locale } from '../../../src/store/settings';
 import {
   isToolWindowAvailable,
   openWindowsOf,
-  leaveMergeReviewLayout,
+  leaveChangesReviewLayout,
 } from '../../../src/store/toolWindows';
 import { EditorContext } from '../../../src/ui/EditorContext';
 import { ChangesWindow } from '../../../src/ui/history/ChangesWindow';
@@ -620,7 +620,7 @@ describe('a merge review', () => {
     });
     expect(isToolWindowAvailable('changes')).toBe(false);
     view.unmount();
-    leaveMergeReviewLayout();
+    leaveChangesReviewLayout();
   });
 
   it('a History view keeps its rows free of state badges', async () => {
@@ -822,5 +822,115 @@ describe('the merge filter: Only conflicts | All', () => {
   it('a History view has no filter', async () => {
     await mount(scenario());
     expect(document.querySelector('[data-merge-filter]')).toBeNull();
+  });
+});
+
+// Stage #5731, decisions 4, 39 to 41: a restore is reviewed here, with the History page tree.
+describe('a restore review', () => {
+  const RID = 'restore-abc1234';
+
+  async function mountRestore(accept = true) {
+    const made = scenario();
+    const proposal = { ...made.proposal, id: RID };
+    const h = await openReviewHarness({ project: made.base, proposals: [proposal] });
+    if (accept) expect(h.review.open(RID).ok).toBe(true);
+    render(
+      <EditorContext.Provider value={h.context}>
+        <Sync />
+        <ChangesWindow />
+      </EditorContext.Provider>,
+    );
+    return { ...h, proposal };
+  }
+
+  const stateOfRow = (el: Element | null) =>
+    el?.querySelector<HTMLElement>('[data-decision]')?.textContent ?? null;
+  const layer = (p: { changes: readonly { id: string; entity: string }[] }) =>
+    p.changes.find((c) => c.entity === 'layer')?.id ?? '';
+  const otherRow = () =>
+    document.querySelector<HTMLElement>('[data-changes-page="other"]');
+
+  it('draws the page tree with no filter bar and no merge groups', async () => {
+    await mountRestore();
+    expect(document.querySelector('[data-merge-filter]')).toBeNull();
+    expect(document.querySelector('[data-changes-conflicts]')).toBeNull();
+    expect(document.querySelector('[data-changes-incoming]')).toBeNull();
+    expect(document.querySelectorAll('[data-changes-page]').length).toBeGreaterThan(1);
+  });
+
+  it('badges every row and follows each decision', async () => {
+    const h = await mountRestore();
+    const id = layer(h.proposal);
+    expect(stateOfRow(rowOf(id))).toBe('Undecided');
+    expect(stateOfRow(otherRow())).toBe('Undecided');
+    await act(async () => {
+      await h.review.decide({ level: 'change', id }, 'accepted');
+    });
+    expect(stateOfRow(rowOf(id))).toBe('Accepted');
+    expect(stateOfRow(otherRow())).toBe('Accepted');
+    await act(async () => {
+      await h.review.decide({ level: 'change', id }, 'rejected');
+    });
+    expect(stateOfRow(rowOf(id))).toBe('Rejected');
+  });
+
+  it('pt-BR: Sem decisão, Aceita, Rejeitada', async () => {
+    locale.value = 'pt-BR';
+    const h = await mountRestore();
+    const id = layer(h.proposal);
+    expect(stateOfRow(rowOf(id))).toBe('Sem decisão');
+    await act(async () => {
+      await h.review.decide({ level: 'change', id }, 'accepted');
+    });
+    expect(stateOfRow(rowOf(id))).toBe('Aceita');
+  });
+
+  it('a row that is not an item expands with Accept and Reject', async () => {
+    const h = await mountRestore();
+    const id = layer(h.proposal);
+    fireEvent.click(rowOf(id));
+    const panel = rowOf(id).querySelector('[data-change-inline]') as HTMLElement;
+    const control = panel.querySelector('[data-decision-control]') as HTMLElement;
+    await act(async () => {
+      fireEvent.click(within(control).getByRole('button', { name: /^Accept/ }));
+      await new Promise<void>((r) => setTimeout(r, 0));
+    });
+    // Deciding is not a click on the row: the panel stays open.
+    expect(rowOf(id).querySelector('[data-change-inline]')).not.toBeNull();
+    expect(h.proposal.id).toBe(RID);
+    expect(stateOfRow(rowOf(id))).toBe('Accepted');
+  });
+
+  it('Enter on Accept presses it and leaves the panel open', async () => {
+    const h = await mountRestore();
+    const id = layer(h.proposal);
+    fireEvent.click(rowOf(id));
+    const accept = within(rowOf(id)).getByRole('button', { name: /^Accept/ });
+    // Not prevented by the tree: the browser turns it into the button's click.
+    expect(fireEvent.keyDown(accept, { key: 'Enter' })).toBe(true);
+    expect(rowOf(id).querySelector('[data-change-inline]')).not.toBeNull();
+  });
+
+  it('a page row of its own expands too', async () => {
+    const h = await mountRestore();
+    const id = h.proposal.changes.find((c) => c.entity === 'page')?.id ?? '';
+    fireEvent.click(rowOf(id));
+    expect(rowOf(id).querySelector('[data-decision-control]')).not.toBeNull();
+  });
+
+  it('an item row selects the item, and does not expand', async () => {
+    const h = await mountRestore();
+    const id = h.proposal.changes.find((c) => c.entity === 'marking')?.id ?? '';
+    fireEvent.click(rowOf(id));
+    expect(h.review.selected.value?.level).toBe('item');
+    expect(rowOf(id).querySelector('[data-change-inline]')).toBeNull();
+  });
+
+  it('lists the accept and reject keys at the foot', async () => {
+    await mountRestore();
+    const foot = document.querySelector('.review-footer') as HTMLElement;
+    const keys = [...foot.querySelectorAll('kbd')].map((k) => k.textContent);
+    expect(keys).toContain('A');
+    expect(keys).toContain('R');
   });
 });
