@@ -1,5 +1,6 @@
 import { locale } from '../../store/settings';
 import { formatFullDate } from './format';
+import { isMergeProposal, mergeAnnouncementKey } from './mergeText';
 import { computed, signal, type Signal } from '@preact/signals';
 import { createContext } from 'preact';
 import {
@@ -133,15 +134,21 @@ function useNoteShown(changeId: string) {
 function useDecisionAnnouncement(changeId: string, fieldName: string): string {
   const names = useReviewNames();
   const decisionNow = names?.proposal.decisions[changeId]?.state ?? null;
+  const merge = isMergeProposal(names?.proposal);
   const last = useRef(decisionNow);
   const [announce, setAnnounce] = useState('');
   useEffect(() => {
     if (last.current === decisionNow) return;
     last.current = decisionNow;
     setAnnounce(
-      t(`review.pop.announce.${decisionNow ?? 'cleared'}`, { field: fieldName }),
+      t(
+        merge
+          ? mergeAnnouncementKey(decisionNow)
+          : `review.pop.announce.${decisionNow ?? 'cleared'}`,
+        { field: fieldName },
+      ),
     );
-  }, [decisionNow, fieldName]);
+  }, [decisionNow, fieldName, merge]);
   return announce;
 }
 

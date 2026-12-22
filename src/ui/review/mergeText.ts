@@ -1,5 +1,5 @@
-import type { TranslationKey } from '../../i18n';
-import type { Project } from '../../model';
+import { t, type TranslationKey } from '../../i18n';
+import type { Project, Proposal } from '../../model';
 import { reviewOrigin, type ReviewOrigin } from './reviewOrigin';
 
 // The wording of the review of a merge proposal (stage #3231, MR4, decisions 15 to 20 and 25): ours
@@ -142,6 +142,63 @@ export function proposalKey(
     p?.id === undefined ? isMergeProposal(p) : reviewOrigin({ id: p.id, merge: p.merge }),
     name,
   );
+}
+
+/** The sides of a set of merge conflicts: an edited one counts only as edited. */
+export interface MergeCounts {
+  readonly none: number;
+  readonly ours: number;
+  readonly theirs: number;
+  readonly edited: number;
+}
+
+export function mergeCounts(
+  p: Pick<Proposal, 'decisions'>,
+  ids: readonly string[],
+): MergeCounts {
+  const counts = { none: 0, ours: 0, theirs: 0, edited: 0 };
+  for (const id of ids) {
+    const decision = p.decisions[id];
+    if (decision?.state === 'rejected') counts.ours += 1;
+    else if (decision?.state !== 'accepted') counts.none += 1;
+    else if (decision.value === undefined) counts.theirs += 1;
+    else counts.edited += 1;
+  }
+  return counts;
+}
+
+/** "1 no choice, 1 ours": only the counts that are not zero, in the order none, ours, theirs, edited. */
+export function mergeCountsText(c: MergeCounts): string {
+  const parts: string[] = [];
+  const say = (count: number, one: TranslationKey, many: TranslationKey) => {
+    if (count > 0) parts.push(t(count === 1 ? one : many, { count }));
+  };
+  say(c.none, 'review.merge.counts.none', 'review.merge.counts.none');
+  say(c.ours, 'review.merge.counts.oursOne', 'review.merge.counts.oursMany');
+  say(c.theirs, 'review.merge.counts.theirs', 'review.merge.counts.theirs');
+  say(c.edited, 'review.merge.counts.editedOne', 'review.merge.counts.editedMany');
+  return parts.join(', ');
+}
+
+/** The mark of a merge level: any side (Ours, Theirs or Edited) is a choice. */
+export type MergeMark = 'none' | 'chosen' | 'partial';
+
+export function mergeMarkOf(c: {
+  readonly none: number;
+  readonly total: number;
+}): MergeMark {
+  if (c.none === 0) return 'chosen';
+  return c.none === c.total ? 'none' : 'partial';
+}
+
+/** The keys a side of a decision says: `accepted` is Theirs, `rejected` is Ours, `null` is no choice. */
+export function mergeAnnouncementKey(
+  state: 'accepted' | 'rejected' | null,
+): TranslationKey {
+  if (state === null) return 'review.merge.announce.cleared';
+  return state === 'accepted'
+    ? 'review.merge.announce.theirs'
+    : 'review.merge.announce.ours';
 }
 
 const usageByProject = new WeakMap<Project, ReadonlyMap<string, number>>();

@@ -92,19 +92,27 @@ export function useReviewNavigate(): (target: ReviewTarget, center?: boolean) =>
   };
 }
 
+const UNDO_KEYS = {
+  accepted: 'review.undo.accepted',
+  rejected: 'review.undo.rejected',
+  cleared: 'review.undo.cleared',
+} as const;
+
+const MERGE_UNDO_KEYS = {
+  accepted: 'review.merge.undo.theirs',
+  rejected: 'review.merge.undo.ours',
+  cleared: 'review.merge.undo.cleared',
+} as const;
+
 /** Message of the batch that was just decided (the notice with "Undo"). */
 export function undoMessage(
   changed: number,
   cascaded: number,
   state: DecisionValue,
+  merge = false,
 ): string {
-  const key =
-    state === 'accepted'
-      ? 'review.undo.accepted'
-      : state === 'rejected'
-        ? 'review.undo.rejected'
-        : 'review.undo.cleared';
-  const main = t(key, { count: changed });
+  const keys = merge ? MERGE_UNDO_KEYS : UNDO_KEYS;
+  const main = t(keys[state ?? 'cleared'], { count: changed });
   return cascaded > 0
     ? `${main} ${t('review.undo.cascaded', { count: cascaded })}`
     : main;
