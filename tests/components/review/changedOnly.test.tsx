@@ -4,6 +4,8 @@ import {
   addAnnotation,
   addEntry,
   applyStyle,
+  buildMergeProposal,
+  mergeProjects,
   renameAnnotation,
   renameContainer,
   renameMarking,
@@ -14,9 +16,12 @@ import {
   updateEntry,
   type Project,
 } from '../../../src/model';
+import { incomingChanges } from '../../../src/store/mergeIncoming';
 import { locale } from '../../../src/store/settings';
+import { reviewExtension } from '../../../src/ui/review/reviewExtension';
 import { ReviewPanel } from '../../../src/ui/review/ReviewPanel';
 import { objectProject } from '../../model/objectFixtures';
+import { arrowProject } from '../../model/arrowFixtures';
 import { sampleProject } from '../../model/fixtures';
 import { propose } from '../../model/proposalFixtures';
 import { addChip, addStyle, chipProject } from '../../model/styleFixtures';
@@ -37,13 +42,14 @@ async function openPanel(
   after: Project,
   files: Record<string, string> = {},
   markingId = 'M1',
+  id = 'P1',
 ) {
   const h = await openReviewHarness({
     project: base,
-    proposals: [propose(base, after, { id: 'P1' })],
+    proposals: [propose(base, after, { id })],
     files,
   });
-  expect(h.review.open('P1').ok).toBe(true);
+  expect(h.review.open(id).ok).toBe(true);
   act(() => h.review.select({ level: 'item', id: markingId }));
   renderInEditor(h, <ReviewPanel onGoToAnnotation={() => {}} />);
   return h;
@@ -278,5 +284,102 @@ describe('"Only changed" over the whole panel (stage #5731, E2)', () => {
     act(() => h.review.select({ level: 'item', id: 'M2' }));
     expect(screen.queryByRole('checkbox', { name: 'Only changed' })).toBeNull();
     expect(section('Marking')).not.toBeNull();
+  });
+});
+
+describe('"Only changed" by item kind and origin (stage #5731, E2)', () => {
+  it('an arrow item keeps the changed annotation and drops the arrow section', async () => {
+    const base = arrowProject();
+    const after = renameAnnotation(base, 'ra1', 'Path');
+    await openPanel(base, after, {}, 'r1');
+    expect(section('Arrow')).not.toBeNull();
+    onlyChanged();
+    expect(section('Arrow')).toBeNull();
+    expect(card('ra1')).not.toBeNull();
+    expect(card('ra2')).toBeNull();
+    onlyChanged();
+    expect(section('Arrow')).not.toBeNull();
+  });
+
+  it.each(['restore-abc1234', 'history-aaaaaaa-bbbbbbb'])(
+    'works the same on a %s review',
+    async (id) => {
+      const base = chips();
+      const after = renameMarking(base, 'M1', 'Card');
+      await openPanel(base, after, Object.fromEntries(specFiles(base)), 'M1', id);
+      onlyChanged();
+      expect(fieldLabels()).toEqual(['Name']);
+      expect(section('Anchor')).toBeNull();
+    },
+  );
+});
+
+describe('"Only changed" in a merge (stage #5731, E2)', () => {
+  it('keeps the conflict and what came in directly, and nothing else', async () => {
+    const base = chips();
+    const ours = renameMarking(base, 'M1', 'Ours');
+    const theirs = setFieldValue(
+      renameMarking(base, 'M1', 'Theirs'),
+      'A',
+      ['weight'],
+      700,
+    );
+    const result = mergeProjects(base, ours, theirs);
+    if ('refused' in result) throw new Error('merge refused');
+    const proposal = {
+      ...buildMergeProposal(result, { id: 'P1', createdAt: '2026-11-29T12:00:00.000Z' }),
+      baseRevision: 3,
+    };
+    const h = await openReviewHarness({
+      project: result.project,
+      proposals: [proposal],
+      files: Object.fromEntries(specFiles(base)),
+    });
+    expect(h.review.open('P1').ok).toBe(true);
+    act(() => {
+      h.review.incoming.value = {
+        head: ours,
+        changes: incomingChanges(ours, result.project, proposal),
+      };
+      h.review.select({ level: 'item', id: 'M1' });
+    });
+    renderInEditor(h, <ReviewPanel onGoToAnnotation={() => {}} />);
+    onlyChanged();
+    expect(fieldLabels()).toEqual(['Name', 'weight']);
+    expect(card('B')).toBeNull();
+    expect(section('Anchor')).toBeNull();
+  });
+});
+
+describe('what "Only changed" asks of the review (stage #5731, E2)', () => {
+  const change = (field: string) =>
+    ({ id: field, entity: 'marking', entityId: 'S1', field, from: null, to: 2 }) as never;
+  const ext = (fields: readonly string[]) => {
+    const index = {
+      entities: new Map([
+        ['S1', { whole: null, fields: new Map(fields.map((f) => [f, change(f)])) }],
+      ]),
+      annotationsOf: new Map(),
+      leaving: new Map(),
+    };
+    const none = { entities: new Map(), annotationsOf: new Map(), leaving: new Map() };
+    const p = sampleProject();
+    return reviewExtension({
+      kind: 'marking',
+      id: 'S1',
+      project: p,
+      current: p,
+      index,
+      incoming: none,
+    } as never);
+  };
+
+  it('keeps the changed row of "In the parent" and its section', () => {
+    const e = ext(['weight']);
+    expect(e.unchanged('S1', 'weight')).toBe(false);
+    expect(e.unchanged('S1', 'align')).toBe(true);
+    expect(e.changedSection({ kind: 'childLayout' })).toBe(true);
+    expect(e.changedSection({ kind: 'anchor' })).toBe(false);
+    expect(ext(['name']).changedSection({ kind: 'childLayout' })).toBe(false);
   });
 });

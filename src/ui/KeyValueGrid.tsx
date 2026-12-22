@@ -393,7 +393,7 @@ export function KeyValueGrid({
   onGoToAnnotation,
   onRemoveEntry,
 }: KeyValueGridProps) {
-  const { actions, ui } = useEditor();
+  const { actions } = useEditor();
   const ext = useDetailsExtension();
   // "Only changed" (stage #5229, RV4, D5): the pairs with no change leave the list.
   const only = useChangedOnly();
