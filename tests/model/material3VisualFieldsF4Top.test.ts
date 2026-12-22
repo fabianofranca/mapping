@@ -110,7 +110,7 @@ function expectSameAsBefore(
       ),
     ) as unknown;
   expect(flags(withoutTitleBox(now.root)), JSON.stringify(values)).toEqual(
-    flags(old.root),
+    flags(withoutTitleBox(old.root)),
   );
   expect(now.provides).toEqual(old.provides);
 }

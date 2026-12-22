@@ -1189,7 +1189,7 @@
             {
               "id": "floatingActionButton",
               "name": "Floating action button",
-              "description": "The floating action button, at the side set by `floatingActionButtonPosition`.",
+              "description": "FAB, placed by `floatingActionButtonPosition`.",
               "accepts": ["fab", "extended-fab"],
               "max": 1
             },
@@ -7815,7 +7815,7 @@
             {
               "id": "content",
               "name": "Content",
-              "description": "The content of the button (the `content` lambda). Without a child it draws the `content` icon."
+              "description": "Button `content`. Empty draws the `content` icon."
             }
           ]
         },
@@ -13505,7 +13505,7 @@
             {
               "id": "content",
               "name": "Content",
-              "description": "The content of the card, below the title, subtitle and supporting text (the ColumnScope of `content`)."
+              "description": "Below the texts (`content` ColumnScope)."
             }
           ]
         },
@@ -14446,13 +14446,13 @@
             {
               "id": "leading",
               "name": "Leading",
-              "description": "The element before the text: an icon, a switch or a checkbox. Without a child it draws `leadingContentImage` or `leadingContentIcon`.",
+              "description": "Before the text. Empty draws `leadingContentImage`/`Icon`.",
               "max": 1
             },
             {
               "id": "trailing",
               "name": "Trailing",
-              "description": "The element after the text: a switch, a checkbox or an icon. Without a child it draws `trailingContentText` and `trailingContentIcon`.",
+              "description": "After the text. Empty draws `trailingContentText`/`Icon`.",
               "max": 1
             }
           ]
@@ -24449,7 +24449,7 @@
             {
               "id": "content",
               "name": "Content",
-              "description": "The body of the dialog, below the title. Without a child it draws the `text` field."
+              "description": "Body below the title. Empty draws `text`."
             }
           ]
         },
@@ -26672,7 +26672,7 @@
             {
               "id": "content",
               "name": "Items",
-              "description": "What the sheet holds after the headline: the destinations, dividers and section titles (the content of the `ModalDrawerSheet`).",
+              "description": "Items after the headline (`ModalDrawerSheet` content).",
               "accepts": ["navigation-drawer-item", "divider", "text"]
             }
           ]
@@ -26773,14 +26773,14 @@
             {
               "id": "icon",
               "name": "Icon",
-              "description": "The icon of the item (the `icon` lambda); by default the `icon` field.",
+              "description": "Item `icon`; default: the `icon` field.",
               "accepts": ["icon"],
               "max": 1
             },
             {
               "id": "badge",
               "name": "Badge",
-              "description": "The badge at the end of the item (the `badge` lambda); by default the `badge` field.",
+              "description": "End `badge`; default: the `badge` field.",
               "accepts": ["badge", "text"],
               "max": 1
             }
