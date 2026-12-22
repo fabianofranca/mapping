@@ -497,6 +497,13 @@ export const migrateFrom32To33: Migration = (data) => data;
  */
 export const migrateFrom33To34: Migration = (data) => data;
 
+/**
+ * v34 → v35 (stage #5622, WF1): a marking may carry its own `weightFill`. A v34 file has none and the key is only
+ * written when set; the new version exists so that an earlier app opens a file that holds one read-only, instead of
+ * dropping the key when writing. It adds nothing.
+ */
+export const migrateFrom34To35: Migration = (data) => data;
+
 /** Migration registry: the key is the source version. */
 export const migrations: ReadonlyMap<number, Migration> = new Map([
   [1, migrateFrom1To2],
@@ -532,6 +539,7 @@ export const migrations: ReadonlyMap<number, Migration> = new Map([
   [31, migrateFrom31To32],
   [32, migrateFrom32To33],
   [33, migrateFrom33To34],
+  [34, migrateFrom34To35],
 ]);
 
 export type MigrationResult =

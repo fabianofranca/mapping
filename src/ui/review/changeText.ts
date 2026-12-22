@@ -432,6 +432,7 @@ const FIELD_KEYS: Readonly<Record<string, TranslationKey>> = {
   'marking.align': 'review.field.align',
   'marking.justify': 'review.field.justify',
   'marking.weight': 'review.field.weight',
+  'marking.weightFill': 'review.field.weightFill',
   'marking.span': 'review.field.span',
   'image.name': 'review.field.name',
   'image.file': 'review.field.file',

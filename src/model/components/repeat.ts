@@ -121,6 +121,7 @@ const INHERITED_KEYS = [
   'maxHeight',
   'span',
   'weight',
+  'weightFill',
   'position',
   'ignorePadding',
 ] as const;

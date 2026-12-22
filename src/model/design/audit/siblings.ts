@@ -275,8 +275,9 @@ function gapsOf(shape: Shape): readonly SetGap[] {
 // ---------------------------------------------------------------------------------------
 
 /**
- * The slot template of the parent's component the set is in, or `undefined` (the container itself, a parent with no
- * slot, no catalog, a parent with no drawing or a slot the component does not have).
+ * The slot template of the parent's component the set is in, or `undefined` (the container itself, no catalog, a
+ * parent with no drawing, a slot the component does not have or no `slot` on a component without exactly one).
+ * With no `slot` (a child that stores none) a component with a single slot resolves to it.
  */
 export function slotTemplateOf(
   project: Project,
@@ -285,11 +286,13 @@ export function slotTemplateOf(
   catalog: ComponentCatalog | undefined,
 ): SlotTemplate | undefined {
   const { parentId, slot } = set;
-  if (catalog === undefined || parentId === null || slot === null) return undefined;
+  if (catalog === undefined || parentId === null) return undefined;
   if (!drawings.has(parentId)) return undefined;
   const drawn = markingComponent(project, catalog, parentId);
   if (drawn === null) return undefined;
-  return componentSlots(drawn.component).find((s) => slotKey(s) === slot);
+  const slots = componentSlots(drawn.component);
+  if (slot === null) return slots.length === 1 ? slots[0] : undefined;
+  return slots.find((s) => slotKey(s) === slot);
 }
 
 /**
