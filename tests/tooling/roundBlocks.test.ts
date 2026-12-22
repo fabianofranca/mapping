@@ -297,8 +297,8 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R140.'))).toHaveLength(8);
     expect(blockOf('R140.1')).toEqual([8]);
     expect(blockOf('R140.8')).toEqual([8]);
-    // R141 (child layout, #5491 INT): 17 steps in one sequence (15 in the shell and the MCP, two in the app), in block 8 (269 -> 286).
-    expect(steps.filter((s) => s.startsWith('R141.'))).toHaveLength(17);
+    // R141 (child layout, #5491 INT): 18 steps in one sequence (16 in the shell and the MCP, two in the app; R141.9b from #5702), in block 8 (285 -> 286).
+    expect(steps.filter((s) => s.startsWith('R141.'))).toHaveLength(18);
     expect(blockOf('R141.1')).toEqual([8]);
     expect(blockOf('R141.17')).toEqual([8]);
     // R142 (the column cuts the height, #5611 HC3): 5 steps in one sequence (shell, `jq`, ImageMagick and the MCP, no app), in block 1, the lightest in steps (261 -> 266).

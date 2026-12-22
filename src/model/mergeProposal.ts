@@ -18,6 +18,7 @@ import {
 import { usesColumns } from './proposalColumns';
 import { usesLayerIcons } from './proposalLayerIcons';
 import { usesStyles } from './proposalStyles';
+import { usesTags } from './proposalTags';
 
 // The merge proposal (stage #3220, MG2, decisions 14 and 15): the proposal that the git merge
 // driver writes with the conflicts of `mergeProjects`. Pure, without I/O: it runs in Node (the
@@ -39,14 +40,15 @@ function keptLine(k: MergeKept): string {
   return `Kept as ours, not reviewable here: ${entity} ${k.id}${field}`;
 }
 
-/** 24 with a weight fill, 23 with a child's own layout, 22 with a layer icon (it includes the earlier ones), 20 with custom columns, 18 with styles, else 16: the least version that can carry the conflicts. */
+/** 24 with a weight fill, 23 with a child's own layout, 22 with a layer icon (it includes the earlier ones), 20 with custom columns or tags, 18 with styles, else 16: the least version that can carry the conflicts. */
 function mergeVersionFor(
   conflicts: readonly Change[],
 ): (typeof PROPOSAL_FORMAT_VERSIONS)[number] {
   if (usesWeightFill(conflicts)) return PROPOSAL_WEIGHT_FILL_FORMAT_VERSION;
   if (usesChildLayout(conflicts)) return PROPOSAL_CHILD_LAYOUT_FORMAT_VERSION;
   if (usesLayerIcons(conflicts)) return PROPOSAL_LAYER_ICONS_FORMAT_VERSION;
-  if (usesColumns(conflicts)) return PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION;
+  if (usesColumns(conflicts) || usesTags(conflicts))
+    return PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION;
   return usesStyles(conflicts)
     ? PROPOSAL_STYLES_FORMAT_VERSION
     : PROPOSAL_MERGE_FORMAT_VERSION;

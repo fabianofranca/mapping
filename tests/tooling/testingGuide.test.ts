@@ -1742,10 +1742,12 @@ describe('SF1 — script text from the round on main 5d2fef9 (#2591)', () => {
     expect(row('R1.23')).not.toContain('left broken');
   });
 
-  it('R30.2 expects the same schema as R30.1', () => {
-    const status = /`schema v(\d+)`/.exec(row('R30.1'))?.[1];
-    expect(status).toBeDefined();
-    expect(row('R30.2')).toContain(`\`schema ${status}\``);
+  it('R30.1 and R30.2 expect the current schema, with no number', () => {
+    expect(row('R30.1')).toContain('`schema v` and the current schema');
+    expect(row('R30.2')).toContain('`schema` and the current schema');
+    for (const code of ['R30.1', 'R30.2']) {
+      expect(row(code), code).not.toMatch(/schema v\d|`schema \d/);
+    }
   });
 
   it('the R30 Setup presses Save in Identity and cites the identity.saved text', () => {

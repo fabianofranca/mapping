@@ -760,18 +760,22 @@ function arrangeOnce(
   };
   /** The anchor of a marking of the subtree, from the working rectangles (decision 5 of #1893). */
   const anchorOf = (id: string): InstanceAnchor | undefined => {
-    const mc = markingComponent(p, catalog, id);
+    const marking = index.markings.get(id) as Marking;
+    // No anchor, nothing to resolve: its values are not computed (every size question of the pass asks here).
+    const mc = marking.anchor == null ? null : markingComponent(p, catalog, id);
     return mc === null
       ? undefined
       : workingAnchor(
-          index.markings.get(id) as Marking,
+          marking,
           mc.component,
           rects,
           (to) => {
             const target = index.markings.get(to);
             return target === undefined ? undefined : rectToUnits(target.rect, density);
           },
-          drawingValues(p, mc.annotation, mc.type).values,
+          drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, undefined, {
+            component: mc.component,
+          }).values,
         );
   };
   const labelOf = (id: string): string => {
@@ -1186,18 +1190,42 @@ function arrangeOnce(
     translate(kid.id, target.x - before.x, target.y - before.y);
   };
 
-  /** Decision 7 of #5491: a child the space ran out before gets one image pixel and a warning, never a block. */
+  /**
+   * Whether the child asks for more than `least` on the axis (decision 11 of #5702). Its `box` is not enough: a child
+   * an earlier pass squeezed to one pixel has that as its rectangle, so its declared size (or, for `hug` and the
+   * intrinsic sizes, its content) still counts.
+   */
+  const asksSpace = (kid: Marking, box: Rect, axis: AxisName, least: number): boolean => {
+    if (box[axis] > least + 1e-6) return true;
+    const info = containerAt(kid.id);
+    if (info === null) return false;
+    const drawn = drawOptions({ ...info, anchor: anchorOf(kid.id) });
+    const { spec } = resolveSizing(info.component, info.values, info.tokens, drawn)[axis];
+    if (typeof spec === 'number') return spec > least + 1e-6;
+    // `hug` and the intrinsic sizes ask for their content; an empty one measures the smallest stored size, in units.
+    return (
+      spec !== 'fill' && contentMeasure(kid.id, axis) > MIN_STORED_MARKING_SIZE + 1e-6
+    );
+  };
+
+  /**
+   * Decision 7 of #5491: a child the space ran out before gets one image pixel and a warning, never a block. One that
+   * asks for no more than that pixel on the axis needs no space, so it gets no warning (decision 11 of #5702).
+   */
   const warnNoSpace = (
     kids: readonly Marking[],
     spaces: readonly PassedSpace[],
+    children: readonly LayoutChild[],
     least: number,
   ): void => {
     kids.forEach((kid, i) => {
       const space = spaces[i];
       if (space === undefined) return;
-      const none = [space.width, space.height].some(
-        (v) => v !== undefined && v <= least + 1e-6,
-      );
+      const { box } = children[i] as LayoutChild;
+      const none = (['width', 'height'] as const).some((axis) => {
+        const v = space[axis];
+        return v !== undefined && v <= least + 1e-6 && asksSpace(kid, box, axis, least);
+      });
       if (!none) return;
       const label = labelOf(kid.id);
       warn(modelMessage('arrange.noSpace', { label }, `no space left for ${label}`));
@@ -1389,7 +1417,7 @@ function arrangeOnce(
         limited,
       );
       const spaces = passedSpaces(box, laidOut, w.children, limited);
-      warnNoSpace(w.slot.kids, spaces, 1 / density);
+      warnNoSpace(w.slot.kids, spaces, w.children, 1 / density);
       w.slot.kids.forEach((kid, i) => {
         const space = spaces[i];
         if (space !== undefined) passed.set(kid.id, space);

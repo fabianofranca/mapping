@@ -101,6 +101,49 @@ const COMPONENTS: Record<string, Json> = {
   }),
   'fixed-item': item('fixed-item'),
   'sibling-item': item('sibling-item'),
+  // Their `sizing` asks for nothing on one axis, as a spacer of width or height 0.
+  'spacer-w': item('spacer-w', {
+    minSize: undefined,
+    sizing: { width: { $field: 'gap', default: 0 }, height: 'fill' },
+  }),
+  'spacer-h': item('spacer-h', {
+    minSize: undefined,
+    sizing: { width: 'fill', height: { $field: 'gap', default: 0 } },
+  }),
+  'hug-text': item(
+    'hug-text',
+    { minSize: undefined, sizing: { width: 'hug', height: 'hug' } },
+    [
+      {
+        type: 'text',
+        text: 'Hello',
+        font: { size: 14, lineHeight: 20 },
+        anchors: { left: 0, top: 0 },
+      },
+    ],
+  ),
+  // Intrinsic sizes ask for their content, as `hug` does.
+  ...Object.fromEntries(
+    (['min-content', 'max-content'] as const).map((size) => [
+      `${size}-text`,
+      item(
+        `${size}-text`,
+        { minSize: undefined, sizing: { width: size, height: 'hug' } },
+        [
+          {
+            type: 'text',
+            text: 'Hello',
+            font: { size: 14, lineHeight: 20 },
+            anchors: { left: 0, top: 0 },
+          },
+        ],
+      ),
+    ]),
+  ),
+  'hug-empty': item('hug-empty', {
+    minSize: undefined,
+    sizing: { width: 'hug', height: 'hug' },
+  }),
   // `fill-max` wide, `hug` tall: Fit may only touch the height.
   'max-hug': item('max-hug', { sizing: { width: 'fill-max', height: 'hug' } }, [
     {
@@ -332,5 +375,58 @@ describe('arrangeMarking: a fill-max main axis takes the space in order (decisio
     expect(() => fitMarking(p, catalog, 'T1', approximateMeasurer)).toThrow(
       /not-fittable/,
     );
+  });
+});
+
+// Decision 11 of #5702 (#5703): a child that asks for no space on the axis gets no warning, as in Compose.
+describe('arrangeMarking: a child that asks for no space is passed one pixel without a warning', () => {
+  const noSpaceWarnings = (warnings: readonly { readonly text: string }[]) =>
+    warnings.map((w) => w.text).filter((t) => t.startsWith('no space left for'));
+
+  /** A `fill-max` child and then a spacer whose `sizing` asks for 0 on the slot's axis. */
+  function withSpacer(parent: string, column: boolean): Project {
+    const size = column ? box(100, 100, 56, 328) : box(100, 100, 328, 56);
+    let p = add(baseProject(), 'C', parent, size);
+    p = add(p, 'T1', 'fill-max', box(100, 100, 40, 40), 'C');
+    const spacer = column ? box(100, 144, 40, 1) : box(144, 100, 1, 40);
+    return add(p, 'T2', column ? 'spacer-h' : 'spacer-w', spacer, 'C');
+  }
+
+  it('in a row, on the width', () => {
+    const { project, warnings } = arrange(withSpacer('row-328', false));
+    expect(rectOf(project, 'T1').width).toBe(328);
+    expect(rectOf(project, 'T2').width).toBe(1);
+    expect(noSpaceWarnings(warnings)).toEqual([]);
+  });
+
+  it('in a column, on the height', () => {
+    const { project, warnings } = arrange(withSpacer('col-328', true));
+    expect(rectOf(project, 'T1').height).toBe(328);
+    expect(rectOf(project, 'T2').height).toBe(1);
+    expect(noSpaceWarnings(warnings)).toEqual([]);
+  });
+
+  it('a hug child squeezed to one pixel still asks for its content, so it warns', () => {
+    const { project, warnings } = arrange(withKids('row-328', ['fill-max', 'hug-text']));
+    expect(rectOf(project, 'T2').width).toBe(1);
+    expect(noSpaceWarnings(warnings)).toEqual(['no space left for hug-text']);
+  });
+
+  it.each(['min-content-text', 'max-content-text'])(
+    'a %s child squeezed to one pixel still asks for its content, so it warns',
+    (typeId) => {
+      const { project, warnings } = arrange(withKids('row-328', ['fill-max', typeId]));
+      expect(rectOf(project, 'T2').width).toBe(1);
+      expect(noSpaceWarnings(warnings)).toEqual([`no space left for ${typeId}`]);
+    },
+  );
+
+  it('an empty hug child asks for nothing at density 3 too', () => {
+    const p = withKids('row-328', ['fill-max', 'hug-empty']);
+    const dense = {
+      ...p,
+      containers: p.containers.map((c) => ({ ...c, density: 3 })),
+    };
+    expect(noSpaceWarnings(arrange(dense).warnings)).toEqual([]);
   });
 });
