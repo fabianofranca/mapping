@@ -1,0 +1,44 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 46,
+  "id": "merge-fields",
+  "name": "Merge fields",
+  "version": 1,
+  "layers": [
+    {
+      "id": "ui",
+      "name": "Interface",
+      "color": "#6750A4",
+      "annotationTypes": [
+        {
+          "id": "all",
+          "name": "All fields",
+          "fields": [
+            { "key": "text", "type": "string", "required": true },
+            { "key": "count", "type": "number" },
+            { "key": "due", "type": "date" },
+            { "key": "size", "type": "enum", "options": ["small", "big"] },
+            { "key": "tint", "type": "color" },
+            { "key": "glyph", "type": "icon" },
+            { "key": "owner", "type": "person" },
+            { "key": "topics", "type": "tagSet", "set": "topics" },
+            { "key": "link", "type": "ref", "accepts": { "free": true } },
+            {
+              "key": "rows",
+              "type": "table",
+              "columns": [
+                { "key": "name", "type": "string" },
+                { "key": "amount", "type": "number" }
+              ]
+            },
+            {
+              "key": "box",
+              "type": "object",
+              "fields": [{ "key": "width", "type": "number" }]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
