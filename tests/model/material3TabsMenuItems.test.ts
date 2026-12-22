@@ -16,7 +16,9 @@ import { markingAnchorDefaults } from '../../src/model/anchorDefaults';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
 import { absoluteBoxes, walk } from '../../src/model/components/scene';
 import { catalog as projectCatalog } from '../support/material3Adoption';
-import { files, spec, typeOf } from '../support/material3Library';
+import { files, instantiateOptions, spec, typeOf } from '../support/material3Library';
+import { instantiate } from '../../src/model/components/instantiate';
+import { contentExtent, findSlot } from '../../src/model/components/arrange';
 import { layoutNavigation } from '../support/material3NavLayout';
 import { libProject, row } from './libraryMigrationFixtures';
 import { idGen } from './specFixtures';
@@ -359,5 +361,57 @@ describe('A5 — get_code_hints', () => {
     expect(code.notes).toContain('SegmentedButtonDefaults.itemShape');
     expect(code.notes).toContain('position');
     expect(code.notes).toContain('onCheckedChange');
+  });
+});
+
+describe('A5 — review fixes', () => {
+  const radii = (first: boolean, last: boolean, direction: 'ltr' | 'rtl') => {
+    const entry = findEntry(catalog, 'segmented-button-item')!;
+    const d = instantiate(
+      entry.component!,
+      { label: 'A', '$sibling.first': first, '$sibling.last': last } as never,
+      { x: 0, y: 0, width: 109, height: 40 },
+      { ...instantiateOptions(catalog, 'light'), direction },
+    );
+    const node = [...walk(d.root)].find(
+      (n) => 'cornerRadius' in n && n.name === 'segment',
+    ) as unknown as { cornerRadius: number[] };
+    const [tl, tr] = node.cornerRadius;
+    return [tl! > 0, tr! > 0];
+  };
+
+  it('the outer ends of the segments stay rounded in rtl', () => {
+    expect(radii(true, false, 'ltr')).toEqual([true, false]);
+    expect(radii(true, false, 'rtl')).toEqual([false, true]);
+    expect(radii(false, true, 'rtl')).toEqual([true, false]);
+  });
+
+  it('a scrollable tab row cuts what goes past it', () => {
+    const tabs = findEntry(catalog, 'tabs')!.component!;
+    expect(findSlot(tabs)?.clip).toBe(true);
+  });
+
+  it('a wrapping hug row shares the fill tracks line by line', () => {
+    const layout = {
+      type: 'row',
+      gap: 0,
+      lineGap: 0,
+      wrap: 'wrap',
+      maxPerLine: 2,
+      align: 'start',
+      padding: [0, 0, 0, 0],
+      justify: 'start',
+    } as never;
+    const kid = (width: number) => ({
+      box: { x: 0, y: 0, width: 10, height: 10 },
+      weight: 1,
+      contentMain: width,
+    });
+    expect(contentExtent(layout, [kid(50), kid(50), kid(200)], null).width).toBe(200);
+  });
+
+  it('the leading icon tab requires its icon', () => {
+    const icon = typeOf('leading-icon-tab').fields.find((f) => f.key === 'icon');
+    expect(icon?.required).toBe(true);
   });
 });

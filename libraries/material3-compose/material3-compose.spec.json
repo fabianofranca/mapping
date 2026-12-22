@@ -27344,7 +27344,7 @@
               "key": "iconContentDescription",
               "label": "iconContentDescription",
               "type": "string",
-              "description": "Accessible description of the icon, for an item with no text (icon only); with `label` filled, the text already names the item. Empty with no label = a pending item.",
+              "description": "Accessible description of the icon, for an item with no text (icon only); with `text` filled, the text already names the item. Empty with no text = a pending item.",
               "codeOnly": true
             },
             {
@@ -27418,13 +27418,14 @@
               "key": "icon",
               "label": "icon",
               "type": "icon",
+              "required": true,
               "description": "Icon of the tab. Empty = text only."
             },
             {
               "key": "iconContentDescription",
               "label": "iconContentDescription",
               "type": "string",
-              "description": "Accessible description of the icon, for an item with no text (icon only); with `label` filled, the text already names the item. Empty with no label = a pending item.",
+              "description": "Accessible description of the icon, for an item with no text (icon only); with `text` filled, the text already names the item. Empty with no text = a pending item.",
               "codeOnly": true
             },
             {

@@ -1020,7 +1020,6 @@ export function contentExtent(
   // `"fill"` has no extent to give here: the children ask for their own size.
   children = imposedMain(layout, row, children, null);
   const asked = children.map((c) => askedMain(c, row));
-  const mains = row ? fillTracks(children, asked) : asked;
   // The lines break by the floors, as `layoutPhysical` breaks them: what a child asks does not move its line.
   const floors = children.map((c) => mainOf(c, row));
   const lines =
@@ -1031,12 +1030,12 @@ export function contentExtent(
           maxPerLine: layout.maxPerLine,
           maxLines: layout.maxLines,
         }).lines;
-  const used = lines.map((line) =>
-    flowExtent(
-      line.map((i) => mains[i] ?? 0),
-      layout.gap,
-    ),
-  );
+  // The `fill` tracks are shared within each line, as the layout shares the space.
+  const used = lines.map((line) => {
+    const wanted = line.map((i) => asked[i] ?? 0);
+    const members = line.map((i) => children[i] as LayoutChild);
+    return flowExtent(row ? fillTracks(members, wanted) : wanted, layout.gap);
+  });
   const crosses = lines.map((line) =>
     lineExtent(
       layout,

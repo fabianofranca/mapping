@@ -387,7 +387,6 @@ const MISSING_TODAY: string[] = [
   // layoutDirection.test.ts, tests/mcp/directionRaster.test.ts and by script R27.
   'component:node.direction',
   // The logical anchors `start` and `end` already have an example: the arrow of the Material 3 tooltip (stage #1096, R5).
-  'component:cond.$direction',
   'component:node.icon.mirror',
   // Anchor (stage #1096, R3 and R5): `anchor` on the component root and the `$anchor.*` already have an example in the tooltip,
   // the badge and the Material 3 menu, and the `mirror` of `path`, in the tooltip arrow (R5).

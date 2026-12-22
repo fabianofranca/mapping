@@ -54,6 +54,7 @@
         "width": "fill",
         "height": "hug",
         "minHeight": 48,
+        "clip": true,
         "layout": {
           "type": "row",
           "align": "stretch",

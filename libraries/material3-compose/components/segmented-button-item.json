@@ -26,7 +26,30 @@
     "cornerRadius": [
       {
         "$if": {
-          "$field": "$sibling.first"
+          "$or": [
+            {
+              "$and": [
+                {
+                  "$not": {
+                    "$direction": "rtl"
+                  }
+                },
+                {
+                  "$field": "$sibling.first"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "$direction": "rtl"
+                },
+                {
+                  "$field": "$sibling.last"
+                }
+              ]
+            }
+          ]
         },
         "then": {
           "$token": "corner-full"
@@ -35,7 +58,30 @@
       },
       {
         "$if": {
-          "$field": "$sibling.last"
+          "$or": [
+            {
+              "$and": [
+                {
+                  "$not": {
+                    "$direction": "rtl"
+                  }
+                },
+                {
+                  "$field": "$sibling.last"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "$direction": "rtl"
+                },
+                {
+                  "$field": "$sibling.first"
+                }
+              ]
+            }
+          ]
         },
         "then": {
           "$token": "corner-full"
@@ -44,7 +90,30 @@
       },
       {
         "$if": {
-          "$field": "$sibling.last"
+          "$or": [
+            {
+              "$and": [
+                {
+                  "$not": {
+                    "$direction": "rtl"
+                  }
+                },
+                {
+                  "$field": "$sibling.last"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "$direction": "rtl"
+                },
+                {
+                  "$field": "$sibling.first"
+                }
+              ]
+            }
+          ]
         },
         "then": {
           "$token": "corner-full"
@@ -53,7 +122,30 @@
       },
       {
         "$if": {
-          "$field": "$sibling.first"
+          "$or": [
+            {
+              "$and": [
+                {
+                  "$not": {
+                    "$direction": "rtl"
+                  }
+                },
+                {
+                  "$field": "$sibling.first"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "$direction": "rtl"
+                },
+                {
+                  "$field": "$sibling.last"
+                }
+              ]
+            }
+          ]
         },
         "then": {
           "$token": "corner-full"
@@ -129,7 +221,30 @@
         "cornerRadius": [
           {
             "$if": {
-              "$field": "$sibling.first"
+              "$or": [
+                {
+                  "$and": [
+                    {
+                      "$not": {
+                        "$direction": "rtl"
+                      }
+                    },
+                    {
+                      "$field": "$sibling.first"
+                    }
+                  ]
+                },
+                {
+                  "$and": [
+                    {
+                      "$direction": "rtl"
+                    },
+                    {
+                      "$field": "$sibling.last"
+                    }
+                  ]
+                }
+              ]
             },
             "then": {
               "$token": "corner-full"
@@ -138,7 +253,30 @@
           },
           {
             "$if": {
-              "$field": "$sibling.last"
+              "$or": [
+                {
+                  "$and": [
+                    {
+                      "$not": {
+                        "$direction": "rtl"
+                      }
+                    },
+                    {
+                      "$field": "$sibling.last"
+                    }
+                  ]
+                },
+                {
+                  "$and": [
+                    {
+                      "$direction": "rtl"
+                    },
+                    {
+                      "$field": "$sibling.first"
+                    }
+                  ]
+                }
+              ]
             },
             "then": {
               "$token": "corner-full"
@@ -147,7 +285,30 @@
           },
           {
             "$if": {
-              "$field": "$sibling.last"
+              "$or": [
+                {
+                  "$and": [
+                    {
+                      "$not": {
+                        "$direction": "rtl"
+                      }
+                    },
+                    {
+                      "$field": "$sibling.last"
+                    }
+                  ]
+                },
+                {
+                  "$and": [
+                    {
+                      "$direction": "rtl"
+                    },
+                    {
+                      "$field": "$sibling.first"
+                    }
+                  ]
+                }
+              ]
             },
             "then": {
               "$token": "corner-full"
@@ -156,7 +317,30 @@
           },
           {
             "$if": {
-              "$field": "$sibling.first"
+              "$or": [
+                {
+                  "$and": [
+                    {
+                      "$not": {
+                        "$direction": "rtl"
+                      }
+                    },
+                    {
+                      "$field": "$sibling.first"
+                    }
+                  ]
+                },
+                {
+                  "$and": [
+                    {
+                      "$direction": "rtl"
+                    },
+                    {
+                      "$field": "$sibling.last"
+                    }
+                  ]
+                }
+              ]
             },
             "then": {
               "$token": "corner-full"
@@ -306,7 +490,30 @@
         "cornerRadius": [
           {
             "$if": {
-              "$field": "$sibling.first"
+              "$or": [
+                {
+                  "$and": [
+                    {
+                      "$not": {
+                        "$direction": "rtl"
+                      }
+                    },
+                    {
+                      "$field": "$sibling.first"
+                    }
+                  ]
+                },
+                {
+                  "$and": [
+                    {
+                      "$direction": "rtl"
+                    },
+                    {
+                      "$field": "$sibling.last"
+                    }
+                  ]
+                }
+              ]
             },
             "then": {
               "$token": "corner-full"
@@ -315,7 +522,30 @@
           },
           {
             "$if": {
-              "$field": "$sibling.last"
+              "$or": [
+                {
+                  "$and": [
+                    {
+                      "$not": {
+                        "$direction": "rtl"
+                      }
+                    },
+                    {
+                      "$field": "$sibling.last"
+                    }
+                  ]
+                },
+                {
+                  "$and": [
+                    {
+                      "$direction": "rtl"
+                    },
+                    {
+                      "$field": "$sibling.first"
+                    }
+                  ]
+                }
+              ]
             },
             "then": {
               "$token": "corner-full"
@@ -324,7 +554,30 @@
           },
           {
             "$if": {
-              "$field": "$sibling.last"
+              "$or": [
+                {
+                  "$and": [
+                    {
+                      "$not": {
+                        "$direction": "rtl"
+                      }
+                    },
+                    {
+                      "$field": "$sibling.last"
+                    }
+                  ]
+                },
+                {
+                  "$and": [
+                    {
+                      "$direction": "rtl"
+                    },
+                    {
+                      "$field": "$sibling.first"
+                    }
+                  ]
+                }
+              ]
             },
             "then": {
               "$token": "corner-full"
@@ -333,7 +586,30 @@
           },
           {
             "$if": {
-              "$field": "$sibling.first"
+              "$or": [
+                {
+                  "$and": [
+                    {
+                      "$not": {
+                        "$direction": "rtl"
+                      }
+                    },
+                    {
+                      "$field": "$sibling.first"
+                    }
+                  ]
+                },
+                {
+                  "$and": [
+                    {
+                      "$direction": "rtl"
+                    },
+                    {
+                      "$field": "$sibling.last"
+                    }
+                  ]
+                }
+              ]
             },
             "then": {
               "$token": "corner-full"
