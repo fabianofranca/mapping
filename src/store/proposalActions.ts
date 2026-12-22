@@ -6,6 +6,7 @@ import {
   decide,
   type JsonValue,
   decideEdited as decideEditedModel,
+  mergeEditProblem,
   editNote as editProposalNote,
   isTextPackageFile,
   packageWithinLimits,
@@ -68,6 +69,7 @@ export type DecisionError =
   | 'revised'
   | 'not-open'
   | 'unknown-target'
+  | 'invalid-value'
   | 'no-project'
   /** A read-only session (a past version in the History view, stage #3219) decides nothing. */
   | 'read-only'
@@ -225,6 +227,7 @@ export interface ProposalActions {
    * The merge review's "Editar" (stage #5229, D12): accepts the change with the person's own `value`, applied in
    * place of its `to`; raises the file to formatVersion 21. Only an editable field of a merge proposal
    * (`unknown-target` otherwise).
+   * A value the field does not take (`mergeEditProblem`) answers `invalid-value` and writes nothing.
    */
   decideEdited(
     proposalId: string,
@@ -601,6 +604,11 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
           return { ok: false, error: 'revised' };
         }
         const by = signer();
+        const change = p.changes.find((c) => c.id === changeId);
+        const committed = store.committed.peek();
+        if (change && committed && mergeEditProblem(committed, change, value) !== null) {
+          return { ok: false, error: 'invalid-value' };
+        }
         const decided = decideEditedModel(p, changeId, value, now(), by);
         if (!decided.ok) {
           return {

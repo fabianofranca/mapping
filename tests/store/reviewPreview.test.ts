@@ -2,9 +2,12 @@ import { signal, type Signal } from '@preact/signals';
 import { describe, expect, it } from 'vitest';
 import {
   approximateMeasurer,
+  decideEdited,
   layoutTrees,
   NO_FILTERS,
   previewProject,
+  PROPOSAL_MERGE_FORMAT_VERSION,
+  withMergeEditFormat,
   setFieldValue,
   type Project,
   type Proposal,
@@ -221,5 +224,52 @@ describe('the preview while the apply runs, and after it', () => {
     expect(held).not.toBe(preview);
     expect(rectOf(held?.project as Project, 'L1')).toEqual(rectOf(base, 'L1'));
     release();
+  });
+});
+
+describe('the preview carries the merge review’s edited value (stage #5731, D1)', () => {
+  const EDIT = 'Edited text';
+  const textOf = (p: Project | null | undefined) =>
+    p?.annotations.find((a) => a.id === 'A_L1')?.values?.text;
+
+  function editing() {
+    const { base, proposal, first } = scenario();
+    const merge = {
+      ...proposal,
+      formatVersion: PROPOSAL_MERGE_FORMAT_VERSION,
+      merge: { kept: [] },
+    } as Proposal;
+    const h = reviewing(base, merge);
+    const edit = (value: string) => {
+      const current = h.proposals.peek()[0] as Proposal;
+      const r = decideEdited(current, first, value, '2026-12-03T00:00:00.000Z');
+      if (!r.ok) throw new Error(r.reason);
+      h.proposals.value = [withMergeEditFormat({ ...current, decisions: r.decisions })];
+    };
+    return { ...h, first, edit };
+  }
+
+  it('right after the save, after a second edit, and theirs again after Theirs', () => {
+    const { derived, edit, decide, first } = editing();
+    expect(textOf(derived.preview.value?.project)).toBe(LONG);
+    const full = derived.fullPreview.value;
+    edit(EDIT);
+    expect(textOf(derived.preview.value?.project)).toBe(EDIT);
+    expect(textOf(derived.shownProject.value)).toBe(EDIT);
+    expect(textOf(derived.fullPreview.value)).toBe(LONG);
+    edit('Again');
+    expect(textOf(derived.preview.value?.project)).toBe('Again');
+    expect(textOf(derived.shownProject.value)).toBe('Again');
+    decide('accepted', first);
+    expect(textOf(derived.preview.value?.project)).toBe(LONG);
+    expect(textOf(derived.shownProject.value)).toBe(LONG);
+    expect(textOf(derived.fullPreview.value)).toBe(textOf(full));
+  });
+
+  it('a full preview first read while there is an edit is still theirs', () => {
+    const { derived, edit } = editing();
+    edit(EDIT);
+    expect(textOf(derived.preview.value?.project)).toBe(EDIT);
+    expect(textOf(derived.fullPreview.value)).toBe(LONG);
   });
 });

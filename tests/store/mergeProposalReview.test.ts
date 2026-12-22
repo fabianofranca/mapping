@@ -133,6 +133,22 @@ describe('Editar: the edited value of a conflict (stage #5229, RV7, D12)', () =>
   });
 });
 
+describe('the edited value is checked (stage #5731, D1)', () => {
+  it('answers invalid-value and writes nothing', async () => {
+    const { project, proposal } = mergeScenario();
+    const h = await openHarness({ project, proposals: [proposal] });
+    expect(h.review.open('MERGE').ok).toBe(true);
+    const id = proposal.changes.find((c) => c.entityId === 'M4')!.id;
+    expect(await h.review.decideEdited(id, '   ')).toEqual({
+      ok: false,
+      error: 'invalid-value',
+    });
+    const disk = await diskProposal(h.root, 'MERGE');
+    expect(disk.decisions[id]).toBeUndefined();
+    expect(disk.formatVersion).toBe(PROPOSAL_MERGE_FORMAT_VERSION);
+  });
+});
+
 describe('a merge proposal and the Proposals window counts (stage #5229, D27)', () => {
   it('is never fresh but stays openable', async () => {
     const { project, proposal } = mergeScenario();

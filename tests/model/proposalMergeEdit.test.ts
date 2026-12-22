@@ -5,14 +5,18 @@ import {
   PROPOSAL_FORMAT_VERSIONS,
   PROPOSAL_MERGE_EDIT_FORMAT_VERSION,
   PROPOSAL_MERGE_FORMAT_VERSION,
+  addAnnotation,
+  createMarking,
   applyAccepted,
   decide,
   decideEdited,
   parseProposal,
   previewProject,
   renameMarking,
+  requiredChanges,
   reviewTree,
   serializeProposal,
+  type Decision,
   withMergeEditFormat,
   type Project,
   type Proposal,
@@ -168,5 +172,61 @@ describe('writing and applying an edited decision', () => {
       LATER,
     );
     expect(d.ok && d.decisions[id]).toEqual({ state: 'rejected', at: LATER });
+  });
+});
+
+describe('a decision on another change keeps the edit (#5293)', () => {
+  const EDIT = 'Mine';
+  /**
+   * `decide` reads the dependencies and the decisions, whatever the change is. No editable field is a strong
+   * reference today (a `ref` value is weak), so the edited `value` sits on a creation that an annotation requires.
+   */
+  function scenario() {
+    const base = sampleProject();
+    const after = addAnnotation(
+      createMarking(renameMarking(base, 'M4', 'Theirs'), {
+        id: 'MNEW',
+        containerId: 'I2',
+        rect: { x: 0, y: 0, width: 10, height: 10 },
+      }),
+      { id: 'ANEW', markingId: 'MNEW', layerId: base.layers[0]!.id, name: 'Extra' },
+    );
+    const built = propose(base, after);
+    const id = changeOf(built, 'marking', 'M4', 'name').id;
+    const creation = changeOf(built, 'marking', 'MNEW').id;
+    const dependent = changeOf(built, 'annotation', 'ANEW').id;
+    const edited: Decision = { state: 'accepted', at: AT, value: EDIT };
+    const p = {
+      ...built,
+      formatVersion: PROPOSAL_MERGE_EDIT_FORMAT_VERSION,
+      merge: { kept: [] },
+      decisions: { [creation]: edited, [id]: edited },
+    } as Proposal;
+    return { base, p, id, creation, dependent, edited };
+  }
+
+  it('accepting what pulls in an edited dependency keeps its value and does not answer it', () => {
+    const { base, p, creation, dependent, edited } = scenario();
+    expect(requiredChanges(p, [dependent])).toContain(creation);
+    const d = decide(
+      p,
+      reviewTree(p, base),
+      { level: 'change', id: dependent },
+      'accepted',
+      LATER,
+    );
+    if (!d.ok) throw new Error(d.reason);
+    expect(d.decisions[creation]).toEqual(edited);
+    expect(d.changed).toEqual([dependent]);
+    expect(d.cascaded).toEqual([]);
+  });
+
+  it('picking Theirs on the edited change drops the value and answers it as changed', () => {
+    const { base, p, id } = scenario();
+    const d = decide(p, reviewTree(p, base), { level: 'change', id }, 'accepted', LATER);
+    if (!d.ok) throw new Error(d.reason);
+    expect(d.decisions[id]).toEqual({ state: 'accepted', at: LATER });
+    expect(d.changed).toEqual([id]);
+    expect(d.cascaded).toEqual([]);
   });
 });

@@ -462,13 +462,14 @@ export function decide(
   const applied = (id: string) => Object.hasOwn(p.applied, id);
   const targets = all.filter((id) => !applied(id));
   const next: Record<string, Decision> = { ...p.decisions };
+  const picked = target.level === 'change' ? target.id : null;
   const set = (id: string, value: DecisionState | null) => {
     if (applied(id)) return;
     if (value === null) delete next[id];
     else if (
       next[id]?.state !== value ||
       // Picking a side on one change drops its edited value (formatVersion 21); a bulk merge decision skips it (`bulkDecidable`).
-      (target.level === 'change' && next[id]?.value !== undefined)
+      (id === picked && next[id]?.value !== undefined)
     ) {
       next[id] = by === undefined ? { state: value, at } : { state: value, at, by };
     }
@@ -495,7 +496,9 @@ export function decide(
       if (next[id]?.state === 'accepted') set(id, null);
     }
   }
-  const differs = (id: string) => p.decisions[id]?.state !== next[id]?.state;
+  const differs = (id: string) =>
+    p.decisions[id]?.state !== next[id]?.state ||
+    p.decisions[id]?.value !== next[id]?.value;
   const inTarget = new Set(targets);
   return {
     ok: true,
