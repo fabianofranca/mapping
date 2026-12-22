@@ -1,5 +1,5 @@
 import type { ComponentChildren, Ref } from 'preact';
-import { useRef, useState } from 'preact/hooks';
+import { useRef } from 'preact/hooks';
 import { t } from '../../i18n';
 import type { Change, JsonValue } from '../../model';
 import { Button } from '../controls';
@@ -7,7 +7,7 @@ import { classes } from '../controls/classes';
 import { ariaKeys } from '../../app/shortcuts';
 import { markFieldLabel } from './ChangePopover';
 import { MERGE_KEYS } from './DecisionControl';
-import { MergeEdit, editShape, type EditShape } from './MergeEdit';
+import { MergeEdit } from './MergeEdit';
 import {
   SideValue,
   stacksSide,
@@ -17,6 +17,7 @@ import {
 } from './MergeValue';
 import { useDecide, useDecideEdited } from './useReview';
 import { useEditor } from '../EditorContext';
+import { editTarget } from '../../store/editDraft';
 
 // The list of options of a conflicting field (stage #5731, decisions 17 to 19, 68 and 69): a radio group with one
 // tappable line per option (Ours, Theirs and, for what can be edited, the person's own value), and Base below, for
@@ -162,27 +163,6 @@ function EditOption({
   );
 }
 
-function Editor({
-  merge,
-  shape,
-  onClose,
-}: {
-  readonly merge: MergeField;
-  readonly shape: EditShape;
-  readonly onClose: (value?: JsonValue) => void;
-}) {
-  const { edited } = merge;
-  return (
-    <MergeEdit
-      shape={shape}
-      ours={merge.ours}
-      {...(edited === undefined ? {} : { initial: shape.textOf(edited) })}
-      onSave={onClose}
-      onCancel={() => onClose()}
-    />
-  );
-}
-
 /** One reference line under a label: `Base: …`. */
 function SideLine({
   merge,
@@ -224,6 +204,25 @@ function useSelectOnFocus(changeId: string): () => void {
   };
 }
 
+/** The draft of the field's "Edit": opened by the Edit line, closed by Save, Cancel or a side. */
+function useEdit(change: Change) {
+  const { review, store } = useEditor();
+  const decideEdited = useDecideEdited();
+  const line = useRef<HTMLButtonElement>(null);
+  const project = store.committed.value;
+  return {
+    line,
+    editable: project !== null && editTarget(project, change) !== null,
+    draft: review.drafts.value.get(change.id),
+    open: () => review.openDraft(change.id),
+    close: (value?: JsonValue) => {
+      review.dropDraft(change.id);
+      line.current?.focus();
+      if (value !== undefined) void decideEdited(change.id, value);
+    },
+  };
+}
+
 export function MergeOptions({
   change,
   field,
@@ -233,17 +232,9 @@ export function MergeOptions({
 }) {
   const merge = useMergeField(change);
   const decide = useDecide();
-  const decideEdited = useDecideEdited();
-  const [editing, setEditing] = useState(false);
-  const editButton = useRef<HTMLButtonElement>(null);
+  const edit = useEdit(change);
   const selectChange = useSelectOnFocus(change.id);
   if (!merge) return <MergeSides change={change} />;
-  const shape = editShape(change);
-  const close = (value?: JsonValue) => {
-    setEditing(false);
-    editButton.current?.focus();
-    if (value !== undefined) void decideEdited(change.id, value);
-  };
   return (
     <div class="merge-options" onFocusCapture={selectChange}>
       <div
@@ -255,20 +246,15 @@ export function MergeOptions({
       >
         <SideOptions
           merge={merge}
-          onChoose={(state) => {
-            setEditing(false);
-            void decide({ level: 'change', id: change.id }, state);
-          }}
+          onChoose={(state) => void decide({ level: 'change', id: change.id }, state)}
         />
-        {shape && (
-          <EditOption
-            merge={merge}
-            buttonRef={editButton}
-            onOpen={() => setEditing(true)}
-          />
+        {edit.editable && (
+          <EditOption merge={merge} buttonRef={edit.line} onOpen={edit.open} />
         )}
       </div>
-      {editing && shape && <Editor merge={merge} shape={shape} onClose={close} />}
+      {edit.draft && !merge.locked && (
+        <MergeEdit draft={edit.draft} onSave={edit.close} onCancel={() => edit.close()} />
+      )}
       <SideLine merge={merge} label="review.merge.edit.base" value={merge.base} />
     </div>
   );

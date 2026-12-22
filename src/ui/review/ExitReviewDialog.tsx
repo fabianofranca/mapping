@@ -119,6 +119,8 @@ export function ExitReviewDialog({ onClose }: { readonly onClose: () => void }) 
             onClick={() =>
               void apply().then((ok) => {
                 if (ok) exit();
+                // An unsaved edit held it: close the dialog so the person sees the edit and the message.
+                else if (review.drafts.peek().size > 0) onClose();
               })
             }
           >

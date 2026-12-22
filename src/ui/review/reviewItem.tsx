@@ -145,7 +145,12 @@ function useOpenUndecided(
     const undecided = previousIds(index, [
       id,
       ...new Set(annotations.map((c) => c.entityId)),
-    ]).filter((x) => d.conflictIds.peek().has(x) && !proposal.decisions[x]);
+    ]).filter(
+      (x) =>
+        d.conflictIds.peek().has(x) &&
+        // A field with an unsaved edit reopens too, to show it (decision 81).
+        (!proposal.decisions[x] || review.drafts.peek().has(x)),
+    );
     openFields.value = new Set([...openFields.peek(), ...undecided]);
   }, [review, proposalId, id, openFields]);
 }

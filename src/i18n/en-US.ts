@@ -1389,6 +1389,8 @@ export const enUS = {
   'tags.create': '+ Create tag “{name}”',
   'tags.configure': 'Configure tags…',
   'tags.placeholder': 'Find or create a tag',
+  'tags.search': 'Search',
+  'tags.noMatch': 'No matching tag',
   'tags.options': 'Tags of {name}',
   'tags.none': 'No tags',
   'list.emptyIncomplete': 'No incomplete annotations.',

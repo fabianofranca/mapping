@@ -27,6 +27,7 @@ import { annotationSourceLabel } from './typedText';
 import { useFollowRef } from './useFollowRef';
 import { MentionBox } from './MentionBox';
 import { TagSetField } from './TagSetField';
+import { useControlError, useDraft } from './fieldActions';
 import { takesMentions } from './people/personOptions';
 import { useMentions } from './people/usePeople';
 import { placeholderOf } from './detailsFields';
@@ -216,6 +217,7 @@ export function StringEditor(props: SimpleEditorProps) {
   const text = valueText(value);
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const shownError = useControlError(error);
   const multiline =
     draft !== null || text.includes('\n') || text.length > MULTILINE_MIN_LENGTH;
   const box = useRef<HTMLDivElement>(null);
@@ -296,9 +298,9 @@ export function StringEditor(props: SimpleEditorProps) {
           if (result.ok) setDraft(null);
         }}
       />
-      {error !== null && (
+      {shownError !== null && (
         <p class="field-error" role="alert">
-          {error}
+          {shownError}
         </p>
       )}
     </>
@@ -342,6 +344,58 @@ export interface SimpleEditorProps {
   };
 }
 
+interface NumberControlProps {
+  /** In a draft the text is checked, and written, at each keystroke. */
+  readonly draft: boolean;
+  readonly id: string | undefined;
+  readonly invalid: boolean;
+  readonly title: string | undefined;
+  readonly label: string;
+  readonly required: boolean;
+  readonly readOnly: boolean;
+  /** The stored number as text. */
+  readonly text: string;
+  /** Saves the typed text; `false` when it is not a number. */
+  readonly onText: (text: string) => boolean;
+}
+
+function NumberControl({
+  draft,
+  id,
+  invalid,
+  title,
+  label,
+  required,
+  readOnly,
+  text,
+  onText,
+}: NumberControlProps) {
+  // What is typed in a draft stays in the field, whatever number it already gave ("1," is 1 so far).
+  const [typed, setTyped] = useState(text);
+  const common = {
+    id,
+    size: 'sm' as const,
+    invalid,
+    title,
+    'aria-label': label,
+    'aria-required': required,
+    inputMode: 'decimal' as const,
+    disabled: readOnly,
+  };
+  if (!draft) return <TextField {...common} value={text} onCommit={onText} />;
+  return (
+    <TextField
+      {...common}
+      value={typed}
+      onInput={(e) => {
+        const next = e.currentTarget.value;
+        setTyped(next);
+        onText(next);
+      }}
+    />
+  );
+}
+
 /** Editor of a simple field: text, number, date or options. */
 export function SimpleEditor({
   field,
@@ -364,6 +418,8 @@ export function SimpleEditor({
     setError(result.ok ? null : t('typed.invalidValue'));
     return result.ok;
   };
+  const draft = useDraft();
+  const shownError = useControlError(error);
   const required = field.required === true;
   const text = valueText(value);
   const bad = invalid || error !== null;
@@ -421,17 +477,16 @@ export function SimpleEditor({
       break;
     case 'number':
       editor = (
-        <TextField
+        <NumberControl
+          draft={draft !== null}
           id={id}
-          size="sm"
           invalid={bad}
           title={fullTitle}
-          aria-label={label}
-          aria-required={required}
-          inputMode="decimal"
-          disabled={readOnly}
-          value={text}
-          onCommit={(next) => {
+          label={label}
+          required={required}
+          readOnly={readOnly}
+          text={text}
+          onText={(next) => {
             const parsed = parseNumberInput(next);
             if (parsed === undefined) {
               setError(t('typed.invalidNumber'));
@@ -458,6 +513,13 @@ export function SimpleEditor({
             const next = e.currentTarget.value;
             report(onSet(next === '' ? null : next));
           }}
+          {...(draft && {
+            // A half-typed date never reaches `change`: say so while it is typed.
+            onInput: (e: Event & { readonly currentTarget: HTMLInputElement }) => {
+              const bad = e.currentTarget.validity?.badInput === true;
+              setError(bad ? t('typed.invalidValue') : null);
+            },
+          })}
         />
       );
       break;
@@ -536,9 +598,9 @@ export function SimpleEditor({
   return (
     <>
       {editor}
-      {error && (
+      {shownError && (
         <p class="field-error" role="alert">
-          {error}
+          {shownError}
         </p>
       )}
     </>

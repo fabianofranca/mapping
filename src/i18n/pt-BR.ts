@@ -1399,6 +1399,8 @@ export const ptBR: Dictionary = {
   'tags.create': '+ Criar tag “{name}”',
   'tags.configure': 'Configurar tags…',
   'tags.placeholder': 'Buscar ou criar tag',
+  'tags.search': 'Buscar',
+  'tags.noMatch': 'Nenhuma tag encontrada',
   'tags.options': 'Tags de {name}',
   'tags.none': 'Nenhuma tag',
   'list.emptyIncomplete': 'Nenhuma anotação incompleta.',
