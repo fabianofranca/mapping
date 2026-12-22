@@ -92,19 +92,27 @@ export function useReviewNavigate(): (target: ReviewTarget, center?: boolean) =>
   };
 }
 
+const UNDO_KEYS = {
+  accepted: 'review.undo.accepted',
+  rejected: 'review.undo.rejected',
+  cleared: 'review.undo.cleared',
+} as const;
+
+const MERGE_UNDO_KEYS = {
+  accepted: 'review.merge.undo.theirs',
+  rejected: 'review.merge.undo.ours',
+  cleared: 'review.merge.undo.cleared',
+} as const;
+
 /** Message of the batch that was just decided (the notice with "Undo"). */
 export function undoMessage(
   changed: number,
   cascaded: number,
   state: DecisionValue,
+  merge = false,
 ): string {
-  const key =
-    state === 'accepted'
-      ? 'review.undo.accepted'
-      : state === 'rejected'
-        ? 'review.undo.rejected'
-        : 'review.undo.cleared';
-  const main = t(key, { count: changed });
+  const keys = merge ? MERGE_UNDO_KEYS : UNDO_KEYS;
+  const main = t(keys[state ?? 'cleared'], { count: changed });
   return cascaded > 0
     ? `${main} ${t('review.undo.cascaded', { count: cascaded })}`
     : main;
@@ -166,10 +174,9 @@ export function useApplyAccepted(): () => Promise<boolean> {
 }
 
 /** "Review concluded: proposal rejected." (or "…applied."), the toast of both Conclude review entry points. */
-export function concludedText(status: 'applied' | 'rejected'): string {
-  return t(
-    status === 'applied' ? 'review.concluded.applied' : 'review.concluded.rejected',
-  );
+export function concludedText(status: 'applied' | 'rejected', merge = false): string {
+  if (status === 'applied') return t('review.concluded.applied');
+  return t(merge ? 'review.merge.concludedOurs' : 'review.concluded.rejected');
 }
 
 /**
@@ -188,7 +195,10 @@ export function useConcludeReview(): () => Promise<boolean> {
       report(result.error);
       return false;
     }
-    showToast(ui, concludedText(result.status));
+    showToast(
+      ui,
+      concludedText(result.status, isMergeProposal(review.derived.proposal.peek())),
+    );
     return true;
   };
 }

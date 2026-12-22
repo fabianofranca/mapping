@@ -34,6 +34,7 @@ import { REVIEW_KEYS, type DecisionValue } from './DecisionControl';
 import { Flag } from './Flag';
 import { useReviewTitle } from './HeaderKind';
 import { LevelCounts } from './ProposalRow';
+import { ProgressBar } from './ProgressBar';
 import { changeBadge, levelBadge } from './RevisedFlag';
 import { ReviewRow } from './ReviewRow';
 import { StaleConflicts } from './StaleConflicts';
@@ -960,37 +961,6 @@ export function ReviewLevels() {
       </div>
       <ShortcutFooter />
     </div>
-  );
-}
-
-/** Progress bar of large proposals (accepted and rejected). */
-export function ProgressBar({
-  summary,
-  wide,
-}: {
-  readonly summary: Pick<LevelSummary, 'accepted' | 'rejected' | 'undecided' | 'total'>;
-  readonly wide?: boolean;
-}) {
-  const total = Math.max(1, summary.total);
-  return (
-    <span
-      class={wide ? 'review-progress review-progress-wide' : 'review-progress'}
-      role="img"
-      aria-label={t('proposals.progressLabel', {
-        accepted: summary.accepted,
-        rejected: summary.rejected,
-        undecided: summary.undecided,
-      })}
-    >
-      <i
-        class="review-progress-yes"
-        style={{ width: `${(summary.accepted / total) * 100}%` }}
-      />
-      <i
-        class="review-progress-no"
-        style={{ width: `${(summary.rejected / total) * 100}%` }}
-      />
-    </span>
   );
 }
 

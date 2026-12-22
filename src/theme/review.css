@@ -141,6 +141,14 @@
   color: var(--color-text);
 }
 
+.decision-mark[data-tone='merge'] {
+  color: var(--color-accent);
+}
+
+.decision-mark[data-tone='merge'][data-state='none'] {
+  color: var(--color-text-muted);
+}
+
 .decision-mark-dashed {
   stroke-dasharray: 2.1 2.1;
 }
@@ -580,6 +588,10 @@
 
 .review-progress-no {
   background: var(--color-danger);
+}
+
+.review-progress-chosen {
+  background: var(--color-accent);
 }
 
 /* ---------- ReviewBar (40px, below the main bar) ---------- */

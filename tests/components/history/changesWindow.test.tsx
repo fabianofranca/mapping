@@ -548,12 +548,12 @@ describe('a merge review', () => {
     }
   });
 
-  it('shows only a state badge on each row: No side first, never a control', async () => {
+  it('shows only a state badge on each row: No choice first, never a control', async () => {
     const h = await mountMerge();
     const [id] = conflictIds(h);
     const row = rowOf(id ?? '');
-    expect(sideOfRow(row)).toBe('No side');
-    expect(sideOfRow(conflictsRow())).toBe('No side');
+    expect(sideOfRow(row)).toBe('No choice');
+    expect(sideOfRow(conflictsRow())).toBe('No choice');
     expect(row.querySelector('button')).toBeNull();
     expect(row.querySelector('[data-decision]')).toBeNull();
   });
@@ -566,7 +566,7 @@ describe('a merge review', () => {
     });
     expect(sideOfRow(rowOf(a ?? ''))).toBe('Theirs');
     // One conflict still without a side: the upper row has no side.
-    expect(sideOfRow(conflictsRow())).toBe('No side');
+    expect(sideOfRow(conflictsRow())).toBe('No choice');
     await act(async () => {
       await h.review.decide({ level: 'change', id: b ?? '' }, 'rejected');
     });

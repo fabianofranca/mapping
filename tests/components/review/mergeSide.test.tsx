@@ -143,7 +143,7 @@ describe('the bar', () => {
     const h = await openBar();
     const conflicts = h.review.derived.conflictIds.value.size;
     expect(conflicts).toBeGreaterThan(1);
-    expect(document.body.textContent).toContain('no side');
+    expect(document.body.textContent).toContain('no choice');
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'All theirs' }));
       await new Promise((r) => setTimeout(r, 0));

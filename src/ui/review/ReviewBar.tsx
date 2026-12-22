@@ -27,7 +27,7 @@ import { DecisionMark } from './DecisionMark';
 import { useReviewTitle } from './HeaderKind';
 import { Flag } from './Flag';
 import { reviewOrigin } from './reviewOrigin';
-import { ProgressBar } from './ReviewLevels';
+import { ProgressBar } from './ProgressBar';
 import { ReplacementApplyDialog } from './ReplacementApplyDialog';
 import { reviewBarRef } from './reviewBarRef';
 import {
@@ -36,6 +36,7 @@ import {
   useDecidable,
   useDecideVisible,
   useShowProblem,
+  useMergeReview,
 } from './useReview';
 import { useReviewCommands } from './useReviewCommands';
 
@@ -80,7 +81,7 @@ function MergeStats({ narrow }: { readonly narrow: boolean }) {
         compact={narrow}
         warn={none > 0}
       >
-        <DecisionMark state="undecided" decorative />
+        <DecisionMark state="undecided" tone="merge" decorative />
       </Stat>
       <Stat label={t('review.merge.count.ours')} value={c.ours} compact={narrow}>
         <Icon name="merge" />
@@ -139,22 +140,33 @@ function applyBlockedReason(
   applying: boolean,
   acceptedPending: number,
   invalid: boolean,
+  merge: boolean,
 ): string | null {
   if (readOnly) return t('proposal.error.readOnly');
-  if (applying) return t('review.applying');
-  if (acceptedPending === 0) return t('review.applyNone');
-  if (invalid) return t('review.applyBlocked');
+  if (applying) return t(merge ? 'review.merge.applying' : 'review.applying');
+  if (acceptedPending === 0)
+    return t(merge ? 'review.merge.applyNone' : 'review.applyNone');
+  if (invalid) return t(merge ? 'review.merge.applyBlocked' : 'review.applyBlocked');
   return null;
 }
 
 /** Label of "Apply accepted · N" (or "Conclude review") and the reason it is disabled. */
+const APPLY_WORDS = {
+  agent: { count: 'review.applyCount', tip: 'review.applyTip' },
+  merge: { count: 'review.merge.applyCount', tip: 'review.merge.applyTip' },
+} as const;
+
+const applyWords = (merge: boolean) => APPLY_WORDS[merge ? 'merge' : 'agent'];
+
 export function useApplyState() {
   const { review, store } = useEditor();
   const d = review.derived;
   const end = useMergeEnd(d.proposal.value);
+  const merge = useMergeReview();
+  const words = applyWords(merge);
   if (end === 'concluded' && d.proposal.value?.status === 'open') {
     return {
-      label: t('review.applyCount', { count: d.counts.value.acceptedPending }),
+      label: t(words.count, { count: d.counts.value.acceptedPending }),
       disabled: true,
       tooltip: t('review.merge.concluded'),
       blocked: false,
@@ -176,17 +188,18 @@ export function useApplyState() {
       conclude: true,
     };
   }
-  const label = t('review.applyCount', { count: counts.acceptedPending });
+  const label = t(words.count, { count: counts.acceptedPending });
   const reason = applyBlockedReason(
     store.readOnly.value,
     d.applying.value,
     counts.acceptedPending,
     validation !== null && !validation.ok,
+    merge,
   );
   return {
     label,
     disabled: !canApply,
-    tooltip: reason ?? t('review.applyTip'),
+    tooltip: reason ?? t(words.tip),
     blocked: validation !== null && !validation.ok,
     issues: validation?.issues.length ?? 0,
     conclude: false,
@@ -411,7 +424,7 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
         </div>
         {decidable && (
           <div class="review-bar-stats">
-            <ProgressBar summary={counts} />
+            <ProgressBar summary={counts} merge={merge} />
             {merge ? (
               <MergeStats narrow={narrow} />
             ) : (

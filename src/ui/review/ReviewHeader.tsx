@@ -32,7 +32,7 @@ import { Flag } from './Flag';
 import { HeaderKind } from './HeaderKind';
 import { MergeSide } from './MergeSide';
 import { useMergeEnd } from './mergeEnd';
-import { isMergeProposal, proposalKey } from './mergeText';
+import { isMergeProposal, mergeCounts, mergeCountsText, proposalKey } from './mergeText';
 import { removalFlag, removalListShown } from './removalState';
 import { formatFullDate } from './format';
 import { NoteField, useHasNote, useNotesAllowed } from './NoteField';
@@ -173,7 +173,7 @@ export function issueText(names: ReviewNames, issue: ProposalIssue): string {
     case 'field-mismatch':
       return t('review.issue.doesNotFit', params);
     case 'proposal-closed':
-      return t('review.issue.closed');
+      return t(proposalKey(names.proposal, 'issue.closed'));
     case 'missing-image':
       return t('review.issue.missingImage', params);
     case 'arrow-cross-page':
@@ -184,7 +184,7 @@ export function issueText(names: ReviewNames, issue: ProposalIssue): string {
       return t('review.issue.pageParent', params);
     case 'style-missing':
       // A style that exists nowhere has no name: say "style", never its id.
-      return t('review.issue.styleMissing', {
+      return t(proposalKey(names.proposal, 'issue.styleMissing'), {
         ...params,
         other: entityName(names, issue.otherId ?? '') ?? kindText('style'),
       });
@@ -193,7 +193,10 @@ export function issueText(names: ReviewNames, issue: ProposalIssue): string {
     case 'style-on-free':
       return t('review.issue.styleOnFree', params);
     default:
-      return t('review.issue.generic', { ...params, code: issue.code });
+      return t(proposalKey(names.proposal, 'issue.generic'), {
+        ...params,
+        code: issue.code,
+      });
   }
 }
 
@@ -211,6 +214,26 @@ function exitLabel(
     : t(many, { count: ids.length });
 }
 
+/** The two exits of a problem, in the words of the review's origin. */
+const ISSUE_EXITS = {
+  agent: {
+    acceptMany: 'review.issue.acceptMissing',
+    acceptOne: 'review.issue.acceptOne',
+    acceptIcon: 'check',
+    rejectMany: 'review.issue.rejectCause',
+    rejectOne: 'review.issue.rejectOne',
+    rejectIcon: 'close',
+  },
+  merge: {
+    acceptMany: 'review.merge.issue.theirsMissing',
+    acceptOne: 'review.merge.issue.theirsOne',
+    acceptIcon: 'merge',
+    rejectMany: 'review.merge.issue.oursCause',
+    rejectOne: 'review.merge.issue.oursOne',
+    rejectIcon: 'merge',
+  },
+} as const;
+
 export function IssueNotices({
   target,
   ids,
@@ -225,6 +248,7 @@ export function IssueNotices({
   const decideMany = useDecideMany();
   const decidable = useDecidable();
   if (!names) return null;
+  const words = ISSUE_EXITS[isMergeProposal(names.proposal) ? 'merge' : 'agent'];
   const inLevel = new Set(ids);
   const issues = (review.derived.validation.value?.issues ?? []).filter(
     (issue) =>
@@ -249,13 +273,8 @@ export function IssueNotices({
                     disabled={!open}
                     onClick={() => decideMany(issue.related, 'accepted')}
                   >
-                    <Icon name="check" />
-                    {exitLabel(
-                      names,
-                      issue.related,
-                      'review.issue.acceptMissing',
-                      'review.issue.acceptOne',
-                    )}
+                    <Icon name={words.acceptIcon} />
+                    {exitLabel(names, issue.related, words.acceptMany, words.acceptOne)}
                   </Button>
                 )}
                 {issue.changeIds.length > 0 && (
@@ -264,13 +283,8 @@ export function IssueNotices({
                     disabled={!open}
                     onClick={() => decideMany(issue.changeIds, 'rejected')}
                   >
-                    <Icon name="close" />
-                    {exitLabel(
-                      names,
-                      issue.changeIds,
-                      'review.issue.rejectCause',
-                      'review.issue.rejectOne',
-                    )}
+                    <Icon name={words.rejectIcon} />
+                    {exitLabel(names, issue.changeIds, words.rejectMany, words.rejectOne)}
                   </Button>
                 )}
               </>
@@ -356,7 +370,7 @@ function RemovalList({
     projectIndex(names.current).layers.get(id)?.name ?? t('review.level.project');
   return (
     <div class="review-header-info">
-      <b>{t('review.panel.removesWith')}</b>
+      <b>{t(proposalKey(names.proposal, 'panel.removesWith'))}</b>
       <ul class="review-removal-list">
         {markings.slice(0, REMOVAL_MAX).map((id) => (
           <li key={id}>
@@ -405,6 +419,19 @@ function RemovalList({
 // ---------------------------------------------------------------------------
 // Together and proposal status
 
+const TOGETHER_KEYS = {
+  agent: {
+    accepted: 'review.panel.together.accepted',
+    rejected: 'review.panel.together.rejected',
+    cleared: 'review.panel.together.cleared',
+  },
+  merge: {
+    accepted: 'review.merge.together.theirs',
+    rejected: 'review.merge.together.ours',
+    cleared: 'review.merge.together.cleared',
+  },
+} as const;
+
 /** "N changes rejected together: …" with Undo (the batch notice, here on the item). */
 function TogetherNotice({
   names,
@@ -426,12 +453,8 @@ function TogetherNotice({
     .filter((c): c is Change => c !== undefined)
     .map((c) => changeTitle(names, c));
   const rest = here.length - titles.length;
-  const key =
-    undo.state === 'accepted'
-      ? 'review.panel.together.accepted'
-      : undo.state === 'rejected'
-        ? 'review.panel.together.rejected'
-        : 'review.panel.together.cleared';
+  const words = TOGETHER_KEYS[isMergeProposal(names.proposal) ? 'merge' : 'agent'];
+  const key = words[undo.state ?? 'cleared'];
   return (
     <Notice
       tone="info"
@@ -488,7 +511,7 @@ function ProposalStatusNotice({ names }: { readonly names: ReviewNames }) {
   if (p.status === 'rejected') {
     return (
       <Notice tone="info" size="sm">
-        <span>{t('review.panel.rejectedNotice')}</span>
+        <span>{t(proposalKey(names.proposal, 'panel.rejectedNotice'))}</span>
         <MergeEnd proposal={p} />
       </Notice>
     );
@@ -692,6 +715,30 @@ export function ReviewHeader(props: ReviewHeaderProps) {
   return decidable ? <DecisionHeader {...props} /> : <ReadOnlyHeader {...props} />;
 }
 
+/** What a level holds, written by the mark: in a merge, only the sides that exist. */
+function HeaderSummary({
+  proposal,
+  ids,
+  summary,
+}: {
+  readonly proposal: Proposal;
+  readonly ids: readonly string[];
+  readonly summary: {
+    readonly accepted: number;
+    readonly rejected: number;
+    readonly undecided: number;
+  };
+}) {
+  const { accepted, rejected, undecided } = summary;
+  return (
+    <span class="muted">
+      {isMergeProposal(proposal)
+        ? mergeCountsText(mergeCounts(proposal, ids))
+        : t('proposals.progressLabel', { accepted, rejected, undecided })}
+    </span>
+  );
+}
+
 function DecisionHeader({ target, whole = null }: ReviewHeaderProps) {
   const { review } = useEditor();
   const names = useReviewNames();
@@ -725,7 +772,8 @@ function DecisionHeader({ target, whole = null }: ReviewHeaderProps) {
   const action = actionVariant(variant);
   const name = targetName(names, target);
   const disabled = !open || (summary != null && summary.applied === summary.total);
-  const rejected = (summary?.rejected ?? 0) > 0;
+  // In a merge the rejected side is Ours: nothing to explain, so no note is suggested.
+  const rejected = origin !== 'merge' && (summary?.rejected ?? 0) > 0;
   const reason = !open ? t('review.closedReason') : t('review.appliedReason');
   const conflictIds = ids.filter((id) => d.conflictIds.value.has(id));
 
@@ -736,19 +784,15 @@ function DecisionHeader({ target, whole = null }: ReviewHeaderProps) {
         summary={target.level === 'proposal' ? d.revisionSummary.value : null}
       />
       <div class="review-header-state">
-        <DecisionMark state={state} counts={summary ?? undefined} />
+        <DecisionMark
+          state={state}
+          counts={summary ?? undefined}
+          tone={origin === 'merge' ? 'merge' : undefined}
+        />
         <b>
           <HeaderKind variant={variant} count={ids.length} />
         </b>
-        {summary && (
-          <span class="muted">
-            {t('proposals.progressLabel', {
-              accepted: summary.accepted,
-              rejected: summary.rejected,
-              undecided: summary.undecided,
-            })}
-          </span>
-        )}
+        {summary && <HeaderSummary proposal={p} ids={ids} summary={summary} />}
       </div>
       <div class="review-header-actions">
         {origin === 'merge' && conflictIds.length > 0 ? (
@@ -808,7 +852,7 @@ function DecisionHeader({ target, whole = null }: ReviewHeaderProps) {
       <IssueNotices target={target} ids={ids} open={open} />
       {locked && (
         <Notice tone="warning" size="sm" icon="lock" title={t('review.locked.title')}>
-          <span>{t('review.locked.text')}</span>
+          <span>{t(proposalKey(names.proposal, 'locked.text'))}</span>
         </Notice>
       )}
       <TogetherNotice names={names} ids={ids} />

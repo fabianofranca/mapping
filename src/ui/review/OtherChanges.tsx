@@ -8,7 +8,12 @@ import { Icon } from '../icons';
 import { ChangeBadge, badgeKindOf } from './ChangeBadge';
 import { ChangeInline } from './ChangeInline';
 import { markType } from './ChangePopover';
-import { isMergeProposal, specializationUsage } from './mergeText';
+import {
+  isMergeProposal,
+  mergeCounts,
+  mergeCountsText,
+  specializationUsage,
+} from './mergeText';
 import { changeSummary, changeTitle, targetName, type ReviewNames } from './changeText';
 import { LevelCounts } from './ProposalRow';
 import { DecisionMark } from './DecisionMark';
@@ -44,6 +49,11 @@ function rowLabel(title: string, expanded: boolean, invalid: boolean): string {
     .join(', ');
 }
 
+/** The mark of a merge says only whether a side was chosen. */
+function markTone(names: ReviewNames): 'merge' | undefined {
+  return isMergeProposal(names.proposal) ? 'merge' : undefined;
+}
+
 export function OtherChangeRow({ change }: { readonly change: Change }) {
   const names = useReviewNames();
   const { review } = useEditor();
@@ -74,7 +84,7 @@ export function OtherChangeRow({ change }: { readonly change: Change }) {
         aria-label={rowLabel(title, expanded, invalid)}
         onClick={() => setExpanded(!expanded)}
       >
-        {decidable && <DecisionMark state={state} />}
+        {decidable && <DecisionMark state={state} tone={markTone(names)} />}
         <ChangeBadge kind={badgeKindOf(type)} />
         <span class="other-change-text">
           <span class="other-change-title">{title}</span>
@@ -165,13 +175,20 @@ export function ImagesSection() {
             >
               <span class="other-change-text">
                 <span class="other-change-title">{label}</span>
-                {summary && (
-                  <LevelCounts
-                    undecided={summary.undecided}
-                    accepted={summary.accepted}
-                    rejected={summary.rejected}
-                  />
-                )}
+                {summary &&
+                  (isMergeProposal(names.proposal) ? (
+                    <span class="review-counts muted">
+                      {mergeCountsText(
+                        mergeCounts(names.proposal, tree.changeIdsOf(target)),
+                      )}
+                    </span>
+                  ) : (
+                    <LevelCounts
+                      undecided={summary.undecided}
+                      accepted={summary.accepted}
+                      rejected={summary.rejected}
+                    />
+                  ))}
               </span>
               <Button
                 size="sm"

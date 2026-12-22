@@ -7,7 +7,7 @@ import { ImageConsentBanner } from '../ImageConsentBanner';
 import { Notice } from '../Notice';
 import { revisionParts } from './revisedText';
 import { useReviewCommands } from './useReviewCommands';
-import { undoMessage } from './useReview';
+import { undoMessage, useMergeReview } from './useReview';
 
 // Discreet notice in the canvas corner when a proposal arrives, changes or goes away outside
 // (`session.proposals.notices`, checked together with `mapping.json`). The new proposal gets
@@ -23,6 +23,7 @@ import { undoMessage } from './useReview';
 export function ReviewUndoNotice() {
   const { review } = useEditor();
   const undo = review.undoable.value;
+  const merge = useMergeReview();
   if (!undo || (undo.changed.length <= 1 && undo.cascaded.length === 0)) return null;
   return (
     <Notice
@@ -35,7 +36,9 @@ export function ReviewUndoNotice() {
         </Button>
       }
     >
-      <span>{undoMessage(undo.changed.length, undo.cascaded.length, undo.state)}</span>
+      <span>
+        {undoMessage(undo.changed.length, undo.cascaded.length, undo.state, merge)}
+      </span>
     </Notice>
   );
 }
