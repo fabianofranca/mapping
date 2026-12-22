@@ -3,7 +3,12 @@ import type { BatchRuleCode } from './batchMarkings';
 import { isRecord } from './isRecord';
 import type { ModelErrorCode } from './errors';
 import type { ChildAlign, JsonValue } from './types';
-import { isChildAlign, isChildSpan, isChildWeight } from './childLayout';
+import {
+  isChildAlign,
+  isChildSpan,
+  isChildWeight,
+  isChildWeightFill,
+} from './childLayout';
 
 // The intent tree (`docs/TREE-FORMAT.md`): a node is a type, its values and its children, with no geometry.
 // This module holds the node type, the check of its shape by node path and the limits of a tree. Pure: no
@@ -30,6 +35,7 @@ export const NODE_KEYS = [
   'align',
   'justify',
   'weight',
+  'weightFill',
   'span',
   'as',
   'annotationAs',
@@ -49,6 +55,7 @@ export interface IntentNode {
   readonly align?: ChildAlign;
   readonly justify?: ChildAlign;
   readonly weight?: number;
+  readonly weightFill?: boolean;
   readonly span?: number;
   readonly as?: string;
   readonly annotationAs?: string;
@@ -95,6 +102,7 @@ export interface TreeNode {
   readonly align: ChildAlign | undefined;
   readonly justify: ChildAlign | undefined;
   readonly weight: number | undefined;
+  readonly weightFill: boolean | undefined;
   readonly span: number | undefined;
   readonly as: string | undefined;
   readonly annotationAs: string | undefined;
@@ -168,6 +176,7 @@ const KEY_TYPES: Readonly<
   align: { test: isChildAlign, wants: 'one of start, center, end, stretch' },
   justify: { test: isChildAlign, wants: 'one of start, center, end, stretch' },
   weight: { test: isChildWeight, wants: 'a number greater than 0' },
+  weightFill: { test: isChildWeightFill, wants: 'true or false' },
   span: { test: isChildSpan, wants: 'an integer of at least 1' },
   as: { test: (v) => typeof v === 'string', wants: 'a text (an alias like `$name`)' },
   annotationAs: {
@@ -243,6 +252,7 @@ function treeNode(
     align: typed<ChildAlign>(node, 'align'),
     justify: typed<ChildAlign>(node, 'justify'),
     weight: typed<number>(node, 'weight'),
+    weightFill: typed<boolean>(node, 'weightFill'),
     span: typed<number>(node, 'span'),
     as: typed<string>(node, 'as'),
     annotationAs: typed<string>(node, 'annotationAs'),

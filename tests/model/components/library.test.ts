@@ -138,7 +138,7 @@ describe('library', () => {
     ).toBe(true);
     expect(
       lib.problems.some((p) =>
-        p.endsWith('card.json: formatVersion: expected 1, 2, 3, 4 or 5'),
+        p.endsWith('card.json: formatVersion: expected 1, 2, 3, 4, 5 or 6'),
       ),
     ).toBe(true);
     // one problem per issue, each with the file path
