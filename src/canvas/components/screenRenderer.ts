@@ -136,6 +136,8 @@ interface Mounted {
   read: InstanceContainer | undefined;
   /** What the instance's slot offers its children in the last drawing (`provide`). */
   offers: ProvidedValues | undefined;
+  /** What each slot with `provideTo` offers only to its own children in the last drawing. */
+  slotOffers: ReadonlyMap<string, ProvidedValues> | undefined;
   /** Box (on the screen) of each slot (by `slotKey`) that has `clip`: its children only appear inside it. */
   slotClips: ReadonlyMap<string, Box | undefined>;
   /**
@@ -318,7 +320,7 @@ export class ScreenRenderer {
     filled: ReadonlySet<string>,
   ): boolean {
     const current = this.mounted.get(instance.id);
-    const inherited = scopes.get(instance.parentId ?? '') ?? NO_PROVIDED;
+    const inherited = this.inheritedBy(instance, scopes);
     const provided = this.readProvided(instance, inherited);
     if (current && !force && this.isFresh(current, instance, provided, filled)) {
       scopes.set(instance.id, extendProvided(inherited, current.offers));
@@ -368,6 +370,20 @@ export class ScreenRenderer {
     return applyClip(entry.node, local) || overlayClipped;
   }
 
+  /** The parent's scope and, on top, what the slot the child is in offers only to its children (`provideTo`). */
+  private inheritedBy(
+    instance: Instance,
+    scopes: Map<string, ProvidedValues>,
+  ): ProvidedValues {
+    const scope = scopes.get(instance.parentId ?? '') ?? NO_PROVIDED;
+    const parent = this.mounted.get(instance.parentId ?? '');
+    if (parent?.slotOffers === undefined) return scope;
+    const slot = this.slotOfChild(instance, parent.instance);
+    return slot === undefined
+      ? scope
+      : extendProvided(scope, parent.slotOffers.get(slot));
+  }
+
   /** Of the inherited values, those the instance's component reads (none if it reads nothing). */
   private readProvided(instance: Instance, inherited: ProvidedValues): ProvidedValues {
     const component = this.typesById.get(instance.typeId)?.component;
@@ -388,6 +404,7 @@ export class ScreenRenderer {
       provided: NO_PROVIDED,
       read: undefined,
       offers: undefined,
+      slotOffers: undefined,
       slotClips: new Map(),
       childClips: new Map(),
       filled: NO_SLOTS,
@@ -614,6 +631,7 @@ export class ScreenRenderer {
     entry.packageKeys = [];
     entry.provided = provided;
     entry.offers = undefined;
+    entry.slotOffers = undefined;
     entry.slotClips = new Map();
     entry.links = NO_LINKS;
     node.destroyChildren();
@@ -639,6 +657,7 @@ export class ScreenRenderer {
       ...filledOption(entry.filled),
     });
     entry.offers = result.provides;
+    entry.slotOffers = result.slotProvides;
     entry.links = linksOnScreen(result.links, instance.box);
     entry.slotClips = slotClipsOf(result.root, instance.box);
     const rendered = renderScene(

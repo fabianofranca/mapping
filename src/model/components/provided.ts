@@ -20,7 +20,7 @@ import {
   toNumber,
   type ProvidedValues,
 } from './expressions';
-import { componentSlots } from './slots';
+import { componentSlots, slotKey as slotIdKey } from './slots';
 import { isColorValue, isIconValue } from '../specStyles';
 import { isFormatColor } from './tokens';
 
@@ -67,15 +67,36 @@ export function providedReads(component: ComponentFile): readonly string[] {
   return result;
 }
 
+/** Does the slot offer anything (`provide` with at least one name)? */
+function slotProvides(slot: SlotTemplate): boolean {
+  return slot.provide !== undefined && Object.keys(slot.provide).length > 0;
+}
+
 /**
- * The first `slot` of the template with `provide`, or none. With several slots (`formatVersion` 4) it is
- * not always the first one: the Scaffold offers the content color in its `content` slot, which comes after the bars.
- * What it offers reaches the children of the marking, whichever slot they are in.
+ * The first `slot` of the template with `provide` and without `provideTo`, or none. With several slots
+ * (`formatVersion` 4) it is not always the first one: the Scaffold offers the content color in its `content`
+ * slot, which comes after the bars. What it offers reaches the children of the marking, whichever slot they are in.
  */
 export function providingSlot(component: ComponentFile): SlotTemplate | undefined {
   return componentSlots(component).find(
-    (slot) => slot.provide !== undefined && Object.keys(slot.provide).length > 0,
+    (slot) => slot.provideTo === undefined && slotProvides(slot),
   );
+}
+
+const scopedCache = new WeakMap<ComponentFile, readonly SlotTemplate[]>();
+const NO_SLOT_LIST: readonly SlotTemplate[] = Object.freeze([]);
+
+/** The slots with `provideTo` that offer something: each reaches only its own children (D1 of #5608). Memoized. */
+export function scopedSlots(component: ComponentFile): readonly SlotTemplate[] {
+  let hit = scopedCache.get(component);
+  if (hit === undefined) {
+    const found = componentSlots(component).filter(
+      (slot) => slot.provideTo === 'slot' && slotProvides(slot),
+    );
+    hit = found.length === 0 ? NO_SLOT_LIST : found;
+    scopedCache.set(component, hit);
+  }
+  return hit;
 }
 
 /**
@@ -269,15 +290,11 @@ export function slotFieldValues(
   return out;
 }
 
-/**
- * What a marking's own slots offer: each `provide` of the component's providing slot evaluated with the marking's
- * values (a finite number, or a text that is not blank; nothing else offers). `undefined` when it offers nothing.
- */
-export function slotOffersOf(
-  component: ComponentFile,
+/** A `provide` evaluated with the marking's values: a finite number, or a text that is not blank. */
+function offeredValues(
+  provide: SlotTemplate['provide'],
   values: FieldValues,
 ): ProvidedValues | undefined {
-  const provide = providingSlot(component)?.provide;
   if (provide === undefined) return undefined;
   const out: Record<string, string | number> = {};
   for (const [name, expr] of Object.entries(provide)) {
@@ -286,4 +303,25 @@ export function slotOffersOf(
     else if (typeof value === 'string' && value.trim() !== '') out[name] = value;
   }
   return Object.keys(out).length === 0 ? undefined : out;
+}
+
+/**
+ * What a marking offers to all its children: the providing slot's `provide` evaluated with the marking's
+ * values. `undefined` when it offers nothing.
+ */
+export function slotOffersOf(
+  component: ComponentFile,
+  values: FieldValues,
+): ProvidedValues | undefined {
+  return offeredValues(providingSlot(component)?.provide, values);
+}
+
+/** What the slot `key` offers only to its own children (`provideTo`), or `undefined`. */
+export function scopedOffersOf(
+  component: ComponentFile,
+  values: FieldValues,
+  key: string,
+): ProvidedValues | undefined {
+  const slot = scopedSlots(component).find((s) => slotIdKey(s) === key);
+  return offeredValues(slot?.provide, values);
 }

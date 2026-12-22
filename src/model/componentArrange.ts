@@ -15,8 +15,7 @@ import {
   slotScrollAxis,
 } from './components/arrange';
 import { alignInCell } from './components/gridLayout';
-import { assignSlots, componentSlots, slotKey } from './components/slots';
-import { slotInputsOf } from './componentSlotInputs';
+import { componentSlots, slotKey } from './components/slots';
 import type { ComponentFile, FieldValues } from './components/componentFormat';
 import type { InstanceAnchor } from './components/anchor';
 import { withContainer, type InstanceContainer } from './components/container';
@@ -42,9 +41,9 @@ import {
   type ComponentCatalog,
   type MarkingComponent,
   markingSlotOffers,
+  markingSlotAssignment,
 } from './componentCatalog';
 import { mayLieOutside } from './edgeRule';
-import { typeSlots } from './specSlots';
 import {
   anchoredRect,
   clampedInto,
@@ -77,13 +76,7 @@ import {
   right,
   translateRect,
 } from './geometry';
-import {
-  effectiveDensity,
-  rectFromUnits,
-  rectToUnits,
-  unitSpaceOf,
-  unitsToPixels,
-} from './density';
+import { effectiveDensity, rectFromUnits, rectToUnits, unitsToPixels } from './density';
 import { settleFrom, type SettleOptions } from './hierarchySettle';
 import { markingLockStates } from './locks';
 import { modelMessage, type ModelMessage } from './modelMessage';
@@ -160,32 +153,10 @@ function kidsBySlot(
   const slots = componentSlots(drawn.component);
   const only = slots[0];
   if (slots.length === 1 && only !== undefined) return new Map([[slotKey(only), kids]]);
-  const space = unitSpaceOf(marking.rect, effectiveDensity(p, marking.containerId));
-  const options = { measure, idPrefix: marking.id, ...drawOptions(drawn) };
-  const { root } = instantiate(drawn.component, values, space.box, options);
   // A slot hidden by `visible` keeps its children (#1978): they are not arranged, and do not move into another slot.
-  const { inputs, revealed } = slotInputsOf({
-    component: drawn.component,
-    values,
-    target: space.box,
-    options,
-    probe: root,
-    space,
-    // The type's `accepts` decide too, as in the drawing (`planSlots`): both put a child in the same slot.
-    defs: new Map(
-      typeSlots(p, mc.specId, mc.typeId, mc.component).map((def) => [def.id, def]),
-    ),
-    hasKids: true,
-  });
-  const assignment = assignSlots(
-    inputs,
-    kids.map((kid) => ({
-      id: kid.id,
-      rect: kid.rect,
-      typeId: markingComponent(p, catalog, kid.id)?.type.id,
-      slot: kid.slot,
-    })),
-  );
+  const assigned = markingSlotAssignment(p, catalog, mc, values, measure);
+  if (assigned === null) return NO_KIDS;
+  const { assignment, revealed } = assigned;
   const byId = new Map(kids.map((kid) => [kid.id, kid]));
   return new Map(
     [...assignment.children]

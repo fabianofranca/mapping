@@ -1207,6 +1207,12 @@ export interface SlotTemplate extends TemplateNodeBase {
    * `CompositionLocal`. A value that produces nothing does not offer: the ancestor further up wins.
    */
   readonly provide?: Readonly<Record<string, Expr<string | number>>>;
+  /**
+   * `"slot"` (format 7, D1 of #5608): the whole `provide` reaches only the child markings in this slot
+   * (Compose's `CompositionLocalProvider` around one lambda), stacked on top of the marking-wide offer.
+   * Absent: the first slot with `provide` offers to the children of every slot.
+   */
+  readonly provideTo?: 'slot';
 }
 
 /**

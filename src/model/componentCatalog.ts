@@ -1,5 +1,15 @@
-import { componentSlots } from './components/slots';
-import type { ComponentFile } from './components/componentFormat';
+import {
+  assignSlots,
+  componentSlots,
+  slotKey,
+  type SlotAssignment,
+} from './components/slots';
+import { withContainer } from './components/container';
+import { approximateMeasurer, instantiate } from './components/instantiate';
+import type { TextMeasurer } from './components/instantiate';
+import { slotInputsOf } from './componentSlotInputs';
+import { typeSlots } from './specSlots';
+import type { ComponentFile, FieldValues } from './components/componentFormat';
 import type { ProvidedValues } from './components/provided';
 import { parseIconsText, type IconSet } from './components/icons';
 import {
@@ -10,12 +20,12 @@ import {
 import { attachResolvedComponents, resolvedFields } from './components/nesting';
 import { parseComponentText } from './components/parseComponent';
 import { createTokenTables, type HostFonts } from './components/tokens';
-import { drawingValues, slotOffersFor } from './componentValues';
+import { drawingValues, slotOffersFor, type SlotOfChild } from './componentValues';
 import { DEFAULT_LABEL_TEXTS } from './refs';
 import type { PeopleLookup } from './mentions';
 import { resolveSizing, resolveWeightLimits } from './components/sizingResolve';
-import { effectiveDensity, unitsToPixels } from './density';
-import { componentForDrawing, measuringAnchor } from './drawingMode';
+import { effectiveDensity, unitsToPixels, unitSpaceOf } from './density';
+import { componentForDrawing, drawOptions, measuringAnchor } from './drawingMode';
 import { MIN_STORED_MARKING_SIZE } from './geometry';
 import {
   issueParts,
@@ -317,6 +327,82 @@ export function markingComponent(
 }
 
 /**
+ * The assignment of the marking's children to its slots, as the drawing does it (`planSlots`): the stored slot,
+ * else the geometry over the boxes of the scene drawn with the slots empty; the type's `accepts` decide too.
+ */
+export function markingSlotAssignment(
+  p: Project,
+  catalog: ComponentCatalog,
+  mc: MarkingComponent,
+  values: FieldValues,
+  measure: TextMeasurer,
+): { assignment: SlotAssignment; revealed: ReadonlyMap<string, unknown> } | null {
+  const marking = projectIndex(p).markings.get(mc.annotation.markingId);
+  if (marking === undefined) return null;
+  const drawn = {
+    ...componentForDrawing(
+      p,
+      mc.component,
+      marking.containerId,
+      mc.specId,
+      mc.annotation,
+    ),
+    anchor: measuringAnchor(p, marking, mc.component),
+  };
+  const space = unitSpaceOf(marking.rect, effectiveDensity(p, marking.containerId));
+  const options = { measure, idPrefix: marking.id, ...drawOptions(drawn) };
+  const { root } = instantiate(drawn.component, values, space.box, options);
+  const { inputs, revealed } = slotInputsOf({
+    component: drawn.component,
+    values,
+    target: space.box,
+    options,
+    probe: root,
+    space,
+    defs: new Map(
+      typeSlots(p, mc.specId, mc.typeId, mc.component).map((def) => [def.id, def]),
+    ),
+    hasKids: true,
+  });
+  const assignment = assignSlots(
+    inputs,
+    (projectIndex(p).children.get(marking.id) ?? []).map((kid) => ({
+      id: kid.id,
+      rect: kid.rect,
+      typeId: markingComponent(p, catalog, kid.id)?.type.id,
+      slot: kid.slot,
+    })),
+  );
+  return { assignment, revealed };
+}
+
+/** The slot of a child outside the drawing cache (`SlotOfChild`), with the same assignment as the drawing. */
+function assignedSlotOf(p: Project, catalog: ComponentCatalog): SlotOfChild {
+  return (mc, values, childId) => {
+    const slots = componentSlots(mc.component);
+    const only = slots[0];
+    if (slots.length === 1 && only !== undefined) return slotKey(only);
+    const containerId =
+      projectIndex(p).markings.get(mc.annotation.markingId)?.containerId ?? null;
+    const container = componentForDrawing(
+      p,
+      mc.component,
+      containerId,
+      mc.specId,
+      mc.annotation,
+    ).container;
+    const assigned = markingSlotAssignment(
+      p,
+      catalog,
+      mc,
+      withContainer(values, container),
+      approximateMeasurer,
+    );
+    return assigned?.assignment.slotOf.get(childId);
+  };
+}
+
+/**
  * What the ancestor markings' slots offer to the marking (`$slot.*`, A2 of #5493), for `drawingValues`' `slotOffers`
  * (see `slotOffersFor`): the layout, the measure and the creation read the child with it, like the drawing.
  */
@@ -332,6 +418,7 @@ export function markingSlotOffers(
     (id) => markingComponent(p, catalog, id),
     markingId,
     mc.component,
+    assignedSlotOf(p, catalog),
     DEFAULT_LABEL_TEXTS,
     people,
   );
@@ -401,6 +488,7 @@ export function componentMinSize(
         (id) => markingComponent(p, catalog, id),
         markingId,
         drawn.component,
+        assignedSlotOf(p, catalog),
         DEFAULT_LABEL_TEXTS,
         people,
       ),
