@@ -145,7 +145,7 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     expect(by(21)).toBe(0);
     expect(by(23)).toBe(0);
     // F1 (#5529): the 34 (41 after F2, 42 after F3, 51 after F4, 63 after F5, 60 before B2 of #5564 renamed fields, 57 after) `codeOnly` fields of Material 3 are errors below `formatVersion` 24.
-    expect(by(24)).toBe(65);
+    expect(by(24)).toBe(64);
     expect(by(26)).toBe(0);
     expect(by(29)).toBe(0);
     expect(by(30)).toBe(0);
@@ -178,7 +178,8 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
         21 -
         3 +
         49 +
-        39, // A5 of #5493: the 4 new item types (usage, codeOnly, format 16 keys) add 39. A4 of #5493: the 5 new types add 49 errors (5 `usage`, 5 `codeOnly`, 39 of the new `icon`/color fields). C1 (#5619): the card `enabled` is no longer `codeOnly` (3 fewer), and its `true` value (43) is 1 more.  B2 (#5511): the button's `filled` case, 1 more (no sheet to absorb it); version 27: 64 more errors of the renamed fields and the 21 `field-to-marking` steps of the migration from 26; B2 (#5564): 3 fewer `codeOnly` errors (renamed or removed fields)
+        39 +
+        6, // B3 of #5566: 6 more (renamed keys and the top app bar action icons moved to slot children). A5 of #5493: the 4 new item types (usage, codeOnly, format 16 keys) add 39. A4 of #5493: the 5 new types add 49 errors (5 `usage`, 5 `codeOnly`, 39 of the new `icon`/color fields). C1 (#5619): the card `enabled` is no longer `codeOnly` (3 fewer), and its `true` value (43) is 1 more.  B2 (#5511): the button's `filled` case, 1 more (no sheet to absorb it); version 27: 64 more errors of the renamed fields and the 21 `field-to-marking` steps of the migration from 26; B2 (#5564): 3 fewer `codeOnly` errors (renamed or removed fields)
     );
     expect(snapshot(dir)).toEqual(before);
   });
@@ -318,7 +319,7 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
     expect(by(32)).toBe(0);
     // A3 (#5319): each `icon` field is also an error of its `imageVector` mapping (31) and of 43.
     // A4 (#5319): the `<key>Custom` color fields (31) and the `null` values of the free colors (43) come before them.
-    expect(by(31)).toBe(34);
+    expect(by(31)).toBe(35);
     // (the 63 `codeOnly` errors of F1 to F5 take 63 of the 100 places: 44 became 0)
     expect(by(43)).toBe(0);
     // The cap of 100 hides the rest: every visible error is one of the listed versions.
@@ -357,7 +358,8 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
         21 -
         3 +
         49 +
-        39, // A5 of #5493: the 4 new item types (usage, codeOnly, format 16 keys) add 39. A4 of #5493: the 5 new types add 49 errors (5 `usage`, 5 `codeOnly`, 39 of the new `icon`/color fields). C1 (#5619): the card `enabled` is no longer `codeOnly` (3 fewer), and its `true` value (43) is 1 more.  B2 (#5511): the button's `filled` case, 1 more (no sheet to absorb it); version 27: 64 more errors of the renamed fields and the 21 `field-to-marking` steps of the migration from 26; B2 (#5564): 3 fewer `codeOnly` errors (renamed or removed fields)
+        39 +
+        6, // B3 of #5566: 6 more (renamed keys and the top app bar action icons moved to slot children). A5 of #5493: the 4 new item types (usage, codeOnly, format 16 keys) add 39. A4 of #5493: the 5 new types add 49 errors (5 `usage`, 5 `codeOnly`, 39 of the new `icon`/color fields). C1 (#5619): the card `enabled` is no longer `codeOnly` (3 fewer), and its `true` value (43) is 1 more.  B2 (#5511): the button's `filled` case, 1 more (no sheet to absorb it); version 27: 64 more errors of the renamed fields and the 21 `field-to-marking` steps of the migration from 26; B2 (#5564): 3 fewer `codeOnly` errors (renamed or removed fields)
     );
     expect(snapshot(tela)).toEqual(beforeTela);
   });
