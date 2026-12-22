@@ -257,7 +257,8 @@ function closedReason(
 
 /**
  * The panel under the field: the previous value and, in an agent proposal, the decision. In a merge there is no struck
- * "Before" (stage #5731, decision 16): a conflict shows its list of options.
+ * "Before" (stage #5731, decision 16): a conflict shows its list of options (locked when nothing can be decided), and
+ * another change its values.
  */
 function FieldChangePanel({
   change,
@@ -282,7 +283,7 @@ function FieldChangePanel({
           names={names}
         />
       )}
-      {origin === 'merge' && decidable && <MergeOptions change={change} field={field} />}
+      {origin === 'merge' && <MergeOptions change={change} field={field} />}
     </div>
   );
 }

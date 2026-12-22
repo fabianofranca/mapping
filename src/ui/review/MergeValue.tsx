@@ -58,7 +58,24 @@ export function useMergeField(change: Change): MergeField | null {
     base: change.from,
     edited: decision?.value,
     chosen: choiceOf(decision?.state, decision?.value),
-    locked: names.proposal.status !== 'open' || situation.applied,
+    locked:
+      !review.decidable.value || names.proposal.status !== 'open' || situation.applied,
+  };
+}
+
+/** The sides of a change with nothing to decide (applied, or the current value is still the base), read only. */
+export function useChangeSides(change: Change): MergeField | null {
+  const names = useReviewNames();
+  if (!names || change.kind !== 'update') return null;
+  return {
+    names,
+    change,
+    ours: undefined,
+    theirs: change.to,
+    base: change.from,
+    edited: undefined,
+    chosen: null,
+    locked: true,
   };
 }
 

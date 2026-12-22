@@ -34,6 +34,22 @@ function commonWords(a: readonly string[], b: readonly string[]): string[] {
   return out;
 }
 
+const CACHE_LIMIT = 16;
+const anchorCache = new Map<string, readonly string[]>();
+
+/** The words common to all the sides. Every side value of every render asks, so the last few are kept. */
+export function anchorsOf(sides: readonly string[]): readonly string[] {
+  const key = JSON.stringify(sides);
+  const known = anchorCache.get(key);
+  if (known) return known;
+  const anchors = sides.length === 0 ? [] : sides.map(wordsOf).reduce(commonWords);
+  if (anchorCache.size >= CACHE_LIMIT) {
+    anchorCache.delete(anchorCache.keys().next().value as string);
+  }
+  anchorCache.set(key, anchors);
+  return anchors;
+}
+
 /** The words of a side between one anchor and the next: `anchors.length + 1` gaps. */
 function gapsOf(words: readonly string[], anchors: readonly string[]): string[][] {
   const gaps: string[][] = [[]];
@@ -80,7 +96,14 @@ function cutWords(
 export function changedExcerpt(text: string, sides: readonly string[]): string {
   if (text.length <= EXCERPT_MIN_LENGTH) return text;
   const lists = [text, ...sides].map(wordsOf);
-  const anchors = lists.reduce(commonWords);
+  // `text` is normally one of the sides; if not, the anchors are narrowed to it.
+  const common = anchorsOf(sides);
+  const anchors =
+    sides.length === 0
+      ? (lists[0] ?? [])
+      : sides.includes(text)
+        ? common
+        : commonWords(common, lists[0] ?? []);
   const gaps = lists.map((words) => gapsOf(words, anchors));
   const changed = changedGaps(gaps);
   if (changed.length === 0) return text;

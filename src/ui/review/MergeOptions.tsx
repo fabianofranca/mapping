@@ -8,8 +8,15 @@ import { ariaKeys } from '../../app/shortcuts';
 import { markFieldLabel } from './ChangePopover';
 import { MERGE_KEYS } from './DecisionControl';
 import { MergeEdit, editShape, type EditShape } from './MergeEdit';
-import { SideValue, stacksSide, useMergeField, type MergeField } from './MergeValue';
+import {
+  SideValue,
+  stacksSide,
+  useChangeSides,
+  useMergeField,
+  type MergeField,
+} from './MergeValue';
 import { useDecide, useDecideEdited } from './useReview';
+import { useEditor } from '../EditorContext';
 
 // The list of options of a conflicting field (stage #5731, decisions 17 to 19, 68 and 69): a radio group with one
 // tappable line per option (Ours, Theirs and, for what can be edited, the person's own value), and Base below, for
@@ -176,6 +183,47 @@ function Editor({
   );
 }
 
+/** One reference line under a label: `Base: …`. */
+function SideLine({
+  merge,
+  label,
+  value,
+}: {
+  readonly merge: MergeField;
+  readonly label: 'review.merge.edit.base' | 'review.merge.side.theirs';
+  readonly value: JsonValue;
+}) {
+  return (
+    <p class="merge-options-base">
+      {`${t(label)}: `}
+      <SideValue merge={merge} value={value} />
+    </p>
+  );
+}
+
+/** A change that is not a conflict has nothing to choose: its values, with nothing struck (decision 16). */
+function MergeSides({ change }: { readonly change: Change }) {
+  const sides = useChangeSides(change);
+  if (!sides) return null;
+  return (
+    <div class="merge-options">
+      <SideLine merge={sides} label="review.merge.edit.base" value={sides.base} />
+      <SideLine merge={sides} label="review.merge.side.theirs" value={sides.theirs} />
+    </div>
+  );
+}
+
+/** The keys (1, 2, Backspace) act on the selection: focus on a field's lines selects its change. */
+function useSelectOnFocus(changeId: string): () => void {
+  const { review } = useEditor();
+  return () => {
+    const now = review.selected.peek();
+    if (!(now?.level === 'change' && now.id === changeId)) {
+      review.select({ level: 'change', id: changeId });
+    }
+  };
+}
+
 export function MergeOptions({
   change,
   field,
@@ -188,7 +236,8 @@ export function MergeOptions({
   const decideEdited = useDecideEdited();
   const [editing, setEditing] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
-  if (!merge) return null;
+  const selectChange = useSelectOnFocus(change.id);
+  if (!merge) return <MergeSides change={change} />;
   const shape = editShape(change);
   const close = (value?: JsonValue) => {
     setEditing(false);
@@ -196,7 +245,7 @@ export function MergeOptions({
     if (value !== undefined) void decideEdited(change.id, value);
   };
   return (
-    <div class="merge-options">
+    <div class="merge-options" onFocusCapture={selectChange}>
       <div
         class="merge-options-list"
         role="radiogroup"
@@ -220,10 +269,7 @@ export function MergeOptions({
         )}
       </div>
       {editing && shape && <Editor merge={merge} shape={shape} onClose={close} />}
-      <p class="merge-options-base">
-        {`${t('review.merge.edit.base')}: `}
-        <SideValue merge={merge} value={merge.base} />
-      </p>
+      <SideLine merge={merge} label="review.merge.edit.base" value={merge.base} />
     </div>
   );
 }

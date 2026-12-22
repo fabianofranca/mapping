@@ -403,13 +403,15 @@ export function AnnotationEditor({
           onClick={() => toggleSection(ui, section)}
         />
         {ext?.mark(annotation.id, '')}
-        {typed &&
-          drawnValue(
-            ext,
-            annotation.id,
-            'type',
-            <span class="type">{resolved?.type.name ?? annotation.type?.typeId}</span>,
-          )}
+        {/* A conflicting type has its value box even while the annotation in view is free. */}
+        {drawnValue(
+          ext,
+          annotation.id,
+          'type',
+          typed && (
+            <span class="type">{resolved?.type.name ?? annotation.type?.typeId}</span>
+          ),
+        )}
         {resolved?.type.description && (
           <HelpTip name={resolved.type.name} text={resolved.type.description} />
         )}

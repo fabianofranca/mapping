@@ -64,8 +64,8 @@ describe.each(['light', 'dark'] as const)('side badges in the %s theme', (theme)
     expect(contrast(text, background)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('the Edited badge of a field reads too', () => {
-    const rules = ['.merge-edited-badge'];
+  it('the Edited tag of a field reads too', () => {
+    const rules = ['.merge-value', '.merge-value-tag'];
     const text = tokenValue(declared(rules, 'color'), theme);
     const background = tokenValue(declared(rules, 'background'), theme);
     expect(contrast(text, background)).toBeGreaterThanOrEqual(4.5);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changedExcerpt } from '../../src/ui/review/excerpt';
+import { anchorsOf, changedExcerpt } from '../../src/ui/review/excerpt';
 
 // The changed excerpt of a long text in a merge conflict (stage #5731, decision 71).
 
@@ -75,5 +75,18 @@ describe('changedExcerpt', () => {
   it('returns the whole text when there is nothing to compare with', () => {
     expect(changedExcerpt(BASE, [])).toBe(BASE);
     expect(changedExcerpt(BASE, [BASE])).toBe(BASE);
+  });
+});
+
+describe('anchorsOf', () => {
+  it('computes the common words once for the same side texts', () => {
+    const sides = [BASE, replace(BASE, 'word3', 'ours')];
+    expect(anchorsOf([...sides])).toBe(anchorsOf([...sides]));
+  });
+
+  it('keeps only a few entries', () => {
+    const first = anchorsOf([BASE, 'first']);
+    for (let i = 0; i < 100; i++) anchorsOf([BASE, `other ${i}`]);
+    expect(anchorsOf([BASE, 'first'])).not.toBe(first);
   });
 });

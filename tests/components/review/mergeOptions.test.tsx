@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   buildMergeProposal,
+  convertAnnotationToFree,
   mergeProjects,
   removeAnnotation,
   renameAnnotation,
@@ -24,7 +25,12 @@ import {
 import { locale } from '../../../src/store/settings';
 import { sampleProject } from '../../model/fixtures';
 import { objectProject } from '../../model/objectFixtures';
-import { rv3FieldCell, showReviewPanel, type ReviewHarness } from './reviewHarness';
+import {
+  rv3FieldCell,
+  rv3OpenField,
+  showReviewPanel,
+  type ReviewHarness,
+} from './reviewHarness';
 
 // The merge conflict of a field (stage #5731, decisions 15 to 19 and 66 to 73): the field shows the value that
 // will be used and whose it is, and the list below it is decided by tapping a line.
@@ -170,6 +176,78 @@ describe('the field of a conflict', () => {
     expect(all()).toBe(0);
     fireEvent.click(screen.getByRole('button', { name: 'Show values' }));
     expect(all()).toBe(2);
+  });
+});
+
+describe('the keys on the option lines', () => {
+  it('decide the field whose line has the focus, not the selected item', async () => {
+    const h = await show(
+      scenario(
+        (p) => renameAnnotation(renameMarking(p, 'M1', 'Ours'), 'A1', 'Ours A1'),
+        (p) => renameAnnotation(renameMarking(p, 'M1', 'Theirs'), 'A1', 'Theirs A1'),
+      ),
+    );
+    const groups = screen.getAllByRole('radiogroup');
+    act(() => within(groups[1]!).getAllByRole('radio')[0]!.focus());
+    await userEvent.setup().keyboard('1');
+    await waitFor(() => expect(decisions(h)).toHaveLength(1));
+    expect(groups[1]!.dataset.mergeSide).toBe('ours');
+    expect(groups[0]!.dataset.mergeSide).toBe('none');
+  });
+});
+
+describe('a panel with nothing to decide', () => {
+  it('locks the options of a conflict in a read-only review', async () => {
+    const s = renamed();
+    await showReviewPanel(
+      { project: s.project, proposals: [s.proposal], readOnly: true },
+      { level: 'item', id: 'M1' },
+    );
+    rv3OpenField();
+    expect(radios().map((r) => r.getAttribute('aria-disabled'))).toEqual([
+      'true',
+      'true',
+      'true',
+    ]);
+  });
+
+  it('shows Base and Theirs, not struck, of a change that is not a conflict', async () => {
+    const { proposal } = renamed();
+    await show({ project: sampleProject(), proposal });
+    const panel = rv3OpenField();
+    expect(within(panel).queryByRole('radiogroup')).toBeNull();
+    expect(panel.textContent).toContain('Base: Porta');
+    expect(panel.textContent).toContain('Theirs: Theirs M1');
+    expect(panel.querySelector('del')).toBeNull();
+  });
+});
+
+describe('a conflict of the type', () => {
+  it('shows its value box when the annotation in view is free', async () => {
+    const base = objectProject();
+    const result = mergeProjects(base, convertAnnotationToFree(base, 'A'), {
+      ...base,
+      annotations: base.annotations.map((a) =>
+        a.id === 'A' ? { ...a, type: { specId: 'objects', typeId: 'list' } } : a,
+      ),
+    });
+    if ('refused' in result) throw new Error('merge refused');
+    const proposal = {
+      ...buildMergeProposal(result, { id: 'P1', createdAt: '2026-11-29T12:00:00.000Z' }),
+      baseRevision: 3,
+    };
+    const h = await showReviewPanel(
+      {
+        project: result.project,
+        proposals: [proposal],
+        files: Object.fromEntries(specFiles(base)),
+      },
+      { level: 'item', id: 'M1' },
+    );
+    act(() => h.review.setView('before'));
+    const header = () => document.querySelector('[data-annotation="A"]')!;
+    expect(header().classList.contains('annotation-typed')).toBe(false);
+    expect(header().querySelector('[data-merge-value]')).toBeTruthy();
   });
 });
 
