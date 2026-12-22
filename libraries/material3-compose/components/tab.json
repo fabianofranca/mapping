@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 6,
+  "formatVersion": 7,
   "id": "tab",
   "name": "Tab",
   "description": "One tab of a tab row: the icon above the text (48 with one of them, 72 with both, taller when the label wraps); the selected one carries the indicator of its row (3 the width of the content on a primary row, 2 the width of the tab on a secondary one).",

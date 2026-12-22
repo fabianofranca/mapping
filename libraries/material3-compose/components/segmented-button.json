@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 6,
+  "formatVersion": 7,
   "id": "segmented-button",
   "name": "Segmented button row",
   "description": "Row of 40 segments that overlap by the border; the segments are its child markings (`segmented-button-item`), all as wide as the widest.",

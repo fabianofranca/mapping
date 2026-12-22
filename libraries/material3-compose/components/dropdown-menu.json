@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 6,
+  "formatVersion": 7,
   "id": "dropdown-menu",
   "name": "Dropdown menu",
   "description": "Menu on surface container with radius 4, a popup anchored under its anchor (above it without room): the items are its child markings; the exposed style is as wide as the field it is anchored to.",

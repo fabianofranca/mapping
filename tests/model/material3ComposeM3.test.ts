@@ -48,7 +48,7 @@ describe('M3 — selection and input in format 4', () => {
   it.each(M3)('%s is format 4, with no literal color and no literal family', (id) => {
     const raw = text(`components/${id}.json`);
     // A5 of #5493 made the segments child markings: the row is format 6 and has no v1 to compare.
-    const format = id === 'segmented-button' ? 6 : FORMAT_5_TYPES.has(id) ? 5 : 4;
+    const format = id === 'segmented-button' ? 7 : FORMAT_5_TYPES.has(id) ? 5 : 4;
     expect(component(id).formatVersion).toBe(format);
     expect(raw).not.toMatch(/"family"/);
     expect(raw).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);

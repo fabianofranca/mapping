@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 6,
+  "formatVersion": 7,
   "id": "segmented-button-item",
   "name": "SegmentedButton",
   "description": "One segment of a segmented button row, 40 high: the outline, full corners on the outer ends of the row, secondary container and a check when selected; without an icon it keeps the room of the check.",

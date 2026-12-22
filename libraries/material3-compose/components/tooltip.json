@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 6,
+  "formatVersion": 7,
   "id": "tooltip",
   "name": "Tooltip",
   "description": "Plain tooltip (pill in inverse surface, text only) or rich (card in surface container with optional title, text and action), as it appears beside the anchor element.",

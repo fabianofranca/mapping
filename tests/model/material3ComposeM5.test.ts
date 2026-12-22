@@ -49,7 +49,7 @@ const shared = buildCatalog(files);
 describe('M5 — surfaces and selectors in format 4', () => {
   it.each(M5)('%s is format 4, with no literal color and no literal family', (id) => {
     const raw = text(`components/${id}.json`);
-    expect([4, 5, 6]).toContain(component(id).formatVersion);
+    expect([4, 5, 6, 7]).toContain(component(id).formatVersion);
     expect(raw).not.toMatch(/"family"/);
     expect(raw).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(raw).not.toMatch(/rgba?\(/);

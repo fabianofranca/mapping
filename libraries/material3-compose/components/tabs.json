@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 6,
+  "formatVersion": 7,
   "id": "tabs",
   "name": "Tabs",
   "description": "Row of tabs: the tabs are its child markings (`tab` or `leading-icon-tab`), which give the row its height; fixed rows split the width equally, scrollable ones have a 52 inset and tabs of at least 90.",

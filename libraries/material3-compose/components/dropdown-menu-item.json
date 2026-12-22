@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 6,
+  "formatVersion": 7,
   "id": "dropdown-menu-item",
   "name": "Dropdown menu item",
   "description": "One item of a dropdown menu, at least 48 high: the leading icon, the text (wraps at the menu's width) and the trailing icon; 12 from the edges, 16 in an exposed menu.",
