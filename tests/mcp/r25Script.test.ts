@@ -144,8 +144,8 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     expect(by(18)).toBe(0);
     expect(by(21)).toBe(0);
     expect(by(23)).toBe(0);
-    // F1 (#5529): the 34 (41 after F2, 42 after F3, 51 after F4, 63 after F5, 60 before B2 of #5564 renamed fields, 57 after) `codeOnly` fields of Material 3 are errors below `formatVersion` 24.
-    expect(by(24)).toBe(64);
+    // F1 (#5529): the 34 (41 after F2, 42 after F3, 51 after F4, 63 after F5, 60 before B2 of #5564 renamed fields, 57 after; one less since D1 of #5608 draws `actionIconContentColor`) `codeOnly` fields of Material 3 are errors below `formatVersion` 24.
+    expect(by(24)).toBe(63);
     expect(by(26)).toBe(0);
     expect(by(29)).toBe(0);
     expect(by(30)).toBe(0);
@@ -161,7 +161,9 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
       // D3 (#5527): the library has no sheet (98 `signature` and 98 `ignore` keys fewer) and carries 60 `null`s (45).
       // F1 (#5529): the 34 (41 after F2, 42 after F3, 51 after F4, 63 after F5) `codeOnly` fields of Material 3 are errors below `formatVersion` 24.
       // A6 (#5565): 9 more for the `carousel-item` type and the sheet and carousel children.
-      9 +
+      // D1 (#5608): one `codeOnly` field less (`actionIconContentColor` is drawn now).
+      -1 +
+        9 +
         362 +
         3 +
         50 +
@@ -321,8 +323,8 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
     expect(by(32)).toBe(0);
     // A3 (#5319): each `icon` field is also an error of its `imageVector` mapping (31) and of 43.
     // A4 (#5319): the `<key>Custom` color fields (31) and the `null` values of the free colors (43) come before them.
-    expect(by(31)).toBe(35);
-    // (the 63 `codeOnly` errors of F1 to F5 take 63 of the 100 places: 44 became 0)
+    expect(by(31)).toBe(36);
+    // (the `codeOnly` errors of F1 to F5 take 63 of the 100 places: 43 became 0)
     expect(by(43)).toBe(0);
     // The cap of 100 hides the rest: every visible error is one of the listed versions.
     const known = [15, 17, 18, 21, 23, 24, 26, 29, 30, 31, 32, 41, 43].reduce(
@@ -343,7 +345,9 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
       // D3 (#5527): 196 sheet keys fewer and 60 `null`s (45).
       // F1 (#5529): the 34 (41 after F2, 42 after F3, 51 after F4, 63 after F5) `codeOnly` fields of Material 3 are errors below `formatVersion` 24.
       // A6 (#5565): 9 more for the `carousel-item` type and the sheet and carousel children.
-      9 +
+      // D1 (#5608): one `codeOnly` field less (`actionIconContentColor` is drawn now).
+      -1 +
+        9 +
         363 +
         3 +
         50 +

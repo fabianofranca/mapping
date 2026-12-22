@@ -4527,6 +4527,10 @@
         },
         "provide": {
           "$ref": "#/$defs/provide"
+        },
+        "provideTo": {
+          "description": "formatVersion 7: \"slot\" scopes the whole provide to the child markings in this slot (colors to $provided, every value to $slot.*), stacked over the marking-wide offer. Valid only next to provide (the schema does not check that nor the version: that is parseComponent's job).",
+          "const": "slot"
         }
       }
     },

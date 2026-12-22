@@ -53,7 +53,7 @@ import {
   type ComponentCatalog,
   type MarkingComponent,
 } from './componentCatalog';
-import { drawingValues, slotOffersFor } from './componentValues';
+import { drawingValues, slotOffersFor, type SlotOfChild } from './componentValues';
 import {
   withContainer,
   sameContainer,
@@ -172,6 +172,8 @@ export interface ComponentDrawing {
    * `null` for the child that no visible slot receives. Empty with `screen`.
    */
   readonly slotOf: ReadonlyMap<string, string | null>;
+  /** The component declares a slot with `provideTo`, so a child's slot matters even when it is the only one drawn. */
+  readonly scopedSlots?: true;
   /**
    * The default-content fields of the slots that hold child markings (they mean nothing while a
    * child fills the slot), by field name, with the `id` of the filled slot (`fallbackFields`).
@@ -336,6 +338,8 @@ interface Entry {
   readonly provided: ProvidedValues;
   /** What this marking's slot offers to its children (`provide`), already resolved. */
   readonly offers: ProvidedValues | undefined;
+  /** What each slot with `provideTo` offers only to its own children (`slotKey`). */
+  readonly slotOffers: ReadonlyMap<string, ProvidedValues> | undefined;
   /** What each slot with `clip` of this marking imposes on its children. */
   readonly slotClips: ReadonlyMap<string, SlotClip>;
   /** The child markings past a slot's `maxLines`, which are not drawn. */
@@ -1146,6 +1150,7 @@ interface Drawn {
   /** The child markings past a slot's `maxLines`: not drawn (decision 23 of #5491). */
   readonly outsideMaxLines: ReadonlySet<string>;
   readonly offers: ProvidedValues | undefined;
+  readonly slotOffers: ReadonlyMap<string, ProvidedValues> | undefined;
   readonly slotClips: ReadonlyMap<string, SlotClip>;
 }
 
@@ -1288,7 +1293,7 @@ function draw(input: DrawInput): Drawn {
       { style: input.style, icons: input.icons, iconPacks: input.iconPacks },
     ),
   );
-  const { messages, provides } = instantiated;
+  const { messages, provides, slotProvides } = instantiated;
   const facts = slotFacts(input, plan, instantiated.root, space);
   // With `screen` the drawing may go past the marking's rectangle: there is no "does not fit"
   // pending item.
@@ -1326,14 +1331,22 @@ function draw(input: DrawInput): Drawn {
     ...placement(screen, rect, received),
     ...(anchor === undefined ? {} : { anchor }),
     ...linksOf(instantiated.links, screen === undefined, space),
+    ...scopedSlotsOf(mc.component),
   };
   return {
     drawing,
     outsideMaxLines: outside.hidden,
     offers: provides,
+    slotOffers: slotProvides,
     slotClips:
       screen === undefined ? slotClipsOf(instantiated.root, space) : NO_SLOT_CLIPS,
   };
+}
+
+function scopedSlotsOf(component: ComponentFile): { scopedSlots?: true } {
+  return componentSlots(component).some((slot) => slot.provideTo !== undefined)
+    ? { scopedSlots: true }
+    : {};
 }
 
 /** `links` of a drawing: the instance's boxes (component units) in image pixels; nothing with `screen` or without a link. */
@@ -1493,14 +1506,25 @@ export function createDrawingCache(): DrawingCache {
       if (stable !== undefined) edges.set(containerId, stable);
       return stable;
     };
-    const scopeOf = (parentId: string | null): ProvidedValues =>
-      parentId === null ? NO_PROVIDED : (scopes.get(parentId) ?? NO_PROVIDED);
+    // A child inherits its parent's scope (with the marking-wide offer) and, on top, its slot's offer (`provideTo`).
+    const scopeOf = ({ id, parentId }: Marking): ProvidedValues => {
+      if (parentId === null) return NO_PROVIDED;
+      const scope = scopes.get(parentId) ?? NO_PROVIDED;
+      const parent = next.get(parentId);
+      const slot =
+        parent?.slotOffers === undefined ? undefined : parent.drawing.slotOf.get(id);
+      return typeof slot === 'string'
+        ? extendProvided(scope, parent?.slotOffers?.get(slot))
+        : scope;
+    };
+    const drawnSlotOf: SlotOfChild = (parent, _values, childId) =>
+      next.get(parent.annotation.markingId)?.drawing.slotOf.get(childId) ?? undefined;
     const inScope =
       containerId === undefined
         ? p.markings
         : p.markings.filter((m) => m.containerId === containerId);
     for (const marking of topDown(inScope)) {
-      const inherited = scopeOf(marking.parentId);
+      const inherited = scopeOf(marking);
       const mc = componentOf(marking.id);
       if (mc === null) {
         scopes.set(marking.id, inherited);
@@ -1537,7 +1561,13 @@ export function createDrawingCache(): DrawingCache {
         {
           placeholders,
           component: mc.component,
-          slotOffers: slotOffersFor(p, componentOf, marking.id, mc.component),
+          slotOffers: slotOffersFor(
+            p,
+            componentOf,
+            marking.id,
+            mc.component,
+            drawnSlotOf,
+          ),
         },
       );
       // A component with no slot has no assignment, but a child that stores a slot gets `slot-missing`.
@@ -1612,7 +1642,7 @@ export function createDrawingCache(): DrawingCache {
         passHidden(passed, children.get(marking.id), received);
         continue;
       }
-      const { drawing, offers, slotClips, outsideMaxLines } = draw({
+      const { drawing, offers, slotOffers, slotClips, outsideMaxLines } = draw({
         mc,
         markingId: marking.id,
         containerId: marking.containerId,
@@ -1671,6 +1701,7 @@ export function createDrawingCache(): DrawingCache {
         ownerName: mc.type.name,
         provided,
         offers,
+        slotOffers,
         slotClips: stableClips,
         outsideMaxLines,
         received,
