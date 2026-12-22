@@ -122,6 +122,28 @@ const COMPONENTS: Record<string, Json> = {
       },
     ],
   ),
+  // Intrinsic sizes ask for their content, as `hug` does.
+  ...Object.fromEntries(
+    (['min-content', 'max-content'] as const).map((size) => [
+      `${size}-text`,
+      item(
+        `${size}-text`,
+        { minSize: undefined, sizing: { width: size, height: 'hug' } },
+        [
+          {
+            type: 'text',
+            text: 'Hello',
+            font: { size: 14, lineHeight: 20 },
+            anchors: { left: 0, top: 0 },
+          },
+        ],
+      ),
+    ]),
+  ),
+  'hug-empty': item('hug-empty', {
+    minSize: undefined,
+    sizing: { width: 'hug', height: 'hug' },
+  }),
   // `fill-max` wide, `hug` tall: Fit may only touch the height.
   'max-hug': item('max-hug', { sizing: { width: 'fill-max', height: 'hug' } }, [
     {
@@ -388,5 +410,23 @@ describe('arrangeMarking: a child that asks for no space is passed one pixel wit
     const { project, warnings } = arrange(withKids('row-328', ['fill-max', 'hug-text']));
     expect(rectOf(project, 'T2').width).toBe(1);
     expect(noSpaceWarnings(warnings)).toEqual(['no space left for hug-text']);
+  });
+
+  it.each(['min-content-text', 'max-content-text'])(
+    'a %s child squeezed to one pixel still asks for its content, so it warns',
+    (typeId) => {
+      const { project, warnings } = arrange(withKids('row-328', ['fill-max', typeId]));
+      expect(rectOf(project, 'T2').width).toBe(1);
+      expect(noSpaceWarnings(warnings)).toEqual([`no space left for ${typeId}`]);
+    },
+  );
+
+  it('an empty hug child asks for nothing at density 3 too', () => {
+    const p = withKids('row-328', ['fill-max', 'hug-empty']);
+    const dense = {
+      ...p,
+      containers: p.containers.map((c) => ({ ...c, density: 3 })),
+    };
+    expect(noSpaceWarnings(arrange(dense).warnings)).toEqual([]);
   });
 });

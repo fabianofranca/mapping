@@ -1192,8 +1192,8 @@ function arrangeOnce(
 
   /**
    * Whether the child asks for more than `least` on the axis (decision 11 of #5702). Its `box` is not enough: a child
-   * an earlier pass squeezed to one pixel has that as its rectangle, so its declared size (or, for `hug`, its content)
-   * still counts.
+   * an earlier pass squeezed to one pixel has that as its rectangle, so its declared size (or, for `hug` and the
+   * intrinsic sizes, its content) still counts.
    */
   const asksSpace = (kid: Marking, box: Rect, axis: AxisName, least: number): boolean => {
     if (box[axis] > least + 1e-6) return true;
@@ -1201,8 +1201,11 @@ function arrangeOnce(
     if (info === null) return false;
     const drawn = drawOptions({ ...info, anchor: anchorOf(kid.id) });
     const { spec } = resolveSizing(info.component, info.values, info.tokens, drawn)[axis];
-    if (spec === 'hug') return contentMeasure(kid.id, axis) > least + 1e-6;
-    return typeof spec === 'number' && spec > least + 1e-6;
+    if (typeof spec === 'number') return spec > least + 1e-6;
+    // `hug` and the intrinsic sizes ask for their content; an empty one measures the smallest stored size, in units.
+    return (
+      spec !== 'fill' && contentMeasure(kid.id, axis) > MIN_STORED_MARKING_SIZE + 1e-6
+    );
   };
 
   /**
