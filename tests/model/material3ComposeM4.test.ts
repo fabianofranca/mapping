@@ -45,7 +45,7 @@ const withoutMoved = (values: Rec | undefined): Rec =>
   Object.fromEntries(
     Object.entries(values ?? {}).filter(([k]) => !MOVED_TO_ITEMS.includes(k)),
   );
-const REDRAWN = ['tabs', 'dropdown-menu'];
+const REDRAWN = ['tabs', 'dropdown-menu', 'top-app-bar'];
 const BAD_WARNING =
   // pt-BR kept: 'não cabe' is the pt-BR text of the warning emitted by src/model
   /não cabe|text larger than the box|unknown icon|stretched icon|does not exist in the specialization tokens/i;

@@ -51,6 +51,22 @@ describe('component.schema.json', () => {
     ).toBeGreaterThan(0);
   });
 
+  it('accepts provideTo "slot" on a slot only', () => {
+    const at = (node: Record<string, unknown>) => ({
+      ...clone(),
+      formatVersion: 7,
+      template: { type: 'frame', children: [node] },
+    });
+    const slot = { type: 'slot', provide: { ink: '#ff0000' }, provideTo: 'slot' };
+    expect(checkSchema(schema, at(slot))).toEqual([]);
+    expect(checkSchema(schema, at({ ...slot, provideTo: 'all' })).length).toBeGreaterThan(
+      0,
+    );
+    expect(
+      checkSchema(schema, at({ type: 'rect', provideTo: 'slot' })).length,
+    ).toBeGreaterThan(0);
+  });
+
   it('rejects an invalid node type', () => {
     const c = clone();
     (c.template as { children: Record<string, unknown>[] }).children[0] = {
