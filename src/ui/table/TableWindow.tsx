@@ -1,6 +1,7 @@
 import type { RefObject } from 'preact';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import type { EditorPanelProps } from '../../app/EditorPanel';
+import { isTypingField, shortcutFor } from '../../app/shortcuts';
 import { t } from '../../i18n';
 import {
   fieldOf,
@@ -36,6 +37,7 @@ import { annotationLabel, arrowText, markingLabel } from '../labels';
 import { OpenMarkContext } from '../review/ChangeMark';
 import { OpenFieldsContext } from '../review/FieldChange';
 import { useReviewItemExtension, useShownReviewItem } from '../review/reviewItem';
+import { modalOpen } from '../focus';
 import { ToolWindow } from '../ToolWindow';
 import { BoundTable, styledTableRows, type NestedLevel } from './BoundTable';
 import { ObjectPane } from './ObjectPane';
@@ -98,9 +100,11 @@ function tablesOf(
   project: Project,
   shown: Shown | null,
   location: TableLocation | null,
+  draft: boolean,
 ): { readonly tables: TableTable[]; readonly followsStyle: boolean } {
   if (!shown) return { tables: [], followsStyle: false };
-  const styled = (f: TableFieldDef) => styledTableRows(project, shown.annotation, f);
+  const styled = (f: TableFieldDef) =>
+    styledTableRows(project, shown.annotation, f, draft && f.key === location?.fieldKey);
   const open = shown.fields.find((f) => f.key === location?.fieldKey);
   return {
     tables: shown.fields.map((f) => ({
@@ -164,20 +168,49 @@ function useFocusRequest(root: RefObject<HTMLDivElement | null>): void {
 function useTableDraft(location: TableLocation | null): EditDraft | null {
   const { review } = useEditor();
   const drafts = review.drafts.value;
-  if (!location || !review.decidable.value) return null;
+  const situations = review.derived.situation.value;
+  const open = review.derived.proposal.value?.status === 'open';
+  if (!location || !open || !review.decidable.value) return null;
   const field = `${VALUES_FIELD_PREFIX}${location.fieldKey}`;
-  for (const draft of drafts.values()) {
-    if (draft.change.entityId === location.annotationId && draft.change.field === field) {
-      return draft;
-    }
-  }
-  return null;
+  const draft = [...drafts.values()].find(
+    ({ change }) => change.entityId === location.annotationId && change.field === field,
+  );
+  // Only while Details offers it: a conflict still to be applied.
+  const situation = draft && situations.get(draft.change.id);
+  return draft && situation?.conflict === true && !situation.applied ? draft : null;
 }
 
 /** `1`, `2` and Backspace in the draft are not the review's: they would choose a side and drop the draft. */
 function keepReviewKeys(e: KeyboardEvent): void {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === '1' || e.key === '2' || e.key === 'Backspace') e.stopPropagation();
+  // By `code` too, as the review reads them: on some layouts the top row's `key` is not the digit.
+  const digit = e.code === 'Digit1' || e.code === 'Digit2';
+  if (digit || e.key === '1' || e.key === '2' || e.key === 'Backspace')
+    e.stopPropagation();
+}
+
+/**
+ * Ctrl+Z and Ctrl+Y over the draft undo the draft, never the project. Captured on the window, as a removed row
+ * leaves the focus on the body; a text field keeps its own undo.
+ */
+function useDraftHistory(
+  draft: EditDraft | null,
+  root: RefObject<HTMLDivElement | null>,
+): void {
+  useEffect(() => {
+    if (!draft) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const kind = shortcutFor(e, false)?.kind;
+      if (kind !== 'undo' && kind !== 'redo') return;
+      const target = e.target instanceof Node ? e.target : null;
+      const inside = target === document.body || !!root.current?.contains(target);
+      if (!inside || isTypingField(target) || modalOpen.peek() > 0) return;
+      e.preventDefault();
+      draft.store[kind]();
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [draft, root]);
 }
 
 /**
@@ -215,6 +248,7 @@ export function TableWindow({ panel }: { readonly panel: EditorPanelProps }) {
   const body = useRef<HTMLDivElement>(null);
   useLocationSync(project, selection);
   useFocusRequest(body);
+  useDraftHistory(draft, body);
   if (!project) return null;
 
   const locked = draft ? store.readOnly.value : store.locked.value || reviewing;
@@ -222,7 +256,7 @@ export function TableWindow({ panel }: { readonly panel: EditorPanelProps }) {
   const shown = location
     ? shownOf(project, location.annotationId, location.fieldKey)
     : null;
-  const { tables, followsStyle } = tablesOf(project, shown, location);
+  const { tables, followsStyle } = tablesOf(project, shown, location, draft !== null);
   const showView = tables.some((x) => subTableColumns(x.schema).length > 0);
   // Not in the header: beside the eight tabs it has room for the close button only at 900 px.
   const actions = <TableWindowActions showView={showView} />;

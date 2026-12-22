@@ -319,6 +319,23 @@ describe('Edit of a conflicting table', () => {
     expect(cell('o1').readOnly || cell('o1').disabled).toBe(true);
   });
 
+  it('counts the rows of a sectioned table apart from its sections', async () => {
+    const start = seed(JSON.stringify(colsSpec()), 'chip');
+    await show(
+      conflict(
+        start,
+        'items',
+        [
+          { _id: 'x1', _section: 'Top' },
+          { _id: 'r1', name: 'ours' },
+        ],
+        [{ _id: 'r1', name: 'theirs' }],
+      ),
+    );
+    openEdit();
+    expect(editor()!.textContent).toContain('1 row · 1 section');
+  });
+
   it('the column actions are off, and sections stay editable', async () => {
     const start = seed(JSON.stringify(colsSpec()), 'chip');
     await show(
@@ -339,6 +356,118 @@ describe('Edit of a conflicting table', () => {
     expect(
       within(win()).getByRole('button', { name: t('typed.addSection') }),
     ).toBeTruthy();
+  });
+
+  // Returns the merge scenario of a linked table that follows its style, `[]` being how that is stored.
+  const linkedConflict = (ours: JsonValue) => {
+    const spec = JSON.stringify(
+      colsSpec((s) => {
+        s.layers[0].annotationTypes[0].fields[1].appearance = true;
+      }),
+    );
+    let start = seed(spec, 'chip');
+    start = createStyle(start, {
+      id: 'S1',
+      name: 'Std',
+      type: { specId: 'cols', typeId: 'chip' },
+      values: { plain: [{ _id: 's1', text: 'styled' }] },
+    });
+    start = {
+      ...start,
+      annotations: start.annotations.map((a) =>
+        a.id === 'A1' ? { ...a, style: 'S1' } : a,
+      ),
+    };
+    start = setFieldValue(start, 'A1', 'plain', [{ _id: 'b1', text: 'base' }]);
+    return conflict(start, 'plain', ours, [{ _id: 't1', text: 'theirs' }]);
+  };
+
+  it('a stored empty list that follows its style is edited over the style’s rows', async () => {
+    await show(linkedConflict([]));
+    openEdit();
+    openTable();
+    await waitFor(() => expect(rowIds()).toEqual(['s1']));
+    expect(cell('s1').readOnly || cell('s1').disabled).toBe(false);
+  });
+
+  it('removing the last row of a style-linked draft does not bring the style back', async () => {
+    await show(linkedConflict([{ _id: 'r1', text: 'ours' }]));
+    openEdit();
+    openTable();
+    await waitFor(() => expect(rowIds()).toEqual(['r1']));
+    rowMenu('r1', t('typed.removeRow'));
+    await waitFor(() => expect(rowIds()).toEqual([]));
+    expect(
+      within(win()).getByRole('button', { name: t('typed.addRow') }),
+    ).not.toHaveProperty('disabled', true);
+  });
+
+  it('Ctrl+Z in the draft window undoes the draft, not the project', async () => {
+    const h = await show(tableConflict());
+    const undo = vi.spyOn(h.context.store, 'undo');
+    openEdit();
+    openTable();
+    await waitFor(() => expect(rowIds()).toEqual(['r1', 'r2']));
+    rowMenu('r2', t('typed.removeRow'));
+    await waitFor(() => expect(rowIds()).toEqual(['r1']));
+    act(() => {
+      (document.activeElement as HTMLElement | null)?.blur();
+    });
+    fireEvent.keyDown(document.body, { key: 'z', code: 'KeyZ', ctrlKey: true });
+    await waitFor(() => expect(rowIds()).toEqual(['r1', 'r2']));
+    expect(undo).not.toHaveBeenCalled();
+    fireEvent.keyDown(win(), { key: 'y', code: 'KeyY', ctrlKey: true });
+    await waitFor(() => expect(rowIds()).toEqual(['r1']));
+  });
+
+  it('the top-row 1 and 2 of another layout stay in the draft', async () => {
+    const h = await show(tableConflict());
+    openEdit();
+    openTable();
+    await waitFor(() => expect(draftLine()).toBe(true));
+    fireEvent.keyDown(win(), { key: '&', code: 'Digit1' });
+    expect(h.review.drafts.value.size).toBe(1);
+  });
+
+  it('a draft whose conflict is gone leaves the window read only', async () => {
+    // A second conflict (`other`) keeps the proposal open after the first is applied.
+    const start = setFieldValue(
+      setFieldValue(seed(SPEC, 'all'), 'A1', 'rows', [row('r1', 'base')]),
+      'A1',
+      'other',
+      [{ _id: 'o1', name: 'base' }],
+    );
+    const both = (rows: string, other: string) =>
+      setFieldValue(
+        setFieldValue(start, 'A1', 'rows', [row('r1', rows)]),
+        'A1',
+        'other',
+        [{ _id: 'o1', name: other }],
+      );
+    const result = mergeProjects(start, both('ours', 'ours'), both('theirs', 'theirs'));
+    if ('refused' in result) throw new Error('merge refused');
+    const h = await show({
+      project: result.project,
+      proposal: {
+        ...buildMergeProposal(result, {
+          id: 'P1',
+          createdAt: '2026-11-29T12:00:00.000Z',
+        }),
+        baseRevision: 3,
+      },
+    });
+    openEdit();
+    openTable();
+    await waitFor(() => expect(draftLine()).toBe(true));
+    // A bulk choice keeps the draft (decision 81); applying it leaves nothing to decide on the field.
+    const id = [...h.review.drafts.value.keys()][0]!;
+    await act(async () => {
+      await h.review.decideMany([{ level: 'change', id }], 'accepted');
+      await h.review.apply();
+    });
+    expect(h.review.drafts.value.size).toBe(1);
+    expect(h.review.derived.proposal.value?.status).toBe('open');
+    await waitFor(() => expect(draftLine()).toBe(false));
   });
 
   it('a table that follows its style is edited over the style’s rows', async () => {

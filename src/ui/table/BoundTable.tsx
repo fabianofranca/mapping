@@ -65,12 +65,14 @@ export function styledTableRows(
   project: Project,
   annotation: Annotation,
   field: TableFieldDef,
+  /** A conflict's draft: its own rows, even when none is left (the style never takes them over). */
+  own = false,
 ): { readonly rows: readonly TableRow[]; readonly followsStyle: boolean } {
   const resolved = typeOfAnnotation(project, annotation);
   const values = resolved
     ? resolvedValues(project, annotation, resolved.type)[field.key]
     : undefined;
-  const followsStyle = values?.from === 'style';
+  const followsStyle = !own && values?.from === 'style';
   return {
     rows: tableRows(followsStyle ? values.value : annotation.values?.[field.key]),
     followsStyle,
@@ -278,10 +280,11 @@ function rowsOf(
   annotation: Annotation,
   field: TableFieldDef,
   level: BoundTableProps['level'],
+  draft: boolean,
 ): { rows: readonly TableRow[]; followsStyle: boolean } {
   return level
     ? { rows: level.rows, followsStyle: false }
-    : styledTableRows(project, annotation, field);
+    : styledTableRows(project, annotation, field, draft);
 }
 
 /** The text of an object or ref cell (its summary), for the search and the accessible name. */
@@ -315,7 +318,7 @@ export function BoundTable({
   const iconSet = useIconSetOf(annotation.type?.specId);
   // Every action and read goes by the top-level field's key: a row is found in its tree at any level.
   const { rootKey, parent } = scopeOf(field, level);
-  const { rows, followsStyle } = rowsOf(project, annotation, field, level);
+  const { rows, followsStyle } = rowsOf(project, annotation, field, level, draft);
   const backlinks = getBacklinks(project, annotation.id);
   const issues = useFieldIssues(annotation.id).filter(
     (i) => i.key === rootKey && i.rowId !== undefined,

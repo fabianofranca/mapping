@@ -2,6 +2,7 @@ import { computed, signal, type ReadonlySignal, type Signal } from '@preact/sign
 import {
   ENTRIES_FIELD_PREFIX,
   VALUES_FIELD_PREFIX,
+  isEmptyStored,
   isMergeEditable,
   isRecord,
   projectIndex,
@@ -80,8 +81,8 @@ function startOf(
   target: Target,
   start: JsonValue | undefined,
 ): JsonValue | undefined {
-  if (target.field?.type !== 'table' || (start !== undefined && start !== null))
-    return start;
+  // A table that follows its style is stored as `[]` (`emptyOf`), or not stored at all.
+  if (target.field?.type !== 'table' || !isEmptyStored(start, target.field)) return start;
   const annotation = projectIndex(p).annotations.get(change.entityId);
   const resolved = annotation && typeOfAnnotation(p, annotation);
   if (!resolved) return start;
