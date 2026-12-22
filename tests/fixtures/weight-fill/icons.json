@@ -1,0 +1,36 @@
+{
+  "format": "mapping-icons",
+  "formatVersion": 3,
+  "viewBox": [24, 24],
+  "icons": {
+    "home": {
+      "paths": [
+        {
+          "d": "M4 11l8-7 8 7v9H4z",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
+    "info": {
+      "paths": [
+        {
+          "d": "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M12 11v6M12 7v1",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    }
+  }
+}

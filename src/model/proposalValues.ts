@@ -120,7 +120,7 @@ export function markingValue(m: Marking, withPage = false): JsonValue {
     ...(m.anchor == null ? {} : { anchor: m.anchor }),
     // Only when decorative (formatVersion 13): without it the value is that of before the flag.
     ...(m.decorative ? { decorative: true } : {}),
-    // Only when set (formatVersion 23): without them the value is that of before the keys.
+    // Only when set (formatVersion 23; `weightFill` 24): without them the value is that of before the keys.
     ...childLayoutOf(m),
     // Only in a slot of a materialized parent (formatVersion 15): without it the value is that of before it.
     ...(m.slot == null ? {} : { slot: m.slot }),
@@ -244,6 +244,7 @@ export const COMPARED_FIELDS = {
     'align',
     'justify',
     'weight',
+    'weightFill',
     'span',
   ],
   // The arrow is only created and removed: none of its fields is compared (see `ARROW_FIELDS`).
@@ -353,6 +354,7 @@ const MARKING_FIELD_READERS: Readonly<Record<string, (m: Marking) => JsonValue>>
   align: (m) => m.align ?? null,
   justify: (m) => m.justify ?? null,
   weight: (m) => m.weight ?? null,
+  weightFill: (m) => m.weightFill ?? null,
   span: (m) => m.span ?? null,
   parent: (m) => parentValue(m),
 };

@@ -242,6 +242,7 @@ export interface CreateMarkingArgs {
   readonly align?: ChildAlign | undefined;
   readonly justify?: ChildAlign | undefined;
   readonly weight?: number | undefined;
+  readonly weightFill?: boolean | undefined;
   readonly span?: number | undefined;
   readonly annotation?:
     | {
@@ -1193,6 +1194,7 @@ function childLayoutOf(args: CreateMarkingArgs): ChildLayoutPatch | null {
     ...(args.align === undefined ? {} : { align: args.align }),
     ...(args.justify === undefined ? {} : { justify: args.justify }),
     ...(args.weight === undefined ? {} : { weight: args.weight }),
+    ...(args.weightFill === undefined ? {} : { weightFill: args.weightFill }),
     ...(args.span === undefined ? {} : { span: args.span }),
   };
   return Object.keys(layout).length === 0 ? null : layout;
@@ -1319,6 +1321,7 @@ export interface UpdateMarkingArgs {
   readonly align?: ChildAlign | null | undefined;
   readonly justify?: ChildAlign | null | undefined;
   readonly weight?: number | null | undefined;
+  readonly weightFill?: boolean | null | undefined;
   readonly span?: number | null | undefined;
   /** The new container (`null`: the canvas); it needs `rect` in the new space's pixels. */
   readonly container?: string | null | undefined;
@@ -1437,7 +1440,7 @@ function applyFlags(
   return project;
 }
 
-/** `align`, `justify`, `weight` and `span` (`null` clears one): the child's own layout, not geometry. */
+/** `align`, `justify`, `weight`, `weightFill` and `span` (`null` clears one): the child's own layout, not geometry. */
 function applyChildLayout(
   p: Project,
   id: string,
@@ -1448,6 +1451,7 @@ function applyChildLayout(
     ...(args.align === undefined ? {} : { align: args.align }),
     ...(args.justify === undefined ? {} : { justify: args.justify }),
     ...(args.weight === undefined ? {} : { weight: args.weight }),
+    ...(args.weightFill === undefined ? {} : { weightFill: args.weightFill }),
     ...(args.span === undefined ? {} : { span: args.span }),
   };
   const keys = Object.keys(patch);

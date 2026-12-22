@@ -324,6 +324,7 @@ export const MARKING_KEYS: readonly string[] = [
   'align',
   'justify',
   'weight',
+  'weightFill',
   'span',
   'root',
   'perspectives',
