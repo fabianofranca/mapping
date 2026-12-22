@@ -672,6 +672,8 @@ function flagIsInline(entity: string, field: string): boolean {
     entity === 'annotation' &&
     !field.startsWith(VALUES_FIELD_PREFIX) &&
     field !== 'parentAnnotationId' &&
-    field !== 'parentRole'
+    field !== 'parentRole' &&
+    // The style has its own row (`StyleField`), which draws `below`.
+    field !== 'style'
   );
 }

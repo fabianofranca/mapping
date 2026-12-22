@@ -106,27 +106,12 @@ export function StyleField({
             ))}
             {onConfigure && <option value={CONFIGURE}>{t('style.configure')}</option>}
           </Select>
-          {style !== undefined && (
-            <div class="style-summary">
-              <span class="muted">{styleSummary(style.name, changes)}</span>
-              <Button
-                size="sm"
-                disabled={readOnly || changes === 0}
-                title={t('style.resetTip')}
-                onClick={() => actions.resetStyle(annotation.id)}
-              >
-                {t('style.reset')}
-              </Button>
-              <Button
-                size="sm"
-                disabled={readOnly}
-                title={t('style.detachTip')}
-                onClick={() => actions.detachStyle(annotation.id)}
-              >
-                {t('style.detach')}
-              </Button>
-            </div>
-          )}
+          <StyleSummary
+            annotationId={annotation.id}
+            style={style}
+            changes={changes}
+            readOnly={readOnly}
+          />
         </>,
       )}
     </Property>
@@ -178,6 +163,44 @@ export function FieldStyleNote({
       <span class="style-mark" title={t('style.fromStyleTip', { name: style.name })}>
         {t('style.fromStyle')}
       </span>
+    </div>
+  );
+}
+
+/** The current style and how many values differ from it, with Reset and Detach. */
+function StyleSummary({
+  annotationId,
+  style,
+  changes,
+  readOnly,
+}: {
+  readonly annotationId: string;
+  /** Undefined with no style applied: nothing is drawn. */
+  readonly style: { readonly name: string } | undefined;
+  readonly changes: number;
+  readonly readOnly: boolean;
+}) {
+  const { actions } = useEditor();
+  if (style === undefined) return null;
+  return (
+    <div class="style-summary">
+      <span class="muted">{styleSummary(style.name, changes)}</span>
+      <Button
+        size="sm"
+        disabled={readOnly || changes === 0}
+        title={t('style.resetTip')}
+        onClick={() => actions.resetStyle(annotationId)}
+      >
+        {t('style.reset')}
+      </Button>
+      <Button
+        size="sm"
+        disabled={readOnly}
+        title={t('style.detachTip')}
+        onClick={() => actions.detachStyle(annotationId)}
+      >
+        {t('style.detach')}
+      </Button>
     </div>
   );
 }

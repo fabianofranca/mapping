@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addAnnotation,
+  addTableRow,
   addTypedAnnotation,
   applySpecialization,
   applyStyle,
@@ -15,6 +16,7 @@ import {
   renameMarking,
   setFieldValue,
   setMarkingRect,
+  setTableCell,
   type Project,
   type Proposal,
 } from '../../../src/model';
@@ -73,8 +75,12 @@ function scenario(
 }
 
 async function show(s: Scenario, id = 'M1', { connected = true } = {}) {
+  // The session reads each specialization from its own file.
+  const files = Object.fromEntries(
+    s.project.specializations.map((x) => [x.file, JSON.stringify(x.spec)]),
+  );
   const h = await showReviewPanel(
-    { project: s.project, proposals: [s.proposal] },
+    { project: s.project, proposals: [s.proposal], files },
     { level: 'item', id },
   );
   if (connected) {
@@ -142,7 +148,8 @@ const valueCases: readonly [string, (p: Project) => Project, string][] = [
   ['an object', (p) => setFieldValue(p, 'A1', 'box', { width: 2 }), 'box'],
   [
     'a table',
-    (p) => setFieldValue(p, 'A1', 'rows', [{ _id: 'R1', name: 'a', amount: 1 }]),
+    (p) =>
+      setTableCell(addTableRow(p, 'A1', 'rows', 'R1'), 'A1', 'rows', 'R1', 'name', 'a'),
     'rows',
   ],
 ];
