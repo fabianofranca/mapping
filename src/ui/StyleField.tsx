@@ -13,6 +13,7 @@ import {
   type SpecAnnotationType,
 } from '../model';
 import { Button, IconButton, Select } from './controls';
+import { drawnValue, useDetailsExtension } from './DetailsExtension';
 import { useEditor } from './EditorContext';
 import { Property } from './PropertyGrid';
 import { annotationDisplayName } from './typedText';
@@ -55,6 +56,7 @@ export function StyleField({
   onConfigure,
 }: StyleFieldProps) {
   const { actions } = useEditor();
+  const ext = useDetailsExtension();
   const id = useId();
   const style = styleOf(project, annotation);
   const type = typeOfAnnotation(project, annotation)?.type;
@@ -69,50 +71,63 @@ export function StyleField({
   };
   if (type === undefined || styleableFields(type).length === 0) return null;
   return (
-    <Property label={t('style.label')} for={id} fieldKey="$style">
-      <Select
-        id={id}
-        size="sm"
-        aria-label={t('style.picker', {
-          name: annotationDisplayName(project, annotation),
-        })}
-        disabled={readOnly}
-        value={style?.id ?? NONE}
-        onChange={(e) => {
-          const select = e.currentTarget;
-          choose(select.value, () => {
-            select.value = style?.id ?? NONE;
-          });
-        }}
-      >
-        <option value={NONE}>{t('style.none')}</option>
-        {stylesOf(project, annotation).map((s) => (
-          <option key={s.id} value={s.id}>
-            {s.name}
-          </option>
-        ))}
-        {onConfigure && <option value={CONFIGURE}>{t('style.configure')}</option>}
-      </Select>
-      {style !== undefined && (
-        <div class="style-summary">
-          <span class="muted">{styleSummary(style.name, changes)}</span>
-          <Button
+    <Property
+      label={t('style.label')}
+      for={id}
+      fieldKey="$style"
+      mark={ext?.mark(annotation.id, 'style')}
+      below={ext?.below(annotation.id, 'style')}
+    >
+      {drawnValue(
+        ext,
+        annotation.id,
+        'style',
+        <>
+          <Select
+            id={id}
             size="sm"
-            disabled={readOnly || changes === 0}
-            title={t('style.resetTip')}
-            onClick={() => actions.resetStyle(annotation.id)}
-          >
-            {t('style.reset')}
-          </Button>
-          <Button
-            size="sm"
+            aria-label={t('style.picker', {
+              name: annotationDisplayName(project, annotation),
+            })}
             disabled={readOnly}
-            title={t('style.detachTip')}
-            onClick={() => actions.detachStyle(annotation.id)}
+            value={style?.id ?? NONE}
+            onChange={(e) => {
+              const select = e.currentTarget;
+              choose(select.value, () => {
+                select.value = style?.id ?? NONE;
+              });
+            }}
           >
-            {t('style.detach')}
-          </Button>
-        </div>
+            <option value={NONE}>{t('style.none')}</option>
+            {stylesOf(project, annotation).map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+            {onConfigure && <option value={CONFIGURE}>{t('style.configure')}</option>}
+          </Select>
+          {style !== undefined && (
+            <div class="style-summary">
+              <span class="muted">{styleSummary(style.name, changes)}</span>
+              <Button
+                size="sm"
+                disabled={readOnly || changes === 0}
+                title={t('style.resetTip')}
+                onClick={() => actions.resetStyle(annotation.id)}
+              >
+                {t('style.reset')}
+              </Button>
+              <Button
+                size="sm"
+                disabled={readOnly}
+                title={t('style.detachTip')}
+                onClick={() => actions.detachStyle(annotation.id)}
+              >
+                {t('style.detach')}
+              </Button>
+            </div>
+          )}
+        </>,
       )}
     </Property>
   );

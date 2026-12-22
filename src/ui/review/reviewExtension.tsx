@@ -35,8 +35,15 @@ import type {
   TableRowsExtra,
 } from '../DetailsExtension';
 import { annotationDisplayName, annotationSummary } from '../typedText';
-import { FieldChangeBelow, FieldChangeFlag, FieldChangeRow } from './FieldChange';
-import { MergeValue } from './MergeValue';
+import {
+  FieldChangeBelow,
+  FieldChangeFlag,
+  FieldChangeRow,
+  IncomingBelow,
+  IncomingFlag,
+  IncomingRow,
+} from './FieldChange';
+import { IncomingValue, MergeValue } from './MergeValue';
 import { ChangeMark } from './ChangeMark';
 import { useEditor } from '../EditorContext';
 import { Flag } from './Flag';
@@ -45,6 +52,7 @@ import { removalFlag } from './removalState';
 import { useReviewOrigin } from './useReview';
 import { OtherChangesSection } from './OtherChanges';
 import { WholeDecision } from './ReviewHeader';
+import { ChangedControls } from './ReviewSummary';
 
 // The review in the Details extension point (phase 9.5): builds, for the shown item, what the
 // normal panel asks field by field (markers, badges, ghosts, sections that open, hidden
@@ -118,6 +126,8 @@ export interface ReviewExtensionArgs {
   /** The current project (where the annotations and the outgoing pairs come from). */
   readonly current: Project;
   readonly index: FieldChangeIndex;
+  /** What a merge brought in with no conflict (decision 89); empty outside a merge. */
+  readonly incoming: FieldChangeIndex;
   readonly view: ReviewView;
   readonly onShowCurrent: () => void;
   /** The open proposal (the name is struck through only while the removal is not rejected). */
@@ -285,6 +295,32 @@ function RemovedAnnotationCard({
   );
 }
 
+/**
+ * The change a merge brought in with no conflict for this field, when the proposal has none there (decisions 89 and
+ * 91: a new or removed entity has no field mark).
+ */
+function incomingChangeOf(
+  args: Pick<ReviewExtensionArgs, 'index' | 'incoming'>,
+  entityId: string,
+  field: string,
+): Change | null {
+  const own = args.index.entities.get(entityId);
+  if (own?.whole || own?.fields.has(field)) return null;
+  const e = args.incoming.entities.get(entityId);
+  return e && !e.whole ? (e.fields.get(field) ?? null) : null;
+}
+
+/** The field has no change (proposal or incoming) while its entity has others. */
+function isUnchanged(
+  args: Pick<ReviewExtensionArgs, 'index' | 'incoming'>,
+  entityId: string,
+  field: string,
+): boolean {
+  const sides = [args.index, args.incoming].map((i) => i.entities.get(entityId));
+  if (sides.some((e) => e?.whole || e?.fields.has(field))) return false;
+  return sides.some((e) => e !== undefined && e.fields.size > 0);
+}
+
 /** The Details extension for the item shown in the review. */
 export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
   const { index, project, current } = args;
@@ -302,6 +338,12 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
   );
 
   const below = (entityId: string, field: string) => {
+    const incoming = incomingChangeOf(args, entityId, field);
+    if (incoming) {
+      return flagIsInline(incoming.entity, field) ? null : (
+        <IncomingBelow change={incoming} field={field} />
+      );
+    }
     const e = index.entities.get(entityId);
     const c = e?.fields.get(field);
     return c && !e?.whole ? <FieldChangeBelow change={c} field={field} /> : null;
@@ -316,10 +358,18 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
 
   const value = (entityId: string, field: string) => {
     const c = conflictOf(entityId, field);
-    return c ? <MergeValue change={c} /> : null;
+    if (c) return <MergeValue change={c} />;
+    const incoming = incomingChangeOf(args, entityId, field);
+    return incoming ? <IncomingValue change={incoming} /> : null;
   };
 
   const row = (entityId: string, field: string) => {
+    const incoming = incomingChangeOf(args, entityId, field);
+    if (incoming) {
+      return flagIsInline(incoming.entity, field) ? (
+        <IncomingRow change={incoming} field={field} />
+      ) : null;
+    }
     const c = conflictOf(entityId, field);
     return c && flagIsInline(c.entity, field) ? (
       <FieldChangeRow change={c} field={field} />
@@ -327,6 +377,8 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
   };
 
   const mark = (entityId: string, field: string) => {
+    const incoming = incomingChangeOf(args, entityId, field);
+    if (incoming) return <IncomingFlag change={incoming} field={field} />;
     const e = index.entities.get(entityId);
     if (!e) return null;
     if (field === '') {
@@ -346,10 +398,8 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
     ) : null;
   };
 
-  const unchanged = (entityId: string, field: string): boolean => {
-    const e = index.entities.get(entityId);
-    return !!e && !e.whole && e.fields.size > 0 && !e.fields.has(field);
-  };
+  const unchanged = (entityId: string, field: string): boolean =>
+    isUnchanged(args, entityId, field);
 
   const sectionSummary = (section: DetailsSection): string | null => {
     let count = 0;
@@ -541,8 +591,10 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
     row,
     below,
     unchanged,
-    // The decision card and the flags live in the summary above the form (`ReviewSummary`).
-    header: () => null,
+    // The decision card and the flags live in the summary above the form (`ReviewSummary`); an item the proposal
+    // does not touch has no summary, so its "Only changed" and "Show values" for incoming fields go here.
+    header: (entityId) =>
+      entityId === args.id && !args.hasNode ? <ChangedControls id={entityId} /> : null,
     decision: (entityId) => {
       const whole = index.entities.get(entityId)?.whole;
       return whole && whole.entity === 'annotation' ? (
