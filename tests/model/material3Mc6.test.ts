@@ -3,6 +3,7 @@
 // `maxPerLine` (`maxItemsInEachRow`) and `maxLines`; the `alert-dialog` buttons with `wrap-reverse` (the
 // `AlertDialogFlowRow`: the confirm button goes above when it does not fit) and the `dropdown-menu` width by the widest
 // item (`IntrinsicSize.Max`), between 112 and 280. The tests were seen failing before the library changed.
+import { drawComposed } from '../support/material3Composed';
 import { describe, expect, it } from 'vitest';
 import {
   addComponentMarking,
@@ -21,7 +22,7 @@ import { buildCatalog, findEntry } from '../../src/model/catalog';
 import { emptyProject } from './fixtures';
 import { SPEC_FILE, files, spec, text } from '../support/material3Library';
 import { drawFitted, fittedSize, templateNodes } from '../support/material3Fitted';
-import type { Mode, Values } from '../support/material3Fitted';
+import type { Mode } from '../support/material3Fitted';
 
 const MODES: Mode[] = ['light', 'dark'];
 /** How the fit rounds: up, without letting floating-point noise add a px. */
@@ -297,16 +298,12 @@ describe('MC6 dropdown-menu — the width by the widest item, between 112 and 28
     leadingIcon: '',
     trailingIcon: '',
     enabled: 'true',
-    selected: 'false',
     ...extra,
   });
-  const menu = (items: ReturnType<typeof item>[], extra: Values = {}): Values =>
-    ({
-      composable: 'DropdownMenu',
-      expanded: 'true',
-      items,
-      ...extra,
-    }) as unknown as Values;
+  // The items are child markings: the menu hugs what they measure.
+  const composed = (items: ReturnType<typeof item>[], mode: Mode = 'light') =>
+    drawComposed('dropdown-menu', { expanded: 'true', items }, mode);
+  const widthOf = (items: ReturnType<typeof item>[]) => composed(items).parent.width;
   /** The width of an item text in the approximate measurer (label-large 14/20, weight 500, 0.1 tracking). */
   const textWidth = (label: string): number =>
     approximateMeasurer(
@@ -322,14 +319,14 @@ describe('MC6 dropdown-menu — the width by the widest item, between 112 and 28
       undefined,
     ).width;
 
-  it('sizing.width is hug in the menu and fill in the exposed field', () => {
+  it('sizing.width is hug in the menu and follows the anchor in the exposed one', () => {
     const entry = findEntry(buildCatalog(files), 'dropdown-menu')!;
     const sizing = entry.component!.sizing as { width: unknown };
     expect(sizing.width).toMatchObject({
       $if: { $eq: ['composable', 'ExposedDropdownMenu'] },
-      then: 'fill',
       else: 'hug',
     });
+    expect(JSON.stringify(sizing.width)).toContain('$anchor.width');
   }, 120_000);
 
   it('the width is that of the widest item plus the 12 on each side and the icon on the left', () => {
@@ -337,80 +334,49 @@ describe('MC6 dropdown-menu — the width by the widest item, between 112 and 28
       item('Edit', { leadingIcon: 'edit' }),
       item('Share with the team', { leadingIcon: 'share' }),
     ];
-    const fit = fittedSize('dropdown-menu', menu(items));
-    expect(fit.width).toBe(ceilFit(textWidth('Share with the team') + 12 + 24 + 12 + 12));
-    expect(fit.width).toBeGreaterThan(112);
-    expect(fit.width).toBeLessThan(280);
+    const width = widthOf(items);
+    expect(width).toBe(ceilFit(textWidth('Share with the team') + 12 + 24 + 12 + 12));
+    expect(width).toBeGreaterThan(112);
+    expect(width).toBeLessThan(280);
   });
 
   it('the width of the icon on the right also counts (24 and 12 of spacing)', () => {
     const items = [item('Save', { trailingIcon: 'check' })];
-    const fit = fittedSize('dropdown-menu', menu(items));
+    const width = widthOf(items);
     // 12 + text + 12 + 24 + 12 = 60 + the text, but never less than 112
-    expect(fit.width).toBe(Math.max(112, ceilFit(textWidth('Save') + 12 + 12 + 24 + 12)));
+    expect(width).toBe(Math.max(112, ceilFit(textWidth('Save') + 12 + 12 + 24 + 12)));
   });
 
   it('never falls below 112 nor exceeds 280', () => {
-    expect(fittedSize('dropdown-menu', menu([item('Ok')])).width).toBe(112);
-    const long = fittedSize(
-      'dropdown-menu',
-      menu([
-        item(
-          'An item with a text much longer than what fits in two hundred and eighty pixels',
-          { leadingIcon: 'edit' },
-        ),
-        item('Delete'),
-      ]),
-    );
-    expect(long.width).toBeLessThanOrEqual(280);
-    expect(long.width).toBeGreaterThan(200);
+    expect(widthOf([item('Ok')])).toBe(112);
+    const long = widthOf([
+      item(
+        'An item with a text much longer than what fits in two hundred and eighty pixels',
+        { leadingIcon: 'edit' },
+      ),
+      item('Delete'),
+    ]);
+    expect(long).toBeLessThanOrEqual(280);
+    expect(long).toBeGreaterThan(200);
   });
 
   it.each(MODES)(
-    'at the fitted size all items have the menu width and the long text grows in height, without warnings (%s)',
+    'all items have the menu width and the long text grows in height, without warnings (%s)',
     (mode) => {
-      const values = menu([
-        item('Edit', { leadingIcon: 'edit' }),
-        item(
-          'An item with a text much longer than what fits in two hundred and eighty pixels',
-          { trailingIcon: 'check' },
-        ),
-      ]);
-      const { drawing, box } = drawFitted('dropdown-menu', values, mode);
-      expect(drawing.warnings).toEqual([]);
-      const menuBox = boxOf(drawing, 'menu');
-      expect(menuBox.width).toBe(box.width);
-      const items = [...walk(drawing.root)].filter((n) => n.name === 'item' && n.visible);
-      expect(items).toHaveLength(2);
-      for (const node of items)
-        expect(absoluteBoxes(drawing.root).get(node.id)!.width).toBe(box.width);
-      expect(absoluteBoxes(drawing.root).get(items[1]!.id)!.height).toBeGreaterThan(48);
+      const { parent, kids, warnings } = composed(
+        [
+          item('Edit', { leadingIcon: 'edit' }),
+          item(
+            'An item with a text much longer than what fits in two hundred and eighty pixels',
+            { trailingIcon: 'check' },
+          ),
+        ],
+        mode,
+      );
+      expect(warnings).toEqual([]);
+      expect(kids).toHaveLength(2);
+      for (const kid of kids) expect(kid.width).toBe(parent.width);
+      expect(kids[1]!.height).toBeGreaterThan(48);
     },
   );
-
-  it('the exposed field keeps the marking width (fill), without fitting the width', () => {
-    const fit = fittedSize('dropdown-menu', {
-      composable: 'ExposedDropdownMenu',
-      expanded: 'true',
-      label: 'Country',
-      value: 'Brazil',
-      items: [
-        item('An item text that, on its own, would exceed the 200 width of the field'),
-      ],
-    } as unknown as Values);
-    expect(fit.width).toBe(200);
-  });
-
-  it('the "Items of different widths" example exists and draws without warnings, at the size and fitted', () => {
-    const catalog = buildCatalog(files);
-    const example = findEntry(catalog, 'dropdown-menu')?.examples.find(
-      (e) => e.name === 'Items of different widths',
-    );
-    expect(example).toBeDefined();
-    for (const mode of MODES) {
-      expect(
-        drawFitted('dropdown-menu', example!.values ?? {}, mode).drawing.warnings,
-      ).toEqual([]);
-    }
-  }, 120_000);
 });

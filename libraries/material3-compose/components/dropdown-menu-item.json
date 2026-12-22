@@ -1,0 +1,205 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 6,
+  "id": "dropdown-menu-item",
+  "name": "Dropdown menu item",
+  "description": "One item of a dropdown menu, at least 48 high: the leading icon, the text (wraps at the menu's width) and the trailing icon; 12 from the edges, 16 in an exposed menu.",
+  "size": {
+    "width": 200,
+    "height": 48
+  },
+  "sizing": {
+    "width": "fill",
+    "height": "hug"
+  },
+  "preview": {
+    "text": "Edit",
+    "leadingIcon": "edit",
+    "enabled": "true"
+  },
+  "template": {
+    "type": "frame",
+    "name": "item",
+    "width": "fill",
+    "height": "hug",
+    "minHeight": 48,
+    "layout": {
+      "type": "row",
+      "gap": 12,
+      "align": "center",
+      "padding": [
+        0,
+        {
+          "$field": "$slot.itemPadding",
+          "default": 12
+        }
+      ]
+    },
+    "children": [
+      {
+        "type": "rect",
+        "name": "state",
+        "position": "absolute",
+        "anchors": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+        },
+        "fill": {
+          "$token": "on-surface"
+        },
+        "opacity": {
+          "$switch": "interaction",
+          "cases": {
+            "hovered": {
+              "$token": "state-hover"
+            },
+            "focused": {
+              "$token": "state-focus"
+            }
+          },
+          "default": 0
+        },
+        "visible": {
+          "$and": [
+            {
+              "$not": {
+                "$eq": ["enabled", "false"]
+              }
+            },
+            {
+              "$or": [
+                {
+                  "$eq": ["interaction", "hovered"]
+                },
+                {
+                  "$eq": ["interaction", "focused"]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "type": "icon",
+        "name": {
+          "$field": "leadingIcon"
+        },
+        "width": 24,
+        "height": 24,
+        "color": {
+          "$if": {
+            "$eq": ["enabled", "false"]
+          },
+          "then": {
+            "$token": "on-surface"
+          },
+          "else": {
+            "$token": "on-surface-variant"
+          }
+        },
+        "opacity": {
+          "$if": {
+            "$eq": ["enabled", "false"]
+          },
+          "then": {
+            "$token": "state-disabled-content"
+          },
+          "else": 1
+        },
+        "visible": {
+          "$has": "leadingIcon"
+        }
+      },
+      {
+        "type": "text",
+        "name": "text",
+        "text": {
+          "$field": "text"
+        },
+        "width": "fill",
+        "height": "hug",
+        "font": {
+          "$token": "label-large",
+          "verticalAlign": "cap-middle"
+        },
+        "color": {
+          "$token": "on-surface"
+        },
+        "opacity": {
+          "$if": {
+            "$eq": ["enabled", "false"]
+          },
+          "then": {
+            "$token": "state-disabled-content"
+          },
+          "else": 1
+        }
+      },
+      {
+        "type": "icon",
+        "name": {
+          "$field": "trailingIcon"
+        },
+        "width": 24,
+        "height": 24,
+        "color": {
+          "$if": {
+            "$eq": ["enabled", "false"]
+          },
+          "then": {
+            "$token": "on-surface"
+          },
+          "else": {
+            "$token": "on-surface-variant"
+          }
+        },
+        "opacity": {
+          "$if": {
+            "$eq": ["enabled", "false"]
+          },
+          "then": {
+            "$token": "state-disabled-content"
+          },
+          "else": 1
+        },
+        "visible": {
+          "$has": "trailingIcon"
+        }
+      },
+      {
+        "type": "rect",
+        "name": "focus ring",
+        "position": "absolute",
+        "anchors": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+        },
+        "fill": "none",
+        "stroke": {
+          "color": {
+            "$token": "secondary"
+          },
+          "width": 3,
+          "align": "outside",
+          "offset": 2
+        },
+        "visible": {
+          "$and": [
+            {
+              "$not": {
+                "$eq": ["enabled", "false"]
+              }
+            },
+            {
+              "$eq": ["interaction", "focused"]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

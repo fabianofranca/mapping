@@ -1,0 +1,364 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 6,
+  "id": "segmented-button-item",
+  "name": "SegmentedButton",
+  "description": "One segment of a segmented button row, 40 high: the outline, full corners on the outer ends of the row, secondary container and a check when selected; without an icon it keeps the room of the check.",
+  "size": {
+    "width": 109,
+    "height": 40
+  },
+  "sizing": {
+    "width": "fill",
+    "height": 40
+  },
+  "preview": {
+    "label": "Day",
+    "selected": "true",
+    "enabled": "true"
+  },
+  "template": {
+    "type": "frame",
+    "name": "segment",
+    "width": "fill",
+    "height": 40,
+    "minWidth": 58,
+    "cornerRadius": [
+      {
+        "$if": {
+          "$field": "$sibling.first"
+        },
+        "then": {
+          "$token": "corner-full"
+        },
+        "else": 0
+      },
+      {
+        "$if": {
+          "$field": "$sibling.last"
+        },
+        "then": {
+          "$token": "corner-full"
+        },
+        "else": 0
+      },
+      {
+        "$if": {
+          "$field": "$sibling.last"
+        },
+        "then": {
+          "$token": "corner-full"
+        },
+        "else": 0
+      },
+      {
+        "$if": {
+          "$field": "$sibling.first"
+        },
+        "then": {
+          "$token": "corner-full"
+        },
+        "else": 0
+      }
+    ],
+    "fill": {
+      "$if": {
+        "$field": "selected"
+      },
+      "then": {
+        "$token": "secondary-container"
+      },
+      "else": "none"
+    },
+    "layout": {
+      "type": "none"
+    },
+    "children": [
+      {
+        "type": "rect",
+        "name": "state",
+        "anchors": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+        },
+        "fill": {
+          "$token": "on-secondary-container"
+        },
+        "opacity": {
+          "$switch": "$slot.interaction",
+          "cases": {
+            "hovered": {
+              "$token": "state-hover"
+            },
+            "focused": {
+              "$token": "state-focus"
+            },
+            "pressed": {
+              "$token": "state-pressed"
+            }
+          },
+          "default": 0
+        },
+        "visible": {
+          "$and": [
+            {
+              "$field": "selected"
+            },
+            {
+              "$not": {
+                "$eq": ["enabled", "false"]
+              }
+            },
+            {
+              "$or": [
+                {
+                  "$eq": ["$slot.interaction", "hovered"]
+                },
+                {
+                  "$eq": ["$slot.interaction", "focused"]
+                },
+                {
+                  "$eq": ["$slot.interaction", "pressed"]
+                }
+              ]
+            }
+          ]
+        },
+        "cornerRadius": [
+          {
+            "$if": {
+              "$field": "$sibling.first"
+            },
+            "then": {
+              "$token": "corner-full"
+            },
+            "else": 0
+          },
+          {
+            "$if": {
+              "$field": "$sibling.last"
+            },
+            "then": {
+              "$token": "corner-full"
+            },
+            "else": 0
+          },
+          {
+            "$if": {
+              "$field": "$sibling.last"
+            },
+            "then": {
+              "$token": "corner-full"
+            },
+            "else": 0
+          },
+          {
+            "$if": {
+              "$field": "$sibling.first"
+            },
+            "then": {
+              "$token": "corner-full"
+            },
+            "else": 0
+          }
+        ]
+      },
+      {
+        "type": "frame",
+        "name": "content",
+        "width": "fill",
+        "height": "fill",
+        "layout": {
+          "type": "row",
+          "gap": 8,
+          "padding": [
+            8,
+            {
+              "$if": {
+                "$or": [
+                  {
+                    "$field": "selected"
+                  },
+                  {
+                    "$has": "icon"
+                  }
+                ]
+              },
+              "then": 12,
+              "else": 25
+            }
+          ],
+          "align": "center",
+          "justify": "center"
+        },
+        "children": [
+          {
+            "type": "icon",
+            "name": {
+              "$if": {
+                "$field": "selected"
+              },
+              "then": "check",
+              "else": {
+                "$field": "icon"
+              }
+            },
+            "width": 18,
+            "height": 18,
+            "color": {
+              "$if": {
+                "$eq": ["enabled", "false"]
+              },
+              "then": {
+                "$token": "on-surface"
+              },
+              "else": {
+                "$if": {
+                  "$field": "selected"
+                },
+                "then": {
+                  "$token": "on-secondary-container"
+                },
+                "else": {
+                  "$token": "on-surface"
+                }
+              }
+            },
+            "opacity": {
+              "$if": {
+                "$eq": ["enabled", "false"]
+              },
+              "then": {
+                "$token": "state-disabled-content"
+              },
+              "else": 1
+            },
+            "visible": {
+              "$or": [
+                {
+                  "$field": "selected"
+                },
+                {
+                  "$has": "icon"
+                }
+              ]
+            }
+          },
+          {
+            "type": "text",
+            "name": "label",
+            "text": {
+              "$field": "label"
+            },
+            "font": {
+              "$token": "label-large",
+              "verticalAlign": "cap-middle",
+              "wrap": "none",
+              "maxLines": 1,
+              "ellipsis": true
+            },
+            "color": {
+              "$if": {
+                "$eq": ["enabled", "false"]
+              },
+              "then": {
+                "$token": "on-surface"
+              },
+              "else": {
+                "$if": {
+                  "$field": "selected"
+                },
+                "then": {
+                  "$token": "on-secondary-container"
+                },
+                "else": {
+                  "$token": "on-surface"
+                }
+              }
+            },
+            "opacity": {
+              "$if": {
+                "$eq": ["enabled", "false"]
+              },
+              "then": {
+                "$token": "state-disabled-content"
+              },
+              "else": 1
+            },
+            "visible": {
+              "$has": "label"
+            },
+            "height": "fill"
+          }
+        ]
+      },
+      {
+        "type": "rect",
+        "name": "outline",
+        "anchors": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+        },
+        "cornerRadius": [
+          {
+            "$if": {
+              "$field": "$sibling.first"
+            },
+            "then": {
+              "$token": "corner-full"
+            },
+            "else": 0
+          },
+          {
+            "$if": {
+              "$field": "$sibling.last"
+            },
+            "then": {
+              "$token": "corner-full"
+            },
+            "else": 0
+          },
+          {
+            "$if": {
+              "$field": "$sibling.last"
+            },
+            "then": {
+              "$token": "corner-full"
+            },
+            "else": 0
+          },
+          {
+            "$if": {
+              "$field": "$sibling.first"
+            },
+            "then": {
+              "$token": "corner-full"
+            },
+            "else": 0
+          }
+        ],
+        "fill": "none",
+        "stroke": {
+          "color": {
+            "$token": "outline"
+          },
+          "width": 1,
+          "align": "inside"
+        },
+        "opacity": {
+          "$if": {
+            "$eq": ["enabled", "false"]
+          },
+          "then": {
+            "$token": "state-disabled-container"
+          },
+          "else": 1
+        }
+      }
+    ]
+  }
+}

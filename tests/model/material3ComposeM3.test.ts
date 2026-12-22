@@ -47,7 +47,9 @@ const shared = buildCatalog(files);
 describe('M3 — selection and input in format 4', () => {
   it.each(M3)('%s is format 4, with no literal color and no literal family', (id) => {
     const raw = text(`components/${id}.json`);
-    expect(component(id).formatVersion).toBe(FORMAT_5_TYPES.has(id) ? 5 : 4);
+    // A5 of #5493 made the segments child markings: the row is format 6 and has no v1 to compare.
+    const format = id === 'segmented-button' ? 6 : FORMAT_5_TYPES.has(id) ? 5 : 4;
+    expect(component(id).formatVersion).toBe(format);
     expect(raw).not.toMatch(/"family"/);
     expect(raw).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(raw).not.toMatch(/rgba?\(/);
@@ -57,7 +59,7 @@ describe('M3 — selection and input in format 4', () => {
     expect(text(`components/${id}.json`)).not.toMatch(/"M\d[^"]{40,}"/);
   });
 
-  it.each(M3)(
+  it.each(M3.filter((id) => id !== 'segmented-button'))(
     '%s: fields, examples, preview, minSize and size equal to those of v1',
     (id) => {
       const before = (v1.components as Record<string, Rec>)[id]!;

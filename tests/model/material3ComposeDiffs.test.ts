@@ -3,7 +3,7 @@ import { approximateMeasurer, createDrawingCache, layoutTrees } from '../../src/
 import type { SceneNode } from '../../src/model/components/scene';
 import { absoluteBoxes, walk } from '../../src/model/components/scene';
 import { at, base, catalog, put } from '../support/material3Adoption';
-import { drawFitted, fittedSize } from '../support/material3Fitted';
+import { drawComposed } from '../support/material3Composed';
 
 // Decisions 16 to 18 of #5511 (B1): the progress indicator, the collapsed search bar and the segmented button
 // have Compose's sizes.
@@ -111,26 +111,24 @@ describe('search bar height (decision 17)', () => {
 describe('segmented button width (decision 18)', () => {
   const VALUES = {
     options: [
-      { label: 'Physical', icon: '', selected: 'true' },
-      { label: 'Digital', icon: '', selected: 'false' },
-      { label: 'Audio', icon: '', selected: 'false' },
+      { label: 'Physical', icon: null, selected: 'true' },
+      { label: 'Digital', icon: null, selected: 'false' },
+      { label: 'Audio', icon: null, selected: 'false' },
     ],
   };
 
   it('every segment reserves the check icon room: three equal segments of the content width', () => {
-    const fitted = fittedSize('segmented-button', VALUES);
-    const { drawing } = drawFitted('segmented-button', VALUES, 'light', {
-      width: fitted.width,
-      height: fitted.height,
+    const { parent, kids } = drawComposed('segmented-button', VALUES, 'light', {
+      width: 1000,
+      height: 100,
     });
-    const boxes = absoluteBoxes(drawing.root);
-    const cells = named(drawing.root, 'segment').map((n) => boxes.get(n.id)!);
-    expect(cells).toHaveLength(3);
-    const widths = cells.map((c) => c.width);
+    const widths = kids.map((k) => k.width);
+    expect(widths).toHaveLength(3);
     expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
     // The width the approximate measurer gives; the plan's figure (about 271, with Portuguese labels) is the real-font one.
-    expect(fitted.width).toBe(MEASURED_WIDTH);
+    expect(parent.width).toBe(MEASURED_WIDTH);
   });
 });
 
-const MEASURED_WIDTH = 337;
+// Three segments of the widest one ("Physical", 62.4 + 50), overlapping by 1.
+const MEASURED_WIDTH = 335;

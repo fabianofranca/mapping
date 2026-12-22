@@ -141,23 +141,8 @@ const RING: { id: string; values: Record<string, unknown>; node?: string }[] = [
   { id: 'search-bar', values: { style: 'bar' } },
   { id: 'search-bar', values: { style: 'docked' } },
   { id: 'switch', values: {} },
-  {
-    id: 'dropdown-menu',
-    values: {
-      style: 'menu',
-      expanded: 'true',
-      items: [
-        {
-          text: 'Edit',
-          leadingIcon: 'edit',
-          trailingIcon: '',
-          enabled: 'true',
-          selected: 'true',
-        },
-        { text: 'Delete', leadingIcon: 'delete', trailingIcon: '', enabled: 'true' },
-      ],
-    },
-  },
+  // A5 (#5493): the menu's ring is on the focused item.
+  { id: 'dropdown-menu-item', values: { text: 'Edit', leadingIcon: 'edit' } },
   // A4 (#5493): the drawer's ring moved to its destination, which gets `interaction` from the slot.
   { id: 'navigation-drawer-item', values: { label: 'Inbox', selected: 'true' } },
 ];

@@ -119,19 +119,46 @@ export function asVersion22(spec: Spec): Spec {
         { key: 'selected', type: 'enum', options: ['true', 'false'] },
       ],
     }) as SpecField;
+  // A5 (#5493): neither did the tab, segment and menu item types; their parents carried a table too.
+  const column = (key: string): SpecField =>
+    ({ key, label: key, type: 'string' }) as SpecField;
+  const flag = (key: string): SpecField =>
+    ({ key, label: key, type: 'enum', options: ['true', 'false'] }) as SpecField;
+  const icon = (type: string, table: string, key: string): SpecField =>
+    revert(type, { key, label: key, type: 'icon' } as SpecField, `${table}.${key}`);
+  const table = (key: string, columns: SpecField[]): SpecField =>
+    ({ key, label: key, type: 'table', columns }) as SpecField;
+  const rows = (type: string, key: string): SpecField =>
+    table(key, [column('label'), icon(type, key, 'icon'), flag('selected')]);
+  const A5_TABLES: Record<string, SpecField> = {
+    tabs: rows('tabs', 'items'),
+    'segmented-button': rows('segmented-button', 'options'),
+    'dropdown-menu': table('items', [
+      column('text'),
+      icon('dropdown-menu', 'items', 'leadingIcon'),
+      icon('dropdown-menu', 'items', 'trailingIcon'),
+      flag('enabled'),
+      flag('selected'),
+    ]),
+  };
   const PARENTS = [
     'navigation-bar',
     'short-navigation-bar',
     'navigation-rail',
     'navigation-drawer',
   ];
-  const isItem = (id: string): boolean => /navigation-(bar|rail|drawer)-item$/.test(id);
+  const isItem = (id: string): boolean =>
+    /navigation-(bar|rail|drawer)-item$/.test(id) ||
+    ['tab', 'leading-icon-tab', 'segmented-button-item', 'dropdown-menu-item'].includes(
+      id,
+    );
   const withItems = (t: SpecAnnotationType): SpecAnnotationType => {
     const out: SpecAnnotationType = { ...t };
     if (t.usage?.related !== undefined)
       out.usage = { ...t.usage, related: t.usage.related.filter((id) => !isItem(id)) };
-    if (!PARENTS.includes(t.id)) return out;
-    out.fields = [itemsTable(t.id), ...(t.fields ?? [])];
+    const own = A5_TABLES[t.id];
+    if (own === undefined && !PARENTS.includes(t.id)) return out;
+    out.fields = [own ?? itemsTable(t.id), ...(t.fields ?? [])];
     // the item types did not exist: the content slot (if any) accepted anything
     if (t.slots !== undefined)
       out.slots = t.slots.map((slot) => ({ ...slot, accepts: undefined }));
@@ -143,11 +170,7 @@ export function asVersion22(spec: Spec): Spec {
     layers: layers.map((l) => ({
       ...l,
       annotationTypes: l.annotationTypes
-        .filter(
-          (t) =>
-            !t.id.endsWith('-navigation-bar-item') &&
-            !/navigation-(bar|rail|drawer)-item$/.test(t.id),
-        )
+        .filter((t) => !t.id.endsWith('-navigation-bar-item') && !isItem(t.id))
         .map((t) => oldIconType(withItems(t))),
     })),
     // a v22 spec cannot carry a migration beyond 22

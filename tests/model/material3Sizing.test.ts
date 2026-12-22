@@ -195,6 +195,11 @@ describe('the 28 other types keep their sizing (decision 20)', () => {
     expect(Object.keys(otherSizing).every((id) => !(id in TYPES))).toBe(true);
   });
 
+  // A5 of #5493: the tabs row grows with its tabs, and the exposed menu takes the width of its anchor.
+  const REDRAWN: Record<string, unknown> = {
+    tabs: { width: 'fill', height: 'hug' },
+  };
+
   it.each(Object.entries(otherSizing))('%s', (id, sizing) => {
     const file = files.find((f) => f.path === `components/${id}.json`)!;
     const found = (JSON.parse(file.text!) as { sizing?: unknown }).sizing ?? '__none__';
@@ -205,6 +210,11 @@ describe('the 28 other types keep their sizing (decision 20)', () => {
         '"composable","ExposedDropdownMenu"',
       ),
     ) as unknown;
-    expect(found).toEqual(renamed);
+    if (id === 'dropdown-menu') {
+      expect(found).toMatchObject({ width: { else: 'hug' } });
+      expect(JSON.stringify(found)).toContain('$anchor.width');
+      return;
+    }
+    expect(found).toEqual(REDRAWN[id] ?? renamed);
   });
 });

@@ -257,7 +257,7 @@ describe('R25.43 and R25.44: the screen folders of the guide', () => {
 
   it('m3-tela-st: one error, the structural type with a component', () => {
     expect(issues(st)).toEqual([
-      'material3-compose.spec.json:layers[2].annotationTypes[26].structural:a structural type does not draw: it cannot have a component',
+      'material3-compose.spec.json:layers[2].annotationTypes[27].structural:a structural type does not draw: it cannot have a component',
     ]);
   });
 
@@ -269,6 +269,6 @@ describe('R25.43 and R25.44: the screen folders of the guide', () => {
         .filter((e) => e.message === MSG_15)
         .map((e) => e.path)
         .sort(),
-    ).toEqual(['icons', 'layers[2].annotationTypes[26].structural', 'tokens']);
+    ).toEqual(['icons', 'layers[2].annotationTypes[27].structural', 'tokens']);
   }, 30_000);
 });

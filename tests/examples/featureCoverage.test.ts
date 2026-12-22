@@ -276,23 +276,20 @@ const MISSING_TODAY: string[] = [
   'spec:migrations[].steps[].op=copy-field',
   // Steps that create markings (formatVersion 47, delivery #5493, A1): the Material 3 library adopts them in A4 to A6;
   // covered by tests/model/migrationChildren.test.ts.
-  'spec:migrations[].steps[].op=fields-to-anchor',
-  'spec:migrations[].steps[].anchor',
-  'spec:migrations[].steps[].anchor.align',
   'spec:migrations[].steps[].anchor.align=center',
   'spec:migrations[].steps[].anchor.align=corner-end',
   'spec:migrations[].steps[].anchor.align=corner-start',
   'spec:migrations[].steps[].anchor.align=end',
-  'spec:migrations[].steps[].anchor.align=start',
-  'spec:migrations[].steps[].anchor.side',
-  'spec:migrations[].steps[].anchor.side=bottom',
   'spec:migrations[].steps[].anchor.side=end',
   'spec:migrations[].steps[].anchor.side=start',
   'spec:migrations[].steps[].anchor.side=top',
-  'spec:migrations[].steps[].fields',
   'spec:migrations[].steps[].property=align',
   'spec:migrations[].steps[].property=justify',
   'spec:migrations[].steps[].property=span',
+  // A5 (#5493): the tab row and the segmented row lay out child markings in a slot, so no distributed library
+  // repeats with a `repeat.layout` anymore; covered by tests/model/components.
+  'component:node.repeat.distribute',
+  'component:node.repeat.layout',
   // Component layout v4 (stage #747, CF2): the distributed libraries do not migrate to
   // format 4 in this stage ('Out' decision of #747); covered by
   // tests/model/components/layoutFidelity.test.ts, layoutV4Parse.test.ts and by script R25.

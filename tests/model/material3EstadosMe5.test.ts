@@ -38,8 +38,6 @@ function entryOf(id: string) {
   if (entry === undefined) throw new Error(`entry ${id} missing`);
   return entry;
 }
-const draw = (id: string, values: Values, mode: Mode) =>
-  drawIn(catalog, entryOf(id), values as Record<string, string>, mode);
 
 /** The nodes with a name, without descending into an invisible node (one style draws at a time). */
 function visibleNamed(node: SceneNode, name: string, out: SceneNode[] = []): SceneNode[] {
@@ -62,19 +60,18 @@ const row = (label: string, icon: string, selected: boolean) => ({
 const items = [row('Home', 'home', true), row('Search', 'search', false)];
 const unselected = [row('Home', 'home', false), row('Search', 'search', false)];
 
-/** A4 of #5493: the item type of each navigation parent (the rail's depends on its style). */
+/** A4 and A5 of #5493: the item type of each parent (the rail's depends on its style, the tabs' on the icon place). */
 const ITEM_TYPES: Record<string, (v: Values) => string> = {
+  tabs: (v) => (v.iconPosition === 'leading' ? 'leading-icon-tab' : 'tab'),
   'navigation-bar': () => 'navigation-bar-item',
   'short-navigation-bar': () => 'short-navigation-bar-item',
   'navigation-rail': (v) =>
     v.style === 'rail' ? 'navigation-rail-item' : 'wide-navigation-rail-item',
   'navigation-drawer': () => 'navigation-drawer-item',
 };
-const isNavigation = (id: string): boolean => id in ITEM_TYPES;
-
 /**
- * The drawn roots that hold the state layers. `tabs` draws its rows itself (`items` table); the navigation parents have
- * their destinations as child markings (`rows`, with the `kid` values of the item type), laid out as the store does and
+ * The drawn roots that hold the state layers. The parents have
+ * their items as child markings (`rows`, with the `kid` values of the item type), laid out as the store does and
  * drawn with what the content slot provides (`interaction`): the roots are the destinations'.
  */
 function render(
@@ -84,17 +81,19 @@ function render(
   kid: Values,
   mode: Mode,
 ): { roots: SceneNode[]; warnings: string[] } {
-  if (!isNavigation(id)) {
-    const d = draw(id, { ...values, items: rows }, mode);
-    return { roots: [d.root], warnings: [...d.warnings] };
-  }
   const size = entryOf(id).component!.size;
   let n = 0;
   const empty = applySpecialization(emptyProject(), spec, {
     newId: () => `LS${++n}`,
     packageSpecName: 'material3-compose.spec.json',
   });
-  const base = addContainer(empty, { id: 'I1', file: null, ...size } as never);
+  // The image is taller than the row: a tabs row grows with its stacked tabs.
+  const base = addContainer(empty, {
+    id: 'I1',
+    file: null,
+    width: size.width,
+    height: Math.max(size.height, 200),
+  } as never);
   const put = (
     p: Project,
     mid: string,
@@ -120,10 +119,16 @@ function render(
       },
       approximateMeasurer,
     );
-  let p = put(base, 'P', id, values, null);
+  // `iconPosition` picks the tab type: it is not a field of the row.
+  const own = Object.fromEntries(
+    Object.entries(values).filter(([key]) => key !== 'iconPosition'),
+  );
+  let p = put(base, 'P', id, own, null);
   const itemType = ITEM_TYPES[id]!(values);
   rows.forEach((r, i) => {
-    p = put(p, `K${i}`, itemType, { ...r, ...kid }, 'P');
+    const { label, ...rest } = r;
+    const named = id === 'tabs' ? { ...rest, text: label } : r;
+    p = put(p, `K${i}`, itemType, { ...named, ...kid }, 'P');
   });
   p = layoutAfterOperation(base, p, projectCatalog, approximateMeasurer).project;
   const drawings = createDrawingCache()(
@@ -143,7 +148,7 @@ const layersOf = (r: { roots: SceneNode[] }) =>
 const json = (r: { roots: SceneNode[] }): string => JSON.stringify(r.roots);
 
 interface Variant {
-  /** The values of the parent (or of `tabs`, with its own fields). */
+  /** The values of the parent. */
   values: Values;
   /** The values every destination gets (the fields the item type owns). */
   kid?: Values;
@@ -247,18 +252,8 @@ describe('the layer stays behind the content where Compose draws it behind (indi
   });
 });
 
-describe('the catalog shows the state in the preview (the table comes from the preview)', () => {
-  it('tabs: previewValues + interaction draws the layer', () => {
-    const entry = entryOf('tabs');
-    for (const mode of MODES) {
-      const values = { ...(entry.previewValues ?? {}), interaction: 'pressed' };
-      expect(layersOf({ roots: [draw('tabs', values, mode).root] }), 'tabs').toHaveLength(
-        1,
-      );
-    }
-  });
-
-  // The destinations are child markings: the preview of each item type is the selected one, and the parent's
+describe('the catalog shows the state in the preview (the item comes from the preview)', () => {
+  // The items are child markings: the preview of each item type is the selected one, and the parent's
   // `interaction` reaches it through the content slot.
   it.each(Object.keys(ITEM_TYPES))(
     '%s: the preview of its item type + the parent interaction draws the layer',

@@ -1,9 +1,9 @@
 {
   "format": "mapping-component",
-  "formatVersion": 4,
+  "formatVersion": 6,
   "id": "dropdown-menu",
   "name": "Dropdown menu",
-  "description": "Menu on surface container with radius 4 and 48 items; in the exposed style, it is preceded by the text field (56, with label, value and arrow) it is attached to.",
+  "description": "Menu on surface container with radius 4, a popup anchored under its anchor (above it without room): the items are its child markings; the exposed style is as wide as the field it is anchored to.",
   "size": {
     "width": 200,
     "height": 160
@@ -13,7 +13,15 @@
       "$if": {
         "$eq": ["composable", "ExposedDropdownMenu"]
       },
-      "then": "fill",
+      "then": {
+        "$if": {
+          "$has": "$anchor.width"
+        },
+        "then": {
+          "$field": "$anchor.width"
+        },
+        "else": "fill"
+      },
       "else": "hug"
     },
     "height": "hug"
@@ -24,36 +32,12 @@
     "offset": {
       "main": 0,
       "cross": 0
-    }
+    },
+    "flip": true
   },
   "preview": {
     "composable": "DropdownMenu",
-    "expanded": "true",
-    "label": "",
-    "value": "",
-    "items": [
-      {
-        "text": "Edit",
-        "leadingIcon": "edit",
-        "trailingIcon": null,
-        "enabled": "true",
-        "selected": "false"
-      },
-      {
-        "text": "Share",
-        "leadingIcon": "share",
-        "trailingIcon": null,
-        "enabled": "true",
-        "selected": "false"
-      },
-      {
-        "text": "Delete",
-        "leadingIcon": "delete",
-        "trailingIcon": null,
-        "enabled": "true",
-        "selected": "false"
-      }
-    ]
+    "expanded": "true"
   },
   "template": {
     "type": "frame",
@@ -63,230 +47,6 @@
       "type": "column"
     },
     "children": [
-      {
-        "type": "frame",
-        "name": "field",
-        "width": "fill",
-        "height": 56,
-        "clip": true,
-        "visible": {
-          "$eq": ["composable", "ExposedDropdownMenu"]
-        },
-        "layout": {
-          "type": "none"
-        },
-        "children": [
-          {
-            "type": "rect",
-            "name": "background",
-            "anchors": {
-              "left": 0,
-              "right": 0,
-              "top": 0,
-              "bottom": 0
-            },
-            "cornerRadius": [
-              {
-                "$token": "corner-extra-small"
-              },
-              {
-                "$token": "corner-extra-small"
-              },
-              0,
-              0
-            ],
-            "fill": {
-              "$token": "surface-container-highest"
-            }
-          },
-          {
-            "type": "rect",
-            "name": "indicator",
-            "anchors": {
-              "left": 0,
-              "right": 0,
-              "top": 0,
-              "bottom": 0
-            },
-            "fill": "none",
-            "stroke": {
-              "color": {
-                "$if": {
-                  "$eq": ["interaction", "focused"]
-                },
-                "then": {
-                  "$token": "primary"
-                },
-                "else": {
-                  "$if": {
-                    "$eq": ["interaction", "hovered"]
-                  },
-                  "then": {
-                    "$token": "on-surface"
-                  },
-                  "else": {
-                    "$token": "on-surface-variant"
-                  }
-                }
-              },
-              "width": {
-                "$if": {
-                  "$eq": ["interaction", "focused"]
-                },
-                "then": 2,
-                "else": 1
-              },
-              "align": "inside",
-              "sides": ["bottom"]
-            }
-          },
-          {
-            "type": "frame",
-            "name": "row",
-            "anchors": {
-              "left": 0,
-              "right": 0,
-              "top": 0,
-              "bottom": 0
-            },
-            "layout": {
-              "type": "row",
-              "gap": 16,
-              "padding": [0, 12, 0, 16],
-              "align": "center"
-            },
-            "children": [
-              {
-                "type": "frame",
-                "name": "texts",
-                "width": "fill",
-                "height": "hug",
-                "layout": {
-                  "type": "column"
-                },
-                "children": [
-                  {
-                    "type": "text",
-                    "name": "label",
-                    "text": {
-                      "$field": "label"
-                    },
-                    "width": "fill",
-                    "font": {
-                      "size": {
-                        "$if": {
-                          "$has": "value"
-                        },
-                        "then": {
-                          "$token": "body-small.size"
-                        },
-                        "else": {
-                          "$token": "body-large.size"
-                        }
-                      },
-                      "weight": {
-                        "$if": {
-                          "$has": "value"
-                        },
-                        "then": {
-                          "$token": "body-small.weight"
-                        },
-                        "else": {
-                          "$token": "body-large.weight"
-                        }
-                      },
-                      "lineHeight": {
-                        "$if": {
-                          "$has": "value"
-                        },
-                        "then": {
-                          "$token": "body-small.lineHeight"
-                        },
-                        "else": {
-                          "$token": "body-large.lineHeight"
-                        }
-                      },
-                      "letterSpacing": {
-                        "$if": {
-                          "$has": "value"
-                        },
-                        "then": {
-                          "$token": "body-small.letterSpacing"
-                        },
-                        "else": {
-                          "$token": "body-large.letterSpacing"
-                        }
-                      },
-                      "verticalAlign": "cap-middle"
-                    },
-                    "color": {
-                      "$if": {
-                        "$eq": ["interaction", "focused"]
-                      },
-                      "then": {
-                        "$token": "primary"
-                      },
-                      "else": {
-                        "$token": "on-surface-variant"
-                      }
-                    },
-                    "visible": {
-                      "$has": "label"
-                    }
-                  },
-                  {
-                    "type": "frame",
-                    "name": "value (clipped)",
-                    "width": "fill",
-                    "height": "hug",
-                    "clip": true,
-                    "layout": {
-                      "type": "row"
-                    },
-                    "visible": {
-                      "$has": "value"
-                    },
-                    "children": [
-                      {
-                        "type": "text",
-                        "name": "value",
-                        "text": {
-                          "$field": "value"
-                        },
-                        "width": "hug",
-                        "font": {
-                          "$token": "body-large",
-                          "wrap": "none",
-                          "maxLines": 1,
-                          "verticalAlign": "cap-middle"
-                        },
-                        "color": {
-                          "$token": "on-surface"
-                        }
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "type": "icon",
-                "name": {
-                  "$if": {
-                    "$eq": ["expanded", "false"]
-                  },
-                  "then": "arrow_drop_down",
-                  "else": "arrow_drop_up"
-                },
-                "width": 24,
-                "height": 24,
-                "color": {
-                  "$token": "on-surface-variant"
-                }
-              }
-            ]
-          }
-        ]
-      },
       {
         "type": "frame",
         "name": "menu",
@@ -688,288 +448,22 @@
             "position": "absolute"
           },
           {
-            "type": "repeat",
+            "type": "slot",
+            "id": "content",
             "name": "items",
-            "field": "items",
-            "direction": "column",
             "width": "fill",
             "height": "hug",
-            "template": {
-              "type": "frame",
-              "name": "item",
-              "width": "fill",
-              "height": "hug",
-              "layout": {
-                "type": "none"
-              },
-              "fill": {
+            "layout": {
+              "type": "column"
+            },
+            "provide": {
+              "itemPadding": {
                 "$if": {
-                  "$and": [
-                    {
-                      "$eq": ["selected", "true"]
-                    },
-                    {
-                      "$not": {
-                        "$eq": ["enabled", "false"]
-                      }
-                    }
-                  ]
+                  "$eq": ["composable", "ExposedDropdownMenu"]
                 },
-                "then": {
-                  "$token": "secondary-container"
-                },
-                "else": "none"
-              },
-              "children": [
-                {
-                  "type": "frame",
-                  "name": "content",
-                  "width": "fill",
-                  "height": "hug",
-                  "minHeight": 48,
-                  "layout": {
-                    "type": "none"
-                  },
-                  "children": [
-                    {
-                      "type": "icon",
-                      "name": {
-                        "$field": "leadingIcon"
-                      },
-                      "width": 24,
-                      "height": 24,
-                      "color": {
-                        "$if": {
-                          "$eq": ["enabled", "false"]
-                        },
-                        "then": {
-                          "$token": "on-surface"
-                        },
-                        "else": {
-                          "$if": {
-                            "$eq": ["selected", "true"]
-                          },
-                          "then": {
-                            "$token": "on-secondary-container"
-                          },
-                          "else": {
-                            "$token": "on-surface-variant"
-                          }
-                        }
-                      },
-                      "opacity": {
-                        "$if": {
-                          "$eq": ["enabled", "false"]
-                        },
-                        "then": {
-                          "$token": "state-disabled-content"
-                        },
-                        "else": 1
-                      },
-                      "visible": {
-                        "$has": "leadingIcon"
-                      },
-                      "anchors": {
-                        "left": {
-                          "$if": {
-                            "$eq": ["composable", "ExposedDropdownMenu"]
-                          },
-                          "then": 16,
-                          "else": 12
-                        },
-                        "centerY": true
-                      }
-                    },
-                    {
-                      "type": "text",
-                      "name": "text",
-                      "text": {
-                        "$field": "text"
-                      },
-                      "width": "fill",
-                      "font": {
-                        "$token": "label-large",
-                        "verticalAlign": "cap-middle"
-                      },
-                      "color": {
-                        "$if": {
-                          "$eq": ["selected", "true"]
-                        },
-                        "then": {
-                          "$token": "on-secondary-container"
-                        },
-                        "else": {
-                          "$token": "on-surface"
-                        }
-                      },
-                      "opacity": {
-                        "$if": {
-                          "$eq": ["enabled", "false"]
-                        },
-                        "then": {
-                          "$token": "state-disabled-content"
-                        },
-                        "else": 1
-                      },
-                      "anchors": {
-                        "left": {
-                          "$if": {
-                            "$has": "leadingIcon"
-                          },
-                          "then": {
-                            "$if": {
-                              "$eq": ["composable", "ExposedDropdownMenu"]
-                            },
-                            "then": 52,
-                            "else": 48
-                          },
-                          "else": {
-                            "$if": {
-                              "$eq": ["composable", "ExposedDropdownMenu"]
-                            },
-                            "then": 16,
-                            "else": 12
-                          }
-                        },
-                        "right": {
-                          "$if": {
-                            "$has": "trailingIcon"
-                          },
-                          "then": {
-                            "$if": {
-                              "$eq": ["composable", "ExposedDropdownMenu"]
-                            },
-                            "then": 52,
-                            "else": 48
-                          },
-                          "else": {
-                            "$if": {
-                              "$eq": ["composable", "ExposedDropdownMenu"]
-                            },
-                            "then": 16,
-                            "else": 12
-                          }
-                        },
-                        "centerY": true
-                      },
-                      "height": "hug"
-                    },
-                    {
-                      "type": "icon",
-                      "name": {
-                        "$field": "trailingIcon"
-                      },
-                      "width": 24,
-                      "height": 24,
-                      "color": {
-                        "$if": {
-                          "$eq": ["enabled", "false"]
-                        },
-                        "then": {
-                          "$token": "on-surface"
-                        },
-                        "else": {
-                          "$if": {
-                            "$eq": ["selected", "true"]
-                          },
-                          "then": {
-                            "$token": "on-secondary-container"
-                          },
-                          "else": {
-                            "$token": "on-surface-variant"
-                          }
-                        }
-                      },
-                      "opacity": {
-                        "$if": {
-                          "$eq": ["enabled", "false"]
-                        },
-                        "then": {
-                          "$token": "state-disabled-content"
-                        },
-                        "else": 1
-                      },
-                      "visible": {
-                        "$has": "trailingIcon"
-                      },
-                      "anchors": {
-                        "right": {
-                          "$if": {
-                            "$eq": ["composable", "ExposedDropdownMenu"]
-                          },
-                          "then": 16,
-                          "else": 12
-                        },
-                        "centerY": true
-                      }
-                    }
-                  ]
-                },
-                {
-                  "type": "rect",
-                  "name": "state",
-                  "fill": {
-                    "$token": "on-secondary-container"
-                  },
-                  "opacity": {
-                    "$switch": "interaction",
-                    "cases": {
-                      "hovered": {
-                        "$token": "state-hover"
-                      },
-                      "focused": {
-                        "$token": "state-focus"
-                      }
-                    },
-                    "default": 0
-                  },
-                  "visible": {
-                    "$and": [
-                      {
-                        "$eq": ["selected", "true"]
-                      },
-                      {
-                        "$not": {
-                          "$eq": ["enabled", "false"]
-                        }
-                      },
-                      {
-                        "$not": {
-                          "$eq": ["interaction", "none"]
-                        }
-                      }
-                    ]
-                  }
-                },
-                {
-                  "type": "rect",
-                  "name": "focus ring",
-                  "fill": "none",
-                  "stroke": {
-                    "color": {
-                      "$token": "secondary"
-                    },
-                    "width": 3,
-                    "align": "outside",
-                    "offset": 2
-                  },
-                  "visible": {
-                    "$and": [
-                      {
-                        "$eq": ["selected", "true"]
-                      },
-                      {
-                        "$not": {
-                          "$eq": ["enabled", "false"]
-                        }
-                      },
-                      {
-                        "$eq": ["interaction", "focused"]
-                      }
-                    ]
-                  }
-                }
-              ]
+                "then": 16,
+                "else": 12
+              }
             }
           }
         ],

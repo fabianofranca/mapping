@@ -45,6 +45,7 @@ const withoutMoved = (values: Rec | undefined): Rec =>
   Object.fromEntries(
     Object.entries(values ?? {}).filter(([k]) => !MOVED_TO_ITEMS.includes(k)),
   );
+const REDRAWN = ['tabs', 'dropdown-menu'];
 const BAD_WARNING =
   // pt-BR kept: 'não cabe' is the pt-BR text of the warning emitted by src/model
   /não cabe|text larger than the box|unknown icon|stretched icon|does not exist in the specialization tokens/i;
@@ -62,7 +63,7 @@ const shared = buildCatalog(files);
 describe('M4 — navigation and lists in format 4', () => {
   it.each(M4)('%s is format 4, with no literal color and no literal family', (id) => {
     const raw = text(`components/${id}.json`);
-    expect(component(id).formatVersion).toBe(4);
+    expect(component(id).formatVersion).toBe(REDRAWN.includes(id) ? 6 : 4);
     expect(raw).not.toMatch(/"family"/);
     expect(raw).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(raw).not.toMatch(/rgba?\(/);
@@ -72,19 +73,8 @@ describe('M4 — navigation and lists in format 4', () => {
     expect(text(`components/${id}.json`)).not.toMatch(/"M\d[^"]{40,}"/);
   });
 
-  // ME4 gave the `dropdown-menu` items a `selected` column: the preview carries it (otherwise the drawing warns "field not provided").
-  const withoutAddedPreview = (id: string, preview: unknown): unknown => {
-    const p = preview as { items?: Rec[] } | undefined;
-    if (id !== 'dropdown-menu' || p?.items === undefined) return preview;
-    return {
-      ...p,
-      items: p.items.map((row) =>
-        Object.fromEntries(Object.entries(row).filter(([k]) => k !== 'selected')),
-      ),
-    };
-  };
-
-  it.each(M4)(
+  // A5 of #5493 redrew the tabs and the dropdown menu (their items are child markings): no v1 to compare.
+  it.each(M4.filter((id) => !REDRAWN.includes(id)))(
     '%s: fields, examples, preview, minSize and size equal to those of v1',
     (id) => {
       const before = (v1.components as Record<string, Rec>)[id]!;
@@ -129,7 +119,7 @@ describe('M4 — navigation and lists in format 4', () => {
       const v1Preview = nav
         ? withoutMoved(before.preview as Rec)
         : (before.preview as Rec);
-      expect(withoutAddedPreview(id, now.preview)).toEqual(
+      expect(now.preview).toEqual(
         previewWithCurrentText(
           renameV1Values(
             id,

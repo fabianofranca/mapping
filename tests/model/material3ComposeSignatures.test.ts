@@ -170,7 +170,10 @@ describe('Material 3 (Compose): the library without sheets (decision 14 of #1079
     expect(Object.values(type.code?.compose?.params ?? {})).not.toContain('enabled');
     expect(Object.keys(type.code?.compose?.params ?? {})).not.toContain('enabled');
     expect(fieldOf(type, 'enabled')?.notices ?? []).toEqual([]);
-    expect(type.code?.compose?.notes ?? '').toContain('enabled');
+    // A5 of #5493: the segments are child markings, and `enabled` is a field of theirs.
+    const item = typeOf('segmented-button-item');
+    expect(fieldOf(item, 'enabled')).toBeDefined();
+    expect(item.code?.compose?.notes ?? '').toContain('enabled');
   });
 
   it('get_code_hints writes the swipe-to-dismiss `state` with its remember call and the initial value', () => {
