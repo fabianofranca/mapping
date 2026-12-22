@@ -104,13 +104,17 @@ describe('structure preview of empty layout containers', () => {
 
   it.each([
     'top-app-bar',
-    'bottom-sheet',
     'switch',
     'swipe-to-dismiss',
     'lazy-column',
     'pull-to-refresh',
   ])('%s draws as before', (id) => {
     expect(samples(draw(id).root)).toHaveLength(0);
+  });
+
+  it('bottom-sheet draws sample blocks in its `content` slot, empty since its items are children', () => {
+    // A6 (#5493): the `items` table became list-item children of `content`.
+    expect(samples(draw('bottom-sheet').root)).toHaveLength(3);
   });
 
   it('bottom-app-bar draws sample blocks only in its `actions` row slot', () => {
