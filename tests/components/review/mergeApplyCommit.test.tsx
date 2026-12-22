@@ -1,9 +1,16 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PROPOSAL_MERGE_FORMAT_VERSION, type Proposal } from '../../../src/model';
+import {
+  PROPOSAL_MERGE_FORMAT_VERSION,
+  buildMergeProposal,
+  mergeProjects,
+  renameMarking,
+  type Proposal,
+} from '../../../src/model';
 import { locale } from '../../../src/store/settings';
 import type { MergeInProgressState } from '../../../src/store/gitHistory';
 import { ReviewBar } from '../../../src/ui/review/ReviewBar';
+import { sampleProject } from '../../model/fixtures';
 import { decided } from '../../model/proposalFixtures';
 import { richScenario } from '../../store/proposalHarness';
 import { DEFAULT_PLAN, fakeHistory } from '../history/historyFake';
@@ -407,5 +414,54 @@ describe('an ended restore review concludes like a merge, with no line (stage #5
       expect(history.spies.addPendingConclusion).toHaveBeenCalledWith(RID, false),
     );
     expect(history.spies.concludeMerge).not.toHaveBeenCalled();
+  });
+});
+
+describe('Conclude merge… with an unsaved draft (stage #5731, decision 82)', () => {
+  async function openWithDraft() {
+    connect(MERGE);
+    const base = sampleProject();
+    const result = mergeProjects(
+      base,
+      renameMarking(base, 'M1', 'Ours M1'),
+      renameMarking(base, 'M1', 'Theirs M1'),
+    );
+    if ('refused' in result) throw new Error('merge refused');
+    const proposal = {
+      ...buildMergeProposal(result, { id: 'P1', createdAt: '2026-11-29T12:00:00.000Z' }),
+      baseRevision: 3,
+    };
+    const h = await openReviewHarness({
+      project: result.project,
+      proposals: [proposal],
+      files,
+    });
+    h.review.open('P1');
+    renderInEditor(h, <ReviewBar onExit={() => {}} />);
+    const id = [...h.review.derived.conflictIds.value][0] as string;
+    await act(async () => {
+      await h.review.decide({ level: 'change', id }, 'accepted');
+    });
+    act(() => h.review.openDraft(id));
+    act(() => h.review.select({ level: 'proposal', id: null }));
+    return { h, id };
+  }
+
+  it('the button goes to the draft, says so and concludes nothing', async () => {
+    const { h, id } = await openWithDraft();
+    fireEvent.click(applyCommit() as HTMLButtonElement);
+    await flush();
+    expect(h.review.selected.value).toEqual({ level: 'change', id });
+    expect(h.review.markRequest.value?.changeId).toBe(id);
+    expect(h.ui.toast.value).toBe('Save or cancel your edit first');
+    expect(h.review.derived.proposal.value?.status).toBe('open');
+    expect(h.review.drafts.value.has(id)).toBe(true);
+  });
+
+  it('once the draft is gone it concludes', async () => {
+    const { h, id } = await openWithDraft();
+    act(() => h.review.dropDraft(id));
+    fireEvent.click(applyCommit() as HTMLButtonElement);
+    await waitFor(() => expect(h.review.derived.proposal.value?.status).toBe('applied'));
   });
 });

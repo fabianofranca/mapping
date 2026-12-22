@@ -167,12 +167,38 @@ export function useDecideVisible(): (state: 'accepted' | 'rejected') => void {
   };
 }
 
+/**
+ * An unsaved edit holds the conclusion (stage #5731, decision 82): goes to the first conflict that has one, opens it
+ * and says so. `true` when it held.
+ */
+function useHoldForDraft(): () => boolean {
+  const { review, ui, canvas } = useEditor();
+  return () => {
+    const drafts = review.drafts.peek();
+    const conflicts = review.derived.conflictIds.peek();
+    const order = review.derived.order.peek();
+    const [first] = [...drafts.keys()]
+      .filter((id) => conflicts.has(id))
+      .sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
+    if (first === undefined) return false;
+    review.select({ level: 'change', id: first });
+    openToolWindow('changes');
+    openToolWindow('details');
+    review.requestMark(first);
+    canvas.current?.centerSelection();
+    showToast(ui, t('review.merge.edit.unsaved'));
+    return true;
+  };
+}
+
 /** "Apply accepted": one undo entry; when blocked, leads to the problem. */
 export function useApplyAccepted(): () => Promise<boolean> {
   const { review, ui } = useEditor();
   const { report } = useReviewCommands();
   const showProblem = useShowProblem();
+  const holdForDraft = useHoldForDraft();
   return async () => {
+    if (holdForDraft()) return false;
     if (!review.derived.canApply.peek()) {
       if (review.derived.validation.peek()?.ok === false) {
         report('blocked');
@@ -210,8 +236,9 @@ export function concludedText(status: 'applied' | 'rejected', merge = false): st
 export function useConcludeReview(): () => Promise<boolean> {
   const { review, ui } = useEditor();
   const { report } = useReviewCommands();
+  const holdForDraft = useHoldForDraft();
   return async () => {
-    if (!review.derived.canConclude.peek()) return false;
+    if (holdForDraft() || !review.derived.canConclude.peek()) return false;
     const result = await review.conclude();
     if (!result) return false;
     if (!result.ok) {

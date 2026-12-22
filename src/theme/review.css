@@ -2684,3 +2684,27 @@ del.identity-name {
 .annotation-header > .merge-value {
   flex: 1 1 0;
 }
+
+/* The draft's control takes the width of the line; its message sits right under it (stage #5731, decision 78). */
+.merge-edit-control {
+  min-width: 0;
+}
+
+.merge-edit-control .input {
+  width: 100%;
+  min-width: 0;
+}
+
+/* The tag list takes its place in the line: floating, it would cover Save and Cancel. */
+.merge-edit-control .tag-input {
+  min-width: 0;
+}
+
+.merge-edit-control .tag-options {
+  position: static;
+}
+
+.tag-options-empty {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+}

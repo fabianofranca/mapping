@@ -27,6 +27,7 @@ import type { ProjectStorage } from '../storage/types';
 import { reportError } from '../utils/report';
 import { readSetting, writeSetting } from '../utils/safeStorage';
 import { createReviewDerived, type ReviewDerived, type ReviewView } from './derived';
+import { createEditDraft, type EditDraft } from './editDraft';
 import type { MergeIncoming } from './mergeIncoming';
 import type {
   ApplyResult,
@@ -227,6 +228,11 @@ export interface ReviewState {
    * one "Undo". `null` if no proposal is open.
    */
   decideEdited(changeId: string, value: JsonValue): Promise<DecisionResult | null>;
+  /** The unsaved edits of the open review, by change (stage #5731, decision 81). Nothing of them is stored. */
+  readonly drafts: ReadonlySignal<ReadonlyMap<string, EditDraft>>;
+  /** Opens the draft of a change, from its saved edit, else ours; an open one stays. */
+  openDraft(changeId: string): void;
+  dropDraft(changeId: string): void;
   /** Decides what the list shows (with active filters, only the visible ones; without filters, the whole proposal). */
   decideVisible(state: 'accepted' | 'rejected' | null): Promise<DecisionResult | null>;
   /** Undoes the last decision in a single write. `false` if it no longer applies (someone decided afterwards). */
@@ -461,6 +467,15 @@ export function createReviewState(session: ProjectSession): ReviewState {
   // The new conflicts the person dismissed in the notice (X) and whether they dismissed the superseded one.
   const staleDismissed = signal<ReadonlySet<string>>(NO_CONFLICTS);
   const supersededDismissed = signal(false);
+  const drafts = signal<ReadonlyMap<string, EditDraft>>(new Map());
+  const dropDrafts = (ids: readonly string[]): void => {
+    if (!ids.some((id) => drafts.peek().has(id))) return;
+    drafts.value = new Map([...drafts.peek()].filter(([id]) => !ids.includes(id)));
+  };
+  /** A side chosen on a field drops its unsaved edit; a bulk choice (`decideMany`) keeps it (decision 81). */
+  const dropChosen = ({ level, id }: ReviewTarget): void => {
+    if (level === 'change' && id) dropDrafts([id]);
+  };
   // Only the proposals of this copy count as seen (that of a new copy is new, G1).
   const seen = signal<ReadonlySet<string>>(seenOf(readMemory(), scope));
 
@@ -665,6 +680,7 @@ export function createReviewState(session: ProjectSession): ReviewState {
       mergeFilter.value = 'conflicts';
       incoming.value = null;
       inMemory.value = null;
+      drafts.value = new Map();
       store.setReviewing(null);
     });
   }
@@ -713,7 +729,25 @@ export function createReviewState(session: ProjectSession): ReviewState {
     return id === null ? Promise.resolve(null) : run(id);
   };
 
+  const openDraft = (changeId: string): void => {
+    const p = derived.proposal.peek();
+    const project = store.committed.peek();
+    if (!p || !project || drafts.peek().has(changeId)) return;
+    const change = proposalIndex(p).changes.get(changeId);
+    if (!change) return;
+    // The saved edit, else ours (whatever side is chosen).
+    // A saved empty value is an edit too: only no edit at all falls back to ours.
+    const saved = p.decisions[changeId]?.value;
+    const start =
+      saved !== undefined ? saved : derived.situation.peek().get(changeId)?.current;
+    const draft = createEditDraft(project, change, start);
+    if (draft) drafts.value = new Map(drafts.peek()).set(changeId, draft);
+  };
+
   const state: ReviewState = {
+    drafts,
+    openDraft,
+    dropDraft: (changeId) => dropDrafts([changeId]),
     proposalId,
     selected,
     decidable,
@@ -895,17 +929,20 @@ export function createReviewState(session: ProjectSession): ReviewState {
       remember();
     },
 
-    decide: (target, state) =>
-      withOpen((id) =>
+    decide: (target, state) => {
+      dropChosen(target);
+      return withOpen((id) =>
         proposalActions.decide(id, target, state).then((r) => record(id, r, state)),
-      ).then((result) => result ?? NOT_OPEN),
+      ).then((result) => result ?? NOT_OPEN);
+    },
 
-    decideMany: (targets, state) =>
-      withOpen(async (id) =>
+    decideMany: (targets, state) => {
+      return withOpen(async (id) =>
         targets.length === 0
           ? ({ ok: false, error: 'unknown-target' } as const)
           : record(id, await proposalActions.decideMany(id, targets, state), state),
-      ),
+      );
+    },
 
     decideEdited: (changeId, value) =>
       withOpen(async (id) =>

@@ -27,6 +27,7 @@ import { annotationSourceLabel } from './typedText';
 import { useFollowRef } from './useFollowRef';
 import { MentionBox } from './MentionBox';
 import { TagSetField } from './TagSetField';
+import { useControlError, useDraft } from './fieldActions';
 import { takesMentions } from './people/personOptions';
 import { useMentions } from './people/usePeople';
 import { placeholderOf } from './detailsFields';
@@ -206,6 +207,19 @@ function stringLists(field: SpecSimpleColumn, linked: SimpleEditorProps['linked'
 }
 
 /**
+ * Whether the text takes the multi-line editor. In a draft the shape is the one it opened with: a swap when the focus
+ * leaves would move "Save" and lose the click. Only Shift+Enter (`asked`) makes it taller, and it stays so.
+ */
+function useMultiline(text: string, asked: boolean): boolean {
+  const long = text.includes('\n') || text.length > MULTILINE_MIN_LENGTH;
+  const inDraft = useDraft() !== null;
+  const held = useRef(long);
+  if (asked) held.current = true;
+  if (inDraft) return held.current;
+  return asked || long;
+}
+
+/**
  * Editor of an annotation `string` field: one line; opens in several lines when the text already
  * has a break or exceeds `MULTILINE_MIN_LENGTH`, or when the person presses Shift+Enter (what
  * was typed stays, with the break). Only in annotation fields: the table cell stays
@@ -216,8 +230,8 @@ export function StringEditor(props: SimpleEditorProps) {
   const text = valueText(value);
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const multiline =
-    draft !== null || text.includes('\n') || text.length > MULTILINE_MIN_LENGTH;
+  const shownError = useControlError(error);
+  const multiline = useMultiline(text, draft !== null);
   const box = useRef<HTMLDivElement>(null);
   const refocus = useRef(false);
   // Enter saved in the single-line field and the value now needs several lines: the TEXTAREA is
@@ -296,9 +310,9 @@ export function StringEditor(props: SimpleEditorProps) {
           if (result.ok) setDraft(null);
         }}
       />
-      {error !== null && (
+      {shownError !== null && (
         <p class="field-error" role="alert">
-          {error}
+          {shownError}
         </p>
       )}
     </>
@@ -342,6 +356,105 @@ export interface SimpleEditorProps {
   };
 }
 
+interface NumberControlProps {
+  /** In a draft the text is checked, and written, at each keystroke. */
+  readonly draft: boolean;
+  readonly id: string | undefined;
+  readonly invalid: boolean;
+  readonly title: string | undefined;
+  readonly label: string;
+  readonly required: boolean;
+  readonly readOnly: boolean;
+  /** The stored number as text. */
+  readonly text: string;
+  /** Saves the typed text; `false` when it is not a number. */
+  readonly onText: (text: string) => boolean;
+}
+
+function NumberControl({
+  draft,
+  id,
+  invalid,
+  title,
+  label,
+  required,
+  readOnly,
+  text,
+  onText,
+}: NumberControlProps) {
+  // What is typed in a draft stays in the field, whatever number it already gave ("1," is 1 so far).
+  const [typed, setTyped] = useState(text);
+  const common = {
+    id,
+    size: 'sm' as const,
+    invalid,
+    title,
+    'aria-label': label,
+    'aria-required': required,
+    inputMode: 'decimal' as const,
+    disabled: readOnly,
+  };
+  if (!draft) return <TextField {...common} value={text} onCommit={onText} />;
+  return (
+    <TextField
+      {...common}
+      value={typed}
+      onInput={(e) => {
+        const next = e.currentTarget.value;
+        setTyped(next);
+        onText(next);
+      }}
+    />
+  );
+}
+
+interface DateControlProps extends NumberControlProps {
+  /** In a draft: whether the date is half-typed, which never reads as a value. */
+  readonly onBad: (half: boolean) => void;
+}
+
+function DateControl({
+  draft,
+  id,
+  invalid,
+  title,
+  label,
+  required,
+  readOnly,
+  text,
+  onBad,
+  onText,
+}: DateControlProps) {
+  // A half-typed date reads as "": writing the stored date back over it would put the deleted segment back.
+  const [half, setHalf] = useState(false);
+  return (
+    <TextField
+      id={id}
+      size="sm"
+      type="date"
+      invalid={invalid}
+      title={title}
+      aria-label={label}
+      aria-required={required}
+      disabled={readOnly}
+      value={half ? '' : text}
+      onChange={(e) => {
+        // Chromium fires `change` with "" for a half-typed date too: in a draft that is not a cleared one.
+        if (draft && e.currentTarget.validity?.badInput) return;
+        onText(e.currentTarget.value);
+      }}
+      {...(draft && {
+        // A half-typed date may never reach `change`: say so while it is typed.
+        onInput: (e: Event & { readonly currentTarget: HTMLInputElement }) => {
+          const next = e.currentTarget.validity?.badInput === true;
+          setHalf(next);
+          onBad(next);
+        },
+      })}
+    />
+  );
+}
+
 /** Editor of a simple field: text, number, date or options. */
 export function SimpleEditor({
   field,
@@ -364,6 +477,8 @@ export function SimpleEditor({
     setError(result.ok ? null : t('typed.invalidValue'));
     return result.ok;
   };
+  const draft = useDraft();
+  const shownError = useControlError(error);
   const required = field.required === true;
   const text = valueText(value);
   const bad = invalid || error !== null;
@@ -421,17 +536,16 @@ export function SimpleEditor({
       break;
     case 'number':
       editor = (
-        <TextField
+        <NumberControl
+          draft={draft !== null}
           id={id}
-          size="sm"
           invalid={bad}
           title={fullTitle}
-          aria-label={label}
-          aria-required={required}
-          inputMode="decimal"
-          disabled={readOnly}
-          value={text}
-          onCommit={(next) => {
+          label={label}
+          required={required}
+          readOnly={readOnly}
+          text={text}
+          onText={(next) => {
             const parsed = parseNumberInput(next);
             if (parsed === undefined) {
               setError(t('typed.invalidNumber'));
@@ -444,20 +558,17 @@ export function SimpleEditor({
       break;
     case 'date':
       editor = (
-        <TextField
+        <DateControl
+          draft={draft !== null}
           id={id}
-          size="sm"
-          type="date"
           invalid={bad}
           title={title}
-          aria-label={label}
-          aria-required={required}
-          disabled={readOnly}
-          value={text}
-          onChange={(e) => {
-            const next = e.currentTarget.value;
-            report(onSet(next === '' ? null : next));
-          }}
+          label={label}
+          required={required}
+          readOnly={readOnly}
+          text={text}
+          onBad={(half) => setError(half ? t('typed.invalidValue') : null)}
+          onText={(next) => report(onSet(next === '' ? null : next))}
         />
       );
       break;
@@ -536,9 +647,9 @@ export function SimpleEditor({
   return (
     <>
       {editor}
-      {error && (
+      {shownError && (
         <p class="field-error" role="alert">
-          {error}
+          {shownError}
         </p>
       )}
     </>

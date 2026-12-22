@@ -112,6 +112,11 @@ const ALLOWLIST = [
   // The reference preview shows the real project (PG3): the item lives on a page the open one cuts away.
   'src/ui/RefPreviewWindow.tsx',
   'src/ui/review/ReviewPanel.tsx',
+  // `useProblem` (stage #5731, D4): `mergeEditProblem` checks the edited value on the project that gets
+  // written; the shown one is the preview of the sides chosen.
+  'src/ui/review/MergeEdit.tsx',
+  // `useEdit` (stage #5731, D4): whether the field has Edit is judged on the project that gets written.
+  'src/ui/review/MergeOptions.tsx',
   // The shared review item (TW5): the other side of the item and the extension's current project are the committed one.
   'src/ui/review/reviewItem.tsx',
   // `revealReviewItem` (stage #2802, PP4): in the Current view the open perspective is judged on the committed
