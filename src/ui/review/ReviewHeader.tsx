@@ -574,7 +574,7 @@ export function IdentityFlags({
   );
 }
 
-/** The side every conflict of the level shares, or `null` while they differ, one has none or one is edited. */
+/** The side every change of the level shares, or `null` while they differ, one has none or one is edited. */
 function sharedSide(
   p: Pick<Proposal, 'decisions'>,
   ids: readonly string[],
@@ -587,7 +587,10 @@ function sharedSide(
   return shared ? first : null;
 }
 
-/** Ours | Theirs in the header of a merge level: decides every conflict below it, in one decision. */
+/**
+ * Ours | Theirs in the header of a merge level: decides every change below it, in one decision. A level with a
+ * conflict also holds what goes with it (the annotations of a removed marking), which is no conflict by itself.
+ */
 function MergeHeaderSide({
   ids,
   name,
@@ -768,7 +771,7 @@ function DecisionHeader({ target, whole = null }: ReviewHeaderProps) {
   // In a merge the rejected side is Ours: nothing to explain, so no note is suggested.
   const rejected = origin !== 'merge' && (summary?.rejected ?? 0) > 0;
   const reason = !open ? t('review.closedReason') : t('review.appliedReason');
-  const conflictIds = ids.filter((id) => d.conflictIds.value.has(id));
+  const conflicted = ids.some((id) => d.conflictIds.value.has(id));
 
   return (
     <section class="review-header" aria-label={t('review.details.decision')}>
@@ -788,8 +791,8 @@ function DecisionHeader({ target, whole = null }: ReviewHeaderProps) {
         {summary && <HeaderSummary proposal={p} ids={ids} summary={summary} />}
       </div>
       <div class="review-header-actions">
-        {origin === 'merge' && conflictIds.length > 0 ? (
-          <MergeHeaderSide ids={conflictIds} name={name} disabled={disabled} />
+        {origin === 'merge' && conflicted ? (
+          <MergeHeaderSide ids={ids} name={name} disabled={disabled} />
         ) : (
           <DecisionControl
             variant="text"
