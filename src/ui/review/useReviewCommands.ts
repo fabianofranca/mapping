@@ -8,11 +8,20 @@ import { proposalErrorMessage } from '../labels';
 import { openToolWindow } from '../toolWindowLayout';
 import { reviewOrigin } from './reviewOrigin';
 
+/**
+ * A merge and a restore are read in the Changes window, with the bottom panel closed, and never in
+ * Proposals (stage #5731, decisions 4 and 41).
+ */
+export function isChangesReview(proposal: Parameters<typeof reviewOrigin>[0]): boolean {
+  const origin = reviewOrigin(proposal);
+  return origin === 'merge' || origin === 'restore';
+}
+
 /** How long a review error warning stays in view. */
 export const REVIEW_ERROR_MS = 6000;
 
 export interface ReviewCommands {
-  /** Opens the proposal in the review: Details, Proposals outside a merge, its conversation. */
+  /** Opens the proposal in the review: Details, Proposals for an agent proposal, its conversation. */
   openReview(proposalId: string): boolean;
   /** Shows the message of a refused action. */
   report(error: ProposalActionError, path?: string): void;
@@ -38,7 +47,7 @@ function reportOpenError(
 }
 
 /**
- * Opens the proposal in the review (Details; Proposals outside a merge) and warns by toast when it
+ * Opens the proposal in the review (Details; Proposals for an agent proposal) and warns by toast when it
  * cannot; `inMemory` opens that proposal from memory, with nothing read or written in `proposals/`. Not a hook: it serves the click of a citation chip, which has the editor context at hand.
  */
 export function openReviewIn(
@@ -58,8 +67,8 @@ export function openReviewIn(
   // Edit is unavailable during a review (stage #3181, decision 15): it opens in View.
   setEditing(ui, false);
   openToolWindow('details');
-  // A merge never appears in Proposals: it is read in Changes and Details (decision 35).
-  if (reviewOrigin(review.derived.proposal.peek()) !== 'merge') {
+  // A merge or a restore never appears in Proposals: it is read in Changes and Details (decision 35).
+  if (reviewOrigin(review.derived.proposal.peek()) === 'agent') {
     openToolWindow('proposals');
   }
   // The conversation of the proposal (the card's own, or the first one that linked it) stays in

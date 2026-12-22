@@ -5,8 +5,8 @@ import { useMediaQuery } from '../useMediaQuery';
 import { MERGE_KEYS, REVIEW_KEYS } from './DecisionControl';
 import { useDecidable, useReviewOrigin } from './useReview';
 
-// The shortcut foot of a review: under the Proposals list in an agent proposal (and in a restore
-// or a History comparison), under the Changes list in a merge (stage #5731, decisions 13 and 55).
+// The shortcut foot of a review: under the Proposals list in an agent proposal (and in a History
+// comparison), under the Changes list in a merge and a restore (stage #5731, decisions 13, 41, 55).
 
 type Entry = readonly [key: string, label: string];
 
@@ -44,19 +44,20 @@ function readOnlyEntries(): readonly Entry[] {
 /**
  * Footer with the main shortcuts (desktop). Under Proposals, in a narrow window (same threshold
  * as `ReviewBar`) it shows only the first three, on one line; the others still work by keyboard
- * and in Help › Shortcuts. A merge always lists its six, wrapping as needed.
+ * and in Help › Shortcuts. Under Changes (a merge or a restore) all are listed, wrapping as needed.
  */
 export function ReviewShortcuts() {
   const { review } = useEditor();
   const decidable = useDecidable();
-  const merge = useReviewOrigin() === 'merge';
+  const origin = useReviewOrigin();
+  const merge = origin === 'merge';
   const narrow = useMediaQuery(`(max-width: ${BREAKPOINTS.compact}px)`);
   const all = merge
     ? mergeEntries()
     : decidable
       ? acceptEntries(review.derived.canConclude.value)
       : readOnlyEntries();
-  const compact = narrow && !merge;
+  const compact = narrow && !merge && origin !== 'restore';
   const items = compact ? all.slice(0, 3) : all;
   return (
     <div

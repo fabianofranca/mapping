@@ -293,16 +293,16 @@ export function setChangesAvailable(available: boolean): void {
 }
 
 /**
- * A merge review of the live project also gets the Changes window (stage #5229, RV6, D37). A flag of its
- * own: `App` rewrites the History one on every render.
+ * A merge or restore review of the live project also gets the Changes window (stage #5229, RV6, D37;
+ * stage #5731, decision 41). A flag of its own: `App` rewrites the History one on every render.
  */
-const mergeReviewChangesSignal = signal(false);
+const reviewChangesSignal = signal(false);
 
 /** The window can be shown for the open project. */
 export function isToolWindowAvailable(id: ToolWindowId): boolean {
   if (id === 'history') return historyAvailableSignal.value;
   if (id === 'changes') {
-    return changesAvailableSignal.value || mergeReviewChangesSignal.value;
+    return changesAvailableSignal.value || reviewChangesSignal.value;
   }
   return true;
 }
@@ -393,7 +393,7 @@ const isLeftWindow = (id: ToolWindowId): boolean => WINDOW_SIDE[id] === 'left';
 const isBottomWindow = (id: ToolWindowId): boolean => WINDOW_SIDE[id] === 'bottom';
 
 /**
- * The bottom panel as it was when a merge review closed it (#5731, decision 33), kept in memory:
+ * The bottom panel as it was when a merge or restore review closed it (#5731, decision 33), kept in memory:
  * which window was open, if any, and the tab.
  */
 let bottomBeforeReview: {
@@ -458,7 +458,7 @@ export function setReviewLayout(on: boolean): void {
 }
 
 /**
- * A merge review closes the bottom panel, remembering it. The person may open any window during
+ * A merge or restore review closes the bottom panel, remembering it. The person may open any window during
  * the review; entering again keeps the first memory.
  */
 export function enterBottomReview(): void {
@@ -496,16 +496,19 @@ export function enterHistoryLayout(): void {
   openIds.value = next;
 }
 
-/** A merge review opened: Changes is available and takes the left column (the windows there come back after). */
-export function enterMergeReviewLayout(): void {
-  mergeReviewChangesSignal.value = true;
+/**
+ * A merge or restore review opened: Changes is available and takes the left column (the windows there
+ * come back after).
+ */
+export function enterChangesReviewLayout(): void {
+  reviewChangesSignal.value = true;
   enterHistoryLayout();
 }
 
-/** The merge review closed: Changes goes away and the left windows come back. */
-export function leaveMergeReviewLayout(): void {
-  if (!mergeReviewChangesSignal.value) return;
-  mergeReviewChangesSignal.value = false;
+/** The merge or restore review closed: Changes goes away and the left windows come back. */
+export function leaveChangesReviewLayout(): void {
+  if (!reviewChangesSignal.value) return;
+  reviewChangesSignal.value = false;
   leaveHistoryLayout();
 }
 

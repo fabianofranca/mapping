@@ -15,7 +15,7 @@ import {
   hideToolWindow,
   isToolWindowAvailable,
   leaveBottomReview,
-  leaveMergeReviewLayout,
+  leaveChangesReviewLayout,
   openToolWindows,
   openWindowOf,
   showToolWindow,
@@ -318,7 +318,7 @@ describe('giving the bottom panel back with Details closed (#5731, decision 33)'
   // The memory is module state: the tests above unmount the panel with a merge still open.
   beforeEach(() => {
     leaveBottomReview();
-    leaveMergeReviewLayout();
+    leaveChangesReviewLayout();
   });
 
   function Sync() {

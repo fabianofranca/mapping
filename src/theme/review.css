@@ -2440,7 +2440,8 @@ del.identity-name {
   font-weight: 600;
 }
 
-.changes-row-side {
+.changes-row-side,
+.changes-row-state {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -2451,6 +2452,17 @@ del.identity-name {
   color: var(--color-text-muted);
   background: var(--color-hover);
   border-radius: var(--radius-full);
+}
+
+/* The decision of a row of a restore review (stage #5731, decision 39): Undecided and Mixed stay muted. */
+.changes-row-state[data-decision='accepted'] {
+  color: var(--color-success);
+  background: var(--color-success-bg);
+}
+
+.changes-row-state[data-decision='rejected'] {
+  color: var(--color-danger);
+  background: var(--color-danger-bg);
 }
 
 /* A merge row has two lines (stage #5731, decision 44): the text, then its place and the side. */

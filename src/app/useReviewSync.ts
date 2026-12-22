@@ -3,14 +3,14 @@ import { useEffect } from 'preact/hooks';
 import { projectIndex, type ReviewTarget, type ReviewTree } from '../model';
 import {
   leaveBottomReview,
-  leaveMergeReviewLayout,
+  leaveChangesReviewLayout,
   setReviewLayout,
 } from '../store/toolWindows';
 import { resolveSelection, type Selection } from '../store/ui';
 import { useEditor } from '../ui/EditorContext';
 import { canvasSelectionOf, revealReviewItem } from '../ui/review/canvasSelection';
-import { isMergeProposal } from '../ui/review/mergeText';
 import { reviewOrigin } from '../ui/review/reviewOrigin';
+import { isChangesReview } from '../ui/review/useReviewCommands';
 
 // Connects the review to the rest of the editor: the bottom window layout (review height), the
 // Browse mode (Draw does not exist in read-only) and the selection in both directions —
@@ -50,18 +50,18 @@ export function useReviewSync(): void {
     [review, ui],
   );
 
-  // The end of a merge review gives the windows back even with Details hidden (`EditorPanel`
-  // enters the layout) or the project closing. Only the editor that saw the merge does it.
+  // The end of a merge or restore review gives the windows back even with Details hidden
+  // (`EditorPanel` enters the layout) or the project closing. Only the editor that saw it does it.
   useEffect(() => {
-    let merging = false;
+    let entered = false;
     const leave = () => {
-      if (!merging) return;
-      merging = false;
-      leaveMergeReviewLayout();
+      if (!entered) return;
+      entered = false;
+      leaveChangesReviewLayout();
       leaveBottomReview();
     };
     const stop = effect(() => {
-      if (isMergeProposal(review.derived.proposal.value)) merging = true;
+      if (isChangesReview(review.derived.proposal.value)) entered = true;
       else leave();
     });
     return () => {

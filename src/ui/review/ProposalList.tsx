@@ -71,13 +71,13 @@ function FolderUnavailable() {
 }
 
 /**
- * The list shows during a merge (decision 36), and the review under way has to end before another
- * opens: the id for the row actions to point at, and the text that says why.
+ * The list shows during a merge or a restore (decision 36), and the review under way has to end
+ * before another opens: the id for the row actions to point at, and the text that says why.
  */
 function useBlockedByReview() {
-  const merge = useReviewOrigin() === 'merge';
+  const origin = useReviewOrigin();
   const id = useId();
-  if (!merge) return { id: undefined, reason: null };
+  if (origin !== 'merge' && origin !== 'restore') return { id: undefined, reason: null };
   return {
     id,
     reason: (

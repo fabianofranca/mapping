@@ -22,6 +22,7 @@ import {
   groupKeys,
   kindCounts,
   kindsText,
+  decisionStateOf,
   mergeSideOf,
   visibleKey,
   type ChangesRow,
@@ -468,5 +469,66 @@ describe('changesRows › a renamed item', () => {
     const { rows } = rowsFor(base, after);
     const change = rows.find((r) => r.kind === 'change');
     expect(change?.kind === 'change' && change.text).toMatch(/^Renamed one/);
+  });
+});
+
+// Stage #5731, decision 39: a restore keeps the History page tree, each row with its decision.
+describe('changesRows of a restore', () => {
+  function restoreRows(
+    decide: (ids: string[]) => Record<string, 'accepted' | 'rejected'>,
+  ) {
+    const base = pagesProject();
+    const after = renameMarking(renameMarking(base, 'M5', 'Five'), 'M1', 'One');
+    const { proposal, names, pages, types } = rowsFor(base, after);
+    const decided = decide(proposal.changes.map((c) => c.id));
+    const restore = Object.fromEntries(
+      Object.entries(decided).map(([id, state]) => [id, { state, at: '' }]),
+    );
+    return changesRows({
+      names,
+      pages,
+      proposed: after,
+      types,
+      collapsed: new Set(),
+      restore,
+    });
+  }
+  const states = (rows: readonly ChangesRow[]) => rows.map((r) => r.state);
+
+  it('is the page tree, every row undecided, with no Conflicts nor Coming in directly', () => {
+    const rows = restoreRows(() => ({}));
+    expect(kinds(rows)).toEqual([
+      'page',
+      'container',
+      'change',
+      'page',
+      'container',
+      'change',
+    ]);
+    expect(states(rows).every((s) => s === 'undecided')).toBe(true);
+  });
+
+  it('gives each change its decision, up to its container and page', () => {
+    const rows = restoreRows(([a, b]) => ({
+      [a ?? '']: 'accepted',
+      [b ?? '']: 'rejected',
+    }));
+    const byPage = states(rows);
+    expect(new Set(byPage.slice(0, 3)).size).toBe(1);
+    expect(new Set(byPage.slice(3)).size).toBe(1);
+    expect([byPage[0], byPage[3]].sort()).toEqual(['accepted', 'rejected']);
+  });
+
+  it('keeps no state outside a restore', () => {
+    const base = pagesProject();
+    const { rows } = rowsFor(base, renameMarking(base, 'M1', 'One'));
+    expect(states(rows).every((s) => s === undefined)).toBe(true);
+  });
+
+  it('is Mixed when the changes under a row differ', () => {
+    const accepted = { state: 'accepted' as const, at: '' };
+    expect(decisionStateOf(['a', 'b'], { a: accepted })).toBe('mixed');
+    expect(decisionStateOf(['a'], { a: accepted })).toBe('accepted');
+    expect(decisionStateOf(['a', 'b'], {})).toBe('undecided');
   });
 });
