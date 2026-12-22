@@ -191,17 +191,23 @@ test('a merge with one conflict: prepare, decide, apply and commit', async ({ pa
 test('Discard merge brings the project back to HEAD', async ({ page }) => {
   await openHistory(page, merge, 2);
   const headDoc = (await diskMapping(page)).replace(/"revision":\s*\d+/, '"revision": 0');
+  const history = page.locator('[data-strip-window="history"]');
+  await expect(history).toHaveAttribute('aria-pressed', 'true');
   await prepareMerge(page);
   await expect(page.locator('[data-review-view]')).toBeVisible();
-  // Leave the review and open the History again: it shows the merge in progress.
+  // The merge review closes the bottom panel (#5731).
+  await expect(history).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('[data-window="proposals"]')).toHaveCount(0);
+  // Leaving the review brings History back: it shows the merge in progress.
   await page.getByRole('button', { name: 'Exit review' }).click();
-  await page.locator('[data-strip-window="history"]').click();
+  await expect(history).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-merge-in-progress]')).toBeVisible();
   await expect(page.locator('[data-merge-notice="own"]')).toBeVisible();
   await page.locator('[data-merge-discard]').click();
   await page.locator('[data-merge-discard-confirm]').click();
   await expect(page.locator('[data-merge-in-progress]')).toHaveCount(0);
   await expect(page.locator('[data-merge-notice]')).toHaveCount(0);
+  await expect(history).toHaveAttribute('aria-pressed', 'true');
   await onDisk(page, (dir) => {
     gitOn(dir, 'fsck', '--strict');
     // Discard writes `mapping.json` from HEAD's blob byte for byte (the session is suspended and the
