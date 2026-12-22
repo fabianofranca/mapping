@@ -239,8 +239,8 @@ describe('an edited conflict', () => {
   });
 
   it.each([
-    ['r', 'rejected'],
-    ['a', 'accepted'],
+    ['1', 'rejected'],
+    ['2', 'accepted'],
   ])('the key %s on a level above a field keeps it and says so', async (key, state) => {
     const h = await openPanel();
     const [first, second] = await edit(h);
