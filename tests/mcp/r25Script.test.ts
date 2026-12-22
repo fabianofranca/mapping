@@ -44,9 +44,9 @@ describe('R25.1 to R25.2: the material3-compose test library (fiel.mjs)', () => 
     );
     expect(components).toHaveLength(55);
     for (const file of components) {
-      // Version 27 (formatVersion 47): the components that use `fillMaxWidth` and the like are at formatVersion 5.
-      // A4 of #5493: the navigation item components are at formatVersion 6.
-      expect([4, 5, 6]).toContain(
+      // Version 27 (formatVersion 48): the components that use `fillMaxWidth` and the like are at formatVersion 5.
+      // A4 of #5493: the navigation item components are at formatVersion 7.
+      expect([4, 5, 6, 7]).toContain(
         readJson(join(dir, 'components', file))['formatVersion'],
       );
     }
@@ -101,7 +101,7 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     expect(withoutFieldOnlyInCode(data['warnings'])).toEqual([]);
     expect(data['summary']).toMatchObject({ types: 56, components: 55 });
     const spec = readJson(join(dir, 'material3-compose.spec.json'));
-    expect(spec['formatVersion']).toBe(47);
+    expect(spec['formatVersion']).toBe(48);
     expect(spec['tokens'].modes).toEqual(['light', 'dark']);
     expect(spec['tokens'].values.primary).toMatchObject({
       light: '#6750A4',

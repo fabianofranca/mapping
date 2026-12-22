@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 6,
+  "formatVersion": 7,
   "id": "wide-navigation-rail-item",
   "name": "Wide navigation rail item",
   "description": "One destination of the wide navigation rail: collapsed, the icon above the label (64 high); expanded, the icon beside the label in a 56 pill (20 from the edge). The rail says which one (`railExpanded`, from its initial value).",

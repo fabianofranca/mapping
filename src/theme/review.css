@@ -1258,7 +1258,7 @@
 }
 
 .review-note-hint {
-  flex: 1 1 0;
+  flex: 1 1 auto;
   min-width: 0;
   font: var(--t-text-small);
   color: var(--color-text-muted);

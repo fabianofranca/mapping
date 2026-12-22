@@ -3,11 +3,14 @@
 // key; an earlier file with them is refused, and the review lists the change as any marking field.
 import { describe, expect, it } from 'vitest';
 import {
+  PROPOSAL_ANCHOR_FORMAT_VERSION,
   PROPOSAL_CHILD_LAYOUT_FORMAT_VERSION,
   PROPOSAL_FORMAT_VERSIONS,
   PROPOSAL_FORMAT_VERSION,
+  PROPOSAL_MERGE_FORMAT_VERSION,
   addBackgroundContainer,
   applyAccepted,
+  buildMergeProposal,
   buildProposal,
   createMarking,
   decide,
@@ -125,5 +128,44 @@ describe('proposal with the marking’s own layout', () => {
     const item = tree.root.children[0]?.children[0];
     expect(item?.id).toBe('S1');
     expect(item?.changeIds).toHaveLength(2);
+  });
+});
+
+// An `anchor` value has its own `align` (stage #5702, A1): only a whole marking is read for the child-layout keys.
+describe('an aligned anchor is not the child’s own layout', () => {
+  const change = {
+    id: 'c1',
+    kind: 'update' as const,
+    entity: 'marking' as const,
+    entityId: 'S1',
+    imageId: 'c1',
+    markingId: 'S1',
+    field: 'anchor',
+    from: null,
+    to: { to: 'm1', side: 'end', align: 'center' },
+    requires: [],
+  };
+
+  it('asks for the anchor’s version, not the child layout’s', () => {
+    expect(proposalFormatVersionFor([change], 4)).toBe(PROPOSAL_ANCHOR_FORMAT_VERSION);
+    expect(usesChildLayout([change])).toBe(false);
+  });
+
+  it('is read in a formatVersion 20 file with no issue', () => {
+    const file = {
+      ...build(base, setChildLayout(base, 'S1', { align: 'stretch' })),
+      formatVersion: 20,
+      changes: [change],
+    };
+    const parsed = parseProposalText(JSON.stringify(file));
+    expect(parsed.ok ? [] : parsed.errors).toEqual([]);
+  });
+
+  it('keeps the merge proposal at the merge version', () => {
+    const proposal = buildMergeProposal(
+      { project: base, conflicts: [change], kept: [] },
+      { id: 'MERGE1', createdAt: AT },
+    );
+    expect(proposal.formatVersion).toBe(PROPOSAL_MERGE_FORMAT_VERSION);
   });
 });

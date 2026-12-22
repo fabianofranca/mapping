@@ -73,8 +73,8 @@ import { personValueProblem } from './personValue';
 import { FORMAT_PLACEHOLDER } from './codeParams';
 import {
   checkPlatformLayouts,
-  PLATFORM_LAYOUT_KEYS,
-  type PlatformLayoutKey,
+  FIELD_TO_MARKING_PROPERTIES,
+  type FieldToMarkingProperty,
   type SpecPlatformLayout,
 } from './specPlatformLayout';
 import type { ModelMessageTemplateCode } from './messages';
@@ -241,7 +241,10 @@ const PLAIN_SOURCES_VERSION = 22;
 // gate reads `SPEC_CHILD_LAYOUT_FORMAT_VERSION`): `platforms[].layout` (how a library writes a child's `weight`, `align`,
 // `justify` and `span` in its slot, see `specPlatformLayout.ts`) and the migration step `field-to-marking`; the first
 // is outside the version contract, the second covers a `removed-field` break like `remove-field`.
-// version 47 is 46 plus the migration steps that create markings of the delivery #5493, A1 (the number is provisional until
+// version 47 is 46 plus the weight fill of the stage #5622, WF4 (the number is provisional until the closing; every
+// gate reads `SPEC_WEIGHT_FILL_FORMAT_VERSION`): the `{weightFill}` placeholder (and `values.<layout type>.weightFill`)
+// in `platforms[].layout`, and the `weightFill` property of `field-to-marking`; outside the version contract.
+// version 48 is 47 plus the migration steps that create markings of the delivery #5493, A1 (the number is provisional until
 // the closing; every gate reads `SPEC_CHILD_MARKINGS_FORMAT_VERSION`): `rows-to-children`, `fields-to-children` and
 // `fields-to-anchor` (see `libraryChildMigrations.ts`); each covers the `removed-field` break of what it consumes.
 // The zod here is the source of truth; `docs/spec.schema.json` mirrors it for those who do not
@@ -256,12 +259,12 @@ export const SPEC_FORMAT = 'mapping-spec';
 /** Value used before the product rename: import still accepts it. */
 export const LEGACY_SPEC_FORMAT = 'mapeador-spec';
 /** Current format version (the one that the documentation and new examples use). */
-export const SPEC_FORMAT_VERSION = 47;
+export const SPEC_FORMAT_VERSION = 48;
 /** Versions accepted on import. */
 export const SPEC_FORMAT_VERSIONS = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
   25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46,
-  47,
+  47, 48,
 ] as const;
 /**
  * First `formatVersion` of the field resources of stage #5100 (provisional until the closing renumbers it): `placeholder`,
@@ -301,11 +304,17 @@ export const SPEC_NO_SIGNATURES_FORMAT_VERSION = 45;
  */
 export const SPEC_CHILD_LAYOUT_FORMAT_VERSION = 46;
 /**
+ * First `formatVersion` of the weight fill (stage #5622, WF4; provisional until the closing renumbers it): `{weightFill}`
+ * and `values.<layout type>.weightFill` in `platforms[].layout`, and `property: "weightFill"` in `field-to-marking`.
+ * Every gate reads this constant, never a bare number.
+ */
+export const SPEC_WEIGHT_FILL_FORMAT_VERSION = 47;
+/**
  * First `formatVersion` of the migration steps that create markings (delivery #5493, A1; provisional until the
  * closing renumbers it): `rows-to-children`, `fields-to-children` and `fields-to-anchor`. Every gate reads this
  * constant, never a bare number.
  */
-export const SPEC_CHILD_MARKINGS_FORMAT_VERSION = 47;
+export const SPEC_CHILD_MARKINGS_FORMAT_VERSION = 48;
 export type SpecFormatVersion = (typeof SPEC_FORMAT_VERSIONS)[number];
 
 export type SimpleFieldType =
@@ -535,7 +544,7 @@ export type SpecMigrationStep =
       op: 'field-to-marking';
       type: string;
       field: string;
-      property: PlatformLayoutKey;
+      property: FieldToMarkingProperty;
       values?: Record<string, string>;
     }
   // `SPEC_CHILD_MARKINGS_FORMAT_VERSION` only (delivery #5493, A1, decision 12): each row of the table `field` becomes a
@@ -3461,8 +3470,8 @@ const migrationStepShape = z.discriminatedUnion(
         op: z.literal('field-to-marking'),
         type: nonEmpty,
         field: nonEmpty,
-        property: z.enum(PLATFORM_LAYOUT_KEYS, {
-          error: 'use "weight", "align", "justify" or "span"',
+        property: z.enum(FIELD_TO_MARKING_PROPERTIES, {
+          error: 'use "weight", "align", "justify", "span" or "weightFill"',
         }),
         values: z.record(z.string(), nonEmpty).optional(),
       })
@@ -4653,6 +4662,7 @@ export const specSchema = z
       spec.platforms,
       spec.formatVersion,
       SPEC_CHILD_LAYOUT_FORMAT_VERSION,
+      SPEC_WEIGHT_FILL_FORMAT_VERSION,
       ctx,
     );
     // v44: `icon` on a layer. Before it, an error at the exact path.
@@ -4709,6 +4719,7 @@ export const specSchema = z
         valueMappingVersion: SPEC_VALUE_MAPPING_FORMAT_VERSION,
         childLayoutVersion: SPEC_CHILD_LAYOUT_FORMAT_VERSION,
         childMarkingsVersion: SPEC_CHILD_MARKINGS_FORMAT_VERSION,
+        weightFillVersion: SPEC_WEIGHT_FILL_FORMAT_VERSION,
       });
     }
     const layerIds = new Set<string>();

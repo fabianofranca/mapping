@@ -353,6 +353,7 @@ export const ROOT_KEYS = [
   'minSize',
   'sizing',
   'weight',
+  'weightFill',
   'screen',
   'anchor',
   'preview',
@@ -384,6 +385,7 @@ export const BASE_KEYS = [
   'maxHeight',
   'span',
   'weight',
+  'weightFill',
   'direction',
   'overflow',
   'position',
@@ -455,6 +457,7 @@ export const REPEAT_BASE_KEYS = [
   'maxHeight',
   'span',
   'weight',
+  'weightFill',
   'direction',
   'position',
 ];

@@ -511,6 +511,8 @@ describe('layoutAfterOperation: budget of 200 changed trees', () => {
       // Measured in the cloud (median of 9 rounds after a warm-up, each on a new version of the project): ~157 ms with
       // the one settle per pass, ~295 ms with the settle per tree. The cap is 3× the measurement; the growth case of
       // `tests/scale/model/modelGrowth.scale.ts` is what pins the shape of the cost.
+      // Measured again on 2026-12-21 with the child layout of #5491 (cloud container, 4 CPUs, Intel Xeon 2.10GHz; median of
+      // 30 interleaved rounds, #5702 E1): 285 ms, against 271 ms before #5491 on the same machine. The cap is unchanged.
       const texts = ['Ok', 'A somewhat longer label text'];
       const round = (i: number): number => {
         const before = { ...project };

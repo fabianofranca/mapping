@@ -22,7 +22,7 @@ export interface AnchorDefaultsUnits {
   readonly side?: AnchorSide;
   readonly align?: AnchorAlign;
   readonly offset?: { readonly main: number; readonly cross: number };
-  /** The component's `anchor.flip` (version 6): the snap uses the opposite side when the declared one passes the container. */
+  /** The component's `anchor.flip` (version 7): the snap uses the opposite side when the declared one passes the container. */
   readonly flip?: boolean;
 }
 

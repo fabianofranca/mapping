@@ -1297,6 +1297,8 @@ def cmd_cost(a):
     entry["cost"] = cost
     s.touch("meta")
     s.commit()
+    if (cost.get("model") or "").lower() in {f.lower() for f in MODEL_LADDER} and not cost.get("served"):
+        print(f"{a.session}: model={cost['model']} is an alias: add served=<last_served_model>, or the version is lost")
     if over_tester_limit(entry):
         print(f"acima do teto do testador ({TESTER_CONTEXT_LIMIT // 1000} mil): {a.session} {ctx}")
 
@@ -3500,8 +3502,8 @@ STORE_DEFAULT_TOOLS_CONFIG = {
             "tier_map": {
                 "lite": {"model": "claude-haiku-5-5", "effort": "low"},
                 "fast": {"model": "claude-haiku-5-5", "effort": "medium"},
-                "standard": {"model": "claude-sonnet-5-5", "effort": "medium"},
-                "reasoning": {"model": "claude-opus-5-5", "effort": "high"},
+                "standard": {"model": "claude-sonnet-5-6", "effort": "medium"},
+                "reasoning": {"model": "claude-opus-5-6", "effort": "high"},
             },
             "routing": {
                 "mode": "prefer",

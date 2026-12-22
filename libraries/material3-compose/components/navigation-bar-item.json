@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 6,
+  "formatVersion": 7,
   "id": "navigation-bar-item",
   "name": "Navigation bar item",
   "description": "One destination of the navigation bar: the 56 × 32 indicator in secondary container (the selected one) with the icon, and the label under it (8 between the items, set by the bar).",
