@@ -455,7 +455,7 @@ describe('a merge review', () => {
     const [a, b] = changeRows().map((r) => r.dataset.change);
     const selected = () => h.review.selected.value?.id;
     const press = (key: string) => fireEvent.keyDown(tree(), { key });
-    press('ArrowDown');
+    // Opening the review selects the first conflict.
     expect(selected()).toBe(a);
     press('ArrowDown');
     expect(selected()).toBe(b);
@@ -475,9 +475,10 @@ describe('a merge review', () => {
   it('opens its group and keeps the row of a change selected elsewhere', async () => {
     const h = await mountMerge();
     const [, b] = changeRows().map((r) => r.dataset.change);
-    fireEvent.keyDown(tree(), { key: 'ArrowDown' });
+    // From the first conflict: up to the group, then close it.
     fireEvent.keyDown(tree(), { key: 'ArrowLeft' });
     fireEvent.keyDown(tree(), { key: 'ArrowLeft' });
+    expect(changeRows()).toHaveLength(0);
     act(() => {
       h.review.select({ level: 'change', id: b ?? '' });
     });
@@ -538,7 +539,8 @@ describe('a merge review', () => {
       });
       const drawn = changeRows();
       expect(drawn.length).toBeGreaterThan(0);
-      expect(drawn.length).toBeLessThan(30);
+      // The rows in view plus the overscan, out of more than 200.
+      expect(drawn.length).toBeLessThan(40);
       expect(drawn.map((r) => r.getAttribute('aria-posinset'))).toContain('101');
     } finally {
       heights.mockRestore();

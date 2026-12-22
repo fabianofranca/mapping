@@ -433,9 +433,17 @@ function idsOfEntries(
  * everything under it.
  */
 export function changesRows(input: ChangesRowsInput): readonly ChangesRow[] {
-  const byId = new Map(input.names.proposal.changes.map((c) => [c.id, c]));
   const entries = entryOfChange(input.names.proposal);
   if (input.merge) return [...conflictRows(input, entries), ...incomingRows(input)];
+  return treeRows(input, entries);
+}
+
+/** The rows of the page tree. */
+function treeRows(
+  input: ChangesRowsInput,
+  entries: ReadonlyMap<string, ReviewEntry>,
+): readonly ChangesRow[] {
+  const byId = new Map(input.names.proposal.changes.map((c) => [c.id, c]));
   const rows: ChangesRow[] = [];
   for (const group of pageGroups(input)) {
     const expanded = !input.collapsed.has(group.key);

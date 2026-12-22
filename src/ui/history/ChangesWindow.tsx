@@ -187,6 +187,19 @@ function SideBadge({ side }: { readonly side: MergeSide | undefined }) {
   );
 }
 
+/** The second line of a merge row (decision 44): where the change is, then the side it took. */
+function PlaceLine({ row }: { readonly row: ChangeRow }) {
+  if (row.place === undefined) return null;
+  return (
+    <span class="changes-row-line2">
+      <span class="changes-row-place" title={row.place}>
+        {row.place}
+      </span>
+      <SideBadge side={row.side} />
+    </span>
+  );
+}
+
 interface Position {
   readonly setsize: number;
   readonly posinset: number;
@@ -262,6 +275,14 @@ function GroupRow(props: RowProps & { readonly row: Exclude<ChangesRow, ChangeRo
 const inPanel = (e: MouseEvent): boolean =>
   e.target instanceof Element && e.target.closest('[data-changes-panel]') !== null;
 
+/** The badge of a created item says since when, in History. */
+function createdLabel(
+  row: ChangeRow,
+  target: Parameters<typeof createdBadgeText>[0] | undefined,
+): string | undefined {
+  return row.entryKind === 'new' && target ? createdBadgeText(target) : undefined;
+}
+
 /**
  * An entry row (D2, D3): the text badge of its kind, one line of text with the full text as the tooltip
  * and a trailing chevron that says the row is clickable. A marking row selects the item; any other row
@@ -272,8 +293,7 @@ function ChangeRowView(props: RowProps & { readonly row: ChangeRow }) {
   const { open, review } = useEditor();
   const history = open.history;
   const changes = review.derived.proposal.value?.changes;
-  const label =
-    row.entryKind === 'new' && history ? createdBadgeText(history.target) : undefined;
+  const label = createdLabel(row, history?.target);
   const inline = useMemo(
     () =>
       expanded
@@ -306,14 +326,7 @@ function ChangeRowView(props: RowProps & { readonly row: ChangeRow }) {
       <span class="row-chevron" aria-hidden="true">
         <Icon name="chevronRight" />
       </span>
-      {row.place !== undefined && (
-        <span class="changes-row-line2">
-          <span class="changes-row-place" title={row.place}>
-            {row.place}
-          </span>
-          <SideBadge side={row.side} />
-        </span>
-      )}
+      <PlaceLine row={row} />
       {expanded && (
         <div class="changes-row-inline" data-changes-panel>
           <ChangeInline
@@ -495,7 +508,9 @@ function ChangesList({
   const tall = useMemo(
     () =>
       new Set(
-        rows.flatMap((r) => (r.kind === 'change' && r.place !== undefined ? [r.key] : [])),
+        rows.flatMap((r) =>
+          r.kind === 'change' && r.place !== undefined ? [r.key] : [],
+        ),
       ),
     [rows],
   );
@@ -603,7 +618,7 @@ function emptyText(merge: boolean, onlyConflicts: boolean): string {
 }
 
 /** The "new conflicts" notice of a merge review (decision 45): its button goes to the first of them. */
-function StaleChanges() {
+function StaleChanges({ root }: { readonly root: { current: HTMLElement | null } }) {
   const { review } = useEditor();
   const navigate = useReviewNavigate();
   return (
@@ -613,10 +628,9 @@ function StaleChanges() {
         if (first !== undefined) navigate({ level: 'change', id: first });
       }}
       // The X goes away with the notice: focus goes to the list, never to the body.
-      onDismiss={(from) => {
-        const list = from?.closest('.changes-window')?.querySelector<HTMLElement>('[role="tree"]');
+      onDismiss={() => {
         review.dismissStaleNotice();
-        list?.focus();
+        root.current?.querySelector<HTMLElement>('[role="tree"]')?.focus();
       }}
     />
   );
@@ -634,11 +648,12 @@ function ChangesContent({
   const { open, review } = useEditor();
   const projectHistory = useProjectHistory();
   const history = open.history;
+  const root = useRef<HTMLDivElement>(null);
   // The header counts entries (D21), not changes: a marking and its annotations are one.
   const entries = useHeaderEntries(names, incoming);
   return (
-    <div class="changes-window">
-      {merge && <StaleChanges />}
+    <div class="changes-window" ref={root}>
+      {merge && <StaleChanges root={root} />}
       {merge && <MergeFilterBar canAll={projectHistory !== null} />}
       <Header
         total={entries.length}
