@@ -3161,7 +3161,7 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fillMaxWidth", "fixed"],
-              "description": "wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth."
+              "description": "wrap (the default) and fillMaxWidth take all the available width, as Compose's pager does and fixed uses fixedWidth."
             },
             {
               "key": "fixedWidth",

@@ -6,18 +6,18 @@ Annotation type: `horizontal-pager` (Layout layer).
 
 ## Fields
 
-| Key                 | Label             | Type   | Required | Options                             | Default            | Description                                                                                             |
-| ------------------- | ----------------- | ------ | -------- | ----------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------- |
-| `contentPadding`    | contentPadding    | number | no       |                                     |                    | Inner padding of the pager in dp (PaddingValues). Empty = 0.                                            |
-| `pageSpacing`       | pageSpacing       | number | no       |                                     |                    | Space between the pages in dp (pageSpacing). Empty = 0.                                                 |
-| `verticalAlignment` | verticalAlignment | enum   | no       | `Top`, `CenterVertically`, `Bottom` | `CenterVertically` | How each page aligns on the vertical axis (Alignment).                                                  |
-| `userScrollEnabled` | userScrollEnabled | enum   | no       | `true`, `false`                     | `true`             | false locks the swipe (the page only changes by code).                                                  |
-| `reverseLayout`     | reverseLayout     | enum   | no       | `true`, `false`                     | `false`            | true starts from the last page.                                                                         |
-| `width`             | width             | enum   | no       | `wrap`, `fillMaxWidth`, `fixed`     | `wrap`             | wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth.            |
-| `fixedWidth`        | fixedWidth        | number | no       |                                     |                    | Width in dp when Width is fixed. Dragging the marking's edge writes it.                                 |
-| `height`            | height            | enum   | no       | `wrap`, `fillMaxHeight`, `fixed`    | `wrap`             | wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight.         |
-| `fixedHeight`       | fixedHeight       | number | no       |                                     |                    | Height in dp when Height is fixed. Dragging the marking's edge writes it.                               |
-| `snapPosition`      | snapPosition      | enum   | no       | `Start`, `Center`, `End`            |                    | Where the page comes to rest after a scroll (SnapPosition). Empty = Compose default (Start). Code only. |
+| Key                 | Label             | Type   | Required | Options                             | Default            | Description                                                                                                          |
+| ------------------- | ----------------- | ------ | -------- | ----------------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `contentPadding`    | contentPadding    | number | no       |                                     |                    | Inner padding of the pager in dp (PaddingValues). Empty = 0.                                                         |
+| `pageSpacing`       | pageSpacing       | number | no       |                                     |                    | Space between the pages in dp (pageSpacing). Empty = 0.                                                              |
+| `verticalAlignment` | verticalAlignment | enum   | no       | `Top`, `CenterVertically`, `Bottom` | `CenterVertically` | How each page aligns on the vertical axis (Alignment).                                                               |
+| `userScrollEnabled` | userScrollEnabled | enum   | no       | `true`, `false`                     | `true`             | false locks the swipe (the page only changes by code).                                                               |
+| `reverseLayout`     | reverseLayout     | enum   | no       | `true`, `false`                     | `false`            | true starts from the last page.                                                                                      |
+| `width`             | width             | enum   | no       | `wrap`, `fillMaxWidth`, `fixed`     | `wrap`             | wrap (the default) and fillMaxWidth take all the available width, as Compose's pager does and fixed uses fixedWidth. |
+| `fixedWidth`        | fixedWidth        | number | no       |                                     |                    | Width in dp when Width is fixed. Dragging the marking's edge writes it.                                              |
+| `height`            | height            | enum   | no       | `wrap`, `fillMaxHeight`, `fixed`    | `wrap`             | wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight.                      |
+| `fixedHeight`       | fixedHeight       | number | no       |                                     |                    | Height in dp when Height is fixed. Dragging the marking's edge writes it.                                            |
+| `snapPosition`      | snapPosition      | enum   | no       | `Start`, `Center`, `End`            |                    | Where the page comes to rest after a scroll (SnapPosition). Empty = Compose default (Start). Code only.              |
 
 ## Compose
 
@@ -61,6 +61,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 **How the drawing follows Compose**
 
+- With `width` `wrap` the pager takes the available width, as Compose's `HorizontalPager` does; with `height` `wrap` it is as tall as its tallest page.
 - `verticalAlignment` becomes the slot's `align` (`Top` `start`, `CenterVertically` `center`, `Bottom` `end`), by `$switch` (format 4: expression in `layout.align`); the default is `center`, as in Compose.
 - `pageSpacing` is the slot's `gap` and `contentPadding` is its `padding`; the slot is a `row`.
 - No color, font or radius is drawn.

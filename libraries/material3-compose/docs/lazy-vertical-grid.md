@@ -70,5 +70,5 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 - The columns have equal size: `columnWidth` (used without `minSize`) fixes the cell width (`GridCells.FixedSize`) and a child marking's `span` takes more than one column (`GridItemSpan`); cells of different widths do not exist.
 - `reverseLayout` stacks the lines in reverse order, keeping each line's own order; the reversed lines still start at the top of the box, while Compose with the default arrangement anchors them at the bottom. The horizontal grid (`LazyHorizontalGrid`) is not a field of this type.
-- A child whose width is `hug` is stretched to the cell width, as Compose measures it (`Constraints.fixedWidth`, `LazyGridMeasuredLineProvider.kt` lines 41 to 42); a child with a set width keeps it, at the start of the cell.
+- Every child takes the cell width, also one with a set width (`justify: stretch`), as Compose measures it (`Constraints.fixedWidth`, `LazyGridMeasuredLineProvider.kt` lines 41 to 42).
 - Scrolling and `state` do not exist in a static drawing: whatever goes past the box is clipped and there is no way to scroll to it. A grid has no main axis, so the layout ignores the children's `weight`.

@@ -56,7 +56,6 @@ describe('structure preview of empty layout containers', () => {
     'lazy-row',
     'lazy-vertical-grid',
     'flow-row',
-    'horizontal-pager',
   ];
 
   it.each(CONTAINERS)('%s has three 48 × 32 sample slot blocks', (id) => {
@@ -67,6 +66,11 @@ describe('structure preview of empty layout containers', () => {
       expect(node.type === 'unknown' && node.sourceType).toBe('slot');
       expect([node.width, node.height]).toEqual([48, 32]);
     }
+  });
+
+  it('horizontal-pager samples are pages as wide as the pager (#5569)', () => {
+    const found = samples(draw('horizontal-pager').root);
+    expect(found.map((n) => [n.width, n.height])).toEqual(Array(3).fill([360, 32]));
   });
 
   it('lays them out in a row, a column and a grid', () => {

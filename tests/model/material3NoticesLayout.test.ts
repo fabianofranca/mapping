@@ -420,6 +420,62 @@ describe('fixed in the library', () => {
   });
 });
 
+describe('review findings of #5569', () => {
+  it('switch: a filled `thumbContent` slot is the only `thumbContent` argument', () => {
+    const p = compose('switch', { thumbContent: 'true' }, [
+      ['icon', { imageVector: 'add' }, 'thumbContent'],
+    ]);
+    const [annotation] = codeBlueprint(p, 'C', 'compose', {
+      drawings: createDrawingCache()(p, catalog, approximateMeasurer, 0),
+    }).root.annotations;
+    expect(annotation!.slotArgs!.map((a) => a.name)).toEqual(['thumbContent']);
+    expect(annotation!.params.map((a) => a.name)).not.toContain('thumbContent');
+  });
+
+  it('horizontal-pager: by default it takes the available width, as tall as its pages', () => {
+    const p = compose('horizontal-pager', {}, [
+      ['card', { title: 'a' }],
+      ['button', { contentText: 'b' }],
+    ]);
+    const { warnings } = drawing(p);
+    expect(warnings ?? []).toEqual([]);
+    const pager = at(p, 'C');
+    expect(pager.width).toBe(600); // the container width
+    expect([at(p, 'K0').width, at(p, 'K1').width]).toEqual([600, 600]);
+    expect(at(p, 'K1').x).toBeGreaterThanOrEqual(pager.x + pager.width);
+    expect(pager.height).toBe(Math.max(at(p, 'K0').height, at(p, 'K1').height));
+  });
+
+  it.each([
+    ['MediumTopAppBar', 112],
+    ['LargeTopAppBar', 152],
+  ])('%s: the large title is clipped below the 64 top row', (composable, height) => {
+    const root = alone(
+      'top-app-bar',
+      { title: `${LONG} ${LONG}`, composable, navigationIcon: 'menu' },
+      { width: 240, height },
+    );
+    const boxes = absoluteBoxes(root);
+    const title = named(root, 'large title').find((n) => n.type === 'text')!;
+    const clips = nodes(root).filter(
+      (n) =>
+        (n as { clip?: boolean }).clip === true && nodes(n).includes(title) && n !== root,
+    );
+    expect(clips.map((n) => [boxes.get(n.id)!.y, boxes.get(n.id)!.height])).toEqual([
+      [64, height - 64],
+    ]);
+  });
+
+  it('lazy-vertical-grid: a child with a set width also takes the cell width', () => {
+    const p = compose(
+      'lazy-vertical-grid',
+      { width: 'fixed', height: 'fixed', fixedWidth: 360, fixedHeight: 400 },
+      [['card', { width: 'fixed', fixedWidth: 80 }]],
+    );
+    expect(at(p, 'K0').width).toBe(160);
+  });
+});
+
 describe('notices that stay cite the decision', () => {
   it.each([
     ['lazy-column', undefined, '#1078'],

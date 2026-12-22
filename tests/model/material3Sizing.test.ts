@@ -60,6 +60,8 @@ const WRAP: Record<string, Partial<Record<SizingAxis, Spec>>> = {
   // A6 (#5565): the carousel keeps its own width too: hugging its item children never converged.
   carousel: { width: 360, height: 205 },
   'swipe-to-dismiss': { height: 72 },
+  // Compose's pager takes the available width also when it wraps (#5569).
+  'horizontal-pager': { width: 'fill' },
   'search-bar': { height: 64 },
   // The height by style (outlined 64 / 84 with supporting text, else 56 / 76), here the plain `filled` one.
   'text-field': { height: 56 },

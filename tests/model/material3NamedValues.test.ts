@@ -23,6 +23,8 @@ const SLOT_WRAPPERS: Record<string, readonly string[]> = {
   card: ['texts', 'content slot'],
   'alert-dialog': ['content'],
   'navigation-drawer': ['content'],
+  // #5569: the box that clips the large title below the top row.
+  'top-app-bar': ['large title (box)'],
   // #5493: the FAB's icon is the default content of its `content` slot.
   fab: ['content slot', 'frame', 'icon (default)'],
   'list-item': [

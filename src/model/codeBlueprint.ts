@@ -392,6 +392,16 @@ export function slotParam(code: SpecCode, slotId: string): string {
     : slotId;
 }
 
+/** Without the arguments a filled slot already gives: a parameter is written once. */
+function withoutSlotParams(
+  params: readonly BlueprintParam[],
+  slotted: Slotted | null,
+): readonly BlueprintParam[] {
+  if (slotted === null) return params;
+  const taken = new Set(slotted.args.map((arg) => arg.name));
+  return params.filter((param) => !taken.has(param.name));
+}
+
 /**
  * Code blueprint of the marking `markingId` for the platform `platformId` (declared by
  * some applied specialization; otherwise fails with `unknown-platform`). In each marking
@@ -454,7 +464,7 @@ export function codeBlueprint(
       layer: index.layers.get(a.layerId)?.name ?? null,
       ...codeSummary(p, resolved, platformId, code),
       ...accessibilityOf(a),
-      params,
+      params: withoutSlotParams(params, mine),
       values: mappedValues(p, fields, values),
       linked,
       ...(mine === null ? {} : { slotArgs: mine.args }),
