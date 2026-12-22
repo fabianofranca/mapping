@@ -133,12 +133,12 @@ const VARIANT_SYMBOLS: Record<
     },
   },
   'top-app-bar': {
-    field: 'style',
+    field: 'composable',
     symbols: {
-      small: 'TopAppBar',
-      center: 'CenterAlignedTopAppBar',
-      medium: 'MediumTopAppBar',
-      large: 'LargeTopAppBar',
+      TopAppBar: 'TopAppBar',
+      CenterAlignedTopAppBar: 'CenterAlignedTopAppBar',
+      MediumTopAppBar: 'MediumTopAppBar',
+      LargeTopAppBar: 'LargeTopAppBar',
     },
   },
   fab: {
@@ -150,8 +150,11 @@ const VARIANT_SYMBOLS: Record<
     },
   },
   'text-field': {
-    field: 'style',
-    symbols: { filled: 'TextField', outlined: 'OutlinedTextField' },
+    field: 'composable',
+    symbols: {
+      TextField: 'TextField',
+      OutlinedTextField: 'OutlinedTextField',
+    },
   },
   checkbox: {
     field: 'state',
@@ -207,16 +210,25 @@ const VARIANT_SYMBOLS: Record<
     },
   },
   'segmented-button': {
-    field: 'selection',
+    field: 'composable',
     symbols: {
-      single: 'SingleChoiceSegmentedButtonRow',
-      multi: 'MultiChoiceSegmentedButtonRow',
+      SingleChoiceSegmentedButtonRow: 'SingleChoiceSegmentedButtonRow',
+      MultiChoiceSegmentedButtonRow: 'MultiChoiceSegmentedButtonRow',
     },
   },
-  slider: { field: 'type', symbols: { single: 'Slider', range: 'RangeSlider' } },
+  slider: {
+    field: 'composable',
+    symbols: {
+      Slider: 'Slider',
+      RangeSlider: 'RangeSlider',
+    },
+  },
   'search-bar': {
-    field: 'style',
-    symbols: { bar: 'SearchBar', docked: 'DockedSearchBar' },
+    field: 'composable',
+    symbols: {
+      SearchBar: 'SearchBar',
+      DockedSearchBar: 'DockedSearchBar',
+    },
   },
   'date-picker': {
     field: 'composable',
@@ -225,15 +237,33 @@ const VARIANT_SYMBOLS: Record<
       DateRangePicker: 'DateRangePicker',
     },
   },
-  'time-picker': { field: 'mode', symbols: { picker: 'TimePicker', input: 'TimeInput' } },
-  tooltip: { field: 'style', symbols: { plain: 'PlainTooltip', rich: 'RichTooltip' } },
+  'time-picker': {
+    field: 'composable',
+    symbols: {
+      TimePicker: 'TimePicker',
+      TimeInput: 'TimeInput',
+    },
+  },
+  tooltip: {
+    field: 'composable',
+    symbols: {
+      PlainTooltip: 'PlainTooltip',
+      RichTooltip: 'RichTooltip',
+    },
+  },
   'progress-indicator': {
-    field: 'shape',
-    symbols: { circular: 'CircularProgressIndicator', linear: 'LinearProgressIndicator' },
+    field: 'composable',
+    symbols: {
+      CircularProgressIndicator: 'CircularProgressIndicator',
+      LinearProgressIndicator: 'LinearProgressIndicator',
+    },
   },
   'secure-text-field': {
-    field: 'style',
-    symbols: { filled: 'SecureTextField', outlined: 'OutlinedSecureTextField' },
+    field: 'composable',
+    symbols: {
+      SecureTextField: 'SecureTextField',
+      OutlinedSecureTextField: 'OutlinedSecureTextField',
+    },
   },
   divider: {
     field: 'composable',
@@ -257,28 +287,28 @@ const VARIANT_SYMBOLS: Record<
     },
   },
   'navigation-rail': {
-    field: 'style',
+    field: 'composable',
     symbols: {
-      rail: 'NavigationRail',
-      wide: 'WideNavigationRail',
-      'modal-wide': 'ModalWideNavigationRail',
+      NavigationRail: 'NavigationRail',
+      WideNavigationRail: 'WideNavigationRail',
+      ModalWideNavigationRail: 'ModalWideNavigationRail',
     },
   },
   'navigation-drawer': {
-    field: 'style',
+    field: 'composable',
     symbols: {
-      modal: 'ModalNavigationDrawer',
-      dismissible: 'DismissibleNavigationDrawer',
-      permanent: 'PermanentNavigationDrawer',
+      ModalNavigationDrawer: 'ModalNavigationDrawer',
+      DismissibleNavigationDrawer: 'DismissibleNavigationDrawer',
+      PermanentNavigationDrawer: 'PermanentNavigationDrawer',
     },
   },
   tabs: {
-    field: 'style',
+    field: 'composable',
     symbols: {
-      primary: 'PrimaryTabRow',
-      secondary: 'SecondaryTabRow',
-      'primary-scrollable': 'PrimaryScrollableTabRow',
-      'secondary-scrollable': 'SecondaryScrollableTabRow',
+      PrimaryTabRow: 'PrimaryTabRow',
+      SecondaryTabRow: 'SecondaryTabRow',
+      PrimaryScrollableTabRow: 'PrimaryScrollableTabRow',
+      SecondaryScrollableTabRow: 'SecondaryScrollableTabRow',
     },
   },
   carousel: {
@@ -1091,9 +1121,10 @@ describe('Material 3 (Compose) library update with the numeric slider', () => {
       for (const type of layer.annotationTypes)
         if (type.id === 'slider')
           type.fields = type.fields.map((f) =>
-            ['value', 'valueStart', 'valueEnd'].includes(f.key)
+            ['value', 'valueStart', 'valueEndInclusive'].includes(f.key)
               ? ({
-                  key: f.key,
+                  // version 5 still had the key `valueEnd`, renamed by the last migration
+                  key: f.key === 'valueEndInclusive' ? 'valueEnd' : f.key,
                   type: 'enum',
                   options: tenths,
                   default: '0.5',
@@ -1179,7 +1210,8 @@ describe('Material 3 (Compose) fidelity notices (C1 of #1134)', () => {
       '';
     expect(on).toContain('48 to 92');
     expect(on).not.toContain('48 to 68');
-    const style = typeOf('tabs').fields.find((f) => f.key === 'style')?.description ?? '';
+    const style =
+      typeOf('tabs').fields.find((f) => f.key === 'composable')?.description ?? '';
     expect(style).toContain('secondary (2 indicator');
     expect(style).not.toContain('secondary (3');
   });
@@ -1444,7 +1476,7 @@ describe('reading direction and anchor in the Material 3 (Compose) library (R5, 
       for (const mode of ['light', 'dark'] as const) {
         const drawn = drawWith(
           'tooltip',
-          { style: 'rich', text: 'Rich tooltip text', title: 'Title' },
+          { composable: 'RichTooltip', text: 'Rich tooltip text', title: 'Title' },
           { anchor: cases[0].anchor, box: { width: 200, height: 80 }, mode },
         );
         expect(drawn.warnings, mode).toEqual([]);
@@ -1483,11 +1515,13 @@ describe('reading direction and anchor in the Material 3 (Compose) library (R5, 
 
     it('badge: end/start, the offset follows `style` (BadgeOffset; the counter 12 and 14)', () => {
       const file = findEntry(catalog, 'badge')!.component!;
-      expect(componentAnchorDefaults(file, 1, { style: 'small' })).toMatchObject({
-        side: 'end',
-        align: 'start',
-        offset: { main: -6, cross: 0 },
-      });
+      expect(componentAnchorDefaults(file, 1, { composable: 'TopAppBar' })).toMatchObject(
+        {
+          side: 'end',
+          align: 'start',
+          offset: { main: -6, cross: 0 },
+        },
+      );
     });
 
     it('dropdown-menu: bottom/start, no offset (DropdownMenu offset 0, 0)', () => {
@@ -1523,7 +1557,11 @@ describe('reading direction and anchor in the Material 3 (Compose) library (R5, 
     });
 
     it('the rtl top-app-bar mirrors the back arrow and keeps it in ltr', () => {
-      const values = { title: 'Profile', style: 'center', navigationIcon: 'arrow_back' };
+      const values = {
+        title: 'Profile',
+        composable: 'CenterAlignedTopAppBar',
+        navigationIcon: 'arrow_back',
+      };
       expect(iconScale(drawWith('top-app-bar', values), 'arrow_back')).toBeGreaterThan(0);
       const rtl = drawWith('top-app-bar', values, { direction: 'rtl' });
       expect(iconScale(rtl, 'arrow_back')).toBeLessThan(0);
@@ -1625,12 +1663,12 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     {
       type: 'top-app-bar',
       old: 'compose: the starting size is the large bar (152); after changing `style` use Fit to materialization (`fit_marking`) to resize the marking to 64, 112 or 152, otherwise the leftover shows only the background',
-      neu: 'compose: changing `style` does not resize the marking (64 small and center, 112 medium, 152 large); use Fit to materialization (`fit_marking`) after changing it',
+      neu: 'compose: changing `composable` does not resize the marking (64 small and center, 112 medium, 152 large); use Fit to materialization (`fit_marking`)',
     },
     {
       type: 'top-app-bar',
       old: 'compose: the drawing ignores expandedHeight and collapsedHeight and draws the subtitle only in style small; size the marking with Fit to materialization (`fit_marking`) instead',
-      neu: 'compose: the subtitle draws only in style small and is internal API here',
+      neu: 'compose: the subtitle draws only in `TopAppBar` and is internal API here',
     },
     {
       type: 'text-field',
@@ -1721,7 +1759,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     {
       type: 'navigation-rail',
       old: 'compose: the drawing has no scrim, header, rail button or modal elevation (`modal-wide` draws only the sheet); mark them as separate markings and pass `header` in the code.',
-      neu: 'compose: the drawing has no scrim or `header`, and `modal-wide` draws only the sheet; mark them as separate markings and pass `header` in the code.',
+      neu: 'compose: the drawing has no scrim or `header`, and `ModalWideNavigationRail` draws only the sheet; mark them as separate markings and pass `header` in the code.',
     },
     {
       type: 'short-navigation-bar-item',
@@ -1946,40 +1984,50 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     it('top-app-bar: the component size is 152 and the style changes the fitted height', () => {
       const entry = entryOf('top-app-bar');
       expect(entry.component!.size).toEqual({ width: 412, height: 152 });
-      const expected = { small: 64, center: 64, medium: 112, large: 152 };
+      const expected = {
+        TopAppBar: 64,
+        CenterAlignedTopAppBar: 64,
+        MediumTopAppBar: 112,
+        LargeTopAppBar: 152,
+      };
       for (const mode of MODES) {
         const d = drawIn(
           sharedCatalog,
           entry,
-          vals({ title: 'Home', style: 'small' }),
+          vals({ title: 'Home', composable: 'TopAppBar' }),
           mode,
         );
         expect([d.root.width, d.root.height]).toEqual([412, 152]);
         expect(first(d.root, 'bar').height).toBe(64);
-        for (const [style, height] of Object.entries(expected)) {
-          const fitted = drawFitted('top-app-bar', { title: 'Home', style }, mode);
-          expect(fitted.box.height, `${style} ${mode}`).toBe(height);
+        for (const [composable, height] of Object.entries(expected)) {
+          const fitted = drawFitted('top-app-bar', { title: 'Home', composable }, mode);
+          expect(fitted.box.height, `${composable} ${mode}`).toBe(height);
         }
       }
     });
 
     it('top-app-bar: scrolledContainerColor changes nothing and the subtitle only shows in small', () => {
       const entry = entryOf('top-app-bar');
-      const styles = ['small', 'center', 'medium', 'large'];
+      const composables = [
+        'TopAppBar',
+        'CenterAlignedTopAppBar',
+        'MediumTopAppBar',
+        'LargeTopAppBar',
+      ];
       for (const mode of MODES) {
-        for (const style of styles) {
-          const plain = { title: 'Home', style, subtitle: 'Inbox' };
+        for (const composable of composables) {
+          const plain = { title: 'Home', composable, subtitle: 'Inbox' };
           const scrolled = { ...plain, scrolledContainerColor: 'error' };
           expect(
             JSON.stringify(drawIn(sharedCatalog, entry, vals(scrolled), mode).root),
-            `${style} ${mode}`,
+            `${composable} ${mode}`,
           ).toBe(JSON.stringify(drawIn(sharedCatalog, entry, vals(plain), mode).root));
           const subtitle = named(
             drawIn(sharedCatalog, entry, vals(plain), mode).root,
             'subtitle',
           );
-          expect(subtitle.length > 0, `${style} ${mode}: subtitle drawn`).toBe(
-            style === 'small',
+          expect(subtitle.length > 0, `${composable} ${mode}: subtitle drawn`).toBe(
+            composable === 'TopAppBar',
           );
         }
       }
@@ -2119,7 +2167,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
 
     it('slider: with many steps the ticks pack 4 apart past the box end, then turn into strips', () => {
       const at = (steps: number, mode: Mode) =>
-        drawFitted('slider', { type: 'single', value: 0.5, steps }, mode, {
+        drawFitted('slider', { composable: 'Slider', value: 0.5, steps }, mode, {
           width: 328,
           height: 48,
         }).drawing.root;
@@ -2148,7 +2196,12 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       'date-picker: month %i/%i has %i rows and the fitted height follows them',
       (month, year, rows) => {
         for (const mode of MODES) {
-          const values = { month, year, selection: 'single', selectedDay: 15 };
+          const values = {
+            month,
+            year,
+            composable: 'SingleChoiceSegmentedButtonRow',
+            selectedDay: 15,
+          };
           expect(drawFitted('date-picker', values, mode).box.height).toBe(
             416 + (rows - 4) * 48,
           );
@@ -2162,15 +2215,18 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     it('time-picker: the default size keeps 72 the drawing does not paint; the fitted height is the content', () => {
       expect(entryOf('time-picker').component!.size).toEqual({ width: 328, height: 528 });
       for (const mode of MODES) {
-        const base = { title: 'Select time', hour: 14, minute: 30 };
-        expect(drawFitted('time-picker', { ...base, mode: 'picker' }, mode).box).toEqual({
+        const base = { title: 'Select time', initialHour: 14, initialMinute: 30 };
+        expect(
+          drawFitted('time-picker', { ...base, composable: 'TimePicker' }, mode).box,
+        ).toEqual({
           x: 0,
           y: 0,
           width: 328,
           height: 456,
         });
         expect(
-          drawFitted('time-picker', { ...base, mode: 'input' }, mode).box.height,
+          drawFitted('time-picker', { ...base, composable: 'TimeInput' }, mode).box
+            .height,
         ).toBe(179);
       }
     });
@@ -2179,7 +2235,13 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       for (const mode of MODES) {
         const { drawing } = drawFitted(
           'time-picker',
-          { mode: 'picker', hour: 10, minute: 37, is24Hour: 'true', selection: 'minute' },
+          {
+            composable: 'TimePicker',
+            initialHour: 10,
+            initialMinute: 37,
+            is24Hour: 'true',
+            selection: 'minute',
+          },
           mode,
         );
         const boxes = absoluteBoxes(drawing.root);
@@ -2252,7 +2314,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     it('tooltip: the rich action button is drawn 40 high', () => {
       for (const mode of MODES) {
         const values = {
-          style: 'rich',
+          composable: 'RichTooltip',
           text: 'Rich text',
           title: 'Title',
           action: 'Learn more',
@@ -2300,7 +2362,11 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
           const d = drawIn(
             sharedCatalog,
             entry,
-            vals({ shape: 'circular', progress: 0.5, strokeCap: cap }),
+            vals({
+              composable: 'CircularProgressIndicator',
+              progress: 0.5,
+              strokeCap: cap,
+            }),
             mode,
           );
           const track = first(d.root, 'arc track');
@@ -2356,7 +2422,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
         const d = drawAtBox(
           'navigation-rail',
           {
-            style: 'modal-wide',
+            composable: 'ModalWideNavigationRail',
             initialValue: 'Expanded',
           },
           mode,
@@ -2408,10 +2474,15 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     it('navigation-drawer: the sheet takes the marking width and an item fills its own marking', () => {
       for (const mode of MODES) {
         for (const width of [200, 300, 360, 500]) {
-          const d = drawAtBox('navigation-drawer', { style: 'modal' }, mode, {
-            width,
-            height: 400,
-          });
+          const d = drawAtBox(
+            'navigation-drawer',
+            { composable: 'ModalNavigationDrawer' },
+            mode,
+            {
+              width,
+              height: 400,
+            },
+          );
           expect(d.root.width, `${width}`).toBe(width);
           // An item is its own marking (A4 of #5493): the one the bar spreads takes the width of its marking.
           const item = drawAtBox(
@@ -2432,7 +2503,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
           'tabs',
           {
             items: itemsOf(['Home', 'Search', 'Profile']),
-            style: 'primary',
+            composable: 'PrimaryTabRow',
             iconPosition: 'top',
           },
           mode,
@@ -2521,7 +2592,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
         const d = drawIn(
           sharedCatalog,
           entryOf('swipe-to-dismiss'),
-          vals({ title: 'Team meeting', supportingText: 'Today' }),
+          vals({ headlineContent: 'Team meeting', supportingContent: 'Today' }),
           mode,
         );
         expect(findText(d.root)?.text).toBe('Team meeting');

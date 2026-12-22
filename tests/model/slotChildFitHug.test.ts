@@ -32,7 +32,7 @@ function screen(bottom: Bottom | null, order: Order): Project {
       parentId: 'S',
       slot: 'topBar',
       rect: { x: 0, y: 0, width: 360, height: 64 },
-      values: { style: 'small', title: 'Title' } as NewComponentArgs['values'],
+      values: { composable: 'TopAppBar', title: 'Title' } as NewComponentArgs['values'],
     });
     return bottom === null
       ? top

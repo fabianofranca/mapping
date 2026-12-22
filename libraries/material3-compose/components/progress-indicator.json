@@ -6,9 +6,13 @@
   "description": "Circular (40, 4 stroke) or linear (4 bar with stop) progress indicator, with the indicator in primary and the track in secondary-container (or in the trackColor role), with a round cap (or Butt/Square, by strokeCap) and a gap of 4. With no progress value it is indeterminate and the drawing shows a frozen frame of the animation (an arc or a partial bar).",
   "size": { "width": 240, "height": 40 },
   "sizing": {
-    "width": { "$if": { "$eq": ["shape", "linear"] }, "then": "fill", "else": 40 },
+    "width": {
+      "$if": { "$eq": ["composable", "LinearProgressIndicator"] },
+      "then": "fill",
+      "else": 40
+    },
     "height": {
-      "$if": { "$eq": ["shape", "linear"] },
+      "$if": { "$eq": ["composable", "LinearProgressIndicator"] },
       "then": {
         "$if": { "$has": "strokeWidth" },
         "then": { "$field": "strokeWidth" },
@@ -17,7 +21,7 @@
       "else": 40
     }
   },
-  "preview": { "shape": "circular", "progress": 0.6 },
+  "preview": { "composable": "CircularProgressIndicator", "progress": 0.6 },
   "template": {
     "type": "frame",
     "name": "progress indicator",
@@ -29,7 +33,7 @@
         "width": 40,
         "height": 40,
         "layout": { "type": "none" },
-        "visible": { "$not": { "$eq": ["shape", "linear"] } },
+        "visible": { "$not": { "$eq": ["composable", "LinearProgressIndicator"] } },
         "children": [
           {
             "type": "ellipse",
@@ -373,7 +377,7 @@
         "width": "fill",
         "height": { "$var": "sw" },
         "layout": { "type": "row", "align": "center" },
-        "visible": { "$eq": ["shape", "linear"] },
+        "visible": { "$eq": ["composable", "LinearProgressIndicator"] },
         "children": [
           {
             "type": "frame",

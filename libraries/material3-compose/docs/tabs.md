@@ -6,15 +6,15 @@ Annotation type: `tabs` (Components layer). Each tab is a child marking (`tab`, 
 
 ## Fields
 
-| Key                | Label            | Type   | Required | Options                                                              | Default   | Description                                                                                                                                                                                                                                                                           |
-| ------------------ | ---------------- | ------ | -------- | -------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `style`            | style            | enum   | no       | `primary`, `secondary`, `primary-scrollable`, `secondary-scrollable` | `primary` | primary (3 indicator the size of the content), secondary (2 indicator the width of the tab) or the scrollable version of each (tabs with the width of the content, at least 90, and a start inset of 52).                                                                             |
-| `interaction`      | interaction      | enum   | no       | `none`, `hovered`, `focused`, `pressed`                              | `none`    | Resting look of the interaction state of the selected tab: hovered, focused or pressed; none = no state layer. It only changes the drawing and does not go into the code. The type has no disabled state (no enabled): the state always draws. With no selected tab, nothing changes. |
-| `selectedTabIndex` | selectedTabIndex | number | no       |                                                                      |           | Index of the currently selected tab.                                                                                                                                                                                                                                                  |
-| `containerColor`   | containerColor   | enum   | no       | a theme color role                                                   |           | Color used as the background of the tab row. Use `Color.Transparent` for no color.                                                                                                                                                                                                    |
-| `contentColor`     | contentColor     | enum   | no       | a theme color role                                                   |           | Preferred color for the content inside the tab row. Empty = the Material 3 default (the content color matching `containerColor`).                                                                                                                                                     |
-| `edgePadding`      | edgePadding      | number | no       |                                                                      |           | Space, in dp, between the start and end edges of the scrollable tab row and the tabs inside it. It tells the user the row can be scrolled, unlike `TabRow`.                                                                                                                           |
-| `minTabWidth`      | minTabWidth      | number | no       |                                                                      |           | Minimum width of a `Tab` in this tab row, in dp, regardless of the content size.                                                                                                                                                                                                      |
+| Key                | Label            | Type   | Required | Options                                                                                    | Default         | Description                                                                                                                                                                                                                                                                           |
+| ------------------ | ---------------- | ------ | -------- | ------------------------------------------------------------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `composable`       | composable       | enum   | no       | `PrimaryTabRow`, `SecondaryTabRow`, `PrimaryScrollableTabRow`, `SecondaryScrollableTabRow` | `PrimaryTabRow` | primary (3 indicator the size of the content), secondary (2 indicator the width of the tab) or the scrollable version of each (tabs with the width of the content, at least 90, and a start inset of 52).                                                                             |
+| `interaction`      | interaction      | enum   | no       | `none`, `hovered`, `focused`, `pressed`                                                    | `none`          | Resting look of the interaction state of the selected tab: hovered, focused or pressed; none = no state layer. It only changes the drawing and does not go into the code. The type has no disabled state (no enabled): the state always draws. With no selected tab, nothing changes. |
+| `selectedTabIndex` | selectedTabIndex | number | no       |                                                                                            |                 | Index of the currently selected tab.                                                                                                                                                                                                                                                  |
+| `containerColor`   | containerColor   | enum   | no       | a theme color role                                                                         |                 | Color used as the background of the tab row. Use `Color.Transparent` for no color.                                                                                                                                                                                                    |
+| `contentColor`     | contentColor     | enum   | no       | a theme color role                                                                         |                 | Preferred color for the content inside the tab row. Empty = the Material 3 default (the content color matching `containerColor`).                                                                                                                                                     |
+| `edgePadding`      | edgePadding      | number | no       |                                                                                            |                 | Space, in dp, between the start and end edges of the scrollable tab row and the tabs inside it. It tells the user the row can be scrolled, unlike `TabRow`.                                                                                                                           |
+| `minTabWidth`      | minTabWidth      | number | no       |                                                                                            |                 | Minimum width of a `Tab` in this tab row, in dp, regardless of the content size.                                                                                                                                                                                                      |
 
 ## Slots
 
@@ -28,23 +28,23 @@ Annotation type: `tabs` (Components layer). Each tab is a child marking (`tab`, 
 How the annotation becomes the call (the values below are examples; the parameter names and the expressions are those of `params` and `values` in `code`):
 
 ```kotlin
-PrimaryTabRow(selectedTabIndex = 0) {    // style secondary: SecondaryTabRow, primary-scrollable: PrimaryScrollableTabRow
+PrimaryTabRow(selectedTabIndex = 0) {    // SecondaryTabRow, PrimaryScrollableTabRow
     Tab(selected = true, onClick = { /* screen logic */ }, text = { Text("Home") }) // one child, one call
 }
 ```
 
 Notes from `code` (what the tool hands to the agent):
 
-> The tabs are the child markings (`tab` or `leading-icon-tab`), each one written inside `PrimaryTabRow(selectedTabIndex = <selectedTabIndex, or the position of the tab with selected = true>) { … }` as its own call (`style` chooses the row). `TabRow` and `ScrollableTabRow` are `@Deprecated` (replaced by the four rows): do not use them. The four rows are stable, with no opt-in. The fixed row splits the width equally; the scrollable ones (`edgePadding` 52, `minTabWidth` 90, `scrollState`) give each tab the width of its content. Width and position come from the `Modifier` (the row has no size of its own; it usually goes under the `TopAppBar` or above the page content).
+> The tabs are the child markings (`tab` or `leading-icon-tab`), each one written inside `PrimaryTabRow(selectedTabIndex = <selectedTabIndex, or the position of the tab with selected = true>) { … }` as its own call (`composable` chooses the row). `TabRow` and `ScrollableTabRow` are `@Deprecated` (replaced by the four rows): do not use them. The four rows are stable, with no opt-in. The fixed row splits the width equally; the scrollable ones (`edgePadding` 52, `minTabWidth` 90, `scrollState`) give each tab the width of its content. Width and position come from the `Modifier` (the row has no size of its own; it usually goes under the `TopAppBar` or above the page content).
 
 ## Examples
 
-- **Primary**: style=primary
-- **Secondary**: style=secondary
-- **Scrollable primary**: style=primary-scrollable
-- **Hovered**: style=primary, interaction=hovered
-- **Focused**: style=primary, interaction=focused
-- **Pressed**: style=primary, interaction=pressed
+- **Primary**: composable=PrimaryTabRow
+- **Secondary**: composable=SecondaryTabRow
+- **Scrollable primary**: composable=PrimaryScrollableTabRow
+- **Hovered**: composable=PrimaryTabRow, interaction=hovered
+- **Focused**: composable=PrimaryTabRow, interaction=focused
+- **Pressed**: composable=PrimaryTabRow, interaction=pressed
 
 ## Fidelity
 

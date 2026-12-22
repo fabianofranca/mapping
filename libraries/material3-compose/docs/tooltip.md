@@ -6,28 +6,28 @@ Annotation type: `tooltip` (layer Components).
 
 ## Fields
 
-| Key      | Label  | Type   | Required | Options         | Default | Description                                                                      |
-| -------- | ------ | ------ | -------- | --------------- | ------- | -------------------------------------------------------------------------------- |
-| `style`  | style  | enum   | no       | `plain`, `rich` | `plain` | plain (PlainTooltip, text only) or rich (RichTooltip, with title and action).    |
-| `text`   | text   | string | yes      |                 |         | Tooltip text.                                                                    |
-| `title`  | title  | string | no       |                 |         | Title of the rich tooltip. Empty = no title. Only applies to rich.               |
-| `action` | action | string | no       |                 |         | Text of the rich tooltip action button. Empty = no action. Only applies to rich. |
+| Key          | Label      | Type   | Required | Options                       | Default        | Description                                                                              |
+| ------------ | ---------- | ------ | -------- | ----------------------------- | -------------- | ---------------------------------------------------------------------------------------- |
+| `composable` | composable | enum   | no       | `PlainTooltip`, `RichTooltip` | `PlainTooltip` | The composable: PlainTooltip (text only) or RichTooltip (with title and action).         |
+| `text`       | text       | string | yes      |                               |                | Tooltip text.                                                                            |
+| `title`      | title      | string | no       |                               |                | Title of the RichTooltip. Empty = no title. Only applies to RichTooltip.                 |
+| `action`     | action     | string | no       |                               |                | Text of the RichTooltip's action button. Empty = no action. Only applies to RichTooltip. |
 
 ## Compose
 
 - Symbol: `androidx.compose.material3.PlainTooltip`
 - File (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Tooltip.kt`
-- The `style` field chooses the symbol; values without their own case use the base one.
+- The `composable` field chooses the symbol; values without their own case use the base one.
 
-| `style`        | style          |
-| -------------- | -------------- |
-| `plain` (base) | `PlainTooltip` |
-| `rich`         | rich           |
+| `composable`          | symbol         |
+| --------------------- | -------------- |
+| `PlainTooltip` (base) | `PlainTooltip` |
+| `RichTooltip`         | `RichTooltip`  |
 
 How the annotation becomes the call (the values below are examples; the parameter names and expressions are those of `params` and `values` in `code`):
 
 ```kotlin
-TooltipBox(    // style rich: tooltip = { RichTooltip(title = { Text("Airplane mode") }, action = { … }) { Text("…") } }
+TooltipBox(    // RichTooltip: tooltip = { RichTooltip(title = { Text("Airplane mode") }, action = { … }) { Text("…") } }
     positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
     tooltip = { PlainTooltip { Text("Add to favorites") } },
     state = rememberTooltipState(),
@@ -42,11 +42,11 @@ TooltipBox(    // style rich: tooltip = { RichTooltip(title = { Text("Airplane m
 
 > Requires @OptIn(ExperimentalMaterial3Api::class) (TooltipBox, PlainTooltip and RichTooltip are experimental at the pinned commit). The tooltip does not exist alone: wrap the anchor element in `TooltipBox(positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above), tooltip = { PlainTooltip { Text(<text>) } }, state = rememberTooltipState()) { <anchor> }`; the `rememberTooltipPositionProvider()` overload with no argument is `@Deprecated` at the pinned commit, hence the position argument (`Above`, `Below`, `Start`, `End`, `Left`, `Right`). The `PlainTooltip` and the `RichTooltip` are extensions of the `TooltipScope` received by the `tooltip` lambda. The anchor is the marking under the tooltip; the text goes in the `content` lambda of the `PlainTooltip`. With the marking anchored (`anchor`), its side chooses the position (`top` → `TooltipAnchorPosition.Above`, `bottom` → `Below`, `start` → `Start`, `end` → `End`, which follow the direction) and the spacing is Compose's `SpacingBetweenTooltipAndAnchor`, 4 dp (the `rememberTooltipPositionProvider` default); the 16 × 8 dp caret under the anchor center is `caretShape = TooltipDefaults.caretShape()` on the `PlainTooltip`; without an anchor the marking has no caret, like Compose's `caretShape = null`.
 
-`rich` variant: Requires @OptIn(ExperimentalMaterial3Api::class). The same `TooltipBox`, with `tooltip = { RichTooltip(title = { Text(<title>) }, action = { TextButton(onClick = { /* ... */ }) { Text(<action>) } }) { Text(<text>) } }`, `state = rememberTooltipState(isPersistent = true)` when there is an `action` (so the tooltip does not vanish before the tap) and `TooltipBox(hasAction = true, …)`. `title` and `action` are only included when filled; the `text` goes in the final lambda (the `text` parameter). Anchored, it also carries `caretShape = TooltipDefaults.caretShape()` on the `RichTooltip`.
+`RichTooltip` variant: Requires @OptIn(ExperimentalMaterial3Api::class). The same `TooltipBox`, with `tooltip = { RichTooltip(title = { Text(<title>) }, action = { TextButton(onClick = { /* ... */ }) { Text(<action>) } }) { Text(<text>) } }`, `state = rememberTooltipState(isPersistent = true)` when there is an `action` (so the tooltip does not vanish before the tap) and `TooltipBox(hasAction = true, …)`. `title` and `action` are only included when filled; the `text` goes in the final lambda (the `text` parameter). Anchored, it also carries `caretShape = TooltipDefaults.caretShape()` on the `RichTooltip`.
 
 ## Examples
 
-- **Plain**: style=plain, text=Add to favorites
+- **Plain**: composable=PlainTooltip, text=Add to favorites
 
 ## Fidelity
 
@@ -80,5 +80,5 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 - The caret is drawing only, and only with an anchor (Compose's `caretShape` is optional, `null` by default): without an anchor the marking has no caret. The rich tooltip caret carries no shadow.
 - The two shadows (point and ambient) come from the `elevation-2-point` and `elevation-2-ambient` tokens (`$token` in `shadow`, a list of two shadows with `spread`); Material 3 elevation values for the web: `elevation/internal/_elevation.scss` of `material-components/material-web` (version 2.5.0, commit `37aa14b843dcaeb3a46f898679fa6fcd109b1905`), a source outside Compose, which on Android hands the elevation to the platform and does not carry the numbers: point shadow in black at 30% and ambient shadow in black at 15%, with `y`, `blur` and `spread` per level (tokens `elevation-2-point` and `elevation-2-ambient`). The plain one has no shadow (`shadowElevation` 0); the tonal elevation draws only with a `surface` container color.
 - A `RichTooltip` with `maxWidth` greater than the marking width is limited by the marking (`fill`); the rich one with no rectangle (measured) is at most 320.
-- The initial `size` (240 × 24) is that of `plain`, and the `rich` measures from 28 (text only) to more than 100 (with title and action): that is why the type has no `rich` example, which would go past the box and make the drawing check warn `content larger than the box`. On a marking, choose `style` rich and use Fit to materialization (`fit_marking`; `sizing` `hug`) so the height follows the content.
+- The initial `size` (240 × 24) is that of `PlainTooltip`, and `RichTooltip` measures from 28 (text only) to more than 100 (with title and action): that is why the type has no `RichTooltip` example, which would go past the box and make the drawing check warn `content larger than the box`. On a marking, choose `composable` `RichTooltip` and use Fit to materialization (`fit_marking`; `sizing` `hug`) so the height follows the content.
 - No enter and exit animation, no focused and pressed states, and no `contentDescription` of the `TooltipBox`.

@@ -146,8 +146,9 @@ const FIELD_EXAMPLES = { hovered: 'Hovered', focused: 'Focused' };
 
 function textFieldSuite(id: 'text-field' | 'secure-text-field', base: Values) {
   describe(`${id} (FilledTextFieldTokens.kt, OutlinedTextFieldTokens.kt)`, () => {
-    const filled = { ...base, style: 'filled' };
-    const outlined = { ...base, style: 'outlined' };
+    const name = id === 'text-field' ? 'TextField' : 'SecureTextField';
+    const filled = { ...base, composable: name };
+    const outlined = { ...base, composable: `Outlined${name}` };
     const err = { isError: 'true' };
 
     interactionSuite({
@@ -273,8 +274,8 @@ describe('search-bar (SearchBarTokens.kt)', () => {
     examples: { hovered: 'Hovered', focused: 'Focused', pressed: 'Pressed' },
     variants: [
       { placeholder: 'Search' },
-      { query: 'coffee', style: 'bar' },
-      { query: 'coffee', style: 'docked', expanded: 'true' },
+      { query: 'coffee', composable: 'SearchBar' },
+      { query: 'coffee', composable: 'DockedSearchBar', expanded: 'true' },
     ],
   });
 

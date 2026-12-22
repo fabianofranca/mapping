@@ -287,19 +287,20 @@ describe('MC5 group C — chip, the height follows the label lines (Chip.kt 2059
 describe.each(['text-field', 'secure-text-field'])(
   'MC5 group C — %s, the height by the style and the supporting text (TextFieldDefaults.kt 66 to 82, 466 to 470)',
   (id) => {
-    const filled = { label: 'Name', style: 'filled' };
+    const name = id === 'text-field' ? 'TextField' : 'SecureTextField';
+    const filled = { label: 'Name', composable: name };
     const support = { supportingText: 'At least 8 characters' };
     const cases: [string, Values, number][] = [
       ['filled without supporting text', filled, 56],
       ['filled with supporting text (56 + 4 + 16)', { ...filled, ...support }, 76],
       [
         'outlined without supporting text (8 + 56)',
-        { label: 'Name', style: 'outlined' },
+        { label: 'Name', composable: `Outlined${name}` },
         64,
       ],
       [
         'outlined with supporting text (8 + 56 + 4 + 16)',
-        { label: 'Name', style: 'outlined', ...support },
+        { label: 'Name', composable: `Outlined${name}`, ...support },
         84,
       ],
     ];
@@ -363,8 +364,8 @@ describe.each(['text-field', 'secure-text-field'])(
 // search-bar
 // ---------------------------------------------------------------------------------------------
 describe('MC5 group C — search-bar, the width limits of the root (SearchBar.kt 1356 to 1360, 665 and 2711 to 2714)', () => {
-  const bar = { placeholder: 'Search', leadingIcon: 'search', style: 'bar' };
-  const docked = { ...bar, style: 'docked' };
+  const bar = { placeholder: 'Search', leadingIcon: 'search', composable: 'SearchBar' };
+  const docked = { ...bar, composable: 'DockedSearchBar' };
 
   it('the root keeps minWidth 360 and maxWidth 720 (the docked one pins both at 360)', () => {
     const root = entryOf('search-bar').component!.template as unknown as Record<

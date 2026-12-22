@@ -95,18 +95,13 @@ type ExpectedPart = {
   required?: false;
 };
 
-/** The label field of an icon field: `<field>Description`, or `<field>ContentDescription` where Compose names it so (B2 of #5564). */
-const descriptionKey = (id: string, key: string): string =>
-  (id === 'chip' && key.endsWith('Icon')) ||
-  ['tab', 'leading-icon-tab', 'segmented-button-item'].includes(id) ||
-  (id === 'bottom-app-bar' && key === 'floatingActionButton')
-    ? `${key}ContentDescription`
-    : `${key}Description`;
+/** The label field of an icon field, `<field>ContentDescription` as Compose names it (B2 and B3 of #5493). */
+const descriptionKey = (key: string): string => `${key}ContentDescription`;
 const field = (
   key: string,
   role: string,
   required?: false,
-  label = `${key}Description`,
+  label = descriptionKey(key),
 ): ExpectedPart => ({
   id: key,
   when: key,
@@ -116,9 +111,8 @@ const field = (
 });
 /** Decision 11: the parts by field. */
 const PARTS: Record<string, ExpectedPart[]> = {
-  'top-app-bar': ['navigationIcon', 'actionIcon1', 'actionIcon2'].map((k) =>
-    field(k, 'button'),
-  ),
+  // B3 (#5565): the action icons are `icon-button` children of the `actions` slot.
+  'top-app-bar': [field('navigationIcon', 'button')],
   // B2 (#5564): the action icons are `icon-button` children of the `actions` slot, so only the FAB stays a part.
   'bottom-app-bar': [
     field(
@@ -138,8 +132,9 @@ const PARTS: Record<string, ExpectedPart[]> = {
     field('leadingIcon', 'image', false, 'leadingIconContentDescription'),
     field('trailingIcon', 'image', false, 'trailingIconContentDescription'),
   ],
-  switch: [field('thumbIcon', 'image', false)],
-  'swipe-to-dismiss': [field('icon', 'image', false)],
+  // B3 (#5565): the part ids stay, the fields they read follow Compose.
+  switch: [{ ...field('thumbContent', 'image', false), id: 'thumbIcon' }],
+  'swipe-to-dismiss': [{ ...field('backgroundContent', 'image', false), id: 'icon' }],
   'alert-dialog': [
     {
       id: 'icon',
@@ -153,14 +148,14 @@ const PARTS: Record<string, ExpectedPart[]> = {
 
 /** The new optional `string` fields (`<field>Description`) and the new columns (`iconDescription`). */
 const NEW_FIELDS: Record<string, string[]> = {
-  'top-app-bar': ['navigationIcon', 'actionIcon1', 'actionIcon2'],
+  'top-app-bar': ['navigationIcon'],
   'bottom-app-bar': ['floatingActionButton'],
   'text-field': ['leadingIcon', 'trailingIcon'],
   'secure-text-field': ['leadingIcon', 'trailingIcon'],
   'search-bar': ['leadingIcon', 'trailingIcon'],
   chip: ['leadingIcon', 'trailingIcon'],
-  switch: ['thumbIcon'],
-  'swipe-to-dismiss': ['icon'],
+  switch: ['thumbContent'],
+  'swipe-to-dismiss': ['backgroundContent'],
   tab: ['icon'],
   'leading-icon-tab': ['icon'],
   'segmented-button-item': ['icon'],
@@ -294,8 +289,8 @@ describe('Material 3 (Compose): the label fields are new, optional and complete'
     (id, keys) => {
       const type = typeOf(id);
       for (const key of keys) {
-        const f = find(type, descriptionKey(id, key));
-        expect(f, `${id}.${descriptionKey(id, key)}`).toBeDefined();
+        const f = find(type, descriptionKey(key));
+        expect(f, `${id}.${descriptionKey(key)}`).toBeDefined();
         expect(f?.type).toBe('string');
         expect(f?.required ?? false).toBe(false);
         expect(
@@ -418,21 +413,18 @@ describe('Material 3 (Compose): the examples are audited', () => {
     const id = [...ids.entries()].find(([, name]) => name === UNLABELED)?.[0] ?? '';
     const issues = audit.get(id)?.issues ?? [];
     expect(issues.map((i) => [i.code, i.key, i.part?.id])).toEqual([
-      ['accessible-label-missing', 'navigationIconDescription', 'navigationIcon'],
-      ['accessible-label-missing', 'actionIcon1Description', 'actionIcon1'],
-      ['accessible-label-missing', 'actionIcon2Description', 'actionIcon2'],
+      ['accessible-label-missing', 'navigationIconContentDescription', 'navigationIcon'],
     ]);
   });
 
-  it('the labeled example of the top app bar has the three actions named and no pending item', () => {
+  it('the labeled example of the top app bar has the navigation icon named and no pending item', () => {
     const id = [...ids.entries()].find(([, name]) => name === LABELED)?.[0] ?? '';
     expect(id).not.toBe('');
     expect(audit.get(id)).toBeUndefined();
     const values = typeOf('top-app-bar').examples?.find(
       (e) => `top-app-bar / ${e.name}` === LABELED,
     )?.values;
-    for (const key of ['navigationIcon', 'actionIcon1', 'actionIcon2'])
-      expect(values?.[`${key}Description`], key).toBeTruthy();
+    expect(values?.navigationIconContentDescription).toBeTruthy();
   });
 });
 

@@ -8,7 +8,7 @@
         "values": {
           "title": "Design review notes",
           "navigationIcon": "arrow_back",
-          "navigationIconDescription": "Back"
+          "navigationIconContentDescription": "Back"
         }
       },
       {

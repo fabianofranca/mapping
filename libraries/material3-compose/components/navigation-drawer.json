@@ -14,14 +14,14 @@
   },
   "preview": {
     "headline": "Mapping",
-    "style": "modal"
+    "composable": "ModalNavigationDrawer"
   },
   "template": {
     "type": "frame",
     "name": "navigation drawer",
     "fill": {
       "$if": {
-        "$eq": ["style", "modal"]
+        "$eq": ["composable", "ModalNavigationDrawer"]
       },
       "then": {
         "$token": "surface-container-low"
@@ -32,7 +32,7 @@
     },
     "cornerRadius": {
       "$if": {
-        "$eq": ["style", "modal"]
+        "$eq": ["composable", "ModalNavigationDrawer"]
       },
       "then": [
         0,

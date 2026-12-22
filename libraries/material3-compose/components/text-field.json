@@ -28,9 +28,9 @@
       "$switch": "height",
       "cases": {
         "wrap": {
-          "$switch": "style",
+          "$switch": "composable",
           "cases": {
-            "outlined": {
+            "OutlinedTextField": {
               "$add": [
                 {
                   "$if": {
@@ -130,9 +130,9 @@
         }
       },
       "default": {
-        "$switch": "style",
+        "$switch": "composable",
         "cases": {
-          "outlined": {
+          "OutlinedTextField": {
             "$add": [
               {
                 "$if": {
@@ -233,7 +233,7 @@
     "value": "Maria Silva",
     "placeholder": "",
     "supportingText": "",
-    "style": "filled",
+    "composable": "TextField",
     "enabled": "true",
     "isError": "false",
     "singleLine": "false",
@@ -258,7 +258,7 @@
           "$add": [
             {
               "$if": {
-                "$eq": ["style", "outlined"]
+                "$eq": ["composable", "OutlinedTextField"]
               },
               "then": 64,
               "else": 56
@@ -272,7 +272,7 @@
           "$add": [
             {
               "$if": {
-                "$eq": ["style", "outlined"]
+                "$eq": ["composable", "OutlinedTextField"]
               },
               "then": 64,
               "else": 56
@@ -342,7 +342,7 @@
             },
             "visible": {
               "$not": {
-                "$eq": ["style", "outlined"]
+                "$eq": ["composable", "OutlinedTextField"]
               }
             }
           },
@@ -438,7 +438,7 @@
             },
             "visible": {
               "$not": {
-                "$eq": ["style", "outlined"]
+                "$eq": ["composable", "OutlinedTextField"]
               }
             }
           },
@@ -539,7 +539,7 @@
               "else": 1
             },
             "visible": {
-              "$eq": ["style", "outlined"]
+              "$eq": ["composable", "OutlinedTextField"]
             }
           },
           {
@@ -555,7 +555,7 @@
               "type": "column",
               "padding": {
                 "$if": {
-                  "$eq": ["style", "outlined"]
+                  "$eq": ["composable", "OutlinedTextField"]
                 },
                 "then": [8, 0, 0, 0],
                 "else": 0
@@ -748,7 +748,7 @@
                                 },
                                 "else": {
                                   "$if": {
-                                    "$eq": ["style", "outlined"]
+                                    "$eq": ["composable", "OutlinedTextField"]
                                   },
                                   "then": {
                                     "$token": "on-surface"
@@ -786,7 +786,7 @@
                           "$or": [
                             {
                               "$not": {
-                                "$eq": ["style", "outlined"]
+                                "$eq": ["composable", "OutlinedTextField"]
                               }
                             },
                             {
@@ -1085,7 +1085,7 @@
             "visible": {
               "$and": [
                 {
-                  "$eq": ["style", "outlined"]
+                  "$eq": ["composable", "OutlinedTextField"]
                 },
                 {
                   "$or": [
@@ -1162,7 +1162,7 @@
                             },
                             "else": {
                               "$if": {
-                                "$eq": ["style", "outlined"]
+                                "$eq": ["composable", "OutlinedTextField"]
                               },
                               "then": {
                                 "$token": "on-surface"

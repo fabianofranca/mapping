@@ -194,7 +194,7 @@ describe.each(['icon-button', 'icon-toggle-button'])('%s', (id) => {
 
 // ---------------------------------------------------------------------------------------------------------------
 describe('switch icon colors', () => {
-  const base: Values = { thumbIcon: 'true' };
+  const base: Values = { thumbContent: 'true' };
   /** The visible icons of the thumb: [name, color, opacity]. */
   const icons = (values: Values, mode: Mode = 'light') =>
     all(draw('switch', { ...base, ...values }, mode).root)
@@ -235,7 +235,11 @@ describe('switch icon colors', () => {
       for (const enabled of ['true', 'false'])
         for (const thumbIcon of ['true', 'false'])
           for (const interaction of ['none', 'pressed', 'focused'])
-            sameAsBefore('switch', { checked, enabled, thumbIcon, interaction }, mode);
+            sameAsBefore(
+              'switch',
+              { checked, enabled, thumbContent: thumbIcon, interaction },
+              mode,
+            );
   });
 });
 
@@ -346,11 +350,11 @@ describe('slider colors', () => {
     ['inactiveTickColor', 'tick'],
   ] as const;
   const shapes: Values[] = [
-    { type: 'single', steps: 4, value: 0.5 },
-    { type: 'range', steps: 4, valueStart: 0.25, valueEnd: 0.75 },
-    { type: 'single', value: 0.5 },
-    { type: 'single', steps: 400, value: 0.5 },
-    { type: 'range', steps: 400, valueStart: 0.25, valueEnd: 0.75 },
+    { composable: 'Slider', steps: 4, value: 0.5 },
+    { composable: 'RangeSlider', steps: 4, valueStart: 0.25, valueEndInclusive: 0.75 },
+    { composable: 'Slider', value: 0.5 },
+    { composable: 'Slider', steps: 400, value: 0.5 },
+    { composable: 'RangeSlider', steps: 400, valueStart: 0.25, valueEndInclusive: 0.75 },
   ];
   const drawn = (values: Values, mode: Mode = 'light') =>
     draw('slider', values, mode).root;
@@ -461,8 +465,8 @@ describe('segmented-button space', () => {
     expect(segments({})).toEqual(segments({ space: 1 }));
   });
   it('selection draws the same in single and multi (it is code only)', () => {
-    expect(rowOf({ selection: 'multi' }).root).toEqual(
-      rowOf({ selection: 'single' }).root,
+    expect(rowOf({ composable: 'MultiChoiceSegmentedButtonRow' }).root).toEqual(
+      rowOf({ composable: 'SingleChoiceSegmentedButtonRow' }).root,
     );
   });
 });

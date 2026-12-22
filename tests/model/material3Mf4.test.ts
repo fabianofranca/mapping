@@ -364,7 +364,7 @@ describe('MF4: opaque disabled state (decision 16)', () => {
       const t = tokens(mode);
       const root = draw(
         'slider',
-        { type: 'single', value: 0.5, steps: 4, enabled: 'false' },
+        { composable: 'Slider', value: 0.5, steps: 4, enabled: 'false' },
         mode,
       ).root;
       const handle = findAll(root, 'handle');
@@ -391,8 +391,16 @@ describe('MF4: opaque disabled state (decision 16)', () => {
 
 describe('MF4: rounded gap in the text-field and secure-text-field outline (decision 17)', () => {
   const textFieldValues: Record<string, Values> = {
-    'text-field': { style: 'outlined', label: 'E-mail', value: 'ana@example.com' },
-    'secure-text-field': { style: 'outlined', label: 'Password', hasText: 'true' },
+    'text-field': {
+      composable: 'OutlinedTextField',
+      label: 'E-mail',
+      value: 'ana@example.com',
+    },
+    'secure-text-field': {
+      composable: 'OutlinedSecureTextField',
+      label: 'Password',
+      hasText: 'true',
+    },
   };
   it.each(['text-field', 'secure-text-field'])(
     '%s outlined with a value has a single outline, with stroke.gap over the label (padding 4) and the corner-extra-small radius',
@@ -417,7 +425,10 @@ describe('MF4: rounded gap in the text-field and secure-text-field outline (deci
   it.each(['text-field', 'secure-text-field'])(
     '%s outlined without a value or hint, the label stays inside and the outline opens no gap',
     (id) => {
-      const root = draw(id, { style: 'outlined', label: 'E-mail' }).root;
+      const root = draw(id, {
+        composable: textFieldValues[id]!.composable!,
+        label: 'E-mail',
+      }).root;
       const outline = findAll(root, 'outline').find((n) => n.visible)!;
       expect(outline.stroke?.gaps ?? []).toEqual([]);
     },
@@ -454,9 +465,9 @@ describe('MF4: justified text (decision 18)', () => {
 
 describe('MF4: number under the time-picker handle (decision 21)', () => {
   const values: Values = {
-    mode: 'picker',
-    hour: 10,
-    minute: 37,
+    composable: 'TimePicker',
+    initialHour: 10,
+    initialMinute: 37,
     is24Hour: 'true',
     selection: 'minute',
   };
@@ -506,8 +517,8 @@ describe('MF4: number under the time-picker handle (decision 21)', () => {
 
   it('with the handle over a number (hour 10), its copy stays whole inside the handle', () => {
     const root = draw('time-picker', {
-      mode: 'picker',
-      hour: 10,
+      composable: 'TimePicker',
+      initialHour: 10,
       is24Hour: 'true',
       selection: 'hour',
     }).root;

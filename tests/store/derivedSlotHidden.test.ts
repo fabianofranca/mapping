@@ -80,7 +80,7 @@ const slotHidden = (derived: ReturnType<typeof derivedOf>, id: string) =>
 describe('derived.issues: slot-hidden', () => {
   it('lists it on the child of a hidden slot, and the Incomplete window counts it', () => {
     const derived = derivedOf(
-      scene({ direction: 'StartToEnd', enableDismissFromStartToEnd: 'false' }),
+      scene({ initialValue: 'StartToEnd', enableDismissFromStartToEnd: 'false' }),
     );
     expect(slotHidden(derived, 'A_BG')).toEqual([
       {
@@ -93,12 +93,12 @@ describe('derived.issues: slot-hidden', () => {
   });
 
   it('no issue while the slot is visible', () => {
-    const derived = derivedOf(scene({ direction: 'StartToEnd' }));
+    const derived = derivedOf(scene({ initialValue: 'StartToEnd' }));
     expect(slotHidden(derived, 'A_BG')).toEqual([]);
   });
 
   it('the reason names the slot and its owner', () => {
-    const p = scene({ direction: 'StartToEnd', enableDismissFromStartToEnd: 'false' });
+    const p = scene({ initialValue: 'StartToEnd', enableDismissFromStartToEnd: 'false' });
     const derived = derivedOf(p);
     const issue = slotHidden(derived, 'A_BG')[0]!;
     const annotation = p.annotations.find((a) => a.id === 'A_BG')!;

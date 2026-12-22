@@ -1061,13 +1061,13 @@ describe('the Material 3 top-app-bar is born with the style height (TB1, decisio
     );
 
   it.each([
-    ['small', 64],
-    ['medium', 112],
-    ['large', 152],
+    ['TopAppBar', 64],
+    ['MediumTopAppBar', 112],
+    ['LargeTopAppBar', 152],
   ])(
     'without rect, the %s style is born with height %i and the width clamped to the 360 of the container',
-    (style, height) => {
-      const rect = rectOf(create({ style }), 'B');
+    (composable, height) => {
+      const rect = rectOf(create({ composable }), 'B');
       expect(rect.height).toBe(height);
       expect(rect.width).toBe(360);
     },
@@ -1083,7 +1083,7 @@ describe('the Material 3 top-app-bar is born with the style height (TB1, decisio
       parentId: null,
       specId: m3Spec.id,
       typeId: 'top-app-bar',
-      values: { style: 'medium' },
+      values: { composable: 'MediumTopAppBar' },
     };
     const size = componentSize(m3(), m3Catalog, base, approximateMeasurer);
     const rect = componentPlacement(m3(), m3Catalog, base, approximateMeasurer);

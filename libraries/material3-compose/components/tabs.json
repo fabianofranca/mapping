@@ -13,7 +13,7 @@
     "height": "hug"
   },
   "preview": {
-    "style": "primary"
+    "composable": "PrimaryTabRow"
   },
   "template": {
     "type": "frame",
@@ -66,10 +66,10 @@
               "$if": {
                 "$or": [
                   {
-                    "$eq": ["style", "primary-scrollable"]
+                    "$eq": ["composable", "PrimaryScrollableTabRow"]
                   },
                   {
-                    "$eq": ["style", "secondary-scrollable"]
+                    "$eq": ["composable", "SecondaryScrollableTabRow"]
                   }
                 ]
               },
@@ -86,10 +86,10 @@
             "$if": {
               "$or": [
                 {
-                  "$eq": ["style", "secondary"]
+                  "$eq": ["composable", "SecondaryTabRow"]
                 },
                 {
-                  "$eq": ["style", "secondary-scrollable"]
+                  "$eq": ["composable", "SecondaryScrollableTabRow"]
                 }
               ]
             },
@@ -100,10 +100,10 @@
             "$if": {
               "$or": [
                 {
-                  "$eq": ["style", "primary-scrollable"]
+                  "$eq": ["composable", "PrimaryScrollableTabRow"]
                 },
                 {
-                  "$eq": ["style", "secondary-scrollable"]
+                  "$eq": ["composable", "SecondaryScrollableTabRow"]
                 }
               ]
             },
@@ -237,10 +237,10 @@
               "$if": {
                 "$or": [
                   {
-                    "$eq": ["style", "secondary"]
+                    "$eq": ["composable", "SecondaryTabRow"]
                   },
                   {
-                    "$eq": ["style", "secondary-scrollable"]
+                    "$eq": ["composable", "SecondaryScrollableTabRow"]
                   }
                 ]
               },

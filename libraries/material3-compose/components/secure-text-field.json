@@ -28,9 +28,9 @@
       "$switch": "height",
       "cases": {
         "wrap": {
-          "$switch": "style",
+          "$switch": "composable",
           "cases": {
-            "outlined": {
+            "OutlinedSecureTextField": {
               "$add": [
                 {
                   "$if": {
@@ -41,7 +41,7 @@
                 },
                 {
                   "$if": {
-                    "$has": "vertical"
+                    "$has": "contentPaddingVertical"
                   },
                   "then": {
                     "$max": [
@@ -52,13 +52,13 @@
                             "$mul": [
                               2,
                               {
-                                "$field": "vertical"
+                                "$field": "contentPaddingVertical"
                               }
                             ]
                           },
                           {
                             "$if": {
-                              "$eq": ["style", "outlined"]
+                              "$eq": ["composable", "OutlinedSecureTextField"]
                             },
                             "then": 32,
                             "else": 16
@@ -83,7 +83,7 @@
               },
               {
                 "$if": {
-                  "$has": "vertical"
+                  "$has": "contentPaddingVertical"
                 },
                 "then": {
                   "$max": [
@@ -94,13 +94,13 @@
                           "$mul": [
                             2,
                             {
-                              "$field": "vertical"
+                              "$field": "contentPaddingVertical"
                             }
                           ]
                         },
                         {
                           "$if": {
-                            "$eq": ["style", "outlined"]
+                            "$eq": ["composable", "OutlinedSecureTextField"]
                           },
                           "then": 32,
                           "else": 16
@@ -120,9 +120,9 @@
         }
       },
       "default": {
-        "$switch": "style",
+        "$switch": "composable",
         "cases": {
-          "outlined": {
+          "OutlinedSecureTextField": {
             "$add": [
               {
                 "$if": {
@@ -133,7 +133,7 @@
               },
               {
                 "$if": {
-                  "$has": "vertical"
+                  "$has": "contentPaddingVertical"
                 },
                 "then": {
                   "$max": [
@@ -144,13 +144,13 @@
                           "$mul": [
                             2,
                             {
-                              "$field": "vertical"
+                              "$field": "contentPaddingVertical"
                             }
                           ]
                         },
                         {
                           "$if": {
-                            "$eq": ["style", "outlined"]
+                            "$eq": ["composable", "OutlinedSecureTextField"]
                           },
                           "then": 32,
                           "else": 16
@@ -175,7 +175,7 @@
             },
             {
               "$if": {
-                "$has": "vertical"
+                "$has": "contentPaddingVertical"
               },
               "then": {
                 "$max": [
@@ -186,13 +186,13 @@
                         "$mul": [
                           2,
                           {
-                            "$field": "vertical"
+                            "$field": "contentPaddingVertical"
                           }
                         ]
                       },
                       {
                         "$if": {
-                          "$eq": ["style", "outlined"]
+                          "$eq": ["composable", "OutlinedSecureTextField"]
                         },
                         "then": 32,
                         "else": 16
@@ -213,7 +213,7 @@
     "hasText": "true",
     "placeholder": "",
     "supportingText": "",
-    "style": "filled",
+    "composable": "SecureTextField",
     "enabled": "true",
     "isError": "false",
     "leadingIcon": null,
@@ -237,7 +237,7 @@
           "$add": [
             {
               "$if": {
-                "$eq": ["style", "outlined"]
+                "$eq": ["composable", "OutlinedSecureTextField"]
               },
               "then": 64,
               "else": 56
@@ -251,7 +251,7 @@
           "$add": [
             {
               "$if": {
-                "$eq": ["style", "outlined"]
+                "$eq": ["composable", "OutlinedSecureTextField"]
               },
               "then": 64,
               "else": 56
@@ -321,7 +321,7 @@
             },
             "visible": {
               "$not": {
-                "$eq": ["style", "outlined"]
+                "$eq": ["composable", "OutlinedSecureTextField"]
               }
             }
           },
@@ -417,7 +417,7 @@
             },
             "visible": {
               "$not": {
-                "$eq": ["style", "outlined"]
+                "$eq": ["composable", "OutlinedSecureTextField"]
               }
             }
           },
@@ -518,7 +518,7 @@
               "else": 1
             },
             "visible": {
-              "$eq": ["style", "outlined"]
+              "$eq": ["composable", "OutlinedSecureTextField"]
             }
           },
           {
@@ -534,7 +534,7 @@
               "type": "column",
               "padding": {
                 "$if": {
-                  "$eq": ["style", "outlined"]
+                  "$eq": ["composable", "OutlinedSecureTextField"]
                 },
                 "then": [8, 0, 0, 0],
                 "else": 0
@@ -550,16 +550,16 @@
                   "type": "row",
                   "gap": {
                     "$if": {
-                      "$has": "horizontal"
+                      "$has": "contentPaddingHorizontal"
                     },
                     "then": {
-                      "$field": "horizontal"
+                      "$field": "contentPaddingHorizontal"
                     },
                     "else": 16
                   },
                   "padding": {
                     "$if": {
-                      "$has": "horizontal"
+                      "$has": "contentPaddingHorizontal"
                     },
                     "then": {
                       "$if": {
@@ -573,7 +573,7 @@
                         "else": [
                           0,
                           {
-                            "$field": "horizontal"
+                            "$field": "contentPaddingHorizontal"
                           },
                           0,
                           12
@@ -588,17 +588,17 @@
                           12,
                           0,
                           {
-                            "$field": "horizontal"
+                            "$field": "contentPaddingHorizontal"
                           }
                         ],
                         "else": [
                           0,
                           {
-                            "$field": "horizontal"
+                            "$field": "contentPaddingHorizontal"
                           },
                           0,
                           {
-                            "$field": "horizontal"
+                            "$field": "contentPaddingHorizontal"
                           }
                         ]
                       }
@@ -782,7 +782,7 @@
                                 },
                                 "else": {
                                   "$if": {
-                                    "$eq": ["style", "outlined"]
+                                    "$eq": ["composable", "OutlinedSecureTextField"]
                                   },
                                   "then": {
                                     "$token": "on-surface"
@@ -820,7 +820,7 @@
                           "$or": [
                             {
                               "$not": {
-                                "$eq": ["style", "outlined"]
+                                "$eq": ["composable", "OutlinedSecureTextField"]
                               }
                             },
                             {
@@ -1051,7 +1051,7 @@
             "visible": {
               "$and": [
                 {
-                  "$eq": ["style", "outlined"]
+                  "$eq": ["composable", "OutlinedSecureTextField"]
                 },
                 {
                   "$or": [
@@ -1128,7 +1128,7 @@
                             },
                             "else": {
                               "$if": {
-                                "$eq": ["style", "outlined"]
+                                "$eq": ["composable", "OutlinedSecureTextField"]
                               },
                               "then": {
                                 "$token": "on-surface"
@@ -1253,7 +1253,7 @@
       },
       "extra": {
         "$if": {
-          "$has": "vertical"
+          "$has": "contentPaddingVertical"
         },
         "then": {
           "$max": [
@@ -1264,13 +1264,13 @@
                   "$mul": [
                     2,
                     {
-                      "$field": "vertical"
+                      "$field": "contentPaddingVertical"
                     }
                   ]
                 },
                 {
                   "$if": {
-                    "$eq": ["style", "outlined"]
+                    "$eq": ["composable", "OutlinedSecureTextField"]
                   },
                   "then": 32,
                   "else": 16

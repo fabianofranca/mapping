@@ -84,10 +84,21 @@ const TWO_LINES = [
   row('Profile', false, 'person'),
 ];
 const STYLES = ['primary', 'secondary', 'primary-scrollable', 'secondary-scrollable'];
+/** B3 of #5493: the row's field is `composable`, with the function names; the test names keep the short ones. */
+const TAB_ROWS: Record<string, string> = {
+  primary: 'PrimaryTabRow',
+  secondary: 'SecondaryTabRow',
+  'primary-scrollable': 'PrimaryScrollableTabRow',
+  'secondary-scrollable': 'SecondaryScrollableTabRow',
+};
 
 /** The row and its tabs (icon above), laid out together: the height comes from the tabs' content. */
 const drawTabs = (items: Row[], style: string, mode: Mode = 'light'): Drawing =>
-  drawComposed('tabs', { items, style, iconPosition: 'top' }, mode) as never as Drawing;
+  drawComposed(
+    'tabs',
+    { items, composable: TAB_ROWS[style]!, iconPosition: 'top' },
+    mode,
+  ) as never as Drawing;
 
 /** The label baseline: it only exists when the node carries `baselinePadding.top` (the estimate had none). */
 function baselineOf(node: TextNode, y: number): number {
@@ -204,6 +215,12 @@ describe('MC5 group B — tabs, icon above the text by the baseline (Tab.kt 367 
 // ---------------------------------------------------------------------------------------------
 // top-app-bar
 // ---------------------------------------------------------------------------------------------
+const APP_BARS: Record<string, string> = {
+  small: 'TopAppBar',
+  center: 'CenterAlignedTopAppBar',
+  medium: 'MediumTopAppBar',
+  large: 'LargeTopAppBar',
+};
 const BAR_HEIGHT: Record<string, number> = {
   small: 64,
   center: 64,
@@ -231,7 +248,11 @@ describe('MC5 group B — top-app-bar, large title by the baseline and the heigh
       for (const mode of MODES) {
         const { box, drawing } = drawFitted(
           'top-app-bar',
-          { title: 'Settings', style, navigationIcon: 'arrow_back' },
+          {
+            title: 'Settings',
+            composable: APP_BARS[style]!,
+            navigationIcon: 'arrow_back',
+          },
           mode,
         );
         expect(box.height).toBe(BAR_HEIGHT[style]);
@@ -254,14 +275,14 @@ describe('MC5 group B — top-app-bar, large title by the baseline and the heigh
       for (const mode of MODES) {
         const fit = fittedSize(
           'top-app-bar',
-          { title: 'Home', style, navigationIcon: 'menu' },
+          { title: 'Home', composable: APP_BARS[style]!, navigationIcon: 'menu' },
           mode,
         );
         expect(fit.height).toBe(height);
         expect(fit.messages).toEqual([]);
         const { drawing } = drawFitted(
           'top-app-bar',
-          { title: 'Home', style, navigationIcon: 'menu' },
+          { title: 'Home', composable: APP_BARS[style]!, navigationIcon: 'menu' },
           mode,
           { width: 412 },
         );

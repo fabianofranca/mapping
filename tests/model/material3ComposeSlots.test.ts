@@ -219,7 +219,7 @@ describe('the child goes to its slot by the geometry, with the type as the filte
     const at = (direction: string) =>
       draw(
         put(base(), 'SW', 'swipe-to-dismiss', r(0, 0, 360, 72), {
-          values: { direction },
+          values: { initialValue: direction },
         }),
       ).get('SW')!;
     expect(at('Settled').slots.map((s) => s.id)).not.toContain('backgroundContent');
@@ -368,14 +368,14 @@ describe('a child of a slot hidden by `visible` stays in it (#1978, option A)', 
   };
 
   it('with the direction on, a child in the strip is in backgroundContent', () => {
-    expect(slotOfMap(swipe({ direction: 'StartToEnd' }))).toEqual({
+    expect(slotOfMap(swipe({ initialValue: 'StartToEnd' }))).toEqual({
       BG: 'backgroundContent',
     });
   });
 
   it('with the direction off, the child stays in backgroundContent and gets slot-hidden', () => {
     const off = swipe({
-      direction: 'StartToEnd',
+      initialValue: 'StartToEnd',
       enableDismissFromStartToEnd: 'false',
     });
     expect(slotOfMap(off)).toEqual({ BG: 'backgroundContent' });
@@ -399,7 +399,7 @@ describe('a child of a slot hidden by `visible` stays in it (#1978, option A)', 
     },
   ])('direction $direction (#1984)', ({ direction, enable, rect }) => {
     it('with the matching enableDismiss off, the child stays in backgroundContent, hidden, slot-hidden', () => {
-      const off = swipe({ direction, [enable]: 'false' }, rect);
+      const off = swipe({ initialValue: direction, [enable]: 'false' }, rect);
       expect(slotOfMap(off)).toEqual({ BG: 'backgroundContent' });
       expect(off.slots.find((s) => s.id === 'backgroundContent')).toMatchObject({
         hidden: true,
@@ -409,7 +409,7 @@ describe('a child of a slot hidden by `visible` stays in it (#1978, option A)', 
     });
 
     it('with it on, the child is drawn in the same slot and there is no slot-hidden', () => {
-      const on = swipe({ direction }, rect);
+      const on = swipe({ initialValue: direction }, rect);
       expect(slotOfMap(on)).toEqual({ BG: 'backgroundContent' });
       expect(on.slots.find((s) => s.id === 'backgroundContent')?.hidden).toBe(false);
       expect(on.slotIssues).toEqual([]);
@@ -417,7 +417,7 @@ describe('a child of a slot hidden by `visible` stays in it (#1978, option A)', 
 
     it('get_code_hints keeps the child in backgroundContent with the direction off', () => {
       let p = put(base(), 'SW', 'swipe-to-dismiss', r(0, 0, 360, 72), {
-        values: { direction, [enable]: 'false' },
+        values: { initialValue: direction, [enable]: 'false' },
       });
       p = put(p, 'BG', 'icon', rect, { parentId: 'SW' });
       const root = codeBlueprint(p, 'SW', 'compose', { drawings: draw(p) }).root;
@@ -427,10 +427,10 @@ describe('a child of a slot hidden by `visible` stays in it (#1978, option A)', 
     });
   });
 
-  const OFF = { direction: 'StartToEnd', enableDismissFromStartToEnd: 'false' };
+  const OFF = { initialValue: 'StartToEnd', enableDismissFromStartToEnd: 'false' };
 
   it('turning the direction back on brings the child back, drawn, in the same slot', () => {
-    const on = swipe({ direction: 'StartToEnd' });
+    const on = swipe({ initialValue: 'StartToEnd' });
     expect(on.slots.find((s) => s.id === 'backgroundContent')?.hidden).toBe(false);
     expect(on.slotIssues).toEqual([]);
   });

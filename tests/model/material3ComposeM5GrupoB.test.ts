@@ -134,11 +134,17 @@ const numbers = (d: string): number[] =>
 
 describe('M5 group B — tooltip', () => {
   const rich = (extra: Record<string, unknown> = {}): Values =>
-    ({ style: 'rich', text: 'Turns off Wi-Fi.', ...extra }) as unknown as Values;
+    ({
+      composable: 'RichTooltip',
+      text: 'Turns off Wi-Fi.',
+      ...extra,
+    }) as unknown as Values;
 
   it('plain: 24 pill in inverse-surface with extra-small shape, 8 × 4 padding and body-small text in inverse-on-surface', () => {
     for (const mode of MODES) {
-      const d = both('tooltip', { style: 'plain', text: 'Add to favorites' })[mode];
+      const d = both('tooltip', { composable: 'PlainTooltip', text: 'Add to favorites' })[
+        mode
+      ];
       const plain = box(d, 'plain');
       expect([plain.x, plain.y, plain.height]).toEqual([0, 0, 24]);
       expect(radiusOf(plain.node)).toBe(num('corner-extra-small'));
@@ -154,13 +160,18 @@ describe('M5 group B — tooltip', () => {
   });
 
   it('plain: minimum width 40 (TooltipMinWidth) and maximum 200 (plainTooltipMaxWidth), with the text wrapping in lines of 16', () => {
-    const short = drawBox('tooltip', { style: 'plain', text: 'Ok' }, 400, 100);
+    const short = drawBox(
+      'tooltip',
+      { composable: 'PlainTooltip', text: 'Ok' },
+      400,
+      100,
+    );
     expect(box(short, 'plain').width).toBe(40);
     expect(box(short, 'plain').height).toBe(24);
     const long = drawBox(
       'tooltip',
       {
-        style: 'plain',
+        composable: 'PlainTooltip',
         text: 'A very long hint text that needs to wrap onto more than one line inside the tooltip',
       },
       400,
@@ -378,15 +389,15 @@ describe('M5 group B — swipe-to-dismiss', () => {
   };
   const item = (extra: Record<string, unknown> = {}): Values =>
     ({
-      title: 'Team meeting',
-      supportingText: 'Today, 2:00 PM',
-      icon: 'delete',
+      headlineContent: 'Team meeting',
+      supportingContent: 'Today, 2:00 PM',
+      backgroundContent: 'delete',
       ...extra,
     }) as unknown as Values;
 
   it('at rest: ListItem item in surface, body-large title in on-surface and body-medium supporting text in on-surface-variant, with 16 of room', () => {
     for (const mode of MODES) {
-      const d = both('swipe-to-dismiss', item({ direction: 'Settled' }))[mode];
+      const d = both('swipe-to-dismiss', item({ initialValue: 'Settled' }))[mode];
       const row = box(d, NAMES.item);
       expect([row.x, row.y, row.width, row.height]).toEqual([0, 0, 360, 72]);
       expect(fillOf(d, NAMES.item)).toBe(tok('surface', mode));
@@ -407,7 +418,7 @@ describe('M5 group B — swipe-to-dismiss', () => {
 
   it('EndToStart: the item moves out 56 (positionalThreshold) toward the start and reveals error-container with the 24 icon 24 from the end in on-error-container', () => {
     for (const mode of MODES) {
-      const d = both('swipe-to-dismiss', item({ direction: 'EndToStart' }))[mode];
+      const d = both('swipe-to-dismiss', item({ initialValue: 'EndToStart' }))[mode];
       expect(d.root.fills[0]).toMatchObject({ color: tok('error-container', mode) });
       const moved = box(d, NAMES.item);
       expect([moved.x, moved.width]).toEqual([-56, 360]);
@@ -421,9 +432,10 @@ describe('M5 group B — swipe-to-dismiss', () => {
 
   it('StartToEnd: the item moves out 56 toward the end and reveals primary-container with the icon 24 from the start in on-primary-container', () => {
     for (const mode of MODES) {
-      const d = both('swipe-to-dismiss', item({ direction: 'StartToEnd', icon: 'done' }))[
-        mode
-      ];
+      const d = both(
+        'swipe-to-dismiss',
+        item({ initialValue: 'StartToEnd', backgroundContent: 'done' }),
+      )[mode];
       expect(d.root.fills[0]).toMatchObject({ color: tok('primary-container', mode) });
       const moved = box(d, NAMES.item);
       expect([moved.x, moved.width]).toEqual([56, 360]);
@@ -437,7 +449,7 @@ describe('M5 group B — swipe-to-dismiss', () => {
     for (const mode of MODES) {
       const d = both(
         'swipe-to-dismiss',
-        item({ direction: 'EndToStart', enableDismissFromEndToStart: 'false' }),
+        item({ initialValue: 'EndToStart', enableDismissFromEndToStart: 'false' }),
       )[mode];
       expect(box(d, NAMES.item).x).toBe(0);
       expect(d.root.fills[0]).toMatchObject({ color: tok('surface', mode) });
@@ -445,22 +457,22 @@ describe('M5 group B — swipe-to-dismiss', () => {
   });
 
   it('icon from the set: Delete is the default of the empty field, each name draws its own and an unknown one warns', () => {
-    const base = item({ direction: 'EndToStart' });
+    const base = item({ initialValue: 'EndToStart' });
     const del = backdropIcon(both('swipe-to-dismiss', base).light)!.path.d;
     const empty = both(
       'swipe-to-dismiss',
-      item({ direction: 'EndToStart', icon: '' }),
+      item({ initialValue: 'EndToStart', backgroundContent: '' }),
     ).light;
     expect(backdropIcon(empty)!.path.d).toBe(del);
     expect(empty.warnings.filter((w) => /unknown icon/.test(w))).toEqual([]);
     const star = both(
       'swipe-to-dismiss',
-      item({ direction: 'EndToStart', icon: 'star' }),
+      item({ initialValue: 'EndToStart', backgroundContent: 'star' }),
     ).light;
     expect(backdropIcon(star)!.path.d).not.toBe(del);
     const bad = both(
       'swipe-to-dismiss',
-      item({ direction: 'EndToStart', icon: 'Does-not-exist' }),
+      item({ initialValue: 'EndToStart', backgroundContent: 'Does-not-exist' }),
     ).light;
     expect(bad.warnings.some((w) => /unknown icon/.test(w))).toBe(true);
   });
@@ -468,7 +480,7 @@ describe('M5 group B — swipe-to-dismiss', () => {
   it('the box clip hides what leaves it', () => {
     expect(
       (
-        both('swipe-to-dismiss', item({ direction: 'EndToStart' })).light.root as {
+        both('swipe-to-dismiss', item({ initialValue: 'EndToStart' })).light.root as {
           clip: boolean;
         }
       ).clip,

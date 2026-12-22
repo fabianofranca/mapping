@@ -9,6 +9,16 @@ import { resolveTokens } from '../../src/model/components/tokens';
 import { defaultValues } from '../../src/model/libraryDrawing';
 import { absoluteBoxes, walk } from '../../src/model/components/scene';
 import type { PathNode, SceneNode, TextNode } from '../../src/model/components/scene';
+import {
+  addComponentMarking,
+  addContainer,
+  applySpecialization,
+  layoutAfterOperation,
+  type Project,
+} from '../../src/model';
+import { createDrawingCache } from '../../src/model';
+import { emptyProject } from './fixtures';
+import { catalog as projectCatalog, spec } from '../support/material3Adoption';
 import { drawComposed } from '../support/material3Composed';
 import { drawIn, files, solid, plainTokens } from '../support/material3Library';
 
@@ -45,6 +55,59 @@ function drawBox(
   );
 }
 
+/** B3 of #5493: the actions of the top app bar are `icon-button` children of `actions`: laid out and drawn as the app does. */
+function topBarWithActions(
+  values: Record<string, unknown>,
+  icons: readonly string[],
+  mode: Mode = 'light',
+) {
+  let n = 0;
+  const empty = applySpecialization(emptyProject(), spec, {
+    newId: () => `LS${++n}`,
+    packageSpecName: 'material3-compose.spec.json',
+  });
+  const size = { width: 412, height: 64 };
+  const base = addContainer(empty, { id: 'I1', file: null, ...size } as never);
+  const put = (
+    p: Project,
+    id: string,
+    typeId: string,
+    v: object,
+    parent: { parentId: string; slot: string } | null,
+  ) =>
+    addComponentMarking(
+      p,
+      projectCatalog,
+      {
+        markingId: id,
+        annotationId: `A_${id}`,
+        containerId: 'I1',
+        parentId: parent?.parentId ?? null,
+        ...(parent === null ? {} : { slot: parent.slot }),
+        specId: spec.id,
+        typeId,
+        rect: { x: 0, y: 0, ...(parent === null ? size : { width: 48, height: 48 }) },
+        values: v as never,
+      },
+      approximateMeasurer,
+    );
+  let p = put(base, 'P', 'top-app-bar', values, null);
+  icons.forEach((content, i) => {
+    p = put(p, `K${i}`, 'icon-button', { content }, { parentId: 'P', slot: 'actions' });
+  });
+  const laid = layoutAfterOperation(base, p, projectCatalog, approximateMeasurer).project;
+  const project = { ...laid, drawingMode: { mode } };
+  const drawings = createDrawingCache()(project, projectCatalog, approximateMeasurer, 0);
+  return {
+    bar: drawings.get('P')!,
+    rects: icons.map((_, i) => laid.markings.find((m) => m.id === `K${i}`)!.rect),
+    actions: icons.map((_, i) => drawings.get(`K${i}`)!),
+    warnings: [...drawings.values()].flatMap((d) => d.warnings ?? []),
+  };
+}
+const pathIn = (d: { root: SceneNode }): PathNode =>
+  [...walk(d.root)].find((n): n is PathNode => n.type === 'path' && n.visible)!;
+
 const tokens = plainTokens;
 /** Value of the specialization token in the mode (color). */
 const tok = (name: string, mode: Mode): string => {
@@ -53,7 +116,7 @@ const tok = (name: string, mode: Mode): string => {
 };
 const num = (name: string): number => tokens[name] as number;
 
-const named = (d: Drawing, name: string): SceneNode | undefined => {
+const named = (d: Pick<Drawing, 'root'>, name: string): SceneNode | undefined => {
   for (const node of walk(d.root)) if (node.name === name && node.visible) return node;
   return undefined;
 };
@@ -72,7 +135,7 @@ const iconIn = (d: Drawing, name: string) => {
   if (path === undefined) return undefined;
   return { path, color: solid(path.fills), box: absoluteBoxes(d.root).get(path.id)! };
 };
-const textIn = (d: Drawing, name: string): TextNode | undefined => {
+const textIn = (d: Pick<Drawing, 'root'>, name: string): TextNode | undefined => {
   const holder = named(d, name);
   if (holder === undefined) return undefined;
   return [...walk(holder)].find((n): n is TextNode => n.type === 'text' && n.visible);
@@ -92,7 +155,8 @@ const scale = (name: string): number[] => [
   num(`${name}.weight`),
   num(`${name}.letterSpacing`),
 ];
-const absOf = (d: Drawing, node: SceneNode) => absoluteBoxes(d.root).get(node.id)!;
+const absOf = (d: Pick<Drawing, 'root'>, node: SceneNode) =>
+  absoluteBoxes(d.root).get(node.id)!;
 
 describe('M4 group A — top-app-bar', () => {
   it('64 bar (AppBarSmallTokens.ContainerHeight) with a surface container, in light and dark', () => {
@@ -119,19 +183,16 @@ describe('M4 group A — top-app-bar', () => {
     }
   });
 
-  it('24 actions in on-surface-variant, 48 areas flush right with a 4 margin', () => {
+  // B3 (#5565): without a `provide` on the slot (D1), the child buttons take the standard IconButton color.
+  it('24 actions as icon-button children, 48 areas flush right with a 4 margin', () => {
     for (const mode of MODES) {
-      const d = both('top-app-bar', {
-        title: 'Home',
-        actionIcon1: 'search',
-        actionIcon2: 'more_vert',
-      })[mode];
-      const second = box(d, 'action 2');
-      const first = box(d, 'action 1');
-      expect([second.x, second.width, second.height]).toEqual([412 - 4 - 48, 48, 48]);
-      expect(first.x).toBe(412 - 4 - 96);
-      expect(iconIn(d, 'action 1')!.color).toBe(tok('on-surface-variant', mode));
-      expect(iconIn(d, 'action 2')!.box.width).toBe(24);
+      const d = topBarWithActions({ title: 'Home' }, ['search', 'more_vert'], mode);
+      expect(d.rects).toEqual([
+        { x: 412 - 4 - 96, y: 8, width: 48, height: 48 },
+        { x: 412 - 4 - 48, y: 8, width: 48, height: 48 },
+      ]);
+      expect(solid(pathIn(d.actions[0]!).fills)).toBe(tok('on-surface', mode));
+      expect(pathIn(d.actions[1]!).width).toBe(24);
     }
   });
 
@@ -154,12 +215,14 @@ describe('M4 group A — top-app-bar', () => {
   });
 
   it('a long title stays on one line and ends in … (maxLines 1 and Ellipsis overflow of the TopAppBar)', () => {
-    const d = both('top-app-bar', {
-      title: 'A very long title that does not fit in the width of the top bar',
-      navigationIcon: 'menu',
-      actionIcon1: 'search',
-      actionIcon2: 'more_vert',
-    }).light;
+    const d = topBarWithActions(
+      {
+        title: 'A very long title that does not fit in the width of the top bar',
+        navigationIcon: 'menu',
+      },
+      ['search', 'more_vert'],
+    ).bar;
+    const warnings = d.warnings ?? [];
     const title = textIn(d, 'title')!;
     expect(title.style).toMatchObject({ wrap: 'none', ellipsis: true, maxLines: 1 });
     const metrics = approximateMeasurer(
@@ -181,14 +244,14 @@ describe('M4 group A — top-app-bar', () => {
     expect(metrics.lines![0]!.endsWith('…')).toBe(true);
     // the title's width is what is left: 412 - (4 + 48 + 4) - (4 + 96 + 4)
     expect(title.width).toBe(412 - 56 - 104);
-    expect(d.warnings.filter((w) => /text larger than the box/.test(w))).toEqual([]);
+    expect(warnings.filter((w) => /text larger than the box/.test(w.text))).toEqual([]);
   });
 
   it('centered: title centered in the width of the bar (equal margins), in title-large and align center', () => {
     for (const mode of MODES) {
       const d = both('top-app-bar', {
         title: 'Profile',
-        style: 'center',
+        composable: 'CenterAlignedTopAppBar',
         navigationIcon: 'arrow_back',
       })[mode];
       const title = textIn(d, 'centered title')!;
@@ -197,15 +260,13 @@ describe('M4 group A — top-app-bar', () => {
       expect(solid(title.fills)).toBe(tok('on-surface', mode));
       const abs = absOf(d, title);
       expect(abs.x + abs.width / 2).toBe(412 / 2);
-      // with 2 actions the actions side (4 + 96) wins: 104 + 4 on each side
-      const two = both('top-app-bar', {
-        title: 'Profile',
-        style: 'center',
-        actionIcon1: 'search',
-        actionIcon2: 'more_vert',
-      })[mode];
+      // the actions are children: the centered title keeps the margins of the navigation side
+      const two = topBarWithActions(
+        { title: 'Profile', composable: 'CenterAlignedTopAppBar' },
+        ['search', 'more_vert'],
+        mode,
+      ).bar;
       const wide = absOf(two, textIn(two, 'centered title')!);
-      expect(wide.x).toBe(104);
       expect(wide.x + wide.width / 2).toBe(412 / 2);
       expect(textIn(d, 'title')).toBeUndefined();
     }
@@ -214,7 +275,7 @@ describe('M4 group A — top-app-bar', () => {
   it('medium and large: title in headline-small (24/32) and headline-medium (28/36), 16 from the edge and with the baseline 24 and 28 from the bottom of the bar', () => {
     const cases = [
       {
-        style: 'medium',
+        composable: 'MediumTopAppBar',
         scale: 'headline-small',
         height: 112,
         bottom: 24,
@@ -222,7 +283,7 @@ describe('M4 group A — top-app-bar', () => {
         line: 32,
       },
       {
-        style: 'large',
+        composable: 'LargeTopAppBar',
         scale: 'headline-medium',
         height: 152,
         bottom: 28,
@@ -234,7 +295,11 @@ describe('M4 group A — top-app-bar', () => {
       for (const mode of MODES) {
         const d = drawBox(
           'top-app-bar',
-          { title: 'Settings', style: c.style, navigationIcon: 'arrow_back' },
+          {
+            title: 'Settings',
+            composable: c.composable,
+            navigationIcon: 'arrow_back',
+          },
           412,
           c.height,
           mode,

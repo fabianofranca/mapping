@@ -794,6 +794,42 @@
       "locked": false,
       "floating": false,
       "source": null
+    },
+    {
+      "id": "5565b300-0000-4000-8000-000000000001",
+      "containerId": "eba6abfa-9d4d-4c49-b1e6-baa81fc0bc86",
+      "parentId": "29f6699b-499c-4ac8-8514-242a06290b7c",
+      "slot": "actions",
+      "pageId": null,
+      "name": null,
+      "rect": {
+        "x": 308,
+        "y": 8,
+        "width": 48,
+        "height": 48
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    },
+    {
+      "id": "5565b300-0000-4000-8000-000000000003",
+      "containerId": "1c281db4-0983-4ff8-96ca-3bf330a79d31",
+      "parentId": "4daee06e-146d-4ecc-9b36-59682c4347f0",
+      "slot": "actions",
+      "pageId": null,
+      "name": null,
+      "rect": {
+        "x": 308,
+        "y": 8,
+        "width": 48,
+        "height": 48
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
     }
   ],
   "arrows": [],
@@ -1308,11 +1344,9 @@
       },
       "values": {
         "title": "Settings",
-        "style": "small",
         "navigationIcon": "arrow_back",
-        "navigationIconDescription": "Back",
-        "actionIcon1": "more_vert",
-        "actionIcon1Description": "More options"
+        "navigationIconContentDescription": "Back",
+        "composable": "TopAppBar"
       },
       "entries": []
     },
@@ -1408,9 +1442,9 @@
         "label": "Display name",
         "value": "Marina",
         "supportingText": "Shown to other users",
-        "style": "outlined",
         "enabled": "true",
-        "isError": "false"
+        "isError": "false",
+        "composable": "OutlinedTextField"
       },
       "entries": []
     },
@@ -1570,11 +1604,9 @@
       },
       "values": {
         "title": "Order #1024",
-        "style": "small",
         "navigationIcon": "arrow_back",
-        "navigationIconDescription": "Back",
-        "actionIcon1": "more_vert",
-        "actionIcon1Description": "More options"
+        "navigationIconContentDescription": "Back",
+        "composable": "TopAppBar"
       },
       "entries": []
     },
@@ -1745,6 +1777,40 @@
         "label": "Profile",
         "icon": "person",
         "selected": "true"
+      },
+      "entries": []
+    },
+    {
+      "id": "5565b300-0000-4000-8000-000000000002",
+      "markingId": "5565b300-0000-4000-8000-000000000001",
+      "layerId": "b00f8727-d7bd-4ffc-8e2c-d174ac3134f2",
+      "name": null,
+      "parentAnnotationId": null,
+      "parentRole": null,
+      "type": {
+        "specId": "material3-compose",
+        "typeId": "icon-button"
+      },
+      "values": {
+        "content": "more_vert",
+        "contentDescription": "More options"
+      },
+      "entries": []
+    },
+    {
+      "id": "5565b300-0000-4000-8000-000000000004",
+      "markingId": "5565b300-0000-4000-8000-000000000003",
+      "layerId": "b00f8727-d7bd-4ffc-8e2c-d174ac3134f2",
+      "name": null,
+      "parentAnnotationId": null,
+      "parentRole": null,
+      "type": {
+        "specId": "material3-compose",
+        "typeId": "icon-button"
+      },
+      "values": {
+        "content": "more_vert",
+        "contentDescription": "More options"
       },
       "entries": []
     }

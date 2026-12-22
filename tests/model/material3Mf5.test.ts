@@ -316,7 +316,11 @@ describe('MF5: divider with color and inset per end (decision 20)', () => {
 
 describe('MF5: progress-indicator with track and cap (decision 20)', () => {
   const lin = (values: Values, mode: Mode = 'light') =>
-    draw('progress-indicator', { shape: 'linear', progress: 0.3, ...values }, mode);
+    draw(
+      'progress-indicator',
+      { composable: 'LinearProgressIndicator', progress: 0.3, ...values },
+      mode,
+    );
 
   it('the default track is secondary-container and the trackColor swaps the role', () => {
     for (const mode of ['light', 'dark'] as const) {
@@ -332,7 +336,7 @@ describe('MF5: progress-indicator with track and cap (decision 20)', () => {
 
   it('the trackColor also paints the circular track, determinate and indeterminate', () => {
     const det = draw('progress-indicator', {
-      shape: 'circular',
+      composable: 'CircularProgressIndicator',
       progress: 0.6,
       trackColor: 'tertiaryContainer',
     });
@@ -341,13 +345,16 @@ describe('MF5: progress-indicator with track and cap (decision 20)', () => {
       rgb(tokens('light')['tertiary-container'] as string),
     );
     const ind = draw('progress-indicator', {
-      shape: 'circular',
+      composable: 'CircularProgressIndicator',
       trackColor: 'tertiaryContainer',
     });
     expect(visibleOf(ind.root, 'full track')).toHaveLength(1);
     // without trackColor, the indeterminate one has no track (circularIndeterminateTrackColor is transparent)
     expect(
-      visibleOf(draw('progress-indicator', { shape: 'circular' }).root, 'full track'),
+      visibleOf(
+        draw('progress-indicator', { composable: 'CircularProgressIndicator' }).root,
+        'full track',
+      ),
     ).toHaveLength(0);
   });
 
@@ -360,7 +367,11 @@ describe('MF5: progress-indicator with track and cap (decision 20)', () => {
     expect(radius(visibleOf(lin({ strokeCap: 'Square' }).root, 'bar')[0]!)).toBe(0);
     const cap = (values: Values) =>
       visibleOf(
-        draw('progress-indicator', { shape: 'circular', progress: 0.6, ...values }).root,
+        draw('progress-indicator', {
+          composable: 'CircularProgressIndicator',
+          progress: 0.6,
+          ...values,
+        }).root,
         'indicator',
       )[0]!.stroke!.cap;
     expect(cap({})).toBe('round');
@@ -472,7 +483,10 @@ describe('MF5: final test of the stage (the new fields do not touch what MF4 lef
     expect(solid(visibleOf(divider, 'line')[0]!.fills)).toBe(
       rgb(t('light')['outline-variant'] as string),
     );
-    const bar = draw('progress-indicator', { shape: 'linear', progress: 0.5 }).root;
+    const bar = draw('progress-indicator', {
+      composable: 'LinearProgressIndicator',
+      progress: 0.5,
+    }).root;
     expect(solid(visibleOf(bar, 'segment')[0]!.fills)).toBe(
       rgb(t('light')['secondary-container'] as string),
     );
@@ -493,8 +507,11 @@ describe('MF5: final test of the stage (the new fields do not touch what MF4 lef
       ).toHaveLength(2);
       // the outline gap of the outlined text-field with a value
       const outline = findAll(
-        draw('text-field', { style: 'outlined', label: 'E-mail', value: 'a@b.c' }, mode)
-          .root,
+        draw(
+          'text-field',
+          { composable: 'OutlinedTextField', label: 'E-mail', value: 'a@b.c' },
+          mode,
+        ).root,
         'outline',
       ).filter((n) => n.visible)[0]!;
       expect(outline.stroke?.gaps).toHaveLength(1);
@@ -507,9 +524,9 @@ describe('MF5: final test of the stage (the new fields do not touch what MF4 lef
 
   it('at 10:37 the number under the handle stays on the handle, in on-primary', () => {
     const root = draw('time-picker', {
-      mode: 'picker',
-      hour: 10,
-      minute: 37,
+      composable: 'TimePicker',
+      initialHour: 10,
+      initialMinute: 37,
       is24Hour: 'true',
       selection: 'minute',
     }).root;

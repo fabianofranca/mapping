@@ -132,7 +132,11 @@ describe('M4 group C — tabs', () => {
     dark: drawTabs(values, 'dark', size) as Drawing,
   });
   it('fixed row: equal-width tabs that fill the whole width, on the surface background and with the 1-thick outline-variant divider', () => {
-    const d = bothTabs({ items: THREE, style: 'primary', iconPosition: 'top' });
+    const d = bothTabs({
+      items: THREE,
+      composable: 'PrimaryTabRow',
+      iconPosition: 'top',
+    });
     for (const mode of ['light', 'dark'] as const) {
       const tabs = boxesOf(d[mode], NODE.tab);
       expect(tabs).toHaveLength(3);
@@ -162,7 +166,11 @@ describe('M4 group C — tabs', () => {
         icon: '',
         selected: i === 0 ? 'true' : 'false',
       }));
-      const d = drawTabs({ items, style: 'secondary', iconPosition: 'top' }) as Drawing;
+      const d = drawTabs({
+        items,
+        composable: 'SecondaryTabRow',
+        iconPosition: 'top',
+      }) as Drawing;
       const tabs = boxesOf(d, NODE.tab);
       expect(tabs).toHaveLength(n);
       tabs.forEach((tab) => within1(tab.width, W / n));
@@ -172,7 +180,7 @@ describe('M4 group C — tabs', () => {
   it('label in title-small from the tokens (14, line 20, weight 500, spacing 0.1) and without family', () => {
     const d = drawTabs({
       items: THREE,
-      style: 'primary',
+      composable: 'PrimaryTabRow',
       iconPosition: 'top',
     }) as Drawing;
     const style = textBox(d, 'Home').node.style;
@@ -185,7 +193,11 @@ describe('M4 group C — tabs', () => {
   });
 
   it('primary: every tab, selected or not, takes the row content color (primary), label and icon, in light and dark', () => {
-    const d = bothTabs({ items: THREE, style: 'primary', iconPosition: 'top' });
+    const d = bothTabs({
+      items: THREE,
+      composable: 'PrimaryTabRow',
+      iconPosition: 'top',
+    });
     for (const mode of ['light', 'dark'] as const) {
       const selected = tok('primary', mode);
       const inactive = selected;
@@ -201,7 +213,11 @@ describe('M4 group C — tabs', () => {
   });
 
   it('secondary: every tab takes the row content color (on-surface)', () => {
-    const d = bothTabs({ items: THREE, style: 'secondary', iconPosition: 'top' });
+    const d = bothTabs({
+      items: THREE,
+      composable: 'SecondaryTabRow',
+      iconPosition: 'top',
+    });
     for (const mode of ['light', 'dark'] as const) {
       expect(solid(textBox(d[mode], 'Home').node.fills)).toBe(tok('on-surface', mode));
       expect(solid(textBox(d[mode], 'Search').node.fills)).toBe(tok('on-surface', mode));
@@ -214,7 +230,11 @@ describe('M4 group C — tabs', () => {
   });
 
   it('primary indicator: only on the selected tab, 3 high, radius 3, primary, the size of the label and centered on the tab', () => {
-    const d = bothTabs({ items: THREE, style: 'primary', iconPosition: 'top' });
+    const d = bothTabs({
+      items: THREE,
+      composable: 'PrimaryTabRow',
+      iconPosition: 'top',
+    });
     for (const mode of ['light', 'dark'] as const) {
       const indicators = boxesOf(d[mode], NODE.primaryIndicator);
       expect(indicators).toHaveLength(1);
@@ -239,7 +259,7 @@ describe('M4 group C — tabs', () => {
     const icon = drawTabsD(
       {
         items: iconOnly.map((r, i) => ({ ...r, label: i === 0 ? '' : '' })),
-        style: 'primary',
+        composable: 'PrimaryTabRow',
         iconPosition: 'top',
       },
       'light',
@@ -249,7 +269,7 @@ describe('M4 group C — tabs', () => {
     const short = drawTabsD(
       {
         items: [{ label: 'A', icon: '', selected: 'true' }],
-        style: 'primary',
+        composable: 'PrimaryTabRow',
         iconPosition: 'top',
       },
       'light',
@@ -259,7 +279,11 @@ describe('M4 group C — tabs', () => {
   });
 
   it('secondary indicator: 2 high, primary, the full width of the tab and without rounded corner', () => {
-    const d = bothTabs({ items: THREE, style: 'secondary', iconPosition: 'top' });
+    const d = bothTabs({
+      items: THREE,
+      composable: 'SecondaryTabRow',
+      iconPosition: 'top',
+    });
     for (const mode of ['light', 'dark'] as const) {
       const indicators = boxesOf(d[mode], NODE.secondaryIndicator);
       expect(indicators).toHaveLength(1);
@@ -277,7 +301,7 @@ describe('M4 group C — tabs', () => {
   it('icon above the text (Tab): 24 icon and label centered on the 72 tab, the text baseline 17 from the bottom and the icon 20 above it', () => {
     const d = drawTabs({
       items: THREE,
-      style: 'primary',
+      composable: 'PrimaryTabRow',
       iconPosition: 'top',
     }) as Drawing;
     const tab = boxesOf(d, NODE.tab)[0]!;
@@ -300,7 +324,7 @@ describe('M4 group C — tabs', () => {
   it('label only or icon only stay centered on the 48 tab (placeTextOrIcon)', () => {
     const size = { width: W, height: 48 };
     const t = drawTabsD(
-      { items: textOnly, style: 'primary', iconPosition: 'top' },
+      { items: textOnly, composable: 'PrimaryTabRow', iconPosition: 'top' },
       'light',
       size,
     );
@@ -308,7 +332,7 @@ describe('M4 group C — tabs', () => {
     // one line of 20 centered on the 48 tab, the capital letter centered by `cap-middle` (FX6)
     near(label.y, (48 - label.height) / 2);
     const i = drawTabsD(
-      { items: iconOnly, style: 'primary', iconPosition: 'top' },
+      { items: iconOnly, composable: 'PrimaryTabRow', iconPosition: 'top' },
       'light',
       size,
     );
@@ -317,7 +341,7 @@ describe('M4 group C — tabs', () => {
 
   it('leading icon (LeadingIconTab): icon, 8 and label side by side, centered on the 48 tab', () => {
     const d = drawTabsD(
-      { items: THREE, style: 'primary', iconPosition: 'leading' },
+      { items: THREE, composable: 'PrimaryTabRow', iconPosition: 'leading' },
       'light',
       {
         width: W,
@@ -345,7 +369,7 @@ describe('M4 group C — tabs', () => {
     ];
     const d = drawTabs({
       items,
-      style: 'primary-scrollable',
+      composable: 'PrimaryScrollableTabRow',
       iconPosition: 'top',
     }) as Drawing;
     const tabs = boxesOf(d, NODE.tab);
@@ -362,7 +386,7 @@ describe('M4 group C — tabs', () => {
 
   it('scrollable with leading icon: the tab measures 16 + icon + 8 + label + 16 and the secondary indicator fills the tab', () => {
     const d = drawTabsD(
-      { items: THREE, style: 'secondary-scrollable', iconPosition: 'leading' },
+      { items: THREE, composable: 'SecondaryScrollableTabRow', iconPosition: 'leading' },
       'light',
       {
         width: W,

@@ -408,10 +408,10 @@ describe('Top app bar without rect: born with the style height (TB1, decision 1 
   });
 
   it.each([
-    ['medium', 112],
-    ['large', 152],
-  ])('the %s style is born with height %i', async (style, height) => {
-    const m = await created(topAppBar({}, { style }));
+    ['MediumTopAppBar', 112],
+    ['LargeTopAppBar', 152],
+  ])('the %s style is born with height %i', async (composable, height) => {
+    const m = await created(topAppBar({}, { composable }));
     expect(m.rect).toMatchObject({ width: 360, height });
   });
 

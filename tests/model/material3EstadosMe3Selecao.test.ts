@@ -373,12 +373,26 @@ describe('segmented-button: interaction field', () => {
       selected: s ? 'true' : 'false',
     }));
   // The segments are child markings: the row and its segments are laid out and drawn together.
-  const draw = (values: Values, mode: 'light' | 'dark') =>
-    drawComposed(
+  // B3 (#5565): the table keeps the short name of the selection; the field that carries it is `composable`.
+  const draw = (values: Values, mode: 'light' | 'dark') => {
+    const { selection, ...rest } = values as Record<string, unknown>;
+    return drawComposed(
       'segmented-button',
-      { options: rows(false, true, false), ...values },
+      {
+        options: rows(false, true, false),
+        ...rest,
+        ...(selection === undefined
+          ? {}
+          : {
+              composable:
+                selection === 'multi'
+                  ? 'MultiChoiceSegmentedButtonRow'
+                  : 'SingleChoiceSegmentedButtonRow',
+            }),
+      } as Parameters<typeof drawComposed>[1],
       mode,
     );
+  };
   const STATES = ['hovered', 'focused', 'pressed'];
 
   it.each(['single', 'multi'].flatMap((s) => MODES.map((m) => [s, m] as const)))(
@@ -398,12 +412,20 @@ describe('segmented-button: interaction field', () => {
 
   it('the state lands on each selected item (multiple selection with two) and only on them', () => {
     const two = draw(
-      { selection: 'multi', options: rows(true, false, true), interaction: 'hovered' },
+      {
+        composable: 'MultiChoiceSegmentedButtonRow',
+        options: rows(true, false, true),
+        interaction: 'hovered',
+      },
       'light',
     );
     expect(layers(two.root)).toHaveLength(2);
     const none = draw(
-      { selection: 'multi', options: rows(false, false, false), interaction: 'hovered' },
+      {
+        composable: 'MultiChoiceSegmentedButtonRow',
+        options: rows(false, false, false),
+        interaction: 'hovered',
+      },
       'light',
     );
     expect(layers(none.root)).toHaveLength(0);

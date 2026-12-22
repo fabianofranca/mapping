@@ -654,6 +654,7 @@ const SLIDER_NUMBERS: Record<string, number> = {
   value: 0.5,
   valueStart: 0.2,
   valueEnd: 0.8,
+  valueEndInclusive: 0.8,
 };
 const toNumbers = (values: Record<string, unknown> | undefined) =>
   values === undefined
@@ -723,7 +724,7 @@ const ADDED_COLUMNS: Record<string, Record<string, string[]>> = {
 
 /** The `<field>Description` fields that A4 (#1129) added next to the icon fields (accessibility); v1 did not have them. */
 const A4_FIELDS: Record<string, string[]> = {
-  'top-app-bar': ['navigationIcon', 'actionIcon1', 'actionIcon2'],
+  'top-app-bar': ['navigationIcon'],
   'bottom-app-bar': [
     ...['actionIcon1', 'actionIcon2', 'actionIcon3', 'actionIcon4'],
     'floatingActionButton',
@@ -735,8 +736,17 @@ const A4_FIELDS: Record<string, string[]> = {
   switch: ['thumbIcon'],
   'swipe-to-dismiss': ['icon'],
 };
-/** B2 (#5564): the label fields that follow the Compose `contentDescription` names. */
+/** B2 and B3 (#5564, #5565): the label fields that follow the Compose `contentDescription` names. */
 const A4_RENAMED: Record<string, string[]> = {
+  'top-app-bar': ['navigationIconContentDescription'],
+  'text-field': ['leadingIconContentDescription', 'trailingIconContentDescription'],
+  'secure-text-field': [
+    'leadingIconContentDescription',
+    'trailingIconContentDescription',
+  ],
+  'search-bar': ['leadingIconContentDescription', 'trailingIconContentDescription'],
+  switch: ['thumbContentContentDescription'],
+  'swipe-to-dismiss': ['backgroundContentContentDescription'],
   chip: ['leadingIconContentDescription', 'trailingIconContentDescription'],
   'bottom-app-bar': ['floatingActionButtonContentDescription'],
 };

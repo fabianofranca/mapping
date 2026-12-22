@@ -87,7 +87,7 @@ describe('top-app-bar heights (CL1.3)', () => {
     for (const collapsedHeight of [0, -8]) {
       const d = draw(
         'top-app-bar',
-        { title: 'T', style: 'large', collapsedHeight },
+        { title: 'T', composable: 'LargeTopAppBar', collapsedHeight },
         { width: 412, height: 152 },
       );
       for (const n of all(d.root)) expect(finite(n)).toBe(true);
@@ -119,7 +119,7 @@ describe('bottom-app-bar contentPaddingVertical (CL1.6)', () => {
 describe('search-bar elevation nodes (CL1.8)', () => {
   it('the shadow and the tonal overlay of the collapsed bar stay 56 high in a taller marker', () => {
     const values = {
-      style: 'bar',
+      composable: 'SearchBar',
       height: 'fill',
       shadowElevation: 3,
       tonalElevation: 3,

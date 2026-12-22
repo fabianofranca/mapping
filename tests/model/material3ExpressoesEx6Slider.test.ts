@@ -28,7 +28,7 @@ const slider = findEntry(catalog, 'slider')!;
 /** The recorded scenes keep the text the enum stored ("0.3"): the field is now a number. */
 function numeric(values: Values): Values {
   const out: Record<string, unknown> = { ...values };
-  for (const key of ['value', 'valueStart', 'valueEnd'])
+  for (const key of ['value', 'valueStart', 'valueEndInclusive'])
     if (typeof out[key] === 'string') out[key] = Number(out[key]);
   return out as Values;
 }
@@ -103,20 +103,20 @@ interface Expected {
 
 function expected(
   values: {
-    type?: string;
+    composable?: string;
     value?: number;
     valueStart?: number;
-    valueEnd?: number;
+    valueEndInclusive?: number;
     steps?: unknown;
   },
   width: number,
 ): Expected {
   const n = count(values.steps);
-  const range = values.type === 'range';
+  const range = values.composable === 'RangeSlider';
   const fractions = range
     ? [
         snapped(values.valueStart ?? 0.2, values.steps),
-        snapped(values.valueEnd ?? 0.8, values.steps),
+        snapped(values.valueEndInclusive ?? 0.8, values.steps),
       ]
     : [snapped(values.value ?? 0.5, values.steps)];
   // the inset of 8 at the ends: with steps, always in range and, in single, only with the handle off the ends
@@ -176,7 +176,7 @@ function expectGeometry(
 
 describe('EX6 slider — the value is a number and the handle goes to the nearest step', () => {
   it('value 0.37 with steps 4 draws the handle at 0.4 (and not at 0.37)', () => {
-    const d = draw('slider', { type: 'single', value: 0.37, steps: 4 });
+    const d = draw('slider', { composable: 'Slider', value: 0.37, steps: 4 });
     const [handle] = handles(d);
     // track of 308 starting at 10: 10 + 0.4 × 308 = 133.2
     expect(handle!.x).toBeCloseTo(133.2, 2);
@@ -188,16 +188,16 @@ describe('EX6 slider — the value is a number and the handle goes to the neares
 
   it('the same value 0.37 without steps (continuous) stays where it is, and steps 0 or empty too', () => {
     for (const steps of [null, 0, undefined] as const) {
-      const d = draw('slider', { type: 'single', value: 0.37, steps });
+      const d = draw('slider', { composable: 'Slider', value: 0.37, steps });
       expect(handles(d)[0]!.x).toBeCloseTo(2 + 0.37 * 324, 2);
     }
   });
 
   it('in range, valueStart and valueEnd go to the nearest step the same way', () => {
     const d = draw('slider', {
-      type: 'range',
+      composable: 'RangeSlider',
       valueStart: 0.37,
-      valueEnd: 0.83,
+      valueEndInclusive: 0.83,
       steps: 4,
     });
     const [start, end] = handles(d);
@@ -209,20 +209,24 @@ describe('EX6 slider — the value is a number and the handle goes to the neares
     for (const steps of [1, 2, 3, 4, 7, 12, 30])
       for (let i = 0; i <= 40; i++) {
         const value = i / 40 + 0.0123;
-        expectGeometry({ type: 'single', value, steps }, 328);
+        expectGeometry({ composable: 'Slider', value, steps }, 328);
       }
   });
 
   it('a value outside 0 to 1 clamps to 0..1, with or without steps', () => {
     for (const steps of [null, 4]) {
-      const low = draw('slider', { type: 'single', value: -0.2, steps });
-      const zero = draw('slider', { type: 'single', value: 0, steps });
-      const high = draw('slider', { type: 'single', value: 1.7, steps });
-      const one = draw('slider', { type: 'single', value: 1, steps });
+      const low = draw('slider', { composable: 'Slider', value: -0.2, steps });
+      const zero = draw('slider', { composable: 'Slider', value: 0, steps });
+      const high = draw('slider', { composable: 'Slider', value: 1.7, steps });
+      const one = draw('slider', { composable: 'Slider', value: 1, steps });
       expect(handles(low)).toEqual(handles(zero));
       expect(handles(high)).toEqual(handles(one));
     }
-    const range = draw('slider', { type: 'range', valueStart: -1, valueEnd: 3 });
+    const range = draw('slider', {
+      composable: 'RangeSlider',
+      valueStart: -1,
+      valueEndInclusive: 3,
+    });
     const [start, end] = handles(range);
     expect(start!.x).toBeCloseTo(2, 2);
     expect(end!.x).toBeCloseTo(326, 2);
@@ -230,12 +234,12 @@ describe('EX6 slider — the value is a number and the handle goes to the neares
 
   it('an empty value uses the field default (0.5; 0.2 and 0.8)', () => {
     for (const empty of [null, undefined, '']) {
-      const single = draw('slider', { type: 'single', value: empty as never });
+      const single = draw('slider', { composable: 'Slider', value: empty as never });
       expect(handles(single)[0]!.x).toBeCloseTo(2 + 0.5 * 324, 2);
       const range = draw('slider', {
-        type: 'range',
+        composable: 'RangeSlider',
         valueStart: empty as never,
-        valueEnd: empty as never,
+        valueEndInclusive: empty as never,
       });
       expect(handles(range).map((h) => h.x)).toEqual([
         expect.closeTo(2 + 0.2 * 324, 2),
@@ -245,28 +249,28 @@ describe('EX6 slider — the value is a number and the handle goes to the neares
   });
 
   it('a non-integer steps counts as the integer below (4.7 draws as 4)', () => {
-    const a = draw('slider', { type: 'single', value: 0.37, steps: 4.7 });
-    const b = draw('slider', { type: 'single', value: 0.37, steps: 4 });
+    const a = draw('slider', { composable: 'Slider', value: 0.37, steps: 4.7 });
+    const b = draw('slider', { composable: 'Slider', value: 0.37, steps: 4 });
     expect(handles(a)).toEqual(handles(b));
     expect(marksOf(a)).toEqual(marksOf(b));
   });
 
   it('the inset of 8 at the ends disappears when the snapped value falls on the end (0.03 with steps 4 is 0)', () => {
-    const d = draw('slider', { type: 'single', value: 0.03, steps: 4 });
+    const d = draw('slider', { composable: 'Slider', value: 0.03, steps: 4 });
     expect(handles(d)[0]!.x).toBeCloseTo(2, 2);
-    const e = draw('slider', { type: 'single', value: 0.98, steps: 4 });
+    const e = draw('slider', { composable: 'Slider', value: 0.98, steps: 4 });
     expect(handles(e)[0]!.x).toBeCloseTo(326, 2);
     // off the end, the inset comes back
-    const f = draw('slider', { type: 'single', value: 0.2, steps: 4 });
+    const f = draw('slider', { composable: 'Slider', value: 0.2, steps: 4 });
     expect(handles(f)[0]!.x).toBeCloseTo(10 + 0.2 * 308, 2);
   });
 
   it('follows the width of the instance ($size): handle, tracks and marks at 200 and at 640', () => {
     for (const width of [120, 200, 328, 640]) {
       for (const steps of [null, 4, 12]) {
-        for (const type of ['single', 'range']) {
+        for (const composable of ['Slider', 'RangeSlider']) {
           expectGeometry(
-            { type, value: 0.37, valueStart: 0.26, valueEnd: 0.83, steps },
+            { composable, value: 0.37, valueStart: 0.26, valueEndInclusive: 0.83, steps },
             width,
           );
         }
@@ -276,14 +280,14 @@ describe('EX6 slider — the value is a number and the handle goes to the neares
 
   it('the interaction state narrows the handle (2) at the snapped value, and the disabled state wins', () => {
     const d = draw('slider', {
-      type: 'single',
+      composable: 'Slider',
       value: 0.37,
       steps: 4,
       interaction: 'focused',
     });
     expect(handles(d)).toEqual([{ x: expect.closeTo(133.2, 2), width: 2 }]);
     const off = draw('slider', {
-      type: 'single',
+      composable: 'Slider',
       value: 0.37,
       steps: 4,
       interaction: 'pressed',
@@ -351,21 +355,21 @@ function marksOf(d: Drawing, mode: Mode = 'light', enabled = true): Mark[] {
  */
 function expectedMarks(
   values: {
-    type?: string;
+    composable?: string;
     value?: number;
     valueStart?: number;
-    valueEnd?: number;
+    valueEndInclusive?: number;
     steps?: unknown;
   },
   width: number,
 ): Mark[] {
   const n = count(values.steps);
   const parts = n + 1;
-  const range = values.type === 'range';
+  const range = values.composable === 'RangeSlider';
   // the handle in step units: an integer with steps; without, the fraction itself (the two ends are 0 and 1)
   const place = (v: number) => (n > 0 ? Math.round(clamp01(v) * parts) : clamp01(v));
   const first = range ? place(values.valueStart ?? 0.2) : -1;
-  const last = place(range ? (values.valueEnd ?? 0.8) : (values.value ?? 0.5));
+  const last = place(range ? (values.valueEndInclusive ?? 0.8) : (values.value ?? 0.5));
   const out: Mark[] = [];
   for (let k = 0; k <= parts; k++) {
     const s = Math.min(k - first, last - k);
@@ -401,7 +405,7 @@ describe('EX6 slider — the marks of steps', () => {
     for (const steps of [1, 2, 4, 9, 10, 12, 20, 30]) {
       for (const width of [328, 200]) {
         // the value in the middle and off any step: no mark falls under the handle by accident
-        const values = { type: 'single', value: 0.5, steps };
+        const values = { composable: 'Slider', value: 0.5, steps };
         const marks = expectMarks(values, width);
         const at = (k: number) => 8 + ((width - 20) * k) / (steps + 1);
         // marks k = 0 and k = steps + 1 are the ends; between them, exactly steps minus the handle's
@@ -420,7 +424,7 @@ describe('EX6 slider — the marks of steps', () => {
   });
 
   it('steps 12 draws the 12 marks (before: 9) and the handle falls on the step of 13 parts', () => {
-    const d = draw('slider', { type: 'single', value: 0.5, steps: 12 });
+    const d = draw('slider', { composable: 'Slider', value: 0.5, steps: 12 });
     const marks = marksOf(d);
     // 0.5 × 13 = 6.5 rounds to 7: mark 7 sits under the handle and is not drawn
     expect(handles(d)[0]!.x).toBeCloseTo(10 + (7 / 13) * 308, 2);
@@ -431,20 +435,26 @@ describe('EX6 slider — the marks of steps', () => {
 
   it('without steps (empty, 0 or less than 1) there is only the end mark, and only with an inactive segment after the handle', () => {
     for (const steps of [null, undefined, 0, 0.5]) {
-      const d = draw('slider', { type: 'single', value: 0.4, steps });
+      const d = draw('slider', { composable: 'Slider', value: 0.4, steps });
       expect(marksOf(d)).toEqual([{ x: expect.closeTo(316, 3), kind: 'primary' }]);
-      expect(marksOf(draw('slider', { type: 'single', value: 1, steps }))).toEqual([]);
+      expect(marksOf(draw('slider', { composable: 'Slider', value: 1, steps }))).toEqual(
+        [],
+      );
     }
     // the range also has the start mark, before the start handle
-    const range = draw('slider', { type: 'range', valueStart: 0.3, valueEnd: 0.6 });
+    const range = draw('slider', {
+      composable: 'RangeSlider',
+      valueStart: 0.3,
+      valueEndInclusive: 0.6,
+    });
     expect(marksOf(range).map((m) => m.x)).toEqual([8, expect.closeTo(316, 3)]);
   });
 
   it('the range paints the marks between the handles and outside them in different colors, and the count is that of steps', () => {
     const d = draw('slider', {
-      type: 'range',
+      composable: 'RangeSlider',
       valueStart: 0.3,
-      valueEnd: 0.7,
+      valueEndInclusive: 0.7,
       steps: 12,
     });
     const marks = marksOf(d);
@@ -458,9 +468,14 @@ describe('EX6 slider — the marks of steps', () => {
     for (const width of [200, 328]) {
       for (const steps of [null, 1, 4, 12, 25]) {
         for (const value of [0, 0.03, 0.37, 0.5, 0.98, 1]) {
-          expectMarks({ type: 'single', value, steps }, width);
+          expectMarks({ composable: 'Slider', value, steps }, width);
           expectMarks(
-            { type: 'range', valueStart: value, valueEnd: 1 - value / 2, steps },
+            {
+              composable: 'RangeSlider',
+              valueStart: value,
+              valueEndInclusive: 1 - value / 2,
+              steps,
+            },
             width,
           );
         }
@@ -469,13 +484,17 @@ describe('EX6 slider — the marks of steps', () => {
   });
 
   it('40 steps draw 40 marks between the ends', () => {
-    const d = draw('slider', { type: 'single', value: 0.5, steps: 40 });
+    const d = draw('slider', { composable: 'Slider', value: 0.5, steps: 40 });
     expect(marksOf(d).length).toBe(41); // 40 + 2 ends - 1 under the handle
   });
 
   it('disabled (enabled false): the marks follow the state opacities', () => {
     for (const mode of ['light', 'dark'] as const)
-      expectMarks({ type: 'single', value: 0.37, steps: 4, enabled: 'false' }, 328, mode);
+      expectMarks(
+        { composable: 'Slider', value: 0.37, steps: 4, enabled: 'false' },
+        328,
+        mode,
+      );
   });
 });
 
@@ -500,16 +519,22 @@ function stripsOf(d: Drawing, mode: Mode, enabled: boolean) {
 
 /** The strips the computation asks for: from one mark to the other (4 more in width), per segment. */
 function expectedStrips(
-  values: { type?: string; value?: number; valueStart?: number; valueEnd?: number },
+  values: {
+    composable?: string;
+    value?: number;
+    valueStart?: number;
+    valueEndInclusive?: number;
+  },
   steps: number,
   width: number,
 ) {
   const parts = steps + 1;
   const sp = (width - 20) / parts;
-  const range = values.type === 'range';
+  const range = values.composable === 'RangeSlider';
   const first = range ? Math.round(clamp01(values.valueStart ?? 0.2) * parts) : -1;
   const last = Math.round(
-    clamp01((range ? values.valueEnd : values.value) ?? (range ? 0.8 : 0.5)) * parts,
+    clamp01((range ? values.valueEndInclusive : values.value) ?? (range ? 0.8 : 0.5)) *
+      parts,
   );
   const out: { x: number; width: number; kind: Kind }[] = [];
   const add = (from: number, to: number, kind: Kind) => {
@@ -523,10 +548,10 @@ function expectedStrips(
 
 describe('EX6 slider — many steps: strip in place of the marks (#1506)', () => {
   const cases = [
-    { type: 'single', value: 0.5 },
-    { type: 'single', value: 0.37 },
-    { type: 'range', valueStart: 0.2, valueEnd: 0.8 },
-    { type: 'range', valueStart: 0.1, valueEnd: 0.9 },
+    { composable: 'Slider', value: 0.5 },
+    { composable: 'Slider', value: 0.37 },
+    { composable: 'RangeSlider', valueStart: 0.2, valueEndInclusive: 0.8 },
+    { composable: 'RangeSlider', valueStart: 0.1, valueEndInclusive: 0.9 },
   ];
 
   for (const enabled of ['true', 'false']) {
@@ -559,7 +584,7 @@ describe('EX6 slider — many steps: strip in place of the marks (#1506)', () =>
       [307, false],
       [308, true],
     ] as const) {
-      const d = drawAt({ type: 'single', value: 0.5, steps } as Values, 328);
+      const d = drawAt({ composable: 'Slider', value: 0.5, steps } as Values, 328);
       expect(marksOf(d).length > 0, `steps ${steps}`).toBe(!dense);
       expect(stripsOf(d, 'light', true).length > 0, `steps ${steps}`).toBe(dense);
     }
@@ -567,11 +592,17 @@ describe('EX6 slider — many steps: strip in place of the marks (#1506)', () =>
 
   it('steps + 2 at 1000 draws marks and at 1001, the strip, on a large width', () => {
     // 998 + 2 = 1000 (marks); 999 + 2 = 1001 (strip); with a width of 5000 the spacing goes past 4
-    const at998 = drawAt({ type: 'single', value: 0.5, steps: 998 } as Values, 5000);
+    const at998 = drawAt(
+      { composable: 'Slider', value: 0.5, steps: 998 } as Values,
+      5000,
+    );
     expect(marksOf(at998).length).toBeGreaterThan(0);
     expect(stripsOf(at998, 'light', true)).toEqual([]);
     expect(at998.warnings.join('|')).not.toContain('repeat limited');
-    const at999 = drawAt({ type: 'single', value: 0.5, steps: 999 } as Values, 5000);
+    const at999 = drawAt(
+      { composable: 'Slider', value: 0.5, steps: 999 } as Values,
+      5000,
+    );
     expect(marksOf(at999)).toEqual([]);
     expect(stripsOf(at999, 'light', true).length).toBe(2);
     expect(at999.warnings.join('|')).not.toContain('repeat limited');
@@ -580,7 +611,11 @@ describe('EX6 slider — many steps: strip in place of the marks (#1506)', () =>
   it('without steps and below the threshold there is no strip', () => {
     for (const steps of [undefined, 0, 12, 40])
       expect(
-        stripsOf(drawAt({ type: 'range', steps } as Values, 328), 'light', true),
+        stripsOf(
+          drawAt({ composable: 'RangeSlider', steps } as Values, 328),
+          'light',
+          true,
+        ),
       ).toEqual([]);
   });
 });
@@ -598,7 +633,7 @@ function unchanged(scene: OldScene): boolean {
   const steps = v['steps'];
   if (steps === undefined || steps === null || steps === 0) return true;
   if (typeof steps !== 'number' || steps > 9) return false;
-  const nums = ['value', 'valueStart', 'valueEnd']
+  const nums = ['value', 'valueStart', 'valueEndInclusive']
     .filter((k) => v[k] !== undefined)
     .map((k) => Number(v[k]));
   return nums.every((x) => grid(x, steps));
@@ -624,7 +659,7 @@ function skipOld(scene: OldScene, mode: Mode) {
   const centers = scene.nodes
     .filter((o) => o.t === 'rect' && o.n === 'alça')
     .map((o) => o.r[0]! + o.r[2]! / 2);
-  const range = (scene.values as Record<string, unknown>)['type'] === 'range';
+  const range = (scene.values as Record<string, unknown>)['composable'] === 'RangeSlider';
   const steps = (scene.values as Record<string, unknown>)['steps'];
   const hasSteps = typeof steps === 'number' && steps >= 1;
   const secondaryFill = tok('secondary-container', mode);
@@ -752,7 +787,7 @@ describe('EX6 slider — regression against the scenes from before', () => {
       expectMarks(values as Parameters<typeof expectedMarks>[0], 328, scene.mode);
       // the rest: the recorded scene of the already rounded value
       const rounded = { ...values } as Record<string, unknown>;
-      for (const key of ['value', 'valueStart', 'valueEnd'])
+      for (const key of ['value', 'valueStart', 'valueEndInclusive'])
         if (typeof values[key] === 'number')
           rounded[key] = snapped(values[key] as number, values.steps);
       const reference = all.find((s) => {
@@ -760,7 +795,7 @@ describe('EX6 slider — regression against the scenes from before', () => {
         return (
           s.mode === scene.mode &&
           s.id === scene.id &&
-          ['type', 'value', 'valueStart', 'valueEnd', 'steps', 'enabled'].every(
+          ['type', 'value', 'valueStart', 'valueEndInclusive', 'steps', 'enabled'].every(
             (k) => o[k] === rounded[k],
           )
         );
@@ -828,7 +863,7 @@ describe('EX6 slider — without enumerated tables', () => {
     // F3 (decision 45) added the role `$switch` of the color fields (`thumbColor`, `activeTrackColor`, ...).
     expect(switches.filter((f) => !/Color$/.test(f ?? ''))).toEqual(['width']);
     const fields = typeOf('slider').fields;
-    for (const key of ['value', 'valueStart', 'valueEnd'])
+    for (const key of ['value', 'valueStart', 'valueEndInclusive'])
       expect(fields.find((f) => f.key === key)?.type, key).toBe('number');
   });
 
@@ -849,7 +884,7 @@ describe('EX6 slider — without enumerated tables', () => {
     };
     expect(component.preview['value']).toBe(0.5);
     expect(component.preview['valueStart']).toBe(0.2);
-    expect(component.preview['valueEnd']).toBe(0.8);
+    expect(component.preview['valueEndInclusive']).toBe(0.8);
     expect(component.description).not.toMatch(/tenths|1 to 9/);
     // the field table of the doc is generated from the specialization; the rest (Fidelity) is handwritten
     const written = text('docs/slider.md').split('## Fidelity')[1] ?? '';

@@ -23,12 +23,12 @@
         ]
       },
       "else": {
-        "$switch": "style",
+        "$switch": "composable",
         "cases": {
-          "small": 64,
-          "center": 64,
-          "medium": 112,
-          "large": 152
+          "TopAppBar": 64,
+          "CenterAlignedTopAppBar": 64,
+          "MediumTopAppBar": 112,
+          "LargeTopAppBar": 152
         },
         "default": 64
       }
@@ -36,10 +36,8 @@
   },
   "preview": {
     "title": "Home",
-    "style": "small",
-    "navigationIcon": "menu",
-    "actionIcon1": "search",
-    "actionIcon2": "more_vert"
+    "composable": "TopAppBar",
+    "navigationIcon": "menu"
   },
   "template": {
     "type": "frame",
@@ -343,11 +341,11 @@
             "visible": {
               "$or": [
                 {
-                  "$eq": ["style", "small"]
+                  "$eq": ["composable", "TopAppBar"]
                 },
                 {
                   "$not": {
-                    "$has": "style"
+                    "$has": "composable"
                   }
                 }
               ]
@@ -656,11 +654,11 @@
               "$not": {
                 "$or": [
                   {
-                    "$eq": ["style", "small"]
+                    "$eq": ["composable", "TopAppBar"]
                   },
                   {
                     "$not": {
-                      "$has": "style"
+                      "$has": "composable"
                     }
                   }
                 ]
@@ -677,302 +675,6 @@
             "layout": {
               "type": "row",
               "align": "center"
-            },
-            "fallback": {
-              "type": "frame",
-              "name": "actions (default)",
-              "layout": {
-                "type": "row",
-                "align": "center"
-              },
-              "children": [
-                {
-                  "type": "frame",
-                  "name": "action 1",
-                  "width": 48,
-                  "height": 48,
-                  "visible": {
-                    "$has": "actionIcon1"
-                  },
-                  "layout": {
-                    "type": "row",
-                    "align": "center",
-                    "justify": "center"
-                  },
-                  "children": [
-                    {
-                      "type": "icon",
-                      "name": {
-                        "$field": "actionIcon1"
-                      },
-                      "width": 24,
-                      "height": 24,
-                      "color": {
-                        "$switch": "actionIconContentColor",
-                        "cases": {
-                          "primary": {
-                            "$token": "primary"
-                          },
-                          "onPrimary": {
-                            "$token": "on-primary"
-                          },
-                          "primaryContainer": {
-                            "$token": "primary-container"
-                          },
-                          "onPrimaryContainer": {
-                            "$token": "on-primary-container"
-                          },
-                          "secondary": {
-                            "$token": "secondary"
-                          },
-                          "onSecondary": {
-                            "$token": "on-secondary"
-                          },
-                          "secondaryContainer": {
-                            "$token": "secondary-container"
-                          },
-                          "onSecondaryContainer": {
-                            "$token": "on-secondary-container"
-                          },
-                          "tertiary": {
-                            "$token": "tertiary"
-                          },
-                          "onTertiary": {
-                            "$token": "on-tertiary"
-                          },
-                          "tertiaryContainer": {
-                            "$token": "tertiary-container"
-                          },
-                          "onTertiaryContainer": {
-                            "$token": "on-tertiary-container"
-                          },
-                          "error": {
-                            "$token": "error"
-                          },
-                          "onError": {
-                            "$token": "on-error"
-                          },
-                          "errorContainer": {
-                            "$token": "error-container"
-                          },
-                          "onErrorContainer": {
-                            "$token": "on-error-container"
-                          },
-                          "background": {
-                            "$token": "background"
-                          },
-                          "onBackground": {
-                            "$token": "on-background"
-                          },
-                          "surface": {
-                            "$token": "surface"
-                          },
-                          "onSurface": {
-                            "$token": "on-surface"
-                          },
-                          "surfaceVariant": {
-                            "$token": "surface-variant"
-                          },
-                          "onSurfaceVariant": {
-                            "$token": "on-surface-variant"
-                          },
-                          "surfaceTint": {
-                            "$token": "surface-tint"
-                          },
-                          "inverseSurface": {
-                            "$token": "inverse-surface"
-                          },
-                          "inverseOnSurface": {
-                            "$token": "inverse-on-surface"
-                          },
-                          "inversePrimary": {
-                            "$token": "inverse-primary"
-                          },
-                          "outline": {
-                            "$token": "outline"
-                          },
-                          "outlineVariant": {
-                            "$token": "outline-variant"
-                          },
-                          "scrim": {
-                            "$token": "scrim"
-                          },
-                          "surfaceBright": {
-                            "$token": "surface-bright"
-                          },
-                          "surfaceDim": {
-                            "$token": "surface-dim"
-                          },
-                          "surfaceContainerLowest": {
-                            "$token": "surface-container-lowest"
-                          },
-                          "surfaceContainerLow": {
-                            "$token": "surface-container-low"
-                          },
-                          "surfaceContainer": {
-                            "$token": "surface-container"
-                          },
-                          "surfaceContainerHigh": {
-                            "$token": "surface-container-high"
-                          },
-                          "surfaceContainerHighest": {
-                            "$token": "surface-container-highest"
-                          }
-                        },
-                        "default": {
-                          "$token": "on-surface-variant"
-                        }
-                      },
-                      "visible": {
-                        "$has": "actionIcon1"
-                      }
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "name": "action 2",
-                  "width": 48,
-                  "height": 48,
-                  "visible": {
-                    "$has": "actionIcon2"
-                  },
-                  "layout": {
-                    "type": "row",
-                    "align": "center",
-                    "justify": "center"
-                  },
-                  "children": [
-                    {
-                      "type": "icon",
-                      "name": {
-                        "$field": "actionIcon2"
-                      },
-                      "width": 24,
-                      "height": 24,
-                      "color": {
-                        "$switch": "actionIconContentColor",
-                        "cases": {
-                          "primary": {
-                            "$token": "primary"
-                          },
-                          "onPrimary": {
-                            "$token": "on-primary"
-                          },
-                          "primaryContainer": {
-                            "$token": "primary-container"
-                          },
-                          "onPrimaryContainer": {
-                            "$token": "on-primary-container"
-                          },
-                          "secondary": {
-                            "$token": "secondary"
-                          },
-                          "onSecondary": {
-                            "$token": "on-secondary"
-                          },
-                          "secondaryContainer": {
-                            "$token": "secondary-container"
-                          },
-                          "onSecondaryContainer": {
-                            "$token": "on-secondary-container"
-                          },
-                          "tertiary": {
-                            "$token": "tertiary"
-                          },
-                          "onTertiary": {
-                            "$token": "on-tertiary"
-                          },
-                          "tertiaryContainer": {
-                            "$token": "tertiary-container"
-                          },
-                          "onTertiaryContainer": {
-                            "$token": "on-tertiary-container"
-                          },
-                          "error": {
-                            "$token": "error"
-                          },
-                          "onError": {
-                            "$token": "on-error"
-                          },
-                          "errorContainer": {
-                            "$token": "error-container"
-                          },
-                          "onErrorContainer": {
-                            "$token": "on-error-container"
-                          },
-                          "background": {
-                            "$token": "background"
-                          },
-                          "onBackground": {
-                            "$token": "on-background"
-                          },
-                          "surface": {
-                            "$token": "surface"
-                          },
-                          "onSurface": {
-                            "$token": "on-surface"
-                          },
-                          "surfaceVariant": {
-                            "$token": "surface-variant"
-                          },
-                          "onSurfaceVariant": {
-                            "$token": "on-surface-variant"
-                          },
-                          "surfaceTint": {
-                            "$token": "surface-tint"
-                          },
-                          "inverseSurface": {
-                            "$token": "inverse-surface"
-                          },
-                          "inverseOnSurface": {
-                            "$token": "inverse-on-surface"
-                          },
-                          "inversePrimary": {
-                            "$token": "inverse-primary"
-                          },
-                          "outline": {
-                            "$token": "outline"
-                          },
-                          "outlineVariant": {
-                            "$token": "outline-variant"
-                          },
-                          "scrim": {
-                            "$token": "scrim"
-                          },
-                          "surfaceBright": {
-                            "$token": "surface-bright"
-                          },
-                          "surfaceDim": {
-                            "$token": "surface-dim"
-                          },
-                          "surfaceContainerLowest": {
-                            "$token": "surface-container-lowest"
-                          },
-                          "surfaceContainerLow": {
-                            "$token": "surface-container-low"
-                          },
-                          "surfaceContainer": {
-                            "$token": "surface-container"
-                          },
-                          "surfaceContainerHigh": {
-                            "$token": "surface-container-high"
-                          },
-                          "surfaceContainerHighest": {
-                            "$token": "surface-container-highest"
-                          }
-                        },
-                        "default": {
-                          "$token": "on-surface-variant"
-                        }
-                      },
-                      "visible": {
-                        "$has": "actionIcon2"
-                      }
-                    }
-                  ]
-                }
-              ]
             }
           }
         ]
@@ -989,42 +691,16 @@
           "$var": "barHeight"
         },
         "visible": {
-          "$eq": ["style", "center"]
+          "$eq": ["composable", "CenterAlignedTopAppBar"]
         },
         "layout": {
           "type": "row",
           "padding": {
             "$if": {
-              "$and": [
-                {
-                  "$has": "actionIcon1"
-                },
-                {
-                  "$has": "actionIcon2"
-                }
-              ]
+              "$has": "navigationIcon"
             },
-            "then": [0, 104],
-            "else": {
-              "$if": {
-                "$or": [
-                  {
-                    "$has": "actionIcon1"
-                  },
-                  {
-                    "$has": "actionIcon2"
-                  }
-                ]
-              },
-              "then": [0, 56],
-              "else": {
-                "$if": {
-                  "$has": "navigationIcon"
-                },
-                "then": [0, 56],
-                "else": [0, 16]
-              }
-            }
+            "then": [0, 56],
+            "else": [0, 16]
           },
           "align": "center"
         },
@@ -1301,7 +977,7 @@
           "bottom": 0
         },
         "visible": {
-          "$eq": ["style", "medium"]
+          "$eq": ["composable", "MediumTopAppBar"]
         },
         "baselinePadding": {
           "bottom": 24
@@ -1443,7 +1119,7 @@
           "bottom": 0
         },
         "visible": {
-          "$eq": ["style", "large"]
+          "$eq": ["composable", "LargeTopAppBar"]
         },
         "baselinePadding": {
           "bottom": 28
@@ -1464,12 +1140,12 @@
           ]
         },
         "else": {
-          "$switch": "style",
+          "$switch": "composable",
           "cases": {
-            "small": 64,
-            "center": 64,
-            "medium": 112,
-            "large": 152
+            "TopAppBar": 64,
+            "CenterAlignedTopAppBar": 64,
+            "MediumTopAppBar": 112,
+            "LargeTopAppBar": 152
           },
           "default": 64
         }
@@ -1478,14 +1154,14 @@
         "$if": {
           "$or": [
             {
-              "$eq": ["style", "small"]
+              "$eq": ["composable", "TopAppBar"]
             },
             {
-              "$eq": ["style", "center"]
+              "$eq": ["composable", "CenterAlignedTopAppBar"]
             },
             {
               "$not": {
-                "$has": "style"
+                "$has": "composable"
               }
             }
           ]

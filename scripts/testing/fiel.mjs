@@ -391,7 +391,7 @@ if (version >= 4) {
 // MC2 (R25.95 and R25.96): the `top-app-bar` becomes a 140 × 100 piece with the height by lines. A
 // red box (`#B71C1C`) `hug` in height, with `minHeight` 48 or 68 by the `$lines` of the `msg` text,
 // and the text of 1, 2 or 3 lines (white `H`s, 20 line height, 14 of breathing room above and below)
-// by the `style` (`small`, `center` and `medium`): the box measures 48, 68 and 88. Only in version 4 (`$lines` does not
+// by the `composable` (`TopAppBar`, `CenterAlignedTopAppBar` and `MediumTopAppBar`): the box measures 48, 68 and 88. Only in version 4 (`$lines` does not
 // exist before it; R25.2 still has the eight pieces and 15 errors).
 if (version >= 4) {
   write(
@@ -419,8 +419,12 @@ if (version >= 4) {
               type: 'text',
               name: 'msg',
               text: {
-                $switch: 'style',
-                cases: { small: 'H', center: 'H\nH', medium: 'H\nH\nH' },
+                $switch: 'composable',
+                cases: {
+                  TopAppBar: 'H',
+                  CenterAlignedTopAppBar: 'H\nH',
+                  MediumTopAppBar: 'H\nH\nH',
+                },
                 default: 'H',
               },
               color: '#FFFFFF',

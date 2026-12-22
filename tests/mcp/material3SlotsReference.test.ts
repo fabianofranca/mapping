@@ -21,6 +21,8 @@
 // Sixth exception (B2 of #5493, decision 23): the four `bottom-app-bar` cases with actions (`preview`, `one`, `four`,
 // `four-fab`) left the reference because `actionIcon1` to `actionIcon4` no longer exist: the actions are now `icon-button`
 // children of the `actions` slot, and these cases draw the bar alone. The other cases of the six types draw as before.
+// Seventh exception (B3 of #5493): the five `top-app-bar` cases with actions left the reference for the same reason
+// (`actionIcon1` and `actionIcon2` are `icon-button` children now).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -40,6 +42,11 @@ const MOVED_TO_CHILDREN = new Set([
   'bottom-app-bar/one',
   'bottom-app-bar/four',
   'bottom-app-bar/four-fab',
+  'top-app-bar/small-full',
+  'top-app-bar/center-full',
+  'top-app-bar/center-one',
+  'top-app-bar/medium-full',
+  'top-app-bar/large-full',
 ]);
 const inReference = (key: string): boolean =>
   !MOVED_TO_CHILDREN.has(key.split('/').slice(0, 2).join('/'));
@@ -47,7 +54,7 @@ const inReference = (key: string): boolean =>
 describe('the six slot types without children draw as the previous version (raster, no reference update)', () => {
   it('the reference covers every case of the six types, in light and dark', () => {
     expect(Object.keys(reference).sort()).toEqual(referenceKeys().sort());
-    expect(referenceKeys().filter((k) => !inReference(k))).toHaveLength(8);
+    expect(referenceKeys().filter((k) => !inReference(k))).toHaveLength(18);
     for (const id of SLOT_TYPES)
       // the drawer keeps three cases since A4 (#5493) (its `items` case moved to the item type)
       expect(Object.keys(CASES[id]).length).toBeGreaterThanOrEqual(3);
