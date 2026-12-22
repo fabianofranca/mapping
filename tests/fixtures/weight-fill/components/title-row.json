@@ -1,0 +1,45 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 6,
+  "id": "title-row",
+  "name": "Title row",
+  "description": "A title that takes only what it needs, with an icon beside it.",
+  "size": {
+    "width": 300,
+    "height": 56
+  },
+  "sizing": {
+    "width": 300,
+    "height": "hug"
+  },
+  "template": {
+    "type": "frame",
+    "layout": {
+      "type": "row",
+      "gap": 8
+    },
+    "fill": "#FFFFFF",
+    "clip": true,
+    "children": [
+      {
+        "type": "text",
+        "name": "title",
+        "width": "fill",
+        "height": "hug",
+        "weight": 1,
+        "weightFill": false,
+        "text": {
+          "$field": "title"
+        },
+        "color": "#1D1B20"
+      },
+      {
+        "type": "icon",
+        "name": "info",
+        "width": 24,
+        "height": 24,
+        "color": "#1D1B20"
+      }
+    ]
+  }
+}

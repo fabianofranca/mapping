@@ -393,7 +393,7 @@ describe('validateLibrary: level 1 (each file)', () => {
         'error',
         'components/mini-button.json',
         'formatVersion',
-        'expected 1, 2, 3, 4 or 5',
+        'expected 1, 2, 3, 4, 5 or 6',
       ],
     ]);
     // The button does not go through level 3, but the example screen of the origin still uses it and warns.

@@ -1,0 +1,119 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 47,
+  "id": "weight-fill",
+  "name": "Weight fill",
+  "version": 1,
+  "platforms": [
+    {
+      "id": "compose",
+      "name": "Jetpack Compose",
+      "language": "kotlin",
+      "layout": {
+        "row": {
+          "weight": "Modifier.weight({weight}f{weightFill})",
+          "align": "Modifier.align(Alignment.{align})"
+        },
+        "column": {
+          "weight": "Modifier.weight({weight}f{weightFill})",
+          "align": "Modifier.align(Alignment.{align})"
+        },
+        "values": {
+          "row": {
+            "align": {
+              "start": "Top",
+              "center": "CenterVertically",
+              "end": "Bottom"
+            },
+            "weightFill": {
+              "true": "",
+              "false": ", fill = false"
+            }
+          },
+          "column": {
+            "align": {
+              "start": "Start",
+              "center": "CenterHorizontally",
+              "end": "End"
+            },
+            "weightFill": {
+              "true": "",
+              "false": ", fill = false"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "layers": [
+    {
+      "id": "weight-fill",
+      "name": "Weight fill",
+      "color": "#6750A4",
+      "annotationTypes": [
+        {
+          "id": "row",
+          "name": "Row",
+          "component": "components/row.json",
+          "fields": [
+            {
+              "key": "justify",
+              "label": "Justify",
+              "type": "enum",
+              "default": "start",
+              "options": ["start", "space-between"]
+            }
+          ]
+        },
+        {
+          "id": "grid",
+          "name": "Grid",
+          "component": "components/grid.json",
+          "fields": []
+        },
+        {
+          "id": "text",
+          "name": "Text",
+          "component": "components/text.json",
+          "fields": [
+            {
+              "key": "text",
+              "label": "Text",
+              "type": "string",
+              "required": true
+            }
+          ],
+          "labelField": "text"
+        },
+        {
+          "id": "icon",
+          "name": "Icon",
+          "component": "components/icon.json",
+          "fields": [
+            {
+              "key": "name",
+              "label": "Icon",
+              "type": "string",
+              "default": "home"
+            }
+          ]
+        },
+        {
+          "id": "title-row",
+          "name": "Title row",
+          "component": "components/title-row.json",
+          "fields": [
+            {
+              "key": "title",
+              "label": "Title",
+              "type": "string",
+              "required": true
+            }
+          ],
+          "labelField": "title"
+        }
+      ]
+    }
+  ],
+  "icons": "icons.json"
+}
