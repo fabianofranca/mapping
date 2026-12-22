@@ -65,10 +65,10 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 - `verticalArrangement` becomes the slot layout's `justify` (`Top` to `start`, `Bottom` to `end`, `Center` to `center`, `SpaceBetween` to `space-between`) and `horizontalAlignment` becomes the `align` (`Start` to `start`, `CenterHorizontally` to `center`, `End` to `end`); before, the slot was always at `start`.
 - `verticalArrangementSpacedBy` is the `gap` (`Arrangement.spacedBy`) and `padding` the slot's inset, after the background, as in the order of the `Modifier`s.
 - The background follows the theme role in both modes; `none` draws no background.
-- The slot has `clip: true` (format 4): a child that goes past the component box is cut at the edge. Compose's `Column` does not clip (`Column.kt` lines 82 to 94: only the `Layout` with the `measurePolicy`, without `clipToBounds`); what stops the child from going past are the measurement constraints, which the format does not have. The clip is the visual approximation of those constraints.
+- The slot has `clip: true` (format 4): a child that goes past the component box is cut at the edge. Compose's `Column` does not clip (`Column.kt` lines 82 to 94: only the `Layout` with the `measurePolicy`, without `clipToBounds`); what stops the child from going past are the measurement constraints, which the format does not have. The clip is the visual approximation of those constraints for what the layout does not shrink.
 
 **What still differs from Compose**
 
 - `SpaceAround` and `SpaceEvenly` become `space-around` and `space-evenly` of the `justify`.
 - `verticalScroll` only shows in the label: scrolling is not drawn.
-- Compose limits the children to the Column height through the measurement constraints (a 300 dp child in a 200 dp Column measures 200; `RowColumnMeasurePolicy.kt` lines 123 to 135); the format never shrinks a child: the slot cuts what goes past the box as marked (`clip: true`) and Fit to materialization (`fit_marking`) grows the Column to the children (its `sizing.height` is `hug`). Scrolling does not exist. The children's `weight` is left out: the layout does not read the children's fields.
+- As in Compose (`RowColumnMeasurePolicy.kt` lines 123 to 135), a child that does not fit is shrunk to the space left (a 300 dp child in a 200 dp Column measures 200) and the children's `weight` (a key of the child marking) shares that space. Scrolling does not exist: what still goes past the box is cut (`clip: true`).

@@ -45,6 +45,20 @@ const named = (root: SceneNode, name: string) => all(root).filter((n) => n.name 
 const radius = (n: SceneNode) => (n as { cornerRadius: unknown }).cornerRadius;
 const fillOf = (n: SceneNode) => solid((n as unknown as { fills: never[] }).fills ?? []);
 
+/** #5493: the FAB's icon is the default content of its `content` slot: compare without the slot and its wrappers. */
+function unwrapSlots(n: SceneNode, dx = 0, dy = 0): SceneNode[] {
+  if ((n as { sourceType?: string }).sourceType === 'slot') return [];
+  const [a, b, c, d, x, y] = n.transform;
+  if (n.name === 'frame' || n.name === 'icon (default)')
+    return ('children' in n ? n.children : []).flatMap((k) =>
+      unwrapSlots(k, dx + x, dy + y),
+    );
+  const moved = { ...n, transform: [a, b, c, d, x + dx, y + dy] } as SceneNode;
+  if (!('children' in n)) return [moved];
+  return [{ ...moved, children: n.children.flatMap((k) => unwrapSlots(k)) } as SceneNode];
+}
+const unwrapped = (root: SceneNode) => unwrapSlots(root)[0];
+
 /** Drops the invisible nodes and the positional `id`s: the F3 shadow level rects are new, but invisible while the fields are empty. */
 function visibleOnly(n: unknown): unknown {
   if (Array.isArray(n)) return n.filter((c) => c.visible !== false).map(visibleOnly);
@@ -60,8 +74,11 @@ function expectSameAsBefore(id: string, values: Values, mode: Mode = 'light') {
   if (before === null) return;
   const old = drawIn(before, findEntry(before, id)!, values as never, mode);
   const now = draw(id, values, mode);
-  expect(visibleOnly(now.root), JSON.stringify(values)).toEqual(visibleOnly(old.root));
-  expect(now.provides).toEqual(old.provides);
+  expect(visibleOnly(unwrapped(now.root)), JSON.stringify(values)).toEqual(
+    visibleOnly(unwrapped(old.root)),
+  );
+  // the FAB's `content` slot provides its content color to what is marked in it
+  if (id !== 'fab') expect(now.provides).toEqual(old.provides);
 }
 
 /** The shadows that really draw (a visible node whose effect color is not transparent). */

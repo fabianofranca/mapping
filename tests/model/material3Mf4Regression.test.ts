@@ -108,6 +108,8 @@ const EXCEPTIONS = {
   // clip of the root) wraps the `corpo`, in the same box as it; the rest of the scene stays equal (checked by
   // `material3CardMediaCorners.test.ts`).
   card: { rename: {}, drop: ['recorte', 'texts', 'content slot'] },
+  // #5493: the icon is the default content of the `content` slot, in the same box.
+  fab: { rename: {}, drop: ['content slot', 'frame', 'icon (default)'] },
 } as Record<string, { rename: Record<string, string>; drop: string[] }>;
 
 /**

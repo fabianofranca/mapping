@@ -5,7 +5,7 @@ import { renameV1Values } from '../support/material3Renames';
 import { describe, expect, it } from 'vitest';
 import { GitUnavailableError, gitShowAtHead } from '../support/gitBaseline';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
-import type { SceneNode } from '../../src/model/components/scene';
+import { absoluteBoxes, type SceneNode } from '../../src/model/components/scene';
 import { resolveSizing } from '../../src/model/components/sizing';
 import { resolveTokens } from '../../src/model/components/tokens';
 import { drawIn, files, solid } from '../support/material3Library';
@@ -59,6 +59,21 @@ const widthOf = (n: SceneNode) => (n as unknown as { width: number }).width;
 const xOf = (n: SceneNode) => n.transform[4];
 const yOf = (n: SceneNode) => n.transform[5];
 
+/** The large title as drawn before its clipping box (#5569): the box's children, in the box's parent. */
+function withoutTitleBox(root: SceneNode): SceneNode {
+  if (!('children' in root)) return root;
+  const children = root.children.flatMap((child) => {
+    if (child.name !== 'large title (box)' || !('children' in child)) return [child];
+    const [a, b, c, d, x, y] = child.transform;
+    return child.children.map((title) => ({
+      ...title,
+      visible: title.visible && child.visible,
+      transform: [a, b, c, d, x + title.transform[4], y + title.transform[5]] as const,
+    }));
+  });
+  return { ...root, children } as SceneNode;
+}
+
 /** Drops the invisible nodes and the positional `id`s: the new nodes are invisible while the fields are empty. */
 function visibleOnly(n: unknown): unknown {
   if (Array.isArray(n)) return n.filter((c) => c.visible !== false).map(visibleOnly);
@@ -85,7 +100,18 @@ function expectSameAsBefore(
     size,
   );
   const now = draw(id, values, mode, size);
-  expect(visibleOnly(now.root), JSON.stringify(values)).toEqual(visibleOnly(old.root));
+  // #5493: the top app bar's titles wrap like a Text now: the single line keeps its box, only the text flags left
+  const flags = (root: unknown) =>
+    JSON.parse(
+      JSON.stringify(visibleOnly(root), (key, v: unknown) =>
+        id === 'top-app-bar' && ['wrap', 'ellipsis', 'maxLines'].includes(key)
+          ? undefined
+          : v,
+      ),
+    ) as unknown;
+  expect(flags(withoutTitleBox(now.root)), JSON.stringify(values)).toEqual(
+    flags(withoutTitleBox(old.root)),
+  );
   expect(now.provides).toEqual(old.provides);
 }
 
@@ -168,7 +194,9 @@ describe('top-app-bar expandedHeight', () => {
       );
       expect(heightOf(one(root, 'bar'))).toBe(64);
       const title = named(root, 'large title').find((n) => n.visible)!;
-      expect(yOf(title) + heightOf(title)).toBeGreaterThan(BAR_HEIGHT[style]!);
+      expect(absoluteBoxes(root).get(title.id)!.y + heightOf(title)).toBeGreaterThan(
+        BAR_HEIGHT[style]!,
+      );
     }
   });
 });
@@ -205,7 +233,7 @@ describe('top-app-bar empty fields draw what they drew before', () => {
       it(`${mode} ${style}`, () => {
         expectSameAsBefore(
           'top-app-bar',
-          { ...BAR, style, subtitle: 'Sub', actionIcon2: 'more_vert' },
+          { ...BAR, style, actionIcon2: 'more_vert' },
           mode,
           barSize(style),
         );

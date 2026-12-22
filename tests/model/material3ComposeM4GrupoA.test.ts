@@ -214,34 +214,19 @@ describe('M4 group A — top-app-bar', () => {
     }
   });
 
-  it('a long title stays on one line and ends in … (maxLines 1 and Ellipsis overflow of the TopAppBar)', () => {
+  it('a long title wraps, as the Text of the title slot does (no maxLines in TopAppBar)', () => {
     const d = topBarWithActions(
       {
-        title: 'A very long title that does not fit in the width of the top bar',
+        title: 'A long title of two lines here',
         navigationIcon: 'menu',
       },
       ['search', 'more_vert'],
     ).bar;
     const warnings = d.warnings ?? [];
     const title = textIn(d, 'title')!;
-    expect(title.style).toMatchObject({ wrap: 'none', ellipsis: true, maxLines: 1 });
-    const metrics = approximateMeasurer(
-      title.text,
-      {
-        family: title.style.fontFamily,
-        size: title.style.fontSize,
-        weight: title.style.fontWeight,
-        italic: title.style.italic,
-        lineHeight: title.style.lineHeight ?? 28,
-        letterSpacing: title.style.letterSpacing ?? 0,
-        wrap: 'none',
-        ellipsis: true,
-        maxLines: 1,
-      },
-      title.width,
-    );
-    expect(metrics.lines).toHaveLength(1);
-    expect(metrics.lines![0]!.endsWith('…')).toBe(true);
+    expect(title.style).not.toHaveProperty('maxLines');
+    expect(title.style).not.toHaveProperty('ellipsis');
+    expect(title.style.wrap).not.toBe('none');
     // the title's width is what is left: 412 - (4 + 48 + 4) - (4 + 96 + 4)
     expect(title.width).toBe(412 - 56 - 104);
     expect(warnings.filter((w) => /text larger than the box/.test(w.text))).toEqual([]);

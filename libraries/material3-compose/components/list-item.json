@@ -483,9 +483,7 @@
                   "$field": "overlineContent"
                 },
                 "font": {
-                  "$token": "label-small",
-                  "maxLines": 1,
-                  "ellipsis": true
+                  "$token": "label-small"
                 },
                 "color": {
                   "$var": "overline"
@@ -504,8 +502,6 @@
                 },
                 "font": {
                   "$token": "body-large",
-                  "maxLines": 1,
-                  "ellipsis": true,
                   "verticalAlign": "cap-middle"
                 },
                 "color": {
@@ -520,15 +516,7 @@
                   "$field": "supportingContent"
                 },
                 "font": {
-                  "$token": "body-medium",
-                  "maxLines": {
-                    "$if": {
-                      "$has": "overlineContent"
-                    },
-                    "then": 1,
-                    "else": 2
-                  },
-                  "ellipsis": true
+                  "$token": "body-medium"
                 },
                 "color": {
                   "$var": "supporting"

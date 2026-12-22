@@ -92,12 +92,6 @@ export const CASES: Record<SlotType, Record<string, Record<string, unknown>>> = 
       actionIcon1: 'search',
       actionIcon2: 'more_vert',
     },
-    subtitle: {
-      composable: 'TopAppBar',
-      title: 'Home',
-      subtitle: 'Inbox',
-      navigationIcon: 'menu',
-    },
   },
   scaffold: {
     end: { floatingActionButtonPosition: 'End' },

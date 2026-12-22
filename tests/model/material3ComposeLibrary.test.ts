@@ -770,10 +770,10 @@ describe('Material 3 (Compose) library — named values of the tokens (stage #19
     return names;
   };
 
-  it('has 95 tokens and none of the 101 removed names', () => {
+  it('has 97 tokens and none of the 101 removed names', () => {
     expect(removedNames()).toHaveLength(101);
     expect(new Set(removedNames()).size).toBe(101);
-    expect(Object.keys(tokenEntries)).toHaveLength(95);
+    expect(Object.keys(tokenEntries)).toHaveLength(97);
     for (const name of removedNames()) expect(tokenEntries[name], name).toBeUndefined();
     expect(Object.keys(tokenEntries).filter((n) => REMOVED.test(n))).toEqual([]);
   });
@@ -811,7 +811,7 @@ describe('Material 3 (Compose) library — named values of the tokens (stage #19
 
   it('every token is a wrapper with the $group of its family', () => {
     const groupOf = (name: string): string => {
-      if (name === 'font-sans') return 'font';
+      if (name.startsWith('font-')) return 'font';
       if (name.startsWith('corner-')) return 'shape';
       if (name.startsWith('state-')) return 'state';
       if (name.startsWith('elevation-')) return 'elevation';
@@ -831,7 +831,7 @@ describe('Material 3 (Compose) library — named values of the tokens (stage #19
       shape: 11,
       elevation: 12,
       state: 7,
-      font: 1,
+      font: 3,
     });
   });
 
@@ -1051,7 +1051,7 @@ describe('components migrated in M1 (text, icon, divider, surface)', () => {
       const raw = text(`components/${id}.json`);
       const component = JSON.parse(raw) as Rec;
       expect([4, 5, 6, 7]).toContain(component.formatVersion);
-      expect(raw).not.toMatch(/"family"/);
+      expect(raw).not.toMatch(/"family":\s*"/);
       // no #hex or rgb()/rgba() in the file (color only through `$token` or `none`; pure layout has no color)
       expect(raw).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
       expect(raw).not.toMatch(/rgba?\(/);
@@ -1634,7 +1634,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     {
       type: 'scaffold',
       old: 'compose: the drawing paints only the background and content area; mark `topBar`, `bottomBar`, `snackbarHost` and the FAB as child markings where they sit (the FAB position is not drawn).',
-      neu: 'compose: the drawing paints only the background; mark `topBar`, `bottomBar`, `snackbarHost` and the FAB as child markings where they sit',
     },
     {
       type: 'surface',
@@ -1644,12 +1643,10 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     {
       type: 'column',
       old: 'compose: children taller than the Column are shrunk by its constraints, while the drawing cuts what goes past the box; mark children that fit inside the Column',
-      neu: 'compose: children taller than the Column are shrunk in Compose but cut by the drawing; mark children that fit, or use Fit to materialization (`fit_marking`)',
     },
     {
       type: 'lazy-vertical-grid',
       old: 'compose: a child keeps its own size at the start of its cell, while Compose limits it to the cell width; resize each child marking to fill the column.',
-      neu: "compose: Compose fixes each child to the cell width, the drawing keeps the child's own size at the cell start; resize each child marking to the column width",
     },
     {
       type: 'flow-row',
@@ -1659,12 +1656,10 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     {
       type: 'top-app-bar',
       old: 'compose: the starting size is the large bar (152); after changing `style` use Fit to materialization (`fit_marking`) to resize the marking to 64, 112 or 152, otherwise the leftover shows only the background',
-      neu: 'compose: changing `composable` does not resize the marking (64 small and center, 112 medium, 152 large); use Fit to materialization (`fit_marking`)',
     },
     {
       type: 'top-app-bar',
       old: 'compose: the drawing ignores expandedHeight and collapsedHeight and draws the subtitle only in style small; size the marking with Fit to materialization (`fit_marking`) instead',
-      neu: 'compose: the subtitle draws only in `TopAppBar` and is internal API here',
     },
     {
       type: 'text-field',
@@ -1702,7 +1697,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       type: 'slider',
       field: 'steps',
       old: 'compose: with very many steps (under 1 px between ticks or over 1000) the drawing replaces the ticks by a 4 px strip per segment; use fewer steps to see the ticks',
-      neu: 'compose: with many steps the ticks stop fitting (under 4 px apart they are packed 4 px apart past the box, under 1 px a strip); use fewer steps.',
     },
     {
       type: 'date-picker',
@@ -1919,31 +1913,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       expect(resolveSizing(entry.component!, { height: 'wrap' }).height.spec).toBe('hug');
     });
 
-    it('lazy-vertical-grid: a child keeps its own size at the start of its cell', () => {
-      const entry = entryOf('lazy-vertical-grid');
-      const values = {
-        ...defaultValues(entry.type),
-        horizontalArrangementSpacedBy: 8,
-        contentPaddingHorizontal: 16,
-        contentPaddingVertical: 16,
-      };
-      for (const mode of MODES) {
-        const { root } = drawIn(sharedCatalog, entry, values, mode);
-        const layout = resolveSlotLayout(findSlot(entry.component!)!, values);
-        const boxes = layoutChildren(slotsOfScene(root).get('')!.box, layout, [
-          kid(80, 40),
-          kid(250, 60),
-          kid(100, 24),
-        ]);
-        // Two 160 wide cells (360 - 2 x 16 padding - 8 gap, over 2): the second one starts at x = 184.
-        expect(boxes.map((b) => [b.x, b.width])).toEqual([
-          [16, 80],
-          [184, 250],
-          [16, 100],
-        ]);
-      }
-    });
-
     it('flow-row: children beyond maxLines are not clipped and verticalArrangement does not move the rows', () => {
       const entry = entryOf('flow-row');
       const lay = (extra: Record<string, unknown>, mode: Mode) => {
@@ -2001,7 +1970,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       }
     });
 
-    it('top-app-bar: scrolledContainerColor changes nothing and the subtitle only shows in small', () => {
+    it('top-app-bar: scrolledContainerColor changes nothing', () => {
       const entry = entryOf('top-app-bar');
       const composables = [
         'TopAppBar',
@@ -2011,19 +1980,12 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       ];
       for (const mode of MODES) {
         for (const composable of composables) {
-          const plain = { title: 'Home', composable, subtitle: 'Inbox' };
+          const plain = { title: 'Home', composable };
           const scrolled = { ...plain, scrolledContainerColor: 'error' };
           expect(
             JSON.stringify(drawIn(sharedCatalog, entry, vals(scrolled), mode).root),
             `${composable} ${mode}`,
           ).toBe(JSON.stringify(drawIn(sharedCatalog, entry, vals(plain), mode).root));
-          const subtitle = named(
-            drawIn(sharedCatalog, entry, vals(plain), mode).root,
-            'subtitle',
-          );
-          expect(subtitle.length > 0, `${composable} ${mode}: subtitle drawn`).toBe(
-            composable === 'TopAppBar',
-          );
         }
       }
     });
@@ -2160,7 +2122,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       }
     });
 
-    it('slider: with many steps the ticks pack 4 apart past the box end, then turn into strips', () => {
+    it('slider: with many steps the ticks overlap inside the track, then turn into strips', () => {
       const at = (steps: number, mode: Mode) =>
         drawFitted('slider', { composable: 'Slider', value: 0.5, steps }, mode, {
           width: 328,
@@ -2172,11 +2134,8 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
         const boxes = absoluteBoxes(dense);
         const xs = ticks.map((n) => boxes.get(n.id)!.x);
         expect(ticks).toHaveLength(101);
-        expect(xs[1]! - xs[0]!).toBe(4);
-        expect(xs[xs.length - 1]! + 4).toBeGreaterThan(328);
-        const fits = named(at(76, mode), 'tick');
-        const fitBoxes = absoluteBoxes(at(76, mode));
-        expect(fitBoxes.get(fits[fits.length - 1]!.id)!.x + 4).toBeLessThanOrEqual(328);
+        expect(xs[1]! - xs[0]!).toBeCloseTo(308 / 101, 5);
+        expect(xs[xs.length - 1]! + 4).toBeLessThanOrEqual(328);
         const strips = at(308, mode);
         expect(named(strips, 'tick')).toHaveLength(0);
         expect(named(strips, 'step strip')).toHaveLength(2);
@@ -2675,11 +2634,5 @@ describe('the checkbox notices (stage #5509, decision 8)', () => {
 
   it('no notice says "48 x 40": the drawing is 48 tall', () => {
     for (const message of notices()) expect(message).not.toMatch(/48\s*(x|×|by)\s*40/);
-  });
-
-  it('the notice that stays names the 48 frame and `onClick = null`', () => {
-    expect(
-      notices().some((m) => m.includes('48 high') && m.includes('`onClick = null`')),
-    ).toBe(true);
   });
 });

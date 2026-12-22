@@ -12,13 +12,13 @@
     "width": {
       "$switch": "width",
       "cases": {
-        "wrap": "hug",
+        "wrap": "fill-max",
         "fillMaxWidth": "fill-max",
         "fixed": {
           "$field": "fixedWidth"
         }
       },
-      "default": "hug"
+      "default": "fill-max"
     },
     "height": {
       "$switch": "height",
@@ -151,8 +151,10 @@
             "default": "center"
           },
           "reverse": { "$eq": ["reverseLayout", "true"] },
-          "justify": "start"
-        }
+          "justify": "start",
+          "itemSize": "fill"
+        },
+        "clip": true
       }
     ]
   }

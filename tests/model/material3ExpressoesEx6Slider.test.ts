@@ -95,8 +95,6 @@ function snapped(v: number, steps: unknown): number {
 
 interface Expected {
   readonly n: number;
-  readonly inset: number;
-  readonly track: number;
   /** The center of the handle (single) or of the start and end handles (range), in instance px. */
   readonly centers: number[];
 }
@@ -113,17 +111,15 @@ function expected(
 ): Expected {
   const n = count(values.steps);
   const range = values.composable === 'RangeSlider';
+  // RangeSliderState never lets the end go below the start
+  const start = snapped(values.valueStart ?? 0.2, values.steps);
   const fractions = range
-    ? [
-        snapped(values.valueStart ?? 0.2, values.steps),
-        snapped(values.valueEndInclusive ?? 0.8, values.steps),
-      ]
+    ? [start, Math.max(start, snapped(values.valueEndInclusive ?? 0.8, values.steps))]
     : [snapped(values.value ?? 0.5, values.steps)];
-  // the inset of 8 at the ends: with steps, always in range and, in single, only with the handle off the ends
-  const interior = (q: number) => q > 0 && q < 1;
-  const inset = n > 0 && (range || interior(fractions[0]!)) ? 8 : 0;
-  const track = width - 4 - 2 * inset;
-  return { n, inset, track, centers: fractions.map((q) => 2 + inset + q * track) };
+  // with steps, each handle that is off the ends is inset by 8 (Slider.kt, single and range)
+  const center = (q: number) =>
+    n > 0 && q > 0 && q < 1 ? 10 + q * (width - 20) : 2 + q * (width - 4);
+  return { n, centers: fractions.map(center) };
 }
 
 /** Checks the handles and tracks of a drawing against the computation. */
@@ -369,7 +365,8 @@ function expectedMarks(
   // the handle in step units: an integer with steps; without, the fraction itself (the two ends are 0 and 1)
   const place = (v: number) => (n > 0 ? Math.round(clamp01(v) * parts) : clamp01(v));
   const first = range ? place(values.valueStart ?? 0.2) : -1;
-  const last = place(range ? (values.valueEndInclusive ?? 0.8) : (values.value ?? 0.5));
+  const end = place(range ? (values.valueEndInclusive ?? 0.8) : (values.value ?? 0.5));
+  const last = Math.max(first, end);
   const out: Mark[] = [];
   for (let k = 0; k <= parts; k++) {
     const s = Math.min(k - first, last - k);
@@ -532,10 +529,11 @@ function expectedStrips(
   const sp = (width - 20) / parts;
   const range = values.composable === 'RangeSlider';
   const first = range ? Math.round(clamp01(values.valueStart ?? 0.2) * parts) : -1;
-  const last = Math.round(
+  const end = Math.round(
     clamp01((range ? values.valueEndInclusive : values.value) ?? (range ? 0.8 : 0.5)) *
       parts,
   );
+  const last = Math.max(first, end);
   const out: { x: number; width: number; kind: Kind }[] = [];
   const add = (from: number, to: number, kind: Kind) => {
     if (to >= from) out.push({ x: 8 + from * sp, width: (to - from) * sp + 4, kind });
@@ -628,6 +626,14 @@ const grid = (v: number, steps: number): boolean =>
   Math.abs(v * (steps + 1) - Math.round(v * (steps + 1))) < 1e-9;
 
 /** The drawing from before holds (the values are already on the step grid, and the steps is the one from before). */
+/** #5493: in range, a handle at an end is no longer inset and the end never goes below the start. */
+function rangeEndMoved(v: Record<string, unknown>): boolean {
+  if (v['composable'] !== 'RangeSlider') return false;
+  const start = snapped(Number(v['valueStart'] ?? 0.2), v['steps']);
+  const end = snapped(Number(v['valueEndInclusive'] ?? 0.8), v['steps']);
+  return start === 0 || end === 1 || end < start;
+}
+
 function unchanged(scene: OldScene): boolean {
   const v = scene.values as Record<string, unknown>;
   const steps = v['steps'];
@@ -636,6 +642,7 @@ function unchanged(scene: OldScene): boolean {
   const nums = ['value', 'valueStart', 'valueEndInclusive']
     .filter((k) => v[k] !== undefined)
     .map((k) => Number(v[k]));
+  if (rangeEndMoved(v)) return false;
   return nums.every((x) => grid(x, steps));
 }
 
@@ -776,7 +783,8 @@ describe('EX6 slider — regression against the scenes from before', () => {
   it('where the value is not on the grid (steps 1 and 4), the handle goes to the step and the rest is the drawing of the rounded value', () => {
     const off = all.filter((s) => {
       const steps = (s.values as Record<string, unknown>)['steps'];
-      return (steps === 1 || steps === 4) && !unchanged(s);
+      const v = s.values as Record<string, unknown>;
+      return (steps === 1 || steps === 4) && !unchanged(s) && !rangeEndMoved(v);
     });
     expect(off.length).toBeGreaterThan(20);
     for (const scene of off) {

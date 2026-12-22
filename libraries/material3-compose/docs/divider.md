@@ -76,4 +76,4 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 **What still differs from Compose**
 
-- Compose applies the inset with `Modifier.padding`, outside the `Divider`; in the drawing it is a field of the type (`paddingHorizontal`, `paddingStart` and `paddingEnd`).
+- Usage hint: `HorizontalDivider` and `VerticalDivider` have no inset parameter; the drawing's `paddingHorizontal`, `paddingStart` and `paddingEnd` fields go in the code as `Modifier.padding(...)`.

@@ -335,8 +335,17 @@ describe('checkbox colors', () => {
   it.each(MODES)('empty fields draw exactly what it drew before (%s)', (mode) => {
     for (const state of ['checked', 'unchecked', 'indeterminate'])
       for (const enabled of ['true', 'false'])
-        for (const interaction of ['none', 'hovered', 'focused', 'pressed'])
-          sameAsBefore('checkbox', { state, enabled, interaction, label: 'Label' }, mode);
+        for (const interaction of ['none', 'hovered', 'focused', 'pressed']) {
+          const values = { state, enabled, interaction, label: 'Label' };
+          // #5493: the checkbox hugs, so the label is as wide as its text: compared without the label's width
+          const scene = (root: SceneNode) =>
+            JSON.stringify(root, (key, v: unknown) =>
+              key === 'width' && typeof v === 'number' && [152, 46.5].includes(v) ? 0 : v,
+            );
+          expect(scene(draw('checkbox', values, mode).root)).toBe(
+            scene(drawOld('checkbox', values, mode).root),
+          );
+        }
   });
 });
 

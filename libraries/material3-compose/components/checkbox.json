@@ -9,7 +9,7 @@
     "height": 48
   },
   "sizing": {
-    "width": "fill",
+    "width": "hug",
     "height": 48
   },
   "preview": {
@@ -331,7 +331,7 @@
           },
           "else": 1
         },
-        "width": "fill",
+        "width": "hug",
         "visible": {
           "$has": "label"
         }

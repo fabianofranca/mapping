@@ -72,9 +72,10 @@
           "type": "grid",
           "columns": {
             "$if": {
-              "$not": {
-                "$has": "minSize"
-              }
+              "$and": [
+                { "$not": { "$has": "minSize" } },
+                { "$not": { "$has": "columnWidth" } }
+              ]
             },
             "then": {
               "$field": "columns",
@@ -118,7 +119,10 @@
               }
             }
           ],
-          "scroll": true
+          "scroll": true,
+          "columnWidth": { "$field": "columnWidth" },
+          "justify": "stretch",
+          "reverseLines": { "$eq": ["reverseLayout", "true"] }
         },
         "anchors": {
           "left": 0,

@@ -336,11 +336,9 @@ const MISSING_TODAY: string[] = [
   'component:run.background',
   'component:run.radius',
   'component:run.padding',
-  // Rich runs and text that shrinks to fit (stage #2916, RT1 to RT6): `font.fit`, `font.fitSizes`, the icon run
-  // (`run.icon`) and `run.baselineShift`. No distributed library adopts them in this stage; covered by
-  // `tests/fixtures/rich-runs/`, tests/model/richRunsFixture.test.ts, the RT unit tests and by script R51.
-  'component:font.fit',
-  'component:font.fitSizes',
+  // Rich runs (stage #2916, RT1 to RT6): the icon run (`run.icon`) and `run.baselineShift`. No distributed library
+  // adopts them in this stage; covered by `tests/fixtures/rich-runs/`, tests/model/richRunsFixture.test.ts, the RT unit
+  // tests and by script R51. (`font.fit` and `font.fitSizes` are used by the Material 3 text since C2 of #5569.)
   'component:run.icon',
   'component:run.baselineShift',
   // The `markup` run item (component formatVersion 4, delivery #4300, workstream B, B2; decision 19 of #4558): no

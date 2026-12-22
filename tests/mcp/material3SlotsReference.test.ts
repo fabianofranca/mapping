@@ -23,6 +23,7 @@
 // children of the `actions` slot, and these cases draw the bar alone. The other cases of the six types draw as before.
 // Seventh exception (B3 of #5493): the five `top-app-bar` cases with actions left the reference for the same reason
 // (`actionIcon1` and `actionIcon2` are `icon-button` children now).
+// Eighth exception (C2 of #5493): the `top-app-bar/subtitle` case left the reference with the `subtitle` field.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

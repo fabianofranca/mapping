@@ -316,8 +316,7 @@ describe('MC5 group B — top-app-bar, large title by the baseline and the heigh
 // ---------------------------------------------------------------------------------------------
 // list-item
 // ---------------------------------------------------------------------------------------------
-const LONG_SUPPORT =
-  'Room 3, with the product team, to agree on the semester planning and the next steps';
+const LONG_SUPPORT = 'Room 3, with the product team, to plan the semester';
 const twoLineSupport = {
   headlineContent: 'Planning meeting',
   supportingContent: LONG_SUPPORT,

@@ -60,6 +60,8 @@ const WRAP: Record<string, Partial<Record<SizingAxis, Spec>>> = {
   // A6 (#5565): the carousel keeps its own width too: hugging its item children never converged.
   carousel: { width: 360, height: 205 },
   'swipe-to-dismiss': { height: 72 },
+  // Compose's pager takes the available width also when it wraps (#5569).
+  'horizontal-pager': { width: 'fill' },
   'search-bar': { height: 64 },
   // The height by style (outlined 64 / 84 with supporting text, else 56 / 76), here the plain `filled` one.
   'text-field': { height: 56 },
@@ -207,6 +209,8 @@ describe('the 28 other types keep their sizing (decision 20)', () => {
   // A5 of #5493: the tabs row grows with its tabs, and the exposed menu takes the width of its anchor.
   const REDRAWN: Record<string, unknown> = {
     tabs: { width: 'fill', height: 'hug' },
+    // #5493: the generated Checkbox is the 48 touch target, not the container's width.
+    checkbox: { width: 'hug', height: 48 },
   };
 
   it.each(Object.entries(otherSizing))('%s', (id, sizing) => {

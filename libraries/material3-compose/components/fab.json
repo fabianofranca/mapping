@@ -247,21 +247,39 @@
         "visible": { "$not": { "$eq": ["interaction", "none"] } }
       },
       {
-        "type": "icon",
-        "name": { "$field": "content" },
-        "width": {
-          "$if": { "$eq": ["composable", "LargeFloatingActionButton"] },
-          "then": 36,
-          "else": 24
-        },
-        "height": {
-          "$if": { "$eq": ["composable", "LargeFloatingActionButton"] },
-          "then": 36,
-          "else": 24
-        },
-        "color": { "$var": "tint" },
-        "visible": { "$has": "content" },
-        "anchors": { "centerX": true, "centerY": true }
+        "type": "slot",
+        "id": "content",
+        "name": "content slot",
+        "width": "hug",
+        "height": "hug",
+        "anchors": { "centerX": true, "centerY": true },
+        "layout": { "type": "row", "align": "center" },
+        "provide": { "content-color": { "$var": "tint" } },
+        "fallback": {
+          "type": "frame",
+          "name": "icon (default)",
+          "width": "hug",
+          "height": "hug",
+          "layout": { "type": "row", "align": "center" },
+          "children": [
+            {
+              "type": "icon",
+              "name": { "$field": "content" },
+              "width": {
+                "$if": { "$eq": ["composable", "LargeFloatingActionButton"] },
+                "then": 36,
+                "else": 24
+              },
+              "height": {
+                "$if": { "$eq": ["composable", "LargeFloatingActionButton"] },
+                "then": 36,
+                "else": 24
+              },
+              "color": { "$var": "tint" },
+              "visible": { "$has": "content" }
+            }
+          ]
+        }
       }
     ],
     "let": {

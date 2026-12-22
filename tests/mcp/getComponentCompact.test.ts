@@ -39,12 +39,12 @@ const size = (value: unknown): number => Buffer.byteLength(JSON.stringify(value)
 const chars = (value: unknown): number => JSON.stringify(value).length;
 
 // Sizes of the reference library's responses on `main` (the numbers of "What was measured" of #4074).
-// The chip and top-app-bar sizes follow A3 of #5319 (icon fields without `suggestions`); the chip's follows A2 of #5441 (the `visible` frame, +166); F3 of #5492 draws the chip and switch visual fields (chip 114278 to 158195, switch 89047 to 97183). CL1.3 of #5658 floors the expanded and collapsed heights at 24 (top-app-bar 61688 to 61876). B2 of #5564 renames the composable selectors (chip 158065 to 160307, date-picker 142749 to 143293). B3 of #5566 renames keys (switch 97089 to 97390) and moves the top app bar action icons to slot children (61791 to 55846). D1 of #5608 adds the `provide` of the `navigationIcon` and `actions` slots (55846 to 59610).
+// The chip and top-app-bar sizes follow A3 of #5319 (icon fields without `suggestions`); the chip's follows A2 of #5441 (the `visible` frame, +166); F3 of #5492 draws the chip and switch visual fields (chip 114278 to 158195, switch 89047 to 97183). CL1.3 of #5658 floors the expanded and collapsed heights at 24 (top-app-bar 61688 to 61876). B2 of #5564 renames the composable selectors (chip 158065 to 160307, date-picker 142749 to 143293). B3 of #5566 renames keys (switch 97089 to 97390) and moves the top app bar action icons to slot children (61791 to 55846). D1 of #5608 adds the `provide` of the `navigationIcon` and `actions` slots (55846 to 59610). C2 of #5569 removes the chip notice and the top app bar subtitle fields and rewrites the switch notes (chip 160307 to 159938, switch 97390 to 97652, top-app-bar 59610 to 53986).
 const MAIN_SIZE: Record<string, number> = {
-  chip: 160_307,
+  chip: 159_938,
   'date-picker': 143_293,
-  switch: 97_390,
-  'top-app-bar': 59_610,
+  switch: 97_652,
+  'top-app-bar': 53_986,
 };
 
 /** `optionSets` expanded back into the fields: what `main` answered. */

@@ -58,7 +58,7 @@ describe('M5 — surfaces and selectors in format 4', () => {
   it.each(M5)('%s is format 4, with no literal color and no literal family', (id) => {
     const raw = text(`components/${id}.json`);
     expect([4, 5, 6, 7]).toContain(component(id).formatVersion);
-    expect(raw).not.toMatch(/"family"/);
+    expect(raw).not.toMatch(/"family":\s*"/);
     expect(raw).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(raw).not.toMatch(/rgba?\(/);
   });
@@ -120,7 +120,7 @@ describe('M5 — surfaces and selectors in format 4', () => {
     for (const id of ids) {
       const raw = text(`components/${id}.json`);
       expect([4, 5, 6, 7], id).toContain(component(id).formatVersion);
-      expect(raw, id).not.toMatch(/"family"/);
+      expect(raw, id).not.toMatch(/"family":\s*"/);
       expect(raw, id).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
       expect(raw, id).not.toMatch(/rgba?\(/);
     }

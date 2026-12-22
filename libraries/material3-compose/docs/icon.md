@@ -59,7 +59,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 **What still differs from Compose**
 
 - The set is the whole Material Icons Filled variant (`Icons.Default`, 2122 icons). A name outside it is an `invalid-value` pending item and draws the placeholder (an outlined square); to use another icon, add it to the set (`icons/LEIA-ME.txt`).
-- Only the `Filled` variant: `Outlined`, `Rounded`, `Sharp` and `TwoTone` are outside the stage.
+- Only the `Filled` variant: `Outlined`, `Rounded`, `Sharp` and `TwoTone` are out of scope (decisions of #833 and #5319).
 - The set (`formatVersion` 2) marks with `mirror: true` the 24 icons that androidx puts in `Icons.AutoMirrored.Filled` (`arrow_back`, `arrow_forward`, `keyboard_arrow_left`, `keyboard_arrow_right`, `list`, `send`, `help`…, read from the `material-icons-core` and `-extended` 1.7.8 artifacts: the pinned commit does not carry the icon files, which are generated and published separately). In `rtl` (the direction of the container or of the project) the drawing flips them horizontally, as `AutoMirrored` does with `LayoutDirection.Rtl`; in `ltr` nothing changes. The other icons never flip (a clock, a camera).
 - `PhotoCamera` and the other icons of the package that have shapes beyond `<path>` (a circle, for example) are not in the subset.
 

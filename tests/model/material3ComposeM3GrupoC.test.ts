@@ -270,10 +270,10 @@ describe('M3 group C — slider', () => {
         { composable: 'RangeSlider', valueStart: '0.2', valueEndInclusive: '0.8', steps },
       ]) {
         const d = draw('slider', values);
-        // EX6: the tick that would fall under a thumb is not drawn (the thumb covered it)
+        // EX6: the tick within a thumb's gap (8) is not drawn (Slider.kt); at an end the thumb is not inset
         const thumbs = allNamed(d, 'handle').map((n) => boxOf(d, n).x + 2);
         const expected = positions.filter((p) =>
-          thumbs.every((t) => Math.abs(t - p) > 0.01),
+          thumbs.every((t) => Math.abs(t - p) > 8.01),
         );
         const xs = [...new Set(dotCenters(d).map((x) => x.toFixed(3)))]
           .map(Number)

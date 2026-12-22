@@ -134,8 +134,10 @@
                     "$eq": ["composable", "RangeSlider"]
                   },
                   "then": {
-                    "$field": "valueEndInclusive",
-                    "default": 0.8
+                    "$max": [
+                      { "$field": "valueEndInclusive", "default": 0.8 },
+                      { "$field": "valueStart", "default": 0.2 }
+                    ]
                   },
                   "else": {
                     "$field": "value",
@@ -1398,11 +1400,58 @@
                               16,
                               {
                                 "$if": {
-                                  "$gte": [
+                                  "$and": [
+                                    { "$gte": [{ "$field": "steps" }, 1] },
                                     {
-                                      "$field": "steps"
-                                    },
-                                    1
+                                      "$lt": [
+                                        {
+                                          "$abs": {
+                                            "$sub": [
+                                              {
+                                                "$mul": [
+                                                  {
+                                                    "$round": {
+                                                      "$mul": [
+                                                        {
+                                                          "$clamp": [
+                                                            {
+                                                              "$field": "valueStart",
+                                                              "default": 0.2
+                                                            },
+                                                            0,
+                                                            1
+                                                          ]
+                                                        },
+                                                        {
+                                                          "$add": [
+                                                            {
+                                                              "$floor": {
+                                                                "$field": "steps"
+                                                              }
+                                                            },
+                                                            1
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  },
+                                                  2
+                                                ]
+                                              },
+                                              {
+                                                "$add": [
+                                                  { "$floor": { "$field": "steps" } },
+                                                  1
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        {
+                                          "$add": [{ "$floor": { "$field": "steps" } }, 1]
+                                        }
+                                      ]
+                                    }
                                   ]
                                 },
                                 "then": 1,
@@ -1419,11 +1468,47 @@
                       8,
                       {
                         "$if": {
-                          "$gte": [
+                          "$and": [
+                            { "$gte": [{ "$field": "steps" }, 1] },
                             {
-                              "$field": "steps"
-                            },
-                            1
+                              "$lt": [
+                                {
+                                  "$abs": {
+                                    "$sub": [
+                                      {
+                                        "$mul": [
+                                          {
+                                            "$round": {
+                                              "$mul": [
+                                                {
+                                                  "$clamp": [
+                                                    {
+                                                      "$field": "valueStart",
+                                                      "default": 0.2
+                                                    },
+                                                    0,
+                                                    1
+                                                  ]
+                                                },
+                                                {
+                                                  "$add": [
+                                                    { "$floor": { "$field": "steps" } },
+                                                    1
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          2
+                                        ]
+                                      },
+                                      { "$add": [{ "$floor": { "$field": "steps" } }, 1] }
+                                    ]
+                                  }
+                                },
+                                { "$add": [{ "$floor": { "$field": "steps" } }, 1] }
+                              ]
+                            }
                           ]
                         },
                         "then": 1,
@@ -1641,80 +1726,59 @@
                         ]
                       },
                       {
-                        "$or": [
+                        "$lt": [
                           {
-                            "$eq": ["composable", "RangeSlider"]
-                          },
-                          {
-                            "$lt": [
-                              {
-                                "$abs": {
-                                  "$sub": [
+                            "$abs": {
+                              "$sub": [
+                                {
+                                  "$mul": [
                                     {
-                                      "$mul": [
-                                        {
-                                          "$round": {
-                                            "$mul": [
+                                      "$round": {
+                                        "$mul": [
+                                          {
+                                            "$clamp": [
                                               {
-                                                "$clamp": [
-                                                  {
-                                                    "$if": {
-                                                      "$eq": ["composable", "RangeSlider"]
-                                                    },
-                                                    "then": {
+                                                "$if": {
+                                                  "$eq": ["composable", "RangeSlider"]
+                                                },
+                                                "then": {
+                                                  "$max": [
+                                                    {
                                                       "$field": "valueEndInclusive",
                                                       "default": 0.8
                                                     },
-                                                    "else": {
-                                                      "$field": "value",
-                                                      "default": 0.5
+                                                    {
+                                                      "$field": "valueStart",
+                                                      "default": 0.2
                                                     }
-                                                  },
-                                                  0,
-                                                  1
-                                                ]
+                                                  ]
+                                                },
+                                                "else": {
+                                                  "$field": "value",
+                                                  "default": 0.5
+                                                }
                                               },
-                                              {
-                                                "$add": [
-                                                  {
-                                                    "$floor": {
-                                                      "$field": "steps"
-                                                    }
-                                                  },
-                                                  1
-                                                ]
-                                              }
+                                              0,
+                                              1
+                                            ]
+                                          },
+                                          {
+                                            "$add": [
+                                              { "$floor": { "$field": "steps" } },
+                                              1
                                             ]
                                           }
-                                        },
-                                        2
-                                      ]
+                                        ]
+                                      }
                                     },
-                                    {
-                                      "$add": [
-                                        {
-                                          "$floor": {
-                                            "$field": "steps"
-                                          }
-                                        },
-                                        1
-                                      ]
-                                    }
+                                    2
                                   ]
-                                }
-                              },
-                              {
-                                "$add": [
-                                  {
-                                    "$floor": {
-                                      "$field": "steps"
-                                    }
-                                  },
-                                  1
-                                ]
-                              }
-                            ]
-                          }
+                                },
+                                { "$add": [{ "$floor": { "$field": "steps" } }, 1] }
+                              ]
+                            }
+                          },
+                          { "$add": [{ "$floor": { "$field": "steps" } }, 1] }
                         ]
                       }
                     ]
@@ -1736,8 +1800,13 @@
                                             "$eq": ["composable", "RangeSlider"]
                                           },
                                           "then": {
-                                            "$field": "valueEndInclusive",
-                                            "default": 0.8
+                                            "$max": [
+                                              {
+                                                "$field": "valueEndInclusive",
+                                                "default": 0.8
+                                              },
+                                              { "$field": "valueStart", "default": 0.2 }
+                                            ]
                                           },
                                           "else": {
                                             "$field": "value",
@@ -1826,8 +1895,13 @@
                                         "$eq": ["composable", "RangeSlider"]
                                       },
                                       "then": {
-                                        "$field": "valueEndInclusive",
-                                        "default": 0.8
+                                        "$max": [
+                                          {
+                                            "$field": "valueEndInclusive",
+                                            "default": 0.8
+                                          },
+                                          { "$field": "valueStart", "default": 0.2 }
+                                        ]
                                       },
                                       "else": {
                                         "$field": "value",
@@ -2393,11 +2467,56 @@
                             16,
                             {
                               "$if": {
-                                "$gte": [
+                                "$and": [
+                                  { "$gte": [{ "$field": "steps" }, 1] },
                                   {
-                                    "$field": "steps"
-                                  },
-                                  1
+                                    "$lt": [
+                                      {
+                                        "$abs": {
+                                          "$sub": [
+                                            {
+                                              "$mul": [
+                                                {
+                                                  "$round": {
+                                                    "$mul": [
+                                                      {
+                                                        "$clamp": [
+                                                          {
+                                                            "$field": "valueStart",
+                                                            "default": 0.2
+                                                          },
+                                                          0,
+                                                          1
+                                                        ]
+                                                      },
+                                                      {
+                                                        "$add": [
+                                                          {
+                                                            "$floor": {
+                                                              "$field": "steps"
+                                                            }
+                                                          },
+                                                          1
+                                                        ]
+                                                      }
+                                                    ]
+                                                  }
+                                                },
+                                                2
+                                              ]
+                                            },
+                                            {
+                                              "$add": [
+                                                { "$floor": { "$field": "steps" } },
+                                                1
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      { "$add": [{ "$floor": { "$field": "steps" } }, 1] }
+                                    ]
+                                  }
                                 ]
                               },
                               "then": 1,
@@ -2414,11 +2533,47 @@
                     8,
                     {
                       "$if": {
-                        "$gte": [
+                        "$and": [
+                          { "$gte": [{ "$field": "steps" }, 1] },
                           {
-                            "$field": "steps"
-                          },
-                          1
+                            "$lt": [
+                              {
+                                "$abs": {
+                                  "$sub": [
+                                    {
+                                      "$mul": [
+                                        {
+                                          "$round": {
+                                            "$mul": [
+                                              {
+                                                "$clamp": [
+                                                  {
+                                                    "$field": "valueStart",
+                                                    "default": 0.2
+                                                  },
+                                                  0,
+                                                  1
+                                                ]
+                                              },
+                                              {
+                                                "$add": [
+                                                  { "$floor": { "$field": "steps" } },
+                                                  1
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        2
+                                      ]
+                                    },
+                                    { "$add": [{ "$floor": { "$field": "steps" } }, 1] }
+                                  ]
+                                }
+                              },
+                              { "$add": [{ "$floor": { "$field": "steps" } }, 1] }
+                            ]
+                          }
                         ]
                       },
                       "then": 1,
@@ -2512,80 +2667,56 @@
                       ]
                     },
                     {
-                      "$or": [
+                      "$lt": [
                         {
-                          "$eq": ["composable", "RangeSlider"]
-                        },
-                        {
-                          "$lt": [
-                            {
-                              "$abs": {
-                                "$sub": [
+                          "$abs": {
+                            "$sub": [
+                              {
+                                "$mul": [
                                   {
-                                    "$mul": [
-                                      {
-                                        "$round": {
-                                          "$mul": [
+                                    "$round": {
+                                      "$mul": [
+                                        {
+                                          "$clamp": [
                                             {
-                                              "$clamp": [
-                                                {
-                                                  "$if": {
-                                                    "$eq": ["composable", "RangeSlider"]
-                                                  },
-                                                  "then": {
+                                              "$if": {
+                                                "$eq": ["composable", "RangeSlider"]
+                                              },
+                                              "then": {
+                                                "$max": [
+                                                  {
                                                     "$field": "valueEndInclusive",
                                                     "default": 0.8
                                                   },
-                                                  "else": {
-                                                    "$field": "value",
-                                                    "default": 0.5
+                                                  {
+                                                    "$field": "valueStart",
+                                                    "default": 0.2
                                                   }
-                                                },
-                                                0,
-                                                1
-                                              ]
+                                                ]
+                                              },
+                                              "else": {
+                                                "$field": "value",
+                                                "default": 0.5
+                                              }
                                             },
-                                            {
-                                              "$add": [
-                                                {
-                                                  "$floor": {
-                                                    "$field": "steps"
-                                                  }
-                                                },
-                                                1
-                                              ]
-                                            }
+                                            0,
+                                            1
                                           ]
+                                        },
+                                        {
+                                          "$add": [{ "$floor": { "$field": "steps" } }, 1]
                                         }
-                                      },
-                                      2
-                                    ]
+                                      ]
+                                    }
                                   },
-                                  {
-                                    "$add": [
-                                      {
-                                        "$floor": {
-                                          "$field": "steps"
-                                        }
-                                      },
-                                      1
-                                    ]
-                                  }
+                                  2
                                 ]
-                              }
-                            },
-                            {
-                              "$add": [
-                                {
-                                  "$floor": {
-                                    "$field": "steps"
-                                  }
-                                },
-                                1
-                              ]
-                            }
-                          ]
-                        }
+                              },
+                              { "$add": [{ "$floor": { "$field": "steps" } }, 1] }
+                            ]
+                          }
+                        },
+                        { "$add": [{ "$floor": { "$field": "steps" } }, 1] }
                       ]
                     }
                   ]
@@ -2607,8 +2738,13 @@
                                           "$eq": ["composable", "RangeSlider"]
                                         },
                                         "then": {
-                                          "$field": "valueEndInclusive",
-                                          "default": 0.8
+                                          "$max": [
+                                            {
+                                              "$field": "valueEndInclusive",
+                                              "default": 0.8
+                                            },
+                                            { "$field": "valueStart", "default": 0.2 }
+                                          ]
                                         },
                                         "else": {
                                           "$field": "value",
@@ -2697,8 +2833,10 @@
                                       "$eq": ["composable", "RangeSlider"]
                                     },
                                     "then": {
-                                      "$field": "valueEndInclusive",
-                                      "default": 0.8
+                                      "$max": [
+                                        { "$field": "valueEndInclusive", "default": 0.8 },
+                                        { "$field": "valueStart", "default": 0.2 }
+                                      ]
                                     },
                                     "else": {
                                       "$field": "value",
@@ -2855,46 +2993,18 @@
         },
         "direction": "row",
         "gap": {
-          "$max": [
+          "$sub": [
             {
-              "$sub": [
+              "$div": [
+                { "$sub": [{ "$size": "width" }, 20] },
                 {
-                  "$div": [
-                    {
-                      "$sub": [
-                        {
-                          "$size": "width"
-                        },
-                        20
-                      ]
-                    },
-                    {
-                      "$if": {
-                        "$gte": [
-                          {
-                            "$field": "steps"
-                          },
-                          1
-                        ]
-                      },
-                      "then": {
-                        "$add": [
-                          {
-                            "$floor": {
-                              "$field": "steps"
-                            }
-                          },
-                          1
-                        ]
-                      },
-                      "else": 1
-                    }
-                  ]
-                },
-                4
+                  "$if": { "$gte": [{ "$field": "steps" }, 1] },
+                  "then": { "$add": [{ "$floor": { "$field": "steps" } }, 1] },
+                  "else": 1
+                }
               ]
             },
-            0
+            4
           ]
         },
         "template": {
@@ -3035,8 +3145,10 @@
                                       "$eq": ["composable", "RangeSlider"]
                                     },
                                     "then": {
-                                      "$field": "valueEndInclusive",
-                                      "default": 0.8
+                                      "$max": [
+                                        { "$field": "valueEndInclusive", "default": 0.8 },
+                                        { "$field": "valueStart", "default": 0.2 }
+                                      ]
                                     },
                                     "else": {
                                       "$field": "value",
@@ -3067,8 +3179,10 @@
                                 "$eq": ["composable", "RangeSlider"]
                               },
                               "then": {
-                                "$field": "valueEndInclusive",
-                                "default": 0.8
+                                "$max": [
+                                  { "$field": "valueEndInclusive", "default": 0.8 },
+                                  { "$field": "valueStart", "default": 0.2 }
+                                ]
                               },
                               "else": {
                                 "$field": "value",
@@ -3208,8 +3322,13 @@
                                           "$eq": ["composable", "RangeSlider"]
                                         },
                                         "then": {
-                                          "$field": "valueEndInclusive",
-                                          "default": 0.8
+                                          "$max": [
+                                            {
+                                              "$field": "valueEndInclusive",
+                                              "default": 0.8
+                                            },
+                                            { "$field": "valueStart", "default": 0.2 }
+                                          ]
                                         },
                                         "else": {
                                           "$field": "value",
@@ -3240,8 +3359,10 @@
                                     "$eq": ["composable", "RangeSlider"]
                                   },
                                   "then": {
-                                    "$field": "valueEndInclusive",
-                                    "default": 0.8
+                                    "$max": [
+                                      { "$field": "valueEndInclusive", "default": 0.8 },
+                                      { "$field": "valueStart", "default": 0.2 }
+                                    ]
                                   },
                                   "else": {
                                     "$field": "value",
