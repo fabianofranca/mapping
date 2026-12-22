@@ -152,4 +152,16 @@ describe('C2: the screen passes the space in children order', () => {
     expect(box('t').width).toBe(22);
     expect(box('r').width).toBe(22);
   });
+
+  it('a hugging row gives its `fill` children equal tracks of the widest one, as a frame does', () => {
+    const { box } = run(
+      node('r', 'row-hug', {}, [
+        node('a', 'label-fill', { text: 'ab' }),
+        node('b', 'label-fill', { text: 'abcdefgh' }),
+      ]),
+    );
+    expect(box('r').width).toBe(88);
+    expect(box('a').width).toBe(44);
+    expect(box('b').width).toBe(44);
+  });
 });

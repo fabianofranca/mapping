@@ -65,7 +65,7 @@ import {
   screenContainer,
   withContainer,
 } from './container';
-import { flowExtent, shareByWeight } from './flexShare';
+import { fillContent, flowExtent, shareByWeight } from './flexShare';
 import type { Library } from './library';
 import {
   siblingFieldValues,
@@ -646,6 +646,23 @@ export function layoutScreen(
   };
 
   /**
+   * In a plain `row`, the `fill` children of a hugging slot ask as a frame's do (`fillContent`): each one enters with
+   * its share of the smallest size that gives all of them their content, so equal weights make `n` times the largest.
+   */
+  const fillTracks = (g: SlotGroup, widths: readonly number[]): readonly number[] => {
+    if (g.layout.type !== 'row' || g.layout.wrap !== 'none') return widths;
+    const fills = g.kids.flatMap((kid, i) =>
+      specOf(kid, 'width') === 'fill' ? [i] : [],
+    );
+    const kids = fills.map((i) => g.kids[i] as Prepared);
+    const limits = kids.map((kid) => shareLimits(kid, 'width'));
+    const weights = kids.map((kid) => kid.weight ?? 1);
+    const asks = fills.map((i) => widths[i] as number);
+    const shares = shareByWeight(limits, fillContent(limits, weights, asks), weights);
+    return widths.map((w, i) => shares[fills.indexOf(i)] ?? w);
+  };
+
+  /**
    * The width measure that a `sizing` asks for: the axis's `min-content`/`max-content`, else
    * the `hug` (`fill` and the rest measure as `hug`).
    */
@@ -669,7 +686,7 @@ export function layoutScreen(
         const own = widthModeOf(spec);
         return intrinsicWidth(kid, inheritedMode(own, mode));
       });
-      return wrappedOrPlainWidth(g.layout, widths, mode) + padW(g);
+      return wrappedOrPlainWidth(g.layout, fillTracks(g, widths), mode) + padW(g);
     });
 
   /** `hug` width (or `min-content`/`max-content`): the measured template (with `slotContent` in components with a slot). */

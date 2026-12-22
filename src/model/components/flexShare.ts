@@ -55,6 +55,33 @@ export function shareByWeight(
 }
 
 /**
+ * The smallest main size of the flexible children at which `shareByWeight` gives each one at least what it asks
+ * for (the intrinsic main size of CSS Flexbox, §9.9.1; decision 3 of #2164): with equal weights, `n` times the
+ * largest. A single child is its own ask; with several, the split is monotonic, so a search over it finds the size.
+ */
+export function fillContent(
+  limits: readonly (ShareLimit | undefined)[],
+  weights: readonly number[],
+  asks: readonly number[],
+): number {
+  const floor = asks.reduce((sum, ask) => sum + ask, 0);
+  const fits = (free: number) =>
+    shareByWeight(limits, free, weights).every((size, i) => size >= (asks[i] ?? 0) - EPS);
+  if (asks.length < 2 || fits(floor)) return floor;
+  const total = weights.reduce((sum, w) => sum + w, 0);
+  let high = Math.max(floor, ...asks.map((ask, i) => (ask * total) / (weights[i] ?? 1)));
+  for (let n = 0; n < 32 && !fits(high); n++) high *= 2;
+  let low = floor;
+  for (let n = 0; n < 48; n++) {
+    const mid = (low + high) / 2;
+    if (fits(mid)) high = mid;
+    else low = mid;
+  }
+  const snapped = Math.round(high * 1e6) / 1e6;
+  return fits(snapped) ? snapped : high;
+}
+
+/**
  * The main extent of the children of a `row`/`column` line: the sizes plus the `gap`s, never below the largest child.
  * A negative `gap` overlaps the children, and a frame that hugs them stays at least as large as the biggest one.
  */

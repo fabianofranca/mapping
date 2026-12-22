@@ -73,7 +73,7 @@ import {
   stackLinesAligned,
   type StackedLines,
 } from './wrapLines';
-import { flowExtent, shareByWeight } from './flexShare';
+import { fillContent, flowExtent, shareByWeight } from './flexShare';
 
 /**
  * The tracks of the grid (`layout.type: "grid"`): `count` (`columns`/`rows`) or `min`
@@ -636,6 +636,25 @@ function askedMain(child: LayoutChild, row: boolean): number {
 }
 
 /**
+ * What the `fill` children of a hugging `row` ask, as a frame's do (`fillContent`): each one its share of the smallest
+ * size that gives all of them their content, so equal weights make `n` times the largest.
+ */
+function fillTracks(
+  children: readonly LayoutChild[],
+  asked: readonly number[],
+): readonly number[] {
+  const fills = children.flatMap((c, i) => (c.contentMain === undefined ? [] : [i]));
+  const limits = fills.map((i) => ({
+    min: children[i]?.minMain ?? 0,
+    max: children[i]?.maxMain ?? Infinity,
+  }));
+  const weights = fills.map((i) => children[i]?.weight ?? 1);
+  const asks = fills.map((i) => asked[i] ?? 0);
+  const shares = shareByWeight(limits, fillContent(limits, weights, asks), weights);
+  return asked.map((size, i) => shares[fills.indexOf(i)] ?? size);
+}
+
+/**
  * The children with the main size of the slot's `itemSize` (`"fill"` is the content extent `fill`; with none, or with
  * a `"fill"` and no extent, they come back as they are); the weight and its floor and ceiling no longer apply.
  * A main axis that hugs its children has no extent to give: pass `fill` null there.
@@ -1000,7 +1019,8 @@ export function contentExtent(
   const row = layout.type === 'row';
   // `"fill"` has no extent to give here: the children ask for their own size.
   children = imposedMain(layout, row, children, null);
-  const mains = children.map((c) => askedMain(c, row));
+  const asked = children.map((c) => askedMain(c, row));
+  const mains = row ? fillTracks(children, asked) : asked;
   // The lines break by the floors, as `layoutPhysical` breaks them: what a child asks does not move its line.
   const floors = children.map((c) => mainOf(c, row));
   const lines =

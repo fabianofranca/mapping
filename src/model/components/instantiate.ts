@@ -171,7 +171,7 @@ import type { ModelMessage } from '../modelMessage';
 import { polylineGeometry, polylinePointsOf, type PolylinePoint } from './polyline';
 import { linkBoxesOf, linkOf, type LinkBox } from './nodeAction';
 import { expandRepeats } from './repeat';
-import { flowExtent } from './flexShare';
+import { fillContent, flowExtent } from './flexShare';
 import { applyGaps } from './strokeGaps';
 import { approximateExtents, lineBaseline, type CapMetrics } from './baseline';
 import { withMeasureMemo } from './measureCache';
@@ -3052,45 +3052,6 @@ function createEngine(
       return cut;
     });
     return { sizes, asked };
-  };
-
-  /** Are the `fill` shares at `free` each at least what that `fill` asks for? */
-  const fillsFit = (
-    limits: readonly SizeLimit[],
-    weights: readonly number[],
-    asks: readonly number[],
-    free: number,
-  ): boolean =>
-    distributeFill(limits, free, weights).every(
-      (size, i) => size >= (asks[i] ?? 0) - FLEX_EPS,
-    );
-
-  /**
-   * The smallest main size of the `fill`s at which `distributeFill` gives each one at least what it
-   * asks for (the intrinsic main size of CSS Flexbox, §9.9.1; decision 3 of #2164). A single `fill`
-   * is its own ask; with several, the split is monotonic, so a search over it finds the size.
-   */
-  const fillContent = (
-    limits: readonly SizeLimit[],
-    weights: readonly number[],
-    asks: readonly number[],
-  ): number => {
-    const floor = asks.reduce((sum, ask) => sum + ask, 0);
-    if (asks.length < 2 || fillsFit(limits, weights, asks, floor)) return floor;
-    const total = weights.reduce((sum, w) => sum + w, 0);
-    let high = Math.max(
-      floor,
-      ...asks.map((ask, i) => (ask * total) / (weights[i] ?? 1)),
-    );
-    for (let n = 0; n < 32 && !fillsFit(limits, weights, asks, high); n++) high *= 2;
-    let low = floor;
-    for (let n = 0; n < 48; n++) {
-      const mid = (low + high) / 2;
-      if (fillsFit(limits, weights, asks, mid)) high = mid;
-      else low = mid;
-    }
-    const snapped = Math.round(high * 1e6) / 1e6;
-    return fillsFit(limits, weights, asks, snapped) ? snapped : high;
   };
 
   /**
