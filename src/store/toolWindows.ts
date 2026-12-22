@@ -390,12 +390,34 @@ let leftBeforeHistory: readonly ToolWindowId[] | null = null;
 
 const isLeftWindow = (id: ToolWindowId): boolean => WINDOW_SIDE[id] === 'left';
 
+const isBottomWindow = (id: ToolWindowId): boolean => WINDOW_SIDE[id] === 'bottom';
+
+/**
+ * The bottom panel as it was when a merge review closed it (#5731, decision 33), kept in memory:
+ * which window was open, if any, and the tab.
+ */
+let bottomBeforeReview: {
+  readonly open: readonly ToolWindowId[];
+  readonly tab: ToolWindowId;
+} | null = null;
+
+/** `ids` with the bottom windows swapped for the ones remembered from before the review. */
+function withRememberedBottom(
+  ids: readonly ToolWindowId[],
+  remembered: readonly ToolWindowId[],
+): ToolWindowId[] {
+  return [...ids.filter((id) => !isBottomWindow(id)), ...remembered];
+}
+
 /**
  * The windows of the stored `open` list: Changes is never written; while it shows, the left windows
  * the History layout remembered take its place, so a reload never starts with a missing Tree.
  */
 function storedWindows(): readonly ToolWindowId[] {
-  const open: ToolWindowId[] = [...openIds.value].filter((id) => id !== 'changes');
+  let open: ToolWindowId[] = [...openIds.value].filter((id) => id !== 'changes');
+  if (bottomBeforeReview !== null) {
+    open = withRememberedBottom(open, bottomBeforeReview.open);
+  }
   // A History view keeps the remembered windows stored while no other left window took the column
   // (Changes showing, or closed for more canvas), so a reload or Back to the project has the Tree.
   if (leftBeforeHistory === null || open.some(isLeftWindow)) return open;
@@ -410,7 +432,7 @@ function persist(): void {
     KEY,
     JSON.stringify({
       open: storedWindows(),
-      bottomTab: bottomTab.value,
+      bottomTab: bottomBeforeReview?.tab ?? bottomTab.value,
       left: sizes.value.left,
       right: sizes.value.right,
       bottom: bottomHeights.normal,
@@ -433,6 +455,29 @@ export function setReviewLayout(on: boolean): void {
     ...sizes.value,
     bottom: on ? bottomHeights.review : bottomHeights.normal,
   };
+}
+
+/**
+ * A merge review closes the bottom panel, remembering it. The person may open any window during
+ * the review; entering again keeps the first memory.
+ */
+export function enterBottomReview(): void {
+  if (bottomBeforeReview !== null) return;
+  bottomBeforeReview = {
+    open: [...openIds.value].filter(isBottomWindow),
+    tab: bottomTab.value,
+  };
+  openIds.value = new Set(withRememberedBottom([...openIds.value], []));
+}
+
+/** The review closed: the bottom panel is as it was, open or closed, on the same window. */
+export function leaveBottomReview(): void {
+  const before = bottomBeforeReview;
+  if (before === null) return;
+  bottomBeforeReview = null;
+  bottomTab.value = before.tab;
+  openIds.value = new Set(withRememberedBottom([...openIds.value], before.open));
+  persist();
 }
 
 /**

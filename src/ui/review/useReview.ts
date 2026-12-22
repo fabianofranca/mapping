@@ -118,7 +118,8 @@ export function useShowProblem(): () => void {
     const first = review.derived.proposal.peek()?.changes.find((c) => invalid.has(c.id));
     if (!first) return;
     review.select({ level: 'change', id: first.id });
-    openToolWindow('proposals');
+    const merge = reviewOrigin(review.derived.proposal.peek()) === 'merge';
+    openToolWindow(merge ? 'changes' : 'proposals');
     openToolWindow('details');
     canvas.current?.centerSelection();
   };

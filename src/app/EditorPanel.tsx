@@ -6,7 +6,12 @@ import {
   selectedItems,
   type AnnotationLocation,
 } from '../store/ui';
-import { enterMergeReviewLayout, leaveMergeReviewLayout } from '../store/toolWindows';
+import {
+  enterBottomReview,
+  enterMergeReviewLayout,
+  leaveBottomReview,
+  leaveMergeReviewLayout,
+} from '../store/toolWindows';
 import { useEditor } from '../ui/EditorContext';
 import { ArrowPanel } from '../ui/ArrowPanel';
 import { MarkingPanel } from '../ui/MarkingPanel';
@@ -26,8 +31,9 @@ export interface EditorPanelProps {
 
 /**
  * A merge review of the live project shows the Changes window on the left (stage #5229, RV6, D37): it
- * takes the column when the review opens and gives it back when the review closes. Leaving Details
- * with the review still open leaves it as it is.
+ * takes the column and closes the bottom panel when the review opens, and gives both back when the
+ * review closes. Leaving Details with the review still open leaves them as they are; a review that
+ * closes with Details hidden is seen by `useReviewSync`.
  */
 function useMergeReviewChanges(): void {
   const { review } = useEditor();
@@ -35,8 +41,11 @@ function useMergeReviewChanges(): void {
   useEffect(() => {
     if (!merge) return;
     enterMergeReviewLayout();
+    enterBottomReview();
     return () => {
-      if (!isMergeProposal(review.derived.proposal.peek())) leaveMergeReviewLayout();
+      if (isMergeProposal(review.derived.proposal.peek())) return;
+      leaveMergeReviewLayout();
+      leaveBottomReview();
     };
   }, [merge, review]);
 }
