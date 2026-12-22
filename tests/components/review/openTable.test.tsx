@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../../src/i18n';
 import { addTableRow, specFiles } from '../../../src/model';
 import { locale } from '../../../src/store/settings';
+import { hideToolWindow, isToolWindowOpen } from '../../../src/store/toolWindows';
 import { propose } from '../../model/proposalFixtures';
 import { cadastroProject } from '../../model/specFixtures';
 import { COMMIT_TARGET, openHistoryContext } from '../history/commitView';
@@ -24,6 +25,7 @@ vi.mock('../../../src/canvas/PreviewHost', () => ({
 beforeEach(() => {
   localStorage.clear();
   locale.value = 'en-US';
+  hideToolWindow('table');
 });
 afterEach(cleanup);
 
@@ -36,6 +38,8 @@ function expectOpenOnly() {
     0,
   );
   expect(screen.queryByRole('button', { name: t('tableWindow.edit') })).toBeNull();
+  act(() => screen.getAllByRole('button', { name: t('tableWindow.open') })[0]!.click());
+  expect(isToolWindowOpen('table')).toBe(true);
 }
 
 describe('the table button of a field in a review', () => {

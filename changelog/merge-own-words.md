@@ -14,3 +14,4 @@
 ## Alterado
 
 - D3 (#5746): in a merge review, a conflicting field shows the value that will be used, tagged Ours, Theirs, Edited or No choice, with a list below it that is decided by tapping a line (Ours, Theirs, another value…, and Base for reference). Fields with no choice start open; "Show previous" reads "Show values" / "Hide values"; the struck "Before" and the Ours | Theirs | Edit control leave the field. Agent proposals, History and restore are unchanged.
+- D5 (#5748): in a merge review, "another value…" on a table shows the row count and **Open table**: the Table window edits it as a draft (cells, rows, nested tables, object cells), written only on Save. In every review the field's button reads **Open table** and opens the window read only.
