@@ -110,7 +110,9 @@ function focusControl(root: HTMLElement): void {
     root.querySelector<HTMLElement>(
       `:is(${selector}):not([tabindex="-1"]):not(:disabled)`,
     );
-  (usable(CONTROLS) ?? usable('[aria-pressed="true"]') ?? usable('button'))?.focus();
+  // Never a chip's button: Enter there would remove the person.
+  const button = usable('button:not(.mention-chip button)');
+  (usable(CONTROLS) ?? usable('[aria-pressed="true"]') ?? button)?.focus();
 }
 
 /** Ties the message to the control (decision 78). */

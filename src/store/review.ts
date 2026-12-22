@@ -472,9 +472,10 @@ export function createReviewState(session: ProjectSession): ReviewState {
     if (!ids.some((id) => drafts.peek().has(id))) return;
     drafts.value = new Map([...drafts.peek()].filter(([id]) => !ids.includes(id)));
   };
-  /** A side chosen on a field drops its unsaved edit. */
-  const dropChosen = (targets: readonly ReviewTarget[]): void =>
-    dropDrafts(targets.flatMap((t) => (t.level === 'change' && t.id ? [t.id] : [])));
+  /** A side chosen on a field drops its unsaved edit; a bulk choice (`decideMany`) keeps it (decision 81). */
+  const dropChosen = ({ level, id }: ReviewTarget): void => {
+    if (level === 'change' && id) dropDrafts([id]);
+  };
   // Only the proposals of this copy count as seen (that of a new copy is new, G1).
   const seen = signal<ReadonlySet<string>>(seenOf(readMemory(), scope));
 
@@ -929,14 +930,13 @@ export function createReviewState(session: ProjectSession): ReviewState {
     },
 
     decide: (target, state) => {
-      dropChosen([target]);
+      dropChosen(target);
       return withOpen((id) =>
         proposalActions.decide(id, target, state).then((r) => record(id, r, state)),
       ).then((result) => result ?? NOT_OPEN);
     },
 
     decideMany: (targets, state) => {
-      dropChosen(targets);
       return withOpen(async (id) =>
         targets.length === 0
           ? ({ ok: false, error: 'unknown-target' } as const)

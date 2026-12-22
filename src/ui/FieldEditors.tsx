@@ -207,6 +207,19 @@ function stringLists(field: SpecSimpleColumn, linked: SimpleEditorProps['linked'
 }
 
 /**
+ * Whether the text takes the multi-line editor. In a draft the shape is the one it opened with: a swap when the focus
+ * leaves would move "Save" and lose the click. Only Shift+Enter (`asked`) makes it taller, and it stays so.
+ */
+function useMultiline(text: string, asked: boolean): boolean {
+  const long = text.includes('\n') || text.length > MULTILINE_MIN_LENGTH;
+  const inDraft = useDraft() !== null;
+  const held = useRef(long);
+  if (asked) held.current = true;
+  if (inDraft) return held.current;
+  return asked || long;
+}
+
+/**
  * Editor of an annotation `string` field: one line; opens in several lines when the text already
  * has a break or exceeds `MULTILINE_MIN_LENGTH`, or when the person presses Shift+Enter (what
  * was typed stays, with the break). Only in annotation fields: the table cell stays
@@ -218,8 +231,7 @@ export function StringEditor(props: SimpleEditorProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const shownError = useControlError(error);
-  const multiline =
-    draft !== null || text.includes('\n') || text.length > MULTILINE_MIN_LENGTH;
+  const multiline = useMultiline(text, draft !== null);
   const box = useRef<HTMLDivElement>(null);
   const refocus = useRef(false);
   // Enter saved in the single-line field and the value now needs several lines: the TEXTAREA is
@@ -396,6 +408,53 @@ function NumberControl({
   );
 }
 
+interface DateControlProps extends NumberControlProps {
+  /** In a draft: whether the date is half-typed, which never reads as a value. */
+  readonly onBad: (half: boolean) => void;
+}
+
+function DateControl({
+  draft,
+  id,
+  invalid,
+  title,
+  label,
+  required,
+  readOnly,
+  text,
+  onBad,
+  onText,
+}: DateControlProps) {
+  // A half-typed date reads as "": writing the stored date back over it would put the deleted segment back.
+  const [half, setHalf] = useState(false);
+  return (
+    <TextField
+      id={id}
+      size="sm"
+      type="date"
+      invalid={invalid}
+      title={title}
+      aria-label={label}
+      aria-required={required}
+      disabled={readOnly}
+      value={half ? '' : text}
+      onChange={(e) => {
+        // Chromium fires `change` with "" for a half-typed date too: in a draft that is not a cleared one.
+        if (draft && e.currentTarget.validity?.badInput) return;
+        onText(e.currentTarget.value);
+      }}
+      {...(draft && {
+        // A half-typed date may never reach `change`: say so while it is typed.
+        onInput: (e: Event & { readonly currentTarget: HTMLInputElement }) => {
+          const next = e.currentTarget.validity?.badInput === true;
+          setHalf(next);
+          onBad(next);
+        },
+      })}
+    />
+  );
+}
+
 /** Editor of a simple field: text, number, date or options. */
 export function SimpleEditor({
   field,
@@ -499,27 +558,17 @@ export function SimpleEditor({
       break;
     case 'date':
       editor = (
-        <TextField
+        <DateControl
+          draft={draft !== null}
           id={id}
-          size="sm"
-          type="date"
           invalid={bad}
           title={title}
-          aria-label={label}
-          aria-required={required}
-          disabled={readOnly}
-          value={text}
-          onChange={(e) => {
-            const next = e.currentTarget.value;
-            report(onSet(next === '' ? null : next));
-          }}
-          {...(draft && {
-            // A half-typed date never reaches `change`: say so while it is typed.
-            onInput: (e: Event & { readonly currentTarget: HTMLInputElement }) => {
-              const bad = e.currentTarget.validity?.badInput === true;
-              setError(bad ? t('typed.invalidValue') : null);
-            },
-          })}
+          label={label}
+          required={required}
+          readOnly={readOnly}
+          text={text}
+          onBad={(half) => setError(half ? t('typed.invalidValue') : null)}
+          onText={(next) => report(onSet(next === '' ? null : next))}
         />
       );
       break;

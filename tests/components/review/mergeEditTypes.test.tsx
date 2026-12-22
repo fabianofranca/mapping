@@ -423,6 +423,49 @@ describe('the draft', () => {
     expect(document.activeElement).toBe(editLine());
   });
 
+  it('a date left half-typed keeps the message when `change` comes with no value', async () => {
+    await show(conflict('due', null, '2026-01-02', '2026-03-04'));
+    openEdit();
+    Object.defineProperty(input(), 'validity', { value: { badInput: true } });
+    fireEvent.input(input(), { target: { value: '' } });
+    fireEvent.change(input(), { target: { value: '' } });
+    expect(within(editor()!).getByRole('alert')).toBeTruthy();
+    expect(button('Save').disabled).toBe(true);
+  });
+
+  it('a bulk choice keeps the unsaved edit open', async () => {
+    const h = await show(conflict('text', 'base', 'ours', 'theirs'));
+    openEdit();
+    commit('half done');
+    const id = [...h.review.derived.conflictIds.value][0]!;
+    await act(async () => {
+      await h.review.decideMany([{ level: 'change', id }], 'accepted');
+    });
+    await waitFor(() => expect(tag()).toBe('Theirs'));
+    expect(h.review.drafts.value.has(id)).toBe(true);
+    expect(input().value).toBe('half done');
+  });
+
+  it('a short text keeps its one line when the typed value grows long', async () => {
+    await show(conflict('text', 'base', 'ours', 'theirs'));
+    openEdit();
+    commit(LONG);
+    fireEvent.blur(input());
+    expect([input().tagName, input().value]).toEqual(['INPUT', LONG]);
+  });
+
+  it.each([
+    ['owner', 'ana@example.com', 'bia@example.com'],
+    ['owners', ['ana@example.com'], ['bia@example.com']],
+  ] as const)(
+    'on a filled %s the focus goes to "Add person", not to a remove button',
+    async (key, ours, theirs) => {
+      await show(conflict(key, null, ours as JsonValue, theirs as JsonValue));
+      openEdit();
+      expect(document.activeElement).toBe(button('Add person'));
+    },
+  );
+
   it('a blank name cannot be saved', async () => {
     const base = baseProject();
     const rename = (name: string): Project => ({

@@ -33,10 +33,11 @@ import {
   type GitFixture,
 } from './gitFixture';
 
-// Stage #5731, D4: a real merge over the merge-fields type, with a color, a tag and a number edited with their own
-// controls, applied and committed: `mapping.json` holds the three values.
+// Stage #5731, D4: a real merge over the merge-fields type, with a text, a date, a color, a tag and a number
+// edited with their own controls, applied and committed: `mapping.json` holds the five values.
 
 const NOW = '2026-11-20T12:00:00.000Z';
+const LONG = 'a long text that goes well beyond the sixty characters of one line';
 
 function baseProject(): Project {
   const parsed = parseSpecText(
@@ -89,8 +90,20 @@ function walk(dir: string, root: string, out: FixtureFile[]): void {
 
 function buildFieldsMerge(): GitFixture {
   const base = withValues(baseProject(), { text: 'Card', count: 1 });
-  const feature = withValues(base, { count: 2, tint: '#D32F2F', topics: ['T1'] });
-  const main = withValues(base, { count: 3, tint: '#1E88E5', topics: ['T2'] });
+  const feature = withValues(base, {
+    text: 'Feature card',
+    count: 2,
+    due: '2026-03-04',
+    tint: '#D32F2F',
+    topics: ['T1'],
+  });
+  const main = withValues(base, {
+    text: 'Main card',
+    count: 3,
+    due: '2026-01-02',
+    tint: '#1E88E5',
+    topics: ['T2'],
+  });
   const root = mkdtempSync(join(tmpdir(), 'mapping-fields-'));
   const env = {
     ...process.env,
@@ -168,11 +181,27 @@ test('a merge edited field by field with each control reaches mapping.json', asy
   await dialog(page).locator('[data-merge-branch="feature"]').click();
   await expect(dialog(page).locator('[data-merge-preview]')).toHaveAttribute(
     'data-merge-conflicts',
-    '3',
+    '5',
   );
   await dialog(page).locator('[data-merge-prepare]').click();
   await expect(page.locator('[data-review-view]')).toBeVisible();
 
+  // Typed past the length that opens the multi-line editor: the click on Save is not lost to a swap of shape.
+  await edit(page, 'text', async (editor) => {
+    await editor.locator('input').fill(LONG);
+  });
+  await edit(page, 'due', async (editor) => {
+    const input = editor.locator('input');
+    await expect(input).toBeFocused();
+    // One segment of the filled date deleted: `change` comes with no value, which is not a cleared date.
+    for (const half of ['first', 'second']) {
+      await input.press('Delete');
+      await expect(input, half).toHaveValue('');
+      await expect(editor.getByRole('alert'), half).toContainText('Invalid value');
+      await expect(editor.getByRole('button', { name: 'Save' }), half).toBeDisabled();
+    }
+    await input.fill('2026-05-06');
+  });
   await edit(page, 'count', async (editor) => {
     const input = editor.locator('input');
     await expect(input).toBeFocused();
@@ -207,6 +236,8 @@ test('a merge edited field by field with each control reaches mapping.json', asy
       gitOn(dir, 'show', `HEAD:${PROJECT_FOLDER}/mapping.json`),
     ) as { annotations: { id: string; values: Record<string, unknown> }[] };
     const values = saved.annotations.find((a) => a.id === 'A1')?.values;
+    expect(values?.text).toBe(LONG);
+    expect(values?.due).toBe('2026-05-06');
     expect(values?.count).toBe(7.5);
     expect(values?.tint).toBe('#2E7D32');
     expect(values?.topics).toEqual(['T2', 'T3']);
