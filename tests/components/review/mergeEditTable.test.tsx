@@ -35,7 +35,7 @@ import { EditorContext } from '../../../src/ui/EditorContext';
 import { TableWindow } from '../../../src/ui/table/TableWindow';
 import { emptyProject } from '../../model/fixtures';
 import { colsSpec } from '../../model/tableColumnsFixture';
-import { showReviewPanel, type ReviewHarness } from './reviewHarness';
+import { openAllFields, showReviewPanel, type ReviewHarness } from './reviewHarness';
 
 // Edit of a conflicting table in the Table window, as a draft (stage #5731, decisions 84 to 88).
 
@@ -200,15 +200,17 @@ const press = (name: string, root: HTMLElement) =>
 const openTable = () => press(t('tableWindow.open'), editor()!);
 
 const win = () => document.querySelector<HTMLElement>('.table-window')!;
-const rowIds = () =>
-  [...win().querySelectorAll('[data-row-id]')].map((r) => r.getAttribute('data-row-id'));
+const rowIds = (level = 0) =>
+  [...win().querySelectorAll(`.table-pane[data-level="${level}"] [data-row-id]`)].map(
+    (r) => r.getAttribute('data-row-id'),
+  );
 const cell = (rowId: string) =>
   win().querySelector<HTMLInputElement>(
     `[data-row-id="${rowId}"] [data-cell-value] input`,
   )!;
 const commit = (input: HTMLInputElement, value: string) => {
   fireEvent.input(input, { target: { value } });
-  fireEvent.blur(input);
+  fireEvent.change(input);
 };
 const rowMenu = (rowId: string, item: string) => {
   const actions = win().querySelector<HTMLButtonElement>(
@@ -228,6 +230,12 @@ const committedRows = (h: ReviewHarness) =>
 describe('Edit of a conflicting table', () => {
   it('shows the row count and Open table, which opens the window on the draft', async () => {
     await show(tableConflict());
+    // Decision 87: before Edit, the merge review already says Open table.
+    openAllFields();
+    expect(
+      screen.getAllByRole('button', { name: t('tableWindow.open') }),
+    ).not.toHaveLength(0);
+    expect(screen.queryByRole('button', { name: t('tableWindow.edit') })).toBeNull();
     openEdit();
     expect(editor()!.textContent).toContain(t('typed.rowsMany', { count: 2 }));
     openTable();
@@ -274,7 +282,7 @@ describe('Edit of a conflicting table', () => {
         .querySelector<HTMLButtonElement>('[data-row-id="r1"] .grid-cell-sub button')!
         .click(),
     );
-    await waitFor(() => expect(rowIds()).toEqual(['r1p']));
+    await waitFor(() => expect(rowIds(1)).toEqual(['r1p']));
     commit(cell('r1p'), 'nested');
     await act(async () => press('Save', editor()!));
     await waitFor(() => expect(decisionValue(h)).toBeDefined());
@@ -334,7 +342,12 @@ describe('Edit of a conflicting table', () => {
   });
 
   it('a table that follows its style is edited over the style’s rows', async () => {
-    const spec = JSON.stringify(colsSpec());
+    // A table is copied by default: `appearance: true` links it, so an empty one follows the style.
+    const spec = JSON.stringify(
+      colsSpec((s) => {
+        s.layers[0].annotationTypes[0].fields[1].appearance = true;
+      }),
+    );
     let start = seed(spec, 'chip');
     start = createStyle(start, {
       id: 'S1',

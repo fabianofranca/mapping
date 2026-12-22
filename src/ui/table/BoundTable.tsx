@@ -133,6 +133,35 @@ function customProps(
   };
 }
 
+/** The style's mark over the table (the top level of the project's own table only). */
+function TableStyleNote({
+  hidden,
+  project,
+  annotation,
+  resolved,
+  field,
+  readOnly,
+}: {
+  readonly hidden: boolean;
+  readonly project: Project;
+  readonly annotation: Annotation;
+  readonly resolved: ReturnType<typeof typeOfAnnotation>;
+  readonly field: TableFieldDef;
+  readonly readOnly: boolean;
+}) {
+  if (hidden || !resolved) return null;
+  return (
+    <FieldStyleNote
+      project={project}
+      annotation={annotation}
+      type={resolved.type}
+      fieldKey={field.key}
+      fieldLabel={fieldLabel(field)}
+      readOnly={readOnly}
+    />
+  );
+}
+
 /** The row's ⋯ menu items and the style mark are about the project's own table: none on a conflict's draft. */
 function useProjectExtras(draft: boolean) {
   const citeItems = useCiteMenuItems();
@@ -304,18 +333,14 @@ export function BoundTable({
       readOnly={readOnly || followsStyle}
       chrome={chrome}
       styleNote={
-        resolved &&
-        !level &&
-        !draft && (
-          <FieldStyleNote
-            project={project}
-            annotation={annotation}
-            type={resolved.type}
-            fieldKey={field.key}
-            fieldLabel={fieldLabel(field)}
-            readOnly={readOnly}
-          />
-        )
+        <TableStyleNote
+          hidden={level !== undefined || draft}
+          project={project}
+          annotation={annotation}
+          resolved={resolved}
+          field={field}
+          readOnly={readOnly}
+        />
       }
       {...(subTables ? { subTables } : {})}
       widthKey={widthKeyOf(resolved, level)}
