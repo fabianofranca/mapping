@@ -32,6 +32,7 @@ import { RectSketch, changeSketch } from './RectSketch';
 import { RevisedBefore } from './RevisedBefore';
 import type { FieldChangeIndex } from '../../store/derived';
 import { useDecidable, useReviewNames, useReviewOrigin } from './useReview';
+import { optionsHoldFocus } from './clickSource';
 
 // A changed field of the Details in review (stage #5229, RV3, D5 and D14): the field has a warning
 // background and a left bar (CSS, on the cell that holds the `.field-change` element); a click on
@@ -365,8 +366,10 @@ function useIsTarget(
   const request = isTarget ? review.markRequest.value : null;
   const asked = request?.changeId === changeId ? request.seq : 0;
   useLayoutEffect(() => {
-    if (isTarget) button.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [isTarget, button]);
+    if (isTarget && !optionsHoldFocus(changeId)) {
+      button.current?.scrollIntoView?.({ block: 'nearest' });
+    }
+  }, [isTarget, button, changeId]);
   useLayoutEffect(() => {
     if (asked === 0) return;
     review.clearMarkRequest();

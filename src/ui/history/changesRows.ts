@@ -44,7 +44,7 @@ export const INCOMING_KEY = 'incoming:';
  */
 export type MergeSide = 'none' | 'ours' | 'theirs' | 'edited' | 'mixed';
 
-/** What a merge review hands in: which changes conflict and what was decided. */
+/** What a merge review hands in: the changes that wait for a side (every one of a merge proposal) and what was decided. */
 export interface MergeStates {
   readonly conflictIds: ReadonlySet<string>;
   readonly decisions: ProposalDecisions;
@@ -53,8 +53,8 @@ export interface MergeStates {
 const SIDE_OF = { accepted: 'theirs', rejected: 'ours' } as const;
 
 /**
- * The state of a row from the ids of the changes under it: only the conflicts count. `null` with no
- * conflict under the row; `none` as soon as one lacks a side; the common side, or `mixed` when they differ.
+ * The state of a row from the ids of the changes under it: only those in `conflictIds` count. `null` with none
+ * of them under the row; `none` as soon as one lacks a side; the common side, or `mixed` when they differ.
  */
 export function mergeSideOf(
   ids: readonly string[],

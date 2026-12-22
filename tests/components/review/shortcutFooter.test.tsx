@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 function renderMergeSide() {
-  render(<MergeSide value={null} name="Name" onDecide={() => {}} onEdit={() => {}} />);
+  render(<MergeSide value={null} name="Name" onDecide={() => {}} />);
 }
 
 async function renderLevels() {
@@ -141,8 +141,5 @@ describe('the side buttons', () => {
       expect(button.getAttribute('aria-keyshortcuts')).toBe(key);
       expect(button.closest('.tooltip-host, span')?.textContent).toContain(key);
     }
-    expect(
-      screen.getByRole('button', { name: 'Edit' }).hasAttribute('aria-keyshortcuts'),
-    ).toBe(false);
   });
 });

@@ -240,9 +240,10 @@ describe('the item preview and the image comparison', () => {
       { form: false },
     );
     // One side at a time (D6): Ours / Theirs, Theirs by default (D25), no Before / After.
-    expect(screen.getByRole('button', { name: 'Ours' })).toBeTruthy();
+    const preview = within(document.querySelector<HTMLElement>('.review-preview')!);
+    expect(preview.getByRole('button', { name: 'Ours' })).toBeTruthy();
     expect(
-      screen.getByRole('button', { name: 'Theirs' }).getAttribute('aria-pressed'),
+      preview.getByRole('button', { name: 'Theirs' }).getAttribute('aria-pressed'),
     ).toBe('true');
     expect(screen.getByRole('img', { name: /^Theirs: / })).toBeTruthy();
     expect(document.body.textContent ?? '').not.toMatch(/\bBefore\b|\bAfter\b/);

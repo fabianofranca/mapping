@@ -282,7 +282,7 @@ function RemovedAnnotationCard({
           <Flag icon="minus">{t('review.panel.removedByProposal')}</Flag>
         )}
         {rejectedCreation && (
-          <Flag icon="close">{t('review.panel.creationRejected')}</Flag>
+          <Flag icon="close">{t(reviewKey(merge, 'panel.creationRejected'))}</Flag>
         )}
         {change.kind !== 'update' && <WholeDecision change={change} />}
       </div>

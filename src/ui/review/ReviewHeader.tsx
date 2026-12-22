@@ -175,11 +175,11 @@ export function issueText(names: ReviewNames, issue: ProposalIssue): string {
     case 'missing-image':
       return t('review.issue.missingImage', params);
     case 'arrow-cross-page':
-      return t('review.issue.crossPage', params);
+      return t(proposalKey(names.proposal, 'issue.crossPage'), params);
     case 'page-anchor-crossing':
       return t('review.issue.anchorCrossPage', params);
     case 'page-parent-mismatch':
-      return t('review.issue.pageParent', params);
+      return t(proposalKey(names.proposal, 'issue.pageParent'), params);
     case 'style-missing':
       // A style that exists nowhere has no name: say "style", never its id.
       return t(proposalKey(names.proposal, 'issue.styleMissing'), {
@@ -561,7 +561,7 @@ export function IdentityFlags({
         <Flag tone="danger">{t('review.badge.removed')}</Flag>
       )}
       {locked && (
-        <Flag icon="lock" title={t('review.lockedItem')}>
+        <Flag icon="lock" title={t(proposalKey(d.proposal.value, 'lockedItem'))}>
           {t('review.flag.locked')}
         </Flag>
       )}

@@ -252,7 +252,7 @@ export function MergeOptions({
   const selectChange = useSelectOnFocus(change.id);
   if (!merge) return <MergeSides change={change} />;
   return (
-    <div class="merge-options" onFocusCapture={selectChange}>
+    <div class="merge-options" data-options-of={change.id} onFocusCapture={selectChange}>
       <div
         class="merge-options-list"
         role="radiogroup"

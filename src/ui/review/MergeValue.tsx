@@ -11,6 +11,9 @@ import {
   type SpecField,
 } from '../../model';
 import { classes } from '../controls/classes';
+import type { ChangeSituation } from '../../store/derived';
+import { diffRows } from './ChangePopover';
+import type { DiffRow } from './DiffValue';
 import { useEditor } from '../EditorContext';
 import { useIconSetOf } from '../IconPickerField';
 import { partsText, valueParts, type ReviewNames } from './changeText';
@@ -200,6 +203,41 @@ export function SideValue({
       />
     </>
   );
+}
+
+/**
+ * The rows of an expanded entry of Changes in a merge: each value with its look (decision 22), with nothing struck
+ * and no green or red (decisions 9 and 16).
+ */
+export function mergeDiffRows(
+  names: ReviewNames,
+  change: Change,
+  situation: ChangeSituation | undefined,
+): DiffRow[] {
+  const rows = diffRows(names, change, situation).map((row) =>
+    row.kind === 'current' ? row : { ...row, kind: 'same' as const },
+  );
+  if (change.kind !== 'update' || !hasLook(change.field ?? '')) return rows;
+  const merge: MergeField = {
+    names,
+    change,
+    ours: situation?.current,
+    theirs: change.to,
+    base: change.from,
+    edited: undefined,
+    chosen: null,
+    locked: true,
+  };
+  // By label, since every side but the current one is drawn the same.
+  const values = new Map<string, JsonValue | undefined>([
+    [t('review.merge.diff.current'), merge.ours],
+    [t('review.merge.diff.before'), merge.base],
+    [t('review.merge.diff.after'), merge.theirs],
+  ]);
+  return rows.map((row) => ({
+    ...row,
+    look: <SideValue merge={merge} value={values.get(row.label)} />,
+  }));
 }
 
 const TAG_KEY = {
