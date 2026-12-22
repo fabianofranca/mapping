@@ -8,3 +8,4 @@
 - D1 (#5744): in a merge review, an edited value that does not fit its field (a bad number, date, color, option, reference or tag, or a blank name) is refused and never written; an edited name loses the spaces around it; after Save the canvas draws the edited value; and choosing a side on another change no longer drops an edit.
 - B1 (#5739): in a merge review, the Changes window lists each change once, under Conflicts or Coming in directly, with its place on a second line; the "new conflicts" notice is at the top of the window.
 - B2 (#5740): in a merge review, "Coming in directly" keeps its rows while it compares again, and the project at `HEAD` is read once per `HEAD` (#5295).
+- D2 (#5745): in a merge review, an edited conflict reads Edited (never Theirs) in the header and in Changes; Ours, Theirs, All ours, All theirs, the decision keys, the problem notices and the replacement card keep it and say how many they kept.
