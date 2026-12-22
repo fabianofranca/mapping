@@ -22,6 +22,17 @@ import { MemoryDirectory } from '../storage/memoryFs';
 const BASE_TIME = 1_700_000_000;
 const FIXED_AUTHOR = { name: 'Ana Souza', email: 'ana@example.com' };
 
+// No background maintenance after a command (`git-config`: `maintenance.auto`, and `gc.auto` 0 for
+// the older automatic `gc`): its lock files come and go while `.git` is copied. Passed through the
+// environment, so nothing is written to the repository's config. An explicit `git gc` still runs.
+const NO_AUTO_MAINTENANCE = {
+  GIT_CONFIG_COUNT: '2',
+  GIT_CONFIG_KEY_0: 'maintenance.auto',
+  GIT_CONFIG_VALUE_0: 'false',
+  GIT_CONFIG_KEY_1: 'gc.auto',
+  GIT_CONFIG_VALUE_1: '0',
+};
+
 export interface GitFixtureOptions {
   /** `sha1` (default) or `sha256`. */
   readonly objectFormat?: 'sha1' | 'sha256';
@@ -64,6 +75,7 @@ export class GitFixture {
         HOME: this.dir,
         GIT_CONFIG_NOSYSTEM: '1',
         GIT_CONFIG_GLOBAL: '/dev/null',
+        ...NO_AUTO_MAINTENANCE,
         GIT_AUTHOR_NAME: FIXED_AUTHOR.name,
         GIT_AUTHOR_EMAIL: FIXED_AUTHOR.email,
         GIT_COMMITTER_NAME: FIXED_AUTHOR.name,
@@ -195,7 +207,7 @@ export class GitFixture {
   /** Copies the repository (the `.git` and the working tree) into a `MemoryDirectory`. */
   async toMemory(): Promise<MemoryDirectory> {
     const root = new MemoryDirectory('repo');
-    await copyInto(this.dir, root);
+    await copyInto(this.dir, readdirSync(this.dir), root);
     return root;
   }
 
@@ -209,7 +221,8 @@ export class GitFixture {
     const git = (await root.getDirectoryHandle('.git', {
       create: true,
     })) as MemoryDirectory;
-    await mirror(join(this.dir, '.git'), git);
+    const source = join(this.dir, '.git');
+    await mirror(source, readdirSync(source), git);
   }
 
   /**
@@ -241,14 +254,45 @@ async function copyOut(source: MemoryDirectory, target: string): Promise<void> {
   for (const [name, dir] of source.dirs) await copyOut(dir, join(target, name));
 }
 
-async function copyInto(source: string, target: MemoryDirectory): Promise<void> {
-  for (const name of readdirSync(source)) {
+/** `undefined` for an entry that is gone since it was listed; any other error still throws. */
+function unlessVanished<T>(read: () => T): T | undefined {
+  try {
+    return read();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw error;
+  }
+}
+
+type Entry = { names: string[] } | { content: Buffer<ArrayBuffer>; modified: number };
+
+/** A folder's listing, or a file's bytes and `mtime`; `undefined` when it vanished. */
+function readEntry(path: string): Entry | undefined {
+  return unlessVanished(() => {
+    const stat = statSync(path);
+    if (stat.isDirectory()) return { names: readdirSync(path) };
+    return { content: readFileSync(path), modified: Math.trunc(stat.mtimeMs) };
+  });
+}
+
+async function copyInto(
+  source: string,
+  names: string[],
+  target: MemoryDirectory,
+): Promise<void> {
+  for (const name of names) {
     const full = join(source, name);
-    if (statSync(full).isDirectory()) {
-      await copyInto(full, await target.getDirectoryHandle(name, { create: true }));
+    const entry = readEntry(full);
+    if (!entry) continue;
+    if ('names' in entry) {
+      await copyInto(
+        full,
+        entry.names,
+        await target.getDirectoryHandle(name, { create: true }),
+      );
     } else {
-      target.files.set(name, new Blob([readFileSync(full)]));
-      target.modified.set(name, Math.trunc(statSync(full).mtimeMs));
+      target.files.set(name, new Blob([entry.content]));
+      target.modified.set(name, entry.modified);
     }
   }
 }
@@ -264,23 +308,29 @@ export function bigText(lines: number, edits: Record<number, string> = {}): stri
   return out.join('\n') + '\n';
 }
 
-async function mirror(source: string, target: MemoryDirectory): Promise<void> {
-  const names = new Set(readdirSync(source));
+async function mirror(
+  source: string,
+  names: string[],
+  target: MemoryDirectory,
+): Promise<void> {
+  const listed = new Set(names);
   for (const name of [...target.files.keys()])
-    if (!names.has(name)) target.files.delete(name);
+    if (!listed.has(name)) target.files.delete(name);
   for (const name of [...target.dirs.keys()])
-    if (!names.has(name)) target.dirs.delete(name);
+    if (!listed.has(name)) target.dirs.delete(name);
   for (const name of names) {
     const full = join(source, name);
-    if (statSync(full).isDirectory()) {
+    const entry = readEntry(full);
+    if (!entry) {
       target.files.delete(name);
-      await mirror(
-        full,
-        (await target.getDirectoryHandle(name, { create: true })) as MemoryDirectory,
-      );
+      target.dirs.delete(name);
+    } else if ('names' in entry) {
+      target.files.delete(name);
+      const child = await target.getDirectoryHandle(name, { create: true });
+      await mirror(full, entry.names, child as MemoryDirectory);
     } else {
       target.dirs.delete(name);
-      target.files.set(name, new Blob([readFileSync(full)]));
+      target.files.set(name, new Blob([entry.content]));
     }
   }
 }

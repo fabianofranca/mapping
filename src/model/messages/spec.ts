@@ -270,20 +270,22 @@ export const specMessages = {
   'spec.formatVersionInvalid': 'must be {versions} or {last}',
   // Format version, external sources and fonts (typefaces)
   'spec.onlyFormat': 'only allowed with formatVersion {version}',
-  // Platform layout (`platforms[].layout`, `formatVersion` 46)
+  // Platform layout (`platforms[].layout`, `formatVersion` 46; `weightFill` from 47)
   'spec.fieldToMarkingValues':
-    '"values" only applies to the "align" and "justify" properties',
-  // Steps that create markings (`formatVersion` 47)
+    '"values" only applies to the "align", "justify" and "weightFill" properties',
+  // Steps that create markings (`formatVersion` 48)
   'spec.childTypeNoComponent':
     '"{typeId}" does not draw a component, so it cannot be a child marking',
   'spec.slotNotOfType': '"{slot}" is not a slot of the type "{typeId}"',
   'spec.slotNotAccepting':
     'the slot "{slot}" of "{typeId}" does not accept "{childType}"',
   'spec.fieldToMarkingTarget': '"{value}" is not one of start, center, end or stretch',
+  'spec.fieldToMarkingBoolean': '"{value}" is not "true" or "false"',
+  'spec.layoutWeightFillValue': 'must be "true" or "false"',
   'spec.layoutType': 'unknown layout type "{key}"; use row, column, grid or none',
   'spec.layoutKey': 'unknown layout key "{key}"; use weight, align, justify or span',
   'spec.layoutPlaceholder':
-    'unknown placeholder "{name}"; use weight, align, justify, span or place',
+    'unknown placeholder "{name}"; use weight, align, justify, span, place or weightFill',
   'spec.onlyUpToFormat': 'only allowed up to formatVersion {version}',
   'spec.nullNeedsBaseKey': 'null only removes a key the base declares',
   'spec.sourceNeedsNameOrPath': 'required when there is no path',

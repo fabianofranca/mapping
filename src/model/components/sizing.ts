@@ -25,6 +25,7 @@ export {
   resolveSizing,
   resolveSizingFields,
   resolveWeight,
+  resolveWeightFill,
   resolveWeightLimits,
 } from './sizingResolve';
 import {

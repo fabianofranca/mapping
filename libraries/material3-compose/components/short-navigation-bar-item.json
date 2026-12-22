@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 6,
+  "formatVersion": 7,
   "id": "short-navigation-bar-item",
   "name": "Short navigation bar item",
   "description": "One destination of the short navigation bar: the icon above the label (56 × 32 indicator) or beside it (40 pill). Its width comes from the bar: width / items when the arrangement is equal weight, grouped in the middle when centered (20% margin on each side with 3 items, 15% with 4, 10% with 5 and 5% with 6; the item grows up to width / items if the content is wider).",

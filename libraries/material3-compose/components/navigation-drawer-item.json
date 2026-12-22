@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 6,
+  "formatVersion": 7,
   "id": "navigation-drawer-item",
   "name": "Navigation drawer item",
   "description": "56-high destination of the navigation drawer with the full shape: icon, label and badge (the selected one in secondary container). The icon and the badge are slots whose default content is the `icon` and `badge` fields.",

@@ -6,7 +6,7 @@ import type { AuthorStamp } from './authorship';
 // Types of the `mapping.json` (schema v32). See docs/FORMAT.md. Everything is `readonly`: the model is immutable and
 // the operations always return a new project.
 
-export const SCHEMA_VERSION = 34;
+export const SCHEMA_VERSION = 35;
 /** Drawing mode (v24): axis → entry of the specializations' `tokens` (the same shape as a token selection). */
 export type DrawingModeMap = TokenSelection;
 
@@ -229,6 +229,12 @@ export interface Marking {
   readonly justify?: ChildAlign;
   readonly weight?: number;
   readonly span?: number;
+  /**
+   * Whether a weighted child takes its whole share (`true`, the default) or only what it needs and shrinks when the
+   * space runs out (`false`, Compose `Modifier.weight(w, fill = false)`; v35, stage #5622). Qualifies `weight`; absent
+   * by default and written only when set; kept and ignored where the layout does not read it.
+   */
+  readonly weightFill?: boolean;
   /** Identity in the source system (v8); `null` = no source. */
   readonly source: ExternalSource | null;
   /**

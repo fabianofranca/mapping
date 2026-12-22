@@ -212,7 +212,7 @@ const framesCache = new WeakMap<
 >();
 
 // ---------------------------------------------------------------------------------------
-// `$slot.<name>` (format 6, A2 of #5493): everything a slot's `provide` offers, read by the children by name
+// `$slot.<name>` (format 7, A2 of #5493): everything a slot's `provide` offers, read by the children by name
 // ---------------------------------------------------------------------------------------
 
 const slotReadsCache = new WeakMap<ComponentFile, readonly string[]>();
@@ -238,7 +238,7 @@ function collectSlotNames(node: unknown, names: Set<string>): void {
 
 /**
  * The names the component reads with `$slot.<name>` (template, `sizing`, `weight`), without repetition and sorted.
- * Memoized per component. Below `formatVersion` 6 the pseudo-fields do not exist: nothing is read.
+ * Memoized per component. Below `formatVersion` 7 the pseudo-fields do not exist: nothing is read.
  */
 export function slotReads(component: ComponentFile): readonly string[] {
   const hit = slotReadsCache.get(component);

@@ -606,3 +606,46 @@ export function buildSwitchFixture(dirty: boolean): GitFixture {
     rmSync(root, { recursive: true, force: true });
   }
 }
+
+/**
+ * The fixture of #5670 (tester's conditions of R84.22): the repository of the History close, shaped as
+ * C8 and C9 of the tester's round. Commits, oldest first:
+ *   Q1 "Banner on first page": a container with an image and a marking on the first page
+ *   Q2 "Move to second page": a page `Second` is created and the container moves there (as C8)
+ *   Q3 "Rename banner": the marking is renamed (as C9)
+ * The open project is Q3 as committed: its editor is on `Second` with `Banner 2` selected by the
+ * test, and the History view of Q2 carries both (page and selection).
+ */
+export function projectsOfMovedFixture(): readonly Project[] {
+  let q1 = projectWithLayer({
+    id: '00000000-0000-4000-8000-000000005670',
+    name: 'History close',
+    now: NOW,
+    firstLayer: { id: 'L1', name: 'Components', color: '#1e88e5' },
+  });
+  q1 = addContainer(q1, { id: 'I1', file: 'images/home.png', width: 800, height: 600 });
+  q1 = createMarking(q1, {
+    id: 'M1',
+    containerId: 'I1',
+    name: 'Banner',
+    rect: { x: 50, y: 50, width: 500, height: 300 },
+  });
+  const q2 = moveRootsToPage(
+    createPage(q1, { id: 'PG2', name: 'Second' }),
+    ['I1'],
+    'PG2',
+  );
+  return [q1, q2, renameMarking(q2, 'M1', 'Banner 2')];
+}
+
+export function buildMovedFixture(): GitFixture {
+  const [q1, q2, q3] = projectsOfMovedFixture() as [Project, Project, Project];
+  return buildRepo(
+    [
+      { message: 'Banner on first page', project: q1 },
+      { message: 'Move to second page', project: q2 },
+      { message: 'Rename banner', project: q3 },
+    ],
+    q3,
+  );
+}
