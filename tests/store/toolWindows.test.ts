@@ -23,6 +23,8 @@ import {
   resizeToolWindow,
   REVIEW_BOTTOM_DEFAULT,
   setHistoryAvailable,
+  enterBottomReview,
+  leaveBottomReview,
   enterMergeReviewLayout,
   isToolWindowAvailable,
   leaveMergeReviewLayout,
@@ -703,5 +705,81 @@ describe('the Changes window of a merge review (stage #5229, RV6, D37)', () => {
     leaveMergeReviewLayout();
     expect(isToolWindowAvailable('changes')).toBe(false);
     expect(openWindowsOf('left')).toEqual(['tree']);
+  });
+});
+
+describe('the bottom window during a merge review (#5731, decision 33)', () => {
+  const stored = (): { open: string[]; bottomTab: string } =>
+    JSON.parse(localStorage.getItem('mapping.toolWindows') ?? '{}') as {
+      open: string[];
+      bottomTab: string;
+    };
+
+  beforeEach(() => {
+    setHistoryAvailable(true);
+  });
+  afterEach(() => {
+    leaveBottomReview();
+    setHistoryAvailable(false);
+    hideToolWindow('history');
+    hideToolWindow('proposals');
+  });
+
+  it('entering closes the bottom and leaving puts History back', () => {
+    showToolWindow('history');
+    enterBottomReview();
+    expect(openWindowOf('bottom')).toBeNull();
+    leaveBottomReview();
+    expect(openWindowOf('bottom')).toBe('history');
+    expect(bottomToolWindow.value).toBe('history');
+  });
+
+  it('closed before, closed after, on the same tab', () => {
+    showToolWindow('history');
+    hideToolWindow('history');
+    enterBottomReview();
+    showToolWindow('proposals');
+    leaveBottomReview();
+    expect(openWindowOf('bottom')).toBeNull();
+    expect(bottomToolWindow.value).toBe('history');
+  });
+
+  it('a window opened during the review gives way to the remembered one', () => {
+    showToolWindow('history');
+    enterBottomReview();
+    showToolWindow('list');
+    expect(openWindowOf('bottom')).toBe('list');
+    leaveBottomReview();
+    expect(openWindowsOf('bottom')).toEqual(['history']);
+  });
+
+  it('entering twice keeps the first memory', () => {
+    showToolWindow('history');
+    enterBottomReview();
+    showToolWindow('list');
+    enterBottomReview();
+    leaveBottomReview();
+    expect(openWindowOf('bottom')).toBe('history');
+  });
+
+  it('what is stored during the review is what was remembered', () => {
+    showToolWindow('history');
+    enterBottomReview();
+    showToolWindow('list');
+    expect(stored().bottomTab).toBe('history');
+    expect(stored().open).toContain('history');
+    expect(stored().open).not.toContain('list');
+  });
+
+  it('the bottom has its normal height in a merge and the review one in an agent review', () => {
+    const normal = toolWindowSizes.value.bottom;
+    enterBottomReview();
+    showToolWindow('list');
+    setReviewLayout(false);
+    expect(toolWindowSizes.value.bottom).toBe(normal);
+    leaveBottomReview();
+    setReviewLayout(true);
+    expect(toolWindowSizes.value.bottom).toBe(REVIEW_BOTTOM_DEFAULT);
+    setReviewLayout(false);
   });
 });

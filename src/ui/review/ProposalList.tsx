@@ -1,5 +1,5 @@
 import type { Ref } from 'preact';
-import { useRef, useState } from 'preact/hooks';
+import { useId, useRef, useState } from 'preact/hooks';
 import { t } from '../../i18n';
 import type { ProposalRow as ProposalRowData } from '../../store/derived';
 import { showToast } from '../../store/ui';
@@ -11,7 +11,7 @@ import { Icon } from '../icons';
 import { Notice } from '../Notice';
 import { ProposalRow } from './ProposalRow';
 import { reviewOrigin } from './reviewOrigin';
-import { concludedText } from './useReview';
+import { concludedText, useReviewOrigin } from './useReview';
 import { useReviewCommands } from './useReviewCommands';
 
 // Proposals window outside review mode (HANDOFF-PROPOSALS 5.1): open and closed
@@ -70,6 +70,24 @@ function FolderUnavailable() {
   );
 }
 
+/**
+ * The list shows during a merge (decision 36), and the review under way has to end before another
+ * opens: the id for the row actions to point at, and the text that says why.
+ */
+function useBlockedByReview() {
+  const merge = useReviewOrigin() === 'merge';
+  const id = useId();
+  if (!merge) return { id: undefined, reason: null };
+  return {
+    id,
+    reason: (
+      <span id={id} class="visually-hidden">
+        {t('proposals.finishReviewFirst')}
+      </span>
+    ),
+  };
+}
+
 const isOpen = (row: ProposalRowData) => row.proposal.status === 'open';
 
 export function ProposalList({ onHelp, onScan }: ProposalListProps) {
@@ -86,6 +104,7 @@ export function ProposalList({ onHelp, onScan }: ProposalListProps) {
   const removedAt = useRef(0);
   // A merge or restore proposal is not listed (stages #5229, D27, and #5290, D19): the merge notice and
   // History reach it.
+  const blocked = useBlockedByReview();
   const rows = review.derived.rows.value.filter((r) => {
     const origin = reviewOrigin(r.proposal);
     return origin !== 'merge' && origin !== 'restore';
@@ -206,6 +225,7 @@ export function ProposalList({ onHelp, onScan }: ProposalListProps) {
             onRemove={onRemove}
             onConclude={(r) => void onConclude(r)}
             removeDisabled={store.locked.value || removing}
+            blockedId={blocked.id}
           />
         ))}
       </>
@@ -215,6 +235,7 @@ export function ProposalList({ onHelp, onScan }: ProposalListProps) {
     <>
       <div class="proposal-list">
         <FolderUnavailable />
+        {blocked.reason}
         <div class="review-filters" role="group" aria-label={t('proposals.filters')}>
           <Segmented
             label={t('proposals.scope')}

@@ -1,10 +1,16 @@
 import { effect } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
 import { projectIndex, type ReviewTarget, type ReviewTree } from '../model';
-import { setReviewLayout } from '../store/toolWindows';
+import {
+  leaveBottomReview,
+  leaveMergeReviewLayout,
+  setReviewLayout,
+} from '../store/toolWindows';
 import { resolveSelection, type Selection } from '../store/ui';
 import { useEditor } from '../ui/EditorContext';
 import { canvasSelectionOf, revealReviewItem } from '../ui/review/canvasSelection';
+import { isMergeProposal } from '../ui/review/mergeText';
+import { reviewOrigin } from '../ui/review/reviewOrigin';
 
 // Connects the review to the rest of the editor: the bottom window layout (review height), the
 // Browse mode (Draw does not exist in read-only) and the selection in both directions —
@@ -37,11 +43,32 @@ export function useReviewSync(): void {
     () =>
       effect(() => {
         const open = review.proposalId.value !== null;
-        setReviewLayout(open);
+        // Only an agent review is read in the bottom panel, with its larger height (decision 34).
+        setReviewLayout(open && reviewOrigin(review.derived.proposal.value) === 'agent');
         if (open && ui.mode.peek() === 'draw') ui.mode.value = 'navigate';
       }),
     [review, ui],
   );
+
+  // The end of a merge review gives the windows back even with Details hidden (`EditorPanel`
+  // enters the layout) or the project closing. Only the editor that saw the merge does it.
+  useEffect(() => {
+    let merging = false;
+    const leave = () => {
+      if (!merging) return;
+      merging = false;
+      leaveMergeReviewLayout();
+      leaveBottomReview();
+    };
+    const stop = effect(() => {
+      if (isMergeProposal(review.derived.proposal.value)) merging = true;
+      else leave();
+    });
+    return () => {
+      stop();
+      leave();
+    };
+  }, [review]);
 
   // Review → canvas.
   useEffect(
