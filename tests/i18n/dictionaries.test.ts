@@ -108,6 +108,8 @@ describe('dictionaries', () => {
       'catalog.libraryDesign.title',
       // An instance's name, "{type} · {label}": only parameters and a separator.
       'marking.instanceLabel',
+      // Where a merge row's change is, "{page} › {container}": only parameters and a separator.
+      'history.changes.place',
       // "Tag" is the same word in both languages.
       'inconsistent.entity.tag',
       'review.entity.tag',
