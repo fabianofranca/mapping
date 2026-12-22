@@ -130,5 +130,6 @@ describe('segmented button width (decision 18)', () => {
   });
 });
 
-// Three segments of the widest one ("Physical", 62.4 + 50), overlapping by 1.
-const MEASURED_WIDTH = 335;
+// Three segments of the widest one ("Physical", 62.4 + 50 = 112.4), overlapping by 1. Since A5 of #5493 each segment
+// is a child marking, so its content width rounds up to a whole pixel (113) before the row multiplies it.
+const MEASURED_WIDTH = 337;

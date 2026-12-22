@@ -63,7 +63,6 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 **What still differs from Compose**
 
-- A row that hugs its segments is the sum of their own widths split equally, not `n` times the widest (`IntrinsicSize.Min` with `weight(1f)`): with unequal labels the wider ones are cut with an ellipsis. Give the row a width to see them whole.
 - No animated transition of the check or of the label shift.
 - The `selection` does not change the drawing (single and multi use the same check); it only changes the row symbol, and `selected` against `checked` in the segment call.
 
