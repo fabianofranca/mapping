@@ -1,4 +1,11 @@
-import { batch, computed, effect, signal, type ReadonlySignal } from '@preact/signals';
+import {
+  batch,
+  computed,
+  effect,
+  signal,
+  type ReadonlySignal,
+  type Signal,
+} from '@preact/signals';
 import { z } from 'zod';
 import type { JsonValue } from '../model';
 import {
@@ -20,6 +27,7 @@ import type { ProjectStorage } from '../storage/types';
 import { reportError } from '../utils/report';
 import { readSetting, writeSetting } from '../utils/safeStorage';
 import { createReviewDerived, type ReviewDerived, type ReviewView } from './derived';
+import type { MergeIncoming } from './mergeIncoming';
 import type {
   ApplyResult,
   ConcludeActionResult,
@@ -162,6 +170,12 @@ export interface ReviewState {
   /** What the Changes window of a merge review lists (D9); back to the conflicts when the review closes. */
   readonly mergeFilter: ReadonlySignal<MergeFilter>;
   setMergeFilter(filter: MergeFilter): void;
+  /**
+   * What the open merge review brings in with no conflict. Written only by the incoming reader
+   * (`watchIncoming`); `null` outside a merge review, while the first read runs and when `HEAD`
+   * cannot be read.
+   */
+  readonly incoming: Signal<MergeIncoming | null>;
   /**
    * Leaves the review, keeping where it stopped. The decisions stay in the proposal. Does nothing
    * and returns `false` while the open proposal applies (the read-only lock holds until the
@@ -421,6 +435,7 @@ export function createReviewState(session: ProjectSession): ReviewState {
     () => inMemory.value !== null && inMemory.value.id === proposalId.value,
   );
   const mergeFilter = signal<MergeFilter>('conflicts');
+  const incoming = signal<MergeIncoming | null>(null);
   // Nothing can be decided in a read-only session (a past version) or in the in-memory review.
   const decidable = computed(() => !store.readOnly.value && !inMemoryOpen.value);
   const lookup = (id: string): Proposal | null => {
@@ -648,6 +663,7 @@ export function createReviewState(session: ProjectSession): ReviewState {
       view.value = START_VIEW;
       filters.value = NO_FILTERS;
       mergeFilter.value = 'conflicts';
+      incoming.value = null;
       inMemory.value = null;
       store.setReviewing(null);
     });
@@ -719,6 +735,7 @@ export function createReviewState(session: ProjectSession): ReviewState {
     derived,
     components,
 
+    incoming,
     mergeFilter,
     setMergeFilter(filter) {
       mergeFilter.value = filter;

@@ -24,6 +24,7 @@ import {
 } from '../../../src/store/toolWindows';
 import { EditorContext } from '../../../src/ui/EditorContext';
 import { ChangesWindow } from '../../../src/ui/history/ChangesWindow';
+import { IncomingReader } from '../../../src/ui/history/IncomingReader';
 import { sampleProject } from '../../model/fixtures';
 import { propose } from '../../model/proposalFixtures';
 import { openReviewHarness } from '../review/reviewHarness';
@@ -665,6 +666,7 @@ describe('the merge filter: Only conflicts | All', () => {
     render(
       <EditorContext.Provider value={h.context}>
         <Sync />
+        <IncomingReader />
         <ChangesWindow />
       </EditorContext.Provider>,
     );
@@ -683,12 +685,13 @@ describe('the merge filter: Only conflicts | All', () => {
   ];
   const flush = () => act(() => new Promise<void>((r) => setTimeout(r, 0)));
 
-  it('starts on Only conflicts: no section, HEAD is not read', async () => {
+  it('starts on Only conflicts: no section, though HEAD is already read', async () => {
     const { history } = await mountIncoming();
+    await flush();
     expect(filterButton('conflicts').getAttribute('aria-pressed')).toBe('true');
     expect(filterButton('all').getAttribute('aria-pressed')).toBe('false');
     expect(incomingGroup()).toBeNull();
-    expect(history.spies.readHeadProject).not.toHaveBeenCalled();
+    expect(history.spies.readHeadProject).toHaveBeenCalledTimes(1);
   });
 
   it('All adds "Coming in directly (N)" with New rows, above nothing the conflicts lose', async () => {
@@ -770,6 +773,7 @@ describe('the merge filter: Only conflicts | All', () => {
     render(
       <EditorContext.Provider value={h.context}>
         <Sync />
+        <IncomingReader />
         <ChangesWindow />
       </EditorContext.Provider>,
     );
@@ -791,6 +795,28 @@ describe('the merge filter: Only conflicts | All', () => {
     fireEvent.click(filterButton('all'));
     await flush();
     expect(incomingGroup()?.textContent).toContain('Entram direto');
+  });
+
+  // #5295: the group stays while the merged project changes and HEAD is compared again.
+  it('a change applied during the merge does not remove the group between two reads', async () => {
+    const { h, history } = await mountIncoming();
+    fireEvent.click(filterButton('all'));
+    await flush();
+    const rows = incomingRows().length;
+    expect(rows).toBeGreaterThan(0);
+    // Whatever reads HEAD again from here on never answers.
+    history.spies.readHeadProject.mockReturnValue(new Promise<never>(() => undefined));
+    history.spies.readHeadId.mockReturnValue(new Promise<never>(() => undefined));
+    const before = h.session.store.committed.peek();
+    await act(async () => {
+      const all = { level: 'proposal', id: null } as const;
+      await h.review.decide(all, 'accepted');
+      expect(await h.review.apply()).toMatchObject({ ok: true });
+    });
+    await flush();
+    expect(h.session.store.committed.peek()).not.toBe(before);
+    expect(incomingGroup()).not.toBeNull();
+    expect(incomingRows()).toHaveLength(rows);
   });
 
   it('a History view has no filter', async () => {

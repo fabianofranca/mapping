@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { isCommitView } from '../../app/historyView';
 import { t } from '../../i18n';
 import { projectIndex, reviewEntries, type Change, type ReviewEntry } from '../../model';
-import { readIncoming, type MergeIncoming } from '../../store/mergeIncoming';
 import { isMergeProposal } from '../review/mergeText';
 import type { MergeFilter, ReviewView } from '../../store/review';
 import { selectItems } from '../../store/ui';
@@ -84,33 +83,6 @@ function useGoTo(): (row: ChangeRow) => void {
     if (row.pageChange && row.pageId !== null) session.page.open(row.pageId);
     navigate({ level: 'change', id: row.changeId });
   };
-}
-
-/**
- * What the merge brings in with no conflict (stage #5229, RV8, D9, D30), read when the filter is All: `HEAD`'s project
- * against the merged one in view, minus the conflicts. Never written. `null` while it loads, on Only conflicts and
- * without History (the filter is off then).
- */
-function useIncoming(): IncomingSection | null {
-  const { review, store } = useEditor();
-  const history = useProjectHistory();
-  const filter = review.mergeFilter.value;
-  const proposal = review.derived.proposal.value;
-  const merged = store.committed.value;
-  const [read, setRead] = useState<MergeIncoming | null>(null);
-  const changes = proposal?.changes;
-  const wanted = filter === 'all' && history !== null && merged !== null;
-  useEffect(() => {
-    setRead(null);
-    if (!wanted || !history || !merged || !changes) return;
-    let alive = true;
-    const done = (value: MergeIncoming | null) => alive && setRead(value);
-    readIncoming(history, merged, { changes }).then(done, () => done(null));
-    return () => {
-      alive = false;
-    };
-  }, [wanted, history, merged, changes]);
-  return wanted && read ? read : null;
 }
 
 /** Selects the item of an incoming marking row on the canvas (its page opens, the view centers); the review decides nothing. */
@@ -672,9 +644,10 @@ function ChangesContent({
 }
 
 function ChangesBody() {
-  const { open } = useEditor();
+  const { open, review } = useEditor();
   const names = useReviewNames();
-  const incoming = useIncoming();
+  // On All, what the incoming reader last compared (D9); it keeps it while it reads again.
+  const incoming = review.mergeFilter.value === 'all' ? review.incoming.value : null;
   const history = open.history;
   const merge = isMergeProposal(names?.proposal);
   // A commit whose parent cannot be read is a plain snapshot: no diff, and the window says so.

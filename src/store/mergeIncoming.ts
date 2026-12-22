@@ -6,7 +6,6 @@ import {
   type Project,
   type Proposal,
 } from '../model';
-import type { GitHistory } from './gitHistory';
 
 // What a merge brings in with no conflict (stage #5229, RV8, D9, D30, D31): the changes from the
 // project at `HEAD` (ours) to the merged project, minus the ones a conflict already covers. All of it
@@ -53,20 +52,6 @@ export function incomingChanges(
   return computeChanges(head, merged)
     .filter((c) => covered === null || !isCovered(covered, c))
     .map((c) => ({ ...c, id: `${INCOMING_PREFIX}${c.id}` }));
-}
-
-/** The part of the History state the incoming changes need: the project at `HEAD`. */
-export type HeadReader = Pick<GitHistory, 'readHeadProject'>;
-
-/** Reads `HEAD` through the History and compares; `null` when `HEAD`'s project cannot be read. */
-export async function readIncoming(
-  history: HeadReader,
-  merged: Project,
-  conflicts: Pick<Proposal, 'changes'> | null,
-): Promise<MergeIncoming | null> {
-  const head = await history.readHeadProject();
-  if (head === null) return null;
-  return { head, changes: incomingChanges(head, merged, conflicts) };
 }
 
 /**
