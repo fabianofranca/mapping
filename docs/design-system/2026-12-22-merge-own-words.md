@@ -14,3 +14,19 @@
 - Side badges and Changes foot (C2, #5814): badge text `--color-accent` on `--color-selection` (`--color-bg` on a selected row), No choice and Mixed `--color-text-muted` on `--color-hover`; the shortcut foot of the Changes window; `1` / `2` on the **Ours | Theirs** tooltips.
 - **Edit** of a merge conflict (D4, #5822): the field's own control inside the option list, with the error under it and Save and Cancel. Existing tokens and `Button` only.
 - Integration sweep (#5731): `MergeSide` has two segments (no **Edit**); in a merge every decision control, popovers and image comparison included, is **Ours | Theirs**, and `DecisionMark` uses `tone="merge"` in the popover, the field mark and the replacement card. No new token or component.
+
+## Sincronização
+
+Gravado no artefato **Mapping** on 2026-12-22: version 183 (the files in version 182, the index in 183). All the items above were recorded, checked against the code of this branch:
+
+- `MergeSide` rewritten: two segments with `1` / `2`, header decisions and the kept-edits toast, the value box, the list of options with the Base line, the looks by field type, Edit inside the list, and the fields that came in directly.
+- `DecisionMark`: the `tone="merge"` paragraph and a merge row in the preview.
+- `ReviewBar`, `MergeBar`, `ReviewHeader`, `ChangeEntryRow`: the one-part progress bar and merge counts, the wrapping bar, the merge and restore rows and badges of the Changes window, the new-conflicts notice and the shortcut foot.
+- `ChangedField`, `ChangedOnlyControls`, `DataGrid` (**Open table** and the table draft line), `ProposalRow` (actions disabled during a merge or restore), `ChangePopover`, `DecisionControl`, `ChangeMark`, `ReplacementCard`.
+- `Revisao.md` (the merge section) and `Atalhos.md` (`1` / `2`).
+
+Existing tokens only; no DS file deleted. Contrast computed from the token values in light and dark: every text pair written is at least 4.5:1 and the control borders and accent marks at least 3:1. The preview was not seen in a browser. The index was read right before its write and its `lastChange` filled in.
+
+## Ficou sem gravar
+
+None.
