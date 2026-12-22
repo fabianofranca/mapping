@@ -1,7 +1,8 @@
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { renameMarking } from '../../../src/model';
+import { buildMergeProposal, mergeProjects, renameMarking } from '../../../src/model';
 import { locale } from '../../../src/store/settings';
+import { ChangesWindow } from '../../../src/ui/history/ChangesWindow';
 import { ProposalsWindow } from '../../../src/ui/review/ProposalsWindow';
 import { sampleProject } from '../../model/fixtures';
 import { richScenario } from '../../store/proposalHarness';
@@ -68,6 +69,63 @@ describe('new-conflicts notice on one line', () => {
     fireEvent.click(within(notice).getByRole('button', { name: 'Dismiss' }));
     expect(document.querySelector('.notice-box-line')).toBeNull();
     expect(h.review.staleNotice.value.size).toBe(0);
+    expect(document.activeElement).toBe(screen.getByRole('tree'));
+  });
+});
+
+// Stage #5731, decision 45: in a merge the notice is at the top of Changes.
+describe('new-conflicts notice of a merge review', () => {
+  async function staleMerge() {
+    const base = sampleProject();
+    const result = mergeProjects(
+      base,
+      renameMarking(renameMarking(base, 'M1', 'Ours M1'), 'M4', 'Ours M4'),
+      renameMarking(renameMarking(base, 'M1', 'Theirs M1'), 'M4', 'Theirs M4'),
+    );
+    if ('refused' in result) throw new Error('merge refused');
+    const proposal = {
+      ...buildMergeProposal(result, { id: 'P1', createdAt: '2026-11-29T12:00:00.000Z' }),
+      baseRevision: 3,
+    };
+    // First seen with M4 as the base has it: no conflict there yet.
+    const m4 = base.markings.find((m) => m.id === 'M4')?.name ?? '';
+    const before = renameMarking(result.project, 'M4', m4);
+    const first = await openReviewHarness({
+      project: before,
+      proposals: [proposal],
+      copyId: 'c',
+    });
+    first.review.open('P1');
+    first.review.close();
+    const h = await openReviewHarness({
+      project: result.project,
+      proposals: [proposal],
+      copyId: 'c',
+    });
+    act(() => {
+      h.review.open('P1');
+    });
+    renderInEditor(h, <ChangesWindow />);
+    const notice = document.querySelector('.changes-window > .notice-box-line');
+    return { h, notice: notice as HTMLElement };
+  }
+
+  it('is at the top of Changes, and its button goes to the first new conflict', async () => {
+    const { h, notice } = await staleMerge();
+    expect(document.querySelector('.changes-window')?.firstElementChild).toBe(notice);
+    expect(within(notice).getByText('1 new conflict(s)')).toBeTruthy();
+    const [fresh] = [...h.review.staleNotice.value];
+    fireEvent.click(
+      within(notice).getByRole('button', { name: 'Show the new conflicts (1)' }),
+    );
+    expect(h.review.selected.value).toEqual({ level: 'change', id: fresh });
+    expect(h.review.filters.value.onlyConflicts).toBe(false);
+  });
+
+  it('the X removes it and focus goes to the list', async () => {
+    const { notice } = await staleMerge();
+    fireEvent.click(within(notice).getByRole('button', { name: 'Dismiss' }));
+    expect(document.querySelector('.notice-box-line')).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('tree'));
   });
 });
