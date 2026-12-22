@@ -8,11 +8,13 @@ import type { MergeFilter, ReviewView } from '../../store/review';
 import { selectItems } from '../../store/ui';
 import { useEditor } from '../EditorContext';
 import { IconButton, Segmented } from '../controls';
+import { joinParts } from '../review/format';
 import { Icon } from '../icons';
 import { ChangeBadge } from '../review/ChangeBadge';
 import { ChangeInline } from '../review/ChangeInline';
 import { rowDomId } from '../review/levelRows';
 import { LARGE_PROPOSAL, useVirtualWindow } from '../review/ReviewLevels';
+import { StaleConflicts } from '../review/StaleConflicts';
 import { useReviewNames, useReviewNavigate } from '../review/useReview';
 import { useProjectHistory } from './useMergeInProgress';
 import { scrollTopToShow } from '../review/virtualRows';
@@ -39,10 +41,10 @@ import {
 // view. It lists the diff by page and container, each change on one line, and a row goes to its
 // change. Read only: it never decides and writes nothing.
 // It also serves a merge review of the live project (stage #5229, RV6, D13, D15, D37): the same rows
-// plus a Conflicts group, each with only a state badge (No side, Ours, Theirs, Mixed); deciding stays
-// in the review's own controls.
+// with no page tree (stage #5731): the groups Conflicts and Coming in directly, each change once on two
+// lines, with its place and a state badge (No side, Ours, Theirs, Mixed); deciding stays in the
+// review's own controls.
 
-const NO_TALL: ReadonlySet<string> = new Set();
 const NO_KEYS: ReadonlySet<string> = new Set();
 type Names = NonNullable<ReturnType<typeof useReviewNames>>;
 
@@ -185,6 +187,19 @@ function SideBadge({ side }: { readonly side: MergeSide | undefined }) {
   );
 }
 
+/** The second line of a merge row (decision 44): where the change is, then the side it took. */
+function PlaceLine({ row }: { readonly row: ChangeRow }) {
+  if (row.place === undefined) return null;
+  return (
+    <span class="changes-row-line2">
+      <span class="changes-row-place" title={row.place}>
+        {row.place}
+      </span>
+      <SideBadge side={row.side} />
+    </span>
+  );
+}
+
 interface Position {
   readonly setsize: number;
   readonly posinset: number;
@@ -204,9 +219,10 @@ interface RowProps {
 /** The attributes every row shares: the treeitem's role, level, position and state. */
 function rowAttrs({ row, selected, cursor, position }: RowProps) {
   const group = row.kind !== 'change';
-  const label = row.kind === 'change' ? row.text : row.name;
+  const label = row.kind === 'change' ? joinParts([row.text, row.place]) : row.name;
+  const two = row.kind === 'change' && row.place !== undefined ? ' changes-row-two' : '';
   return {
-    class: `changes-row changes-row-${row.kind}${selected ? ' is-selected' : ''}${cursor ? ' is-cursor' : ''}`,
+    class: `changes-row changes-row-${row.kind}${two}${selected ? ' is-selected' : ''}${cursor ? ' is-cursor' : ''}`,
     id: rowDomId(row.key),
     role: 'treeitem' as const,
     'aria-level': row.depth + 1,
@@ -259,6 +275,14 @@ function GroupRow(props: RowProps & { readonly row: Exclude<ChangesRow, ChangeRo
 const inPanel = (e: MouseEvent): boolean =>
   e.target instanceof Element && e.target.closest('[data-changes-panel]') !== null;
 
+/** The badge of a created item says since when, in History. */
+function createdLabel(
+  row: ChangeRow,
+  target: Parameters<typeof createdBadgeText>[0] | undefined,
+): string | undefined {
+  return row.entryKind === 'new' && target ? createdBadgeText(target) : undefined;
+}
+
 /**
  * An entry row (D2, D3): the text badge of its kind, one line of text with the full text as the tooltip
  * and a trailing chevron that says the row is clickable. A marking row selects the item; any other row
@@ -269,8 +293,7 @@ function ChangeRowView(props: RowProps & { readonly row: ChangeRow }) {
   const { open, review } = useEditor();
   const history = open.history;
   const changes = review.derived.proposal.value?.changes;
-  const label =
-    row.entryKind === 'new' && history ? createdBadgeText(history.target) : undefined;
+  const label = createdLabel(row, history?.target);
   const inline = useMemo(
     () =>
       expanded
@@ -299,10 +322,11 @@ function ChangeRowView(props: RowProps & { readonly row: ChangeRow }) {
       <span class="changes-row-label" title={row.text}>
         {row.text}
       </span>
-      <SideBadge side={row.side} />
+      {row.place === undefined && <SideBadge side={row.side} />}
       <span class="row-chevron" aria-hidden="true">
         <Icon name="chevronRight" />
       </span>
+      <PlaceLine row={row} />
       {expanded && (
         <div class="changes-row-inline" data-changes-panel>
           <ChangeInline
@@ -480,8 +504,18 @@ function ChangesList({
   const cursor = visibleKey(all, rows, picked);
 
   const keys = useMemo(() => rows.map((r) => r.key), [rows]);
+  // The two-line rows of a merge review are measured apart from the group headers.
+  const tall = useMemo(
+    () =>
+      new Set(
+        rows.flatMap((r) =>
+          r.kind === 'change' && r.place !== undefined ? [r.key] : [],
+        ),
+      ),
+    [rows],
+  );
   const large = rows.length > LARGE_PROPOSAL;
-  const win = useVirtualWindow(keys, NO_TALL, scroller);
+  const win = useVirtualWindow(keys, tall, scroller);
   const start = large ? win.start : 0;
   const end = large ? win.end : rows.length;
   const cursorAt = cursor === null ? -1 : keys.indexOf(cursor);
@@ -583,6 +617,25 @@ function emptyText(merge: boolean, onlyConflicts: boolean): string {
   );
 }
 
+/** The "new conflicts" notice of a merge review (decision 45): its button goes to the first of them. */
+function StaleChanges({ root }: { readonly root: { current: HTMLElement | null } }) {
+  const { review } = useEditor();
+  const navigate = useReviewNavigate();
+  return (
+    <StaleConflicts
+      onShow={() => {
+        const [first] = review.staleNotice.value;
+        if (first !== undefined) navigate({ level: 'change', id: first });
+      }}
+      // The X goes away with the notice: focus goes to the list, never to the body.
+      onDismiss={() => {
+        review.dismissStaleNotice();
+        root.current?.querySelector<HTMLElement>('[role="tree"]')?.focus();
+      }}
+    />
+  );
+}
+
 function ChangesContent({
   names,
   incoming,
@@ -595,10 +648,12 @@ function ChangesContent({
   const { open, review } = useEditor();
   const projectHistory = useProjectHistory();
   const history = open.history;
+  const root = useRef<HTMLDivElement>(null);
   // The header counts entries (D21), not changes: a marking and its annotations are one.
   const entries = useHeaderEntries(names, incoming);
   return (
-    <div class="changes-window">
+    <div class="changes-window" ref={root}>
+      {merge && <StaleChanges root={root} />}
       {merge && <MergeFilterBar canAll={projectHistory !== null} />}
       <Header
         total={entries.length}

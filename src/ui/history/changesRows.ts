@@ -13,6 +13,7 @@ import type { PageChanges } from '../../store/changePages';
 import type { ChangeCounts } from '../../store/gitHistory';
 import type { HistorySource, HistoryTarget } from '../../store/historySession';
 import {
+  changePageName,
   changeSummary,
   changeTitle,
   imageName,
@@ -145,6 +146,8 @@ export interface ChangeRow {
   readonly text: string;
   /** A merge review only: the side of the entry's conflicts; absent when none conflicts. */
   readonly side?: MergeSide;
+  /** A merge review only, which has no page tree (stage #5731): "Page › Container", "Page" or "Project". */
+  readonly place?: string;
   /** A row of "Coming in directly" (RV8): the changes of its entry, the item it is about and no decision. */
   readonly incoming?: {
     readonly changes: readonly Change[];
@@ -240,6 +243,27 @@ function entryText(input: ChangesRowsInput, c: Change, entry: ReviewEntry): stri
   return joinParts([head, changesCountText(entry.changeIds.length)]);
 }
 
+/**
+ * Where a merge row's change is (stage #5731, decision 43), after the merge: `names.preview` is the
+ * merged side, and what it no longer has keeps its old name from `names.current`.
+ */
+function placeOf(names: ReviewNames, c: Change): string {
+  // A move between pages is placed where the item ends up.
+  const page =
+    c.entity === 'page'
+      ? pageName(names, c.entityId, true)
+      : changePageName(names, c.field === 'page' ? { ...c, field: null } : c);
+  if (page === null) return t('review.level.project');
+  if (c.imageId === null || c.entity === 'page') return page;
+  // `imageName` reads `current` first: the merged side goes there.
+  const merged = names.preview ?? names.current;
+  const container = imageName(
+    { ...names, current: merged, preview: names.current },
+    c.imageId,
+  );
+  return t('history.changes.place', { page, container });
+}
+
 /** The `side` field of a row over `ids`, or nothing outside a merge review (or with no conflict under it). */
 function sideOf(
   input: ChangesRowsInput,
@@ -301,13 +325,15 @@ function bucket(
   return { own, containers };
 }
 
-/** The Conflicts group of a merge review: its row, then one row per conflicting entry (D15). */
+/**
+ * The Conflicts group of a merge review: its row, then one row per entry of the merge proposal (D15).
+ * Every one is listed, a live conflict or not: there is no page tree to hold the others.
+ */
 function conflictRows(
   input: ChangesRowsInput,
   entries: ReadonlyMap<string, ReviewEntry>,
 ): readonly ChangesRow[] {
-  const merge = input.merge;
-  if (!merge) return [];
+  const names = { ...input.names, preview: input.proposed ?? input.names.preview };
   const group: PageGroup = {
     key: CONFLICTS_KEY,
     pageId: null,
@@ -321,9 +347,7 @@ function conflictRows(
     const entry = entries.get(c.id);
     if (!entry || seen.has(entry.key)) continue;
     seen.add(entry.key);
-    if (entry.changeIds.some((id) => merge.conflictIds.has(id))) {
-      rows.push(changeRow(group, c, entry, 1, input));
-    }
+    rows.push({ ...changeRow(group, c, entry, 1, input), place: placeOf(names, c) });
   }
   if (rows.length === 0) return [];
   const expanded = !input.collapsed.has(CONFLICTS_KEY);
@@ -373,6 +397,7 @@ function incomingRows(input: ChangesRowsInput): readonly ChangesRow[] {
       // A removed item is not on the canvas: its row opens Before / After in place.
       isItem: item && entry.kind !== 'removed',
       text: entryText(own, c, entry),
+      place: placeOf(names, c),
       incoming: {
         changes: entry.changeIds.flatMap((id) => byId.get(id) ?? []),
         markingId: entry.markingId,
@@ -402,14 +427,24 @@ function idsOfEntries(
 }
 
 /**
- * The flat rows of the tree: in a merge review the Conflicts group first, then a page row, the
- * page's own changes, then each container with its changes (the canvas last). A collapsed page or
- * container hides everything under it.
+ * The flat rows of the list. A merge review has only its two groups (stage #5731, decision 42): every
+ * change once, with its place. Any other view is the tree: a page row, the page's own changes, then
+ * each container with its changes (the canvas last). A collapsed group, page or container hides
+ * everything under it.
  */
 export function changesRows(input: ChangesRowsInput): readonly ChangesRow[] {
-  const byId = new Map(input.names.proposal.changes.map((c) => [c.id, c]));
   const entries = entryOfChange(input.names.proposal);
-  const rows: ChangesRow[] = [...conflictRows(input, entries), ...incomingRows(input)];
+  if (input.merge) return [...conflictRows(input, entries), ...incomingRows(input)];
+  return treeRows(input, entries);
+}
+
+/** The rows of the page tree. */
+function treeRows(
+  input: ChangesRowsInput,
+  entries: ReadonlyMap<string, ReviewEntry>,
+): readonly ChangesRow[] {
+  const byId = new Map(input.names.proposal.changes.map((c) => [c.id, c]));
+  const rows: ChangesRow[] = [];
   for (const group of pageGroups(input)) {
     const expanded = !input.collapsed.has(group.key);
     rows.push({

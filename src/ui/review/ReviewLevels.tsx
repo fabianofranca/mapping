@@ -37,6 +37,8 @@ import { LevelCounts } from './ProposalRow';
 import { ProgressBar } from './ProgressBar';
 import { changeBadge, levelBadge } from './RevisedFlag';
 import { ReviewRow } from './ReviewRow';
+import { StaleConflicts } from './StaleConflicts';
+import { isMergeProposal } from './mergeText';
 import {
   allNodeKeys,
   ancestorKeys,
@@ -153,7 +155,8 @@ function readDrawnRows(
   const ordinary = drawn.find(
     (n) => !n.hasAttribute('data-group') && !k.tall.has(n.dataset.row ?? ''),
   );
-  const base = ordinary?.offsetHeight ?? 0;
+  // A list of tall rows only (a merge's) has no ordinary row away from the headers.
+  const base = ordinary?.offsetHeight || k.base;
   let changed = forgetStale(el, k, base);
   for (const node of drawn) changed = rememberHeight(k, node) || changed;
   return { base, changed };
@@ -636,7 +639,6 @@ export function ReviewLevels() {
   const invalid = d.invalid.value;
   const notes = d.notes.value;
   const fresh = review.newConflicts.value;
-  const staleFresh = review.staleNotice.value;
   const undo = review.undoable.value;
   const together = new Set(undo?.cascaded ?? []);
   const comparison = d.supersession.value?.comparison ?? null;
@@ -870,27 +872,14 @@ export function ReviewLevels() {
   return (
     <div class="review-levels">
       <ReviewFilters names={names} />
-      {staleFresh.size > 0 && !superseded && (
-        <Notice
-          tone="warning"
-          size="line"
-          hint={`${t('review.stale.title')} ${t('review.stale.text', { count: staleFresh.size })}`}
-          actions={
-            <Button
-              size="sm"
-              aria-label={t('review.stale.show', { count: staleFresh.size })}
-              onClick={() => {
-                review.setFilters({ onlyConflicts: true });
-                if (review.step('conflict', 1)) canvas.current?.centerSelection();
-              }}
-            >
-              {t('review.stale.showShort')}
-            </Button>
-          }
+      {!superseded && !isMergeProposal(p) && (
+        <StaleConflicts
+          onShow={() => {
+            review.setFilters({ onlyConflicts: true });
+            if (review.step('conflict', 1)) canvas.current?.centerSelection();
+          }}
           onDismiss={() => dismissNotice(review.dismissStaleNotice)}
-        >
-          {t('review.stale.short', { count: staleFresh.size })}
-        </Notice>
+        />
       )}
       {superseded && !review.supersededDismissed.value && (
         <Notice

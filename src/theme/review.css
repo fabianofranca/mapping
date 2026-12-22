@@ -2453,6 +2453,43 @@ del.identity-name {
   border-radius: var(--radius-full);
 }
 
+/* A merge row has two lines (stage #5731, decision 44): the text, then its place and the side. */
+.changes-row.changes-row-two {
+  flex-wrap: wrap;
+  row-gap: 0;
+  height: auto;
+  min-height: var(--row-height);
+  padding-block: var(--space-0-5);
+}
+
+/* A long text is cut on the first line instead of pushing the chevron to another. */
+.changes-row-two .changes-row-label {
+  flex: 1 1 0;
+}
+
+.changes-row-line2 {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  padding-left: calc(var(--size-icon) + var(--space-1-5));
+}
+
+.changes-row-place {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font: var(--t-text-small);
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.changes-row-line2 .changes-row-side {
+  margin-left: auto;
+}
+
 .changes-row-side[data-merge-side='ours'],
 .changes-row-side[data-merge-side='theirs'] {
   color: var(--color-accent-text);
