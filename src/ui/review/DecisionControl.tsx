@@ -118,10 +118,23 @@ export function DecisionControl({
 
   // A history session decides nothing: the control is not drawn.
   if (!decidable) return null;
-  // A conflict of a merge picks a side (Ours | Theirs) instead of accepting or rejecting.
-  if (conflict && merge === 'merge') {
+  // A merge picks a side (Ours | Theirs) instead of accepting or rejecting, also on what goes along with a conflict.
+  if (merge === 'merge') {
+    // Ours stands where reject does and Theirs where accept does, focus included.
     return (
-      <MergeSide value={value} name={name} disabled={disabled} onDecide={onDecide} />
+      <MergeSide
+        value={value}
+        name={name}
+        disabled={disabled}
+        disabledReason={disabledReason}
+        describedBy={describedBy}
+        onDecide={onDecide}
+        oursRef={rejectRef}
+        theirsRef={acceptRef}
+        onDecidedByKeyboard={(side) =>
+          onDecidedByKeyboard?.(side === 'ours' ? 'reject' : 'accept')
+        }
+      />
     );
   }
 

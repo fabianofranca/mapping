@@ -21,6 +21,7 @@ import { DecisionMark } from './DecisionMark';
 import { useReviewTitle } from './HeaderKind';
 import { Flag } from './Flag';
 import { reviewOrigin } from './reviewOrigin';
+import { proposalKey } from './mergeText';
 import { ProgressBar } from './ProgressBar';
 import { ReplacementApplyDialog } from './ReplacementApplyDialog';
 import { reviewBarRef } from './reviewBarRef';
@@ -498,7 +499,7 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
           <Button
             variant="ghost"
             disabled={d.applying.value}
-            title={d.applying.value ? t('review.applying') : t('review.exitTip')}
+            title={d.applying.value ? t(proposalKey(p, 'applying')) : t('review.exitTip')}
             onClick={onExit}
           >
             {t('review.exit')}

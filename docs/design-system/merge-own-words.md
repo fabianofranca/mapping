@@ -10,3 +10,7 @@
 - Table window on a merge draft (D5, #5748): a line at the top (`.table-draft-line`); **Open table** in every review and on the Edit line; column actions hidden. Existing tokens and `Button` only.
 - Fields that came in directly (E1, #5749): a field marked with a thin blue bar (`--color-accent`, 2px, no background) and the **Theirs** tag; its open area lists Ours, Theirs and Base with no control. Existing tokens only.
 - **Only changed** over the whole Details panel (E2, #5750): the existing checkbox now removes unchanged rows, sections and annotations. No new token or component.
+- Proposals window during a merge or restore review (A1, #5756): the list of agent proposals, with **Review** disabled and its reason in the tooltip. Existing tokens and components only.
+- Side badges and Changes foot (C2, #5814): badge text `--color-accent` on `--color-selection` (`--color-bg` on a selected row), No choice and Mixed `--color-text-muted` on `--color-hover`; the shortcut foot of the Changes window; `1` / `2` on the **Ours | Theirs** tooltips.
+- **Edit** of a merge conflict (D4, #5822): the field's own control inside the option list, with the error under it and Save and Cancel. Existing tokens and `Button` only.
+- Integration sweep (#5731): `MergeSide` has two segments (no **Edit**); in a merge every decision control, popovers and image comparison included, is **Ours | Theirs**, and `DecisionMark` uses `tone="merge"` in the popover, the field mark and the replacement card. No new token or component.

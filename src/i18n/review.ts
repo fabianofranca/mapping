@@ -185,7 +185,6 @@ export const reviewEnUS = {
   'review.mergeNotice.discardFailed': 'Could not discard the merge proposal.',
   'review.merge.side.ours': 'Ours',
   'review.merge.side.theirs': 'Theirs',
-  'review.merge.side.edit': 'Edit',
   'review.merge.keys.nextPending': 'Next with no choice',
   'review.merge.keys.toggleView': 'Switch Ours / Theirs on the canvas',
   'review.merge.pop.edit': 'Write your own value',
@@ -249,6 +248,24 @@ export const reviewEnUS = {
     'Position or removal changes can be taken in review. The lock stays on after applying.',
   'review.merge.panel.rejectedNotice':
     'Everything stays ours. View only: the choices can’t change.',
+  'review.merge.legend.rejected': 'Ours chosen: dotted and faded, ✕ badge',
+  'review.merge.lockedItem':
+    'Locked item: taking theirs is allowed and the lock stays on',
+  'review.merge.issue.crossPage':
+    '{name} would join items of different pages. The page changes of the group go together: choose theirs for the rest of them or ours for this one.',
+  'review.merge.issue.pageParent':
+    '{name} would end up on a different page than {other}. The page changes of the group go together: choose theirs for the rest of them or ours for this one.',
+  'review.merge.panel.rejectedCreation':
+    'Ours is chosen: showing what theirs would create.',
+  'review.merge.panel.creationRejected': 'Not created: ours chosen',
+  'review.merge.replacement.accept': 'Take the replacement',
+  'review.merge.replacement.state.accepted': 'Theirs chosen',
+  'review.merge.replacement.state.undecided': 'No choice',
+  'review.merge.replacement.warning':
+    '“{new}” becomes a child of “{old}”: ours was chosen for its removal.',
+  'review.merge.pop.closed': 'Theirs chosen on {accepted} and applied on {applied}.',
+  'review.merge.pop.closedBy.accepted': 'Theirs chosen on {date}',
+  'review.merge.pop.closedBy.acceptedBy': 'Theirs chosen on {date} by {name}',
   'review.merge.panel.removesWith': 'Taking theirs also removes:',
   'review.merge.concludedOurs': 'Review concluded: everything stays ours.',
   'review.merge.allOurs': 'All ours',
@@ -1063,7 +1080,6 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.mergeNotice.discardFailed': 'Não foi possível descartar a proposta de merge.',
   'review.merge.side.ours': 'Nosso',
   'review.merge.side.theirs': 'Deles',
-  'review.merge.side.edit': 'Editar',
   'review.merge.keys.nextPending': 'Próximo sem escolha',
   'review.merge.keys.toggleView': 'Alternar Nosso / Deles no canvas',
   'review.merge.pop.edit': 'Escrever o seu próprio valor',
@@ -1127,6 +1143,23 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
     'Alterações de posição ou remoção podem ser usadas na revisão. A trava continua ligada depois de aplicar.',
   'review.merge.panel.rejectedNotice':
     'Tudo fica como o nosso. Só visualização: as escolhas não mudam.',
+  'review.merge.legend.rejected': 'Nosso escolhido: pontilhada e esmaecida, selo ✕',
+  'review.merge.lockedItem': 'Item trancado: usar o deles é permitido e a trava continua',
+  'review.merge.issue.crossPage':
+    '{name} ligaria itens de páginas diferentes. As alterações de página do grupo andam juntas: escolha o deles nas outras ou o nosso nesta.',
+  'review.merge.issue.pageParent':
+    '{name} ficaria em uma página diferente de {other}. As alterações de página do grupo andam juntas: escolha o deles nas outras ou o nosso nesta.',
+  'review.merge.panel.rejectedCreation':
+    'Nosso escolhido: o painel mostra o que o deles criaria.',
+  'review.merge.panel.creationRejected': 'Não criado: nosso escolhido',
+  'review.merge.replacement.accept': 'Usar a substituição',
+  'review.merge.replacement.state.accepted': 'Deles escolhido',
+  'review.merge.replacement.state.undecided': 'Sem escolha',
+  'review.merge.replacement.warning':
+    '“{new}” passa a ser filha de “{old}”: nosso foi escolhido na remoção desta.',
+  'review.merge.pop.closed': 'Deles escolhido em {accepted} e aplicado em {applied}.',
+  'review.merge.pop.closedBy.accepted': 'Deles escolhido em {date}',
+  'review.merge.pop.closedBy.acceptedBy': 'Deles escolhido em {date} por {name}',
   'review.merge.panel.removesWith': 'Usar o deles remove junto:',
   'review.merge.concludedOurs': 'Revisão concluída: tudo fica como o nosso.',
   'review.merge.allOurs': 'Tudo nosso',

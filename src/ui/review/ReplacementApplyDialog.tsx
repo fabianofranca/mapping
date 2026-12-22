@@ -3,6 +3,7 @@ import { t } from '../../i18n';
 import { Button } from '../controls';
 import { Dialog } from '../Dialog';
 import { useEditor } from '../EditorContext';
+import { proposalKey } from './mergeText';
 import { sideName } from './replacementRows';
 import { applyAskOf } from './replacementUi';
 
@@ -38,7 +39,7 @@ export function ReplacementApplyDialog() {
       <ul class="exit-review-summary">
         {warnings.map((w) => (
           <li key={w.pair.removed}>
-            {t('review.replacement.warning', {
+            {t(proposalKey(review.derived.proposal.value, 'replacement.warning'), {
               new: sideName({ project: preview, id: w.newId }),
               old: sideName({ project: current, id: w.oldId }),
             })}

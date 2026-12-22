@@ -61,7 +61,25 @@ export type MergeWorded =
   | 'issue.styleMissing'
   | 'locked.text'
   | 'panel.rejectedNotice'
-  | 'panel.removesWith';
+  | 'panel.removesWith'
+  | MergeOnly;
+
+/** The texts only a merge words differently: History and restore say the agent's. */
+type MergeOnly =
+  | 'legend.rejected'
+  | 'lockedItem'
+  | 'issue.crossPage'
+  | 'issue.pageParent'
+  | 'panel.rejectedCreation'
+  | 'panel.creationRejected'
+  | 'replacement.accept'
+  | 'replacement.state.accepted'
+  | 'replacement.state.undecided'
+  | 'replacement.warning'
+  | 'pop.closed'
+  | 'pop.closedBy.accepted'
+  | 'pop.closedBy.acceptedBy'
+  | 'applying';
 
 /** The texts a History comparison says in its own words (`review.history.<name>`): the rest is the agent's. */
 type HistoryWorded =
@@ -96,6 +114,7 @@ type RestoreWorded = Exclude<
   | 'locked.text'
   | 'panel.rejectedNotice'
   | 'panel.removesWith'
+  | MergeOnly
 >;
 
 const RESTORE_WORDED: ReadonlySet<MergeWorded> = new Set<RestoreWorded>([
@@ -154,6 +173,12 @@ export function proposalKey(
     p?.id === undefined ? isMergeProposal(p) : reviewOrigin({ id: p.id, merge: p.merge }),
     name,
   );
+}
+
+/** What a change of a merge says about its decision: the side chosen, never accept or reject. */
+export function mergeStateKey(state: string | null): TranslationKey {
+  if (state === 'accepted') return 'review.merge.side.theirs';
+  return state === 'rejected' ? 'review.merge.side.ours' : 'review.merge.mark.none';
 }
 
 /** The sides of a set of merge conflicts: an edited one counts only as edited. */

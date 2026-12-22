@@ -6,6 +6,7 @@ import type { ProposalActionError } from '../../store/proposalActions';
 import { useEditor, type EditorContextValue } from '../EditorContext';
 import { proposalErrorMessage } from '../labels';
 import { openToolWindow } from '../toolWindowLayout';
+import { proposalKey } from './mergeText';
 import { reviewOrigin } from './reviewOrigin';
 
 /**
@@ -41,7 +42,12 @@ function reportOpenError(
 ): void {
   const { ui } = editor;
   if (error === 'withdrawn') showToast(ui, t('proposals.withdrawnInfo'), REVIEW_ERROR_MS);
-  else if (error === 'applying') showToast(ui, t('review.applying'), REVIEW_ERROR_MS);
+  else if (error === 'applying')
+    showToast(
+      ui,
+      t(proposalKey(editor.review.derived.proposal.peek(), 'applying')),
+      REVIEW_ERROR_MS,
+    );
   else
     reporterOf(editor)(error === 'unknown-proposal' ? 'unknown-proposal' : 'no-project');
 }

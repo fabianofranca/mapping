@@ -430,12 +430,15 @@ function useChangeRows(
   const types = d.changeTypes.value;
   // A merge review: the conflicts and the decisions give each row its side badge; a restore
   // review: the decisions give every row of the tree its badge.
-  const conflictIds = d.conflictIds.value;
   const decisions = names.proposal.decisions;
+  // Every change of a merge proposal waits for a side, also one that is no live conflict (a creation of what
+  // ours removed): the rows count them all, as the Details header does.
   const merge = useMemo(
     (): MergeStates | undefined =>
-      isMergeProposal(names.proposal) ? { conflictIds, decisions } : undefined,
-    [names.proposal, conflictIds, decisions],
+      isMergeProposal(names.proposal)
+        ? { conflictIds: new Set(names.proposal.changes.map((c) => c.id)), decisions }
+        : undefined,
+    [names.proposal, decisions],
   );
   const restore = reviewOrigin(names.proposal) === 'restore' ? decisions : undefined;
   const all = useMemo(

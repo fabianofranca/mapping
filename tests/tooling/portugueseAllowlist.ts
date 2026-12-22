@@ -2621,6 +2621,10 @@ export const ANNOTATED_FILES: readonly PathException[] = [
     reason: 'locale test: the pt-BR words a merge review must never say',
   },
   {
+    path: 'tests/components/review/mergeWordsSweep.test.tsx',
+    reason: 'locale test: the pt-BR words a merge review must never say',
+  },
+  {
     path: 'tests/components/review/reviewLegend.test.tsx',
     annotated: true,
     reason:
