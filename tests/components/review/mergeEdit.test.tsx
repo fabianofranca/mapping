@@ -141,6 +141,49 @@ describe('Editar', () => {
   });
 });
 
+describe('an edit that could not be saved', () => {
+  const refused = { ok: false, error: 'unknown-proposal' } as const;
+
+  async function type(value: string) {
+    const { project, proposal } = mergeScenario();
+    const h = await showReviewPanel(
+      { project, proposals: [proposal] },
+      { level: 'item', id: 'M1' },
+    );
+    const pop = rv3OpenField();
+    const side = pop.querySelector<HTMLElement>('[data-merge-side]') as HTMLElement;
+    act(() => (side.querySelectorAll('button')[2] as HTMLButtonElement).click());
+    const editor = document.querySelector('[data-merge-edit]') as HTMLElement;
+    fireEvent.input(editor.querySelector('input') as HTMLInputElement, {
+      target: { value },
+    });
+    return { h, editor, side };
+  }
+
+  it('keeps the draft when Save is refused', async () => {
+    const { h, editor } = await type('Typed');
+    vi.spyOn(h.session.proposalActions, 'decideEdited').mockResolvedValue(refused);
+    await act(async () =>
+      (editor.querySelectorAll('button')[0] as HTMLButtonElement).click(),
+    );
+    await waitFor(() =>
+      expect(
+        document.querySelector<HTMLInputElement>('[data-merge-edit] input')?.value,
+      ).toBe('Typed'),
+    );
+  });
+
+  it('keeps the draft when choosing a side is refused', async () => {
+    const { h } = await type('Typed');
+    const id = [...h.review.derived.conflictIds.value][0] as string;
+    vi.spyOn(h.session.proposalActions, 'decide').mockResolvedValue(refused);
+    await act(async () => {
+      await h.review.decide({ level: 'change', id }, 'accepted');
+    });
+    expect(h.review.drafts.value.has(id)).toBe(true);
+  });
+});
+
 describe('the bar', () => {
   it('counts an edit as "edited" and not as unresolved', async () => {
     const { project, proposal } = mergeScenario();

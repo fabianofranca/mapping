@@ -178,7 +178,10 @@ function useLinked(
   topLevel: boolean,
 ) {
   const actions = useFieldActions();
-  const linkedKey = field.type === 'string' && topLevel ? field.linkedRef : undefined;
+  // A merge draft saves the change's own key: a target picked there would lose its `ref` (decision 80 of #5731).
+  const draft = useDraft();
+  const linkedKey =
+    field.type === 'string' && topLevel && !draft ? field.linkedRef : undefined;
   if (linkedKey === undefined) return undefined;
   const targets = linkedFieldTargets(project, annotation, linkedKey);
   if (!targets) return undefined;

@@ -232,9 +232,10 @@ function useEdit(change: Change) {
     draft: review.drafts.value.get(change.id),
     open: () => review.openDraft(change.id),
     close: (value?: JsonValue) => {
-      review.dropDraft(change.id);
+      // Save leaves the draft to the store, which brings it back if the write is refused.
+      if (value === undefined) review.dropDraft(change.id);
+      else void decideEdited(change.id, value);
       line.current?.focus();
-      if (value !== undefined) void decideEdited(change.id, value);
     },
   };
 }

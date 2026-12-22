@@ -472,9 +472,23 @@ export function createReviewState(session: ProjectSession): ReviewState {
     if (!ids.some((id) => drafts.peek().has(id))) return;
     drafts.value = new Map([...drafts.peek()].filter(([id]) => !ids.includes(id)));
   };
-  /** A side chosen on a field drops its unsaved edit; a bulk choice (`decideMany`) keeps it (decision 81). */
-  const dropChosen = ({ level, id }: ReviewTarget): void => {
-    if (level === 'change' && id) dropDrafts([id]);
+  /**
+   * A side chosen or a value saved on a field drops its unsaved edit; a bulk choice (`decideMany`) keeps it
+   * (decision 81). The edit comes back if the decision is refused, so nothing typed is lost.
+   */
+  const dropWhileDeciding = async (
+    { level, id }: ReviewTarget,
+    decide: () => Promise<DecisionResult | null>,
+  ): Promise<DecisionResult | null> => {
+    const draft = level === 'change' && id ? drafts.peek().get(id) : undefined;
+    if (!draft) return decide();
+    const open = proposalId.peek();
+    dropDrafts([draft.change.id]);
+    const result = await decide();
+    if (!result?.ok && proposalId.peek() === open) {
+      drafts.value = new Map([...drafts.peek(), [draft.change.id, draft]]);
+    }
+    return result;
   };
   // Only the proposals of this copy count as seen (that of a new copy is new, G1).
   const seen = signal<ReadonlySet<string>>(seenOf(readMemory(), scope));
@@ -930,12 +944,12 @@ export function createReviewState(session: ProjectSession): ReviewState {
       remember();
     },
 
-    decide: (target, state) => {
-      dropChosen(target);
-      return withOpen((id) =>
-        proposalActions.decide(id, target, state).then((r) => record(id, r, state)),
-      ).then((result) => result ?? NOT_OPEN);
-    },
+    decide: (target, state) =>
+      dropWhileDeciding(target, () =>
+        withOpen((id) =>
+          proposalActions.decide(id, target, state).then((r) => record(id, r, state)),
+        ),
+      ).then((result) => result ?? NOT_OPEN),
 
     decideMany: (targets, state) => {
       return withOpen(async (id) =>
@@ -946,8 +960,10 @@ export function createReviewState(session: ProjectSession): ReviewState {
     },
 
     decideEdited: (changeId, value) =>
-      withOpen(async (id) =>
-        record(id, await proposalActions.decideEdited(id, changeId, value), 'accepted'),
+      dropWhileDeciding({ level: 'change', id: changeId }, () =>
+        withOpen(async (id) =>
+          record(id, await proposalActions.decideEdited(id, changeId, value), 'accepted'),
+        ),
       ),
 
     decideVisible: (state) =>

@@ -292,6 +292,21 @@ describe('Edit of a conflicting table', () => {
     });
   });
 
+  it('says in the window why an invalid value cannot be saved', async () => {
+    await show(tableConflict());
+    openEdit();
+    openTable();
+    await waitFor(() => expect(rowIds()).toContain('r1'));
+    act(() => cell('r1').focus());
+    const width = win().querySelector<HTMLInputElement>('.table-aside input')!;
+    commit(width, 'abc');
+    await waitFor(() =>
+      expect(editor()!.querySelector('[role="alert"], .field-error')).not.toBeNull(),
+    );
+    const message = editor()!.querySelector('[role="alert"], .field-error')!.textContent!;
+    expect(win().textContent).toContain(message);
+  });
+
   it('Cancel drops the changes and the window goes back to read only', async () => {
     const h = await show(tableConflict());
     openEdit();

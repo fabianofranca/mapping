@@ -180,6 +180,21 @@ function useTableDraft(location: TableLocation | null): EditDraft | null {
   return draft && situation?.conflict === true && !situation.applied ? draft : null;
 }
 
+/** The line of the draft, with what a control of the window refuses (the Edit line may be out of sight). */
+function DraftLine({ draft }: { readonly draft: EditDraft }) {
+  const problem = draft.problems.value.values().next().value;
+  return (
+    <>
+      <p class="table-draft-line">{t('review.merge.edit.tableLine')}</p>
+      {problem !== undefined && (
+        <p class="table-draft-error" role="alert">
+          {problem}
+        </p>
+      )}
+    </>
+  );
+}
+
 /** `1`, `2` and Backspace in the draft are not the review's: they would choose a side and drop the draft. */
 function keepReviewKeys(e: KeyboardEvent): void {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -272,9 +287,7 @@ export function TableWindow({ panel }: { readonly panel: EditorPanelProps }) {
                 ref={body}
                 onKeyDown={draft ? keepReviewKeys : undefined}
               >
-                {draft && (
-                  <p class="table-draft-line">{t('review.merge.edit.tableLine')}</p>
-                )}
+                {draft && <DraftLine draft={draft} />}
                 {location && shown ? (
                   <TableNavigator
                     annotationName={ownerName(project, shown.annotation)}
