@@ -30,6 +30,7 @@ import {
   createLayoutCache,
   layoutAfterOperation,
   previewProject,
+  withEditedValue,
   sizeFieldsOf,
   sizeDifferences,
   projectIndex,
@@ -1976,6 +1977,19 @@ export function createReviewDerived(
     });
   };
 
+  // The merge review's edited values (decision 59): a text, so that the previews only recompute when one changes.
+  const editedValues = computed((): string =>
+    JSON.stringify(
+      Object.entries(proposal.value?.decisions ?? {}).flatMap(([id, d]) =>
+        // An applied edit is already in the project: the previews no longer patch it.
+        d.value === undefined || Object.hasOwn(proposal.value?.applied ?? {}, id)
+          ? []
+          : [[id, d.value]],
+      ),
+    ),
+  );
+  const NO_EDITS = '[]';
+
   const unlaidPreview = whileApplying(
     (): PatchResult | null => {
       const p = untracked(() => proposal.value);
@@ -1983,6 +1997,7 @@ export function createReviewDerived(
       const changes = changesOf.value;
       void appliedOf.value;
       void formatVersionOf.value;
+      void editedValues.value;
       const current = project.value;
       const catalog = sources.settleCatalog?.value;
       const people = settlePeopleOption(sources);
@@ -1994,13 +2009,13 @@ export function createReviewDerived(
         current,
         {
           ...p,
-          changes: changes.filter((c) => chosen.has(c.id)),
+          changes: changes.filter((c) => chosen.has(c.id)).map(withEditedValue(p)),
           decisions: NO_DECISIONS,
         },
         { catalog, ...people },
       );
     },
-    () => [previewIds.value],
+    () => [previewIds.value, editedValues.value],
   );
   // The previewed project laid out as the apply will leave it (decision 10 of #3136). The base is the
   // confirmed project, which is laid out where its inputs did not change.
@@ -2021,7 +2036,7 @@ export function createReviewDerived(
       ).project;
       return laid === raw.project ? raw : { ...raw, project: laid };
     },
-    () => [previewIds.value],
+    () => [previewIds.value, editedValues.value],
   );
 
   // The project in view: the confirmed one or the proposal's "as it would be", clipped by the open
@@ -2120,15 +2135,19 @@ export function createReviewDerived(
       const current = project.value;
       const p = untracked(() => proposal.value);
       if (!changes || !applied || !current || !p) return null;
-      // The preview's set is inside the full one: the same size is the same set.
-      if (previewIds.value.length === unappliedIds.value.length) {
+      // The preview's set is inside the full one: the same size is the same set. A preview with an edited value is
+      // not shared: the full one is theirs.
+      if (
+        editedValues.value === NO_EDITS &&
+        previewIds.value.length === unappliedIds.value.length
+      ) {
         const shared = preview.value?.project ?? null;
         sharedFull = { inputs: fullInputs.value, project: shared };
         return shared;
       }
       return ownFull.value;
     },
-    () => [previewIds.value, unappliedIds.value],
+    () => [previewIds.value, unappliedIds.value, editedValues.value],
   );
 
   const changePages = computed((): PageChanges => {
