@@ -53,6 +53,17 @@ export interface DetailsExtension {
    */
   readonly mark: (entityId: string, field: string) => ComponentChildren;
   /**
+   * What the field draws in place of its control (stage #5731, decision 67): the value that will be used in a merge
+   * conflict, with its tag. `null` leaves the control; outside a merge it always does. Every site that calls `mark`
+   * asks it first.
+   */
+  readonly value: (entityId: string, field: string) => ComponentChildren;
+  /**
+   * The panel of a field whose `mark` sits in a narrow place (a pair, the annotation header), drawn by the site on a
+   * full-width row; `null` outside a merge conflict.
+   */
+  readonly row: (entityId: string, field: string) => ComponentChildren;
+  /**
    * Row below the field's control (the change note, the badge of the replaced proposal),
    * or `null`.
    */
@@ -127,4 +138,14 @@ export function useDetailsExtension(): DetailsExtension | null {
 export function hasContent(c: unknown): boolean {
   if (c === undefined || c === null || c === false || c === '') return false;
   return !(Array.isArray(c) && c.length === 0);
+}
+
+/** The control of a field, or what the extension draws in its place. */
+export function drawnValue(
+  ext: DetailsExtension | null,
+  entityId: string,
+  field: string,
+  control: ComponentChildren,
+): ComponentChildren {
+  return ext?.value(entityId, field) ?? control;
 }

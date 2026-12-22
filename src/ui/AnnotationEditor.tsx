@@ -1,4 +1,5 @@
 import type { DisplayFieldLike, DisplayItem } from '../model/specFieldDisplay';
+import { Fragment, type ComponentProps } from 'preact';
 import { useEffect, useId, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import {
@@ -32,7 +33,7 @@ import { IssueBadge } from './AnnotationSummary';
 import { CodeDefinitions } from './CodeDefinitions';
 import { CommitInput } from './CommitInput';
 import { CopyButtons, ItemMenu } from './CopyActions';
-import { hasContent, useDetailsExtension } from './DetailsExtension';
+import { drawnValue, hasContent, useDetailsExtension } from './DetailsExtension';
 import { useSplitHeader } from './useSplitHeader';
 import { Dialog } from './Dialog';
 import { LinkedRow } from './LinkedAnnotations';
@@ -246,6 +247,36 @@ function TypedBody({
   );
 }
 
+/** The fields of the header have no row below them: what a merge conflict needs there goes here. */
+function HeaderRows({ annotationId }: { readonly annotationId: string }) {
+  const ext = useDetailsExtension();
+  if (!ext) return null;
+  return (
+    <>
+      {['name', 'type', 'layerId', 'markingId'].map((field) => (
+        <Fragment key={field}>{ext.row(annotationId, field)}</Fragment>
+      ))}
+    </>
+  );
+}
+
+/** The role field; a merge conflict on it shows the value that will be used in its place (decision 67). */
+function RoleRow(props: ComponentProps<typeof OwnerRoleField>) {
+  const ext = useDetailsExtension();
+  const id = props.annotation.id;
+  const value = ext?.value(id, 'parentRole');
+  if (!ext || !value) return <OwnerRoleField {...props} />;
+  return (
+    <Property
+      label={t('typed.roleDefaultLabel')}
+      mark={ext.mark(id, 'parentRole')}
+      below={ext.below(id, 'parentRole')}
+    >
+      {value}
+    </Property>
+  );
+}
+
 /**
  * An annotation inside the LayerGroup: collapsible header (type, label or name,
  * delete) and the body, free (KeyValueGrid) or typed (fields in the
@@ -372,31 +403,44 @@ export function AnnotationEditor({
           onClick={() => toggleSection(ui, section)}
         />
         {ext?.mark(annotation.id, '')}
-        {typed && (
-          <span class="type">{resolved?.type.name ?? annotation.type?.typeId}</span>
+        {/* A conflicting type has its value box even while the annotation in view is free. */}
+        {drawnValue(
+          ext,
+          annotation.id,
+          'type',
+          typed && (
+            <span class="type">{resolved?.type.name ?? annotation.type?.typeId}</span>
+          ),
         )}
         {resolved?.type.description && (
           <HelpTip name={resolved.type.name} text={resolved.type.description} />
         )}
         {ext?.mark(annotation.id, 'type')}
         <IssueBadge project={project} annotation={annotation} />
-        <CommitInput
-          class="input input-sm annotation-name"
-          aria-label={typed ? t('typed.instanceName') : t('annotation.name')}
-          placeholder={
-            typed
-              ? t('typed.instanceName')
-              : annotationLabel({ name: null, entries: annotation.entries })
-          }
-          value={annotation.name ?? ''}
-          disabled={readOnly}
-          onCommit={(text) => {
-            if ((text.trim() || null) === annotation.name) return false;
-            return actions.renameAnnotation(annotation.id, text).ok;
-          }}
-        />
+        {drawnValue(
+          ext,
+          annotation.id,
+          'name',
+          <CommitInput
+            class="input input-sm annotation-name"
+            aria-label={typed ? t('typed.instanceName') : t('annotation.name')}
+            placeholder={
+              typed
+                ? t('typed.instanceName')
+                : annotationLabel({ name: null, entries: annotation.entries })
+            }
+            value={annotation.name ?? ''}
+            disabled={readOnly}
+            onCommit={(text) => {
+              if ((text.trim() || null) === annotation.name) return false;
+              return actions.renameAnnotation(annotation.id, text).ok;
+            }}
+          />,
+        )}
         {ext?.mark(annotation.id, 'name')}
+        {ext?.value(annotation.id, 'layerId')}
         {ext?.mark(annotation.id, 'layerId')}
+        {ext?.value(annotation.id, 'markingId')}
         {ext?.mark(annotation.id, 'markingId')}
         {ext?.decision(annotation.id)}
         <span class="annotation-header-actions">
@@ -411,6 +455,8 @@ export function AnnotationEditor({
           />
         </span>
       </div>
+
+      <HeaderRows annotationId={annotation.id} />
 
       {collapsed ? (
         <p class="annotation-summary">{annotationSummary(project, annotation)}</p>
@@ -451,43 +497,50 @@ export function AnnotationEditor({
                 status={noOwnerOptions ? t('annotation.ownerEmpty') : null}
                 issue={ownerIssue ? issueReason(project, annotation, ownerIssue) : null}
               >
-                <Select
-                  id={ownerId}
-                  size="sm"
-                  title={ownerTitle}
-                  invalid={ownerIssue !== undefined}
-                  value={annotation.parentAnnotationId ?? ''}
-                  disabled={readOnly || noOwnerOptions}
-                  onChange={(e) => {
-                    const value = e.currentTarget.value;
-                    actions.setAnnotationParent(
-                      annotation.id,
-                      value === '' ? null : value,
-                    );
-                  }}
-                >
-                  {(!ownerRequired || annotation.parentAnnotationId === null) && (
-                    <option value="">{t('annotation.noOwner')}</option>
-                  )}
-                  {owners.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {t('annotation.ownerOption', {
-                        layer: layerOf(a.layerId)?.name ?? '',
-                        name: name(a),
-                      })}
-                    </option>
-                  ))}
-                  {storedOwnerInvalid && (
-                    <option value={annotation.parentAnnotationId ?? ''}>
-                      {t('annotation.ownerOptionInvalid', {
-                        layer: owner ? (layerOf(owner.layerId)?.name ?? '') : '',
-                        name: owner ? name(owner) : (annotation.parentAnnotationId ?? ''),
-                      })}
-                    </option>
-                  )}
-                </Select>
+                {drawnValue(
+                  ext,
+                  annotation.id,
+                  'parentAnnotationId',
+                  <Select
+                    id={ownerId}
+                    size="sm"
+                    title={ownerTitle}
+                    invalid={ownerIssue !== undefined}
+                    value={annotation.parentAnnotationId ?? ''}
+                    disabled={readOnly || noOwnerOptions}
+                    onChange={(e) => {
+                      const value = e.currentTarget.value;
+                      actions.setAnnotationParent(
+                        annotation.id,
+                        value === '' ? null : value,
+                      );
+                    }}
+                  >
+                    {(!ownerRequired || annotation.parentAnnotationId === null) && (
+                      <option value="">{t('annotation.noOwner')}</option>
+                    )}
+                    {owners.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {t('annotation.ownerOption', {
+                          layer: layerOf(a.layerId)?.name ?? '',
+                          name: name(a),
+                        })}
+                      </option>
+                    ))}
+                    {storedOwnerInvalid && (
+                      <option value={annotation.parentAnnotationId ?? ''}>
+                        {t('annotation.ownerOptionInvalid', {
+                          layer: owner ? (layerOf(owner.layerId)?.name ?? '') : '',
+                          name: owner
+                            ? name(owner)
+                            : (annotation.parentAnnotationId ?? ''),
+                        })}
+                      </option>
+                    )}
+                  </Select>,
+                )}
               </Property>
-              <OwnerRoleField
+              <RoleRow
                 project={project}
                 annotation={annotation}
                 owner={owner}

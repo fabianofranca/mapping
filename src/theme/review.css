@@ -2529,37 +2529,158 @@ del.identity-name {
   margin-top: var(--space-2);
 }
 
-.merge-edit-sides {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: var(--space-0-5) var(--space-2);
-  margin: 0;
-  font: var(--t-micro);
-  color: var(--color-text-muted);
-}
-
-.merge-edit-sides dt {
-  font-weight: 600;
-}
-
-.merge-edit-sides dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
 .merge-edit-actions {
   display: flex;
   gap: var(--space-2);
 }
 
-.merge-edited-badge {
+/* ---------- Merge review: the look of a value by its field's type (stage #5731, decisions 70 to 72) ---------- */
+.value-look {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.value-look-row {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  height: calc(var(--size-icon) + var(--space-0-5));
-  padding: 0 var(--space-1-5);
-  font: var(--t-micro);
-  white-space: nowrap;
-  color: var(--color-accent);
-  background: var(--color-selection);
+  gap: var(--space-1);
+}
+
+.value-look-object {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+
+.value-look-key {
+  color: var(--color-text-muted);
+}
+
+.value-look-excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.value-look-dot {
+  flex: none;
+  width: var(--size-icon);
+  height: var(--size-icon);
+  border: 1px solid var(--color-border-control);
   border-radius: var(--radius-full);
+}
+
+/* A chip with no remove button keeps the same padding on both sides. */
+.value-look .tag-chip {
+  min-width: 0;
+  padding-inline-end: var(--space-2);
+}
+
+/* ---------- Merge review: the value that will be used and the list of options (decisions 15 to 19, 67, 68) ---------- */
+.merge-value {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex: 1;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-height);
+  padding: var(--space-0-5) var(--space-2);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.merge-value.is-stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-0-5);
+}
+
+.merge-value-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.merge-value-tag {
+  flex: none;
+  margin-inline-start: auto;
+  font: var(--t-micro);
+  color: var(--color-text-muted);
+}
+
+.merge-options {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.merge-options-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+
+/* A whole line is the target; the value wraps, or goes below the label when it is stacked. */
+.button.merge-option {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: var(--space-0-5) var(--space-2);
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: var(--control-height);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.merge-option.is-stacked > .value-look {
+  flex-basis: 100%;
+}
+
+.merge-option[aria-checked='true'] {
+  background: var(--color-selection);
+}
+
+.merge-option[aria-disabled='true'] {
+  cursor: default;
+}
+
+.merge-option-dot {
+  flex: none;
+  width: var(--space-3);
+  height: var(--space-3);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-full);
+}
+
+.merge-option[aria-checked='true'] > .merge-option-dot {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+.merge-option-label {
+  color: var(--color-text-muted);
+}
+
+.merge-options-base {
+  margin: 0;
+  min-width: 0;
+  font: var(--t-micro);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.annotation-header > .merge-value {
+  flex: 1 1 0;
 }

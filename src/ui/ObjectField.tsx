@@ -15,7 +15,7 @@ import { styleOf } from '../model/styleResolve';
 import { isSectionCollapsed, toggleSection } from '../store/ui';
 import { ActionMenu } from './ActionMenu';
 import { useCiteMenuItems } from './CiteMenuItems';
-import { hasContent, useDetailsExtension } from './DetailsExtension';
+import { drawnValue, hasContent, useDetailsExtension } from './DetailsExtension';
 import { useEditor } from './EditorContext';
 import type { FieldContext } from './FieldEditors';
 import { FieldGroup, HiddenFieldsLine } from './FieldGroups';
@@ -150,15 +150,22 @@ export function ObjectField({
       mark={ext?.mark(annotation.id, `values.${key}`)}
     >
       {ext?.below(annotation.id, `values.${key}`)}
-      {listed.map((inner) => renderInner(inner, [...path, inner.key]))}
-      {hidden > 0 && (
-        <HiddenFieldsLine
-          count={hidden}
-          shown={showAll}
-          onToggle={() =>
-            setShowAllFor((id) => (id === annotation.id ? null : annotation.id))
-          }
-        />
+      {drawnValue(
+        ext,
+        annotation.id,
+        `values.${key}`,
+        <>
+          {listed.map((inner) => renderInner(inner, [...path, inner.key]))}
+          {hidden > 0 && (
+            <HiddenFieldsLine
+              count={hidden}
+              shown={showAll}
+              onToggle={() =>
+                setShowAllFor((id) => (id === annotation.id ? null : annotation.id))
+              }
+            />
+          )}
+        </>,
       )}
     </FieldGroup>
   );

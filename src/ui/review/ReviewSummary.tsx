@@ -6,7 +6,7 @@ import { useEditor } from '../EditorContext';
 import { partsText, targetName, valueParts, type ReviewNames } from './changeText';
 import { OpenFieldsContext, previousIds } from './FieldChange';
 import { IdentityFlags, ReviewHeader } from './ReviewHeader';
-import { useReviewNames } from './useReview';
+import { useMergeReview, useReviewNames } from './useReview';
 
 // The summary at the top of the Details of an item in the review (decision 8 of stage #3206,
 // RV5): the header (the proposed name, the old one struck under it, the identity flags), the
@@ -55,8 +55,12 @@ function SummaryHeader({
   const { review } = useEditor();
   const names = useReviewNames();
   const d = review.derived;
+  const merge = useMergeReview();
   if (!names) return null;
-  const rename = d.fieldIndex.value.entities.get(target.id ?? '')?.fields.get('name');
+  // A merge draws no struck old name (stage #5731, decision 16): the Name field below says both.
+  const rename = merge
+    ? null
+    : d.fieldIndex.value.entities.get(target.id ?? '')?.fields.get('name');
   const { newName, oldName, renamed } = summaryNames(names, target, rename ?? null);
   const struck = removalStands(whole, d.proposal.value);
   return (
@@ -80,13 +84,24 @@ function SummaryHeader({
   );
 }
 
+const TOGGLE = {
+  show: 'review.fieldChange.showPrevious',
+  hide: 'review.fieldChange.hidePrevious',
+} as const;
+const MERGE_TOGGLE = {
+  show: 'review.merge.showValues',
+  hide: 'review.merge.hideValues',
+} as const;
+
 /**
  * "Only changed" and "Show previous / Hide previous" (stage #5229, RV4, D5): in an item with changed fields, the first
- * hides the unchanged ones (UI state, off by default) and the second opens or closes every previous value at once.
+ * hides the unchanged ones (UI state, off by default) and the second opens or closes every previous value at once. In a
+ * merge the second reads "Show values / Hide values" (stage #5731, decision 73).
  */
 function ChangedControls({ id }: { readonly id: string }) {
   const { review, ui } = useEditor();
   const open = useContext(OpenFieldsContext);
+  const words = useMergeReview() ? MERGE_TOGGLE : TOGGLE;
   const index = review.derived.fieldIndex.value;
   const entityIds = [id, ...(index.annotationsOf.get(id) ?? []).map((c) => c.entityId)];
   const ids = previousIds(index, [...new Set(entityIds)]);
@@ -111,9 +126,7 @@ function ChangedControls({ id }: { readonly id: string }) {
           open.value = next;
         }}
       >
-        {allOpen
-          ? t('review.fieldChange.hidePrevious')
-          : t('review.fieldChange.showPrevious')}
+        {t(allOpen ? words.hide : words.show)}
       </Button>
     </div>
   );

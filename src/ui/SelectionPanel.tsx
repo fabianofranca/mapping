@@ -16,7 +16,7 @@ import type { DisplayImage } from '../store/displayImages';
 import { useEditor } from './EditorContext';
 import { Button, HelpTip, IconButton, TextField } from './controls';
 import { CopyButtons } from './CopyActions';
-import { useDetailsExtension } from './DetailsExtension';
+import { drawnValue, useDetailsExtension } from './DetailsExtension';
 import { DetailsIdentity } from './DetailsIdentity';
 import { ThreadsSection } from './comments/ThreadsSection';
 import { ArrivalNotice } from './ArrivalNotice';
@@ -158,18 +158,23 @@ export function SelectionPanel({
             mark={ext?.mark(image.id, 'name')}
             below={ext?.below(image.id, 'name')}
           >
-            <TextField
-              id={nameId}
-              size="sm"
-              value={image.name ?? ''}
-              placeholder={image.file ?? t('image.containerUntitled')}
-              disabled={nameDisabled}
-              onCommit={(text) => {
-                // Surrounding spaces do not count as a change.
-                if ((text.trim() || null) === image.name) return false;
-                return actions.renameContainer(image.id, text).ok;
-              }}
-            />
+            {drawnValue(
+              ext,
+              image.id,
+              'name',
+              <TextField
+                id={nameId}
+                size="sm"
+                value={image.name ?? ''}
+                placeholder={image.file ?? t('image.containerUntitled')}
+                disabled={nameDisabled}
+                onCommit={(text) => {
+                  // Surrounding spaces do not count as a change.
+                  if ((text.trim() || null) === image.name) return false;
+                  return actions.renameContainer(image.id, text).ok;
+                }}
+              />,
+            )}
           </Property>
           <Property label={t('marking.parent')}>
             <span class="props-text">{parentName ?? t('marking.noParent')}</span>
@@ -180,7 +185,12 @@ export function SelectionPanel({
               mark={ext?.mark(image.id, 'file')}
               below={ext?.below(image.id, 'file')}
             >
-              <code class="props-text">{image.file}</code>
+              {drawnValue(
+                ext,
+                image.id,
+                'file',
+                <code class="props-text">{image.file}</code>,
+              )}
             </Property>
           )}
           {image.file === null && image.background !== null ? (
@@ -198,20 +208,42 @@ export function SelectionPanel({
           <ContainerDrawingModeField image={image} disabled={disabled} />
           <ContainerDirectionField image={image} disabled={disabled} />
           <ContainerClassField image={image} disabled={disabled} />
-          <ContainerDensityField
-            key={image.id}
+          {ext?.value(image.id, 'density') ? (
+            <Property
+              label={t('density.label')}
+              mark={ext.mark(image.id, 'density')}
+              below={ext.below(image.id, 'density')}
+            >
+              {ext.value(image.id, 'density')}
+            </Property>
+          ) : (
+            <ContainerDensityField
+              key={image.id}
+              image={image}
+              disabled={disabled}
+              mark={ext?.mark(image.id, 'density')}
+              below={ext?.below(image.id, 'density')}
+            />
+          )}
+        </PropertyGrid>
+        {ext?.value(image.id, 'markingColor') ? (
+          <PropertyGrid>
+            <Property
+              label={t('image.markingColor')}
+              mark={ext.mark(image.id, 'markingColor')}
+              below={ext.below(image.id, 'markingColor')}
+            >
+              {ext.value(image.id, 'markingColor')}
+            </Property>
+          </PropertyGrid>
+        ) : (
+          <MarkingColorField
             image={image}
             disabled={disabled}
-            mark={ext?.mark(image.id, 'density')}
-            below={ext?.below(image.id, 'density')}
+            mark={ext?.mark(image.id, 'markingColor')}
+            below={ext?.below(image.id, 'markingColor')}
           />
-        </PropertyGrid>
-        <MarkingColorField
-          image={image}
-          disabled={disabled}
-          mark={ext?.mark(image.id, 'markingColor')}
-          below={ext?.below(image.id, 'markingColor')}
-        />
+        )}
       </Section>
       <ThreadsSection
         itemId={image.id}
