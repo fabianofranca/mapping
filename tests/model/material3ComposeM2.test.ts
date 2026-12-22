@@ -58,7 +58,7 @@ describe('M2 — layout and actions in format 4', () => {
   it.each(M2)('%s is format 4, with no literal color and no literal family', (id) => {
     const raw = text(`components/${id}.json`);
     expect(component(id).formatVersion).toBe(FORMAT_5_TYPES.has(id) ? 5 : 4);
-    expect(raw).not.toMatch(/"family"/);
+    expect(raw).not.toMatch(/"family":\s*"/);
     expect(raw).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(raw).not.toMatch(/rgba?\(/);
   });

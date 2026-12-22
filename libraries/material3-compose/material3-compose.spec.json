@@ -892,6 +892,14 @@
       "font-sans": {
         "$value": "Roboto, sans-serif",
         "$group": "font"
+      },
+      "font-serif": {
+        "$value": "serif",
+        "$group": "font"
+      },
+      "font-cursive": {
+        "$value": "cursive",
+        "$group": "font"
       }
     }
   },
@@ -2690,13 +2698,6 @@
           "doc": "docs/lazy-vertical-grid.md",
           "fields": [
             {
-              "key": "columns",
-              "label": "columns",
-              "type": "number",
-              "default": 2,
-              "description": "Number of fixed columns (GridCells.Fixed)."
-            },
-            {
               "key": "minSize",
               "label": "minSize",
               "type": "number",
@@ -2707,6 +2708,13 @@
               "label": "columnWidth",
               "type": "number",
               "description": "If filled (and minSize empty), cells of exactly this width in dp, as many as fit (GridCells.FixedSize)."
+            },
+            {
+              "key": "columns",
+              "label": "columns",
+              "type": "number",
+              "default": 2,
+              "description": "Number of fixed columns (GridCells.Fixed)."
             },
             {
               "key": "verticalArrangementSpacedBy",
@@ -2792,6 +2800,11 @@
               "path": "compose/foundation/foundation/src/commonMain/kotlin/androidx/compose/foundation/lazy/grid/LazyGridDsl.kt",
               "notes": "Pass `columns = GridCells.Fixed(<columns>)`; with `minSize` filled use `GridCells.Adaptive(<minSize>.dp)` instead, and with `columnWidth` filled (and no `minSize`) `GridCells.FixedSize(<columnWidth>.dp)`. A child marking with a `span` is `item(span = { GridItemSpan(<span>) })`. Each child marking becomes an `item { … }` (equal, repeated children become `items(list) { … }`). `verticalArrangementSpacedBy` and `horizontalArrangementSpacedBy` become `Arrangement.spacedBy(<n>.dp)` in `verticalArrangement` and `horizontalArrangement`, and `contentPadding` becomes `PaddingValues(<contentPadding>.dp)`; the grid needs a bounded height. Size: `fillMaxWidth` becomes `Modifier.fillMaxWidth()` and `fillMaxHeight` becomes `Modifier.fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and the marking's `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row or Column).",
               "params": {
+                "minSize": "columns",
+                "columnWidth": "columns",
+                "columns": "columns",
+                "verticalArrangementSpacedBy": "verticalArrangement",
+                "horizontalArrangementSpacedBy": "horizontalArrangement",
                 "contentPaddingHorizontal": "contentPadding.horizontal",
                 "contentPaddingVertical": "contentPadding.vertical",
                 "reverseLayout": "reverseLayout",
@@ -2801,6 +2814,11 @@
                 "contentPadding": "PaddingValues"
               },
               "formats": {
+                "minSize": "GridCells.Adaptive({value}.dp)",
+                "columnWidth": "GridCells.FixedSize({value}.dp)",
+                "columns": "GridCells.Fixed({value})",
+                "verticalArrangementSpacedBy": "Arrangement.spacedBy({value}.dp)",
+                "horizontalArrangementSpacedBy": "Arrangement.spacedBy({value}.dp)",
                 "contentPaddingHorizontal": "{value}.dp",
                 "contentPaddingVertical": "{value}.dp"
               }
@@ -3189,6 +3207,14 @@
               "type": "number",
               "description": "Number of pages composed and laid out before and after the visible ones. Large values defeat the benefit of lazy loading; it works as preloading.",
               "codeOnly": true
+            },
+            {
+              "key": "snapPosition",
+              "label": "snapPosition",
+              "type": "enum",
+              "options": ["Start", "Center", "End"],
+              "description": "Where the page comes to rest after a scroll (SnapPosition). Empty = Compose default (Start).",
+              "codeOnly": true
             }
           ],
           "code": {
@@ -3196,6 +3222,7 @@
               "symbol": "androidx.compose.foundation.pager.HorizontalPager",
               "path": "compose/foundation/foundation/src/commonMain/kotlin/androidx/compose/foundation/pager/Pager.kt",
               "params": {
+                "snapPosition": "snapPosition",
                 "verticalAlignment": "verticalAlignment",
                 "userScrollEnabled": "userScrollEnabled",
                 "reverseLayout": "reverseLayout",
@@ -3205,6 +3232,11 @@
                 "pageSpacing": "pageSpacing"
               },
               "values": {
+                "snapPosition": {
+                  "Start": "SnapPosition.Start",
+                  "Center": "SnapPosition.Center",
+                  "End": "SnapPosition.End"
+                },
                 "verticalAlignment": {
                   "Top": "Alignment.Top",
                   "CenterVertically": "Alignment.CenterVertically",
@@ -3427,6 +3459,58 @@
               "type": "number",
               "default": 1,
               "description": "Minimum height in number of visible lines; must satisfy 1 <= `minLines` <= `maxLines`."
+            },
+            {
+              "key": "fontStyle",
+              "label": "fontStyle",
+              "type": "enum",
+              "options": ["Normal", "Italic"],
+              "description": "Upright or italic (FontStyle). Empty = the one of `style`."
+            },
+            {
+              "key": "fontWeight",
+              "label": "fontWeight",
+              "type": "enum",
+              "options": [
+                "Thin",
+                "ExtraLight",
+                "Light",
+                "Normal",
+                "Medium",
+                "SemiBold",
+                "Bold",
+                "ExtraBold",
+                "Black"
+              ],
+              "description": "Thickness of the glyphs (FontWeight). Empty = the weight of `style`."
+            },
+            {
+              "key": "fontFamily",
+              "label": "fontFamily",
+              "type": "enum",
+              "options": ["Default", "SansSerif", "Serif", "Monospace", "Cursive"],
+              "description": "Font family (FontFamily). Empty = the one of `style`."
+            },
+            {
+              "key": "textDecoration",
+              "label": "textDecoration",
+              "type": "enum",
+              "options": ["None", "Underline", "LineThrough"],
+              "description": "Line drawn on the text (TextDecoration). Empty = none."
+            },
+            {
+              "key": "overflow",
+              "label": "overflow",
+              "type": "enum",
+              "options": ["Clip", "Ellipsis"],
+              "description": "How text that does not fit is handled (TextOverflow). Empty = Clip."
+            },
+            {
+              "key": "autoSize",
+              "label": "autoSize",
+              "type": "enum",
+              "options": ["true", "false"],
+              "description": "true sizes the text to the space available (TextAutoSize.StepBased); the drawing shrinks it from its size down to 12 sp."
             }
           ],
           "code": {
@@ -3434,6 +3518,12 @@
               "symbol": "androidx.compose.material3.Text",
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Text.kt",
               "params": {
+                "fontStyle": "fontStyle",
+                "fontWeight": "fontWeight",
+                "fontFamily": "fontFamily",
+                "textDecoration": "textDecoration",
+                "overflow": "overflow",
+                "autoSize": "autoSize",
                 "text": "text",
                 "style": "style",
                 "color": "color",
@@ -3447,6 +3537,41 @@
                 "colorCustom": "color"
               },
               "values": {
+                "fontStyle": {
+                  "Normal": "FontStyle.Normal",
+                  "Italic": "FontStyle.Italic"
+                },
+                "fontWeight": {
+                  "Thin": "FontWeight.Thin",
+                  "ExtraLight": "FontWeight.ExtraLight",
+                  "Light": "FontWeight.Light",
+                  "Normal": "FontWeight.Normal",
+                  "Medium": "FontWeight.Medium",
+                  "SemiBold": "FontWeight.SemiBold",
+                  "Bold": "FontWeight.Bold",
+                  "ExtraBold": "FontWeight.ExtraBold",
+                  "Black": "FontWeight.Black"
+                },
+                "fontFamily": {
+                  "Default": "FontFamily.Default",
+                  "SansSerif": "FontFamily.SansSerif",
+                  "Serif": "FontFamily.Serif",
+                  "Monospace": "FontFamily.Monospace",
+                  "Cursive": "FontFamily.Cursive"
+                },
+                "textDecoration": {
+                  "None": "TextDecoration.None",
+                  "Underline": "TextDecoration.Underline",
+                  "LineThrough": "TextDecoration.LineThrough"
+                },
+                "overflow": {
+                  "Clip": "TextOverflow.Clip",
+                  "Ellipsis": "TextOverflow.Ellipsis"
+                },
+                "autoSize": {
+                  "true": "TextAutoSize.StepBased()",
+                  "false": null
+                },
                 "style": {
                   "displayLarge": "MaterialTheme.typography.displayLarge",
                   "displayMedium": "MaterialTheme.typography.displayMedium",
@@ -3510,7 +3635,7 @@
                   "Justify": "TextAlign.Justify"
                 }
               },
-              "notes": "`color` and `textAlign` are emitted only when filled; with `maxLines`, consider `overflow = TextOverflow.Ellipsis`. If the app uses string resources, `text` becomes `stringResource(R.string.x)`. Size: `fillMaxWidth` becomes `Modifier.fillMaxWidth()` and `fillMaxHeight` becomes `Modifier.fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and the marking's `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row or Column).",
+              "notes": "`color` and `textAlign` are emitted only when filled; with `maxLines`, consider filling `overflow` with `Ellipsis`. `TextAutoSize.StepBased()` goes from 12 to 112 sp; pass `maxFontSize = <size>.sp` to keep the size of `style` as the ceiling, as the drawing does. If the app uses string resources, `text` becomes `stringResource(R.string.x)`. Size: `fillMaxWidth` becomes `Modifier.fillMaxWidth()` and `fillMaxHeight` becomes `Modifier.fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and the marking's `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row or Column).",
               "formats": {
                 "fontSize": "{value}.sp",
                 "letterSpacing": "{value}.sp",

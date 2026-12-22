@@ -338,8 +338,20 @@ const MF5_EXAMPLES: Record<string, string[]> = {
   'alert-dialog': ['Buttons on two lines'],
   'dropdown-menu': ['Items of different widths'],
 };
-/** Fields added after the import: the grid's cell width (`GridCells.FixedSize`, C2 of #5493). */
-const C2_FIELDS: Record<string, string[]> = { 'lazy-vertical-grid': ['columnWidth'] };
+/** Fields added after the import: the grid's cell width (`GridCells.FixedSize`) and the pager's snap (C2 of #5493). */
+const C2_FIELDS: Record<string, string[]> = {
+  'lazy-vertical-grid': ['columnWidth'],
+  'horizontal-pager': ['snapPosition'],
+};
+
+/** C2 of #5493: the grid's `columns` follows `minSize`, so that the filled `minSize` wins the `columns` argument. */
+function c2Order<T extends { key?: unknown }>(id: string, fields: T[]): T[] {
+  if (id !== 'lazy-vertical-grid') return fields;
+  const columns = fields.filter((f) => f.key === 'columns');
+  const rest = fields.filter((f) => f.key !== 'columns');
+  const at = rest.findIndex((f) => f.key === 'minSize') + 1;
+  return [...rest.slice(0, at), ...columns, ...rest.slice(at)];
+}
 /**
  * Fields that the import by signature (#1079, S5) added to each type: one per parameter of the `code` sheet
  * (`signatures/`), additively. v1 did not have them.
@@ -957,6 +969,6 @@ export function v1WithEstados(
           .map((e) => withoutA4Values(id, e));
   return {
     actual: maskType(actualFields, actualExamples),
-    expected: maskType(expectedFields, expectedExamples),
+    expected: maskType(c2Order(id, expectedFields), expectedExamples),
   };
 }

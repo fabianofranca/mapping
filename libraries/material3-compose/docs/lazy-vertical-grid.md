@@ -8,9 +8,9 @@ Annotation type: `lazy-vertical-grid` (Layout layer).
 
 | Key                             | Label                         | Type   | Required | Options                          | Default | Description                                                                                             |
 | ------------------------------- | ----------------------------- | ------ | -------- | -------------------------------- | ------- | ------------------------------------------------------------------------------------------------------- |
-| `columns`                       | columns                       | number | no       |                                  | `2`     | Number of fixed columns (GridCells.Fixed).                                                              |
 | `minSize`                       | minSize                       | number | no       |                                  |         | If filled, the columns adapt to this width (GridCells.Adaptive) and the number of columns is ignored.   |
 | `columnWidth`                   | columnWidth                   | number | no       |                                  |         | If filled (and minSize empty), cells of exactly this width in dp, as many as fit (GridCells.FixedSize). |
+| `columns`                       | columns                       | number | no       |                                  | `2`     | Number of fixed columns (GridCells.Fixed).                                                              |
 | `verticalArrangementSpacedBy`   | verticalArrangementSpacedBy   | number | no       |                                  |         | Space between the grid rows in dp (verticalArrangement).                                                |
 | `horizontalArrangementSpacedBy` | horizontalArrangementSpacedBy | number | no       |                                  |         | Space between the grid columns in dp (horizontalArrangement).                                           |
 | `contentPadding`                | contentPadding                | number | no       |                                  |         | Inner padding of the grid in dp (PaddingValues). Empty = 0.                                             |
@@ -28,7 +28,7 @@ How the annotation becomes the call (the values below are examples; the paramete
 
 ```kotlin
 LazyVerticalGrid(
-    columns = GridCells.Fixed(2),            // minSize = 120: GridCells.Adaptive(120.dp)
+    columns = GridCells.Fixed(2),            // minSize = 120: GridCells.Adaptive(120.dp); columnWidth: GridCells.FixedSize
     verticalArrangement = Arrangement.spacedBy(8.dp),
     horizontalArrangement = Arrangement.spacedBy(8.dp),
     contentPadding = PaddingValues(16.dp),

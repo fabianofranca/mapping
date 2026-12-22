@@ -770,10 +770,10 @@ describe('Material 3 (Compose) library — named values of the tokens (stage #19
     return names;
   };
 
-  it('has 95 tokens and none of the 101 removed names', () => {
+  it('has 97 tokens and none of the 101 removed names', () => {
     expect(removedNames()).toHaveLength(101);
     expect(new Set(removedNames()).size).toBe(101);
-    expect(Object.keys(tokenEntries)).toHaveLength(95);
+    expect(Object.keys(tokenEntries)).toHaveLength(97);
     for (const name of removedNames()) expect(tokenEntries[name], name).toBeUndefined();
     expect(Object.keys(tokenEntries).filter((n) => REMOVED.test(n))).toEqual([]);
   });
@@ -811,7 +811,7 @@ describe('Material 3 (Compose) library — named values of the tokens (stage #19
 
   it('every token is a wrapper with the $group of its family', () => {
     const groupOf = (name: string): string => {
-      if (name === 'font-sans') return 'font';
+      if (name.startsWith('font-')) return 'font';
       if (name.startsWith('corner-')) return 'shape';
       if (name.startsWith('state-')) return 'state';
       if (name.startsWith('elevation-')) return 'elevation';
@@ -831,7 +831,7 @@ describe('Material 3 (Compose) library — named values of the tokens (stage #19
       shape: 11,
       elevation: 12,
       state: 7,
-      font: 1,
+      font: 3,
     });
   });
 
@@ -1051,7 +1051,7 @@ describe('components migrated in M1 (text, icon, divider, surface)', () => {
       const raw = text(`components/${id}.json`);
       const component = JSON.parse(raw) as Rec;
       expect([4, 5, 6, 7]).toContain(component.formatVersion);
-      expect(raw).not.toMatch(/"family"/);
+      expect(raw).not.toMatch(/"family":\s*"/);
       // no #hex or rgb()/rgba() in the file (color only through `$token` or `none`; pure layout has no color)
       expect(raw).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
       expect(raw).not.toMatch(/rgba?\(/);

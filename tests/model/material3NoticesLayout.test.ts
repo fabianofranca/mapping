@@ -433,3 +433,168 @@ describe('notices that stay cite the decision', () => {
     expect(text(notice!.ref)).toContain(decision);
   });
 });
+
+/** The code params of the marking `C`, by name. */
+const codeOf = (p: Project) => Object.fromEntries(paramsOf(p).map((a) => [a.name, a]));
+const emitted = (typeId: string, values: Values) =>
+  codeOf(compose(typeId, values, [], { x: 0, y: 0, width: 200, height: 48 }));
+const fieldOf = (typeId: string, key: string) =>
+  typeOf(typeId).fields.find((f) => f.key === key) as unknown as {
+    codeOnly?: boolean;
+    default?: unknown;
+  };
+
+describe('parameters the library was missing', () => {
+  describe('lazy-vertical-grid: `columns` and the arrangements reach the code', () => {
+    it.each([
+      [{ columns: 3 }, 'GridCells.Fixed(3)'],
+      [{ columns: 3, minSize: 120 }, 'GridCells.Adaptive(120.dp)'],
+      [{ columns: 3, columnWidth: 100 }, 'GridCells.FixedSize(100.dp)'],
+      [{ minSize: 120, columnWidth: 100 }, 'GridCells.Adaptive(120.dp)'],
+    ])('%o gives columns = %s', (values, columns) => {
+      const params = paramsOf(compose('lazy-vertical-grid', values));
+      expect(params.filter((a) => a.name === 'columns').map((a) => a.value)).toEqual([
+        columns,
+      ]);
+    });
+
+    it('spacedBy in both arrangements', () => {
+      const params = emitted('lazy-vertical-grid', {
+        verticalArrangementSpacedBy: 8,
+        horizontalArrangementSpacedBy: 12,
+      });
+      expect(params.verticalArrangement!.value).toBe('Arrangement.spacedBy(8.dp)');
+      expect(params.horizontalArrangement!.value).toBe('Arrangement.spacedBy(12.dp)');
+    });
+  });
+
+  it('horizontal-pager: `snapPosition` is a code-only field', () => {
+    expect(fieldOf('horizontal-pager', 'snapPosition').codeOnly).toBe(true);
+    expect(fieldOf('horizontal-pager', 'snapPosition').default).toBeUndefined();
+    expect(
+      emitted('horizontal-pager', { snapPosition: 'Center' }).snapPosition!.value,
+    ).toBe('SnapPosition.Center');
+    expect(emitted('horizontal-pager', {}).snapPosition?.value ?? null).toBeNull();
+  });
+
+  describe('text', () => {
+    const NEW = [
+      'fontStyle',
+      'fontWeight',
+      'fontFamily',
+      'textDecoration',
+      'overflow',
+      'autoSize',
+    ];
+    const styleOf = (values: Values, size = { width: 200, height: 48 }) =>
+      textOf(alone('text', { text: 'Hi', ...values }, size), 'text').style;
+
+    it('the new fields have no default, draw nothing new and emit nothing', () => {
+      const plain = styleOf({});
+      expect(plain).toMatchObject({ italic: false, fontWeight: 400, fontSize: 16 });
+      expect(plain.decoration).toBeUndefined();
+      expect(plain.ellipsis).toBeUndefined();
+      const params = emitted('text', { text: 'Hi' });
+      for (const key of NEW) {
+        expect(fieldOf('text', key)).toBeDefined();
+        expect(fieldOf('text', key).default).toBeUndefined();
+        expect(fieldOf('text', key).codeOnly).toBeUndefined();
+        expect(params[key]?.value ?? null).toBeNull();
+      }
+    });
+
+    it.each([
+      ['fontStyle', 'Italic', { italic: true }, 'FontStyle.Italic'],
+      ['fontWeight', 'Bold', { fontWeight: 700 }, 'FontWeight.Bold'],
+      ['fontWeight', 'Thin', { fontWeight: 100 }, 'FontWeight.Thin'],
+      ['fontFamily', 'Serif', { fontFamily: 'serif' }, 'FontFamily.Serif'],
+      [
+        'fontFamily',
+        'Monospace',
+        { fontFamily: expect.stringContaining('monospace') as string },
+        'FontFamily.Monospace',
+      ],
+      [
+        'textDecoration',
+        'Underline',
+        { decoration: 'underline' },
+        'TextDecoration.Underline',
+      ],
+      [
+        'textDecoration',
+        'LineThrough',
+        { decoration: 'line-through' },
+        'TextDecoration.LineThrough',
+      ],
+      ['overflow', 'Ellipsis', { ellipsis: true }, 'TextOverflow.Ellipsis'],
+    ])('%s = %s is drawn and written', (key, value, style, code) => {
+      expect(styleOf({ [key]: value })).toMatchObject(style);
+      expect(emitted('text', { text: 'Hi', [key]: value })[key]!.value).toBe(code);
+    });
+
+    it('`fontFamily` names tokens only, never a literal family', () => {
+      const raw = JSON.parse(text('components/text.json')) as {
+        template: { children: { font: { family?: { cases: object } } }[] };
+      };
+      const cases = Object.values(raw.template.children[0]!.font.family!.cases);
+      expect(cases).toHaveLength(4);
+      for (const value of cases) expect(value).toHaveProperty('$token');
+    });
+
+    it('`overflow` with `maxLines` ends the last line in an ellipsis; `Clip` does not', () => {
+      expect(styleOf({ maxLines: 1, overflow: 'Ellipsis' })).toMatchObject({
+        maxLines: 1,
+        ellipsis: true,
+      });
+      expect(styleOf({ maxLines: 1, overflow: 'Clip' }).ellipsis).toBeUndefined();
+    });
+
+    it('`autoSize` shrinks the text to fit, not below 12 sp', () => {
+      const drawn = (values: Values) => {
+        const entry = findEntry(library, 'text')!;
+        const scene = drawIn(library, entry, values as never, 'light', {
+          width: 100,
+          height: 48,
+        });
+        expect((scene.warnings ?? []).join()).not.toContain('fitSizes');
+        return textOf(scene.root, 'text').style.fontSize;
+      };
+      const values = {
+        text: 'A headline that is long',
+        style: 'headlineLarge',
+        width: 'fixed',
+        fixedWidth: 100,
+        maxLines: 1,
+      };
+      expect(drawn(values)).toBe(32);
+      expect(drawn({ ...values, autoSize: 'true' })).toBe(12);
+      expect(drawn({ ...values, text: 'Hi', autoSize: 'true' })).toBe(32);
+      expect(drawn({ ...values, style: 'labelSmall', autoSize: 'true' })).toBe(11);
+      expect(emitted('text', { text: 'Hi', autoSize: 'true' }).autoSize!.value).toBe(
+        'TextAutoSize.StepBased()',
+      );
+      expect(
+        emitted('text', { text: 'Hi', autoSize: 'false' }).autoSize?.value ?? null,
+      ).toBeNull();
+    });
+  });
+
+  it.each([
+    ['AssistChip', 'AssistChipDefaults.assistChipElevation'],
+    ['ElevatedAssistChip', 'AssistChipDefaults.elevatedAssistChipElevation'],
+    ['FilterChip', 'FilterChipDefaults.filterChipElevation'],
+    ['ElevatedFilterChip', 'FilterChipDefaults.elevatedFilterChipElevation'],
+    ['InputChip', 'InputChipDefaults.inputChipElevation'],
+    ['SuggestionChip', 'SuggestionChipDefaults.suggestionChipElevation'],
+    ['ElevatedSuggestionChip', 'SuggestionChipDefaults.elevatedSuggestionChipElevation'],
+  ])('%s: the elevations are written inside the factory', (composable, factory) => {
+    const values = { composable, label: 'Ana', elevation: 2, pressedElevation: 4 };
+    const { elevation, pressedElevation } = emitted('chip', values);
+    expect(pressedElevation).toBeUndefined();
+    expect(elevation!.call).toBe(`androidx.compose.material3.${factory}`);
+    expect(elevation!.args!.map((a) => [a.name, a.value])).toEqual([
+      ['elevation', '2.dp'],
+      ['pressedElevation', '4.dp'],
+    ]);
+  });
+});
