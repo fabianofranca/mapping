@@ -263,7 +263,7 @@ describe('the review of a restored version', () => {
       await import('../../../src/ui/review/ProposalsWindow');
     const made = richScenario(RID);
     const h = await openReviewHarness({
-      project: made.project,
+      project: made.base,
       proposals: [made.proposal, { ...made.proposal, id: 'P2', title: 'By an agent' }],
     });
     const { useShowProblem } = await import('../../../src/ui/review/useReview');

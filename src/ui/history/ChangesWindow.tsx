@@ -583,13 +583,15 @@ function ChangesList({
       toggle(move.key, move.open);
       return;
     }
-    setCursor(move.key);
-    const row = rows.find((r) => r.key === move.key);
-    if (row?.kind === 'change') {
-      // The arrows only move and select; Enter and Space also open a row that is not a marking.
-      if (e.key === 'Enter' || e.key === ' ') activate(row);
-      else goRow(row);
-    }
+    moveTo(move.key, e.key);
+  };
+  // The arrows only move and select; Enter and Space also open a row that is not a marking.
+  const moveTo = (rowKey: string, pressed: string) => {
+    setCursor(rowKey);
+    const row = rows.find((r) => r.key === rowKey);
+    if (row?.kind !== 'change') return;
+    if (pressed === 'Enter' || pressed === ' ') activate(row);
+    else goRow(row);
   };
   const described = cursor !== null && cursorAt >= start && cursorAt < end;
 
