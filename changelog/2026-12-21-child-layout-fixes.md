@@ -1,4 +1,4 @@
-# Child layout fixes — [Não lançado] (épico `epic/child-layout-fixes`, PR #5719, MCP 0.139.1, schema v35)
+# Child layout fixes — 2026-12-21 (épico `epic/child-layout-fixes`, PR #5719, MCP 0.139.1, schema v35)
 
 ## Corrigido
 
