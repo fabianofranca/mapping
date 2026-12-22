@@ -112,9 +112,10 @@ describe('createEditDraft', () => {
     expect(draft.value.value).toEqual({ ...to, value: 'mine' });
   });
 
-  it('has no draft for a table or for an entity that is gone', () => {
+  it('has a draft for a table, and none for an entity that is gone', () => {
     const p = project();
-    expect(createEditDraft(p, values('rows'), undefined)).toBeNull();
+    // Decision 85 of #5731: a table is edited in the Table window, over its draft.
+    expect(createEditDraft(p, values('rows'), undefined)).not.toBeNull();
     expect(
       createEditDraft(p, change('annotation', 'GONE', 'values.text'), 'x'),
     ).toBeNull();

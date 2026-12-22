@@ -1631,7 +1631,6 @@
 .review-panel .layer-group-head > .tooltip-anchor,
 .review-panel .annotation-header .tooltip-anchor:has(.icon-button-danger),
 .review-panel .grid-foot,
-.review-panel .table-field-head > .button,
 .review-panel .child-actions {
   display: none;
 }

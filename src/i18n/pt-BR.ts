@@ -295,6 +295,7 @@ export const ptBR: Dictionary = {
   'tableWindow.objectPane': 'Campos de objeto de {row}',
   'tableWindow.openRowsOne': '1 linha ›',
   'tableWindow.edit': 'Editar tabela',
+  'tableWindow.open': 'Abrir tabela',
   'tableWindow.moreRows': 'e mais {count}',
   'tableWindow.openRow': 'Abrir a linha {row} na janela Tabela',
   'window.bottomTabs': 'Janelas inferiores',
