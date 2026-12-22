@@ -1,15 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   computeChanges,
   createMarking,
   renameMarking,
   setMarkingRect,
 } from '../../src/model';
-import {
-  incomingChanges,
-  incomingReviewProposal,
-  readIncoming,
-} from '../../src/store/mergeIncoming';
+import { incomingChanges, incomingReviewProposal } from '../../src/store/mergeIncoming';
 import { isMergeProposal } from '../../src/ui/review/mergeText';
 import { sampleProject } from '../model/fixtures';
 
@@ -66,21 +62,6 @@ describe('incomingChanges', () => {
     const before = JSON.stringify([head, added]);
     incomingChanges(head, added, null);
     expect(JSON.stringify([head, added])).toBe(before);
-  });
-});
-
-describe('readIncoming', () => {
-  it('reads HEAD through the history and returns the project it read with the changes', async () => {
-    const history = { readHeadProject: vi.fn().mockResolvedValue(head) };
-    const out = await readIncoming(history, added, null);
-    expect(history.readHeadProject).toHaveBeenCalledTimes(1);
-    expect(out?.head).toBe(head);
-    expect(out?.changes.some((c) => c.entityId === 'M9')).toBe(true);
-  });
-
-  it('is null when HEAD cannot be read', async () => {
-    const history = { readHeadProject: vi.fn().mockResolvedValue(null) };
-    expect(await readIncoming(history, added, null)).toBeNull();
   });
 });
 
