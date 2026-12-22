@@ -45,6 +45,7 @@ import { absoluteBoxes, walk } from '../../src/model/components/scene';
 import type { FrameNode, SceneNode, TextNode } from '../../src/model/components/scene';
 import { componentAnchorDefaults } from '../../src/model/components/anchor';
 import { defaultValues } from '../../src/model/libraryDrawing';
+import { drawWithItems } from './material3Children';
 
 const COMMIT = '5113b82a4ed6416d6344efa50e41db8cb65928ff';
 
@@ -85,7 +86,7 @@ const LAYERS: Record<string, string[]> = {
     ...['navigation-rail-item', 'wide-navigation-rail-item', 'short-navigation-bar'],
     ...['short-navigation-bar-item', 'navigation-drawer', 'navigation-drawer-item'],
     ...['tabs', 'tab', 'leading-icon-tab', 'bottom-app-bar'],
-    ...['carousel', 'pull-to-refresh', 'swipe-to-dismiss'],
+    ...['carousel', 'carousel-item', 'pull-to-refresh', 'swipe-to-dismiss'],
   ],
   flow: ['transition'],
 };
@@ -367,7 +368,7 @@ describe('Material 3 (Compose) library', () => {
         f.path.startsWith('docs/') &&
         !LIBRARY_DOCUMENTS.some((id) => f.path === `docs/${id}.md`),
     );
-    expect(docs).toHaveLength(60);
+    expect(docs).toHaveLength(61);
     for (const doc of docs) {
       const body = text(doc.path);
       // the translation of the docs words it in three ways ("the container density converts [it] to", "the container's density")
@@ -378,12 +379,12 @@ describe('Material 3 (Compose) library', () => {
     }
   });
 
-  it('has 60 types in the layout, content, components and flow layers, in order', () => {
+  it('has 61 types in the layout, content, components and flow layers, in order', () => {
     expect(spec.layers.map((l) => l.id)).toEqual(Object.keys(LAYERS));
     for (const layer of spec.layers) {
       expect(layer.annotationTypes.map((t) => t.id)).toEqual(LAYERS[layer.id]);
     }
-    expect(types).toHaveLength(60);
+    expect(types).toHaveLength(61);
   });
 
   it('validates with no error or warning at the three levels', () => {
@@ -392,9 +393,9 @@ describe('Material 3 (Compose) library', () => {
     expect(report.ok).toBe(true);
     expect(report.summary).toMatchObject({
       level: 3,
-      types: 60,
-      components: 59,
-      docs: 62,
+      types: 61,
+      components: 60,
+      docs: 63,
     });
     // The package validates with no warnings: the fonts come in it and a `variants` case no longer inherits a base
     // parameter that its own sheet lacks.
@@ -553,14 +554,7 @@ describe('Material 3 (Compose) library', () => {
     }
   });
 
-  it('bottom-sheet repeats the table rows (component with repeat); the navigation, tab, segmented and menu parents do not, their items are children', () => {
-    const catalog = sharedCatalog;
-    for (const id of ['bottom-sheet', 'carousel']) {
-      expect(findEntry(catalog, id)?.component?.formatVersion, id).toBeGreaterThanOrEqual(
-        2,
-      );
-      expect(text(`components/${id}.json`), id).toContain('"type": "repeat"');
-    }
+  it('no parent of items repeats table rows, their items are children', () => {
     // A4 and A5 of #5493: each item is a child marking of its own type, so no such parent repeats rows
     for (const id of [
       ...['navigation-bar', 'short-navigation-bar', 'navigation-rail'],
@@ -568,6 +562,7 @@ describe('Material 3 (Compose) library', () => {
       ...['navigation-rail-item', 'wide-navigation-rail-item', 'navigation-drawer-item'],
       ...['tabs', 'tab', 'leading-icon-tab', 'segmented-button', 'segmented-button-item'],
       ...['dropdown-menu', 'dropdown-menu-item'],
+      ...['bottom-sheet', 'carousel', 'carousel-item'],
     ])
       expect(text(`components/${id}.json`), id).not.toContain('"type": "repeat"');
   });
@@ -604,7 +599,8 @@ describe('Material 3 (Compose) library', () => {
         }
       });
     }
-    expect(checked.sort()).toEqual(['bottom-sheet', 'carousel']);
+    // A6 of #5493: the last two such types take their items as children
+    expect(checked).toEqual([]);
   });
 });
 
@@ -1648,7 +1644,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     },
     {
       type: 'bottom-sheet',
-      field: 'items',
       old: 'compose: a `ListItem` without `colors` paints a `surface` strip, slightly lighter than the sheet; to hide it pass `ListItemDefaults.colors(containerColor = Color.Transparent)` (no field for it)',
     },
     {
@@ -2041,11 +2036,11 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
         );
       };
       for (const mode of MODES) {
-        const sheet = drawIn(
-          sharedCatalog,
-          entryOf('bottom-sheet'),
-          vals({ title: 'Share', items: [{ label: 'Edit', icon: 'edit' }] }),
+        const sheet = drawWithItems(
+          'bottom-sheet',
+          { title: 'Share', items: [{ label: 'Edit', icon: 'edit' }] },
           mode,
+          { width: 412, height: 320 },
         );
         const item = solid(first(sheet.root, 'item').fills);
         const listItem = drawIn(
@@ -2452,14 +2447,14 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       }
     });
 
-    it('carousel: just above preferredItemWidth the first item collapses to 0 wide and 1.5x keeps one large', () => {
+    it('carousel: just above preferredItemWidth the first item collapses to 1 wide and 1.5x keeps one large', () => {
       const items = Array.from({ length: 8 }, (_, i) => ({
         image: `https://e.com/${i}.jpg`,
         label: `Item ${i}`,
       }));
       for (const mode of MODES) {
         const widths = (width: number) => {
-          const d = drawAtBox(
+          const d = drawWithItems(
             'carousel',
             {
               composable: 'HorizontalMultiBrowseCarousel',
@@ -2475,12 +2470,25 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
         // HC2 of #5611, checked against Compose material3 1.4.0 (5113b82a): carousel/Keylines.kt:46-150 and
         // Arrangement.kt:98-146 give [152, 40] here (one large item and one small, never a 0 first item): this pin keeps
         // the rule's value, and the library mismatch (carousel.json) goes to #5493.
-        expect(widths(200), `200 ${mode}`).toEqual([0, 136, 48]);
-        expect(widths(214)[0], `214 ${mode}`).toBe(0);
-        expect(widths(215)[0], `215 ${mode}`).toBeGreaterThan(0);
+        // A6 of #5493: the item is a child marking and a marking is at least 1 wide, so the collapsed first item is 1
+        // (the table drew 0) and the edge item after it is 1 narrower (47, not 48).
+        expect(widths(200), `200 ${mode}`).toEqual([1, 136, 47]);
+        expect(widths(214)[0], `214 ${mode}`).toBe(1);
+        expect(widths(215)[0], `215 ${mode}`).toBeGreaterThan(1);
         expect(widths(280), `280 ${mode}`).toEqual([216, 56]);
-        expect(widths(291), `291 ${mode}`).toEqual([152.5, 82.5, 40]);
-        expect(widths(292), `292 ${mode}`).toEqual([153.2, 82.8, 40]);
+        // A marking's rect is whole pixels, so each item is within half a pixel of the keyline width.
+        for (const [width, want] of [
+          [291, [152.5, 82.5, 40]],
+          [292, [153.2, 82.8, 40]],
+        ] as const) {
+          const got = widths(width);
+          expect(got, `${width} ${mode}`).toHaveLength(want.length);
+          want.forEach((w, i) =>
+            expect(Math.abs(got[i]! - w), `${width} ${mode} ${i}`).toBeLessThanOrEqual(
+              0.5,
+            ),
+          );
+        }
       }
     });
 
@@ -2490,7 +2498,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
         label: `Item ${i}`,
       }));
       for (const mode of MODES) {
-        const unc = drawAtBox(
+        const unc = drawWithItems(
           'carousel',
           {
             composable: 'HorizontalUncontainedCarousel',
@@ -2502,7 +2510,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
           { width: 360, height: 205 },
         );
         expect(named(unc.root, 'item').map((n) => n.width)).toEqual([140, 140, 56]);
-        const hero = drawAtBox(
+        const hero = drawWithItems(
           'carousel',
           { composable: 'HorizontalCenteredHeroCarousel', itemSpacing: 8, items },
           mode,

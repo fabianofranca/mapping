@@ -46,6 +46,14 @@ const component = (id: string): Rec => JSON.parse(text(`components/${id}.json`))
 /** The catalog is built once, at collection time: building it inside the test took over 5 s with coverage on in CI. */
 const shared = buildCatalog(files);
 
+/** A6 of #5493: the `items` table of the bottom sheet and of the carousel is child markings now. */
+function withoutItems(component: Rec): Rec {
+  const { items: _rows, ...preview } = component.preview as Rec;
+  void _rows;
+  const fields = (component.fields as Rec[]).filter((f) => f.key !== 'items');
+  return { ...component, fields, preview };
+}
+
 describe('M5 — surfaces and selectors in format 4', () => {
   it.each(M5)('%s is format 4, with no literal color and no literal family', (id) => {
     const raw = text(`components/${id}.json`);
@@ -62,7 +70,7 @@ describe('M5 — surfaces and selectors in format 4', () => {
   it.each(M5)(
     '%s: fields, examples, preview, minSize and size equal to those of v1',
     (id) => {
-      const before = (v1.components as Record<string, Rec>)[id]!;
+      const before = withoutItems((v1.components as Record<string, Rec>)[id]!);
       const type = rawTypes[id]!;
       const now = component(id);
       const { actual, expected } = v1WithEstados(id, type, before);
@@ -104,11 +112,11 @@ describe('M5 — surfaces and selectors in format 4', () => {
     expect(withoutFieldOnlyInCode(report.warnings)).toEqual([]);
   }, 30_000);
 
-  it('all 59 components are format 4, with no literal color and no literal family', () => {
+  it('all 60 components are format 4, with no literal color and no literal family', () => {
     const ids = files
       .map((f) => /^components\/([^/]+)\.json$/.exec(f.path)?.[1])
       .filter((id): id is string => id !== undefined);
-    expect(ids).toHaveLength(59);
+    expect(ids).toHaveLength(60);
     for (const id of ids) {
       const raw = text(`components/${id}.json`);
       expect([4, 5, 6, 7], id).toContain(component(id).formatVersion);

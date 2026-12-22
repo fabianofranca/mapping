@@ -121,26 +121,17 @@ beforeAll(async () => {
     recursive: true,
   });
 
-  // The bottom sheet example with text in the `items` (table) field: the validator refuses it.
-  cpSync(
-    'libraries/material3-compose',
-    join(root, 'text-in-table', 'material3-compose'),
-    {
-      recursive: true,
-    },
-  );
-  const tableSpec = join(
-    root,
-    'text-in-table',
-    'material3-compose',
-    'material3-compose.spec.json',
-  );
+  // The note example with text in the `rows` (table) field: the validator refuses it. A6 (#5493) left Material 3
+  // without table fields, so the notes library holds the case.
+  cpSync('libraries/notes', join(root, 'text-in-table', 'notes'), { recursive: true });
+  cpSync('libraries/notes', join(root, 'compose', 'notes'), { recursive: true });
+  const tableSpec = join(root, 'text-in-table', 'notes', 'notes.spec.json');
   const tableJson = JSON.parse(readFileSync(tableSpec, 'utf8')) as {
     layers: { annotationTypes: { id: string; examples: { values: unknown }[] }[] }[];
   };
   for (const layer of tableJson.layers) {
-    const sheet = layer.annotationTypes.find((t) => t.id === 'bottom-sheet');
-    if (sheet) sheet.examples[0]!.values = { items: 'text' };
+    const note = layer.annotationTypes.find((t) => t.id === 'note');
+    if (note) note.examples[0]!.values = { rows: 'text' };
   }
   writeFileSync(tableSpec, JSON.stringify(tableJson));
 
@@ -613,13 +604,13 @@ describe('validate_library', () => {
   it('text in an example table field: only the message, without code (EX5)', async () => {
     const result = ok(
       await mcp.call<Validated>('validate_library', {
-        path: 'text-in-table/material3-compose',
+        path: 'text-in-table/notes',
       }),
     );
     expect(result.valid).toBe(false);
     const issue = result.errors.find((e) => e.message.includes('takes only the list'));
     expect(issue?.message).toBe('a "table" field takes only the list of rows');
-    expect(issue?.path).toMatch(/examples\[0\]\.values\.items$/);
+    expect(issue?.path).toMatch(/examples\[0\]\.values\.rows$/);
     expect(Object.keys(issue ?? {}).sort()).toEqual([
       'file',
       'message',
@@ -776,24 +767,17 @@ describe('list_components and get_component', () => {
     expect('usage' in got).toBe(false);
   });
 
-  // A5 (#5493): the tabs have no table anymore (the tabs are child markings); the bottom sheet keeps one.
-  it('get_component of bottom-sheet: each example brings the items rows as they are in the file (EX5)', async () => {
+  // A6 (#5493): Material 3 has no table fields anymore, so the notes library holds the case.
+  it('get_component of note: each example brings the table rows as they are in the file (EX5)', async () => {
     const got = ok(
       await mcp.call<Component>('get_component', {
-        path: 'compose/material3-compose',
-        type: 'bottom-sheet',
+        path: 'compose/notes',
+        type: 'note',
       }),
     );
-    expect(got.examples).toHaveLength(2);
-    for (const example of got.examples) {
-      const items = example.values?.items;
-      expect(Array.isArray(items), example.name).toBe(true);
-      expect((items as { label: string }[]).map((r) => r.label).slice(0, 2)).toEqual([
-        'Favorites',
-        'Edit',
-      ]);
-      expect(JSON.stringify(items), example.name).not.toContain('_id');
-    }
+    const rows = got.examples.map((e) => e.values?.rows).filter(Boolean);
+    expect(rows).toEqual([[{ key: 'plan', value: 'free' }]]);
+    expect(JSON.stringify(rows)).not.toContain('_id');
   });
 
   it('by project and specId (the copy applied in specs/<folder>/)', async () => {

@@ -4,7 +4,7 @@ The **supporting pane** layout of Material 3's canonical layouts in a compact wi
 
 ## What the pattern builds
 
-A `scaffold` with a `top-app-bar` in its top bar; in its content, a `column` of `text`s with the main content and a standard `bottom-sheet` holding the supporting material as rows. Replace the example text with your own. The pattern has no geometry: sizes come from each type and each position from its parent's slot.
+A `scaffold` with a `top-app-bar` in its top bar; in its content, a `column` of `text`s with the main content and a standard `bottom-sheet` holding the supporting material as `list-item`s in its content slot. Replace the example text with your own. The pattern has no geometry: sizes come from each type and each position from its parent's slot.
 
 ## States
 

@@ -6,6 +6,7 @@ import type { SceneNode } from '../../src/model/components/scene';
 import { resolveSizing } from '../../src/model/components/sizing';
 import { gitShowAtHead } from '../support/gitBaseline';
 import { drawIn, files } from '../support/material3Library';
+import { drawWithItems } from './material3Children';
 
 const catalog = buildCatalog(files);
 type Values = Record<string, unknown>;
@@ -29,11 +30,15 @@ const ITEMS = [
   { image: 'c', label: 'C' },
 ];
 
+// The items are `carousel-item` children (A6 of #5493).
+const drawCarousel = (values: Values) =>
+  drawWithItems('carousel', values, 'light', { width: 360, height: 205 });
+
 describe('carousel (CL1.2, CL1.5)', () => {
   it('CL1.2: a maxItemWidth of 0 or -8, with and without spacing, lays out finite, positive items', () => {
     for (const maxItemWidth of [0, -8])
       for (const itemSpacing of [0, 8]) {
-        const d = draw('carousel', {
+        const d = drawCarousel({
           items: ITEMS,
           composable: 'HorizontalCenteredHeroCarousel',
           maxItemWidth,
@@ -47,7 +52,7 @@ describe('carousel (CL1.2, CL1.5)', () => {
   });
 
   it('CL1.2: a preferred width and a spacing of 0 lay out finite items', () => {
-    const d = draw('carousel', { items: ITEMS, preferredItemWidth: 0, itemSpacing: 0 });
+    const d = drawCarousel({ items: ITEMS, preferredItemWidth: 0, itemSpacing: 0 });
     for (const n of all(d.root)) expect(finite(n), n.name).toBe(true);
     expect(named(d.root, 'item')[0]!.width).toBeGreaterThan(0);
   });

@@ -57,7 +57,8 @@ const defaultOf = (id: string, axis: SizingAxis): string => DEFAULT[id]?.[axis] 
 const WRAP: Record<string, Partial<Record<SizingAxis, Spec>>> = {
   spacer: { width: 96, height: 24 },
   image: { width: 160, height: 120 },
-  carousel: { height: 205 },
+  // A6 (#5565): the carousel keeps its own width too: hugging its item children never converged.
+  carousel: { width: 360, height: 205 },
   'swipe-to-dismiss': { height: 72 },
   'search-bar': { height: 64 },
   // The height by style (outlined 64 / 84 with supporting text, else 56 / 76), here the plain `filled` one.

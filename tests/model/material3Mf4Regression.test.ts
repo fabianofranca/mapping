@@ -11,6 +11,7 @@ import { buildCatalog, findEntry } from '../../src/model/catalog';
 import type { SceneNode } from '../../src/model/components/scene';
 import { drawIn, files } from '../support/material3Library';
 import { currentExampleName, currentNodeName } from '../support/material3OldNames';
+import { drawWithItems } from './material3Children';
 
 const TOUCHED = [
   'surface',
@@ -101,7 +102,8 @@ const EXCEPTIONS = {
   },
   // SL7 (#1080): the `content` slot, the wrapper of the default content and the `items (default)` frame enter the scene; the
   // rows stay in the same place.
-  'bottom-sheet': { rename: {}, drop: ['content', 'frame', 'items (default)'] },
+  // A6 of #5493: the rows are child markings, so the frame that stacked the table's rows (`itens`) goes with the slot.
+  'bottom-sheet': { rename: {}, drop: ['content', 'itens'] },
   // Card: the `recorte` frame (top corners of the media by the Card radius, even with the shadow widening the straight
   // clip of the root) wraps the `corpo`, in the same box as it; the rest of the scene stays equal (checked by
   // `material3CardMediaCorners.test.ts`).
@@ -248,6 +250,49 @@ function normalize(id: string, recs: Rec[]): Rec[] {
     .map((r): Rec => [r[0], rename[r[1]] ?? r[1], r[2], r[3], r[4], r[5]]);
 }
 
+/** The rows the recorded scenes of the bottom sheet had, now `list-item` children (A6 of #5493). */
+const SHEET_ROWS = [
+  { label: 'Favorites', icon: 'favorite' },
+  { label: 'Edit', icon: 'edit' },
+  { label: 'Settings', icon: 'settings' },
+];
+/** Of each row, what the recording has: the row, its icon (group and path) and its label (the list item's `title`). */
+const ROW_NODES = ['item', 'title', 'icon-path', ...SHEET_ROWS.map((r) => r.icon)];
+
+function sheetWithRows(values: Record<string, unknown>, mode: 'light' | 'dark'): Rec[] {
+  const { root } = drawWithItems('bottom-sheet', { ...values, items: SHEET_ROWS }, mode, {
+    width: 412,
+    height: null,
+  });
+  const recs: Rec[] = [];
+  for (const node of [root, ...root.children]) {
+    if (node !== root && node.name !== 'item') {
+      flatten(node, 0, 0, recs, []);
+      continue;
+    }
+    if (node === root) {
+      // The table drew at the component's 320; the marking hugs its rows now.
+      recs.push([node.type, node.name, 0, 0, node.width, 320]);
+      continue;
+    }
+    const row: Rec[] = [];
+    flatten(node, 0, 0, row, []);
+    recs.push(
+      ...row
+        .filter((r) => ROW_NODES.includes(r[1]))
+        .map((r): Rec => [
+          r[0],
+          r[1] === 'title' ? 'label' : r[1],
+          r[2],
+          r[3],
+          r[4],
+          r[5],
+        ]),
+    );
+  }
+  return recs;
+}
+
 function sceneOf(
   catalog: ReturnType<typeof buildCatalog>,
   id: string,
@@ -267,13 +312,15 @@ function sceneOf(
       );
       const values = { ...current, ...recorded?.[1] };
       const recs: Rec[] = [];
-      flatten(
-        drawIn(catalog, entry!, values as never, mode).root,
-        0,
-        0,
-        recs,
-        SKIP_CHILDREN[id] ?? [],
-      );
+      if (id === 'bottom-sheet') recs.push(...sheetWithRows(values, mode));
+      else
+        flatten(
+          drawIn(catalog, entry!, values as never, mode).root,
+          0,
+          0,
+          recs,
+          SKIP_CHILDREN[id] ?? [],
+        );
       result[`${id}|${mode}|${name}`] = normalize(id, undoTouchTarget(id, recs));
     }
   }

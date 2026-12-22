@@ -15016,27 +15016,6 @@
               ]
             },
             {
-              "key": "items",
-              "label": "items",
-              "type": "table",
-              "columns": [
-                {
-                  "key": "label",
-                  "label": "Label",
-                  "type": "string",
-                  "required": true,
-                  "description": "Text of the action."
-                },
-                {
-                  "key": "icon",
-                  "label": "Icon",
-                  "type": "icon",
-                  "description": "Icon of the action. Empty = no icon."
-                }
-              ],
-              "description": "Actions of the sheet, one per row."
-            },
-            {
               "key": "sheetMaxWidth",
               "label": "sheetMaxWidth",
               "type": "number",
@@ -15320,14 +15299,14 @@
             "compose": {
               "symbol": "androidx.compose.material3.ModalBottomSheet",
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/ModalBottomSheet.kt",
-              "notes": "Requires @OptIn(ExperimentalMaterial3Api::class). `onDismissRequest` and `sheetState = rememberModalBottomSheetState()` connect to the screen's logic, and the scrim is drawn by the composable itself. The `content` (a Column) carries the `title` in `Text` with `MaterialTheme.typography.titleLarge` and, for each row of `items`, `ListItem(headlineContent = { Text(<label>) }, leadingContent = { Icon(Icons.Filled.<icon>, contentDescription = null) })`. With `dragHandle` set to `false`, pass `dragHandle = null`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "notes": "Requires @OptIn(ExperimentalMaterial3Api::class). `onDismissRequest` and `sheetState = rememberModalBottomSheetState()` connect to the screen's logic, and the scrim is drawn by the composable itself. The `content` (a Column) carries the `title` in `Text` with `MaterialTheme.typography.titleLarge` followed by the calls of its children (each `list-item` writes its own `ListItem`). With `dragHandle` set to `false`, pass `dragHandle = null`.",
               "variants": {
                 "field": "composable",
                 "cases": {
                   "BottomSheetScaffold": {
                     "symbol": "androidx.compose.material3.BottomSheetScaffold",
                     "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/BottomSheetScaffold.kt",
-                    "notes": "Requires @OptIn(ExperimentalMaterial3Api::class). The sheet content goes in `sheetContent = { … }` (a Column with the `title` and the `items`, as in the modal) and `sheetPeekHeight = <sheetPeekHeight>.dp`; the screen content behind the sheet goes in `content = { innerPadding -> … }`. With `dragHandle` set to `false`, pass `sheetDragHandle = null`; `scaffoldState = rememberBottomSheetScaffoldState()` connects to the screen's logic.",
+                    "notes": "Requires @OptIn(ExperimentalMaterial3Api::class). The sheet content goes in `sheetContent = { … }` (a Column with the `title` and the children, as in the modal) and `sheetPeekHeight = <sheetPeekHeight>.dp`; the screen content behind the sheet goes in `content = { innerPadding -> … }`. With `dragHandle` set to `false`, pass `sheetDragHandle = null`; `scaffoldState = rememberBottomSheetScaffoldState()` connects to the screen's logic.",
                     "params": {
                       "sheetPeekHeight": "sheetPeekHeight",
                       "sheetShape": "sheetShape",
@@ -15580,21 +15559,7 @@
               "values": {
                 "title": "Share",
                 "composable": "ModalBottomSheet",
-                "dragHandle": "true",
-                "items": [
-                  {
-                    "label": "Favorites",
-                    "icon": "favorite"
-                  },
-                  {
-                    "label": "Edit",
-                    "icon": "edit"
-                  },
-                  {
-                    "label": "Settings",
-                    "icon": "settings"
-                  }
-                ]
+                "dragHandle": "true"
               }
             },
             {
@@ -15602,21 +15567,7 @@
               "values": {
                 "title": "Details",
                 "composable": "BottomSheetScaffold",
-                "sheetPeekHeight": 96,
-                "items": [
-                  {
-                    "label": "Favorites",
-                    "icon": "favorite"
-                  },
-                  {
-                    "label": "Edit",
-                    "icon": "edit"
-                  },
-                  {
-                    "label": "Settings",
-                    "icon": "settings"
-                  }
-                ]
+                "sheetPeekHeight": 96
               }
             }
           ],
@@ -27779,28 +27730,6 @@
           "doc": "docs/carousel.md",
           "fields": [
             {
-              "key": "items",
-              "label": "items",
-              "type": "table",
-              "required": true,
-              "description": "One carousel item per row, in the order they appear.",
-              "columns": [
-                {
-                  "key": "image",
-                  "label": "Image (URL)",
-                  "type": "string",
-                  "required": true,
-                  "description": "https:// address of the item's image. Empty = the placeholder in place of the image."
-                },
-                {
-                  "key": "label",
-                  "label": "Label",
-                  "type": "string",
-                  "description": "Text over the image, at the base of the item. Empty = no text."
-                }
-              ]
-            },
-            {
               "key": "composable",
               "label": "composable",
               "type": "enum",
@@ -27917,7 +27846,7 @@
                 "contentPaddingHorizontal": "contentPadding.horizontal",
                 "contentPaddingVertical": "contentPadding.vertical"
               },
-              "notes": "Requires @OptIn(ExperimentalMaterial3Api::class) (the three carousels, the `CarouselState` and the `CarouselItemScope` are experimental at the pinned commit). `state = rememberCarouselState { <number of rows of items> }` (the `itemCount` is the trailing lambda) and `content = { index -> … }` draws the item `items[index]`, inside the `CarouselItemScope`: a remote image with the app's loader (for example Coil `AsyncImage(model = <image>, contentDescription = <label>, contentScale = ContentScale.Crop, modifier = Modifier.height(205.dp).maskClip(MaterialTheme.shapes.extraLarge))`, outside androidx); `maskClip` belongs to the item's scope and gives the clip that follows the scroll; a filled `label` becomes a `Text(<label>)` over the image, in a `Box`. The item width is a required parameter depending on the style: `preferredItemWidth = <preferredItemWidth>.dp` in multi-browse and `itemWidth = <itemWidth>.dp` in uncontained; centered-hero takes no width (the optional `maxItemWidth` is not mapped). `itemSpacing` becomes `<itemSpacing>.dp`. The height comes from the item (`Modifier.height(…)`), not from the carousel. Size: `fillMaxWidth` becomes `Modifier.fillMaxWidth()` and `fillMaxHeight` becomes `Modifier.fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and the marking's `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row or Column).",
+              "notes": "Requires @OptIn(ExperimentalMaterial3Api::class) (the three carousels, the `CarouselState` and the `CarouselItemScope` are experimental at the pinned commit). `state = rememberCarouselState { <number of children> }` (the `itemCount` is the trailing lambda) and `content = { index -> … }` draws the item of the child at `index`, inside the `CarouselItemScope` (see `carousel-item`). The item width is a required parameter depending on the style: `preferredItemWidth = <preferredItemWidth>.dp` in multi-browse and `itemWidth = <itemWidth>.dp` in uncontained; centered-hero takes no width (the optional `maxItemWidth` is not mapped). `itemSpacing` becomes `<itemSpacing>.dp`. The height comes from the item (`Modifier.height(…)`), not from the carousel. Size: `fillMaxWidth` becomes `Modifier.fillMaxWidth()` and `fillMaxHeight` becomes `Modifier.fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and the marking's `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row or Column).",
               "variants": {
                 "field": "composable",
                 "cases": {
@@ -27971,21 +27900,7 @@
                 "preferredItemWidth": 186,
                 "itemSpacing": 8,
                 "width": "fillMaxWidth",
-                "height": "fixed",
-                "items": [
-                  {
-                    "image": "https://example.com/praia.jpg",
-                    "label": "Beach"
-                  },
-                  {
-                    "image": "https://example.com/serra.jpg",
-                    "label": "Mountains"
-                  },
-                  {
-                    "image": "https://example.com/cidade.jpg",
-                    "label": "City"
-                  }
-                ]
+                "height": "fixed"
               }
             },
             {
@@ -27995,21 +27910,7 @@
                 "itemWidth": 140,
                 "itemSpacing": 12,
                 "width": "fillMaxWidth",
-                "height": "fixed",
-                "items": [
-                  {
-                    "image": "https://example.com/praia.jpg",
-                    "label": "Beach"
-                  },
-                  {
-                    "image": "https://example.com/serra.jpg",
-                    "label": "Mountains"
-                  },
-                  {
-                    "image": "https://example.com/cidade.jpg",
-                    "label": "City"
-                  }
-                ]
+                "height": "fixed"
               }
             },
             {
@@ -28018,21 +27919,7 @@
                 "composable": "HorizontalCenteredHeroCarousel",
                 "itemSpacing": 8,
                 "width": "fillMaxWidth",
-                "height": "fixed",
-                "items": [
-                  {
-                    "image": "https://example.com/praia.jpg",
-                    "label": "Beach"
-                  },
-                  {
-                    "image": "https://example.com/serra.jpg",
-                    "label": "Mountains"
-                  },
-                  {
-                    "image": "https://example.com/cidade.jpg",
-                    "label": "City"
-                  }
-                ]
+                "height": "fixed"
               }
             }
           ],
@@ -28046,6 +27933,63 @@
               "kind": "diverges",
               "message": "compose: the drawing is the unscrolled state: centered-hero centers the large item (Compose snaps it to the start), uncontained shows the remaining edge item",
               "ref": "docs/carousel.md"
+            }
+          ],
+          "slots": [
+            {
+              "id": "content",
+              "name": "Items",
+              "description": "The items (the `content` lambda of the carousel).",
+              "accepts": ["carousel-item"]
+            }
+          ]
+        },
+        {
+          "id": "carousel-item",
+          "name": "Carousel item",
+          "description": "One item of a carousel: an image with an optional label over its base.",
+          "usage": {
+            "when": "An item of a `carousel`: one per image, inside the carousel.",
+            "whenNot": "Outside a carousel: a card.",
+            "related": ["carousel", "card"]
+          },
+          "component": "components/carousel-item.json",
+          "doc": "docs/carousel-item.md",
+          "fields": [
+            {
+              "key": "image",
+              "label": "image",
+              "type": "string",
+              "required": true,
+              "description": "https:// address of the item's image. Empty = the placeholder in place of the image."
+            },
+            {
+              "key": "label",
+              "label": "label",
+              "type": "string",
+              "description": "Text over the image, at the base of the item. Empty = no text."
+            }
+          ],
+          "code": {
+            "compose": {
+              "symbol": "androidx.compose.material3.carousel.CarouselItemScope.maskClip",
+              "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/carousel/CarouselItemScope.kt",
+              "notes": "Written inside the carousel's `content` lambda, one branch per child in `position.index` order: a remote image with the app's loader (for example Coil `AsyncImage(model = <image>, contentDescription = <label>, contentScale = ContentScale.Crop, modifier = Modifier.height(205.dp).maskClip(MaterialTheme.shapes.extraLarge))`, outside androidx). `maskClip` belongs to the `CarouselItemScope` and gives the clip that follows the scroll; a filled `label` becomes a `Text(<label>)` over the image, in a `Box`. The width is not written on the item: the carousel gives it."
+            }
+          },
+          "examples": [
+            {
+              "name": "With label",
+              "values": {
+                "image": "https://example.com/praia.jpg",
+                "label": "Beach"
+              }
+            },
+            {
+              "name": "Image only",
+              "values": {
+                "image": "https://example.com/serra.jpg"
+              }
             }
           ]
         },
@@ -34782,6 +34726,28 @@
           }
         },
         {
+          "op": "rows-to-children",
+          "type": "bottom-sheet",
+          "field": "items",
+          "slot": "content",
+          "childType": "list-item",
+          "columns": {
+            "label": "headlineContent",
+            "icon": "leadingContentIcon"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "carousel",
+          "field": "items",
+          "slot": "content",
+          "childType": "carousel-item",
+          "columns": {
+            "image": "image",
+            "label": "label"
+          }
+        },
+        {
           "op": "field-to-marking",
           "type": "surface",
           "field": "weight",
@@ -35964,6 +35930,28 @@
             "leadingIcon": "leadingIcon",
             "trailingIcon": "trailingIcon",
             "enabled": "enabled"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "bottom-sheet",
+          "field": "items",
+          "slot": "content",
+          "childType": "list-item",
+          "columns": {
+            "label": "headlineContent",
+            "icon": "leadingContentIcon"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "carousel",
+          "field": "items",
+          "slot": "content",
+          "childType": "carousel-item",
+          "columns": {
+            "image": "image",
+            "label": "label"
           }
         },
         {
@@ -37152,6 +37140,28 @@
           }
         },
         {
+          "op": "rows-to-children",
+          "type": "bottom-sheet",
+          "field": "items",
+          "slot": "content",
+          "childType": "list-item",
+          "columns": {
+            "label": "headlineContent",
+            "icon": "leadingContentIcon"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "carousel",
+          "field": "items",
+          "slot": "content",
+          "childType": "carousel-item",
+          "columns": {
+            "image": "image",
+            "label": "label"
+          }
+        },
+        {
           "op": "field-to-marking",
           "type": "surface",
           "field": "weight",
@@ -38334,6 +38344,28 @@
             "leadingIcon": "leadingIcon",
             "trailingIcon": "trailingIcon",
             "enabled": "enabled"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "bottom-sheet",
+          "field": "items",
+          "slot": "content",
+          "childType": "list-item",
+          "columns": {
+            "label": "headlineContent",
+            "icon": "leadingContentIcon"
+          }
+        },
+        {
+          "op": "rows-to-children",
+          "type": "carousel",
+          "field": "items",
+          "slot": "content",
+          "childType": "carousel-item",
+          "columns": {
+            "image": "image",
+            "label": "label"
           }
         },
         {
