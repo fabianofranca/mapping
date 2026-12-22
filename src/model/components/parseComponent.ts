@@ -951,6 +951,14 @@ function checkInherit(value: unknown, version: unknown, out: Ctx): void {
   }
 }
 
+/** `provideTo` (format 7, D1 of #5608) on a slot: `"slot"`, only next to `provide`. */
+function checkProvideTo(value: Rec, path: string, out: Ctx): void {
+  if (!('provideTo' in value)) return;
+  const at = join(path, 'provideTo');
+  if (value.provideTo !== 'slot') return add(out, at, 'expected "slot"');
+  if (!('provide' in value)) add(out, at, 'provideTo is only valid with provide');
+}
+
 /** The slot's `provide` (v4): name → value, the name non-empty. */
 function checkProvide(value: unknown, path: string, out: Ctx): void {
   if (!isRecord(value)) return add(out, path, 'expected an object');
@@ -2072,7 +2080,16 @@ function checkNode(
       'curve',
       'mirror',
     ],
-    slot: ['label', 'layout', 'clip', 'provide', 'id', 'fallback', 'childOverflow'],
+    slot: [
+      'label',
+      'layout',
+      'clip',
+      'provide',
+      'provideTo',
+      'id',
+      'fallback',
+      'childOverflow',
+    ],
     repeat: [
       'field',
       'count',
@@ -2170,6 +2187,7 @@ function checkNode(
       if ('layout' in value) checkLayout(value.layout, join(path, 'layout'), out, true);
       if ('clip' in value) checkBoolExpr(value.clip, join(path, 'clip'), out);
       if ('provide' in value) checkProvide(value.provide, join(path, 'provide'), out);
+      checkProvideTo(value, path, out);
       if ('id' in value) checkSlotId(value.id, join(path, 'id'), out);
       if ('fallback' in value)
         checkFallback(
@@ -2712,6 +2730,22 @@ function weightFillVersionIssues(
       node.children.forEach((c: unknown, i) => walk(c, `${join(at, 'children')}[${i}]`));
     if (node.type === 'repeat') walk(node.template, join(at, 'template'));
     if (node.type === 'slot') walk(node.fallback, join(at, 'fallback'));
+  };
+  walk(template, 'template');
+  return out;
+}
+
+/** A slot's `provideTo` (v7, D1 of #5608) in a version before 7, at the key's path. */
+function provideToVersionIssues(version: unknown, template: unknown): ComponentIssue[] {
+  const out: ComponentIssue[] = [];
+  if (typeof version === 'number' && version >= COMPONENT_FORMAT_VERSION_SLOT_VALUES)
+    return out;
+  const walk = (node: unknown, at: string): void => {
+    if (!isRecord(node)) return;
+    if (node.type === 'slot' && 'provideTo' in node)
+      addIssue(out, join(at, 'provideTo'), V7_ONLY_MESSAGE);
+    if (Array.isArray(node.children))
+      node.children.forEach((c: unknown, i) => walk(c, `${join(at, 'children')}[${i}]`));
   };
   walk(template, 'template');
   return out;
@@ -4225,6 +4259,7 @@ function collectIssues(
     );
     issues.push(...fillMaxVersionIssues(version, template, input.sizing));
     issues.push(...weightFillVersionIssues(version, template, input));
+    issues.push(...provideToVersionIssues(version, template));
     issues.push(...layoutV5KeyIssues(version, template));
     issues.push(...shadowListVersionIssues(version, template));
     issues.push(...innerShadowVersionIssues(version, template));

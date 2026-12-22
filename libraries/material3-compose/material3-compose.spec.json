@@ -6404,8 +6404,7 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "description": "Content color used on the action icons. The action markings in `actions` do not read it in the drawing.",
-              "codeOnly": true
+              "description": "Content color used on the action icons: the children of the `actions` slot draw it (empty: on-surface-variant)."
             },
             {
               "key": "collapsedHeight",

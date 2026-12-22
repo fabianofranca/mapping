@@ -183,7 +183,7 @@ describe('M4 group A — top-app-bar', () => {
     }
   });
 
-  // B3 (#5565): without a `provide` on the slot (D1), the child buttons take the standard IconButton color.
+  // D1 (#5608): the `actions` slot provides its content color to the child buttons.
   it('24 actions as icon-button children, 48 areas flush right with a 4 margin', () => {
     for (const mode of MODES) {
       const d = topBarWithActions({ title: 'Home' }, ['search', 'more_vert'], mode);
@@ -191,7 +191,7 @@ describe('M4 group A — top-app-bar', () => {
         { x: 412 - 4 - 96, y: 8, width: 48, height: 48 },
         { x: 412 - 4 - 48, y: 8, width: 48, height: 48 },
       ]);
-      expect(solid(pathIn(d.actions[0]!).fills)).toBe(tok('on-surface', mode));
+      expect(solid(pathIn(d.actions[0]!).fills)).toBe(tok('on-surface-variant', mode));
       expect(pathIn(d.actions[1]!).width).toBe(24);
     }
   });

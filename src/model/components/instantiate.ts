@@ -157,6 +157,7 @@ import {
   extendProvided,
   fitInherited,
   providingSlot,
+  scopedSlots,
 } from './provided';
 import { resolveSizing } from './sizingResolve';
 import { slotKey } from './slots';
@@ -489,6 +490,8 @@ export interface Instantiated {
    * offers nothing.
    */
   readonly provides?: ProvidedValues;
+  /** What each slot with `provideTo` offers only to its own children, by `slotKey`; absent = none does. */
+  readonly slotProvides?: ReadonlyMap<string, ProvidedValues>;
   readonly warnings: readonly string[];
   /** The same warnings with code and parameters (the interface translates them): `warnings` = their texts. */
   readonly messages: readonly ModelMessage[];
@@ -5440,6 +5443,15 @@ function createEngine(
   const provides = (): ProvidedValues | undefined =>
     colorOffers(offeredBy(providingSlot(component)?.provide));
 
+  const slotProvides = (): ReadonlyMap<string, ProvidedValues> | undefined => {
+    const out = new Map<string, ProvidedValues>();
+    for (const slot of scopedSlots(component)) {
+      const offered = colorOffers(offeredBy(slot.provide));
+      if (offered !== undefined) out.set(slotKey(slot), offered);
+    }
+    return out.size === 0 ? undefined : out;
+  };
+
   const buildRoot = (box: Box): FrameNode =>
     filtered(
       component.template,
@@ -5452,6 +5464,7 @@ function createEngine(
     messages: messageSet.list,
     shortfalls,
     provides,
+    slotProvides,
     planFrame,
     intrinsicWidth,
     buildRoot,
@@ -5513,6 +5526,7 @@ export function instantiate(
     (e) => e.buildRoot(box),
   );
   const provides = engine.provides();
+  const slotProvides = engine.slotProvides();
   const messages = engine.messages();
   const firstBaseline = engine.rootBaseline(box);
   const links = linkBoxesOf(root);
@@ -5521,6 +5535,7 @@ export function instantiate(
     ...(firstBaseline === undefined ? {} : { firstBaseline }),
     ...(links.length === 0 ? {} : { links }),
     ...(provides === undefined ? {} : { provides }),
+    ...(slotProvides === undefined ? {} : { slotProvides }),
     warnings: textsOf(messages),
     messages,
     shortfalls: Object.fromEntries(engine.shortfalls),

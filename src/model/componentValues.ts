@@ -22,6 +22,8 @@ import { siblingFieldValues, usesSibling } from './components/sibling';
 import {
   extendProvided,
   NO_PROVIDED,
+  scopedOffersOf,
+  scopedSlots,
   slotFieldValues,
   slotOffersOf,
   slotReads,
@@ -618,14 +620,31 @@ export interface DrawingValuesOptions {
   readonly slotOffers?: ProvidedValues;
 }
 
+/**
+ * The slot (`slotKey`) of the marking `childId` in its parent, which draws `parent` with `values`; `undefined` when
+ * the drawing puts it in none. The drawing cache answers from the parent's drawing, the rest from the same assignment.
+ */
+export type SlotOfChild = (
+  parent: MarkingComponent,
+  values: FieldValues,
+  childId: string,
+) => string | undefined;
+
+/** An ancestor that draws a component, and its direct child on the way down to the marking. */
+interface Ancestor {
+  readonly mc: MarkingComponent;
+  readonly childId: string;
+}
+
 /** The components of the ancestor markings that draw one, from the top down (a cycle in the parents ends the walk). */
 function ancestorComponents(
   p: Project,
   componentOf: (markingId: string) => MarkingComponent | null,
   markingId: string,
-): MarkingComponent[] {
+): Ancestor[] {
   const markings = projectIndex(p).markings;
-  const chain: MarkingComponent[] = [];
+  const chain: Ancestor[] = [];
+  let childId = markingId;
   const seen = new Set<string>([markingId]);
   for (
     let id = markings.get(markingId)?.parentId ?? null;
@@ -634,7 +653,8 @@ function ancestorComponents(
   ) {
     seen.add(id);
     const mc = componentOf(id);
-    if (mc !== null) chain.unshift(mc);
+    if (mc !== null) chain.unshift({ mc, childId });
+    childId = id;
   }
   return chain;
 }
@@ -650,13 +670,14 @@ export function slotOffersFor(
   componentOf: (markingId: string) => MarkingComponent | null,
   markingId: string,
   component: ComponentFile,
+  slotOfChild: SlotOfChild,
   texts: LabelTexts = DEFAULT_LABEL_TEXTS,
   people?: PeopleLookup,
 ): ProvidedValues {
   if (slotReads(component).length === 0) return NO_PROVIDED;
   const chain = ancestorComponents(p, componentOf, markingId);
   let scope: ProvidedValues = NO_PROVIDED;
-  for (const mc of chain) {
+  for (const { mc, childId } of chain) {
     const { values } = drawingValues(p, mc.annotation, mc.type, texts, people, {
       component: mc.component,
       slotOffers: scope,
@@ -676,8 +697,21 @@ export function slotOffersFor(
             [sizeKey('height')]: rect.height / density,
           };
     scope = extendProvided(scope, slotOffersOf(mc.component, sized));
+    scope = extendProvided(scope, scopedOffers(mc, sized, childId, slotOfChild));
   }
   return scope;
+}
+
+/** What the slot the child is in offers only to it (`provideTo`); nothing without such a slot. */
+function scopedOffers(
+  mc: MarkingComponent,
+  values: FieldValues,
+  childId: string,
+  slotOfChild: SlotOfChild,
+): ProvidedValues | undefined {
+  if (scopedSlots(mc.component).length === 0) return undefined;
+  const key = slotOfChild(mc, values, childId);
+  return key === undefined ? undefined : scopedOffersOf(mc.component, values, key);
 }
 
 /** The `placeholder` of each field that declares one, under the reserved key `$placeholder` reads. */

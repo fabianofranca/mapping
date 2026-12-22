@@ -417,7 +417,16 @@ export const EXTRA_KEYS: Record<(typeof NODE_TYPES)[number], readonly string[]> 
     'curve',
     'mirror',
   ],
-  slot: ['label', 'layout', 'provide', 'clip', 'id', 'fallback', 'childOverflow'],
+  slot: [
+    'label',
+    'layout',
+    'provide',
+    'provideTo',
+    'clip',
+    'id',
+    'fallback',
+    'childOverflow',
+  ],
   repeat: [
     'field',
     'count',
