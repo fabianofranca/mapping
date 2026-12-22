@@ -344,6 +344,23 @@ describe('mergeSideOf', () => {
   it('ignores the changes that are not conflicts', () => {
     expect(side(['c1', 'x'], { c1: 'rejected', x: 'accepted' })).toBe('ours');
   });
+
+  // #5292: an edited conflict is neither Ours nor Theirs.
+  it('is edited for an accepted conflict with its own value', () => {
+    const edited = { c1: { state: 'accepted' as const, at, value: 'Mine' } };
+    expect(mergeSideOf(['c1'], { conflictIds, decisions: edited })).toBe('edited');
+  });
+
+  it('is mixed with edited and ours, and none while another conflict has no side', () => {
+    const edited = { state: 'accepted' as const, at, value: 'Mine' };
+    const ours = { state: 'rejected' as const, at };
+    expect(
+      mergeSideOf(['c1', 'c2'], { conflictIds, decisions: { c1: edited, c2: ours } }),
+    ).toBe('mixed');
+    expect(mergeSideOf(['c1', 'c2'], { conflictIds, decisions: { c1: edited } })).toBe(
+      'none',
+    );
+  });
 });
 
 // Stage #5731, decisions 42 and 43: a merge has no page tree, and each row says where it is.

@@ -158,3 +158,96 @@ describe('the bar', () => {
     expect(h.review.derived.counts.value.theirs).toBe(0);
   });
 });
+
+// #5292, #5296 item 1: an edited conflict is no side, and the side buttons keep it and say so.
+describe('an edited conflict', () => {
+  const KEPT = '1 edited conflict kept';
+
+  async function edit(h: Awaited<ReturnType<typeof openReviewHarness>>, count = 1) {
+    const ids = [...h.review.derived.conflictIds.value];
+    for (const id of ids.slice(0, count)) {
+      await act(async () => {
+        await h.review.decideEdited(id, `Mine ${id}`);
+      });
+    }
+    return ids;
+  }
+
+  const settle = () =>
+    act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+
+  const decisionOf = (h: Awaited<ReturnType<typeof openReviewHarness>>, id: string) =>
+    h.review.derived.proposal.value?.decisions[id];
+
+  const headerSide = () =>
+    document.querySelector('.review-header-actions [data-merge-side]') as HTMLElement;
+
+  async function openPanel() {
+    const { project, proposal } = mergeScenario();
+    return showReviewPanel(
+      { project, proposals: [proposal] },
+      { level: 'proposal', id: null },
+    );
+  }
+
+  it('leaves neither side pressed in the header, even when all are edited', async () => {
+    const h = await openPanel();
+    await edit(h, 2);
+    expect(headerSide().getAttribute('data-merge-side')).toBe('none');
+    expect(headerSide().querySelector('[aria-pressed="true"]')).toBeNull();
+  });
+
+  it('header Ours decides the others, keeps the edited one and says so', async () => {
+    const h = await openPanel();
+    const [first, second] = await edit(h);
+    act(() => {
+      (headerSide().querySelectorAll('button')[0] as HTMLButtonElement).click();
+    });
+    await settle();
+    expect(decisionOf(h, second!)?.state).toBe('rejected');
+    expect(decisionOf(h, first!)?.value).toBe(`Mine ${first}`);
+    expect(h.ui.toast.value).toBe(KEPT);
+  });
+
+  it('header Theirs decides nothing when every conflict is edited, and says so', async () => {
+    const h = await openPanel();
+    const ids = await edit(h, 2);
+    act(() => {
+      (headerSide().querySelectorAll('button')[1] as HTMLButtonElement).click();
+    });
+    await settle();
+    for (const id of ids) expect(decisionOf(h, id)?.value).toBe(`Mine ${id}`);
+    expect(h.ui.toast.value).toBe('2 edited conflicts kept');
+  });
+
+  it.each([
+    ['All ours', 'rejected'],
+    ['All theirs', 'accepted'],
+  ])('%s keeps it and says so', async (name, state) => {
+    const { project, proposal } = mergeScenario();
+    const h = await openReviewHarness({ project, proposals: [proposal] });
+    h.review.open('P1');
+    renderInEditor(h, <ReviewBar onExit={() => {}} />);
+    const [first, second] = await edit(h);
+    fireEvent.click(screen.getByRole('button', { name }));
+    await settle();
+    expect(decisionOf(h, second!)?.state).toBe(state);
+    expect(decisionOf(h, first!)?.value).toBe(`Mine ${first}`);
+    expect(h.ui.toast.value).toBe(KEPT);
+  });
+
+  it.each([
+    ['r', 'rejected'],
+    ['a', 'accepted'],
+  ])('the key %s on a level above a field keeps it and says so', async (key, state) => {
+    const h = await openPanel();
+    const [first, second] = await edit(h);
+    fireEvent.keyDown(document.body, { key });
+    await settle();
+    expect(decisionOf(h, second!)?.state).toBe(state);
+    expect(decisionOf(h, first!)?.value).toBe(`Mine ${first}`);
+    expect(h.ui.toast.value).toBe(KEPT);
+  });
+});

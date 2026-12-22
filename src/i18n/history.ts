@@ -117,6 +117,7 @@ export const historyEnUS = {
   'history.changes.side.none': 'No choice',
   'history.changes.side.ours': 'Ours',
   'history.changes.side.theirs': 'Theirs',
+  'history.changes.side.edited': 'Edited',
   'history.changes.side.mixed': 'Mixed',
   'history.changes.noParent':
     "This commit's parent cannot be read, so there is nothing to compare.",
@@ -613,6 +614,7 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.changes.side.none': 'Sem escolha',
   'history.changes.side.ours': 'Nosso',
   'history.changes.side.theirs': 'Deles',
+  'history.changes.side.edited': 'Editado',
   'history.changes.side.mixed': 'Misto',
   'history.changes.noParent':
     'O pai deste commit não pode ser lido, então não há com o que comparar.',

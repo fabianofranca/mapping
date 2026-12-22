@@ -1,7 +1,6 @@
 import { useContext, useId, useState } from 'preact/hooks';
 import { t, type TranslationKey } from '../../i18n';
 import {
-  bulkDecidable,
   changeLayerId,
   projectIndex,
   reviewKey,
@@ -41,11 +40,10 @@ import { RevisionLine } from './RevisedFlag';
 import {
   useDecidable,
   useDecide,
-  useDecideMany,
+  useDecideSides,
   useReviewNames,
   useReviewOrigin,
 } from './useReview';
-import { useReviewCommands } from './useReviewCommands';
 
 // Header for what is selected in the review Details (HANDOFF-REVIEW-DETAILS 5.4, 5.5
 // and 5.7, phase 9.6): what it is (changed, created or removed marking; image; proposal; the
@@ -245,7 +243,7 @@ export function IssueNotices({
 }) {
   const { review } = useEditor();
   const names = useReviewNames();
-  const decideMany = useDecideMany();
+  const decideSides = useDecideSides();
   const decidable = useDecidable();
   if (!names) return null;
   const words = ISSUE_EXITS[isMergeProposal(names.proposal) ? 'merge' : 'agent'];
@@ -271,7 +269,7 @@ export function IssueNotices({
                   <Button
                     size="sm"
                     disabled={!open}
-                    onClick={() => decideMany(issue.related, 'accepted')}
+                    onClick={() => decideSides(issue.related, 'accepted')}
                   >
                     <Icon name={words.acceptIcon} />
                     {exitLabel(names, issue.related, words.acceptMany, words.acceptOne)}
@@ -281,7 +279,7 @@ export function IssueNotices({
                   <Button
                     size="sm"
                     disabled={!open}
-                    onClick={() => decideMany(issue.changeIds, 'rejected')}
+                    onClick={() => decideSides(issue.changeIds, 'rejected')}
                   >
                     <Icon name={words.rejectIcon} />
                     {exitLabel(names, issue.changeIds, words.rejectMany, words.rejectOne)}
@@ -576,14 +574,17 @@ export function IdentityFlags({
   );
 }
 
-/** The side every conflict of the level shares, or `null` while they differ or one has none. */
+/** The side every conflict of the level shares, or `null` while they differ, one has none or one is edited. */
 function sharedSide(
-  p: { readonly decisions: Readonly<Record<string, { readonly state: string }>> },
+  p: Pick<Proposal, 'decisions'>,
   ids: readonly string[],
 ): DecisionValue {
   const first = p.decisions[ids[0] ?? '']?.state;
   if (first !== 'accepted' && first !== 'rejected') return null;
-  return ids.every((id) => p.decisions[id]?.state === first) ? first : null;
+  const shared = ids.every(
+    (id) => p.decisions[id]?.state === first && p.decisions[id]?.value === undefined,
+  );
+  return shared ? first : null;
 }
 
 /** Ours | Theirs in the header of a merge level: decides every conflict below it, in one decision. */
@@ -596,8 +597,7 @@ function MergeHeaderSide({
   readonly name: string;
   readonly disabled: boolean;
 }) {
-  const { review } = useEditor();
-  const { report } = useReviewCommands();
+  const decideSides = useDecideSides();
   const names = useReviewNames();
   if (!names) return null;
   return (
@@ -605,14 +605,7 @@ function MergeHeaderSide({
       value={sharedSide(names.proposal, ids)}
       name={name}
       disabled={disabled}
-      onDecide={(next) => {
-        const decidable = bulkDecidable(names.proposal, ids);
-        if (decidable.length === 0) return;
-        const targets = decidable.map((id): ReviewTarget => ({ level: 'change', id }));
-        void review.decideMany(targets, next).then((result) => {
-          if (result && !result.ok) report(result.error);
-        });
-      }}
+      onDecide={(next) => decideSides(ids, next)}
     />
   );
 }
