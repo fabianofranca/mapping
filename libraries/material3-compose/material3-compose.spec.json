@@ -24767,7 +24767,7 @@
               "key": "tonalElevation",
               "label": "tonalElevation",
               "type": "number",
-              "description": "Tonal elevation of the menu, in dp. When `containerColor` is `ColorScheme.surface`, a translucent overlay of the primary color is applied: the larger the value, the darker in the light theme and the lighter in the dark theme."
+              "description": "Tonal elevation of the menu, in dp. When `containerColor` is `surface`, a translucent overlay of the primary color is applied: the larger the value, the darker in the light theme and the lighter in the dark theme."
             },
             {
               "key": "shadowElevation",
