@@ -540,13 +540,14 @@ describe('a merge with no conflict (D9)', () => {
       noConflict: true,
       fastForward: false,
       review: true,
+      revision: 8,
     });
     fireEvent.click(reviewFirst() as HTMLElement);
     await flush();
     expect(history.spies.prepareMerge).toHaveBeenCalledWith(CAND('feature/x'), {
       review: true,
     });
-    expect(onPrepared).toHaveBeenCalledWith(true, null, true);
+    expect(onPrepared).toHaveBeenCalledWith(true, null, true, 8);
   });
 
   it('Merge directly prepares as before and goes to the commit', async () => {
@@ -563,7 +564,7 @@ describe('a merge with no conflict (D9)', () => {
     fireEvent.click(prepare());
     await flush();
     expect(history.spies.prepareMerge).toHaveBeenCalledWith(CAND('feature/x'));
-    expect(onPrepared).toHaveBeenCalledWith(true, null, false);
+    expect(onPrepared).toHaveBeenCalledWith(true, null, false, undefined);
   });
 
   it('pt-BR: Revisar antes and Mesclar direto', async () => {

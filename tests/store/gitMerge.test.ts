@@ -1225,7 +1225,8 @@ function harnessOf(
       if (options.adopt === 'conflict') return { ok: false, error: 'conflict' };
       root.put(MAPPING, serialize(project));
       adopted.push(project);
-      return { ok: true, revision: project.revision };
+      // Not the project's own: the outcome must carry what the session answered.
+      return { ok: true, revision: project.revision + 1 };
     },
     proposals: {
       create: async (proposal, files) => {
@@ -1329,6 +1330,7 @@ describe('prepareMerge, decision 25', () => {
       noConflict: false,
       fastForward: false,
       review: false,
+      revision: (harness.adopted[0]?.revision ?? 0) + 1,
     });
     expect(harness.created.map((p) => p.id)).toEqual(['merge-20261203-120000-abcd']);
     expect(harness.adopted).toHaveLength(1);
@@ -1464,6 +1466,16 @@ describe('prepareMerge, decision 25', () => {
     expect(harness.created).toEqual([]);
     expect(harness.adopted).toEqual([]);
     expect(await root.read('.git/MERGE_HEAD')).toBeNull();
+  });
+
+  it('a prepared merge carries the revision the session adopted', async () => {
+    const b = build(CLEAN_MERGE);
+    const { harness, outcome } = await prepared(b, {}, undefined, { review: true });
+    expect(harness.adopted).toHaveLength(1);
+    expect(outcome).toMatchObject({
+      status: 'prepared',
+      revision: (harness.adopted[0]?.revision ?? 0) + 1,
+    });
   });
 
   it('an adopt that fails leaves the merge in progress and says which step', async () => {

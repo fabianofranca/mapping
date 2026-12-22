@@ -41,6 +41,8 @@ export interface PrepareHandlers {
     noConflict: boolean,
     proposalId: string | null,
     review: boolean,
+    /** The revision the session adopted the merged project at. */
+    revision?: number,
   ) => void;
   /** The plan was recomputed and is no longer ready: the preview shows it instead. */
   readonly onPlan: (plan: UnpreparedPlan) => void;
@@ -55,7 +57,12 @@ function settle(result: PrepareMergeResult, handlers: PrepareHandlers): PrepareS
     const text = t('history.merge.incomplete', { step: incompleteStepText(result.step) });
     return { status: 'incomplete', text };
   } else if (result.status === 'prepared') {
-    handlers.onPrepared(result.noConflict, result.proposalId, result.review);
+    handlers.onPrepared(
+      result.noConflict,
+      result.proposalId,
+      result.review,
+      result.revision,
+    );
   }
   return IDLE;
 }

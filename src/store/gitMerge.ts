@@ -1108,6 +1108,8 @@ export type PrepareMergeOutcome =
       readonly noConflict: boolean;
       readonly fastForward: boolean;
       readonly review: boolean;
+      /** The revision the session adopted the merged project at; absent when there was nothing to adopt. */
+      readonly revision?: number;
     }
   /** The recomputed plan is not `ready` (a refusal, the terminal, or an error): nothing was written. */
   | { readonly status: 'plan'; readonly plan: UnpreparedPlan }
@@ -1154,34 +1156,38 @@ async function createMergeProposal(
   return created.ok ? null : incomplete('proposal', proposal.id, created.error);
 }
 
+/** What steps 3 and 4 leave: the adopted `revision`, or the outcome of the step that failed. */
+type Finished = { readonly revision?: number } | PrepareMergeOutcome;
+
 /** Step 4 of decision 25: the session adopts the merged project; with no proposal the index stages its file. */
 async function adoptMerged(
   env: MergeEnv,
   prepared: PreparedMerge,
   deps: MergeDeps,
   hooks: MergeHooks,
-): Promise<PrepareMergeOutcome | null> {
-  if (prepared.project === null) return null;
+): Promise<Finished> {
+  if (prepared.project === null) return {};
   const id = prepared.proposal?.id ?? null;
   const adopted = await deps.adoptProject(prepared.project);
   if (!adopted.ok) return incomplete('project', id, adopted.error);
   await hooks.afterAdopt?.();
-  if (id !== null) return null;
+  const done = { revision: adopted.revision };
+  if (id !== null) return done;
   const staged = await stageMergedMapping({
     root: env.root,
     mappingPath: prepared.mappingPath,
     ...(env.inflate ? { inflate: env.inflate } : {}),
   });
-  return staged.ok ? null : incomplete('stage', id, staged.refusal.kind);
+  return staged.ok ? done : incomplete('stage', id, staged.refusal.kind);
 }
 
-/** Steps 3 and 4 after the `.git` write; `null` when both went through. */
+/** Steps 3 and 4 after the `.git` write. */
 async function finishPrepare(
   env: MergeEnv,
   prepared: PreparedMerge,
   deps: MergeDeps,
   hooks: MergeHooks,
-): Promise<PrepareMergeOutcome | null> {
+): Promise<Finished> {
   const unproposed = await createMergeProposal(prepared, deps);
   if (unproposed !== null) return unproposed;
   await hooks.afterProposal?.();
@@ -1208,8 +1214,8 @@ async function runPrepare(
     ...(hooks.write ? { afterStep: hooks.write } : {}),
   });
   if (!written.ok) return { status: 'refused', refusal: written.refusal };
-  const unfinished = await finishPrepare(env, prepared, deps, hooks);
-  if (unfinished !== null) return unfinished;
+  const finished = await finishPrepare(env, prepared, deps, hooks);
+  if ('status' in finished) return finished;
   return {
     status: 'prepared',
     conflicts: plan.conflicts,
@@ -1217,6 +1223,7 @@ async function runPrepare(
     noConflict: prepared.proposal === null,
     fastForward: plan.fastForward,
     review: options.review === true && prepared.proposal === null,
+    ...finished,
   };
 }
 
