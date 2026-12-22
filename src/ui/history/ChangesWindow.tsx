@@ -13,6 +13,7 @@ import { ChangeBadge } from '../review/ChangeBadge';
 import { ChangeInline } from '../review/ChangeInline';
 import { rowDomId } from '../review/levelRows';
 import { LARGE_PROPOSAL, useVirtualWindow } from '../review/ReviewLevels';
+import { ReviewShortcuts } from '../review/ReviewShortcuts';
 import { StaleConflicts } from '../review/StaleConflicts';
 import { useReviewNames, useReviewNavigate } from '../review/useReview';
 import { useProjectHistory } from './useMergeInProgress';
@@ -639,6 +640,7 @@ function ChangesContent({
       ) : (
         <ChangesList names={names} incoming={incoming} />
       )}
+      {merge && <ReviewShortcuts />}
     </div>
   );
 }

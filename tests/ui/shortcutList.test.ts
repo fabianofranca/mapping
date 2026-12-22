@@ -111,10 +111,20 @@ describe('Help shortcut list (P10)', () => {
       };
     };
     const combos = review?.rows.flatMap((r) => r.combos) ?? [];
-    expect(combos.length).toBe(10);
+    expect(combos.length).toBe(12);
     for (const c of combos) {
-      expect(reviewShortcutFor(keys(c)), comboText(c)).not.toBeNull();
+      // The digits belong to a merge review, the other keys to an agent proposal too.
+      const origin = /^[12]$/.test(c.at(-1) ?? '') ? 'merge' : 'agent';
+      expect(reviewShortcutFor(keys(c), origin), comboText(c)).not.toBeNull();
     }
+  });
+
+  it('lists the two merge keys and says they are for a merge', () => {
+    const review = shortcutGroups().find((g) => g.id === 'review');
+    const rows = ['1', '2'].map((k) =>
+      review?.rows.find((r) => r.combos.some((c) => comboText(c) === k)),
+    );
+    for (const row of rows) expect(row?.label).toContain('merge');
   });
 
   it('lists the Shift+drag rectangle selection in the edit section', () => {

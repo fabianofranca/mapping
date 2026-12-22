@@ -276,28 +276,37 @@ describe('copy shortcuts (stage 3a.2)', () => {
 // Stage 4 (HANDOFF-PROPOSALS 6): proposal review shortcuts.
 describe('review shortcuts', () => {
   it('A / R / Backspace decide the selected level (R is Reject in the review)', () => {
-    expect(reviewShortcutFor(key('a'))).toEqual({ kind: 'decide', state: 'accepted' });
-    expect(reviewShortcutFor(key('R'))).toEqual({ kind: 'decide', state: 'rejected' });
-    expect(reviewShortcutFor(key('Backspace'))).toEqual({ kind: 'decide', state: null });
+    expect(reviewShortcutFor(key('a'), 'agent')).toEqual({
+      kind: 'decide',
+      state: 'accepted',
+    });
+    expect(reviewShortcutFor(key('R'), 'agent')).toEqual({
+      kind: 'decide',
+      state: 'rejected',
+    });
+    expect(reviewShortcutFor(key('Backspace'), 'agent')).toEqual({
+      kind: 'decide',
+      state: null,
+    });
   });
 
   it('N / Shift+N and C / Shift+C walk through the pending ones and the conflicts', () => {
-    expect(reviewShortcutFor(key('n'))).toEqual({
+    expect(reviewShortcutFor(key('n'), 'agent')).toEqual({
       kind: 'step',
       target: 'pending',
       direction: 1,
     });
-    expect(reviewShortcutFor(key('N', { shift: true }, 'KeyN'))).toEqual({
+    expect(reviewShortcutFor(key('N', { shift: true }, 'KeyN'), 'agent')).toEqual({
       kind: 'step',
       target: 'pending',
       direction: -1,
     });
-    expect(reviewShortcutFor(key('c'))).toEqual({
+    expect(reviewShortcutFor(key('c'), 'agent')).toEqual({
       kind: 'step',
       target: 'conflict',
       direction: 1,
     });
-    expect(reviewShortcutFor(key('C', { shift: true }, 'KeyC'))).toEqual({
+    expect(reviewShortcutFor(key('C', { shift: true }, 'KeyC'), 'agent')).toEqual({
       kind: 'step',
       target: 'conflict',
       direction: -1,
@@ -305,16 +314,20 @@ describe('review shortcuts', () => {
   });
 
   it('P toggles Current/Proposed, L the legend and Ctrl+Enter applies', () => {
-    expect(reviewShortcutFor(key('p'))).toEqual({ kind: 'toggle-view' });
-    expect(reviewShortcutFor(key('l'))).toEqual({ kind: 'legend' });
-    expect(reviewShortcutFor(key('Enter', { ctrl: true }))).toEqual({ kind: 'apply' });
-    expect(reviewShortcutFor(key('Enter'))).toBeNull();
+    expect(reviewShortcutFor(key('p'), 'agent')).toEqual({ kind: 'toggle-view' });
+    expect(reviewShortcutFor(key('l'), 'agent')).toEqual({ kind: 'legend' });
+    expect(reviewShortcutFor(key('Enter', { ctrl: true }), 'agent')).toEqual({
+      kind: 'apply',
+    });
+    expect(reviewShortcutFor(key('Enter'), 'agent')).toBeNull();
   });
 
   it('does not catch the editor shortcuts (Ctrl+Z, Ctrl+Shift+7, Alt+…)', () => {
-    expect(reviewShortcutFor(key('z', { ctrl: true }))).toBeNull();
-    expect(reviewShortcutFor(key('&', { ctrl: true, shift: true }, 'Digit7'))).toBeNull();
-    expect(reviewShortcutFor(key('a', { alt: true }))).toBeNull();
+    expect(reviewShortcutFor(key('z', { ctrl: true }), 'agent')).toBeNull();
+    expect(
+      reviewShortcutFor(key('&', { ctrl: true, shift: true }, 'Digit7'), 'agent'),
+    ).toBeNull();
+    expect(reviewShortcutFor(key('a', { alt: true }), 'agent')).toBeNull();
     expect(shortcutFor(key('&', { ctrl: true, shift: true }, 'Digit7'))).toEqual({
       kind: 'toggle-window',
       window: 'proposals',
@@ -324,6 +337,62 @@ describe('review shortcuts', () => {
       window: 'proposals',
     });
   });
+
+  // Stage #5731, decision 53: in a merge the digits choose the side.
+  it('in a merge 1 chooses Ours and 2 Theirs; A and R do nothing', () => {
+    expect(reviewShortcutFor(key('1', {}, 'Digit1'), 'merge')).toEqual({
+      kind: 'decide',
+      state: 'rejected',
+    });
+    expect(reviewShortcutFor(key('2', {}, 'Digit2'), 'merge')).toEqual({
+      kind: 'decide',
+      state: 'accepted',
+    });
+    expect(reviewShortcutFor(key('1', {}, 'Numpad1'), 'merge')).toEqual({
+      kind: 'decide',
+      state: 'rejected',
+    });
+    expect(reviewShortcutFor(key('a'), 'merge')).toBeNull();
+    expect(reviewShortcutFor(key('r'), 'merge')).toBeNull();
+  });
+
+  it('in a merge the other keys are as today', () => {
+    expect(reviewShortcutFor(key('Backspace'), 'merge')).toEqual({
+      kind: 'decide',
+      state: null,
+    });
+    expect(reviewShortcutFor(key('n'), 'merge')).toMatchObject({ target: 'pending' });
+    expect(reviewShortcutFor(key('c'), 'merge')).toMatchObject({ target: 'conflict' });
+    expect(reviewShortcutFor(key('p'), 'merge')).toEqual({ kind: 'toggle-view' });
+    expect(reviewShortcutFor(key('l'), 'merge')).toEqual({ kind: 'legend' });
+    expect(reviewShortcutFor(key('Enter', { ctrl: true }), 'merge')).toEqual({
+      kind: 'apply',
+    });
+  });
+
+  it.each(['agent', 'restore', 'history'] as const)(
+    'in a %s review A and R decide and 1 and 2 do nothing',
+    (origin) => {
+      expect(reviewShortcutFor(key('a'), origin)).toEqual({
+        kind: 'decide',
+        state: 'accepted',
+      });
+      expect(reviewShortcutFor(key('r'), origin)).toEqual({
+        kind: 'decide',
+        state: 'rejected',
+      });
+      expect(reviewShortcutFor(key('1', {}, 'Digit1'), origin)).toBeNull();
+      expect(reviewShortcutFor(key('2', {}, 'Digit2'), origin)).toBeNull();
+    },
+  );
+
+  it.each([{ shift: true }, { alt: true }, { ctrl: true }, { meta: true }])(
+    'in a merge the digits with %o keep their present shortcuts',
+    (mods) => {
+      expect(reviewShortcutFor(key('1', mods, 'Digit1'), 'merge')).toBeNull();
+      expect(reviewShortcutFor(key('2', mods, 'Digit2'), 'merge')).toBeNull();
+    },
+  );
 });
 
 // Stage 8 (8.3), F5: `aria-keyshortcuts` in ARIA syntax; the human label stays in the tooltip.

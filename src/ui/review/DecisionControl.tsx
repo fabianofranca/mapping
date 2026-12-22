@@ -29,6 +29,9 @@ export const REVIEW_KEYS = {
   apply: 'Ctrl+Enter',
 } as const;
 
+/** The keys that choose a side in a merge, where accept and reject are not used (decision 53). */
+export const MERGE_KEYS = { ours: '1', theirs: '2' } as const;
+
 interface DecisionControlProps {
   /** Checked state (`null`: none; on a "partial" level also none). */
   readonly value: DecisionValue;
