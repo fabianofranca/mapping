@@ -350,7 +350,7 @@ const SECTION_FIELDS: Partial<Record<DetailsSection['kind'], readonly string[]>>
   materializedMarking: ['name', 'floating', 'decorative', 'position', 'rect', 'space'],
   anchor: ['anchor'],
   materializedAnchor: ['anchor'],
-  childLayout: ['align', 'justify', 'weight', 'span'],
+  childLayout: ['align', 'justify', 'weight', 'weightFill', 'span'],
   image: [
     'name',
     'file',

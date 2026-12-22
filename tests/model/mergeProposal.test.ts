@@ -171,6 +171,29 @@ describe('buildMergeProposal', () => {
     expect(p.formatVersion).toBe(23);
     expect(parseProposalText(serializeProposal(p)).ok).toBe(true);
   });
+
+  it('writes formatVersion 20 for a conflict on a tag and reads it back with no issue', () => {
+    const { result } = merged();
+    const tag = {
+      ...result.conflicts[0]!,
+      id: 'c1',
+      kind: 'update' as const,
+      entity: 'tag' as const,
+      entityId: 'T1',
+      imageId: null,
+      markingId: null,
+      field: 'name',
+      from: 'Ours',
+      to: 'Theirs',
+    } as Change;
+    const p = buildMergeProposal(
+      { ...result, conflicts: [tag] },
+      { id: 'MERGE9', createdAt: AT },
+    );
+    expect(p.formatVersion).toBe(20);
+    const back = parseProposalText(serializeProposal(p));
+    expect(back.ok ? [] : back.errors).toEqual([]);
+  });
 });
 
 describe('merge driver helpers', () => {

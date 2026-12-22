@@ -105,6 +105,8 @@ const OWN_JUSTIFY =
   "The marking's own justification (`start`, `center`, `end` or `stretch`): the width in a `none` (with `align`, Compose's Box `Alignment`) and the tracks' axis in a `grid` cell (CSS `justify-self`).";
 const OWN_WEIGHT =
   "The marking's share of the free space on the main axis of a `row`/`column`: a number greater than 0 (Compose `Modifier.weight`).";
+const OWN_WEIGHT_FILL =
+  'Whether a weighted child takes its whole share of the free space (`true`, the default) or only what it needs and shrinks when the space runs out (`false`; Compose `Modifier.weight(w, fill = false)`). Qualifies `weight`: without a weight it does nothing; kept and ignored where the layout does not read it.';
 const OWN_SPAN =
   'How many tracks the marking covers in a `grid`: an integer of at least 1 (`GridItemSpan`, CSS `grid-column: span n`).';
 const CLEARS = ' `null` clears it.';
@@ -114,6 +116,7 @@ const ownLayoutOnCreate = {
   align: childAlign.optional().describe(OWN_ALIGN),
   justify: childAlign.optional().describe(OWN_JUSTIFY),
   weight: childWeight.optional().describe(OWN_WEIGHT),
+  weightFill: z.boolean().optional().describe(OWN_WEIGHT_FILL),
   span: childSpan.optional().describe(OWN_SPAN),
 };
 
@@ -131,6 +134,11 @@ const ownLayoutOnUpdate = {
     .nullable()
     .optional()
     .describe(OWN_WEIGHT + CLEARS),
+  weightFill: z
+    .boolean()
+    .nullable()
+    .optional()
+    .describe(OWN_WEIGHT_FILL + CLEARS),
   span: childSpan
     .nullable()
     .optional()
@@ -1118,7 +1126,7 @@ export const operationSchema = z.discriminatedUnion('op', [
         .record(z.string(), z.unknown())
         .optional()
         .describe(
-          "The root node, inline: `{ type, values?, name?, slot?, align?, justify?, weight?, span?, as?, annotationAs?, children? }`, with no geometry (see mapping-docs://TREE-FORMAT.md). A node is an instance of a type with a component: its size comes from the type and its position from the parent's slot. Every problem comes at once, by node (`errors[].node`), and a tree with a problem creates nothing. Use `tree` OR `file`, never both.",
+          "The root node, inline: `{ type, values?, name?, slot?, align?, justify?, weight?, weightFill?, span?, as?, annotationAs?, children? }`, with no geometry (see mapping-docs://TREE-FORMAT.md). A node is an instance of a type with a component: its size comes from the type and its position from the parent's slot. Every problem comes at once, by node (`errors[].node`), and a tree with a problem creates nothing. Use `tree` OR `file`, never both.",
         ),
       file: z
         .string()

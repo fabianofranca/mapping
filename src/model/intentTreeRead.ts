@@ -314,6 +314,7 @@ function nodeOf(
     ...(marking.align === undefined ? {} : { align: marking.align }),
     ...(marking.justify === undefined ? {} : { justify: marking.justify }),
     ...(marking.weight === undefined ? {} : { weight: marking.weight }),
+    ...(marking.weightFill === undefined ? {} : { weightFill: marking.weightFill }),
     ...(marking.span === undefined ? {} : { span: marking.span }),
   };
 }

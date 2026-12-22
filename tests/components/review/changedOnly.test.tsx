@@ -381,5 +381,6 @@ describe('what "Only changed" asks of the review (stage #5731, E2)', () => {
     expect(e.changedSection({ kind: 'childLayout' })).toBe(true);
     expect(e.changedSection({ kind: 'anchor' })).toBe(false);
     expect(ext(['name']).changedSection({ kind: 'childLayout' })).toBe(false);
+    expect(ext(['weightFill']).changedSection({ kind: 'childLayout' })).toBe(true);
   });
 });
