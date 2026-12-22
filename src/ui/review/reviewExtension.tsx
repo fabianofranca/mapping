@@ -35,7 +35,8 @@ import type {
   TableRowsExtra,
 } from '../DetailsExtension';
 import { annotationDisplayName, annotationSummary } from '../typedText';
-import { FieldChangeBelow, FieldChangeFlag } from './FieldChange';
+import { FieldChangeBelow, FieldChangeFlag, FieldChangeRow } from './FieldChange';
+import { MergeValue } from './MergeValue';
 import { ChangeMark } from './ChangeMark';
 import { useEditor } from '../EditorContext';
 import { Flag } from './Flag';
@@ -131,6 +132,8 @@ export interface ReviewExtensionArgs {
    * there is one.
    */
   readonly full: () => Project | null;
+  /** The conflicting changes of a merge review; empty in every other review. */
+  readonly mergeConflicts: ReadonlySignal<ReadonlySet<string>>;
 }
 
 /** Annotations of changes of this marking, by layer (in the shown project). */
@@ -304,6 +307,25 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
     return c && !e?.whole ? <FieldChangeBelow change={c} field={field} /> : null;
   };
 
+  /** The field's change when it is a conflict of a merge. */
+  const conflictOf = (entityId: string, field: string): Change | null => {
+    const e = index.entities.get(entityId);
+    const c = e && !e.whole ? e.fields.get(field) : undefined;
+    return c && args.mergeConflicts.value.has(c.id) ? c : null;
+  };
+
+  const value = (entityId: string, field: string) => {
+    const c = conflictOf(entityId, field);
+    return c ? <MergeValue change={c} /> : null;
+  };
+
+  const row = (entityId: string, field: string) => {
+    const c = conflictOf(entityId, field);
+    return c && flagIsInline(c.entity, field) ? (
+      <FieldChangeRow change={c} field={field} />
+    ) : null;
+  };
+
   const mark = (entityId: string, field: string) => {
     const e = index.entities.get(entityId);
     if (!e) return null;
@@ -316,7 +338,11 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
     if (sub) return changedSubfieldMark(e, field, sub);
     const c = e.fields.get(field);
     return c ? (
-      <FieldChangeFlag change={c} field={field} inline={flagIsInline(e.entity, field)} />
+      <FieldChangeFlag
+        change={c}
+        field={field}
+        inline={flagIsInline(e.entity, field) && !conflictOf(entityId, field)}
+      />
     ) : null;
   };
 
@@ -511,6 +537,8 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
 
   return {
     mark,
+    value,
+    row,
     below,
     unchanged,
     // The decision card and the flags live in the summary above the form (`ReviewSummary`).

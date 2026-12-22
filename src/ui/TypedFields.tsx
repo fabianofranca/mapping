@@ -24,7 +24,7 @@ import { ActionMenu } from './ActionMenu';
 import { useCiteMenuItems } from './CiteMenuItems';
 import { IconButton, Tooltip } from './controls';
 import { classes } from './controls/classes';
-import { useDetailsExtension } from './DetailsExtension';
+import { drawnValue, useDetailsExtension } from './DetailsExtension';
 import { useEditor } from './EditorContext';
 import { Icon } from './icons';
 import { linkedFieldTargets } from './linkedRef';
@@ -155,38 +155,43 @@ export function TypedField({
       mark={ext?.mark(annotation.id, `values.${key}`)}
       below={ext?.below(annotation.id, `values.${key}`)}
     >
-      {field.type === 'ref' ? (
-        <RefField
-          id={id}
-          field={field}
-          path={path}
-          invalid={issue !== undefined}
-          {...ctx}
-        />
-      ) : field.type === 'person' ? (
-        <PersonField
-          id={id}
-          label={label}
-          value={value}
-          multiple={field.multiple === true}
-          readOnly={readOnly}
-          invalid={issue !== undefined}
-          onSet={(next) => actions.setFieldValue(annotation.id, path, next)}
-        />
-      ) : (
-        <Editor
-          id={id}
-          field={field}
-          value={value}
-          label={label}
-          readOnly={readOnly}
-          invalid={issue !== undefined}
-          linked={linked}
-          annotationId={annotation.id}
-          iconSet={iconSet}
-          iconPacks={project.iconPacks}
-          onSet={(next) => actions.setFieldValue(annotation.id, path, next)}
-        />
+      {drawnValue(
+        ext,
+        annotation.id,
+        `values.${key}`,
+        field.type === 'ref' ? (
+          <RefField
+            id={id}
+            field={field}
+            path={path}
+            invalid={issue !== undefined}
+            {...ctx}
+          />
+        ) : field.type === 'person' ? (
+          <PersonField
+            id={id}
+            label={label}
+            value={value}
+            multiple={field.multiple === true}
+            readOnly={readOnly}
+            invalid={issue !== undefined}
+            onSet={(next) => actions.setFieldValue(annotation.id, path, next)}
+          />
+        ) : (
+          <Editor
+            id={id}
+            field={field}
+            value={value}
+            label={label}
+            readOnly={readOnly}
+            invalid={issue !== undefined}
+            linked={linked}
+            annotationId={annotation.id}
+            iconSet={iconSet}
+            iconPacks={project.iconPacks}
+            onSet={(next) => actions.setFieldValue(annotation.id, path, next)}
+          />
+        ),
       )}
       {resolvedType && topLevel && (
         <FieldStyleNote

@@ -1,0 +1,229 @@
+import type { ComponentChildren, Ref } from 'preact';
+import { useRef, useState } from 'preact/hooks';
+import { t } from '../../i18n';
+import type { Change, JsonValue } from '../../model';
+import { Button } from '../controls';
+import { classes } from '../controls/classes';
+import { ariaKeys } from '../../app/shortcuts';
+import { markFieldLabel } from './ChangePopover';
+import { MERGE_KEYS } from './DecisionControl';
+import { MergeEdit, editShape, type EditShape } from './MergeEdit';
+import { SideValue, stacksSide, useMergeField, type MergeField } from './MergeValue';
+import { useDecide, useDecideEdited } from './useReview';
+
+// The list of options of a conflicting field (stage #5731, decisions 17 to 19, 68 and 69): a radio group with one
+// tappable line per option (Ours, Theirs and, for what can be edited, the person's own value), and Base below, for
+// reference. Arrows move, Space or Enter chooses, and choosing the chosen side again clears it.
+
+const STEP: Readonly<Record<string, number>> = {
+  ArrowDown: 1,
+  ArrowRight: 1,
+  ArrowUp: -1,
+  ArrowLeft: -1,
+};
+
+function moveInGroup(e: KeyboardEvent & { readonly currentTarget: HTMLElement }) {
+  const step = STEP[e.key];
+  const radios = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')];
+  const at = radios.indexOf(e.target as HTMLElement);
+  if (step === undefined || at < 0) return;
+  e.preventDefault();
+  e.stopPropagation();
+  radios[(at + step + radios.length) % radios.length]?.focus();
+}
+
+function Option({
+  checked,
+  tabbable,
+  stacked,
+  label,
+  title,
+  shortcut,
+  locked,
+  edited,
+  buttonRef,
+  onSelect,
+  children,
+}: {
+  readonly checked: boolean;
+  readonly tabbable: boolean;
+  readonly stacked: boolean;
+  readonly label: string;
+  readonly title: string;
+  readonly shortcut?: string;
+  readonly locked: boolean;
+  readonly edited?: boolean;
+  readonly buttonRef?: Ref<HTMLButtonElement>;
+  readonly onSelect: () => void;
+  readonly children?: ComponentChildren;
+}) {
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      class={classes('merge-option', stacked && 'is-stacked')}
+      role="radio"
+      aria-checked={checked}
+      aria-disabled={locked || undefined}
+      aria-keyshortcuts={ariaKeys(shortcut)}
+      data-merge-edited={edited ? '' : undefined}
+      tabIndex={tabbable ? 0 : -1}
+      title={title}
+      {...(buttonRef && { buttonRef })}
+      onClick={() => {
+        if (!locked) onSelect();
+      }}
+    >
+      <span class="merge-option-dot" aria-hidden="true" />
+      <span class="merge-option-label">{label}</span>
+      {children}
+    </Button>
+  );
+}
+
+const SIDES = [
+  {
+    side: 'ours',
+    state: 'rejected',
+    label: 'review.merge.side.ours',
+    title: 'review.merge.pop.keepCurrent',
+  },
+  {
+    side: 'theirs',
+    state: 'accepted',
+    label: 'review.merge.side.theirs',
+    title: 'review.merge.pop.overwrite',
+  },
+] as const;
+
+function SideOptions({
+  merge,
+  onChoose,
+}: {
+  readonly merge: MergeField;
+  readonly onChoose: (state: 'accepted' | 'rejected' | null) => void;
+}) {
+  return (
+    <>
+      {SIDES.map(({ side, state, label, title }) => {
+        const checked = merge.chosen === side;
+        return (
+          <Option
+            key={side}
+            checked={checked}
+            tabbable={checked || (merge.chosen === null && side === 'ours')}
+            stacked={stacksSide(merge, merge[side])}
+            label={t(label)}
+            title={t(title)}
+            shortcut={MERGE_KEYS[side]}
+            locked={merge.locked}
+            onSelect={() => onChoose(checked ? null : state)}
+          >
+            <SideValue merge={merge} value={merge[side]} />
+          </Option>
+        );
+      })}
+    </>
+  );
+}
+
+/** The Edit line: "another value…" until there is a saved edit, then "Edited" with the value. */
+function EditOption({
+  merge,
+  buttonRef,
+  onOpen,
+}: {
+  readonly merge: MergeField;
+  readonly buttonRef: Ref<HTMLButtonElement>;
+  readonly onOpen: () => void;
+}) {
+  const edited = merge.chosen === 'edited';
+  return (
+    <Option
+      checked={edited}
+      tabbable={edited}
+      stacked={edited && stacksSide(merge, merge.edited)}
+      label={t(edited ? 'review.merge.edit.badge' : 'review.merge.edit.other')}
+      title={t('review.merge.pop.edit')}
+      locked={merge.locked}
+      edited={edited}
+      buttonRef={buttonRef}
+      onSelect={onOpen}
+    >
+      {edited && <SideValue merge={merge} value={merge.edited} />}
+    </Option>
+  );
+}
+
+function Editor({
+  merge,
+  shape,
+  onClose,
+}: {
+  readonly merge: MergeField;
+  readonly shape: EditShape;
+  readonly onClose: (value?: JsonValue) => void;
+}) {
+  const { edited } = merge;
+  return (
+    <MergeEdit
+      shape={shape}
+      ours={merge.ours}
+      {...(edited === undefined ? {} : { initial: shape.textOf(edited) })}
+      onSave={onClose}
+      onCancel={() => onClose()}
+    />
+  );
+}
+
+export function MergeOptions({
+  change,
+  field,
+}: {
+  readonly change: Change;
+  readonly field: string;
+}) {
+  const merge = useMergeField(change);
+  const decide = useDecide();
+  const decideEdited = useDecideEdited();
+  const [editing, setEditing] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+  if (!merge) return null;
+  const shape = editShape(change);
+  const close = (value?: JsonValue) => {
+    setEditing(false);
+    editButton.current?.focus();
+    if (value !== undefined) void decideEdited(change.id, value);
+  };
+  return (
+    <div class="merge-options">
+      <div
+        class="merge-options-list"
+        role="radiogroup"
+        aria-label={markFieldLabel(merge.names, { change, field, part: false })}
+        data-merge-side={merge.chosen ?? 'none'}
+        onKeyDown={moveInGroup}
+      >
+        <SideOptions
+          merge={merge}
+          onChoose={(state) => {
+            setEditing(false);
+            void decide({ level: 'change', id: change.id }, state);
+          }}
+        />
+        {shape && (
+          <EditOption
+            merge={merge}
+            buttonRef={editButton}
+            onOpen={() => setEditing(true)}
+          />
+        )}
+      </div>
+      {editing && shape && <Editor merge={merge} shape={shape} onClose={close} />}
+      <p class="merge-options-base">
+        {`${t('review.merge.edit.base')}: `}
+        <SideValue merge={merge} value={merge.base} />
+      </p>
+    </div>
+  );
+}

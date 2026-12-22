@@ -3,10 +3,10 @@ import { t } from '../../i18n';
 import { isMergeEditable, type Change, type JsonValue } from '../../model';
 import { Button, TextField } from '../controls';
 
-// "Editar" of a merge conflict (stage #5229, RV7, D8/D29): the field becomes the Properties editor, prefilled with
-// Ours, with Base, Ours and Theirs visible above it. Only a text field (a name, a `values.<key>` or the value of an
-// `entries.<id>` pair): the editor's validation is that a name cannot be empty. The saved value goes in the
-// decision (`decisions[<id>].value`, formatVersion 21) and replaces the change's `to` when applying.
+// "Edit" of a merge conflict (stage #5229, RV7, D29; stage #5731, decision 18): the Edit line of the list of options
+// opens the Properties editor, prefilled with the saved edit or with Ours. Only a text field (a name, a
+// `values.<key>` or the value of an `entries.<id>` pair): the editor's validation is that a name cannot be empty. The
+// saved value goes in the decision (`decisions[<id>].value`, formatVersion 21) and replaces the change's `to`.
 
 /** How the edited text becomes the change's value; `null` when the change has no text editor. */
 export interface EditShape {
@@ -44,14 +44,12 @@ export function editShape(change: Change): EditShape | null {
 }
 
 export function MergeEdit({
-  change,
   shape,
   ours,
   initial,
   onSave,
   onCancel,
 }: {
-  readonly change: Change;
   readonly shape: EditShape;
   /** Ours: the current value, in the shape of `from`/`to` (`undefined` when it is gone). */
   readonly ours: JsonValue | undefined;
@@ -60,19 +58,12 @@ export function MergeEdit({
   readonly onSave: (value: JsonValue) => void;
   readonly onCancel: () => void;
 }) {
-  const oursText = ours === undefined ? '' : shape.textOf(ours);
-  const [text, setText] = useState(initial ?? oursText);
+  const [text, setText] = useState(
+    initial ?? (ours === undefined ? '' : shape.textOf(ours)),
+  );
   const valid = shape.valid(text);
   return (
     <div class="merge-edit" data-merge-edit="">
-      <dl class="merge-edit-sides">
-        <dt>{t('review.merge.edit.base')}</dt>
-        <dd>{shape.textOf(change.from)}</dd>
-        <dt>{t('review.merge.side.ours')}</dt>
-        <dd>{oursText}</dd>
-        <dt>{t('review.merge.side.theirs')}</dt>
-        <dd>{shape.textOf(change.to)}</dd>
-      </dl>
       <TextField
         label={t('review.merge.edit.field')}
         value={text}
@@ -93,14 +84,5 @@ export function MergeEdit({
         </Button>
       </div>
     </div>
-  );
-}
-
-/** The "Editado" badge of an edited conflict. */
-export function EditedBadge() {
-  return (
-    <span class="merge-edited-badge" data-merge-edited="">
-      {t('review.merge.edit.badge')}
-    </span>
   );
 }

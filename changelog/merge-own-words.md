@@ -9,3 +9,7 @@
 - B1 (#5739): in a merge review, the Changes window lists each change once, under Conflicts or Coming in directly, with its place on a second line; the "new conflicts" notice is at the top of the window.
 - B2 (#5740): in a merge review, "Coming in directly" keeps its rows while it compares again, and the project at `HEAD` is read once per `HEAD` (#5295).
 - D2 (#5745): in a merge review, an edited conflict reads Edited (never Theirs) in the header and in Changes; Ours, Theirs, All ours, All theirs, the decision keys, the problem notices and the replacement card keep it and say how many they kept.
+
+## Alterado
+
+- D3 (#5746): in a merge review, a conflicting field shows the value that will be used, tagged Ours, Theirs, Edited or No choice, with a list below it that is decided by tapping a line (Ours, Theirs, another value…, and Base for reference). Fields with no choice start open; "Show previous" reads "Show values" / "Hide values"; the struck "Before" and the Ours | Theirs | Edit control leave the field. Agent proposals, History and restore are unchanged.

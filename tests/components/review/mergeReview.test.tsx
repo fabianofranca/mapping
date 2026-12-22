@@ -172,23 +172,23 @@ describe('the decision of a conflicting field', () => {
     return { h, pop: rv3OpenField() };
   }
 
-  // The per-field control of a merge is Ours | Theirs (stage #5229 RV6, `mergeSide.test.tsx`), not
-  // accept/reject: the panel shows the previous value and no Take theirs / Keep ours buttons.
-  it('a conflicting field of a merge shows its previous value and no accept/reject buttons', async () => {
+  // The per-field control of a merge is the list of options (stage #5731, decision 74, `mergeOptions.test.tsx`), not
+  // accept/reject and with no struck "Before".
+  it('a conflicting field of a merge lists the values and has no accept/reject buttons', async () => {
     const { pop } = await openName();
-    expect(pop.querySelector('.field-change-before del')?.textContent).not.toBe('');
+    expect(pop.querySelector('.field-change-before')).toBeNull();
+    expect(within(pop).getByRole('radiogroup', { name: 'Name' })).toBeTruthy();
     expect(within(pop).queryByRole('button', { name: /: Name$/ })).toBeNull();
     expect(pop.textContent).not.toContain('Overwrite');
     expect(pop.textContent).not.toContain('Keep current');
   });
 
-  it('pt-BR: the previous value of a merge field says "Antes"', async () => {
+  it('pt-BR: the list of a merge field says "Base" and no "Antes"', async () => {
     locale.value = 'pt-BR';
     const { pop } = await openName();
-    expect(pop.querySelector('.field-change-label')?.textContent).toBe(
-      t('review.fieldChange.before'),
-    );
-    expect(pop.querySelector('.field-change-before del')).not.toBeNull();
+    expect(pop.textContent).toContain('Base: ');
+    expect(pop.textContent).not.toContain(t('review.fieldChange.before'));
+    expect(pop.querySelector('del')).toBeNull();
   });
 });
 

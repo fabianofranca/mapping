@@ -22,7 +22,7 @@ import { SHORTCUT_LABELS } from '../app/shortcuts';
 import { Button, Choice, HelpTip, IconButton, TextField } from './controls';
 import { ThreadsSection } from './comments/ThreadsSection';
 import { CopyButtons } from './CopyActions';
-import { useDetailsExtension } from './DetailsExtension';
+import { drawnValue, useDetailsExtension } from './DetailsExtension';
 import { AuthorshipLine } from './AuthorshipLine';
 import { DetailsIdentity } from './DetailsIdentity';
 import { Section } from './DetailsSection';
@@ -195,18 +195,23 @@ export function MarkingPanel({
           mark={ext?.mark(marking.id, 'name')}
           below={ext?.below(marking.id, 'name')}
         >
-          <TextField
-            id={nameId}
-            size="sm"
-            value={marking.name ?? ''}
-            placeholder={t('marking.namePlaceholder')}
-            disabled={readOnly}
-            onCommit={(text) => {
-              // Surrounding spaces do not count as a change.
-              if ((text.trim() || null) === marking.name) return false;
-              return report(actions.renameMarking(marking.id, text));
-            }}
-          />
+          {drawnValue(
+            ext,
+            marking.id,
+            'name',
+            <TextField
+              id={nameId}
+              size="sm"
+              value={marking.name ?? ''}
+              placeholder={t('marking.namePlaceholder')}
+              disabled={readOnly}
+              onCommit={(text) => {
+                // Surrounding spaces do not count as a change.
+                if ((text.trim() || null) === marking.name) return false;
+                return report(actions.renameMarking(marking.id, text));
+              }}
+            />,
+          )}
         </Property>
         {/* Any marking can become floating: leaves the container, moves to the canvas (decision 10). */}
         <Property
@@ -219,14 +224,19 @@ export function MarkingPanel({
           mark={ext?.mark(marking.id, 'floating')}
           below={ext?.below(marking.id, 'floating')}
         >
-          <Choice
-            checked={marking.floating}
-            label={t('marking.floating')}
-            disabled={structural || marking.decorative}
-            onChange={(e) =>
-              report(actions.setMarkingFloating(marking.id, e.currentTarget.checked))
-            }
-          />
+          {drawnValue(
+            ext,
+            marking.id,
+            'floating',
+            <Choice
+              checked={marking.floating}
+              label={t('marking.floating')}
+              disabled={structural || marking.decorative}
+              onChange={(e) =>
+                report(actions.setMarkingFloating(marking.id, e.currentTarget.checked))
+              }
+            />,
+          )}
         </Property>
         {/* A decorative marking is a child like any other and never a parent (stage #2826). */}
         <Property
@@ -239,14 +249,19 @@ export function MarkingPanel({
           mark={ext?.mark(marking.id, 'decorative')}
           below={ext?.below(marking.id, 'decorative')}
         >
-          <Choice
-            checked={marking.decorative}
-            label={t('marking.decorative')}
-            disabled={structural || marking.floating}
-            onChange={(e) =>
-              report(actions.setMarkingDecorative(marking.id, e.currentTarget.checked))
-            }
-          />
+          {drawnValue(
+            ext,
+            marking.id,
+            'decorative',
+            <Choice
+              checked={marking.decorative}
+              label={t('marking.decorative')}
+              disabled={structural || marking.floating}
+              onChange={(e) =>
+                report(actions.setMarkingDecorative(marking.id, e.currentTarget.checked))
+              }
+            />,
+          )}
         </Property>
         <Property label={t('marking.order')} hint={t('marking.orderHint')}>
           <div class="order-field">
@@ -288,8 +303,12 @@ export function MarkingPanel({
             mark={<span class="props-rect-bracket">{rectMark}</span>}
             below={rectBelow}
           >
-            {position}
-            {size}
+            {ext?.value(marking.id, 'rect') ?? ext?.value(marking.id, 'space') ?? (
+              <>
+                {position}
+                {size}
+              </>
+            )}
           </Property>
         ) : (
           <>
