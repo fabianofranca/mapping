@@ -18,6 +18,7 @@ import {
 import { t } from '../../../src/i18n';
 import { locale } from '../../../src/store/settings';
 import { StatusBar } from '../../../src/ui/StatusBar';
+import { ReviewBar } from '../../../src/ui/review/ReviewBar';
 import { CompareDialog, ReviewLegend } from '../../../src/ui/review/ReviewCanvasControls';
 import { sampleProject } from '../../model/fixtures';
 import { propose } from '../../model/proposalFixtures';
@@ -189,6 +190,42 @@ async function walk(h: ReviewHarness, state: 'accepted' | 'rejected' | null) {
 describe.each(['en-US', 'pt-BR'] as const)('the rest of a merge in %s', (lang) => {
   beforeEach(() => {
     locale.value = lang;
+  });
+
+  it('says ours and theirs on a replacement pair decided side by side', async () => {
+    const h = await open(pairScenario());
+    const [pair] = h.review.derived.replacements.value.pairs;
+    if (!pair) throw new Error('no replacement pair');
+    for (const id of pair.changeIds) {
+      const change = h.review.derived.proposal.value?.changes.find((c) => c.id === id);
+      const removal = change?.entityId === pair.removed;
+      await act(async () => {
+        await h.review.decide({ level: 'change', id }, removal ? 'rejected' : 'accepted');
+      });
+    }
+    act(() => h.review.select({ level: 'item', id: pair.created }));
+    expect(document.querySelector('.review-replacement-warning')).not.toBeNull();
+    expectClean('separate pair');
+  });
+
+  it('says it is applying the choices on Exit', async () => {
+    const h = await open(pairScenario());
+    renderInEditor(h, <ReviewBar onExit={() => {}} />, { form: false });
+    await act(async () => {
+      await h.review.decide({ level: 'proposal', id: null }, 'accepted');
+    });
+    // The write of `proposal.json` never answers: the review stays in the middle of the apply.
+    const write = vi
+      .spyOn(h.storage, 'writeProposal')
+      .mockImplementation(() => new Promise(() => undefined));
+    await act(async () => {
+      void h.review.apply();
+      await vi.waitFor(() => expect(write).toHaveBeenCalled());
+    });
+    expect(document.body.querySelector(`[title="${t('review.applying')}"]`)).toBeNull();
+    expect(
+      document.body.querySelector(`[title="${t('review.merge.applying')}"]`),
+    ).not.toBeNull();
   });
 
   it.each([conflictsScenario, pairScenario])('%o says ours and theirs', async (make) => {

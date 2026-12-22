@@ -217,6 +217,14 @@ export function mergeDiffRows(
   const rows = diffRows(names, change, situation).map((row) =>
     row.kind === 'current' ? row : { ...row, kind: 'same' as const },
   );
+  const edited = names.proposal.decisions[change.id]?.value;
+  if (edited !== undefined) {
+    rows.push({
+      kind: 'same',
+      label: t('review.merge.edit.badge'),
+      parts: valueParts(names, change, edited),
+    });
+  }
   if (change.kind !== 'update' || !hasLook(change.field ?? '')) return rows;
   const merge: MergeField = {
     names,
@@ -224,7 +232,7 @@ export function mergeDiffRows(
     ours: situation?.current,
     theirs: change.to,
     base: change.from,
-    edited: undefined,
+    edited,
     chosen: null,
     locked: true,
   };
@@ -233,6 +241,7 @@ export function mergeDiffRows(
     [t('review.merge.diff.current'), merge.ours],
     [t('review.merge.diff.before'), merge.base],
     [t('review.merge.diff.after'), merge.theirs],
+    [t('review.merge.edit.badge'), merge.edited],
   ]);
   return rows.map((row) => ({
     ...row,

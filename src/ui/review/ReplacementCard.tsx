@@ -224,7 +224,10 @@ export function ReplacementCard({ pair }: ReplacementCardProps) {
       )}
       {warning && (
         <p class="review-replacement-warning" role="status">
-          {t('review.replacement.warning', { new: newName, old: oldName })}
+          {t(proposalKey(proposal, 'replacement.warning'), {
+            new: newName,
+            old: oldName,
+          })}
         </p>
       )}
       <ReplacementActions

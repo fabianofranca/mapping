@@ -8,16 +8,19 @@ import {
 } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  addAnnotation,
   buildMergeProposal,
   mergeProjects,
   renameMarking,
   type Project,
   type Proposal,
 } from '../../../src/model';
+import { t } from '../../../src/i18n';
 import { locale } from '../../../src/store/settings';
 import { ReviewBar } from '../../../src/ui/review/ReviewBar';
 import { MergeSide } from '../../../src/ui/review/MergeSide';
 import { sampleProject } from '../../model/fixtures';
+import { propose } from '../../model/proposalFixtures';
 import {
   openReviewHarness,
   renderInEditor,
@@ -249,5 +252,82 @@ describe('an edited conflict', () => {
     expect(decisionOf(h, second!)?.state).toBe(state);
     expect(decisionOf(h, first!)?.value).toBe(`Mine ${first}`);
     expect(h.ui.toast.value).toBe(KEPT);
+  });
+});
+
+/** Theirs creates the annotation `A9` on `M4`: a card with the decision of the whole creation. */
+function creationScenario(): { project: Project; proposal: Proposal } {
+  const base = sampleProject();
+  const theirs = addAnnotation(base, { id: 'A9', markingId: 'M4', layerId: 'L1' });
+  const marker = mergeProjects(
+    base,
+    renameMarking(base, 'M1', 'a'),
+    renameMarking(base, 'M1', 'b'),
+  );
+  if ('refused' in marker) throw new Error('merge refused');
+  const { merge } = buildMergeProposal(marker, {
+    id: 'P1',
+    createdAt: '2026-11-29T12:00:00.000Z',
+  });
+  return {
+    project: base,
+    proposal: { ...propose(base, theirs), formatVersion: 16, merge },
+  };
+}
+
+const card = () => document.querySelector<HTMLElement>('[data-annotation="A9"]')!;
+const sideButton = (root: ParentNode, name: 'Ours' | 'Theirs') =>
+  [...root.querySelectorAll<HTMLButtonElement>('[data-merge-side] button')].find(
+    (b) => b.textContent === name,
+  )!;
+const pressByKeyboard = (button: HTMLButtonElement) =>
+  act(() => {
+    button.focus();
+    fireEvent.keyDown(button, { key: 'Enter' });
+    fireEvent.click(button);
+  });
+
+describe('a merge control keeps what the accept and reject pair does', () => {
+  const show = (options: { project: Project; proposal: Proposal }) =>
+    showReviewPanel(
+      { project: options.project, proposals: [options.proposal] },
+      { level: 'item', id: 'M4' },
+    );
+
+  it('returns focus to Ours when the card of a creation is redrawn', async () => {
+    await show(creationScenario());
+    const before = card();
+    pressByKeyboard(sideButton(before, 'Ours'));
+    await waitFor(() => expect(card()).not.toBe(before));
+    expect(document.activeElement).toBe(sideButton(card(), 'Ours'));
+  });
+
+  it('returns focus to the side in the popover of the creation', async () => {
+    await show(creationScenario());
+    act(() => void fireEvent.click(card().querySelector('.change-mark')!));
+    const popover = () => document.querySelector<HTMLElement>('.change-popover')!;
+    const before = sideButton(popover(), 'Ours');
+    pressByKeyboard(before);
+    await waitFor(() => expect(before.isConnected).toBe(false));
+    expect(document.activeElement).toBe(sideButton(popover(), 'Ours'));
+  });
+
+  it('says why it is disabled on an applied change', async () => {
+    const { project, proposal } = creationScenario();
+    const at = '2026-11-30T12:00:00.000Z';
+    const id = proposal.changes.find((c) => c.entityId === 'A9')!.id;
+    await show({
+      project: addAnnotation(project, { id: 'A9', markingId: 'M4', layerId: 'L1' }),
+      proposal: {
+        ...proposal,
+        decisions: { [id]: { state: 'accepted', at } },
+        applied: { [id]: { at } },
+      },
+    });
+    const button = sideButton(card(), 'Ours');
+    expect(button.disabled).toBe(true);
+    expect(
+      button.closest('.tooltip-anchor')?.querySelector('[data-tooltip]')?.textContent,
+    ).toContain(t('review.appliedReason'));
   });
 });

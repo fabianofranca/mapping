@@ -1,3 +1,4 @@
+import type { RefObject } from 'preact';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { ariaKeys } from '../../app/shortcuts';
 import { t } from '../../i18n';
@@ -366,18 +367,58 @@ type PopoverDecisionProps = Parameters<typeof PopoverButtons>[0];
 export function PopoverDecision(props: PopoverDecisionProps) {
   const merge = useReviewOrigin() === 'merge';
   const decide = useDecide();
-  const { subject, names, decision, disabled } = props;
+  const { review } = useEditor();
+  const { subject, names, decision, disabled, reasonId } = props;
   if (!merge) return <PopoverButtons {...props} />;
   const id = subject.change.id;
   return (
+    <PopoverSide
+      changeId={id}
+      value={decision}
+      name={markFieldLabel(names, subject)}
+      disabled={disabled}
+      describedBy={reasonId}
+      edited={names.proposal.decisions[id]?.value !== undefined}
+      onDecide={(state) => decide({ level: 'change', id }, state)}
+      onDecidedByKeyboard={(side) =>
+        review.requestControlFocus(id, 'popover', side === 'ours' ? 'reject' : 'accept')
+      }
+    />
+  );
+}
+
+/**
+ * Deciding by keyboard can remount the popover (the created annotation's card is swapped) and
+ * take the focused button out of the DOM: the new pair regains focus on the equivalent, on mount.
+ */
+function usePopoverFocus(
+  changeId: string,
+  accept: RefObject<HTMLButtonElement | null>,
+  reject: RefObject<HTMLButtonElement | null>,
+) {
+  const { review } = useEditor();
+  useLayoutEffect(() => {
+    const which = review.takeControlFocus(changeId, 'popover');
+    if (!which) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active.isConnected) return;
+    (which === 'accept' ? accept : reject).current?.focus();
+    // Only on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+}
+
+/** The popover's footer in a merge: Ours stands where reject does and Theirs where accept does. */
+function PopoverSide({
+  changeId,
+  ...side
+}: Parameters<typeof MergeSide>[0] & { readonly changeId: string }) {
+  const ours = useRef<HTMLButtonElement>(null);
+  const theirs = useRef<HTMLButtonElement>(null);
+  usePopoverFocus(changeId, theirs, ours);
+  return (
     <div class="change-popover-actions">
-      <MergeSide
-        value={decision}
-        name={markFieldLabel(names, subject)}
-        disabled={disabled}
-        edited={names.proposal.decisions[id]?.value !== undefined}
-        onDecide={(state) => decide({ level: 'change', id }, state)}
-      />
+      <MergeSide {...side} oursRef={ours} theirsRef={theirs} />
     </div>
   );
 }
@@ -407,17 +448,7 @@ function PopoverButtons({
   const reject = useRef<HTMLButtonElement>(null);
   const acceptClick = useClickSource();
   const rejectClick = useClickSource();
-  // Deciding by keyboard can remount the popover (the created annotation's card is swapped) and
-  // take the focused button out of the DOM: the new pair regains focus on the equivalent, on mount.
-  useLayoutEffect(() => {
-    const which = review.takeControlFocus(subject.change.id, 'popover');
-    if (!which) return;
-    const active = document.activeElement;
-    if (active && active !== document.body && active.isConnected) return;
-    (which === 'accept' ? accept : reject).current?.focus();
-    // Only on mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  usePopoverFocus(subject.change.id, accept, reject);
   const c = subject.change;
   const field = markFieldLabel(names, subject);
   const conflict = situation?.conflict === true;

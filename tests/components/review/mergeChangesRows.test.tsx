@@ -114,6 +114,25 @@ describe('the rows of Changes in a merge', () => {
     expect(inline.querySelector('.diff-value-before, .diff-value-after')).toBeNull();
   });
 
+  it('show the Edited value in the expanded row of an edited conflict', async () => {
+    const base = withValues(baseProject(), { topics: ['T1'] });
+    const { h, proposal } = await open(
+      base,
+      withValues(base, { topics: ['T2'] }),
+      withValues(base, { topics: ['T3'] }),
+    );
+    const [change] = proposal.changes;
+    await act(async () => {
+      await h.review.decideEdited(change!.id, ['T1', 'T2']);
+    });
+    act(() => void fireEvent.click(rows()[0]!));
+    const inline = document.querySelector<HTMLElement>('[data-change-inline]')!;
+    const labels = [...inline.querySelectorAll('dt')].map((d) => d.textContent);
+    expect(labels).toContain('Edited');
+    const values = [...inline.querySelectorAll('dd')].map((d) => d.textContent);
+    expect(values).toContain('tag T1tag T2');
+  });
+
   it('badge an entry that waits for a side although the current project lacks it', async () => {
     // Theirs renamed what ours removed: the whole marking comes as a creation, to be taken or not.
     const base = baseProject();
