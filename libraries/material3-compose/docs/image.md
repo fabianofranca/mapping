@@ -68,7 +68,7 @@ Reference: Compose `foundation` of commit `5113b82a4ed6416d6344efa50e41db8cb6592
 
 **What still differs from Compose**
 
-- The MCP server draws the image placeholder (without the real image), so the new `fit` values only show in the app and in the viewer.
+- The MCP server draws the image placeholder, without the real image (decision of #1903), so the new `fit` values only show in the app and in the viewer.
 - There is no `alignment` or `colorFilter` (they are not fields of the type).
 - The image is only requested from the network with the origin's permission in the app, and the MCP server always draws the placeholder; Compose loads the image through the app's loader.
 - The `surface-variant` background is a drawing choice: Compose's `Image` has no background or placeholder.

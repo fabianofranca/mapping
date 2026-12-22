@@ -68,4 +68,4 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 - `SpaceAround` and `SpaceEvenly` become `space-around` and `space-evenly` of the `justify`.
 - The order of the children is reversed with `reverseLayout` (`layout.reverse`), as in Compose.
-- Scrolling, `state`, `flingBehavior` and lazy composition do not exist in a static drawing: whatever goes past the box is clipped and there is no way to scroll to it.
+- Scrolling, `state`, `flingBehavior` and lazy composition do not exist in a static drawing (scrolling is out of scope by decision of #1078): whatever goes past the box is clipped and there is no way to scroll to it.

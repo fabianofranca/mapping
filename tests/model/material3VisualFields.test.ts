@@ -41,7 +41,7 @@ describe('Material 3: the visual fields only the code uses (F1 of #5492)', () =>
     ])
       expect(keys).not.toContain(key);
   });
-  it('list-item disabled colors and lazy-vertical-grid reverseLayout stay codeOnly', () => {
+  it('list-item disabled colors stay codeOnly; lazy-vertical-grid reverseLayout is drawn', () => {
     expect(codeOnlyKeys('list-item')).toEqual(
       expect.arrayContaining([
         'disabledHeadlineColor',
@@ -49,6 +49,6 @@ describe('Material 3: the visual fields only the code uses (F1 of #5492)', () =>
         'disabledTrailingIconColor',
       ]),
     );
-    expect(codeOnlyKeys('lazy-vertical-grid')).toContain('reverseLayout');
+    expect(codeOnlyKeys('lazy-vertical-grid')).not.toContain('reverseLayout');
   });
 });

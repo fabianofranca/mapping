@@ -67,4 +67,4 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 **What still differs from Compose**
 
-- `userScrollEnabled`, `pageSize` and the page state do not exist in a static drawing; the pages appear side by side, in the marking order, and `reverseLayout` puts them in reverse order starting from the end (`layout.reverse`).
+- `userScrollEnabled`, `pageSize` and the page state do not exist in a static drawing; each page takes the pager's width and is clipped to it, so the drawing shows the first page (with `reverseLayout`, the order is reversed, `layout.reverse`).

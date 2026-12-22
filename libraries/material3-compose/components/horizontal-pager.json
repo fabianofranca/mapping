@@ -151,8 +151,10 @@
             "default": "center"
           },
           "reverse": { "$eq": ["reverseLayout", "true"] },
-          "justify": "start"
-        }
+          "justify": "start",
+          "itemSize": "fill"
+        },
+        "clip": true
       }
     ]
   }

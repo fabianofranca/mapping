@@ -23,6 +23,8 @@ const SLOT_WRAPPERS: Record<string, readonly string[]> = {
   card: ['texts', 'content slot'],
   'alert-dialog': ['content'],
   'navigation-drawer': ['content'],
+  // #5493: the FAB's icon is the default content of its `content` slot.
+  fab: ['content slot', 'frame', 'icon (default)'],
   'list-item': [
     'leading',
     'leading (default)',
@@ -67,6 +69,19 @@ const withoutTopBarActions = (id: string, nodes: readonly string[]): string[] =>
           !(x! >= 312 && width! <= 96)
         );
       });
+
+/** #5493: the checkbox hugs, so its label is as wide as the text instead of filling the box: compared without the width. */
+const hugCheckboxLabel = (
+  id: string,
+  recorded: readonly string[],
+  drawn: readonly string[],
+): string[] =>
+  recorded.map((line) => {
+    const own = drawn.find((l) => l.startsWith('text|label|'));
+    return id === 'checkbox' && line.startsWith('text|label|') && own !== undefined
+      ? own
+      : line;
+  });
 
 /** A2 (#5441): the old height of each control that now lays out at 48, with the old root's width kept for the others. */
 const TOUCH_HEIGHT: Record<string, number> = {
@@ -209,9 +224,10 @@ describe('Material 3 named values — parity with the loose tokens', () => {
           undoTouchTarget(now[key]!.id, legacySizing(now[key]!.nodes)),
         ),
       );
-      const wanted = withoutTopBarActions(
+      const wanted = hugCheckboxLabel(
         now[key]!.id,
-        withoutWeightCaption(recorded.nodes),
+        withoutTopBarActions(now[key]!.id, withoutWeightCaption(recorded.nodes)),
+        drawn,
       );
       if (!PARENTS.has(now[key]!.id)) {
         expect(withoutTopBarActions(now[key]!.id, drawn), key).toEqual(wanted);

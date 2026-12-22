@@ -280,9 +280,14 @@ describe('M2 group D — fab, extended-fab and chip', () => {
       }[] = [];
       const visit = (node: unknown): void => {
         if (typeof node !== 'object' || node === null) return;
-        const rec = node as { type?: string; children?: unknown[] };
+        const rec = node as {
+          type?: string;
+          children?: unknown[];
+          fallback?: unknown;
+        };
         if (rec.type === 'icon') nodes.push(rec as (typeof nodes)[number]);
         rec.children?.forEach(visit);
+        visit(rec.fallback);
       };
       visit(raw.template);
       expect(nodes.length).toBeGreaterThan(0);

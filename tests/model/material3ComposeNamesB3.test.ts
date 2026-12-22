@@ -129,8 +129,9 @@ describe('Material 3 names (B3): the keys follow Compose', () => {
     ['tooltip', ['composable'], ['style']],
     [
       'top-app-bar',
-      ['composable', 'navigationIconContentDescription', 'subtitle'],
+      ['composable', 'navigationIconContentDescription'],
       [
+        'subtitle',
         'style',
         'navigationIconDescription',
         'actionIcon1',

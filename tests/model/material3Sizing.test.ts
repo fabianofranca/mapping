@@ -207,6 +207,8 @@ describe('the 28 other types keep their sizing (decision 20)', () => {
   // A5 of #5493: the tabs row grows with its tabs, and the exposed menu takes the width of its anchor.
   const REDRAWN: Record<string, unknown> = {
     tabs: { width: 'fill', height: 'hug' },
+    // #5493: the generated Checkbox is the 48 touch target, not the container's width.
+    checkbox: { width: 'hug', height: 48 },
   };
 
   it.each(Object.entries(otherSizing))('%s', (id, sizing) => {

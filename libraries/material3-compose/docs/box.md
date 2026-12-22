@@ -65,7 +65,6 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 **What still differs from Compose**
 
-- The alignment acts when the slot is laid out: a child moved by hand stays where it was dropped until the next layout. Compose aligns at every measurement.
-- The per-child `Modifier.align(...)` (`BoxScope.align`, `Box.kt` line 249) does not exist: `contentAlignment` applies to all the children; for a child outside the rule, leave `TopStart` and position it by hand.
-- The marking's own `weight` is not a field of this type: the child's `weight` belongs to the marking and is written as `Modifier.weight(...)` by the library's `layout`.
+- The alignment acts when the slot is laid out: with `contentAlignment` `TopStart` a child moved by hand stays where it was dropped (decision 16 of #3136).
+- The per-child `Modifier.align(...)` (`BoxScope.align`, `Box.kt` line 249) is the child marking's `align` key: the drawing places that child by it, instead of by `contentAlignment`, and the library's `layout` writes it in the code.
 - `propagateMinConstraints` is a field and code, but the drawing does not use it; the parent's minimum constraints are not fields of the type.

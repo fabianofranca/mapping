@@ -6,17 +6,18 @@ Annotation type: `lazy-vertical-grid` (Layout layer).
 
 ## Fields
 
-| Key                             | Label                         | Type   | Required | Options                          | Default | Description                                                                                           |
-| ------------------------------- | ----------------------------- | ------ | -------- | -------------------------------- | ------- | ----------------------------------------------------------------------------------------------------- |
-| `columns`                       | columns                       | number | no       |                                  | `2`     | Number of fixed columns (GridCells.Fixed).                                                            |
-| `minSize`                       | minSize                       | number | no       |                                  |         | If filled, the columns adapt to this width (GridCells.Adaptive) and the number of columns is ignored. |
-| `verticalArrangementSpacedBy`   | verticalArrangementSpacedBy   | number | no       |                                  |         | Space between the grid rows in dp (verticalArrangement).                                              |
-| `horizontalArrangementSpacedBy` | horizontalArrangementSpacedBy | number | no       |                                  |         | Space between the grid columns in dp (horizontalArrangement).                                         |
-| `contentPadding`                | contentPadding                | number | no       |                                  |         | Inner padding of the grid in dp (PaddingValues). Empty = 0.                                           |
-| `width`                         | width                         | enum   | no       | `wrap`, `fillMaxWidth`, `fixed`  | `wrap`  | wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth.          |
-| `fixedWidth`                    | fixedWidth                    | number | no       |                                  |         | Width in dp when Width is fixed. Dragging the marking's edge writes it.                               |
-| `height`                        | height                        | enum   | no       | `wrap`, `fillMaxHeight`, `fixed` | `wrap`  | wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight.       |
-| `fixedHeight`                   | fixedHeight                   | number | no       |                                  |         | Height in dp when Height is fixed. Dragging the marking's edge writes it.                             |
+| Key                             | Label                         | Type   | Required | Options                          | Default | Description                                                                                             |
+| ------------------------------- | ----------------------------- | ------ | -------- | -------------------------------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `columns`                       | columns                       | number | no       |                                  | `2`     | Number of fixed columns (GridCells.Fixed).                                                              |
+| `minSize`                       | minSize                       | number | no       |                                  |         | If filled, the columns adapt to this width (GridCells.Adaptive) and the number of columns is ignored.   |
+| `columnWidth`                   | columnWidth                   | number | no       |                                  |         | If filled (and minSize empty), cells of exactly this width in dp, as many as fit (GridCells.FixedSize). |
+| `verticalArrangementSpacedBy`   | verticalArrangementSpacedBy   | number | no       |                                  |         | Space between the grid rows in dp (verticalArrangement).                                                |
+| `horizontalArrangementSpacedBy` | horizontalArrangementSpacedBy | number | no       |                                  |         | Space between the grid columns in dp (horizontalArrangement).                                           |
+| `contentPadding`                | contentPadding                | number | no       |                                  |         | Inner padding of the grid in dp (PaddingValues). Empty = 0.                                             |
+| `width`                         | width                         | enum   | no       | `wrap`, `fillMaxWidth`, `fixed`  | `wrap`  | wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth.            |
+| `fixedWidth`                    | fixedWidth                    | number | no       |                                  |         | Width in dp when Width is fixed. Dragging the marking's edge writes it.                                 |
+| `height`                        | height                        | enum   | no       | `wrap`, `fillMaxHeight`, `fixed` | `wrap`  | wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight.         |
+| `fixedHeight`                   | fixedHeight                   | number | no       |                                  |         | Height in dp when Height is fixed. Dragging the marking's edge writes it.                               |
 
 ## Compose
 
@@ -67,7 +68,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 **What still differs from Compose**
 
-- The columns have equal size (`1fr`): the format has no `GridCells.FixedSize` or cells of different widths, and a child does not take more than one column (a child marking's `span` does not exist; Compose's `GridItemSpan` is left out).
-- `reverseLayout` only goes into the code (`codeOnly`): the grid's reverse would invert the cells inside each row too, while Compose only stacks the rows from the bottom; the horizontal grid (`LazyHorizontalGrid`) is not a field of this type.
-- The child keeps its own size inside the cell (the start of the cell); Compose measures it with the cell width as a fixed constraint (`Constraints.fixedWidth`, `LazyGridMeasuredLineProvider.kt` lines 41 to 42), so every child fills the cell. Resize the child to fill the column.
+- The columns have equal size: `columnWidth` (used without `minSize`) fixes the cell width (`GridCells.FixedSize`) and a child marking's `span` takes more than one column (`GridItemSpan`); cells of different widths do not exist.
+- `reverseLayout` stacks the lines in reverse order, keeping each line's own order; the reversed lines still start at the top of the box, while Compose with the default arrangement anchors them at the bottom. The horizontal grid (`LazyHorizontalGrid`) is not a field of this type.
+- A child whose width is `hug` is stretched to the cell width, as Compose measures it (`Constraints.fixedWidth`, `LazyGridMeasuredLineProvider.kt` lines 41 to 42); a child with a set width keeps it, at the start of the cell.
 - Scrolling and `state` do not exist in a static drawing: whatever goes past the box is clipped and there is no way to scroll to it. A grid has no main axis, so the layout ignores the children's `weight`.

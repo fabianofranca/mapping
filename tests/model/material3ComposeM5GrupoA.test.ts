@@ -390,13 +390,13 @@ describe('M5 group A — bottom-sheet', () => {
     }
   });
 
-  it('a long label stays on one line and ends in … (the item stays 56)', () => {
+  it('a long label wraps and the item grows, as the headline of a ListItem does', () => {
     const d = sheet({
       items: [{ label: 'A very long action label '.repeat(6), icon: 'share' }],
     });
     const label = textIn(d, 'item')!;
-    expect(label.style).toMatchObject({ maxLines: 1, ellipsis: true });
-    expect(box(d, 'item').height).toBe(56);
+    expect(label.style).not.toHaveProperty('maxLines');
+    expect(box(d, 'item').height).toBeGreaterThan(56);
   });
 
   it('height hugs: handle 48 + header (8 + 28 + 16) + 3 items of 56 + 16', () => {

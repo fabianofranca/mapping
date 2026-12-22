@@ -92,7 +92,7 @@ describe('Material 3 (Compose): the library without sheets (decision 14 of #1079
       switch: ['checkedThumbColor', 'checkedTrackColor', 'uncheckedThumbColor'],
       divider: ['color'],
       surface: ['shadowElevation', 'borderWidth', 'borderColor'],
-      'top-app-bar': ['subtitle', 'containerColor', 'titleContentColor'],
+      'top-app-bar': ['containerColor', 'titleContentColor'],
       'text-field': ['prefix', 'suffix'],
       'secure-text-field': ['prefix', 'suffix'],
     };
@@ -347,19 +347,12 @@ describe('Material 3 (Compose): the drawing follows the imported fields (decisio
     ).toBeDefined();
   });
 
-  it('top-app-bar: subtitle draws one more text, and the colors change the background and the title', () => {
+  it('top-app-bar: the colors change the background and the title', () => {
     const base = draw(
       'top-app-bar',
       { title: 'Title', composable: 'TopAppBar' },
       'light',
     );
-    const sub = draw(
-      'top-app-bar',
-      { title: 'Title', composable: 'TopAppBar', subtitle: 'Sub' },
-      'light',
-    );
-    expect(allText(sub.root)).toContain('Sub');
-    expect(allText(base.root)).not.toContain('Sub');
     const colored = draw(
       'top-app-bar',
       { title: 'Title', containerColor: 'primary', titleContentColor: 'onPrimary' },
@@ -369,12 +362,6 @@ describe('Material 3 (Compose): the drawing follows the imported fields (decisio
     expect(textColor(colored.root, NAMES.title)).not.toBe(
       textColor(base.root, NAMES.title),
     );
-    for (const mode of ['light', 'dark'] as const) {
-      expect(
-        draw('top-app-bar', { title: 'T', subtitle: 'S' }, mode).warnings,
-        mode,
-      ).toEqual([]);
-    }
   });
 
   it('radio-button and switch: the colors change the drawing', () => {
@@ -459,14 +446,6 @@ const DROPPED: readonly {
   params: string[];
   slots: string[];
 }[] = [
-  {
-    type: 'top-app-bar',
-    kase: 'CenterAlignedTopAppBar',
-    params: ['subtitle'],
-    slots: [],
-  },
-  { type: 'top-app-bar', kase: 'MediumTopAppBar', params: ['subtitle'], slots: [] },
-  { type: 'top-app-bar', kase: 'LargeTopAppBar', params: ['subtitle'], slots: [] },
   {
     type: 'chip',
     kase: 'FilterChip',
@@ -619,9 +598,9 @@ describe('Material 3 (Compose): the resolved code stays what the sheets gave (de
   const keysOf = (m: Record<string, string | null> | undefined): string[] =>
     Object.keys(m ?? {});
 
-  it('the table counts what the issue pinned: 20 cases, 59 params and 1 slots entry', () => {
-    expect(DROPPED).toHaveLength(20);
-    expect(DROPPED.reduce((n, d) => n + d.params.length, 0)).toBe(59);
+  it('the table counts what the issue pinned: 17 cases, 56 params and 1 slots entry', () => {
+    expect(DROPPED).toHaveLength(17);
+    expect(DROPPED.reduce((n, d) => n + d.params.length, 0)).toBe(56);
     expect(DROPPED.reduce((n, d) => n + d.slots.length, 0)).toBe(1);
   });
 
@@ -700,6 +679,6 @@ describe('Material 3 (Compose): the resolved code stays what the sheets gave (de
       }
     }
     expect(checked).toBe(48); // 49 before the badge lost its `style` field and its only case (B2, #5564)
-    expect(withDrops).toHaveLength(20);
+    expect(withDrops).toHaveLength(17);
   });
 });

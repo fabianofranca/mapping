@@ -85,7 +85,16 @@ function expectSameAsBefore(
     size,
   );
   const now = draw(id, values, mode, size);
-  expect(visibleOnly(now.root), JSON.stringify(values)).toEqual(visibleOnly(old.root));
+  // #5493: the top app bar's titles wrap like a Text now: the single line keeps its box, only the text flags left
+  const flags = (root: unknown) =>
+    JSON.parse(
+      JSON.stringify(visibleOnly(root), (key, v: unknown) =>
+        id === 'top-app-bar' && ['wrap', 'ellipsis', 'maxLines'].includes(key)
+          ? undefined
+          : v,
+      ),
+    ) as unknown;
+  expect(flags(now.root), JSON.stringify(values)).toEqual(flags(old.root));
   expect(now.provides).toEqual(old.provides);
 }
 
@@ -205,7 +214,7 @@ describe('top-app-bar empty fields draw what they drew before', () => {
       it(`${mode} ${style}`, () => {
         expectSameAsBefore(
           'top-app-bar',
-          { ...BAR, style, subtitle: 'Sub', actionIcon2: 'more_vert' },
+          { ...BAR, style, actionIcon2: 'more_vert' },
           mode,
           barSize(style),
         );

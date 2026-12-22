@@ -534,7 +534,7 @@ describe('M4 group C — list-item', () => {
     near(title.y, overline.y + 16);
   });
 
-  it('one-line title: long text is cut with an ellipsis, without a text larger than the box warning', () => {
+  it('a long title wraps, without a text larger than the box warning', () => {
     const long =
       'Quarterly planning meeting with the whole product and engineering team of the company'.repeat(
         2,
@@ -543,45 +543,40 @@ describe('M4 group C — list-item', () => {
       'list-item',
       { headlineContent: long, leadingContentIcon: 'settings' },
       'light',
-      size(H1),
+      size(200),
     );
     const title = textBox(d, long);
-    expect(title.node.style).toMatchObject({ maxLines: 1, ellipsis: true });
-    expect(title.height).toBe(24);
+    expect(title.node.style).not.toHaveProperty('maxLines');
+    expect(title.height).toBeGreaterThan(24);
     // pt-BR kept: 'não cabe' is the pt-BR text of the warning emitted by src/model
     expect(d.warnings.filter((w) => /text larger than the box|não cabe/.test(w))).toEqual(
       [],
     );
   });
 
-  it('one-line overline; supporting text of one line with an overline and of up to two without it, with an ellipsis', () => {
+  it('the overline and the supporting text wrap without an ellipsis, as Text does', () => {
     const long =
-      'Very long supporting text that does not fit on one line of the list and must end with an ellipsis at the end of the text. '.repeat(
+      'Very long supporting text that does not fit on one line of the list and wraps onto the next ones, as Text does in Compose. '.repeat(
         3,
       );
+    const grown = size(400);
     const withOverline = draw(
       'list-item',
       { overlineContent: 'Today', headlineContent: 'Title', supportingContent: long },
       'light',
-      size(H3),
+      grown,
     );
-    expect(textBox(withOverline, long).node.style).toMatchObject({
-      maxLines: 1,
-      ellipsis: true,
-    });
-    expect(textBox(withOverline, 'Today').node.style).toMatchObject({
-      maxLines: 1,
-      ellipsis: true,
-    });
+    expect(textBox(withOverline, long).node.style).not.toHaveProperty('maxLines');
+    expect(textBox(withOverline, 'Today').node.style).not.toHaveProperty('maxLines');
     const alone = draw(
       'list-item',
       { headlineContent: 'Title', supportingContent: long },
       'light',
-      size(H3),
+      grown,
     );
     const support = textBox(alone, long);
-    expect(support.node.style).toMatchObject({ maxLines: 2, ellipsis: true });
-    expect(support.height).toBe(40);
+    expect(support.node.style).not.toHaveProperty('maxLines');
+    expect(support.height).toBeGreaterThan(40);
     // pt-BR kept: 'não cabe' is the pt-BR text of the warning emitted by src/model
     expect(
       alone.warnings.filter((w) => /text larger than the box|não cabe/.test(w)),
