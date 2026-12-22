@@ -1,12 +1,12 @@
 import type { ComponentChildren } from 'preact';
 import { useId } from 'preact/hooks';
 import { isSectionCollapsed, toggleSection, type DetailsSection } from '../store/ui';
-import { useDetailsExtension } from './DetailsExtension';
+import { useChangedOnly, useDetailsExtension } from './DetailsExtension';
 import { useEditor } from './EditorContext';
 import { Icon } from './icons';
 
 // Collapsible Details section (B15): Marking, Image and Annotations. Collapsed, it shows
-// a summary in the header and does not mount the content.
+// a summary in the header and does not mount the content. "Only changed" drops a section with no change.
 
 interface SectionProps {
   readonly section: DetailsSection;
@@ -32,6 +32,7 @@ export function Section({
   const extra = useDetailsExtension()?.sectionSummary(section) ?? null;
   const collapsed = isSectionCollapsed(ui, section);
   const bodyId = useId();
+  if (!useChangedOnly().section(section)) return null;
   return (
     <section class="details-section" aria-label={title}>
       <div class="details-section-head">

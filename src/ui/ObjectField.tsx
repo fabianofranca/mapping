@@ -15,7 +15,12 @@ import { styleOf } from '../model/styleResolve';
 import { isSectionCollapsed, toggleSection } from '../store/ui';
 import { ActionMenu } from './ActionMenu';
 import { useCiteMenuItems } from './CiteMenuItems';
-import { drawnValue, hasContent, useDetailsExtension } from './DetailsExtension';
+import {
+  drawnValue,
+  hasContent,
+  useChangedOnly,
+  useDetailsExtension,
+} from './DetailsExtension';
 import { useEditor } from './EditorContext';
 import type { FieldContext } from './FieldEditors';
 import { FieldGroup, HiddenFieldsLine } from './FieldGroups';
@@ -127,11 +132,15 @@ export function ObjectBody({
   const [showAllFor, setShowAllFor] = useState<string | null>(null);
   const showAll = showAllFor === annotation.id;
   const { visible, hidden } = useVisibleInner(field, path, project, annotation);
-  const listed = showAll ? field.fields : visible;
+  const only = useChangedOnly();
+  // "Only changed" keeps the subfields that differ, and drops the hidden-fields line.
+  const listed = (showAll ? field.fields : visible).filter((inner) =>
+    only.field(annotation.id, `values.${pathText([...path, inner.key])}`),
+  );
   return (
     <>
       {listed.map((inner) => renderInner(inner, [...path, inner.key]))}
-      {hidden > 0 && (
+      {hidden > 0 && !only.on && (
         <HiddenFieldsLine
           count={hidden}
           shown={showAll}

@@ -13,7 +13,11 @@ import type { AnnotationLocation } from '../store/ui';
 import { ActionMenu } from './ActionMenu';
 import { useCiteMenuItems } from './CiteMenuItems';
 import { Button, IconButton, TextField } from './controls';
-import { useDetailsExtension, type DetailsExtension } from './DetailsExtension';
+import {
+  useChangedOnly,
+  useDetailsExtension,
+  type DetailsExtension,
+} from './DetailsExtension';
 import { useEditor } from './EditorContext';
 import { useFocusRequest } from './focus';
 import { Icon } from './icons';
@@ -389,10 +393,10 @@ export function KeyValueGrid({
   onGoToAnnotation,
   onRemoveEntry,
 }: KeyValueGridProps) {
-  const { actions, ui } = useEditor();
+  const { actions } = useEditor();
   const ext = useDetailsExtension();
   // "Only changed" (stage #5229, RV4, D5): the pairs with no change leave the list.
-  const changedOnly = ext !== null && ui.reviewChangedOnly.value;
+  const only = useChangedOnly();
   const [adding, setAdding] = useState(false);
   const grid = useRef<HTMLDivElement>(null);
   const count = annotation.entries.length;
@@ -423,7 +427,7 @@ export function KeyValueGrid({
   // keeps the same key (and the focus) when the key is saved and focus moves on to the value.
   const receivedByEntry = backlinksByEntry(backlinks);
   const rows = annotation.entries.map((entry, index) => {
-    if (changedOnly && ext.unchanged(annotation.id, `entries.${entry.id}`)) return null;
+    if (!only.field(annotation.id, `entries.${entry.id}`)) return null;
     const received = receivedByEntry.get(entry.id) ?? [];
     return (
       <EntryRow
@@ -497,7 +501,7 @@ export function KeyValueGrid({
         startAdding();
       }}
     >
-      {rows.length > 0 && (
+      {rows.some((r) => r !== null) && (
         <div
           class="grid kv-grid"
           role="table"
@@ -523,7 +527,7 @@ export function KeyValueGrid({
           {rows}
         </div>
       )}
-      <div class="grid-foot">
+      <div class="grid-foot" hidden={only.on}>
         <Button
           size="sm"
           class="button-link"

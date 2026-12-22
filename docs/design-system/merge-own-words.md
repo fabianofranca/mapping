@@ -9,3 +9,4 @@
 - Changes window of a restore review (A3, #5743): a decision badge (`.changes-row-state`: Undecided, Accepted, Rejected, Mixed) on each row, using the existing success and danger tokens.
 - Table window on a merge draft (D5, #5748): a line at the top (`.table-draft-line`); **Open table** in every review and on the Edit line; column actions hidden. Existing tokens and `Button` only.
 - Fields that came in directly (E1, #5749): a field marked with a thin blue bar (`--color-accent`, 2px, no background) and the **Theirs** tag; its open area lists Ours, Theirs and Base with no control. Existing tokens only.
+- **Only changed** over the whole Details panel (E2, #5750): the existing checkbox now removes unchanged rows, sections and annotations. No new token or component.

@@ -10,6 +10,7 @@ import {
 } from '../model';
 import type { ActionResult } from '../store/history';
 import { Segmented, TextField } from './controls';
+import { useChangedOnly } from './DetailsExtension';
 import { Section } from './DetailsSection';
 import { useEditor } from './EditorContext';
 import { markingErrorMessage } from './labels';
@@ -191,12 +192,14 @@ export function MarkingChildLayoutSection({
   const { actions, derived } = useEditor();
   const principalOnly = usePrincipalOnly('child-layout');
   const [error, setError] = useState<string | null>(null);
+  const only = useChangedOnly();
   if (marking.parentId === null) return null;
   const flow = slotFlows(project, derived.catalog.value, marking.parentId).get(
     marking.slot ?? '',
   );
   if (flow === undefined) return null;
   const fields = childLayoutFields(flow.type);
+  const listed = fields.filter((field) => only.field(marking.id, field));
   const disabled = readOnly || principalOnly;
   const save = (patch: ChildLayoutPatch): boolean => {
     const result: ActionResult = actions.setChildLayout(marking.id, patch);
@@ -211,7 +214,7 @@ export function MarkingChildLayoutSection({
       summary={summaryOf(marking, fields)}
     >
       <PropertyGrid>
-        {fields.map((field) => (
+        {listed.map((field) => (
           <ChildLayoutField key={field} field={field} {...props} />
         ))}
       </PropertyGrid>
