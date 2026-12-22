@@ -9,6 +9,7 @@ import {
   type Proposal,
   type ReviewTarget,
 } from '../../../src/model';
+import { t } from '../../../src/i18n';
 import { locale } from '../../../src/store/settings';
 import { useEditor } from '../../../src/ui/EditorContext';
 import { ExitReviewDialog } from '../../../src/ui/review/ExitReviewDialog';
@@ -72,7 +73,9 @@ function spoken(): string {
 }
 
 function expectClean(where: string) {
+  // The help of the annotation links says a type "accepts" an owner: not a decision.
   const bad = spoken()
+    .replaceAll(t('annotation.ownerHelp'), '')
     .split('\n')
     .filter((line) => FORBIDDEN[locale.value].test(line));
   expect(bad, where).toEqual([]);
