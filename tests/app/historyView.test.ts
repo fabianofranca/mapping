@@ -320,7 +320,7 @@ describe('restoring a version', () => {
   it('hands the new proposal to the editor and leaves the status idle on success', async () => {
     const h = await setup(async () => ({ ok: true, proposalId: 'restore-aaaaaaa' }));
     await h.restoreFromHistory(h.base, h.repo, source);
-    expect(h.restoredProposal.value).toBe('restore-aaaaaaa');
+    expect(h.restoredProposal.value).toEqual({ id: 'restore-aaaaaaa' });
     expect(h.restoreStatus.value).toEqual({ status: 'idle' });
   });
 
@@ -445,7 +445,7 @@ describe('restoring a version', () => {
       current: () => h.base,
     });
     await h.restoreFromHistory(h.base, h.repo, source);
-    expect(h.restoredProposal.value).toBe('restore-aaaaaaa');
+    expect(h.restoredProposal.value).toEqual({ id: 'restore-aaaaaaa' });
   });
 
   describe('the full hash of a side', () => {
