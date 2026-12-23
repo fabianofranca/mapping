@@ -27,7 +27,7 @@ import { createHarness, type Harness } from './harness';
 import { openReviewHarness, type ReviewHarness } from './review/reviewHarness';
 import { richScenario } from '../store/proposalHarness';
 
-// Conversation window (stage #1881, CV2, decisions 6 to 11): the only place where a conversation
+// Comment window (stage #1881, CV2, decisions 6 to 11): the only place where a comment
 // is shown and written.
 
 const T0 = '2026-09-01T10:00:00.000Z';
@@ -73,14 +73,15 @@ describe('ConversationWindow', () => {
     renderWindow(harness);
     expect(
       screen.getByText(
-        'No conversation open. Choose one in Details, in Comments or on a pin.',
+        'No comment open. Choose one in Details, in Comments or on a pin.',
       ),
     ).toBeTruthy();
     cleanup();
     locale.value = 'pt-BR';
     renderWindow(harness);
     expect(screen.getByText(t('conversation.empty'))).toBeTruthy();
-    expect(t('conversation.title')).toBe('Conversa');
+    // pt-BR kept: the word of the comment window is the text under test.
+    expect(t('conversation.title')).toBe('Comentário');
   });
 
   it('shows the state badge, the anchor line and the thread', async () => {
@@ -106,14 +107,14 @@ describe('ConversationWindow', () => {
     expect(screen.getByText(t('conversation.empty'))).toBeTruthy();
   });
 
-  it('shows the empty state when the conversation no longer exists', async () => {
+  it('shows the empty state when the comment no longer exists', async () => {
     const harness = await setup();
     harness.ui.conversation.value = { kind: 'thread', id: 'gone' };
     renderWindow(harness);
     expect(screen.getByText(t('conversation.empty'))).toBeTruthy();
   });
 
-  it('a conversation without an item (loose point) shows in the window', async () => {
+  it('a comment without an item (loose point) shows in the window', async () => {
     const thread = agentThread('p1', { anchor: POINT });
     const harness = await setup([thread]);
     selectThread(harness.ui, harness.project(), thread);
@@ -129,7 +130,7 @@ describe('ConversationWindow', () => {
     ).toBeTruthy();
   });
 
-  it('writes a loose-point draft, sends and shows the new conversation', async () => {
+  it('writes a loose-point draft, sends and shows the new comment', async () => {
     const harness = await setup();
     startComposing(harness.ui, harness.project(), POINT);
     renderWindow(harness);
@@ -159,7 +160,7 @@ describe('ConversationWindow', () => {
     expect(onOpenSettings).toHaveBeenCalled();
   });
 
-  it('keeps the conversation and draft when the selection changes', async () => {
+  it('keeps the comment and draft when the selection changes', async () => {
     const thread = agentThread('c1', { anchor: { kind: 'marking', id: 'M1' } });
     const harness = await setup([thread]);
     selectThread(harness.ui, harness.project(), thread);
@@ -220,7 +221,7 @@ describe('ConversationWindow › live region (stage #1881, decision 18)', () => 
     expect(document.querySelector('[data-conversation-live]')?.textContent).toBe('');
   });
 
-  it('opening a conversation does not announce its existing messages', async () => {
+  it('opening a comment does not announce its existing messages', async () => {
     await shown();
     expect(document.querySelector('[data-conversation-live]')?.textContent).toBe('');
   });
@@ -252,7 +253,7 @@ describe('ConversationWindow › opening the review (decision 17)', () => {
     return h;
   }
 
-  it('from the card, keeps its conversation (even with another first linked)', async () => {
+  it('from the card, keeps its comment (even with another first linked)', async () => {
     const h = await reviewSetup([proposalThread('c1', 'P1'), proposalThread('c2', 'P1')]);
     hideToolWindow('conversation');
     expect(openReviewIn(h.context, 'P1', 'c2')).toBe(true);
@@ -260,7 +261,7 @@ describe('ConversationWindow › opening the review (decision 17)', () => {
     expect(isToolWindowOpen('conversation')).toBe(true);
   });
 
-  it('from the Proposals list, shows the linked conversation and opens the window', async () => {
+  it('from the Proposals list, shows the linked comment and opens the window', async () => {
     const h = await reviewSetup([proposalThread('c1', 'P1')]);
     hideToolWindow('conversation');
     h.ui.conversation.value = null;
@@ -269,7 +270,7 @@ describe('ConversationWindow › opening the review (decision 17)', () => {
     expect(isToolWindowOpen('conversation')).toBe(true);
   });
 
-  it('without a linked conversation the window does not change', async () => {
+  it('without a linked comment the window does not change', async () => {
     const other = agentThread('c9');
     const h = await reviewSetup([other]);
     hideToolWindow('conversation');

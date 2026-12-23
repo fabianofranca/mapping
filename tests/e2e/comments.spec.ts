@@ -12,7 +12,7 @@ import {
   type Point,
 } from './helpers';
 
-// Comments stage, CM4: the conversation pins (shown by default, the filter's Comments item), the
+// Comments stage, CM4: the comment pins (shown by default, the filter's Comments item), the
 // Comment button and the click on the pin. The canvas publishes `data-pins` (how many pins it drew).
 
 async function setIdentity(page: Page): Promise<void> {
@@ -29,7 +29,25 @@ async function pins(host: Locator): Promise<number> {
   return Number((await host.getAttribute('data-pins')) ?? 0);
 }
 
-test('the pins are born shown, Comment opens the draft and the click on the pin opens the conversation', async ({
+test('New in the Comments section of Details opens the draft on the selected item', async ({
+  page,
+}) => {
+  await createProject(page, 'Comments');
+  await addImage(page);
+  await setIdentity(page);
+  const host = page.locator('.canvas-host');
+  await drawMarking(page, await canvasPoint(page));
+  await page
+    .locator('[data-window="details"]')
+    .getByRole('button', { name: 'New', exact: true })
+    .click();
+  const composer = page.getByRole('textbox', { name: /Comment as Marina Alves/ });
+  await composer.fill('Started in Details');
+  await composer.press('Control+Enter');
+  await expect.poll(() => pins(host)).toBe(1);
+});
+
+test('the pins are born shown, Comment opens the draft and the click on the pin opens the comment', async ({
   page,
 }) => {
   await createProject(page, 'Comments');
@@ -50,11 +68,11 @@ test('the pins are born shown, Comment opens the draft and the click on the pin 
     await page.keyboard.press('Escape');
   };
   const conversationWindow = page.getByRole('region', {
-    name: 'Conversation',
+    name: 'Comment',
     exact: true,
   });
   await expect(
-    page.locator('.canvas-bar').getByRole('button', { name: 'Conversations' }),
+    page.locator('.canvas-bar').getByRole('button', { name: 'Comments' }),
   ).toHaveCount(0);
   expect(await pins(host)).toBe(0);
   await setComments(false);
@@ -71,7 +89,7 @@ test('the pins are born shown, Comment opens the draft and the click on the pin 
   await composer.press('Control+Enter');
   await expect.poll(() => pins(host)).toBe(1);
 
-  // Unchecking Comments hides the pins, but the conversation in the Conversation window
+  // Unchecking Comments hides the pins, but the comment in the Comment window
   // keeps its own pin (it does not follow the selection: stage #1881, decision 6).
   const elsewhere = await canvasPoint(page, 0.9);
   await page.mouse.click(elsewhere.x, elsewhere.y);
@@ -82,7 +100,7 @@ test('the pins are born shown, Comment opens the draft and the click on the pin 
   await setComments(true);
   await expect.poll(() => pins(host)).toBe(1);
 
-  // The click on the pin (top right corner of the marking, outside) opens the conversation in the Conversation window.
+  // The click on the pin (top right corner of the marking, outside) opens the comment in the Comment window.
   await page.mouse.click(center.x + 60 + 22, center.y - 40 - 10);
   await expect(conversationWindow.getByText('What is the variant?')).toBeVisible();
   await expect(
@@ -140,7 +158,7 @@ async function namedMarking(page: Page, fy: number, name: string): Promise<Point
   return at;
 }
 
-/** Opens the draft of a conversation anchored to the marking at `at`. */
+/** Opens the draft of a comment anchored to the marking at `at`. */
 async function openComposer(page: Page, at: Point): Promise<Locator> {
   await page.getByRole('button', { name: 'Comment', exact: true }).first().click();
   await page.mouse.click(at.x, at.y);
@@ -416,7 +434,7 @@ async function settledSelectionBox(
   return { x: hostBox.x + left + width / 2, y: hostBox.y + top + height / 2 };
 }
 
-test('with no identity, New conversation, Comment and the menu Comment lead to the notice with the focus', async ({
+test('with no identity, Comment and the menu Comment lead to the notice with the focus', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -439,25 +457,16 @@ test('with no identity, New conversation, Comment and the menu Comment lead to t
     await expect(notice).toBeInViewport();
   };
 
-  // (1) New conversation, in the Comments window.
-  await page.keyboard.press('Control+Shift+Digit0');
-  await page.getByRole('button', { name: 'New conversation' }).click();
-  await expectNotice();
-
-  // (2) Conversation window closed: the armed Comment, then the click on the selected marking.
-  await page.getByRole('button', { name: 'Close the Conversation window' }).click();
-  await expect(notice).toBeHidden();
+  // (1) The armed Comment at the top, then the click on the selected marking.
   const center = await settledSelectionBox(page, host);
   await page.getByRole('button', { name: 'Comment', exact: true }).first().click();
   await page.mouse.click(center.x, center.y);
   await expect(
-    page
-      .getByRole('region', { name: 'Conversation', exact: true })
-      .getByText('on Register'),
+    page.getByRole('region', { name: 'Comment', exact: true }).getByText('on Register'),
   ).toBeVisible();
   await expectNotice();
 
-  // (3) The Comment of the ⋯ of the style field.
+  // (2) The Comment of the ⋯ of the style field.
   await page
     .getByRole('button', { name: /Actions for field style/i })
     .first()

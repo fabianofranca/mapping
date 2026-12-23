@@ -1,6 +1,6 @@
 import { useContext } from 'preact/hooks';
 import { t } from '../../i18n';
-import type { JsonValue, ReviewTarget } from '../../model';
+import { bulkDecidable, type JsonValue, type ReviewTarget } from '../../model';
 import type { DecisionResult } from '../../store/proposalActions';
 import { showToast } from '../../store/ui';
 import { EditorContext, useEditor } from '../EditorContext';
@@ -9,7 +9,7 @@ import type { DecisionValue } from './DecisionControl';
 import { isMergeProposal } from './mergeText';
 import { reviewOrigin, type ReviewOrigin } from './reviewOrigin';
 import { askReplacementApply } from './replacementUi';
-import { useReviewCommands } from './useReviewCommands';
+import { isChangesReview, useReviewCommands } from './useReviewCommands';
 import { openToolWindow } from '../toolWindowLayout';
 
 // Hooks shared by the review components: the names (current project + "how it would look"),
@@ -43,11 +43,24 @@ export function useDecidable(): boolean {
   return useContext(EditorContext)?.review.decidable.value ?? true;
 }
 
-/** Decides a target and notifies if the decision was refused (e.g. the proposal is no longer open). */
+/**
+ * Decides a target and notifies if the decision was refused (e.g. the proposal is no longer open).
+ * In a merge, a level above a change goes through `useDecideSides`, which keeps edited values.
+ */
 export function useDecide(): (target: ReviewTarget, state: DecisionValue) => void {
   const { review } = useEditor();
   const { report } = useReviewCommands();
+  const decideSides = useDecideSides();
   return (target, state) => {
+    const tree = review.derived.tree.peek();
+    if (
+      target.level !== 'change' &&
+      tree &&
+      isMergeProposal(review.derived.proposal.peek())
+    ) {
+      decideSides(tree.changeIdsOf(target), state);
+      return;
+    }
     void review.decide(target, state).then((result: DecisionResult) => {
       if (!result.ok) report(result.error);
     });
@@ -65,15 +78,25 @@ export function useDecideEdited(): (changeId: string, value: JsonValue) => void 
   };
 }
 
-/** Decides several changes in a single decision (one "Undo"); an error is reported once. */
-export function useDecideMany(): (
-  ids: readonly string[],
-  state: 'accepted' | 'rejected',
-) => void {
-  const { review } = useEditor();
+/**
+ * The one path of the side buttons (stage #5731, decision 63): decides several changes in a single
+ * decision (one "Undo"), skips the edited merge conflicts and says how many it kept. A side picked on
+ * the field itself does not come here: it replaces the edit. An error is reported once.
+ */
+export function useDecideSides(): (ids: readonly string[], state: DecisionValue) => void {
+  const { review, ui } = useEditor();
   const { report } = useReviewCommands();
   return (ids, state) => {
-    const targets = ids.map((id): ReviewTarget => ({ level: 'change', id }));
+    const proposal = review.derived.proposal.peek();
+    if (!proposal) return;
+    const decidable = bulkDecidable(proposal, ids);
+    const kept = ids.length - decidable.length;
+    if (kept > 0) {
+      const key = kept === 1 ? 'review.merge.keptOne' : 'review.merge.keptMany';
+      showToast(ui, t(key, { count: kept }));
+    }
+    if (decidable.length === 0) return;
+    const targets = decidable.map((id): ReviewTarget => ({ level: 'change', id }));
     void review.decideMany(targets, state).then((result) => {
       if (result && !result.ok) report(result.error);
     });
@@ -92,19 +115,27 @@ export function useReviewNavigate(): (target: ReviewTarget, center?: boolean) =>
   };
 }
 
+const UNDO_KEYS = {
+  accepted: 'review.undo.accepted',
+  rejected: 'review.undo.rejected',
+  cleared: 'review.undo.cleared',
+} as const;
+
+const MERGE_UNDO_KEYS = {
+  accepted: 'review.merge.undo.theirs',
+  rejected: 'review.merge.undo.ours',
+  cleared: 'review.merge.undo.cleared',
+} as const;
+
 /** Message of the batch that was just decided (the notice with "Undo"). */
 export function undoMessage(
   changed: number,
   cascaded: number,
   state: DecisionValue,
+  merge = false,
 ): string {
-  const key =
-    state === 'accepted'
-      ? 'review.undo.accepted'
-      : state === 'rejected'
-        ? 'review.undo.rejected'
-        : 'review.undo.cleared';
-  const main = t(key, { count: changed });
+  const keys = merge ? MERGE_UNDO_KEYS : UNDO_KEYS;
+  const main = t(keys[state ?? 'cleared'], { count: changed });
   return cascaded > 0
     ? `${main} ${t('review.undo.cascaded', { count: cascaded })}`
     : main;
@@ -118,7 +149,8 @@ export function useShowProblem(): () => void {
     const first = review.derived.proposal.peek()?.changes.find((c) => invalid.has(c.id));
     if (!first) return;
     review.select({ level: 'change', id: first.id });
-    openToolWindow('proposals');
+    const inChanges = isChangesReview(review.derived.proposal.peek());
+    openToolWindow(inChanges ? 'changes' : 'proposals');
     openToolWindow('details');
     canvas.current?.centerSelection();
   };
@@ -135,12 +167,38 @@ export function useDecideVisible(): (state: 'accepted' | 'rejected') => void {
   };
 }
 
+/**
+ * An unsaved edit holds the conclusion (stage #5731, decision 82): goes to the first conflict that has one, opens it
+ * and says so. `true` when it held.
+ */
+function useHoldForDraft(): () => boolean {
+  const { review, ui, canvas } = useEditor();
+  return () => {
+    const drafts = review.drafts.peek();
+    const conflicts = review.derived.conflictIds.peek();
+    const order = review.derived.order.peek();
+    const [first] = [...drafts.keys()]
+      .filter((id) => conflicts.has(id))
+      .sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
+    if (first === undefined) return false;
+    review.select({ level: 'change', id: first });
+    openToolWindow('changes');
+    openToolWindow('details');
+    review.requestMark(first);
+    canvas.current?.centerSelection();
+    showToast(ui, t('review.merge.edit.unsaved'));
+    return true;
+  };
+}
+
 /** "Apply accepted": one undo entry; when blocked, leads to the problem. */
 export function useApplyAccepted(): () => Promise<boolean> {
   const { review, ui } = useEditor();
   const { report } = useReviewCommands();
   const showProblem = useShowProblem();
+  const holdForDraft = useHoldForDraft();
   return async () => {
+    if (holdForDraft()) return false;
     if (!review.derived.canApply.peek()) {
       if (review.derived.validation.peek()?.ok === false) {
         report('blocked');
@@ -165,10 +223,9 @@ export function useApplyAccepted(): () => Promise<boolean> {
 }
 
 /** "Review concluded: proposal rejected." (or "…applied."), the toast of both Conclude review entry points. */
-export function concludedText(status: 'applied' | 'rejected'): string {
-  return t(
-    status === 'applied' ? 'review.concluded.applied' : 'review.concluded.rejected',
-  );
+export function concludedText(status: 'applied' | 'rejected', merge = false): string {
+  if (status === 'applied') return t('review.concluded.applied');
+  return t(merge ? 'review.merge.concludedOurs' : 'review.concluded.rejected');
 }
 
 /**
@@ -179,15 +236,19 @@ export function concludedText(status: 'applied' | 'rejected'): string {
 export function useConcludeReview(): () => Promise<boolean> {
   const { review, ui } = useEditor();
   const { report } = useReviewCommands();
+  const holdForDraft = useHoldForDraft();
   return async () => {
-    if (!review.derived.canConclude.peek()) return false;
+    if (holdForDraft() || !review.derived.canConclude.peek()) return false;
     const result = await review.conclude();
     if (!result) return false;
     if (!result.ok) {
       report(result.error);
       return false;
     }
-    showToast(ui, concludedText(result.status));
+    showToast(
+      ui,
+      concludedText(result.status, isMergeProposal(review.derived.proposal.peek())),
+    );
     return true;
   };
 }

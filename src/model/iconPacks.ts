@@ -1,3 +1,4 @@
+import { quotedName } from './quotedName';
 import {
   ICONS_FORMAT,
   ICONS_FORMAT_VERSION,
@@ -225,7 +226,8 @@ export function withPackIcons(
         onProblem?.(pack, error instanceof Error ? error.message : String(error));
         return { ...pack, icons: null };
       }
-      const result = parseIconsFile(json);
+      // The reason goes to the Diagnostics: the names of the file are marked as names.
+      const result = parseIconsFile(json, quotedName);
       if (!result.ok) {
         onProblem?.(pack, result.errors[0] ?? 'invalid');
         return { ...pack, icons: null };

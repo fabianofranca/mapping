@@ -24,17 +24,17 @@ import { ActionMenu } from './ActionMenu';
 import { useCiteMenuItems } from './CiteMenuItems';
 import { IconButton, Tooltip } from './controls';
 import { classes } from './controls/classes';
-import { useDetailsExtension } from './DetailsExtension';
+import { drawnValue, useDetailsExtension } from './DetailsExtension';
 import { useEditor } from './EditorContext';
+import { useDraft, useFieldActions, useFieldIssues } from './fieldActions';
 import { Icon } from './icons';
 import { linkedFieldTargets } from './linkedRef';
-import { InnerTableSummary, ObjectField } from './ObjectField';
+import { InnerTableSummary, ObjectBody, ObjectField } from './ObjectField';
 import { PersonField } from './PersonField';
 import { Property } from './PropertyGrid';
 import { RefPicker, type RefFieldDef } from './RefPicker';
 import { TableField } from './TableField';
 import { issueReason, labelTexts, refButtonName } from './typedText';
-import { useIssuesOf } from './useIssues';
 import { useIconSetOf } from './IconPickerField';
 import { FieldStyleNote } from './StyleField';
 import { useFollowRef } from './useFollowRef';
@@ -54,13 +54,12 @@ export function TypedField({
   ...ctx
 }: FieldContext & { readonly field: SpecField; readonly path?: readonly string[] }) {
   const editor = useEditor();
-  const { actions } = editor;
   const ext = useDetailsExtension();
+  const draft = useDraft();
   const id = useId();
   const citeItems = useCiteMenuItems();
   const { project, annotation, readOnly } = ctx;
-  const issues = useIssuesOf(annotation.id);
-  const iconSet = useIconSetOf(annotation.type?.specId);
+  const issues = useFieldIssues(annotation.id);
 
   const [head = field.key, ...inside] = path;
   const key = pathText(path);
@@ -74,25 +73,11 @@ export function TypedField({
   }
   if (field.type === 'object') {
     return (
-      <ObjectField
-        field={field}
-        path={path}
-        renderInner={(inner, innerPath) => (
-          <TypedField key={innerPath.join('.')} field={inner} path={innerPath} {...ctx} />
-        )}
-        {...ctx}
-      />
+      <ObjectField field={field} path={path} renderInner={innerField(ctx)} {...ctx} />
     );
   }
 
   const resolvedType = typeOfAnnotation(project, annotation)?.type;
-  // A linked field that follows the annotation's style shows the style's value (decision 15).
-  const resolved =
-    resolvedType === undefined
-      ? undefined
-      : resolvedValues(project, annotation, resolvedType)[head];
-  const top = resolved?.from === 'style' ? resolved.value : annotation.values?.[head];
-  const value = getIn(top, inside);
   const backlinks = getBacklinks(project, annotation.id).filter(
     (b) => 'key' in b.ref && !('rowId' in b.ref) && b.ref.key === key,
   );
@@ -101,30 +86,9 @@ export function TypedField({
   );
   // A default-content field of a slot that has children: it neither draws nor goes into the code now.
   const filledSlot = topLevel
-    ? editor.derived.inactiveFields.value.get(annotation.id)?.get(field.key)
+    ? editor.derived.inactiveFields.value.get(annotation.id)?.get(head)
     : undefined;
   const label = fieldLabel(field);
-  // Free text: the annotation field accepts several lines; the table cell does not.
-  const Editor = field.type === 'string' ? StringEditor : SimpleEditor;
-  // `linkedRef`: targets of the sibling `ref` in the list, saved together with the text.
-  const linkedKey = field.type === 'string' && topLevel ? field.linkedRef : undefined;
-  const targets =
-    linkedKey === undefined ? null : linkedFieldTargets(project, annotation, linkedKey);
-  const linked =
-    targets && linkedKey !== undefined
-      ? {
-          items: targets.items,
-          onSetLinked: (text: JsonValue, itemId: string) => {
-            const ref = targets.find(itemId);
-            return ref
-              ? actions.setFieldValues(annotation.id, {
-                  [field.key]: text,
-                  [linkedKey]: { ...ref },
-                })
-              : actions.setFieldValue(annotation.id, field.key, text);
-          },
-        }
-      : undefined;
 
   return (
     <Property
@@ -135,8 +99,8 @@ export function TypedField({
       focusKey={key}
       fieldKey={key}
       menu={
-        // In the review the label column belongs to the change marker: no menu.
-        ext ? undefined : (
+        // In the review the label column belongs to the change marker, and a draft is not citable: no menu.
+        (ext ?? draft) ? undefined : (
           <ActionMenu
             label={t('cite.fieldActions', { name: label })}
             items={citeItems(
@@ -155,40 +119,19 @@ export function TypedField({
       mark={ext?.mark(annotation.id, `values.${key}`)}
       below={ext?.below(annotation.id, `values.${key}`)}
     >
-      {field.type === 'ref' ? (
-        <RefField
+      {drawnValue(
+        ext,
+        annotation.id,
+        `values.${key}`,
+        <FieldControl
           id={id}
           field={field}
           path={path}
           invalid={issue !== undefined}
           {...ctx}
-        />
-      ) : field.type === 'person' ? (
-        <PersonField
-          id={id}
-          label={label}
-          value={value}
-          multiple={field.multiple === true}
-          readOnly={readOnly}
-          invalid={issue !== undefined}
-          onSet={(next) => actions.setFieldValue(annotation.id, path, next)}
-        />
-      ) : (
-        <Editor
-          id={id}
-          field={field}
-          value={value}
-          label={label}
-          readOnly={readOnly}
-          invalid={issue !== undefined}
-          linked={linked}
-          annotationId={annotation.id}
-          iconSet={iconSet}
-          iconPacks={project.iconPacks}
-          onSet={(next) => actions.setFieldValue(annotation.id, path, next)}
-        />
+        />,
       )}
-      {resolvedType && topLevel && (
+      {resolvedType && topLevel && !draft && (
         <FieldStyleNote
           project={project}
           annotation={annotation}
@@ -198,12 +141,125 @@ export function TypedField({
           readOnly={readOnly}
         />
       )}
-      <BacklinkList
-        project={project}
-        backlinks={backlinks}
-        onGoToAnnotation={ctx.onGoToAnnotation}
-      />
+      {!draft && (
+        <BacklinkList
+          project={project}
+          backlinks={backlinks}
+          onGoToAnnotation={ctx.onGoToAnnotation}
+        />
+      )}
     </Property>
+  );
+}
+
+const innerField = (ctx: FieldContext) =>
+  function renderInner(inner: SpecField, innerPath: readonly string[]) {
+    return (
+      <TypedField key={innerPath.join('.')} field={inner} path={innerPath} {...ctx} />
+    );
+  };
+
+/** The value the control shows: a linked field that follows the annotation's style shows the style's (decision 15). */
+function shownValue(
+  { project, annotation }: FieldContext,
+  path: readonly string[],
+): JsonValue | undefined {
+  const [head = '', ...inside] = path;
+  const type = typeOfAnnotation(project, annotation)?.type;
+  const resolved = type && resolvedValues(project, annotation, type)[head];
+  const top = resolved?.from === 'style' ? resolved.value : annotation.values?.[head];
+  return getIn(top, inside);
+}
+
+/** `linkedRef`: the targets of the sibling `ref` go in the list and are saved together with the text. */
+function useLinked(
+  field: SpecField,
+  { project, annotation }: FieldContext,
+  topLevel: boolean,
+) {
+  const actions = useFieldActions();
+  // A merge draft saves the change's own key: a target picked there would lose its `ref` (decision 80 of #5731).
+  const draft = useDraft();
+  const linkedKey =
+    field.type === 'string' && topLevel && !draft ? field.linkedRef : undefined;
+  if (linkedKey === undefined) return undefined;
+  const targets = linkedFieldTargets(project, annotation, linkedKey);
+  if (!targets) return undefined;
+  return {
+    items: targets.items,
+    onSetLinked: (text: JsonValue, itemId: string) => {
+      const ref = targets.find(itemId);
+      return ref
+        ? actions.setFieldValues(annotation.id, {
+            [field.key]: text,
+            [linkedKey]: { ...ref },
+          })
+        : actions.setFieldValue(annotation.id, field.key, text);
+    },
+  };
+}
+
+/**
+ * The control of a field, without its label row: Details and the merge review's Edit draw the same one (decision 76
+ * of #5731). A table has no control here.
+ */
+export function FieldControl({
+  field,
+  path,
+  id,
+  invalid,
+  ...ctx
+}: FieldContext & {
+  readonly field: SpecField;
+  readonly path: readonly string[];
+  readonly id: string;
+  readonly invalid: boolean;
+}) {
+  const actions = useFieldActions();
+  const { project, annotation, readOnly } = ctx;
+  const iconSet = useIconSetOf(annotation.type?.specId);
+  const linked = useLinked(field, ctx, path.length === 1);
+  if (field.type === 'table') return null;
+  if (field.type === 'object') {
+    return (
+      <ObjectBody field={field} path={path} renderInner={innerField(ctx)} {...ctx} />
+    );
+  }
+  if (field.type === 'ref') {
+    return <RefField id={id} field={field} path={path} invalid={invalid} {...ctx} />;
+  }
+  const value = shownValue(ctx, path);
+  const label = fieldLabel(field);
+  const set = (next: JsonValue) => actions.setFieldValue(annotation.id, path, next);
+  if (field.type === 'person') {
+    return (
+      <PersonField
+        id={id}
+        label={label}
+        value={value}
+        multiple={field.multiple === true}
+        readOnly={readOnly}
+        invalid={invalid}
+        onSet={set}
+      />
+    );
+  }
+  // Free text: the annotation field accepts several lines; the table cell does not.
+  const Editor = field.type === 'string' ? StringEditor : SimpleEditor;
+  return (
+    <Editor
+      id={id}
+      field={field}
+      value={value}
+      label={label}
+      readOnly={readOnly}
+      invalid={invalid}
+      linked={linked}
+      annotationId={annotation.id}
+      iconSet={iconSet}
+      iconPacks={project.iconPacks}
+      onSet={set}
+    />
   );
 }
 
@@ -232,7 +288,7 @@ function RefField({
   readonly path: readonly string[];
   readonly invalid: boolean;
 }) {
-  const { actions } = useEditor();
+  const actions = useFieldActions();
   const { project, annotation, readOnly } = ctx;
   const followRef = useFollowRef(ctx.onGoToAnnotation);
   const [picking, setPicking] = useState(false);

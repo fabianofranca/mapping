@@ -15,7 +15,10 @@ import {
 } from '../../../src/model';
 import { locale } from '../../../src/store/settings';
 import { ProposalNotices } from '../../../src/ui/review/ProposalNotices';
-import { ProposalsWindow } from '../../../src/ui/review/ProposalsWindow';
+import {
+  ProposalsHeaderActions,
+  ProposalsWindow,
+} from '../../../src/ui/review/ProposalsWindow';
 import { ProposalList } from '../../../src/ui/review/ProposalList';
 import { formatWhen } from '../../../src/ui/review/format';
 import { StatusBar } from '../../../src/ui/StatusBar';
@@ -650,5 +653,52 @@ describe('a restore proposal is not listed (stage #5290, E1, decisions 7 and 19)
     renderInEditor(h, <ProposalList onHelp={noop} onScan={noop} />);
     expect(screen.getByRole('heading', { name: 'No proposals yet' })).toBeTruthy();
     expect(h.review.derived.freshIds.value).toEqual([]);
+  });
+});
+
+describe('Proposals window during a merge (#5731, decision 36)', () => {
+  const merge = {
+    ...richScenario('MERGE').proposal,
+    title: 'Merge of feature',
+    merge: { kept: [] },
+    formatVersion: PROPOSAL_MERGE_FORMAT_VERSION,
+  } as Proposal;
+
+  async function inMerge(others: Proposal[]) {
+    const h = await openReviewHarness({ proposals: [merge, ...others] });
+    renderInEditor(
+      h,
+      <>
+        <ProposalsHeaderActions />
+        <ProposalsWindow onHelp={noop} />
+      </>,
+    );
+    act(() => {
+      expect(h.review.open('MERGE').ok).toBe(true);
+    });
+    return h;
+  }
+
+  it('lists the agent proposals, with Review disabled and its reason', async () => {
+    const h = await inMerge([{ ...richScenario('P1').proposal, title: 'Checkout' }]);
+    const rows = screen.getAllByRole('listitem').filter((r) => r.dataset.proposal);
+    expect(rows.map((r) => r.dataset.proposal)).toEqual(['P1']);
+    expect(screen.queryByText('Merge of feature')).toBeNull();
+    expect(screen.queryByRole('tree')).toBeNull();
+    const action = screen.getByRole('button', { name: 'Review: Checkout' });
+    expect(action).toHaveProperty('disabled', true);
+    const reason = 'Finish or leave this review first';
+    expect(
+      document.getElementById(action.getAttribute('aria-describedby') ?? '')?.textContent,
+    ).toBe(reason);
+    fireEvent.click(action);
+    expect(h.review.proposalId.value).toBe('MERGE');
+    expect(screen.getByRole('button', { name: 'Check the folder now' })).toBeTruthy();
+  });
+
+  it('with no agent proposal it draws the empty state', async () => {
+    await inMerge([]);
+    expect(screen.getByRole('heading', { name: 'No proposals yet' })).toBeTruthy();
+    expect(screen.queryByRole('tree')).toBeNull();
   });
 });

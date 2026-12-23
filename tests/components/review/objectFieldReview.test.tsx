@@ -96,5 +96,7 @@ describe('"Only changed" with an object field (RV4, D5)', () => {
     expect(screen.getByText('label', { selector: '.props-label' })).toBeTruthy();
     expect(screen.queryByText('title', { selector: '.props-label' })).toBeNull();
     expect(screen.queryByText('form', { selector: '.field-group-head' })).toBeNull();
+    // Inside the kept object, the subfields equal on both sides leave too.
+    expect(screen.queryByText('kind', { selector: '.props-label' })).toBeNull();
   });
 });

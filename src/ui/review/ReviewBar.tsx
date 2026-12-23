@@ -2,13 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { ariaKeys } from '../../app/shortcuts';
 import { t } from '../../i18n';
-import {
-  bulkDecidable,
-  effectiveFilters,
-  hasActiveFilters,
-  type Proposal,
-  type ReviewTarget,
-} from '../../model';
+import { effectiveFilters, hasActiveFilters, type Proposal } from '../../model';
 import type { GitHistory, MergeInProgressState } from '../../store/gitHistory';
 import { INCOMING_REVIEW_ID } from '../../store/mergeIncoming';
 import { BREAKPOINTS } from '../../theme/breakpoints';
@@ -20,24 +14,26 @@ import { useMergeEnd } from './mergeEnd';
 import { Icon } from '../icons';
 import { MenuPopover } from '../MenuPopover';
 import { mergeCommitRequested } from './MergeCommitHost';
-import { MergeApplyButton, MergeDiscard } from './MergeApplyButton';
+import { MergeApplyButton, MergeDiscard, MergeTerminalHelp } from './MergeApplyButton';
 import { useMediaQuery } from '../useMediaQuery';
 import { REVIEW_KEYS } from './DecisionControl';
 import { DecisionMark } from './DecisionMark';
 import { useReviewTitle } from './HeaderKind';
 import { Flag } from './Flag';
 import { reviewOrigin } from './reviewOrigin';
-import { ProgressBar } from './ReviewLevels';
+import { proposalKey } from './mergeText';
+import { ProgressBar } from './ProgressBar';
 import { ReplacementApplyDialog } from './ReplacementApplyDialog';
 import { reviewBarRef } from './reviewBarRef';
 import {
   useApplyAccepted,
   useConcludeReview,
   useDecidable,
+  useDecideSides,
   useDecideVisible,
   useShowProblem,
+  useMergeReview,
 } from './useReview';
-import { useReviewCommands } from './useReviewCommands';
 
 // Review mode strip (HANDOFF-PROPOSALS 5.2, ReviewBar): REVIEW badge, title,
 // source, progress, counts and the four actions (Reject all changes, Accept all changes, Apply
@@ -80,7 +76,7 @@ function MergeStats({ narrow }: { readonly narrow: boolean }) {
         compact={narrow}
         warn={none > 0}
       >
-        <DecisionMark state="undecided" decorative />
+        <DecisionMark state="undecided" tone="merge" decorative />
       </Stat>
       <Stat label={t('review.merge.count.ours')} value={c.ours} compact={narrow}>
         <Icon name="merge" />
@@ -95,40 +91,51 @@ function MergeStats({ narrow }: { readonly narrow: boolean }) {
   );
 }
 
-/** "All ours" / "All theirs": decide every conflict of the whole merge, in one decision. */
-function MergeBulk({ open }: { readonly open: boolean }) {
+/**
+ * "All ours" / "All theirs": decide every change of the whole merge, in one decision, what goes with a conflict
+ * included (the annotations of a removed marking).
+ */
+function MergeBulk({
+  open,
+  compact,
+}: {
+  readonly open: boolean;
+  readonly compact: boolean;
+}) {
   const { review } = useEditor();
-  const { report } = useReviewCommands();
+  const decideSides = useDecideSides();
   const decideAll = (state: 'accepted' | 'rejected'): void => {
-    const p = review.derived.proposal.value;
-    const ids = p
-      ? bulkDecidable(p, review.derived.conflictIds.value)
-      : [...review.derived.conflictIds.value];
-    if (ids.length === 0) return;
-    const targets = ids.map((id): ReviewTarget => ({ level: 'change', id }));
-    void review.decideMany(targets, state).then((result) => {
-      if (result && !result.ok) report(result.error);
-    });
+    const changes = review.derived.proposal.peek()?.changes ?? [];
+    decideSides(
+      changes.map((c) => c.id),
+      state,
+    );
   };
   const disabled = !open || review.derived.conflictIds.value.size === 0;
-  return (
+  const button = (side: 'ours' | 'theirs', role?: 'menuitem') => {
+    const ours = side === 'ours';
+    return (
+      <Button
+        role={role}
+        data-merge-all={side}
+        title={t(ours ? 'review.merge.allOursTip' : 'review.merge.allTheirsTip')}
+        disabled={disabled}
+        onClick={() => decideAll(ours ? 'rejected' : 'accepted')}
+      >
+        {t(ours ? 'review.merge.allOurs' : 'review.merge.allTheirs')}
+      </Button>
+    );
+  };
+  // As in an ordinary review, a compact window keeps the two in a menu (the pt-BR bar does not fit otherwise).
+  return compact ? (
+    <MenuPopover label={t('review.bulk')} buttonLabel={t('review.bulkName')}>
+      {button('ours', 'menuitem')}
+      {button('theirs', 'menuitem')}
+    </MenuPopover>
+  ) : (
     <>
-      <Button
-        data-merge-all="ours"
-        title={t('review.merge.allOursTip')}
-        disabled={disabled}
-        onClick={() => decideAll('rejected')}
-      >
-        {t('review.merge.allOurs')}
-      </Button>
-      <Button
-        data-merge-all="theirs"
-        title={t('review.merge.allTheirsTip')}
-        disabled={disabled}
-        onClick={() => decideAll('accepted')}
-      >
-        {t('review.merge.allTheirs')}
-      </Button>
+      {button('ours')}
+      {button('theirs')}
     </>
   );
 }
@@ -139,22 +146,33 @@ function applyBlockedReason(
   applying: boolean,
   acceptedPending: number,
   invalid: boolean,
+  merge: boolean,
 ): string | null {
   if (readOnly) return t('proposal.error.readOnly');
-  if (applying) return t('review.applying');
-  if (acceptedPending === 0) return t('review.applyNone');
-  if (invalid) return t('review.applyBlocked');
+  if (applying) return t(merge ? 'review.merge.applying' : 'review.applying');
+  if (acceptedPending === 0)
+    return t(merge ? 'review.merge.applyNone' : 'review.applyNone');
+  if (invalid) return t(merge ? 'review.merge.applyBlocked' : 'review.applyBlocked');
   return null;
 }
 
 /** Label of "Apply accepted · N" (or "Conclude review") and the reason it is disabled. */
+const APPLY_WORDS = {
+  agent: { count: 'review.applyCount', tip: 'review.applyTip' },
+  merge: { count: 'review.merge.applyCount', tip: 'review.merge.applyTip' },
+} as const;
+
+const applyWords = (merge: boolean) => APPLY_WORDS[merge ? 'merge' : 'agent'];
+
 export function useApplyState() {
   const { review, store } = useEditor();
   const d = review.derived;
   const end = useMergeEnd(d.proposal.value);
+  const merge = useMergeReview();
+  const words = applyWords(merge);
   if (end === 'concluded' && d.proposal.value?.status === 'open') {
     return {
-      label: t('review.applyCount', { count: d.counts.value.acceptedPending }),
+      label: t(words.count, { count: d.counts.value.acceptedPending }),
       disabled: true,
       tooltip: t('review.merge.concluded'),
       blocked: false,
@@ -176,17 +194,18 @@ export function useApplyState() {
       conclude: true,
     };
   }
-  const label = t('review.applyCount', { count: counts.acceptedPending });
+  const label = t(words.count, { count: counts.acceptedPending });
   const reason = applyBlockedReason(
     store.readOnly.value,
     d.applying.value,
     counts.acceptedPending,
     validation !== null && !validation.ok,
+    merge,
   );
   return {
     label,
     disabled: !canApply,
-    tooltip: reason ?? t('review.applyTip'),
+    tooltip: reason ?? t(words.tip),
     blocked: validation !== null && !validation.ok,
     issues: validation?.issues.length ?? 0,
     conclude: false,
@@ -342,7 +361,7 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
   const bulkDisabled = !open || (filtered && shown === 0);
 
   const bulk = merge ? (
-    <MergeBulk open={open} />
+    <MergeBulk open={open} compact={compact} />
   ) : compact ? (
     <MenuPopover label={t('review.bulk')} buttonLabel={t('review.bulkName')}>
       <Button
@@ -411,7 +430,7 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
         </div>
         {decidable && (
           <div class="review-bar-stats">
-            <ProgressBar summary={counts} />
+            <ProgressBar summary={counts} merge={merge} />
             {merge ? (
               <MergeStats narrow={narrow} />
             ) : (
@@ -500,12 +519,15 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
           <Button
             variant="ghost"
             disabled={d.applying.value}
-            title={d.applying.value ? t('review.applying') : t('review.exitTip')}
+            title={d.applying.value ? t(proposalKey(p, 'applying')) : t('review.exitTip')}
             onClick={onExit}
           >
             {t('review.exit')}
           </Button>
         </div>
+        {decidable && merge && history !== null && (
+          <MergeTerminalHelp history={history} />
+        )}
       </section>
       <ReplacementApplyDialog />
     </>

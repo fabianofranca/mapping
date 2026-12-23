@@ -41,3 +41,12 @@ export function useClickSource(): ClickSource {
   };
   return source.current;
 }
+
+/**
+ * The focus is on the list of options of this change (`data-options-of`): the press that focused it selected the
+ * change, and scrolling to it then would move the line from under the pointer, losing the click.
+ */
+export const optionsHoldFocus = (changeId: string): boolean =>
+  document.activeElement
+    ?.closest('[data-options-of]')
+    ?.getAttribute('data-options-of') === changeId;

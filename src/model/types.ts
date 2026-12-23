@@ -584,7 +584,7 @@ export interface Project {
    * Drawing mode of the project (v18; a map axis → entry since v24, e.g. `{ theme: "dark", contrast:
    * "high" }`): chooses the entry of each axis of the specializations' `tokens`. An absent axis (or an
    * absent map) = the first entry of that axis. An axis or entry that none declares stays stored
-   * (Diagnostics). An empty map is not written.
+   * (the problem report counts it). An empty map is not written.
    */
   readonly drawingMode?: DrawingModeMap;
   /** Reading direction of the project (v20): `ltr` or `rtl`; absent = `ltr`. */

@@ -34,6 +34,7 @@ export function BranchDialogs({
     noConflict: boolean,
     proposalId: string | null,
     review: boolean,
+    revision?: number,
   ) => void;
   readonly close: () => void;
 }) {
@@ -65,11 +66,12 @@ export function useBranchDialog() {
     noConflict: boolean,
     proposalId: string | null,
     review: boolean,
+    revision?: number,
   ): void => {
     if (noConflict && review) {
       // Review first (RV8, D31): the in-memory review of what comes in; its bar has Conclude merge… and Discard merge.
       close();
-      openMergeReview(openProject.value, INCOMING_REVIEW_ID);
+      openMergeReview(openProject.value, INCOMING_REVIEW_ID, revision);
     } else if (noConflict) setDialog({ kind: 'commit' });
     else {
       close();

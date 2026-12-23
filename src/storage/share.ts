@@ -34,6 +34,8 @@ interface WritableLike {
 
 interface SaveHandleLike {
   createWritable(): Promise<WritableLike>;
+  getFile(): Promise<{ readonly size: number }>;
+  remove?(): Promise<void>;
 }
 
 type SaveFilePicker = (options: {
@@ -70,6 +72,18 @@ function pickerType(file: File): { accept: Record<string, readonly string[]> } {
 }
 
 /**
+ * The picker creates the chosen file at once, so a failed save would leave it behind with no
+ * content. It is removed only while empty: a file that already had content stays as it was.
+ */
+async function discardEmptyFile(handle: SaveHandleLike): Promise<void> {
+  try {
+    if ((await handle.getFile()).size === 0) await handle.remove?.();
+  } catch {
+    // Best effort: the failure of the save is what gets reported.
+  }
+}
+
+/**
  * Opens the system "Save as" (suggested name, the file's type) and writes the file through the
  * handle. `saved` only after `close()`, when the file is on disk; `cancelled`
  * if the person closed the picker. It must be called straight from the click (the picker requires
@@ -98,6 +112,7 @@ export async function saveFileWithPicker(file: File): Promise<SaveResult> {
   } catch (e) {
     // Discards the incomplete write: the file on disk stays as it was.
     await writable?.abort().catch(() => undefined);
+    await discardEmptyFile(handle);
     reportError('export.saveWrite', e);
     return 'failed';
   }
@@ -116,8 +131,8 @@ function blobPickerType(
 /**
  * Like `saveFileWithPicker`, for content that is produced after the click: the picker opens
  * synchronously from the call (before any `await`, as it needs the user gesture), and only then
- * is `data` awaited and written through the handle. A rejected `data` or a write error aborts
- * the writable (the file on disk stays as it was) and gives `failed`.
+ * is `data` awaited and written through the handle. A rejected `data` or a write error gives
+ * `failed`, keeps a file that had content and leaves no empty file behind.
  */
 export async function saveBlobWithPicker(
   name: string,
@@ -142,12 +157,14 @@ export async function saveBlobWithPicker(
   }
   let writable: WritableLike | null = null;
   try {
+    const blob = await data;
     writable = await handle.createWritable();
-    await writable.write(await data);
+    await writable.write(blob);
     await writable.close();
     return 'saved';
   } catch (e) {
     await writable?.abort().catch(() => undefined);
+    await discardEmptyFile(handle);
     reportError('export.saveWrite', e);
     return 'failed';
   }

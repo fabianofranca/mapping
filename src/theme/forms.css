@@ -46,7 +46,7 @@
   overflow-wrap: anywhere;
 }
 
-/* Full table in the List (spans: it sits inside a button). */
+/* Full table inside a button (spans). */
 .mini-table {
   display: grid;
   grid-template-columns: repeat(var(--cols), minmax(0, auto));
@@ -117,7 +117,10 @@
 .color-dots {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(6, var(--size-control));
+  /* Six columns, fewer where the control is narrower (Details at 900px). */
+  grid-template-columns: repeat(auto-fill, var(--size-control));
+  width: calc(6 * var(--size-control) + 5 * var(--space-1-5));
+  max-width: 100%;
   gap: var(--space-1-5);
 }
 
@@ -217,7 +220,12 @@
 .tag-input {
   position: relative;
   flex: 1 1 8em;
-  min-width: 8em;
+  min-width: min(8em, 100%);
+}
+
+/* An input keeps its own intrinsic width: without this the Tags input overflowed Details at 900px. */
+.tag-input > .input {
+  width: 100%;
 }
 
 .tag-options {
@@ -247,25 +255,4 @@
   height: var(--space-2);
   background: var(--tag-color, var(--color-border-control));
   border-radius: var(--radius-full);
-}
-
-/* The List's Tags menu: the same chips, one per row, grouped by set. */
-.tag-menu {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 12em;
-  padding: var(--space-1);
-}
-
-.tag-menu-group {
-  display: flex;
-  flex-direction: column;
-}
-
-.tag-menu-set {
-  padding: var(--space-1) var(--space-2);
-  color: var(--color-text-muted);
-  font: var(--t-text-small);
-  font-weight: 600;
 }

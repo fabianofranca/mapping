@@ -1,24 +1,6 @@
-import { computed, signal, type ReadonlySignal } from '@preact/signals';
-import { reportedErrors, type ReportedError } from '../utils/report';
+import { signal, type ReadonlySignal } from '@preact/signals';
 
-// Diagnostics "Seen until" (B4): the last error the user has already seen. While the
-// log has a newer error, the strip shows the alert dot. UI state
-// (per browser session): outside the project, the history and `localStorage`.
-
-const seen = signal<ReportedError | null>(null);
-
-/** There is a logged error that has not been seen yet (the Diagnostics window was not open). */
-export const diagnosticsUnseen: ReadonlySignal<boolean> = computed(() => {
-  const last = reportedErrors.value.at(-1);
-  return last !== undefined && last !== seen.value;
-});
-
-/** Marks all the errors logged so far as seen. */
-export function markDiagnosticsSeen(): void {
-  seen.value = reportedErrors.peek().at(-1) ?? null;
-}
-
-// Remote image failures and blocks in Diagnostics (RI3). In memory, per session.
+// Remote image failures and blocks, for the problem report (RI3). In memory, per session.
 export type RemoteImageIssueReason =
   'blocked-consent' | 'invalid' | 'failed' | 'too-large' | 'timeout';
 
@@ -64,8 +46,8 @@ export const remoteImageIssues: ReadonlySignal<readonly RemoteImageIssue[]> = is
 
 /**
  * Records a remote image failure or block. Each URL appears once, in the order of its
- * first time; if the reason changes (e.g. "address not accepted" becomes "did not load" after the
- * person turns on a Privacy switch), the row gets the new reason in the same place.
+ * first time; if the reason changes (e.g. `invalid` becomes `failed` after the person turns on a
+ * Privacy switch), the entry gets the new reason in the same place.
  */
 export function reportRemoteImageIssue(
   url: string,
@@ -84,8 +66,8 @@ export function reportRemoteImageIssue(
 }
 
 /**
- * Removes the URL from the list: it came to be drawn in this session (it loaded), so Diagnostics
- * should no longer say it was not shown. The rows below move up and the index follows.
+ * Removes the URL from the list: it came to be drawn in this session (it loaded), so the report
+ * should no longer count it as not shown. The entries below move up and the index follows.
  */
 export function resolveRemoteImageIssue(url: string): void {
   const at = issueIndex.get(url);

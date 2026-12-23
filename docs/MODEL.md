@@ -90,6 +90,6 @@ The resources are whole documents; to read only the part a topic needs, call the
 | The slot node                                | `mapping-docs://COMPONENT-FORMAT.md` "`slot`"                          |
 | Role and label per case                      | `mapping-docs://SPEC-FORMAT.md` "Role and label per case (`variants`)" |
 | Code per case                                | `mapping-docs://SPEC-FORMAT.md` "Code variants (`variants`)"           |
-| Conversations anchored to items              | `mapping-docs://COMMENT-FORMAT.md` "Anchors"                           |
+| Comments anchored to items                   | `mapping-docs://COMMENT-FORMAT.md` "Anchors"                           |
 | The design rules                             | `mapping-docs://DESIGN-GUIDE.md`                                       |
 | Any section of a large document, by slug     | `read_doc({ doc, section })`; its index is `read_doc({ doc })`         |

@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withoutNames } from '../../src/utils/problemText';
 import { describe, expect, it } from 'vitest';
 import { createIconPack, serialize, serializeIconPack } from '../../src/model';
 import type { IconSet } from '../../src/model/components/icons';
@@ -85,7 +86,7 @@ describe('loadProject', () => {
       });
       const [error] = reportedErrors.value;
       expect(error?.context).toBe('open.readIconPack');
-      expect(error?.message).toContain('brand');
+      expect(error?.message).toContain('unreadable icon pack "brand" (icons/brand.json)');
     });
 
     it('an invalid pack file opens the project with an empty pack and reports it', async () => {
@@ -96,7 +97,53 @@ describe('loadProject', () => {
       const loaded = await loadProject(createFolderStorage(root));
       expect(loaded.ok && loaded.project.iconPacks?.[0]?.icons).toBeNull();
       expect(reportedErrors.value.map((e) => e.context)).toEqual(['open.readIconPack']);
-      expect(reportedErrors.value[0]?.message).toContain('brand');
+      expect(reportedErrors.value[0]?.message).toContain('unreadable icon pack');
+    });
+
+    it.each([
+      [
+        'an icon with no paths',
+        { 'acme-logo': { paths: [] } },
+        'icons."<text>".paths: expected a non-empty list of paths',
+      ],
+      [
+        'an unknown key and a bad name',
+        { 'Acme: Logo': { paths: [{ d: 'M0 0' }] } },
+        'icons."<text>": invalid name; use [a-z0-9][a-z0-9-_]*',
+      ],
+      [
+        'an unknown key',
+        { 'acme-logo': { quokka: 1, paths: [{ d: 'M0 0' }] } },
+        'icons."<text>"."<text>": unknown key: "<text>"',
+      ],
+    ])('CL1.24: %s: the copied text has no icon name', async (_, icons, expected) => {
+      clearReportedErrors();
+      const root = new MemoryDirectory('p');
+      root.put('mapping.json', serialize(withPack()));
+      root.put(
+        'icons/brand.json',
+        JSON.stringify({
+          format: 'mapping-icons',
+          formatVersion: 4,
+          viewBox: [24, 24],
+          icons,
+        }),
+      );
+      await loadProject(createFolderStorage(root));
+      expect(withoutNames(reportedErrors.value[0]?.message ?? '')).toBe(
+        `unreadable icon pack "<text>" (icons/<name>.json): ${expected}`,
+      );
+    });
+
+    it('CL1.24: invalid JSON: the snippet of the file is not copied', async () => {
+      clearReportedErrors();
+      const root = new MemoryDirectory('p');
+      root.put('mapping.json', serialize(withPack()));
+      root.put('icons/brand.json', '{"Zebra": Quokka}');
+      await loadProject(createFolderStorage(root));
+      const copied = withoutNames(reportedErrors.value[0]?.message ?? '');
+      expect(copied).not.toMatch(/Zebra|Quokka/);
+      expect(copied).toContain('"<text>" is not valid JSON');
     });
 
     it('a read error counts as missing and is reported', async () => {

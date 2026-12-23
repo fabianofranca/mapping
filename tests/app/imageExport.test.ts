@@ -1,3 +1,4 @@
+import { withoutNames } from '../../src/utils/problemText';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   exportContainerImage,
@@ -187,6 +188,24 @@ describe('exportMarkingsImage', () => {
     expect(share.downloadFile).not.toHaveBeenCalled();
     expect(harness.ui.toast.value).toBe(t('export.image.failed'));
     expect(reportedErrors.value.some((e) => e.context === 'export.image')).toBe(true);
+    errorLog.mockRestore();
+  });
+
+  it('CL1.25: a file name with a comma or a colon leaves no part of it in the copied text', async () => {
+    const { harness } = setup();
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    share.canSaveWithPicker.mockReturnValue(false);
+    harness.context.session.store.apply((p) => ({
+      ...p,
+      containers: p.containers.map((c) =>
+        c.file === null ? c : { ...c, file: 'Login, Acme: Quokka.png' },
+      ),
+    }));
+    clearReportedErrors();
+    vi.mocked(harness.context.session.readImage).mockResolvedValue(null);
+    await exportMarkingsImage(harness.context, ['M2']);
+    const copied = withoutNames(reportedErrors.value[0]?.message ?? '');
+    expect(copied).toBe('image file missing: "<text>"');
     errorLog.mockRestore();
   });
 

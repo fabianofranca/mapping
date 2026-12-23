@@ -316,11 +316,15 @@ describe('folder project', () => {
     // Interface language aside: the text carries the platforms, the templates and the guidance.
     const message = entries[0]?.message ?? '';
     expect(message).toContain('Schema 11');
-    expect(message).toContain('android, ios');
+    expect(message).toContain('"android", "ios"');
     expect(message).toContain(
-      'https://git.example/{path}, https://git.example/ios/{path}',
+      '"https://git.example/{path}", "https://git.example/ios/{path}"',
     );
     expect(message).toContain('repo (formatVersion 5)');
+    // CL1.23: neither the platform ids nor the templates are in the copied text.
+    const { withoutNames } = await import('../../src/utils/problemText');
+    expect(withoutNames(message)).toContain('"<text>", "<text>" ("<text>", "<text>")');
+    expect(withoutNames(message)).not.toMatch(/android|ios\b|git\.example/);
 
     // The original goes to backups/ on the first save, as in every migration.
     expect(await backupsOf(root)).toEqual([]);
@@ -335,6 +339,36 @@ describe('folder project', () => {
         ?.files.get(backup ?? '')
         ?.text(),
     ).toBe(v10);
+  });
+
+  it('v12 project: the discarded inheritance names the markings by their 8-character code', async () => {
+    type Raw = Record<string, unknown>;
+    const data = JSON.parse(serialize(sampleProject())) as Record<string, Raw[]>;
+    delete data['arrows'];
+    data['annotations'] = data['annotations']!.map((a) => ({
+      ...a,
+      inherit: a['id'] === 'A1',
+    }));
+    const without = (list: Raw[], key: string): Raw[] =>
+      list.map((item) =>
+        Object.fromEntries(Object.entries(item).filter(([k]) => k !== key)),
+      );
+    data['markings'] = without(data['markings']!, 'floating');
+    data['containers'] = without(data['containers']!, 'parentId');
+    const id = 'feedbee2-1111-4222-8333-123456789abc';
+    const v12 = JSON.stringify({ ...data, schemaVersion: 12 }).replaceAll(
+      '"M1"',
+      `"${id}"`,
+    );
+    pickDirectory.mockResolvedValue(folderWith({ 'mapping.json': v12 }));
+    expect((await app.openFolder()).ok).toBe(true);
+    const report = await import('../../src/utils/report');
+    const message = report.reportedErrors.value.find(
+      (e) => e.context === 'open.migration',
+    )?.message;
+    expect(message).toContain('feedbee2');
+    expect(message).not.toContain(id);
+    expect(message).not.toContain('Porta');
   });
 
   it('v10 project with only localPath migrates without recording anything in Diagnostics', async () => {
@@ -861,7 +895,7 @@ describe('change proposals (stage 4)', () => {
   });
 });
 
-describe('anchored conversations (stage Comments)', () => {
+describe('anchored comments (stage Comments)', () => {
   const ME = { name: 'Mary Allen', email: 'mary@example.com' };
   const open = sampleThread({ id: 'T1' });
   const resolved = sampleThread({ id: 'T2', resolved: { by: ME, at: T3 } });
@@ -926,7 +960,7 @@ describe('anchored conversations (stage Comments)', () => {
     expect(second.session.threads.problems.value.map((p) => p.id)).toEqual(['broken']);
   });
 
-  it('a folder project opens with the folder conversations and writes where the file is', async () => {
+  it('a folder project opens with the folder comments and writes where the file is', async () => {
     await withIdentity();
     const root = folderWith({ 'mapping.json': serialize(sampleProject()) });
     root.put('comments/T1.json', serializeThread(open));
@@ -1160,6 +1194,18 @@ describe('project people (stage #4146)', () => {
 describe('project with inconsistent data', () => {
   const repairable = readInvalidFixture('missing-parent');
   const unrepairable = readInvalidFixture('duplicate-id');
+
+  it('a name with double quotes is not copied from the repair summary', async () => {
+    const data = repairable.replace('"Nome"', '"The \\"Quokka\\" screen"');
+    pickDirectory.mockResolvedValue(folderWith({ 'mapping.json': data }));
+    const result = await app.openFolder();
+    if (result.ok || !result.inconsistent?.repair) throw new Error('should ask');
+    await result.inconsistent.repair();
+    const report = await import('../../src/utils/report');
+    const { withoutNames } = await import('../../src/utils/problemText');
+    const message = report.reportedErrors.value.find((e) => e.context === 'open.repair');
+    expect(withoutNames(message?.message ?? '')).not.toContain('Quokka');
+  });
 
   it('folder: refuses with the list and offers to repair; the backup goes out on the first save', async () => {
     const root = folderWith({ 'mapping.json': repairable });

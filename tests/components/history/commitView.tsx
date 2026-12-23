@@ -35,11 +35,13 @@ export async function openHistoryContext(
   proposal: Proposal,
   target: HistoryTarget,
   proposalId: string | null = proposal.id,
+  files: Record<string, string> = {},
 ) {
   installFakeCanvas();
   const harness = await openHarness({
     project: base,
     proposals: [proposal],
+    files,
     readOnly: true,
   });
   harness.review.dispose();

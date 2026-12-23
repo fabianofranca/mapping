@@ -137,19 +137,10 @@ const SHAPES = {
   },
   perspective: { d: PERSPECTIVE_PATHS },
   layers: { d: ['m8 2.5 6 3-6 3-6-3Z', 'm2 8.5 6 3 6-3', 'm2 11 6 3 6-3'] },
-  list: {
-    d: ['M6 4h7.5', 'M6 8h7.5', 'M6 12h7.5'],
-    dots: [
-      [3, 4],
-      [3, 8],
-      [3, 12],
-    ],
-  },
   table: { d: ['M2.5 3h11v10h-11Z', 'M2.5 6.5h11', 'M2.5 9.8h11', 'M6.5 6.5V13'] },
   checklist: {
     d: ['m2.5 4.5 1 1 2-2', 'm2.5 10.5 1 1 2-2', 'M8 4.5h5.5', 'M8 10.5h5.5'],
   },
-  diagnostics: { d: ['M2 8h3l2-4.5 2 9 2-4.5h3'] },
   specialization: {
     d: [
       'M2.5 2.5h4.5v4.5h-4.5Z',
@@ -337,15 +328,6 @@ const SHAPES = {
   },
   // Thread (Comments stage): bubble with two lines of text.
   chat: { d: ['M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z', 'M5 6h6', 'M5 8h4'] },
-  // Comment (start a thread): the bubble with a plus.
-  conversation: {
-    d: [
-      'M1.5 2.5h8v5.5h-4l-2 1.8v-1.8h-2z',
-      'M6.5 10.5v-.5h2h4.5v4h-1.5v-1.5z',
-      'M11 10.5h3.5v3.5h-1.5v1.3l-1.5-1.3h-.5',
-    ],
-  },
-  chatAdd: { d: ['M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z', 'M8 5v4', 'M6 7h4'] },
   moved: { d: MOVED_PATHS },
   changed: { d: CHANGED_PATHS },
   replaced: { d: REPLACED_PATHS },

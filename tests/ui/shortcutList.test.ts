@@ -23,6 +23,12 @@ describe('Help shortcut list (P10)', () => {
     }
   });
 
+  it('has no row for Ctrl+Shift+4 or Alt+4 (the List window is gone)', () => {
+    const texts = groups.flatMap((g) => g.rows.flatMap((r) => r.combos.map(comboText)));
+    expect(texts).not.toContain('Ctrl + Shift + 4');
+    expect(texts).not.toContain('Alt + 4');
+  });
+
   it('lists copy, paste and duplicate with their keys', () => {
     const rows = groups.flatMap((g) => g.rows);
     const texts = rows.flatMap((r) => r.combos.map(comboText));
@@ -50,8 +56,8 @@ describe('Help shortcut list (P10)', () => {
 
   it('leaves the windows without a number out of the list, and the strip has no shortcut', () => {
     const windows = groups.find((g) => g.id === 'windows');
-    const title = t('conversation.title');
-    expect(windows?.rows.some((r) => r.label.includes(title))).toBe(false);
+    const label = t('shortcuts.toggleWindow', { window: t('conversation.title') });
+    expect(windows?.rows.some((r) => r.label === label)).toBe(false);
     expect(toolWindowShortcut('conversation')).toBeNull();
     expect(toolWindowShortcut('details')).toBe('Ctrl+Shift+3');
   });
@@ -111,10 +117,20 @@ describe('Help shortcut list (P10)', () => {
       };
     };
     const combos = review?.rows.flatMap((r) => r.combos) ?? [];
-    expect(combos.length).toBe(10);
+    expect(combos.length).toBe(12);
     for (const c of combos) {
-      expect(reviewShortcutFor(keys(c)), comboText(c)).not.toBeNull();
+      // The digits belong to a merge review, the other keys to an agent proposal too.
+      const origin = /^[12]$/.test(c.at(-1) ?? '') ? 'merge' : 'agent';
+      expect(reviewShortcutFor(keys(c), origin), comboText(c)).not.toBeNull();
     }
+  });
+
+  it('lists the two merge keys and says they are for a merge', () => {
+    const review = shortcutGroups().find((g) => g.id === 'review');
+    const rows = ['1', '2'].map((k) =>
+      review?.rows.find((r) => r.combos.some((c) => comboText(c) === k)),
+    );
+    for (const row of rows) expect(row?.label).toContain('merge');
   });
 
   it('lists the Shift+drag rectangle selection in the edit section', () => {

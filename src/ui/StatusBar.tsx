@@ -11,6 +11,7 @@ import { Icon, type IconName } from './icons';
 import { arrowText, imageLabel, markingLabel } from './labels';
 import { ZoomField } from './ZoomField';
 import { showAndFocusToolWindow } from './toolWindowLayout';
+import { isMergeProposal } from './review/mergeText';
 import { awaitingText } from './review/ProposalRow';
 import { statusBarText } from './comments/commentsText';
 import { stepNoticeText, usePageStepNotice } from './PageNotices';
@@ -121,7 +122,9 @@ const Separator = () => <span class="status-sep" aria-hidden="true" />;
 function ProposalsItem() {
   const { review } = useEditor();
   if (review.proposalId.value !== null) {
-    const pending = review.derived.counts.value.acceptedPending;
+    // A merge has nothing "awaiting": its choices are only the sides (stage #5731).
+    const merge = isMergeProposal(review.derived.proposal.value);
+    const pending = merge ? 0 : review.derived.counts.value.acceptedPending;
     return (
       <>
         <Item class="status-item" title={t('review.readOnlyTip')} icon="lock">
@@ -154,22 +157,19 @@ function ProposalsItem() {
   );
 }
 
-/** Accessibility warnings (stage #2085): how many annotations have one; opens the Notices window. */
+/** Accessibility warnings (stage #2085): how many annotations have one. Details shows each (stage #5758). */
 function NoticesItem() {
   const { derived } = useEditor();
   const count = derived.auditedCount.value;
   if (count === 0) return null;
   return (
-    /* Exception to Button: status bar segment (docs/DESIGN-SYSTEM.md, "Loose buttons") */
-    <button
-      type="button"
-      class="status-item status-item-button status-item-s"
+    <Item
+      class="status-item status-item-s"
       title={t('notices.statusTip', { count })}
-      onClick={() => showAndFocusToolWindow('notices')}
+      icon="warning"
     >
-      <Icon name="warning" />
-      <span class="status-item-text">{t('notices.status', { count })}</span>
-    </button>
+      {t('notices.status', { count })}
+    </Item>
   );
 }
 

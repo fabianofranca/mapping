@@ -1,5 +1,6 @@
 // Editor keyboard shortcuts (desktop). See the Shortcuts section of the design system (docs/DESIGN-SYSTEM.md).
 import { toolWindowByNumber, type ToolWindowId } from '../store/toolWindows';
+import type { ReviewOrigin } from '../ui/review/reviewOrigin';
 
 export type Shortcut =
   | { readonly kind: 'undo' }
@@ -289,12 +290,30 @@ export type ReviewShortcut =
   | { readonly kind: 'legend' }
   | { readonly kind: 'apply' };
 
+/** The key decides the selected level: A / R, or 1 / 2 in a merge (stage #5731, decision 53). */
+function decisionShortcut(e: KeyInfo, origin: ReviewOrigin): ReviewShortcut | null {
+  const key = e.key.toLowerCase();
+  if (key === 'backspace') return { kind: 'decide', state: null };
+  if (origin !== 'merge') {
+    if (key === 'a') return { kind: 'decide', state: 'accepted' };
+    return key === 'r' ? { kind: 'decide', state: 'rejected' } : null;
+  }
+  // Ours keeps the current value (`rejected`), Theirs takes the other side (`accepted`).
+  if (key === '1' || e.code === 'Digit1') return { kind: 'decide', state: 'rejected' };
+  if (key === '2' || e.code === 'Digit2') return { kind: 'decide', state: 'accepted' };
+  return null;
+}
+
 /**
- * A / R accept and reject the selected level, Backspace clears the decision, N / Shift+N and
- * C / Shift+C move through the pending ones and the conflicts, P toggles Current / Proposed, L shows the
- * legend of the marks and Ctrl+Enter applies the accepted ones.
+ * A / R accept and reject the selected level (in a merge, 1 and 2 choose Ours and Theirs),
+ * Backspace clears the decision, N / Shift+N and C / Shift+C move through the pending ones and
+ * the conflicts, P toggles Current / Proposed, L shows the legend of the marks and Ctrl+Enter
+ * applies the accepted ones.
  */
-export function reviewShortcutFor(e: KeyInfo): ReviewShortcut | null {
+export function reviewShortcutFor(
+  e: KeyInfo,
+  origin: ReviewOrigin,
+): ReviewShortcut | null {
   const key = e.key.toLowerCase();
   const mod = e.ctrlKey || e.metaKey;
   if (e.altKey) return null;
@@ -306,12 +325,9 @@ export function reviewShortcutFor(e: KeyInfo): ReviewShortcut | null {
     return { kind: 'step', target: 'conflict', direction };
   }
   if (e.shiftKey) return null;
-  if (key === 'a') return { kind: 'decide', state: 'accepted' };
-  if (key === 'r') return { kind: 'decide', state: 'rejected' };
-  if (key === 'backspace') return { kind: 'decide', state: null };
   if (key === 'p') return { kind: 'toggle-view' };
   if (key === 'l') return { kind: 'legend' };
-  return null;
+  return decisionShortcut(e, origin);
 }
 
 /** Targets where the keyboard belongs to the field, not the editor. */

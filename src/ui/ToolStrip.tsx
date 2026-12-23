@@ -1,5 +1,4 @@
 import { t } from '../i18n';
-import { diagnosticsUnseen } from '../store/diagnostics';
 import { isToolWindowOpen, type ToolWindowId } from '../store/toolWindows';
 import { IconButton } from './controls';
 import { useEditor } from './EditorContext';
@@ -12,32 +11,49 @@ import { toolWindowMeta, toolWindowShortcut, windowsOfSide } from './toolWindowM
 // open/closed state lives only in `aria-pressed`. On the left, the side windows sit on top and those of the bottom window
 // below (Layouts section of DS 2.0).
 
-/** Extra accessible text of the button: new error, new proposals or open threads. */
-function stripExtra(alert: boolean, fresh: number, openThreads: number): string {
-  if (alert) return ` (${t('diagnostics.unseen')})`;
-  if (fresh > 0) return ` (${t('proposals.newCount', { count: fresh })})`;
-  return openThreads > 0 ? ` (${openCountText(openThreads)})` : '';
+interface StripBadge {
+  readonly count: number;
+  /** `muted` (gray): the pending items of Incomplete; `info` (blue): news. */
+  readonly tone: 'info' | 'muted';
+  /** Informative suffix of the accessible name. */
+  readonly extra: string;
+}
+
+function incompleteCountText(count: number): string {
+  return count === 1 ? t('incomplete.countOne') : t('incomplete.count', { count });
+}
+
+/** Counter of one icon: pending items, new proposals or open threads. */
+function useStripBadge(id: ToolWindowId): StripBadge | null {
+  const { review, derived } = useEditor();
+  if (id === 'incomplete') {
+    const count = derived.incompleteCount.value;
+    return count > 0
+      ? { count, tone: 'muted', extra: ` (${incompleteCountText(count)})` }
+      : null;
+  }
+  if (id === 'proposals') {
+    const count = review.derived.freshIds.value.length;
+    return count > 0
+      ? { count, tone: 'info', extra: ` (${t('proposals.newCount', { count })})` }
+      : null;
+  }
+  if (id !== 'comments') return null;
+  const count = derived.threads.openCount.value;
+  return count > 0 ? { count, tone: 'info', extra: ` (${openCountText(count)})` } : null;
 }
 
 function StripButton({ id }: { readonly id: ToolWindowId }) {
-  const { review, derived } = useEditor();
   const { icon, title } = toolWindowMeta(id);
   const name = title();
   const open = isToolWindowOpen(id);
-  // New error in the log and the Diagnostics window closed: alert dot (B4).
-  const alert = id === 'diagnostics' && diagnosticsUnseen.value && !open;
-  // New proposals: informative numeric badge (`mp-sb__badge--info`).
-  const fresh = id === 'proposals' ? review.derived.freshIds.value.length : 0;
-  // Open threads: numeric badge on the Comments window.
-  const openThreads = id === 'comments' ? derived.threads.openCount.value : 0;
-  const extra = stripExtra(alert, fresh, openThreads);
-  const badge = fresh > 0 ? fresh : openThreads;
+  const badge = useStripBadge(id);
   return (
     <IconButton
       icon={icon}
-      label={`${name}${extra}`}
-      alert={alert}
-      badge={badge > 0 ? String(badge) : undefined}
+      label={`${name}${badge?.extra ?? ''}`}
+      badge={badge ? String(badge.count) : undefined}
+      badgeTone={badge?.tone}
       tooltip={name}
       tooltipPlacement="end"
       shortcut={toolWindowShortcut(id) ?? undefined}

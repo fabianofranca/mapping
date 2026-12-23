@@ -105,6 +105,7 @@ export interface FakeHistory extends GitHistory {
     addPendingConclusion: ReturnType<typeof vi.fn>;
     commitMerge: ReturnType<typeof vi.fn>;
     readHeadProject: ReturnType<typeof vi.fn>;
+    readHeadId: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -170,6 +171,7 @@ export function fakeHistory(
       Promise.resolve({ status: 'committed', hash: HASHES[0], branch: 'main' }),
     ),
     readHeadProject: vi.fn(() => Promise.resolve(null)),
+    readHeadId: vi.fn(() => Promise.resolve('aaaaaaa')),
   };
   return {
     connection,

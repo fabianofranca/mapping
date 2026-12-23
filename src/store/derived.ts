@@ -5,12 +5,10 @@ import {
   type PeopleLookup,
   NO_DRAWINGS,
   accessibilityAudit,
-  buildAuditRows,
   markingComponent,
   typeSlots,
   acceptedPending,
   buildIncompleteList,
-  buildListing,
   changeStatus,
   changeType,
   checkRemoteImageUrl,
@@ -30,6 +28,7 @@ import {
   createLayoutCache,
   layoutAfterOperation,
   previewProject,
+  withEditedValue,
   sizeFieldsOf,
   sizeDifferences,
   projectIndex,
@@ -54,7 +53,6 @@ import {
   type AuditFinding,
   type TouchTargetOverlapFinding,
   type TouchTargetSmallFinding,
-  type AuditRow,
   type Change,
   type ChangeEntity,
   type ChangeComparison,
@@ -71,7 +69,6 @@ import {
   type LeftBehind,
   type ModelMessage,
   type LevelSummary,
-  type ListedImage,
   type Marking,
   type MarkingLockState,
   type MarkingVisibility,
@@ -99,9 +96,9 @@ import {
 import type { SceneNode } from '../model/components/scene';
 import { changesByPage, NO_PAGE_CHANGES, type PageChanges } from './changePages';
 import type { ProjectStore } from './history';
+import type { MergeIncoming } from './mergeIncoming';
 import * as imagePermissions from './imagePermissions';
 import type { PackageImages } from '../storage/packageImages';
-import { annotationsHoldingTags } from './tagActions';
 import { NO_PERSPECTIVE, projectInPerspective } from './perspectiveShown';
 import { showComponentsOnPhotos } from './settings';
 import { memoizedTextMeasurer, textMeasurer } from './textMeasure';
@@ -152,15 +149,13 @@ export interface EditorDerived {
   readonly markingLocks: ReadonlySignal<ReadonlyMap<string, MarkingLockState>>;
   /** Whether any image or marking has locked geometry (shortcut to avoid computing needlessly). */
   readonly hasLocks: ReadonlySignal<boolean>;
-  /** List View data, with its filters. */
-  readonly listing: ReadonlySignal<readonly ListedImage[]>;
   /** Pending items grouped by image, for the Incomplete window (B5). */
   readonly incompleteList: ReadonlySignal<readonly IncompleteImage[]>;
   /** How many annotations are incomplete in the project (all layers). */
   readonly incompleteCount: ReadonlySignal<number>;
   /**
-   * How many annotations have an accessibility warning (`touch-target-small` or `touch-target-overlap`; Notices window tab and status bar;
-   * without filters).
+   * How many annotations have an accessibility warning (`touch-target-small` or `touch-target-overlap`;
+   * status bar; without filters).
    */
   readonly auditedCount: ReadonlySignal<number>;
   /**
@@ -169,8 +164,6 @@ export interface EditorDerived {
    * `accessible-label-missing` is not here: it is in `issues`.
    */
   readonly auditFindings: ReadonlySignal<ReadonlyMap<string, readonly AuditFinding[]>>;
-  /** The rows of the Notices window's Accessibility section . */
-  readonly auditList: ReadonlySignal<readonly AuditRow[]>;
   /** Anchored threads (Comments stage): window rows, counts and threads per item. */
   readonly threads: ThreadDerived;
   /**
@@ -265,7 +258,7 @@ export interface EditorDerived {
   readonly pendingImageOrigins: ReadonlySignal<readonly RemoteImageOrigin[]>;
   /** Types with a component from the applied specializations, for the palette. */
   readonly componentTypes: ReadonlySignal<readonly ComponentType[]>;
-  /** Drawing notices of each marking that has any (Diagnostics). */
+  /** Drawing notices of each marking that has any (for the problem report). */
   readonly componentWarnings: ReadonlySignal<
     readonly {
       readonly markingId: string;
@@ -479,19 +472,6 @@ function samePart(x: AnnotationIssue, y: AnnotationIssue): boolean {
   return x.part?.id === y.part?.id && x.part?.name === y.part?.name;
 }
 
-/** The row is the same one (same objects, and a finding that says the same). */
-function sameAuditRow(a: AuditRow, b: AuditRow | undefined): boolean {
-  return (
-    b !== undefined &&
-    a.annotation === b.annotation &&
-    a.marking === b.marking &&
-    a.layer === b.layer &&
-    a.arrow === b.arrow &&
-    sameItems(a.path, b.path) &&
-    sameFinding(a.finding, b.finding)
-  );
-}
-
 /** The slot, owner and max of `slot-not-accepted`, `slot-full`, `slot-hidden` and `slot-missing`. */
 function sameSlotIssue(x: AnnotationIssue, y: AnnotationIssue): boolean {
   return (
@@ -525,7 +505,6 @@ function sameIssues(
 
 const NO_AUDIT: AccessibilityAudit = new Map();
 const NO_FINDINGS: ReadonlyMap<string, readonly AuditFinding[]> = new Map();
-const NO_AUDIT_ROWS: readonly AuditRow[] = [];
 
 function sameSize(
   a: { readonly width: number; readonly height: number },
@@ -645,31 +624,6 @@ function pageIssues(
  * already comes clipped
  * by it (`review.derived.shownProject`); here it decides the hidden layers.
  */
-/**
- * What the List's "Mentions me" and "I'm responsible" filters read of the mention inbox (stage #4149, MN7, decision
- * 23): the annotations with a `text` or an `assigned` item of the current person.
- */
-export interface MentionFilters {
-  readonly textAnnotations: ReadonlySignal<ReadonlySet<string>>;
-  readonly assignedAnnotations: ReadonlySignal<ReadonlySet<string>>;
-}
-
-const NO_ANNOTATION_IDS: ReadonlySet<string> = new Set();
-const NO_MENTION_FILTERS: MentionFilters = {
-  textAnnotations: signal(NO_ANNOTATION_IDS),
-  assignedAnnotations: signal(NO_ANNOTATION_IDS),
-};
-
-/** The ids every given set holds; `null` filters (off) do not count, and with none the result is `undefined` (no filter). */
-function intersectOnly(
-  sets: readonly (ReadonlySet<string> | null)[],
-): ReadonlySet<string> | undefined {
-  const on = sets.filter((set): set is ReadonlySet<string> => set !== null);
-  const [first, ...rest] = on;
-  if (first === undefined) return undefined;
-  return new Set([...first].filter((id) => rest.every((set) => set.has(id))));
-}
-
 const placeholderDeclared = new WeakMap<Project, boolean>();
 
 /** Does any specialization of the project declare a `placeholder` on a field? (Memoized per project object.) */
@@ -696,7 +650,6 @@ export function createEditorDerived(
   components: ComponentSources = NO_COMPONENTS,
   threadSources: ThreadSources = NO_THREAD_SOURCES,
   perspective: ReadonlySignal<Perspective | null> = NO_PERSPECTIVE,
-  mentions: MentionFilters = NO_MENTION_FILTERS,
 ): EditorDerived {
   const project = shown;
 
@@ -979,20 +932,6 @@ export function createEditorDerived(
     return markingLocks.value.size > 0 || (p?.containers.some((i) => i.locked) ?? false);
   });
 
-  const listing = computed((): readonly ListedImage[] => {
-    const p = project.value;
-    if (!p) return [];
-    return buildListing(p, p.layers, {
-      showEmpty: ui.listShowEmpty.value,
-      onlyAnnotations: intersectOnly([
-        ui.listIncompleteOnly.value ? new Set(issues.value.keys()) : null,
-        ui.listMentionsMe.value ? mentions.textAnnotations.value : null,
-        ui.listResponsible.value ? mentions.assignedAnnotations.value : null,
-        ui.listTags.value.size > 0 ? annotationsHoldingTags(p, ui.listTags.value) : null,
-      ]),
-    });
-  });
-
   const incompleteList = computed((): readonly IncompleteImage[] => {
     const p = project.value;
     if (!p) return [];
@@ -1001,22 +940,8 @@ export function createEditorDerived(
 
   const incompleteCount = computed(() => issues.value.size);
 
-  // The Notices window's count (stage #2085): the annotations with an accessibility warning.
+  // The status bar's count (stage #2085): the annotations with an accessibility warning.
   const auditedCountSignal = computed(() => auditedCount(audit.value));
-  let lastAuditRows = NO_AUDIT_ROWS;
-  const auditList = computed((): readonly AuditRow[] => {
-    const p = project.value;
-    if (!p || audit.value.size === 0) return NO_AUDIT_ROWS;
-    const next = buildAuditRows(p, audit.value);
-    if (next.length === 0) return NO_AUDIT_ROWS;
-    const same =
-      next.length === lastAuditRows.length &&
-      next.every((row, i) => sameAuditRow(row, lastAuditRows[i]));
-    if (same) return lastAuditRows;
-    lastAuditRows = next;
-    return next;
-  });
-
   let lastOrigins = NO_IMAGE_ORIGINS;
   const remoteImageOrigins = computed((): readonly RemoteImageOrigin[] => {
     const policy = {
@@ -1207,12 +1132,10 @@ export function createEditorDerived(
     incompleteMarkings,
     markingLocks,
     hasLocks,
-    listing,
     incompleteList,
     incompleteCount,
     auditedCount: auditedCountSignal,
     auditFindings,
-    auditList,
     threads: createThreadDerived(project, ui, threadSources),
     densitySuggestions,
     catalog: components.catalog,
@@ -1258,6 +1181,8 @@ export function reviewSide(view: ReviewView): 'current' | 'proposed' {
  * chose (open proposal, view, filters, proposals this device has already opened).
  */
 export interface ReviewSources {
+  /** What the open merge review brings in with no conflict (`review.incoming`). */
+  readonly incoming?: ReadonlySignal<MergeIncoming | null>;
   readonly proposals: ReadonlySignal<readonly Proposal[]>;
   readonly proposalId: ReadonlySignal<string | null>;
   readonly view: ReadonlySignal<ReviewView>;
@@ -1508,7 +1433,7 @@ export interface ReviewDerived {
   readonly committedProject: ReadonlySignal<Project | null>;
   /**
    * `shownProject` before the page cut (stage #883): the same project in view, with every page. The
-   * conversations resolve their anchors against it, so a conversation on another page is not an
+   * comments resolve their anchors against it, so a comment on another page is not an
    * orphan and going to it can switch the page (`ThreadSources.project`).
    */
   readonly shownAcrossPages: ReadonlySignal<Project | null>;
@@ -1537,6 +1462,11 @@ export interface ReviewDerived {
   readonly changePages: ReadonlySignal<PageChanges>;
   /** Changes by entity and field (the Details markers); memoized by the changes. */
   readonly fieldIndex: ReadonlySignal<FieldChangeIndex>;
+  /**
+   * The same index over what a merge brought in with no conflict (stage #5731, decision 89); empty outside a merge
+   * review and with no History connected.
+   */
+  readonly incomingIndex: ReadonlySignal<FieldChangeIndex>;
   /**
    * The replacement pairs of the open proposal (stage #3206, RV7, decision 11): geometry only, computed once
    * per proposal and project version (a decision does not recompute them). Empty with no proposal open.
@@ -1976,6 +1906,19 @@ export function createReviewDerived(
     });
   };
 
+  // The merge review's edited values (decision 59): a text, so that the previews only recompute when one changes.
+  const editedValues = computed((): string =>
+    JSON.stringify(
+      Object.entries(proposal.value?.decisions ?? {}).flatMap(([id, d]) =>
+        // An applied edit is already in the project: the previews no longer patch it.
+        d.value === undefined || Object.hasOwn(proposal.value?.applied ?? {}, id)
+          ? []
+          : [[id, d.value]],
+      ),
+    ),
+  );
+  const NO_EDITS = '[]';
+
   const unlaidPreview = whileApplying(
     (): PatchResult | null => {
       const p = untracked(() => proposal.value);
@@ -1983,6 +1926,7 @@ export function createReviewDerived(
       const changes = changesOf.value;
       void appliedOf.value;
       void formatVersionOf.value;
+      void editedValues.value;
       const current = project.value;
       const catalog = sources.settleCatalog?.value;
       const people = settlePeopleOption(sources);
@@ -1994,13 +1938,13 @@ export function createReviewDerived(
         current,
         {
           ...p,
-          changes: changes.filter((c) => chosen.has(c.id)),
+          changes: changes.filter((c) => chosen.has(c.id)).map(withEditedValue(p)),
           decisions: NO_DECISIONS,
         },
         { catalog, ...people },
       );
     },
-    () => [previewIds.value],
+    () => [previewIds.value, editedValues.value],
   );
   // The previewed project laid out as the apply will leave it (decision 10 of #3136). The base is the
   // confirmed project, which is laid out where its inputs did not change.
@@ -2021,7 +1965,7 @@ export function createReviewDerived(
       ).project;
       return laid === raw.project ? raw : { ...raw, project: laid };
     },
-    () => [previewIds.value],
+    () => [previewIds.value, editedValues.value],
   );
 
   // The project in view: the confirmed one or the proposal's "as it would be", clipped by the open
@@ -2120,15 +2064,19 @@ export function createReviewDerived(
       const current = project.value;
       const p = untracked(() => proposal.value);
       if (!changes || !applied || !current || !p) return null;
-      // The preview's set is inside the full one: the same size is the same set.
-      if (previewIds.value.length === unappliedIds.value.length) {
+      // The preview's set is inside the full one: the same size is the same set. A preview with an edited value is
+      // not shared: the full one is theirs.
+      if (
+        editedValues.value === NO_EDITS &&
+        previewIds.value.length === unappliedIds.value.length
+      ) {
         const shared = preview.value?.project ?? null;
         sharedFull = { inputs: fullInputs.value, project: shared };
         return shared;
       }
       return ownFull.value;
     },
-    () => [previewIds.value, unappliedIds.value],
+    () => [previewIds.value, unappliedIds.value, editedValues.value],
   );
 
   const changePages = computed((): PageChanges => {
@@ -2140,6 +2088,11 @@ export function createReviewDerived(
 
   const fieldIndex = computed((): FieldChangeIndex => {
     const changes = changesOf.value;
+    return changes ? fieldChangeIndex(changes) : NO_FIELD_INDEX;
+  });
+
+  const incomingIndex = computed((): FieldChangeIndex => {
+    const changes = sources.incoming?.value?.changes;
     return changes ? fieldChangeIndex(changes) : NO_FIELD_INDEX;
   });
 
@@ -2236,6 +2189,7 @@ export function createReviewDerived(
     fullPreview,
     changePages,
     fieldIndex,
+    incomingIndex,
     replacements,
     replacementWarnings,
     visibleIds,

@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { t } from '../../i18n';
 import { Icon } from '../icons';
 import type { ValuePart } from './changeText';
@@ -13,6 +14,8 @@ export interface DiffRow {
   /** Row label ("Current", "Before", "After"; "This one", "In the new one" on the replaced one). */
   readonly label: string;
   readonly parts: readonly ValuePart[];
+  /** Drawn in place of the parts: the look of the field's type (merge, decision 22). */
+  readonly look?: ComponentChildren;
 }
 
 export function DiffValue({ rows }: { readonly rows: readonly DiffRow[] }) {
@@ -29,9 +32,14 @@ export function DiffValue({ rows }: { readonly rows: readonly DiffRow[] }) {
             {row.label}
           </dt>
           <dd class={`diff-value-value diff-value-${row.kind}`}>
-            {row.parts.map((part, i) =>
-              part.strong ? <b key={i}>{part.text}</b> : <span key={i}>{part.text}</span>,
-            )}
+            {row.look ??
+              row.parts.map((part, i) =>
+                part.strong ? (
+                  <b key={i}>{part.text}</b>
+                ) : (
+                  <span key={i}>{part.text}</span>
+                ),
+              )}
           </dd>
         </div>
       ))}

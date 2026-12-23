@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   addAnnotation,
+  addLayer,
   changeType,
   createMarking,
   deletePage,
@@ -17,9 +18,11 @@ import {
   changesCountText,
   changesRows,
   comparedText,
+  CONFLICTS_KEY,
   groupKeys,
   kindCounts,
   kindsText,
+  decisionStateOf,
   mergeSideOf,
   visibleKey,
   type ChangesRow,
@@ -342,42 +345,113 @@ describe('mergeSideOf', () => {
   it('ignores the changes that are not conflicts', () => {
     expect(side(['c1', 'x'], { c1: 'rejected', x: 'accepted' })).toBe('ours');
   });
+
+  // #5292: an edited conflict is neither Ours nor Theirs.
+  it('is edited for an accepted conflict with its own value', () => {
+    const edited = { c1: { state: 'accepted' as const, at, value: 'Mine' } };
+    expect(mergeSideOf(['c1'], { conflictIds, decisions: edited })).toBe('edited');
+  });
+
+  it('is mixed with edited and ours, and none while another conflict has no side', () => {
+    const edited = { state: 'accepted' as const, at, value: 'Mine' };
+    const ours = { state: 'rejected' as const, at };
+    expect(
+      mergeSideOf(['c1', 'c2'], { conflictIds, decisions: { c1: edited, c2: ours } }),
+    ).toBe('mixed');
+    expect(mergeSideOf(['c1', 'c2'], { conflictIds, decisions: { c1: edited } })).toBe(
+      'none',
+    );
+  });
 });
 
+// Stage #5731, decisions 42 and 43: a merge has no page tree, and each row says where it is.
 describe('changesRows of a merge', () => {
-  it('adds a Conflicts group first and a side on every row with a conflict', () => {
-    const base = pagesProject();
-    const after = renameMarking(renameMarking(base, 'M5', 'Five'), 'M1', 'One');
-    const proposal = propose(base, after);
-    const names = { current: base, preview: after, proposal };
-    const types = new Map(proposal.changes.map((c) => [c.id, changeType(c)]));
-    const pages = changesByPage(base, after, proposal.changes);
-    const first = proposal.changes[0]?.id ?? '';
+  function mergeRows(
+    base: Project,
+    after: Project,
+    merge: (ids: string[]) => string[] = (ids) => ids,
+    collapsed: string[] = [],
+  ) {
+    const { proposal, names, pages, types } = rowsFor(base, after);
+    const ids = proposal.changes.map((c) => c.id);
     const rows = changesRows({
       names,
       pages,
       proposed: after,
       types,
-      collapsed: new Set(),
-      merge: { conflictIds: new Set([first]), decisions: {} },
+      collapsed: new Set(collapsed),
+      merge: { conflictIds: new Set(merge(ids)), decisions: {} },
     });
-    expect(rows[0]).toMatchObject({
-      kind: 'conflicts',
-      depth: 0,
-      side: 'none',
-      count: 1,
-    });
-    expect(rows[1]).toMatchObject({ kind: 'change', depth: 1, changeId: first });
-    const sided = rows.filter((r) => 'side' in r && r.side !== undefined);
-    expect(sided.length).toBeGreaterThan(2);
-    expect(rows.filter((r) => r.key === rows[0]?.key)).toHaveLength(1);
+    return { rows, proposal };
+  }
+
+  const changeRowsOf = (rows: readonly ChangesRow[]) =>
+    rows.flatMap((r) => (r.kind === 'change' ? [r] : []));
+  const places = (rows: readonly ChangesRow[]) => changeRowsOf(rows).map((r) => r.place);
+
+  it('gives only the Conflicts group, every entry once, with its place', () => {
+    const base = pagesProject();
+    const after = renameMarking(renameMarking(base, 'M5', 'Five'), 'M1', 'One');
+    const { rows } = mergeRows(base, after);
+    expect(kinds(rows)).toEqual(['conflicts', 'change', 'change']);
+    expect(rows[0]).toMatchObject({ depth: 0, side: 'none', count: 2 });
+    expect(changeRowsOf(rows).every((r) => r.depth === 1 && r.side === 'none')).toBe(
+      true,
+    );
+    expect(places(rows).sort()).toEqual([
+      'Page 1 › images/lateral.jpg',
+      'Page 2 › images/back.jpg',
+    ]);
   });
 
-  it('has no Conflicts group and no side without merge states', () => {
+  it('keeps an entry that no longer conflicts, without a side', () => {
+    const base = pagesProject();
+    const after = renameMarking(renameMarking(base, 'M5', 'Five'), 'M1', 'One');
+    const { rows } = mergeRows(base, after, (ids) => ids.slice(0, 1));
+    const list = changeRowsOf(rows);
+    expect(list).toHaveLength(2);
+    expect(list.filter((r) => r.side === undefined)).toHaveLength(1);
+  });
+
+  it("says the page alone for a page's own change and a canvas marking, Project with no page", () => {
+    const base = pagesProject();
+    let after = renamePage(base, 'PG3', 'Spare');
+    after = renameMarking(after, 'K', 'Kay');
+    after = addLayer(after, { id: 'LX', name: 'Extra', color: '#FF0000' });
+    const { rows } = mergeRows(base, after);
+    expect(places(rows).sort()).toEqual(['Page 2', 'Project', 'Spare']);
+  });
+
+  it('keeps the old name of a removed page', () => {
+    const base = pagesProject();
+    const after = deletePage(base, 'PG2', { discard: true });
+    const { rows } = mergeRows(base, after);
+    expect(places(rows).length).toBeGreaterThan(0);
+    expect(places(rows).every((p) => p?.startsWith('Page 2'))).toBe(true);
+  });
+
+  it('gives one row for a move between pages, placed where the item ends up', () => {
+    const base = pagesProject();
+    const after = moveRootsToPage(base, ['I3'], 'PG3');
+    const { rows, proposal } = mergeRows(base, after);
+    const move = proposal.changes.find((c) => c.entity === 'image' && c.field === 'page');
+    const under = changeRowsOf(rows).filter((r) => r.changeId === move?.id);
+    expect(under).toHaveLength(1);
+    expect(under[0]?.place).toBe('Page 3 › images/back.jpg');
+  });
+
+  it('collapses its group and keeps the header', () => {
+    const base = pagesProject();
+    const after = renameMarking(base, 'M1', 'One');
+    const { rows } = mergeRows(base, after, undefined, [CONFLICTS_KEY]);
+    expect(kinds(rows)).toEqual(['conflicts']);
+  });
+
+  it('keeps the page tree, with no place, without merge states', () => {
     const base = pagesProject();
     const { rows } = rowsFor(base, renameMarking(base, 'M1', 'One'));
-    expect(rows.some((r) => r.kind === 'conflicts')).toBe(false);
-    expect(rows.some((r) => 'side' in r)).toBe(false);
+    expect(kinds(rows)).toEqual(['page', 'container', 'change']);
+    expect(rows.some((r) => 'side' in r || 'place' in r)).toBe(false);
   });
 });
 
@@ -395,5 +469,66 @@ describe('changesRows › a renamed item', () => {
     const { rows } = rowsFor(base, after);
     const change = rows.find((r) => r.kind === 'change');
     expect(change?.kind === 'change' && change.text).toMatch(/^Renamed one/);
+  });
+});
+
+// Stage #5731, decision 39: a restore keeps the History page tree, each row with its decision.
+describe('changesRows of a restore', () => {
+  function restoreRows(
+    decide: (ids: string[]) => Record<string, 'accepted' | 'rejected'>,
+  ) {
+    const base = pagesProject();
+    const after = renameMarking(renameMarking(base, 'M5', 'Five'), 'M1', 'One');
+    const { proposal, names, pages, types } = rowsFor(base, after);
+    const decided = decide(proposal.changes.map((c) => c.id));
+    const restore = Object.fromEntries(
+      Object.entries(decided).map(([id, state]) => [id, { state, at: '' }]),
+    );
+    return changesRows({
+      names,
+      pages,
+      proposed: after,
+      types,
+      collapsed: new Set(),
+      restore,
+    });
+  }
+  const states = (rows: readonly ChangesRow[]) => rows.map((r) => r.state);
+
+  it('is the page tree, every row undecided, with no Conflicts nor Coming in directly', () => {
+    const rows = restoreRows(() => ({}));
+    expect(kinds(rows)).toEqual([
+      'page',
+      'container',
+      'change',
+      'page',
+      'container',
+      'change',
+    ]);
+    expect(states(rows).every((s) => s === 'undecided')).toBe(true);
+  });
+
+  it('gives each change its decision, up to its container and page', () => {
+    const rows = restoreRows(([a, b]) => ({
+      [a ?? '']: 'accepted',
+      [b ?? '']: 'rejected',
+    }));
+    const byPage = states(rows);
+    expect(new Set(byPage.slice(0, 3)).size).toBe(1);
+    expect(new Set(byPage.slice(3)).size).toBe(1);
+    expect([byPage[0], byPage[3]].sort()).toEqual(['accepted', 'rejected']);
+  });
+
+  it('keeps no state outside a restore', () => {
+    const base = pagesProject();
+    const { rows } = rowsFor(base, renameMarking(base, 'M1', 'One'));
+    expect(states(rows).every((s) => s === undefined)).toBe(true);
+  });
+
+  it('is Mixed when the changes under a row differ', () => {
+    const accepted = { state: 'accepted' as const, at: '' };
+    expect(decisionStateOf(['a', 'b'], { a: accepted })).toBe('mixed');
+    expect(decisionStateOf(['a'], { a: accepted })).toBe('accepted');
+    expect(decisionStateOf(['a', 'b'], {})).toBe('undecided');
   });
 });

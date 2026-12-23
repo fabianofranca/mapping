@@ -14,17 +14,15 @@ import {
   type ToolWindowId,
   type ToolWindowSide,
 } from '../store/toolWindows';
-import { BottomTabs } from './BottomTabs';
 import { IconButton } from './controls';
 import { modalOpen } from './focus';
 import { closeToolWindow, spaceFor } from './toolWindowLayout';
 import { toolWindowMeta } from './toolWindowMeta';
 
-// Docked tool window (B1 and B2): 32px header with a title (or, in the
-// bottom one, the tabs) and actions,
+// Docked tool window (B1 and B2): 32px header with a title and actions,
 // scrolling body and an 8px drag divider. The size lives in the UI state
 // (`store/toolWindows`), not in the project. The width of a side belongs to the column that holds
-// its windows (`EditorWindows`); the Conversation window, when below Details,
+// its windows (`EditorWindows`); the Comment window, when below Details,
 // also gets a horizontal divider and its own height.
 
 interface ToolWindowProps {
@@ -87,15 +85,9 @@ export function ToolWindow({ id, actions, stacked = false, children }: ToolWindo
       <ToolResizer side={side} name={title} />
       {stacked && <ToolSplitter name={title} />}
       <header class="tool-window-head">
-        {side === 'bottom' ? (
-          <div class="tool-window-tabs">
-            <BottomTabs active={id} />
-          </div>
-        ) : (
-          <h2 class="tool-window-title" title={title}>
-            {title}
-          </h2>
-        )}
+        <h2 class="tool-window-title" title={title}>
+          {title}
+        </h2>
         {actions}
         <IconButton
           icon="close"
@@ -103,12 +95,7 @@ export function ToolWindow({ id, actions, stacked = false, children }: ToolWindo
           onClick={() => closeToolWindow(id)}
         />
       </header>
-      <div
-        class="tool-window-body"
-        data-window-body=""
-        role={side === 'bottom' ? 'tabpanel' : undefined}
-        aria-label={side === 'bottom' ? title : undefined}
-      >
+      <div class="tool-window-body" data-window-body="">
         {children}
       </div>
     </section>
@@ -189,8 +176,8 @@ function columnHeight(el: Element): number {
 }
 
 /**
- * Horizontal divider between Details and the Conversation: dragging up grows the
- * Conversation, double click returns to the default height. Same drag as the side divider.
+ * Horizontal divider between Details and the Comment: dragging up grows the
+ * Comment, double click returns to the default height. Same drag as the side divider.
  */
 function ToolSplitter({ name }: { readonly name: string }) {
   const onPointerDown = (e: PointerEvent) => {

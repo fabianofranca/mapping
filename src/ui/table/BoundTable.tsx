@@ -19,14 +19,13 @@ import {
 } from '../../model';
 import type { TableWidthScope } from '../../store/tableColumns';
 import { useCiteMenuItems } from '../CiteMenuItems';
-import { useEditor } from '../EditorContext';
+import { useDraft, useFieldActions, useFieldIssues } from '../fieldActions';
 import { BacklinkList, type FieldContext } from '../FieldEditors';
 import { useIconSetOf } from '../IconPickerField';
 import { linkedCellTargets, type LinkedTargets } from '../linkedRef';
 import { RefCell, refCellText } from '../RefCell';
 import { FieldStyleNote } from '../StyleField';
 import { displayTexts, issueMessage } from '../typedText';
-import { useIssuesOf } from '../useIssues';
 import { t } from '../../i18n';
 import { customTableField, type ColumnControls } from './ColumnMenu';
 import { TableEditor } from './TableEditor';
@@ -66,12 +65,14 @@ export function styledTableRows(
   project: Project,
   annotation: Annotation,
   field: TableFieldDef,
+  /** A conflict's draft: its own rows, even when none is left (the style never takes them over). */
+  own = false,
 ): { readonly rows: readonly TableRow[]; readonly followsStyle: boolean } {
   const resolved = typeOfAnnotation(project, annotation);
   const values = resolved
     ? resolvedValues(project, annotation, resolved.type)[field.key]
     : undefined;
-  const followsStyle = values?.from === 'style';
+  const followsStyle = !own && values?.from === 'style';
   return {
     rows: tableRows(followsStyle ? values.value : annotation.values?.[field.key]),
     followsStyle,
@@ -87,10 +88,12 @@ function columnControlsOf(
   field: TableFieldDef,
   columns: readonly ResolvedColumn[],
   actions: Actions,
+  locked: boolean,
 ): ColumnControls {
   const holder = { annotationId } as const;
   return {
     columns,
+    locked,
     sections: field.sections === true,
     onAdd: () => actions.addColumn(holder, field.key),
     onRename: (id, name) => actions.renameColumn(holder, field.key, id, name),
@@ -109,14 +112,15 @@ function customProps(
   field: TableFieldDef,
   actions: Actions,
   chrome: 'field' | 'pane',
-  nested = false,
+  nested: boolean,
+  locked: boolean,
 ) {
   if (nested || !isCustomColumnsField(project, annotation, field.key)) return undefined;
   const columns = tableColumnsOf(project, annotation, field.key).columns;
   return {
     field: customTableField(field, columns),
     props: {
-      columnControls: columnControlsOf(annotation.id, field, columns, actions),
+      columnControls: columnControlsOf(annotation.id, field, columns, actions, locked),
       editColumns: chrome === 'pane',
       onAddSection: (afterRowId?: string) => {
         const added = actions.addSection(
@@ -128,6 +132,48 @@ function customProps(
         return added.ok ? added.value : undefined;
       },
     },
+  };
+}
+
+/** The style's mark over the table (the top level of the project's own table only). */
+function TableStyleNote({
+  hidden,
+  project,
+  annotation,
+  resolved,
+  field,
+  readOnly,
+}: {
+  readonly hidden: boolean;
+  readonly project: Project;
+  readonly annotation: Annotation;
+  readonly resolved: ReturnType<typeof typeOfAnnotation>;
+  readonly field: TableFieldDef;
+  readonly readOnly: boolean;
+}) {
+  if (hidden || !resolved) return null;
+  return (
+    <FieldStyleNote
+      project={project}
+      annotation={annotation}
+      type={resolved.type}
+      fieldKey={field.key}
+      fieldLabel={fieldLabel(field)}
+      readOnly={readOnly}
+    />
+  );
+}
+
+/** The row's ⋯ menu items and the style mark are about the project's own table: none on a conflict's draft. */
+function useProjectExtras(draft: boolean) {
+  const citeItems = useCiteMenuItems();
+  return {
+    rowMenuItems: draft
+      ? undefined
+      : (annotation: Annotation, key: string) => (row: TableRow) => {
+          const target = rowTarget(annotation, key, row);
+          return citeItems(target, target);
+        },
   };
 }
 
@@ -162,7 +208,7 @@ function ObjectSummaryCell({
 }
 
 type LinkedCell = NonNullable<TableGridProps['linkedCell']>;
-type Actions = ReturnType<typeof useEditor>['actions'];
+type Actions = ReturnType<typeof useFieldActions>;
 
 /** The top-level field's key and, below the first level, the row and column that hold the table (what the actions take). */
 function scopeOf(field: TableFieldDef, level: NestedLevel | undefined) {
@@ -234,10 +280,11 @@ function rowsOf(
   annotation: Annotation,
   field: TableFieldDef,
   level: BoundTableProps['level'],
+  draft: boolean,
 ): { rows: readonly TableRow[]; followsStyle: boolean } {
   return level
     ? { rows: level.rows, followsStyle: false }
-    : styledTableRows(project, annotation, field);
+    : styledTableRows(project, annotation, field, draft);
 }
 
 /** The text of an object or ref cell (its summary), for the search and the accessible name. */
@@ -263,20 +310,22 @@ export function BoundTable({
   chrome = 'field',
   ...ctx
 }: BoundTableProps) {
-  const { actions } = useEditor();
-  const citeItems = useCiteMenuItems();
+  const actions = useFieldActions();
+  // A conflict's draft (decision 85): the same table, written to the draft.
+  const draft = useDraft() !== null;
+  const { rowMenuItems } = useProjectExtras(draft);
   const { project, annotation, readOnly } = ctx;
   const iconSet = useIconSetOf(annotation.type?.specId);
   // Every action and read goes by the top-level field's key: a row is found in its tree at any level.
   const { rootKey, parent } = scopeOf(field, level);
-  const { rows, followsStyle } = rowsOf(project, annotation, field, level);
+  const { rows, followsStyle } = rowsOf(project, annotation, field, level, draft);
   const backlinks = getBacklinks(project, annotation.id);
-  const issues = useIssuesOf(annotation.id).filter(
+  const issues = useFieldIssues(annotation.id).filter(
     (i) => i.key === rootKey && i.rowId !== undefined,
   );
   const resolved = typeOfAnnotation(project, annotation);
   // A `customColumns` table draws the columns it resolves to (its own, its style's or the declared ones).
-  const custom = customProps(project, annotation, field, actions, chrome, !!level);
+  const custom = customProps(project, annotation, field, actions, chrome, !!level, draft);
 
   return (
     <TableEditor
@@ -287,17 +336,14 @@ export function BoundTable({
       readOnly={readOnly || followsStyle}
       chrome={chrome}
       styleNote={
-        resolved &&
-        !level && (
-          <FieldStyleNote
-            project={project}
-            annotation={annotation}
-            type={resolved.type}
-            fieldKey={field.key}
-            fieldLabel={fieldLabel(field)}
-            readOnly={readOnly}
-          />
-        )
+        <TableStyleNote
+          hidden={level !== undefined || draft}
+          project={project}
+          annotation={annotation}
+          resolved={resolved}
+          field={field}
+          readOnly={readOnly}
+        />
       }
       {...(subTables ? { subTables } : {})}
       widthKey={widthKeyOf(resolved, level)}
@@ -338,10 +384,7 @@ export function BoundTable({
       annotationId={annotation.id}
       iconSet={iconSet}
       iconPacks={project.iconPacks}
-      rowMenuItems={(row) => {
-        const target = rowTarget(annotation, rootKey, row);
-        return citeItems(target, target);
-      }}
+      {...(rowMenuItems ? { rowMenuItems: rowMenuItems(annotation, rootKey) } : {})}
       linkedCell={linkedCellOf(project, annotation, rootKey, actions)}
       renderRefCell={({ row, column, label, invalid, title }) => (
         <RefCell

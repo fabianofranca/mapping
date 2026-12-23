@@ -4,8 +4,8 @@ import { z } from 'zod';
 import type { Threads } from './threads';
 import { WAIT_DEFAULT_SECONDS, WAIT_MAX_SECONDS } from './threads';
 
-// The conversation tools (Comments stage, CM6). The server reads the inbox, opens
-// conversations and replies with the `after` guard; it never resolves, reopens or deletes.
+// The comment tools (Comments stage, CM6). The server reads the inbox, opens
+// comments and replies with the `after` guard; it never resolves, reopens or deletes.
 
 type Json = Record<string, unknown>;
 
@@ -26,13 +26,13 @@ const WRITES = {
 const threadRefArg = z
   .string()
   .describe(
-    'Reference of the conversation (`mapping://project/c/3f2a9c1e`, the one list_threads and open_thread return), `c/3f2a9c1e` (with `project`) or the full id.',
+    'Reference of the comment (`mapping://project/c/3f2a9c1e`, the one list_threads and open_thread return), `c/3f2a9c1e` (with `project`) or the full id.',
   );
 
 const anchorArg = z
   .union([z.string(), z.record(z.string(), z.unknown())])
   .describe(
-    'Where the conversation sits: any reference in the project (marking or arrow `…/m/…`, container `…/i/…`, annotation `…/a/…`, layer `…/l/…`, field `…/a/<code>/f/<field>` (a subfield of an object: `…/f/variant/f/category`), entry `…/a/<code>/e/<code>`, row `…/a/<code>/f/<field>/r/<code>`; a subfield inside a row anchors at that row) or a loose point `{ point: { container, x, y, page } }` (`container` is the reference of a container, with x and y in its pixels, or null for the canvas; on the canvas `page` (id or name) says the page and is required when the project has several; a point inside a container has no `page`).',
+    'Where the comment sits: any reference in the project (marking or arrow `…/m/…`, container `…/i/…`, annotation `…/a/…`, layer `…/l/…`, field `…/a/<code>/f/<field>` (a subfield of an object: `…/f/variant/f/category`), entry `…/a/<code>/e/<code>`, row `…/a/<code>/f/<field>/r/<code>`; a subfield inside a row anchors at that row) or a loose point `{ point: { container, x, y, page } }` (`container` is the reference of a container, with x and y in its pixels, or null for the canvas; on the canvas `page` (id or name) says the page and is required when the project has several; a point inside a container has no `page`).',
   );
 
 const authorArg = z
@@ -49,7 +49,7 @@ export function registerThreadTools(server: McpServer, deps: ThreadToolDeps): vo
     'list_threads',
     {
       description:
-        "The project's conversation inbox. Without any filter, it brings the OPEN conversations awaiting you (the last message is from a person); with `text` or `anchor` (or just `status`/`awaiting`), whatever you do not give is `status: open` and `awaiting: any`. `status`: `open`, `resolved` or `all`; `awaiting`: `agent` (the last message is from a person), `human` (it is from an agent) or `any`; `anchor`: only those anchored to an item, layer, field, entry, row or point (and to its parts); `text`: searches the text of the messages, accent- and case-insensitive. Each row carries `ref` (`mapping://project/c/code`), `anchor` (the reference, or `{ point }`), `path`, `orphan` (the anchor's item was deleted), `page` (`id`, `name`: the page of the item the conversation points to), `status`, `awaiting`, `messages`, `subject` and `last` (the last message, with the `cites` resolved). Pagination by `limit` (default 50, maximum 200) and `offset`; `total` is the number that matches. `broken` lists unreadable conversation files. To read the whole conversation use get_thread. Each author (`author`, `resolved.by`) carries `kind`, `name`, `email` and `role`: a person whose email has a profile in the project's people (its own `people/` or the shared folder, see list_people) shows the profile's CURRENT `name` and `role`; otherwise the stored name and `role: null`; the agent is always `role: null`.",
+        "The project's comment inbox. Without any filter, it brings the OPEN comments awaiting you (the last message is from a person); with `text` or `anchor` (or just `status`/`awaiting`), whatever you do not give is `status: open` and `awaiting: any`. `status`: `open`, `resolved` or `all`; `awaiting`: `agent` (the last message is from a person), `human` (it is from an agent) or `any`; `anchor`: only those anchored to an item, layer, field, entry, row or point (and to its parts); `text`: searches the text of the messages, accent- and case-insensitive. Each row carries `ref` (`mapping://project/c/code`), `anchor` (the reference, or `{ point }`), `path`, `orphan` (the anchor's item was deleted), `page` (`id`, `name`: the page of the item the comment points to), `status`, `awaiting`, `messages`, `subject` and `last` (the last message, with the `cites` resolved). Pagination by `limit` (default 50, maximum 200) and `offset`; `total` is the number that matches. `broken` lists unreadable comment files. To read the whole comment use get_thread. Each author (`author`, `resolved.by`) carries `kind`, `name`, `email` and `role`: a person whose email has a profile in the project's people (its own `people/` or the shared folder, see list_people) shows the profile's CURRENT `name` and `role`; otherwise the stored name and `role: null`; the agent is always `role: null`.",
       inputSchema: {
         project: projectArg,
         status: z.enum(['open', 'resolved', 'all']).optional(),
@@ -68,7 +68,7 @@ export function registerThreadTools(server: McpServer, deps: ThreadToolDeps): vo
     'get_thread',
     {
       description:
-        "A whole conversation: the state (`status`, `awaiting`, who resolved it), the resolved anchor (`ref`, `kind`, `path`, `name`, `page` (`id`, `name`) and, on a field or entry, the current `value`; `orphan` if the item was deleted; a canvas point carries its `page` inside `point` too), the messages in order (author, time, text in markdown, the linked proposal and the `cites`: each `mapping://` link in the text resolved with `kind`, `ref`, `path`, `label`, `value` and `broken`), `citedIn` (the conversations that cite this one) and `proposals` (the linked proposals, with state and progress). Reply with post_message using the `id` of the LAST message as `after`. Each author (`author`, `resolved.by`) carries `kind`, `name`, `email` and `role`: a person whose email has a profile in the project's people (its own `people/` or the shared folder, see list_people) shows the profile's CURRENT `name` and `role`; otherwise the stored name and `role: null`; the agent is always `role: null`.",
+        "A whole comment: the state (`status`, `awaiting`, who resolved it), the resolved anchor (`ref`, `kind`, `path`, `name`, `page` (`id`, `name`) and, on a field or entry, the current `value`; `orphan` if the item was deleted; a canvas point carries its `page` inside `point` too), the messages in order (author, time, text in markdown, the linked proposal and the `cites`: each `mapping://` link in the text resolved with `kind`, `ref`, `path`, `label`, `value` and `broken`), `citedIn` (the comments that cite this one) and `proposals` (the linked proposals, with state and progress). Reply with post_message using the `id` of the LAST message as `after`. Each author (`author`, `resolved.by`) carries `kind`, `name`, `email` and `role`: a person whose email has a profile in the project's people (its own `people/` or the shared folder, see list_people) shows the profile's CURRENT `name` and `role`; otherwise the stored name and `role: null`; the agent is always `role: null`.",
       inputSchema: { ref: threadRefArg, project: optionalProjectArg },
       annotations: READ_ONLY,
     },
@@ -79,7 +79,7 @@ export function registerThreadTools(server: McpServer, deps: ThreadToolDeps): vo
     'open_thread',
     {
       description:
-        'Opens a conversation anchored to an item of the project (or to a loose point; a point on the canvas of a project with several pages needs `page`, otherwise it fails with `page-required`), with its first message (markdown, up to 10,000 characters), and returns its `ref`. It gives an ambiguity the specialization does not settle to the people on the item, and the rest of the work can go on meanwhile: the person answers in the app, on the item. Cite items, fields and other conversations in the text as markdown links `[name](mapping://project/…)`; a citation that does not resolve is saved anyway, with the `broken-cite` warning. Writes only `comments/<id>.json`, as a new file (never overwrites); `mapping.json` does not change. The server does not resolve conversations: a person does, in the app.',
+        'Opens a comment anchored to an item of the project (or to a loose point; a point on the canvas of a project with several pages needs `page`, otherwise it fails with `page-required`), with its first message (markdown, up to 10,000 characters), and returns its `ref`. It gives an ambiguity the specialization does not settle to the people on the item, and the rest of the work can go on meanwhile: the person answers in the app, on the item. Cite items, fields and other comments in the text as markdown links `[name](mapping://project/…)`; a citation that does not resolve is saved anyway, with the `broken-cite` warning. Writes only `comments/<id>.json`, as a new file (never overwrites); `mapping.json` does not change. The server does not resolve comments: a person does, in the app.',
       inputSchema: {
         project: projectArg,
         anchor: anchorArg,
@@ -95,13 +95,13 @@ export function registerThreadTools(server: McpServer, deps: ThreadToolDeps): vo
     'post_message',
     {
       description:
-        'Replies in an open conversation. `after` is REQUIRED: the id of the last message you read (get_thread). If a message came in after it, the tool refuses with `stale-thread`, writing nothing, and returns the `newMessages`: read them, adjust the reply and call again. In a resolved conversation it refuses with `thread-resolved` (the hint says to open another conversation that cites this one). The message is always from an agent. Reply only to what is asked of you and never resolve the conversation (there is no tool for that).',
+        'Replies in an open comment. `after` is REQUIRED: the id of the last message you read (get_thread). If a message came in after it, the tool refuses with `stale-thread`, writing nothing, and returns the `newMessages`: read them, adjust the reply and call again. In a resolved comment it refuses with `thread-resolved` (the hint says to open another comment that cites this one). The message is always from an agent. Reply only to what is asked of you and never resolve the comment (there is no tool for that).',
       inputSchema: {
         ref: threadRefArg,
         text: z.string().describe('The message, in markdown (up to 10,000 characters).'),
         after: z
           .string()
-          .describe('Id of the last message you read in the conversation (get_thread).'),
+          .describe('Id of the last message you read in the comment (get_thread).'),
         project: optionalProjectArg,
         author: authorArg,
       },
@@ -113,7 +113,7 @@ export function registerThreadTools(server: McpServer, deps: ThreadToolDeps): vo
   server.registerTool(
     'wait_for_comment',
     {
-      description: `Waits up to ${WAIT_MAX_SECONDS} s for a conversation of the project that STARTS awaiting you (a new message from a person, or a new conversation whose last message is from a person) and returns the first in \`thread\` (like a row of list_threads); if the time runs out with nothing new it returns \`{ changed: false }\` and you repeat the call. Only what changed after the wait started counts: read the inbox first with list_threads. The limit of ${WAIT_MAX_SECONDS} s exists because Claude Code cuts any tool at 60 s. Sends progress every 15 s when the client sends \`progressToken\`. Each author (\`author\`, \`resolved.by\`) carries \`kind\`, \`name\`, \`email\` and \`role\`: a person whose email has a profile in the project's people (its own \`people/\` or the shared folder, see list_people) shows the profile's CURRENT \`name\` and \`role\`; otherwise the stored name and \`role: null\`; the agent is always \`role: null\`.`,
+      description: `Waits up to ${WAIT_MAX_SECONDS} s for a comment of the project that STARTS awaiting you (a new message from a person, or a new comment whose last message is from a person) and returns the first in \`thread\` (like a row of list_threads); if the time runs out with nothing new it returns \`{ changed: false }\` and you repeat the call. Only what changed after the wait started counts: read the inbox first with list_threads. The limit of ${WAIT_MAX_SECONDS} s exists because Claude Code cuts any tool at 60 s. Sends progress every 15 s when the client sends \`progressToken\`. Each author (\`author\`, \`resolved.by\`) carries \`kind\`, \`name\`, \`email\` and \`role\`: a person whose email has a profile in the project's people (its own \`people/\` or the shared folder, see list_people) shows the profile's CURRENT \`name\` and \`role\`; otherwise the stored name and \`role: null\`; the agent is always \`role: null\`.`,
       inputSchema: {
         project: projectArg,
         timeoutSeconds: z
@@ -142,7 +142,7 @@ export function registerThreadTools(server: McpServer, deps: ThreadToolDeps): vo
                     params: {
                       progressToken: token,
                       progress: seconds,
-                      message: 'waiting for a conversation',
+                      message: 'waiting for a comment',
                     },
                   });
                 },

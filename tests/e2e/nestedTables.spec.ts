@@ -108,10 +108,10 @@ test('the row menu of a nested row offers Cite and Comment', async ({ page }) =>
     .getByRole('button', { name: 'Actions for row Black' })
     .click();
   // "Copy reference" is only offered in a folder (a zip has no project name); it is covered by BoundTableNested.test.tsx.
+  await expect(page.getByRole('menuitem', { name: 'Cite in the comment' })).toBeVisible();
   await expect(
-    page.getByRole('menuitem', { name: 'Cite in the conversation' }),
+    page.getByRole('menuitem', { name: 'Comment', exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'Comment' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Remove row' })).toBeEnabled();
 });
 

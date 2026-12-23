@@ -19,7 +19,7 @@ import type { EditorUi } from './ui';
 
 // "Mentions to you" for the open project (stage #4149, MN6, decisions 20 to 22): the current person's items
 // (`model/mentionInbox.ts`) with the seen state of this device (`store/mentionSeen.ts` for a field item, the
-// conversation's `lastReadAt` for a message), the count of new ones, and what marks them seen. The seen state is UI
+// comment's `lastReadAt` for a message), the count of new ones, and what marks them seen. The seen state is UI
 // state of this browser: it never touches the project or its undo.
 
 /** An item with its state on this device. */
@@ -38,15 +38,11 @@ export interface MentionInbox {
   readonly newItems: ReadonlySignal<readonly MentionRow[]>;
   readonly earlierItems: ReadonlySignal<readonly MentionRow[]>;
   readonly newCount: ReadonlySignal<number>;
-  /** The annotations with a `text` item (a `mentions` field that names the person), seen or not: the List filter "Mentions me". */
-  readonly textAnnotations: ReadonlySignal<ReadonlySet<string>>;
-  /** The annotations with an `assigned` item (a `person` field that holds the person): the List filter "I'm responsible". */
-  readonly assignedAnnotations: ReadonlySignal<ReadonlySet<string>>;
   /** The markings with a new `text` or `assigned` item: the canvas draws a ring around each until it is seen. */
   readonly ringMarkings: ReadonlySignal<ReadonlySet<string>>;
   /** The current person's color (their profile's, else the one derived from the email), for the ring. */
   readonly colorName: ReadonlySignal<PersonColor>;
-  /** Marks the items with these keys seen (a message item marks its conversation read up to its last message). */
+  /** Marks the items with these keys seen (a message item marks its comment read up to its last message). */
   markSeen(keys: readonly string[]): void;
   /** Marks every new item seen. */
   markAllSeen(): void;
@@ -78,7 +74,7 @@ const NO_IDS: ReadonlySet<string> = new Set();
 const byNewest = (a: MentionRow, b: MentionRow): number =>
   Date.parse(b.when) - Date.parse(a.when);
 
-/** Is the message item read: its conversation was read at or after it. */
+/** Is the message item read: its comment was read at or after it. */
 function messageSeen(copyId: string, item: MentionItem): boolean {
   const read = lastReadAt(copyId, item.threadId ?? '');
   return read !== null && Date.parse(read) >= Date.parse(item.at ?? '');
@@ -123,16 +119,6 @@ export function createMentionInbox(sources: MentionInboxSources): MentionInbox {
       })
       .sort(byNewest);
   });
-
-  const annotationsOf = (kinds: readonly string[]) =>
-    computed((): ReadonlySet<string> => {
-      const ids = items.value
-        .filter((item) => kinds.includes(item.kind) && item.annotationId !== null)
-        .map((item) => item.annotationId as string);
-      return ids.length === 0 ? NO_IDS : new Set(ids);
-    });
-  const textAnnotations = annotationsOf(['text']);
-  const assignedAnnotations = annotationsOf(['assigned']);
 
   const newItems = computed(() => rows.value.filter((row) => row.isNew));
   const earlierItems = computed(() => rows.value.filter((row) => !row.isNew));
@@ -189,7 +175,7 @@ export function createMentionInbox(sources: MentionInboxSources): MentionInbox {
     });
   });
 
-  /** The conversation of a message item is read up to its last message (opening it marks it read the same way). */
+  /** The comment of a message item is read up to its last message (opening it marks it read the same way). */
   function markConversationRead(copy: string, item: MentionItem): void {
     const thread = sources.threads.peek().find((t) => t.id === item.threadId);
     const last = thread?.messages.at(-1)?.at;
@@ -238,8 +224,6 @@ export function createMentionInbox(sources: MentionInboxSources): MentionInbox {
     newItems,
     earlierItems,
     newCount,
-    textAnnotations,
-    assignedAnnotations,
     ringMarkings,
     colorName,
     markSeen,

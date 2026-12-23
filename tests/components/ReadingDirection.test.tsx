@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { t } from '../../src/i18n';
 import { locale } from '../../src/store/settings';
 import { ContainerDirectionField } from '../../src/ui/ContainerDirectionField';
-import { DiagnosticsView } from '../../src/ui/DiagnosticsView';
 import { EditorContext } from '../../src/ui/EditorContext';
 import { ProjectDirectionSettings } from '../../src/ui/ProjectDirectionSettings';
 import { SelectionPanel } from '../../src/ui/SelectionPanel';
@@ -16,8 +15,8 @@ import {
 import { sampleProject } from '../model/fixtures';
 import { createHarness, renderLive } from './harness';
 
-// "Direction and anchor" stage (R2): the reading direction in the container Details, in the
-// project Settings and in the Diagnostics.
+// "Direction and anchor" stage (R2): the reading direction in the container Details and in the
+// project Settings.
 
 beforeEach(() => {
   locale.value = 'en-US';
@@ -138,55 +137,5 @@ describe('Settings: project direction', () => {
     setup();
     // pt-BR kept: the object of this half of the test is the Portuguese title
     expect(screen.getByText('Direção de leitura', { selector: 'h3' })).toBeTruthy();
-  });
-});
-
-describe('Diagnostics: reading direction', () => {
-  const region = () => screen.queryByRole('region', { name: t('diagnostics.direction') });
-  function show(project: Project) {
-    const harness = createHarness(project);
-    render(
-      <EditorContext.Provider value={harness.context}>
-        <DiagnosticsView />
-      </EditorContext.Provider>,
-    );
-  }
-
-  it('in an all-ltr project the section does not appear', () => {
-    show(sampleProject());
-    expect(region()).toBeNull();
-    cleanup();
-    show(setProjectDirection(sampleProject(), 'ltr'));
-    expect(region()).toBeNull();
-  });
-
-  it('with the project in rtl shows the project direction', () => {
-    show(setProjectDirection(sampleProject(), 'rtl'));
-    const section = region();
-    expect(section).not.toBeNull();
-    expect(
-      within(section as HTMLElement).getByText(
-        t('diagnostics.directionProject', { direction: t('direction.rtl') }),
-      ),
-    ).toBeTruthy();
-  });
-
-  it("lists the containers that pin a direction different from the project's", () => {
-    let p = setContainerDirection(sampleProject(), 'I2', 'rtl');
-    show(p);
-    const section = within(region() as HTMLElement);
-    expect(
-      section.getByText(
-        t('diagnostics.directionContainer', {
-          name: 'images/frente.jpg',
-          direction: t('direction.rtl'),
-        }),
-      ),
-    ).toBeTruthy();
-    // Whatever pins the same direction as the project is not in the list.
-    cleanup();
-    p = setContainerDirection(setProjectDirection(p, 'rtl'), 'I1', 'rtl');
-    show(p);
-    expect(within(region() as HTMLElement).queryAllByRole('listitem')).toHaveLength(0);
   });
 });
