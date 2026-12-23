@@ -45309,6 +45309,36 @@
           "type": "carousel",
           "field": "itemWidth",
           "default": 140
+        },
+        {
+          "op": "fill-field",
+          "type": "button",
+          "field": "contentText",
+          "default": "Label"
+        },
+        {
+          "op": "fill-field",
+          "type": "fab",
+          "field": "content",
+          "default": "add"
+        },
+        {
+          "op": "fill-field",
+          "type": "icon-button",
+          "field": "content",
+          "default": "favorite"
+        },
+        {
+          "op": "fill-field",
+          "type": "icon-toggle-button",
+          "field": "content",
+          "default": "favorite"
+        },
+        {
+          "op": "fill-field",
+          "type": "swipe-to-dismiss",
+          "field": "headlineContent",
+          "default": "Title"
         }
       ]
     },
@@ -46859,6 +46889,36 @@
           "type": "carousel",
           "field": "itemWidth",
           "default": 140
+        },
+        {
+          "op": "fill-field",
+          "type": "button",
+          "field": "contentText",
+          "default": "Label"
+        },
+        {
+          "op": "fill-field",
+          "type": "fab",
+          "field": "content",
+          "default": "add"
+        },
+        {
+          "op": "fill-field",
+          "type": "icon-button",
+          "field": "content",
+          "default": "favorite"
+        },
+        {
+          "op": "fill-field",
+          "type": "icon-toggle-button",
+          "field": "content",
+          "default": "favorite"
+        },
+        {
+          "op": "fill-field",
+          "type": "swipe-to-dismiss",
+          "field": "headlineContent",
+          "default": "Title"
         }
       ]
     },
@@ -48409,6 +48469,36 @@
           "type": "carousel",
           "field": "itemWidth",
           "default": 140
+        },
+        {
+          "op": "fill-field",
+          "type": "button",
+          "field": "contentText",
+          "default": "Label"
+        },
+        {
+          "op": "fill-field",
+          "type": "fab",
+          "field": "content",
+          "default": "add"
+        },
+        {
+          "op": "fill-field",
+          "type": "icon-button",
+          "field": "content",
+          "default": "favorite"
+        },
+        {
+          "op": "fill-field",
+          "type": "icon-toggle-button",
+          "field": "content",
+          "default": "favorite"
+        },
+        {
+          "op": "fill-field",
+          "type": "swipe-to-dismiss",
+          "field": "headlineContent",
+          "default": "Title"
         }
       ]
     },
@@ -49959,6 +50049,36 @@
           "type": "carousel",
           "field": "itemWidth",
           "default": 140
+        },
+        {
+          "op": "fill-field",
+          "type": "button",
+          "field": "contentText",
+          "default": "Label"
+        },
+        {
+          "op": "fill-field",
+          "type": "fab",
+          "field": "content",
+          "default": "add"
+        },
+        {
+          "op": "fill-field",
+          "type": "icon-button",
+          "field": "content",
+          "default": "favorite"
+        },
+        {
+          "op": "fill-field",
+          "type": "icon-toggle-button",
+          "field": "content",
+          "default": "favorite"
+        },
+        {
+          "op": "fill-field",
+          "type": "swipe-to-dismiss",
+          "field": "headlineContent",
+          "default": "Title"
         }
       ]
     }
