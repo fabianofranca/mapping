@@ -38,4 +38,26 @@ test('no review row loses its label', async ({ page }) => {
         .filter((l) => l.width < Math.min(32, 8 * (l.text?.length ?? 0))),
     );
   expect(narrow).toEqual([]);
+
+  // R145.32 (#5874 CL2.1): the list is short at this size, so the last row is reached by scrolling it; the center of
+  // its label is then the label itself, and a click there selects the row.
+  const list = page.locator('.review-levels-body');
+  await list.hover();
+  await page.mouse.wheel(0, 2000);
+  await expect
+    .poll(() => list.evaluate((l) => l.scrollHeight - l.clientHeight - l.scrollTop))
+    .toBeLessThan(1);
+  const row = page
+    .locator('.review-row')
+    .filter({ has: page.locator('.review-row-label') })
+    .last();
+  const box = (await row.locator('.review-row-label').boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const hit = await row
+    .locator('.review-row-label')
+    .evaluate((l, at) => l.contains(document.elementFromPoint(at.x, at.y)), { x, y });
+  expect(hit).toBe(true);
+  await page.mouse.click(x, y);
+  await expect(row).toHaveClass(/review-row-selected/);
 });

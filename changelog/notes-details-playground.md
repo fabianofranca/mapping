@@ -33,3 +33,4 @@
 - A table column with no saved width fits its header and cells.
 - The style preview in **Configure** shows the style's chip.
 - In a narrow window, the Style summary in Details uses the full width, and a field label no longer breaks in the middle of a word.
+- A note's table shows its section titles in upper case.
