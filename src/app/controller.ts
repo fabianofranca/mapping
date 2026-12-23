@@ -411,9 +411,8 @@ function reportDiscardedUrlTemplates(discarded: readonly DiscardedUrlTemplate[])
  */
 function reportDiscardedInherit(discarded: readonly DiscardedInherit[]): void {
   if (discarded.length === 0) return;
-  const markings = [...new Set(discarded.map((d) => d.markingName ?? d.markingId))].join(
-    ', ',
-  );
+  // By the 8-character code: the text is copied from Settings › About, which carries no names.
+  const markings = [...new Set(discarded.map((d) => d.markingId.slice(0, 8)))].join(', ');
   reportError(
     'open.migration',
     t('migration.v13.discardedInherit', { count: discarded.length, markings }),

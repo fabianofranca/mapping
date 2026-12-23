@@ -1,10 +1,10 @@
-import { useState } from 'preact/hooks';
+import { useContext, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { SCHEMA_VERSION, type Project } from '../model';
 import { BUILD_ID } from '../utils/build';
 import { CHANNEL } from '../utils/channel';
 import { writeClipboardText } from '../utils/clipboard';
-import { formatBuildInfo } from '../utils/report';
+import { reportedErrorCount } from '../utils/report';
 import { allowedOrigins } from '../store/imagePermissions';
 import type { PeopleStore } from '../store/people';
 import type { SharedFolder } from '../store/sharedFolder';
@@ -17,6 +17,8 @@ import { ProjectDirectionSettings } from './ProjectDirectionSettings';
 import { SharedFolderSettings } from './SharedFolderSettings';
 import { SettingsBar } from './SettingsBar';
 import { Button } from './controls';
+import { EditorContext } from './EditorContext';
+import { buildProblemReport } from './problemReport';
 
 interface SettingsDialogProps {
   readonly onClose: () => void;
@@ -39,22 +41,15 @@ interface SettingsDialogProps {
 }
 
 /**
- * About (phase 5.4): build, channel and schema, with "Copy", so that a problem report
- * can say which version it came from. Uses the same layout as the repositories section.
+ * About (phase 5.4): build, channel and schema, and "Copy", which takes the problem report (with
+ * the session's errors and the project's technical problems). On the home screen there is no
+ * editor. Uses the same layout as the repositories section.
  */
 function About() {
+  const editor = useContext(EditorContext);
   const [copied, setCopied] = useState<boolean | null>(null);
   const copy = async () =>
-    setCopied(
-      await writeClipboardText(
-        formatBuildInfo({
-          build: BUILD_ID,
-          channel: CHANNEL,
-          schema: SCHEMA_VERSION,
-          remoteImageOrigins: allowedOrigins.peek().length,
-        }),
-      ),
-    );
+    setCopied(await writeClipboardText(buildProblemReport(editor)));
   const channel = t(
     CHANNEL === 'preview' ? 'status.channelPreview' : 'status.channelMain',
   );
@@ -80,6 +75,11 @@ function About() {
         <span class="muted">{t('about.remoteImages')}: </span>
         <span data-testid="remote-image-origins">
           {t('about.remoteImagesValue', { count: allowedOrigins.value.length })}
+        </span>
+      </p>
+      <p>
+        <span class="muted">
+          {t('about.errors', { count: reportedErrorCount.value })}
         </span>
       </p>
       <p>

@@ -70,6 +70,8 @@ const ALLOWLIST = [
   'src/app/useImageIntake.tsx',
   // Diagnostics of the real project.
   'src/ui/DiagnosticsView.tsx',
+  // The report copied from Settings › About (stage #5758): the problems of the real project.
+  'src/ui/problemReport.ts',
   // The design audits (stage #3637, A3): the review's "before" side is the current project (`design.proposalDesign`).
   'src/ui/EditorContext.tsx',
   // "Drawing mode" field of the container (CF6): reads the applied specializations of the real project (like the ContainerDialog); disabled in the review.
