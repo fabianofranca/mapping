@@ -4,7 +4,7 @@ A **shared folder** is one folder outside the projects, whose `people/` holds th
 
 The two files and the rules below live in `src/model/` (`sharedFolder.ts` for the formats and the path rule, `peopleMove.ts` for the move plan) as pure functions used by the app and, later, by the MCP server. The project format is in [`FORMAT.md`](FORMAT.md), the person format in [`PEOPLE-FORMAT.md`](PEOPLE-FORMAT.md).
 
-**The formats are new** (stage #4378, "Shared folder"). `mapping.json` stays on its schema (v30 when the stage landed; v31 since the authorship stage), and the person, specialization, component, proposal and conversation formats do not change. The declaration is outside `mapping.json`, so it does not enter undo or proposals.
+**The formats are new** (stage #4378, "Shared folder"). `mapping.json` stays on its schema (v30 when the stage landed; v31 since the authorship stage), and the person, specialization, component, proposal and comment formats do not change. The declaration is outside `mapping.json`, so it does not enter undo or proposals.
 
 ## Where it lives
 
@@ -129,7 +129,7 @@ The MCP server reads the shared folder and never writes it (`mcp/people.ts`):
 - `loadProjectPeople` reads the project's `shared.json`. With none, or an invalid one (a `shared-link-invalid` warning), it lists the project's own `people/`.
 - A valid declaration is followed at its path, only when the folder's real path is inside the client's working directory and its marker has the declared id; otherwise it looks for a `shared/` with the same id in the folders above the project, up to the working directory.
 - `list_people { project }` answers `source` (`shared` or `project`), `shared` (`path`, `status` `found` or `not-found`, `folder` relative to the working directory, `fallback`, and, when not found, `reason` (`missing`, `other-id`, `outside-working-directory`) with a `hint`), the people with name, email, role and color (never the photo, sorted by name) and `invalid`, the count of person files that could not be read. A folder not found lists no people.
-- It reads only the marker and `people/*.json`, never follows a link out of the working directory and writes nothing. The conversation tools (`get_thread`, `list_threads`, `wait_for_comment`) use the same people to show an author's current name and `role`.
+- It reads only the marker and `people/*.json`, never follows a link out of the working directory and writes nothing. The comment tools (`get_thread`, `list_threads`, `wait_for_comment`) use the same people to show an author's current name and `role`.
 
 ## Zip, local project and read-only
 

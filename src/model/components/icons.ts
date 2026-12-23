@@ -389,7 +389,22 @@ function checkHeader(input: Record<string, unknown>, out: IconsIssue[]): void {
       out.push(issue(key, `unknown key: ${key}`));
 }
 
-function collectIssues(input: unknown): IconsIssue[] {
+/** How the file's own names (icons, unknown keys) are written in an issue. */
+type IconsLabel = (name: string) => string;
+
+const asIs: IconsLabel = (name) => name;
+
+const UNKNOWN_KEY = 'unknown key: ';
+
+/** An unknown key is the file's text, at the end of the path and of the message. */
+function labelUnknownKey(found: IconsIssue, label: IconsLabel): IconsIssue {
+  if (label === asIs || !found.message.startsWith(UNKNOWN_KEY)) return found;
+  const key = found.message.slice(UNKNOWN_KEY.length);
+  const path = `${found.path.slice(0, found.path.length - key.length)}${label(key)}`;
+  return issue(path, `${UNKNOWN_KEY}${label(key)}`);
+}
+
+function collectIssues(input: unknown, label: IconsLabel): IconsIssue[] {
   if (!isRecord(input)) return [issue('', 'expected an object')];
   const out: IconsIssue[] = [];
   checkHeader(input, out);
@@ -398,7 +413,7 @@ function collectIssues(input: unknown): IconsIssue[] {
     return out;
   }
   for (const [name, icon] of Object.entries(input.icons)) {
-    const at = join('icons', name);
+    const at = join('icons', label(name));
     if (!ICON_NAME_PATTERN.test(name))
       out.push(issue(at, 'invalid name; use [a-z0-9][a-z0-9-_]*'));
     checkIcon(icon, at, input.formatVersion, out);
@@ -445,8 +460,11 @@ function colorWarnings(set: IconSet): IconsIssue[] {
 }
 
 /** Validates the JSON of the `mapping-icons` file (does not throw). */
-export function parseIconsFile(input: unknown): IconsParseResult {
-  const issues = collectIssues(input);
+export function parseIconsFile(
+  input: unknown,
+  label: IconsLabel = asIs,
+): IconsParseResult {
+  const issues = collectIssues(input, label).map((i) => labelUnknownKey(i, label));
   if (issues.length > 0) return { ok: false, issues, errors: issues.map(formatIssue) };
   const set = input as IconSet;
   return { ok: true, set, warnings: colorWarnings(set) };

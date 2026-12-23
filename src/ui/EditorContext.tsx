@@ -222,7 +222,7 @@ export function createEditorContextValue(
   const { session, display } = open;
   const { store, actions } = session;
   // The review comes before the editor's derived state: it reads the shown project (`shownProject`),
-  // so List, Incomplete and the canvas follow the Current/Proposed view (phase 8.2).
+  // so Incomplete and the canvas follow the Current/Proposed view (phase 8.2).
   const review = createReviewState(session);
   // A History view of two commits opens on its synthetic proposal at Both (stage #3219, decision 7),
   // and every History view opens on what the previous one handed over (stage #3902).
@@ -241,13 +241,12 @@ export function createEditorContextValue(
       copyId: session.storage.copyId ?? null,
       identity: session.who.effective,
       proposals: session.proposals.list,
-      // The anchors resolve on every page: a conversation on another page is not an orphan.
+      // The anchors resolve on every page: a comment on another page is not an orphan.
       project: review.derived.shownAcrossPages,
       pageId: session.page.id,
       people: session.peopleLookup,
     },
     perspective,
-    mentions,
   );
   return {
     open,

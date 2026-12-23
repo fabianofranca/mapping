@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
+import { tokenValue } from '../../src/theme/tokens';
 
 // Visible focus on everything and control height by the roles.
 
@@ -38,6 +39,28 @@ describe('control height', () => {
   );
 });
 
+// Decision 49 of stage #5758: the gray count of Incomplete on its side icon.
+describe('muted badge of the icon button', () => {
+  it('is --color-bg on --color-text-muted', () => {
+    expect(css['controls.css']).toMatch(
+      /\.icon-button-badge-muted\s*\{\s*color:\s*var\(--color-bg\);\s*background:\s*var\(--color-text-muted\);/,
+    );
+  });
+
+  it.each(['light', 'dark'] as const)('has 4.5:1 or better in the %s theme', (theme) => {
+    const lum = (hex: string) =>
+      [1, 3, 5]
+        .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+        .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+        .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i]!, 0);
+    const [hi, lo] = [
+      lum(tokenValue('color-bg', theme)),
+      lum(tokenValue('color-text-muted', theme)),
+    ].sort((a, b) => b - a);
+    expect((hi! + 0.05) / (lo! + 0.05)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
 // R4 (Layouts and ToolStripButton section of DS 2.0): the strip is discreet and the unfocused window
 // fades the selection.
 describe('janelas de ferramenta', () => {
@@ -55,7 +78,7 @@ describe('janelas de ferramenta', () => {
 });
 
 // Stage 6 (6.4): CSS rules behind findings 2, 3, 5 and 6 (e2e measures the layout).
-describe('stage 6.4: tooltips, table and Diagnostics', () => {
+describe('stage 6.4: tooltips and table', () => {
   it('the hint stays out of the flow (fixed position): hidden, it neither widens nor scrolls the container', () => {
     expect(css['controls.css']).toMatch(/\.tooltip\s*\{[^}]*position:\s*fixed/);
   });
@@ -68,12 +91,6 @@ describe('stage 6.4: tooltips, table and Diagnostics', () => {
 
   it('the editor clips instead of scrolling (overflow: clip): focus does not shift it', () => {
     expect(css['layout.css']).toMatch(/\.editor\s*\{[^}]*overflow:\s*clip/);
-  });
-
-  it('Diagnostics: Time and Context without a break in the middle', () => {
-    expect(css['panels.css']).toMatch(
-      /\.diagnostics-nowrap\s*\{[^}]*white-space:\s*nowrap/,
-    );
   });
 
   it('table: the rows share the same columns (subgrid)', () => {

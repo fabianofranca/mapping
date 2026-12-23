@@ -23,6 +23,12 @@ describe('Help shortcut list (P10)', () => {
     }
   });
 
+  it('has no row for Ctrl+Shift+4 or Alt+4 (the List window is gone)', () => {
+    const texts = groups.flatMap((g) => g.rows.flatMap((r) => r.combos.map(comboText)));
+    expect(texts).not.toContain('Ctrl + Shift + 4');
+    expect(texts).not.toContain('Alt + 4');
+  });
+
   it('lists copy, paste and duplicate with their keys', () => {
     const rows = groups.flatMap((g) => g.rows);
     const texts = rows.flatMap((r) => r.combos.map(comboText));
@@ -50,8 +56,8 @@ describe('Help shortcut list (P10)', () => {
 
   it('leaves the windows without a number out of the list, and the strip has no shortcut', () => {
     const windows = groups.find((g) => g.id === 'windows');
-    const title = t('conversation.title');
-    expect(windows?.rows.some((r) => r.label.includes(title))).toBe(false);
+    const label = t('shortcuts.toggleWindow', { window: t('conversation.title') });
+    expect(windows?.rows.some((r) => r.label === label)).toBe(false);
     expect(toolWindowShortcut('conversation')).toBeNull();
     expect(toolWindowShortcut('details')).toBe('Ctrl+Shift+3');
   });

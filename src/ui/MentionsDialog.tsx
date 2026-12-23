@@ -8,7 +8,7 @@ import { anchorLabel } from './comments/anchorLabel';
 import { goToCitation } from './comments/citationNav';
 import { relativeTime } from './comments/relativeTime';
 import { Icon } from './icons';
-import { AuthorAvatar } from './people/AuthorAvatar';
+import { AuthorAvatar, useAuthorFaces } from './people/AuthorAvatar';
 
 // "Mentions to you" (stage #4149, MN6, decision 22): the current person's mentions and assignments, New first and
 // then Earlier, newest first. A row says who (a message), where and when, and takes the person there. It opens once
@@ -31,9 +31,9 @@ function whereOf(
 }
 
 /** The sentence of a row: "Bruno mentioned you in Login › Text", "You were assigned in …", "Mentioned in …". */
-function sentenceOf(item: MentionItem, where: string): string {
+function sentenceOf(item: MentionItem, name: string, where: string): string {
   if (item.kind === 'message') {
-    return t('mentions.message', { name: item.author?.name ?? '', where });
+    return t('mentions.message', { name, where });
   }
   return t(item.kind === 'assigned' ? 'mentions.assigned' : 'mentions.text', { where });
 }
@@ -63,6 +63,8 @@ function Row({
   const editor = useEditor();
   const { item } = row;
   const where = whereOf(editor, project, item);
+  // The current profile name of the author, as the avatar beside it shows.
+  const [author] = useAuthorFaces(item.author === null ? [] : [item.author]);
   return (
     <li>
       <Button variant="ghost" class="mention-row" onClick={() => onGo(item)}>
@@ -73,7 +75,9 @@ function Row({
             <Icon name="person" />
           </span>
         )}
-        <span class="mention-row-text">{sentenceOf(item, where)}</span>
+        <span class="mention-row-text">
+          {sentenceOf(item, author?.face.name ?? '', where)}
+        </span>
         <span class="mention-row-time muted">{relativeTime(row.when)}</span>
       </Button>
     </li>

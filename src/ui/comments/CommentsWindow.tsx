@@ -13,15 +13,11 @@ import {
 } from '../../model';
 import type { ThreadEntry } from '../../store/threadDerived';
 import { showAndFocusToolWindow } from '../toolWindowLayout';
-import {
-  selectedThreadId,
-  selectThread,
-  showConversation,
-  startComposing,
-} from '../../store/threadUi';
-import { resolveSelection, type Selection } from '../../store/ui';
+import { selectedThreadId, selectThread, showConversation } from '../../store/threadUi';
+import type { Selection } from '../../store/ui';
 import { ActionMenu } from '../ActionMenu';
 import { Button, Choice, Select, TextField } from '../controls';
+import { shownPeople } from '../../store/peopleLookup';
 import { useEditor } from '../EditorContext';
 import { AuthorAvatar, useAuthorFace } from '../people/AuthorAvatar';
 import { navigateTo } from '../pageNavigation';
@@ -102,33 +98,17 @@ function MentionsButton() {
   );
 }
 
-/** Mentions, New thread and the ⋯ menu (Delete threads…), in the window header. */
+/** Mentions and the ⋯ menu (Delete threads…), in the window header. */
 export function CommentsHeaderActions() {
-  const { ui, review, session } = useEditor();
+  const { review, session } = useEditor();
   const access = useAccess();
   const [bulk, setBulk] = useState(false);
   const project = review.derived.shownProject.value;
   if (!project) return null;
   if (access.reviewing) return <MentionsButton />;
-  // An item of another page (the selection survives a page switch) is not in the shown project.
-  const selected = resolveSelection(project, ui.selection.value) !== null;
-  const anchor = selected ? anchorOfSelection(ui.selection.value) : null;
-  const hint = anchor === null ? t('comments.newNoSelection') : undefined;
-  const newTitle = access.readOnly ? t('comments.error.readOnly') : hint;
   return (
     <>
       <MentionsButton />
-      <Button
-        size="sm"
-        disabled={anchor === null || access.readOnly}
-        title={newTitle}
-        onClick={() => {
-          if (anchor === null) return;
-          startComposing(ui, project, anchor);
-        }}
-      >
-        {t('comments.new')}
-      </Button>
       <ActionMenu
         label={t('comments.windowMore')}
         items={[
@@ -353,7 +333,9 @@ function ThreadRow({
       <td class="list-cell comments-anchor">
         <AnchorCell anchor={anchor} selected={selected} unread={unread} />
       </td>
-      <td class="list-cell comments-last">{last ? messagePlainText(last.text) : ''}</td>
+      <td class="list-cell comments-last">
+        {last ? messagePlainText(last.text, shownPeople.value) : ''}
+      </td>
       <td class="list-cell comments-count">{thread.messages.length}</td>
       <td class="list-cell">
         <StatusBadge thread={thread} />
@@ -383,7 +365,7 @@ export function CommentsWindow() {
   const { ui, review, derived } = editor;
   const access = useAccess();
   const del = useDeleteThread();
-  // The rows resolve against every page (a conversation on another page is not an orphan); the
+  // The rows resolve against every page (a comment on another page is not an orphan); the
   // click opens the page of the item first.
   const project = review.derived.shownAcrossPages.value;
   if (!project) return null;
@@ -391,7 +373,7 @@ export function CommentsWindow() {
   const unread = derived.threads.unreadIds.value;
   const chosen = selectedThreadId(ui);
   const choose = (thread: Thread) => {
-    // In the review a row only opens the conversation in the window: the selection stays (decision 14).
+    // In the review a row only opens the comment in the window: the selection stays (decision 14).
     if (access.reviewing) {
       showConversation(ui, thread.id);
       showAndFocusToolWindow('conversation');

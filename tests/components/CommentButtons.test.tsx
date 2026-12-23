@@ -10,6 +10,7 @@ import { composingAnchor } from '../../src/store/threadUi';
 import { selectItems, setEditing } from '../../src/store/ui';
 import { CanvasContextMenu } from '../../src/ui/CanvasContextMenu';
 import { EditorContext } from '../../src/ui/EditorContext';
+import { Icon } from '../../src/ui/icons';
 import { sampleProject } from '../model/fixtures';
 import { pagesProject } from '../store/pageHarness';
 import { createHarness, type Harness } from './harness';
@@ -35,14 +36,23 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Canvas bar', () => {
-  it('has no conversations (bubble) button: "Comments" lives in the filter', async () => {
+  it('has no comments (bubble) button: "Comments" lives in the filter', async () => {
     const h = await setup();
     mount(h, <CommentButton />);
-    expect(screen.queryByRole('button', { name: 'Conversations' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Comments' })).toBeNull();
   });
 });
 
 describe('Comment button', () => {
+  it('draws the same glyph as the comment windows (chat)', async () => {
+    const glyph = render(<Icon name="chat" />).container.innerHTML;
+    cleanup();
+    const h = await setup();
+    mount(h, <CommentButton />);
+    const button = screen.getByRole('button', { name: t('comments.add') });
+    expect(button.querySelector('svg')?.outerHTML).toBe(glyph);
+  });
+
   it('checks Comments and arms the click; again, disarms', async () => {
     const h = await setup();
     mount(h, <CommentButton />);
@@ -115,7 +125,7 @@ describe('canvas context menu', () => {
     expect(composingAnchor(h.ui)).toEqual({ kind: 'marking', id: 'M1' });
   });
 
-  it('Comment and Comment here open the Conversation window, not Details', async () => {
+  it('Comment and Comment here open the Comment window, not Details', async () => {
     const h = await setup();
     const menus = [
       {

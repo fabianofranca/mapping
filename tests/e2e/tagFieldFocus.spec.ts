@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { createProject, enterEdit } from './helpers';
 
-// R145.28 (#5789): the list of the Tags field closes when the focus leaves the field, so it does not cover the
+// R146.28 (#5789): the list of the Tags field closes when the focus leaves the field, so it does not cover the
 // fields below it.
 
 test('the tag list closes when the focus leaves the field', async ({ page }) => {

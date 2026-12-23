@@ -62,24 +62,24 @@ To build a screen from a written request or a reference image, to convert a scre
 - `get_proposal_review` gives the result of the person's review; `revise_proposal` fixes the same proposal while nothing has been applied, and afterwards another proposal goes out with `supersedes`.
 - The `screen-builder` skill gives the resources and checks for building or converting a screen; the batch it fills still goes out through `propose_changes`.
 
-## Conversations
+## Comments
 
-People and agents talk in **conversations anchored** to an item of the mapping (marking, field, layer, canvas point…), stored in `projects/<project>/comments/`. The usage rules (tools, `after`, citations, linked proposals) are in the "Conversations" section of the `mapping-docs://AGENT-GUIDE.md` guide; read that section with `read_doc` before opening or answering one. The summary:
+People and agents talk in **comments anchored** to an item of the mapping (marking, field, layer, canvas point…), stored in `projects/<project>/comments/`. The usage rules (tools, `after`, citations, linked proposals) are in the "Comments" section of the `mapping-docs://AGENT-GUIDE.md` guide; read that section with `read_doc` before opening or answering one. The summary:
 
-- **Who wakes you up.** If `watch-comments.mjs` (in the root of this folder, see the `README.md`) is running, it wakes you in one of two ways. With a command after the `--`, it starts a new agent with a prompt like this: "There are conversations awaiting you in projects/. Read them with `list_threads` (by default: the open ones awaiting the agent), reply to each one with `post_message` and continue with the rest of the work", and the `MAPPING_AWAITING` variable carries the conversations that triggered the run. With `--emit`, it prints a `MAPPING_WAKE <json>` line that wakes **this chat**: ask "watch the conversations" and follow the `watch-conversations` skill (`.agents/skills/watch-conversations/SKILL.md`), which also stops it. Never edit `watch-comments.mjs`. The server never wakes an agent.
-- **Open a conversation** (`open_thread`): it gives an ambiguity the specialization does not decide to the people on the item, and the rest of the work can go on meanwhile.
+- **Who wakes you up.** If `watch-comments.mjs` (in the root of this folder, see the `README.md`) is running, it wakes you in one of two ways. With a command after the `--`, it starts a new agent with a prompt like this: "There are comments awaiting you in projects/. Read them with `list_threads` (by default: the open ones awaiting the agent), reply to each one with `post_message` and continue with the rest of the work", and the `MAPPING_AWAITING` variable carries the comments that triggered the run. With `--emit`, it prints a `MAPPING_WAKE <json>` line that wakes **this chat**: ask "watch the comments" and follow the `watch-conversations` skill (`.agents/skills/watch-conversations/SKILL.md`), which also stops it. Never edit `watch-comments.mjs`. The server never wakes an agent.
+- **Open a comment** (`open_thread`): it gives an ambiguity the specialization does not decide to the people on the item, and the rest of the work can go on meanwhile.
 - **Answer where you were asked**, always with `after` (the id of the last message you read). If you get `stale-thread`, read the new messages and answer again.
-- **Cite, do not repeat.** If another open conversation deals with the same subject, cite it with `[subject](mapping://<project>/c/<code>)` instead of redoing the work.
-- **Linked proposal:** in `propose_changes`, pass `thread` so the proposal appears in the conversation.
-- **Answer only what is asked of you.** A conversation that awaits the agent because the last message is from a person does not mean there is a question for you; and do not answer a conversation between people only without being called.
-- **Never sign as a person and never resolve a conversation** (there is no tool for it): a person resolves it, in the app.
+- **Cite, do not repeat.** If another open comment deals with the same subject, cite it with `[subject](mapping://<project>/c/<code>)` instead of redoing the work.
+- **Linked proposal:** in `propose_changes`, pass `thread` so the proposal appears in the comment.
+- **Answer only what is asked of you.** A comment that awaits the agent because the last message is from a person does not mean there is a question for you; and do not answer a comment between people only without being called.
+- **Never sign as a person and never resolve a comment** (there is no tool for it): a person resolves it, in the app.
 
 References accepted in texts and citations (URL only; project encoded as in `My%20Project`):
 
 | Reference                                         | Points to                     |
 | ------------------------------------------------- | ----------------------------- |
 | `mapping://<project>/l/<code>`                    | layer                         |
-| `mapping://<project>/c/<code>`                    | conversation                  |
+| `mapping://<project>/c/<code>`                    | comment                       |
 | `mapping://<project>/a/<code>/f/<field>`          | field of an annotation        |
 | `mapping://<project>/a/<code>/e/<code>`           | pair (entry) of an annotation |
 | `mapping://<project>/a/<code>/f/<field>/r/<code>` | row of a table field          |

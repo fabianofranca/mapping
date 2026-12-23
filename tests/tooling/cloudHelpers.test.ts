@@ -18,7 +18,16 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { HANDLE_HIT_RADIUS } from '../../src/canvas/input/intents';
 import { handleHitRadius } from '../../src/canvas/markingGeometry';
 
@@ -59,6 +68,7 @@ const EXPECTED_EXPORTS = [
   'pickAutocompletePopup',
   'ponto',
   'openButtonPoints',
+  'report',
   'saveFile',
   'screenshot',
   'selectFolder',
@@ -1355,7 +1365,7 @@ describe('settle, openWindow, drag, setViewport and find (stage #1148, TR2)', ()
       const mod = await load();
       const a = fakeWindowPage({});
       await expect(mod.openWindow(a.page, 'unknown')).rejects.toThrow(
-        /unknown.*tree.*details.*list.*incomplete.*diagnostics.*proposals.*notices.*comments.*catalog/s,
+        /unknown.*tree.*details.*incomplete.*proposals.*comments.*catalog/s,
       );
       expect(a.clicks).toEqual([]);
     });
@@ -3568,5 +3578,111 @@ describe('touch helpers (stage #4733, T6)', () => {
     for (const name of ['touchTap', 'touchHold', 'touchDrag', 'touchPinch']) {
       expect(mod.HELP).toHaveProperty(name);
     }
+  });
+});
+
+// Stage #5758, B3 (decision 46): the tester reads the problem report with one call.
+describe('report (the text of Settings › About › Copy)', () => {
+  const load = async (): Promise<{
+    report: (page: unknown) => Promise<string>;
+    HELP: Record<string, unknown>;
+  }> => {
+    process.env.DISPLAY ??= ':99';
+    return (await import('../../scripts/testing/cloud.mjs')) as unknown as {
+      report: (page: unknown) => Promise<string>;
+      HELP: Record<string, unknown>;
+    };
+  };
+
+  const kept = (): unknown => Reflect.get(globalThis, '__cloudReport');
+  afterEach(() => vi.unstubAllGlobals());
+
+  function fakeSettingsPage(text: string, shortcutWorks = true) {
+    const log: string[] = [];
+    const clipboard: { writeText?: (value: string) => Promise<void> } = {};
+    let open = false;
+    vi.stubGlobal('navigator', { clipboard });
+    const inPage = async (fn: () => unknown) => fn();
+    const locator = (name: string) => ({
+      getByRole: (_role: string, options: { name: RegExp }) =>
+        locator(String(options.name)),
+      isVisible: async () => open,
+      click: async () => {
+        log.push(`click ${name}`);
+        if (name.includes('Settings')) open = true;
+        if (name.includes('Copy')) await clipboard.writeText?.(text);
+      },
+      waitFor: async ({ state }: { state: string }) => {
+        log.push(`wait ${state}`);
+      },
+    });
+    const page = {
+      getByRole: (role: string, options?: { name: RegExp }) =>
+        locator(options ? String(options.name) : role),
+      evaluate: inPage,
+      waitForFunction: async (fn: () => unknown) => {
+        if (!(await inPage(fn))) throw new Error('timeout');
+      },
+      locator: (selector: string) => ({ last: () => locator(`Settings ${selector}`) }),
+      keyboard: {
+        press: async (key: string) => {
+          log.push(`press ${key}`);
+          open = shortcutWorks && key === 'Control+,';
+        },
+      },
+    };
+    return { page, log, clipboard, isOpen: () => open };
+  }
+
+  it('returns the copied text, leaves the dialog closed and restores the clipboard', async () => {
+    const mod = await load();
+    const a = fakeSettingsPage('build: x\nerrors: 0');
+    await expect(mod.report(a.page)).resolves.toBe('build: x\nerrors: 0');
+    expect(a.isOpen()).toBe(false);
+    expect(a.log).toContain('wait hidden');
+    expect(a.clipboard.writeText).toBeUndefined();
+    expect(kept()).toBeUndefined();
+  });
+
+  it('opens Settings by shortcut and matches Copy in both languages', async () => {
+    const mod = await load();
+    const a = fakeSettingsPage('text');
+    await mod.report(a.page);
+    // By shortcut: a marking named "Settings" has a button with that name too.
+    expect(a.log[0]).toBe('press Control+,');
+    expect(a.log[1]).toContain('Copiar');
+  });
+
+  it('keeps an open Settings dialog and closes it after copying', async () => {
+    const mod = await load();
+    const a = fakeSettingsPage('text');
+    await a.page.keyboard.press('Control+,');
+    a.log.length = 0;
+    await expect(mod.report(a.page)).resolves.toBe('text');
+    expect(a.log).not.toContain('press Control+,');
+    expect(a.isOpen()).toBe(false);
+  });
+
+  it('on the home screen, where the shortcut does nothing, clicks Settings', async () => {
+    const mod = await load();
+    const a = fakeSettingsPage('text', false);
+    await expect(mod.report(a.page)).resolves.toBe('text');
+    expect(a.log.filter((l) => l.includes('Settings'))).toHaveLength(1);
+    expect(a.isOpen()).toBe(false);
+  });
+
+  it('closes the dialog when nothing is copied', async () => {
+    const mod = await load();
+    const a = fakeSettingsPage('');
+    a.page.waitForFunction = async () => {
+      throw new Error('timeout');
+    };
+    await expect(mod.report(a.page)).rejects.toThrow('timeout');
+    expect(a.isOpen()).toBe(false);
+  });
+
+  it('is in the help of the helpers', async () => {
+    const mod = await load();
+    expect(mod.HELP).toHaveProperty('report');
   });
 });

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { objectsReviewZip } from './objectFieldsFixture';
 
-// R145.32 (#5789): at 1280×720 with Details open, a review row with a badge and the conflict flag (the long pt-BR
+// R146.32 (#5789): at 1280×720 with Details open, a review row with a badge and the conflict flag (the long pt-BR
 // ones) keeps part of its label on screen, so the row still says what it is and can be clicked by it.
 
 test.use({ viewport: { width: 1280, height: 720 } });
@@ -39,7 +39,7 @@ test('no review row loses its label', async ({ page }) => {
     );
   expect(narrow).toEqual([]);
 
-  // R145.32 (#5874 CL2 retest): the 32px floor is not reading. The page and the flag's text give way, and the summary
+  // R146.32 (#5874 CL2 retest): the 32px floor is not reading. The page and the flag's text give way, and the summary
   // column narrows, before a label is cut under 100px (or under its whole text, when that is shorter).
   const unreadable = await page
     .locator('.review-row-label')
@@ -60,7 +60,7 @@ test('no review row loses its label', async ({ page }) => {
   );
   expect(cutIcons).toBe(0);
 
-  // R145.32 (#5874 CL2.1): the list is short at this size, so the last row is reached by scrolling it; the center of
+  // R146.32 (#5874 CL2.1): the list is short at this size, so the last row is reached by scrolling it; the center of
   // its label is then the label itself, and a click there selects the row.
   const list = page.locator('.review-levels-body');
   await list.hover();

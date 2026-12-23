@@ -1,42 +1,31 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  diagnosticsUnseen,
-  markDiagnosticsSeen,
+  clearRemoteImageIssues,
   remoteImageIssues,
   reportRemoteImageIssue,
 } from '../../src/store/diagnostics';
-import { clearReportedErrors, reportError } from '../../src/utils/report';
 
-beforeEach(() => {
-  clearReportedErrors();
-  markDiagnosticsSeen();
-  vi.spyOn(console, 'error').mockImplementation(() => undefined);
-});
-afterEach(() => vi.restoreAllMocks());
+beforeEach(clearRemoteImageIssues);
 
-describe('diagnostics: seen errors (B4)', () => {
-  it('without errors there is no alert', () => {
-    expect(diagnosticsUnseen.value).toBe(false);
+describe('diagnostics: remote image issues (RI3)', () => {
+  it('keeps one entry per URL, without the query or the fragment', () => {
+    reportRemoteImageIssue('https://cdn.a.com/img/x.png?token=secret#f', 'failed');
+    reportRemoteImageIssue('https://cdn.a.com/img/x.png?token=secret#f', 'failed');
+    reportRemoteImageIssue('https://b.com/y.png', 'timeout');
+    expect(remoteImageIssues.value).toEqual([
+      { url: 'https://cdn.a.com/img/x.png', reason: 'failed' },
+      { url: 'https://b.com/y.png', reason: 'timeout' },
+    ]);
   });
 
-  it('a new error lights the alert and marking it as seen clears it', () => {
-    reportError('save', new Error('failed'));
-    expect(diagnosticsUnseen.value).toBe(true);
-    markDiagnosticsSeen();
-    expect(diagnosticsUnseen.value).toBe(false);
-  });
-
-  it('another error after being seen lights it again', () => {
-    reportError('save', new Error('one'));
-    markDiagnosticsSeen();
-    reportError('folder.write', new Error('two'));
-    expect(diagnosticsUnseen.value).toBe(true);
-  });
-
-  it('clearing the log clears the alert', () => {
-    reportError('save', new Error('failed'));
-    clearReportedErrors();
-    expect(diagnosticsUnseen.value).toBe(false);
+  it('swaps the reason in place when the same URL goes from "invalid" to "failed"', () => {
+    reportRemoteImageIssue('http://127.0.0.1:8765/photo.png', 'invalid');
+    reportRemoteImageIssue('https://b.com/y.png', 'timeout');
+    reportRemoteImageIssue('http://127.0.0.1:8765/photo.png', 'failed');
+    expect(remoteImageIssues.value.map((item) => item.reason)).toEqual([
+      'failed',
+      'timeout',
+    ]);
   });
 });
 

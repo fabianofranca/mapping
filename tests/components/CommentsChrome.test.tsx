@@ -14,6 +14,7 @@ import {
 } from '../../src/store/toolWindows';
 import { EditorContext } from '../../src/ui/EditorContext';
 import { AnnotationsPanel } from '../../src/ui/AnnotationsPanel';
+import { CommentsHeaderActions } from '../../src/ui/comments/CommentsWindow';
 import { StatusBar } from '../../src/ui/StatusBar';
 import { ToolStrip } from '../../src/ui/ToolStrip';
 import { ToolWindow } from '../../src/ui/ToolWindow';
@@ -77,13 +78,13 @@ describe('Comments window shortcuts', () => {
   });
 });
 
-// pt-BR kept: the strip, tab and status bar are checked in both locales
-describe.each(['pt-BR', 'en-US'] as const)('strip, tab and status bar (%s)', (lang) => {
+// pt-BR kept: the strip and status bar are checked in both locales
+describe.each(['pt-BR', 'en-US'] as const)('strip and status bar (%s)', (lang) => {
   beforeEach(() => {
     locale.value = lang;
   });
 
-  it('the strip and the tab show the count of open threads', async () => {
+  it('the strip shows the count, in blue, of open threads', async () => {
     const harness = await harnessWith([OPEN_A, OPEN_B]);
     showToolWindow('comments');
     withContext(
@@ -100,10 +101,11 @@ describe.each(['pt-BR', 'en-US'] as const)('strip, tab and status bar (%s)', (la
     expect(strip?.getAttribute('aria-label')).toContain(
       t('comments.openCount', { count: 2 }),
     );
-    const tab = screen
-      .getAllByRole('tab')
-      .find((el) => el.getAttribute('aria-label') === `${t('comments.title')} 2`);
-    expect(tab?.textContent).toContain('2');
+    expect(
+      strip
+        ?.querySelector('.icon-button-badge')
+        ?.classList.contains('icon-button-badge-muted'),
+    ).toBe(false);
   });
 
   it('with no open threads there is no badge', async () => {
@@ -149,6 +151,45 @@ describe.each(['pt-BR', 'en-US'] as const)('strip, tab and status bar (%s)', (la
     expect(
       screen.queryByRole('button', { name: new RegExp(t('comments.statusBar.tip')) }),
     ).toBeNull();
+  });
+});
+
+describe('header of the Comments window', () => {
+  async function mountHeader() {
+    const harness = await harnessWith([OPEN_A]);
+    showToolWindow('comments');
+    renderLive(harness, () => (
+      <EditorContext.Provider value={harness.context}>
+        <ToolWindow id="comments" actions={<CommentsHeaderActions />}>
+          <span>body</span>
+        </ToolWindow>
+      </EditorContext.Provider>
+    ));
+    return harness;
+  }
+  const headerButtons = () =>
+    Array.from(
+      document.querySelectorAll<HTMLElement>(
+        '.tool-window-head button:not([role="tab"])',
+      ),
+      (b) => b.getAttribute('aria-label') ?? b.textContent,
+    );
+  const close = () => t('window.closeWindow', { name: t('comments.title') });
+
+  it('has only Mentions, the menu and Close, with and without a selection', async () => {
+    const harness = await mountHeader();
+    const expected = [t('mentions.button'), t('comments.windowMore'), close()];
+    expect(headerButtons()).toEqual(expected);
+    act(() => {
+      harness.ui.selection.value = { kind: 'marking', id: 'M1' };
+    });
+    expect(headerButtons()).toEqual(expected);
+  });
+
+  it('has only Mentions (and Close) during a review', async () => {
+    const harness = await mountHeader();
+    act(() => harness.store.setReviewing('R'));
+    expect(headerButtons()).toEqual([t('mentions.button'), close()]);
   });
 });
 

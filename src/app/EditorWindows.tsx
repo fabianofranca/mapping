@@ -12,19 +12,12 @@ import type { Selection } from '../store/ui';
 import { runFormat } from './formatRunner';
 import { Breadcrumbs } from '../ui/Breadcrumbs';
 import { CatalogWindow } from '../ui/CatalogWindow';
-import {
-  DiagnosticsActions,
-  DiagnosticsView,
-  useCopyErrors,
-} from '../ui/DiagnosticsView';
 import { CommentsHeaderActions, CommentsWindow } from '../ui/comments/CommentsWindow';
 import {
   ConversationStateBadge,
   ConversationWindow,
 } from '../ui/comments/ConversationWindow';
 import { IncompleteView } from '../ui/IncompleteView';
-import { NoticesView } from '../ui/NoticesView';
-import { ListView } from '../ui/ListView';
 import { ToolStrip } from '../ui/ToolStrip';
 import { ToolWindow } from '../ui/ToolWindow';
 import { TreeWindow } from '../ui/TreeWindow';
@@ -52,7 +45,7 @@ interface EditorWindowsProps {
 
 /**
  * Each window, with its own header.
- * `stacked`: the window shares the column with another (Conversation below Details).
+ * `stacked`: the window shares the column with another (Comment below Details).
  */
 function Window({
   id,
@@ -91,12 +84,6 @@ function Window({
           />
         </ToolWindow>
       );
-    case 'list':
-      return (
-        <ToolWindow id={id}>
-          <ListView onSelect={onSelect} />
-        </ToolWindow>
-      );
     case 'incomplete': {
       const goTo = goToAnnotationIn(panel);
       return (
@@ -110,7 +97,7 @@ function Window({
   }
 }
 
-/** Go to the annotation needs the Details panel in view (Incomplete and Warnings). */
+/** Go to the annotation needs the Details panel in view (Incomplete). */
 function goToAnnotationIn(panel: EditorPanelProps): EditorPanelProps['onGoToAnnotation'] {
   return (annotation) => {
     openToolWindow('details');
@@ -118,29 +105,15 @@ function goToAnnotationIn(panel: EditorPanelProps): EditorPanelProps['onGoToAnno
   };
 }
 
-/** The bottom windows that are neither the List nor Incomplete (`Window` delegates to them). */
+/** The bottom windows that are not Incomplete (`Window` delegates to them). */
 function MoreWindow({
   id,
   panel,
 }: {
-  readonly id: 'notices' | 'diagnostics' | 'proposals' | 'comments' | 'history' | 'table';
+  readonly id: 'proposals' | 'comments' | 'history' | 'table';
   readonly panel: EditorPanelProps;
 }) {
   switch (id) {
-    case 'notices': {
-      const goTo = goToAnnotationIn(panel);
-      return (
-        <ToolWindow id={id}>
-          <NoticesView onGoToAnnotation={goTo} />
-        </ToolWindow>
-      );
-    }
-    case 'diagnostics':
-      return (
-        <ToolWindow id={id} actions={<DiagnosticsHeaderActions />}>
-          <DiagnosticsView />
-        </ToolWindow>
-      );
     case 'comments':
       return (
         <ToolWindow id={id} actions={<CommentsHeaderActions />}>
@@ -164,11 +137,6 @@ function MoreWindow({
         </ToolWindow>
       );
   }
-}
-
-/** Copy and Clear stay in the Diagnostics window header (B4). */
-function DiagnosticsHeaderActions() {
-  return <DiagnosticsActions {...useCopyErrors()} />;
 }
 
 export function EditorWindows({ panel, onSelect, canvas }: EditorWindowsProps) {
@@ -229,7 +197,7 @@ export function EditorWindows({ panel, onSelect, canvas }: EditorWindowsProps) {
           {bottom && toolWindow(bottom)}
         </div>
         {right.length > 0 && (
-          // The width belongs to the column: stacked Details and Conversation share it.
+          // The width belongs to the column: stacked Details and Comment share it.
           <div
             class="tool-column tool-column-right"
             data-tool-column

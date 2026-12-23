@@ -108,11 +108,10 @@ To test the app end to end (where to get it, requirements, scripts with the expe
 
 The app sends nothing to the network (not even telemetry), so the report depends on you copying the data:
 
-1. Open **Diagnostics**: the Diagnostics tab of the bottom window (`Ctrl+Shift+6`).
-2. Click **Copy**. The text carries a header with the version (build), channel, schema, storage type (folder or local), browser, window size, language, theme, how many images, markings and annotations the project has and whether there is a pending write, followed by the logged errors. It does not carry project names, image names or paths.
-3. Open an issue at [github.com/fabianofranca/mapping/issues](https://github.com/fabianofranca/mapping/issues) with the copied text, what you did, what you expected and what happened (a screenshot helps).
+1. Open **Settings** (`Ctrl+,`), **About** section, and click **Copy**. The text carries a header with the version (build), channel, schema, storage type (folder or local), browser, window size, language, theme, how many images, markings and annotations the project has and whether there is a pending write, followed by the technical problems of the open project and the logged errors. It does not carry project names, image names or paths: the problem lines use short codes and positions, and in the error messages the app replaces text between double quotes, addresses and file names and paths (text between single quotes is code and stays).
+2. Open an issue at [github.com/fabianofranca/mapping/issues](https://github.com/fabianofranca/mapping/issues) with the copied text, what you did, what you expected and what happened (a screenshot helps).
 
-With no project open, the version is in **Settings → About**, which also has **Copy**; with a project open, it also appears at the end of the status bar.
+The version also shows in **Settings → About**; with a project open, at the end of the status bar.
 
 ## Documentation
 

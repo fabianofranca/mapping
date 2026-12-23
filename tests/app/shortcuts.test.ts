@@ -75,7 +75,7 @@ describe('editor shortcuts', () => {
   });
 
   // Ctrl+Shift+number is the official shortcut.
-  it('the Conversation window has no number: no digit toggles it', () => {
+  it('the Comment window has no number: no digit toggles it', () => {
     for (let n = 0; n <= 9; n++) {
       const found = shortcutFor(key(String(n), { ctrl: true, shift: true }));
       expect(found).not.toEqual({ kind: 'toggle-window', window: 'conversation' });
@@ -91,30 +91,25 @@ describe('editor shortcuts', () => {
       kind: 'toggle-window',
       window: 'details',
     });
-    expect(shortcutFor(key('4', { alt: true }))).toEqual({
-      kind: 'toggle-window',
-      window: 'list',
-    });
-    // With Shift the browser sends the symbol ($ on the US layout): the physical key counts.
-    expect(shortcutFor(key('$', { ctrl: true, shift: true }, 'Digit4'))).toEqual({
-      kind: 'toggle-window',
-      window: 'list',
-    });
+    // 4 belonged to the removed List window (with Shift the browser sends the symbol, $ on the
+    // US layout: the physical key counts).
+    expect(shortcutFor(key('4', { alt: true }))).toBeNull();
+    expect(shortcutFor(key('4', { ctrl: true, shift: true }))).toBeNull();
+    expect(shortcutFor(key('$', { ctrl: true, shift: true }, 'Digit4'))).toBeNull();
     // Ctrl+Shift+2 belonged to the removed Layers window.
     expect(shortcutFor(key('2', { ctrl: true, shift: true }))).toBeNull();
     expect(shortcutFor(key('5', { ctrl: true, shift: true }))).toEqual({
       kind: 'toggle-window',
       window: 'incomplete',
     });
-    expect(shortcutFor(key('6', { ctrl: true, shift: true }))).toEqual({
-      kind: 'toggle-window',
-      window: 'diagnostics',
-    });
+    // The 6 and the 8 are free: not consumed (stage #5758, decision 32).
+    expect(shortcutFor(key('6', { ctrl: true, shift: true }))).toBeNull();
+    expect(shortcutFor(key('8', { ctrl: true, shift: true }))).toBeNull();
     // Alt+number turned off (Chrome on Linux switches tabs).
-    expect(shortcutFor(key('4', { alt: true }), false)).toBeNull();
-    expect(shortcutFor(key('4', { ctrl: true, shift: true }), false)).toEqual({
+    expect(shortcutFor(key('5', { alt: true }), false)).toBeNull();
+    expect(shortcutFor(key('5', { ctrl: true, shift: true }), false)).toEqual({
       kind: 'toggle-window',
-      window: 'list',
+      window: 'incomplete',
     });
   });
 

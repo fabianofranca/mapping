@@ -30,7 +30,7 @@ export function IssueBadge({
 interface AnnotationLinesProps {
   readonly project: Project;
   readonly annotation: Annotation;
-  /** Class of each row (the List and the Inherited ones have their own styles). */
+  /** Class of each row (the arrow links and the Inherited ones have their own styles). */
   readonly lineClass: string;
   readonly keyClass?: string;
 }

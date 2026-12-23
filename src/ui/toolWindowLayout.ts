@@ -88,17 +88,10 @@ function releaseFocus(id: ToolWindowId, toCanvas = false): void {
   focusIfOutside(document.querySelector(`[${CANVAS_AREA_ATTR}]`), el);
 }
 
-/** Active tab of the bottom window, where focus goes when the switch remounts the window. */
-function focusActiveTab(id: ToolWindowId): void {
-  windowElement(id)
-    ?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
-    ?.focus();
-}
-
 /**
- * Opens the window (strip, tab, shortcut). Stores who has focus, if the window was closed, and
+ * Opens the window (strip, shortcut). Stores who has focus, if the window was closed, and
  * handles the windows that leave because of it (decisions 3 and 4): the focus that was in them goes to the
- * destination of the order above; in the bottom window, to the new one's active tab (the switch remounts the section,
+ * destination of the order above; in the bottom window, to the new one's section (the switch remounts it,
  * so this waits for rendering, under the same exception as `showAndFocusToolWindow`).
  */
 export function openToolWindow(id: ToolWindowId): void {
@@ -115,7 +108,7 @@ export function openToolWindow(id: ToolWindowId): void {
   for (const other of leaving) {
     if (isToolWindowOpen(other)) continue;
     if (WINDOW_SIDE[other] === 'bottom' && WINDOW_SIDE[id] === 'bottom') {
-      queueMicrotask(() => focusActiveTab(id));
+      queueMicrotask(() => focusToolWindow(id));
     } else {
       releaseFocus(other);
     }
@@ -147,39 +140,30 @@ export function toggleToolWindowFocus(id: ToolWindowId): void {
  * "Focus and keyboard").
  *
  * With a `target`, focus goes to the element it returns (read once the window is drawn: a cell of
- * the Table window, decision 14 of #4118) instead of the window or its tab; a target that is not
- * drawn falls back to them.
+ * the Table window, decision 14 of #4118) instead of the window; a target that is not
+ * drawn falls back to it.
  */
 export function showAndFocusToolWindow(
   id: ToolWindowId,
   target?: () => HTMLElement | null,
 ): void {
-  // Switching tabs in the already open bottom window: focus goes to the active tab (decision 3), not to the
-  // section, wherever it comes from (tab, content or canvas).
-  const switchesBottomTab =
-    WINDOW_SIDE[id] === 'bottom' &&
-    TOOL_WINDOWS.some(
-      (other) =>
-        other !== id && WINDOW_SIDE[other] === 'bottom' && isToolWindowOpen(other),
-    );
   openToolWindow(id);
   queueMicrotask(() => {
     const el = target?.();
     if (el) el.focus();
     if (el && document.activeElement === el) return;
-    if (switchesBottomTab) focusActiveTab(id);
-    else focusToolWindow(id);
+    focusToolWindow(id);
   });
 }
 
 /**
  * Focus target when leaving the review (stage #515, FN1): leaving removes the clicked button from the screen
- * (the review strip), so focus goes to the composer field of the open conversation in the Conversation
+ * (the review strip), so focus goes to the composer field of the open comment in the Comment
  * window (stage #1881); without one, to the proposal button (Review or Continue) in the
  * Proposals window, if it is open; otherwise, to the canvas.
  */
 export function reviewExitTarget(proposalId: string | null): HTMLElement | null {
-  // The Conversation window open on a conversation the person can answer: its composer field
+  // The Comment window open on a comment the person can answer: its composer field
   // (stage #1881, decision 19). The field only exists in that case.
   const composer = document.querySelector<HTMLElement>(
     '[data-window="conversation"] [data-composer-field]',
@@ -197,7 +181,7 @@ export function reviewExitTarget(proposalId: string | null): HTMLElement | null 
 
 /**
  * Where focus goes after Reject on the canvas (stage #1932, decision 18): the composer of the open
- * conversation, or the Conversation window itself when the person cannot reply.
+ * comment, or the Comment window itself when the person cannot reply.
  */
 export function conversationFocusTarget(): HTMLElement | null {
   const win = document.querySelector<HTMLElement>('[data-window="conversation"]');
