@@ -3,13 +3,13 @@
   "formatVersion": 4,
   "id": "note",
   "name": "Note",
-  "description": "Note card in four looks: the sticky note in one of six colors (yellow by default), a light card, a dark card or a compact one-line card. It draws an optional kind chip (the name and icon of the annotation's style), a bold title, a formatted text, rows of key and value, the details after the rows and link rows that open; each part is hidden while it is empty.",
+  "description": "Note that chooses a type (a sticky note in one of six colors, yellow by default, a card or a compact one-line card) and, for the cards, a theme (light, dark or system, which follows the drawing mode). It draws an optional kind chip (the name and icon of the annotation's style), a bold title, a formatted text, rows of key and value, the details after the rows and link rows that open; each part is hidden while it is empty.",
   "size": { "width": 240, "height": 120 },
   "minSize": { "width": 160, "height": 40 },
   "sizing": {
     "width": { "$field": "width" },
     "height": {
-      "$if": { "$eq": ["card", "compact"] },
+      "$if": { "$eq": ["noteType", "compact card"] },
       "then": 40,
       "else": { "$field": "height" }
     }
@@ -19,59 +19,91 @@
     "type": "frame",
     "name": "card",
     "let": {
+      "compact": { "$eq": ["noteType", "compact card"] },
+      "isCard": {
+        "$or": [{ "$eq": ["noteType", "card"] }, { "$eq": ["noteType", "compact card"] }]
+      },
       "ink": {
-        "$switch": "card",
-        "cases": { "light": "#1D2939", "dark": "#F2F4F7", "compact": "#1D2939" },
-        "default": { "$inkOn": { "$field": "color", "default": "#FFF1A8" } }
+        "$if": { "$var": "isCard" },
+        "then": {
+          "$switch": "theme",
+          "cases": { "light": "#1D2939", "dark": "#F2F4F7" },
+          "default": { "$token": "note-ink" }
+        },
+        "else": { "$inkOn": { "$field": "color", "default": "#FFF1A8" } }
       },
       "key": {
-        "$switch": "card",
-        "cases": { "light": "#475467", "dark": "#C9D1DA", "compact": "#475467" },
-        "default": { "$inkOn": { "$field": "color", "default": "#FFF1A8" } }
+        "$if": { "$var": "isCard" },
+        "then": {
+          "$switch": "theme",
+          "cases": { "light": "#475467", "dark": "#C9D1DA" },
+          "default": { "$token": "note-key" }
+        },
+        "else": { "$inkOn": { "$field": "color", "default": "#FFF1A8" } }
       },
       "link": {
-        "$switch": "card",
-        "cases": { "light": "#0B5BD3", "dark": "#8AB4FF", "compact": "#0B5BD3" },
-        "default": { "$inkOn": { "$field": "color", "default": "#FFF1A8" } }
+        "$if": { "$var": "isCard" },
+        "then": {
+          "$switch": "theme",
+          "cases": { "light": "#0B5BD3", "dark": "#8AB4FF" },
+          "default": { "$token": "note-link" }
+        },
+        "else": { "$inkOn": { "$field": "color", "default": "#FFF1A8" } }
       },
       "code": {
-        "$switch": "card",
-        "cases": { "light": "#EEF1F5", "dark": "#333C48", "compact": "#EEF1F5" },
-        "default": "rgba(0, 0, 0, 0.1)"
+        "$if": { "$var": "isCard" },
+        "then": {
+          "$switch": "theme",
+          "cases": { "light": "#EEF1F5", "dark": "#333C48" },
+          "default": { "$token": "note-code" }
+        },
+        "else": "rgba(0, 0, 0, 0.1)"
       },
       "chipFill": {
-        "$switch": "card",
-        "cases": { "light": "#F2F4F7", "dark": "#333C48", "compact": "#F2F4F7" },
-        "default": "rgba(0, 0, 0, 0.1)"
+        "$if": { "$var": "isCard" },
+        "then": {
+          "$switch": "theme",
+          "cases": { "light": "#F2F4F7", "dark": "#333C48" },
+          "default": { "$token": "note-chip-fill" }
+        },
+        "else": "rgba(0, 0, 0, 0.1)"
       },
       "chipInk": {
-        "$switch": "card",
-        "cases": { "light": "#344054", "dark": "#F2F4F7", "compact": "#344054" },
-        "default": { "$inkOn": { "$field": "color", "default": "#FFF1A8" } }
+        "$if": { "$var": "isCard" },
+        "then": {
+          "$switch": "theme",
+          "cases": { "light": "#344054", "dark": "#F2F4F7" },
+          "default": { "$token": "note-chip-ink" }
+        },
+        "else": { "$inkOn": { "$field": "color", "default": "#FFF1A8" } }
       },
       "accent": { "$field": "accent", "default": "#98A2B3" },
-      "compact": { "$eq": ["card", "compact"] },
-      "isCard": {
-        "$or": [
-          { "$eq": ["card", "light"] },
-          { "$eq": ["card", "dark"] },
-          { "$eq": ["card", "compact"] }
-        ]
-      },
       "rule": {
-        "$switch": "card",
-        "cases": { "light": "#D0D5DD", "compact": "#D0D5DD", "dark": "#3C4550" },
-        "default": "rgba(0, 0, 0, 0.25)"
+        "$if": { "$var": "isCard" },
+        "then": {
+          "$switch": "theme",
+          "cases": { "light": "#D0D5DD", "dark": "#3C4550" },
+          "default": { "$token": "note-rule" }
+        },
+        "else": "rgba(0, 0, 0, 0.25)"
       },
       "alt": {
-        "$switch": "card",
-        "cases": { "light": "#F9FAFB", "compact": "#F9FAFB", "dark": "#262D36" },
-        "default": "transparent"
+        "$if": { "$var": "isCard" },
+        "then": {
+          "$switch": "theme",
+          "cases": { "light": "#F9FAFB", "dark": "#262D36" },
+          "default": { "$token": "note-alt" }
+        },
+        "else": "transparent"
       },
       "cQuoted": {
-        "$switch": "card",
-        "cases": { "light": "#0B6E4F", "compact": "#0B6E4F", "dark": "#6EE7B7" },
-        "default": {
+        "$if": { "$var": "isCard" },
+        "then": {
+          "$switch": "theme",
+          "cases": { "light": "#0B6E4F", "dark": "#6EE7B7" },
+          "default": { "$token": "note-quoted" }
+        },
+        "else": {
           "$if": { "$has": "color" },
           "then": {
             "$switch": "color",
@@ -89,9 +121,13 @@
         }
       },
       "cNumber": {
-        "$switch": "card",
-        "cases": { "light": "#9A3412", "compact": "#9A3412", "dark": "#FDBA74" },
-        "default": {
+        "$if": { "$var": "isCard" },
+        "then": {
+          "$switch": "theme",
+          "cases": { "light": "#9A3412", "dark": "#FDBA74" },
+          "default": { "$token": "note-number" }
+        },
+        "else": {
           "$if": { "$has": "color" },
           "then": {
             "$switch": "color",
@@ -109,9 +145,13 @@
         }
       },
       "cBool": {
-        "$switch": "card",
-        "cases": { "light": "#6D28D9", "compact": "#6D28D9", "dark": "#C4B5FD" },
-        "default": {
+        "$if": { "$var": "isCard" },
+        "then": {
+          "$switch": "theme",
+          "cases": { "light": "#6D28D9", "dark": "#C4B5FD" },
+          "default": { "$token": "note-bool" }
+        },
+        "else": {
           "$if": { "$has": "color" },
           "then": {
             "$switch": "color",
@@ -129,9 +169,13 @@
         }
       },
       "cVar": {
-        "$switch": "card",
-        "cases": { "light": "#0E7490", "compact": "#0E7490", "dark": "#67E8F9" },
-        "default": {
+        "$if": { "$var": "isCard" },
+        "then": {
+          "$switch": "theme",
+          "cases": { "light": "#0E7490", "dark": "#67E8F9" },
+          "default": { "$token": "note-var" }
+        },
+        "else": {
           "$if": { "$has": "color" },
           "then": {
             "$switch": "color",
@@ -211,34 +255,34 @@
       "weight": { "$if": { "$var": "first" }, "then": 3, "else": 4 }
     },
     "layout": { "type": "row" },
-    "cornerRadius": {
-      "$switch": "card",
-      "cases": { "light": 8, "dark": 8, "compact": 8 },
-      "default": 2
-    },
+    "cornerRadius": { "$if": { "$var": "isCard" }, "then": 8, "else": 2 },
     "fill": {
-      "$switch": "card",
-      "cases": { "light": "#FFFFFF", "dark": "#20262E", "compact": "#FFFFFF" },
-      "default": { "$field": "color", "default": "#FFF1A8" }
+      "$if": { "$var": "isCard" },
+      "then": {
+        "$switch": "theme",
+        "cases": { "light": "#FFFFFF", "dark": "#20262E" },
+        "default": { "$token": "note-fill" }
+      },
+      "else": { "$field": "color", "default": "#FFF1A8" }
     },
     "stroke": {
       "color": {
-        "$switch": "card",
-        "cases": { "light": "#D0D5DD", "dark": "#3C4550", "compact": "#D0D5DD" },
-        "default": "transparent"
+        "$if": { "$var": "isCard" },
+        "then": {
+          "$switch": "theme",
+          "cases": { "light": "#D0D5DD", "dark": "#3C4550" },
+          "default": { "$token": "note-stroke" }
+        },
+        "else": "transparent"
       },
       "width": 1,
       "align": "inside"
     },
     "shadow": {
       "color": {
-        "$switch": "card",
-        "cases": {
-          "light": "rgba(0, 0, 0, 0)",
-          "dark": "rgba(0, 0, 0, 0)",
-          "compact": "rgba(0, 0, 0, 0)"
-        },
-        "default": "rgba(0, 0, 0, 0.25)"
+        "$if": { "$var": "isCard" },
+        "then": "rgba(0, 0, 0, 0)",
+        "else": "rgba(0, 0, 0, 0.25)"
       },
       "x": 0,
       "y": 2,

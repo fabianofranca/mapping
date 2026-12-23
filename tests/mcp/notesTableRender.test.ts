@@ -20,6 +20,7 @@ import { createServer } from '../../mcp/server';
 import { decodeImage, encodeImage } from '../../mcp/image/codecs';
 import { createRaster, type Raster } from '../../mcp/image/raster';
 import { NOW, emptyProject } from '../model/fixtures';
+import { NOTE_LOOKS } from '../model/notesFixtures';
 
 // Stage #4150, RN6: `render_marking` of a note with sections and typed values draws each value in the color of its
 // kind (a quoted text, a number, true or false, a {variable}), the alternating row fills of the card looks and the
@@ -52,7 +53,7 @@ const DARK = {
   alternate: [0x26, 0x2d, 0x36],
 } as const;
 
-function project(card: string, name: string): Project {
+function project(card: 'light' | 'dark' | 'sticky', name: string): Project {
   let p = applyBundledLibrary(emptyProject(), NOTES_LIBRARY, {
     newId: () => 'LN',
   }).project;
@@ -69,7 +70,9 @@ function project(card: string, name: string): Project {
     layerId: 'LN',
     type: { specId: 'notes', typeId: 'note' },
   });
-  p = setFieldValue(p, ANNOTATION, 'card', card);
+  for (const [key, value] of Object.entries(NOTE_LOOKS[card])) {
+    p = setFieldValue(p, ANNOTATION, key, value);
+  }
   p = setFieldValue(p, ANNOTATION, 'title', 'GET /users');
   ROWS.forEach(([key, value], i) => {
     p = addTableRow(p, ANNOTATION, 'rows', `R${i}`);
@@ -84,7 +87,7 @@ let client: Client;
 
 beforeAll(async () => {
   base = mkdtempSync(join(tmpdir(), 'mapping-notes-table-'));
-  for (const card of ['light', 'dark', 'sticky']) {
+  for (const card of ['light', 'dark', 'sticky'] as const) {
     const dir = join(base, card);
     for (const [path, text] of NOTES_FILES) {
       const file = join(dir, 'specs', 'notes', ...path.split('/'));
