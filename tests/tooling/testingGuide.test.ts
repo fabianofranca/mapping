@@ -536,11 +536,12 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
         'privacy.localNetwork',
         'privacy.noCors',
         'privacy.anyOrigin',
-        'diagnostics.imageReason.invalid',
-        'diagnostics.imageReason.blocked-consent',
-        'diagnostics.imageReason.failed',
       ] as const) {
         expect(r15, key).toContain(enUS[key]);
+      }
+      // The problem report counts the remote images by reason code, not by interface text.
+      for (const reason of ['invalid', 'blocked-consent', 'failed']) {
+        expect(r15, reason).toContain(`\`${reason}\``);
       }
     });
   });
@@ -1698,9 +1699,9 @@ describe('CL1 — script text of R3.19, R11.4, R17.32, R17.59 and R29.10 (#1134,
   const row = (code: string): string =>
     guide.split('\n').find((l) => l.startsWith(`| ${code} |`)) ?? '';
 
-  it('R17.59 expects no library notice in Details and Notices, only on the Catalog page (CL1, #2466)', () => {
+  it('R17.59 expects no library notice in Details, only on the Catalog page (CL1, #2466)', () => {
     const r = row('R17.59');
-    expect(r).toContain('No accessibility warnings.');
+    expect(r).toContain('no accessibility warning at the top and no library notice');
     expect(r).toContain('Catalog component page of `list-item`');
     expect(r).not.toContain('List item (type)');
     expect(r).not.toContain('annotation(s)');
@@ -1716,9 +1717,9 @@ describe('CL1 — script text of R3.19, R11.4, R17.32, R17.59 and R29.10 (#1134,
     expect(r).toContain('1 pending item(s) remain');
   });
 
-  it('R11.4 expects no Library section in Diagnostics (the Material 3 package has no problem)', () => {
+  it('R11.4 expects no library line in the report (the Material 3 package has no problem)', () => {
     const r = row('R11.4');
-    expect(r).toContain('no **Library** section');
+    expect(r).toContain('`font` or `library` line');
     expect(r).not.toContain('provisional');
   });
 
