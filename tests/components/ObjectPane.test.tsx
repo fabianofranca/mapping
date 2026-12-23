@@ -112,12 +112,14 @@ describe('ObjectPane', () => {
     expect(document.querySelector('.field-group-pending')).toBeTruthy();
   });
 
-  it('the inner visibleWhen hides a subfield behind a hidden-fields line', () => {
+  it('the inner visibleWhen hides a subfield, with no hidden-fields line', () => {
     setup(false, (raw) => {
       const price = raw.layers[0].annotationTypes[1].fields[0].columns[1];
       price.fields.find((f: Raw) => f.key === 'link').visibleWhen = { currency: 'eur' };
     });
-    expect(screen.getByText('1 hidden field')).toBeTruthy();
+    expect(screen.queryByText(/hidden fields?/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(Show|Hide)$/ })).toBeNull();
+    expect(screen.queryByLabelText('link')).toBeNull();
   });
 
   it('the subfield carries the focus key of its cell, so a link can land on it', () => {

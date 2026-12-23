@@ -9,8 +9,8 @@ import {
   parseSpec,
 } from '../../src/model/spec';
 import {
-  conditionHolds,
   fieldDisplay,
+  fieldShows,
   shownAt,
   type SpecVisibleWhen,
 } from '../../src/model/specFieldDisplay';
@@ -388,11 +388,12 @@ describe('visibleWhen $any and $style: the resolver', () => {
     );
   });
 
-  it('conditionHolds and shownAt take whether the annotation has a style', () => {
+  it('fieldShows and shownAt take whether the annotation has a style', () => {
     const when: SpecVisibleWhen = { $any: [{ card: 'dark' }, { $style: true }] };
-    expect(conditionHolds(when, {}, [card], true)).toBe(true);
-    expect(conditionHolds(when, {}, [card], false)).toBe(false);
-    expect(conditionHolds(when, { card: 'dark' }, [card])).toBe(true);
+    const field = { key: 'text', visibleWhen: when };
+    expect(fieldShows(field, {}, [card, field], undefined, true)).toBe(true);
+    expect(fieldShows(field, {}, [card, field], undefined, false)).toBe(false);
+    expect(fieldShows(field, { card: 'dark' }, [card, field])).toBe(true);
     const type = { fields: [card, { ...text, visibleWhen: when }] };
     expect(shownAt(type, ['text'], {}, true)).toBe(true);
     expect(shownAt(type, ['text'], {}, false)).toBe(false);

@@ -155,25 +155,3 @@ export function FieldDisplayItems<F extends DisplayFieldLike>({
     </>
   );
 }
-
-interface HiddenFieldsLineProps {
-  /** How many fields the conditions leave out. */
-  readonly count: number;
-  /** Whether **Show** is on (every hidden field is listed). */
-  readonly shown: boolean;
-  readonly onToggle: () => void;
-}
-
-/** "<n> hidden fields · Show": a full-width row at the end of the typed fields. */
-export function HiddenFieldsLine({ count, shown, onToggle }: HiddenFieldsLineProps) {
-  return (
-    <div class="hidden-fields-line">
-      <span class="hidden-fields-text">
-        {count === 1 ? t('typed.hiddenFieldsOne') : t('typed.hiddenFields', { count })}
-      </span>
-      <Button variant="ghost" size="sm" aria-expanded={shown} onClick={onToggle}>
-        {shown ? t('typed.hideHiddenFields') : t('typed.showHiddenFields')}
-      </Button>
-    </div>
-  );
-}
