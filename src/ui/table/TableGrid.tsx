@@ -195,7 +195,8 @@ function useColumnWidths(props: TableGridProps, grid: RefObject<HTMLDivElement |
       label: fieldLabel(column),
       required: column.required === true,
       requiredMark: t('typed.requiredMark'),
-      cells: columnTexts(rows, column, cellText),
+      // A yes/no cell shows only its checkbox: the header alone decides its width.
+      cells: isBooleanColumn(props, column) ? [] : columnTexts(rows, column, cellText),
       extra: column.type === 'enum' ? SELECT_ARROW : 0,
     });
 
@@ -805,7 +806,7 @@ function ValueEditor({
     return <RefValue ctx={ctx} row={row} column={column} label={label} issue={issue} />;
   if (column.type === 'object')
     return ctx.props.renderObjectCell?.({ row, column, label });
-  if (customType(ctx, column) === 'boolean')
+  if (isBooleanColumn(ctx.props, column))
     return <BooleanCell ctx={ctx} row={row} column={column} label={label} />;
   return (
     <SimpleEditor
@@ -839,6 +840,7 @@ function BooleanCell({
   return (
     <Choice
       label={label}
+      hideLabel
       checked={row[column.key] === true}
       disabled={ctx.props.readOnly}
       onChange={(e) => ctx.props.onSetCell(row._id, column.key, e.currentTarget.checked)}
@@ -846,9 +848,11 @@ function BooleanCell({
   );
 }
 
-/** The type a custom column really has (a `boolean` is drawn from a text column). */
-function customType(ctx: GridContext, column: SpecColumn): string | undefined {
-  return ctx.props.columnControls?.columns.find((c) => c.id === column.key)?.type;
+/** A custom column of type `boolean` (it is drawn from a text column). */
+function isBooleanColumn(props: TableGridProps, column: SpecColumn): boolean {
+  return (
+    props.columnControls?.columns.find((c) => c.id === column.key)?.type === 'boolean'
+  );
 }
 
 function RefValue({

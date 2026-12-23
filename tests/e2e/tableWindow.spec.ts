@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { createProject, enterEdit } from './helpers';
 
 // TW3 (#4129): the Table window edits a table field of the selected marking, keeps a column width in
 // `localStorage` (never in the project) and can be maximized over the canvas.
@@ -205,5 +206,49 @@ test.describe('narrow window at 900x720', () => {
     await expect(list).toBeVisible();
     const listHeight = (await list.boundingBox())!.height;
     expect(Math.abs(tops.height - listHeight)).toBeLessThanOrEqual(2);
+  });
+});
+
+// Stage #5789, decisions 20, 54 and 55: the empty-canvas message leaves with a note, and a yes/no
+// cell shows only its checkbox, with the whole cell as its target.
+test.describe('yes/no column at 1280x860', () => {
+  test.use({ viewport: { width: 1280, height: 860 } });
+
+  test('a note takes the empty-canvas message away; its yes/no cell is only a checkbox', async ({
+    page,
+  }) => {
+    await createProject(page, 'Yes no');
+    await enterEdit(page);
+    await expect(page.locator('.canvas-empty')).toBeVisible();
+    await page.keyboard.press('Control+Shift+9');
+    await page.getByRole('tab', { name: 'Palette' }).click();
+    await page.getByRole('button', { name: 'Add to canvas: Note', exact: true }).click();
+    await expect(page.locator('.canvas-empty')).toHaveCount(0);
+
+    const win = await openTable(page);
+    await win.getByRole('button', { name: '+ Row' }).click();
+    await win.getByRole('button', { name: '+ Column' }).click();
+    const rowHeight = () =>
+      win
+        .locator('.grid-row:not(.grid-head)')
+        .first()
+        .evaluate((e) => e.clientHeight);
+    const before = await rowHeight();
+    await win
+      .getByRole('button', { name: /^Column .* actions$/ })
+      .last()
+      .click();
+    await page.getByRole('menuitemcheckbox', { name: /Type: Yes\/no/ }).click();
+
+    const box = win.getByRole('checkbox');
+    const cell = win.locator('.grid-cell-value', { has: page.getByRole('checkbox') });
+    // The name is there for screen readers only: the checkbox is all that is seen.
+    await expect(box).toHaveAccessibleName(/Row 1/);
+    const hidden = (await cell.locator('.visually-hidden').boundingBox())!;
+    expect(hidden.width).toBeLessThanOrEqual(1);
+    expect(await rowHeight()).toBe(before);
+    const size = (await cell.boundingBox())!;
+    await cell.click({ position: { x: size.width - 4, y: size.height / 2 } });
+    await expect(box).toBeChecked();
   });
 });

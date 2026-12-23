@@ -459,3 +459,16 @@ describe('LinkButton', () => {
     expect(link.querySelector('svg.icon')).not.toBeNull();
   });
 });
+
+describe('Choice with a label only for screen readers (stage #5789, decision 55)', () => {
+  it('hides the text and keeps the accessible name', () => {
+    render(<Choice label="Done (row 1)" hideLabel />);
+    expect(screen.getByRole('checkbox', { name: 'Done (row 1)' })).toBeTruthy();
+    expect(screen.getByText('Done (row 1)').closest('.visually-hidden')).not.toBeNull();
+  });
+
+  it('a visible label is not hidden', () => {
+    render(<Choice label="Visible" />);
+    expect(screen.getByText('Visible').closest('.visually-hidden')).toBeNull();
+  });
+});
