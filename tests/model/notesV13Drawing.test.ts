@@ -1,8 +1,12 @@
 // D2 of stage #5100 (decision 36, boards 2 to 5): the note's drawing at notes library version 13. The placeholders on the
 // editor canvas only, a dark sticky's ink, the custom columns and the sections, the tags as chips and as dots on the
 // compact card, and the box that stays `width` × `height`.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { NOTES_ID } from '../../libraries/notes';
+import { NOTES_FILES, NOTES_ID } from '../../libraries/notes';
+import { applyTokens } from '../../src/model/components/tokens';
+import { loadSpecComponents, parseSpecText } from '../../src/model';
 import { approximateMeasurer, instantiate } from '../../src/model/components/instantiate';
 import { walk, type SceneNode, type TextNode } from '../../src/model/components/scene';
 import { authorshipDrawingValues } from '../../src/model/components/authorship';
@@ -44,7 +48,8 @@ const EMPTY = {
   rows: null,
   details: null,
   links: null,
-  card: null,
+  type: null,
+  theme: null,
   color: null,
   accent: null,
   icon: null,
@@ -144,7 +149,7 @@ describe("a dark sticky's ink (board 3)", () => {
       const { values: author } = authorshipDrawingValues(authorStamps);
       const drawn = draw(
         {
-          card: 'sticky',
+          type: 'sticky',
           color,
           title: 'Title',
           text: 'The body, with a [link](https://a.test).',
@@ -182,7 +187,7 @@ describe("a dark sticky's ink (board 3)", () => {
   );
 
   it('a color that is not a swatch no longer falls back to yellow', () => {
-    const drawn = draw({ card: 'sticky', color: '#20262E' });
+    const drawn = draw({ type: 'sticky', color: '#20262E' });
     const fill = drawn.root.fills[0];
     expect(fill).toMatchObject({ type: 'solid', color: '#20262E' });
   });
@@ -201,7 +206,7 @@ describe('the columns and the sections (board 4)', () => {
   ];
 
   it('the first column is the name, a boolean is ●/○, the header shows and the section is a title', () => {
-    const drawn = draw({ card: 'light', rows: ROWS }, BOX, {
+    const drawn = draw({ type: 'card', theme: 'light', rows: ROWS }, BOX, {
       '$columns:rows': columnRows(COLUMNS),
     });
     expect(textOf(drawn.root, 'head-key')).toEqual(['Name', 'Qty', 'Done']);
@@ -213,7 +218,7 @@ describe('the columns and the sections (board 4)', () => {
   });
 
   it('the sticky draws the same cells, with the header', () => {
-    const drawn = draw({ card: 'sticky', rows: ROWS }, BOX, {
+    const drawn = draw({ type: 'sticky', rows: ROWS }, BOX, {
       '$columns:rows': columnRows(COLUMNS),
     });
     expect(textOf(drawn.root, 'head-key')).toEqual(['Name', 'Qty', 'Done']);
@@ -223,13 +228,17 @@ describe('the columns and the sections (board 4)', () => {
   });
 
   it('the Key and Value columns draw no header, as before', () => {
-    const drawn = draw({ card: 'light', rows: [{ key: 'a', value: '1' }] });
+    const drawn = draw({
+      type: 'card',
+      theme: 'light',
+      rows: [{ key: 'a', value: '1' }],
+    });
     expect(textOf(drawn.root, 'head-key')).toEqual([]);
     expect(textOf(drawn.root, 'key')).toEqual(['a']);
   });
 
   it('a migrated section row (a `_section` title) draws as a title, not a "## " key', () => {
-    const drawn = draw({ card: 'sticky', rows: [{ $section: 'Response' }] });
+    const drawn = draw({ type: 'sticky', rows: [{ $section: 'Response' }] });
     expect(textOf(drawn.root, 'section')).toEqual(['Response']);
     expect(textOf(drawn.root, 'key')).toEqual([]);
   });
@@ -242,7 +251,9 @@ describe('the tags (board 5)', () => {
   ]);
 
   it('draw as chips under the title, filled with the tag color and with readable ink', () => {
-    const drawn = draw({ card: 'light', title: 'T' }, BOX, { '$tags:tags': TAGS });
+    const drawn = draw({ type: 'card', theme: 'light', title: 'T' }, BOX, {
+      '$tags:tags': TAGS,
+    });
     const chips = nodes(drawn.root, 'tag');
     expect(chips).toHaveLength(2);
     expect(textOf(drawn.root, 'tag-name')).toEqual(['billing', 'urgent']);
@@ -270,14 +281,21 @@ describe('the tags (board 5)', () => {
         color: '#1D4ED8',
       })),
     );
-    const drawn = draw({ card: 'light', title: 'T' }, BOX, { '$tags:tags': many });
+    const drawn = draw({ type: 'card', theme: 'light', title: 'T' }, BOX, {
+      '$tags:tags': many,
+    });
     const rows = new Set(placed(drawn.root, 'tag').map((c) => c.y));
     expect(rows.size).toBeGreaterThan(1);
   });
 
   it('the compact card draws 8px dots at the end of its line and no footer', () => {
     const drawn = draw(
-      { card: 'compact', title: 'T', rows: [{ key: 'a', value: '1' }] },
+      {
+        type: 'compact card',
+        theme: 'light',
+        title: 'T',
+        rows: [{ key: 'a', value: '1' }],
+      },
       BOX,
       {
         '$tags:tags': TAGS,
@@ -296,29 +314,87 @@ describe('the tags (board 5)', () => {
 });
 
 describe('the box (decision 36)', () => {
-  it.each(['sticky', 'light', 'dark'])(
-    '%s stays width × height with everything on',
-    (card) => {
-      const box = { x: 0, y: 0, width: 280, height: 260 };
-      const drawn = draw(
-        {
-          card,
-          title: 'checkout_started',
-          text: 'Sent when the checkout opens.',
-          rows: [
-            { $section: 'Request' },
-            { key: 'source', value: '{cart}' },
-            { key: 'total', value: '149.90' },
-          ],
-          details: 'A remark.',
-          links: [{ label: 'Spec', address: 'https://example.com' }],
-        },
-        box,
-        { '$tags:tags': tagRows([{ name: 'a', color: '#1D4ED8' }]) },
-      );
-      expect(drawn.root.width).toBe(280);
-      expect(drawn.root.height).toBe(260);
-      expect(drawn.warnings).toEqual([]);
-    },
+  it.each([
+    ['sticky', 'system'],
+    ['card', 'light'],
+    ['card', 'dark'],
+  ])('%s %s stays width × height with everything on', (type, theme) => {
+    const box = { x: 0, y: 0, width: 280, height: 260 };
+    const drawn = draw(
+      {
+        type,
+        theme,
+        title: 'checkout_started',
+        text: 'Sent when the checkout opens.',
+        rows: [
+          { $section: 'Request' },
+          { key: 'source', value: '{cart}' },
+          { key: 'total', value: '149.90' },
+        ],
+        details: 'A remark.',
+        links: [{ label: 'Spec', address: 'https://example.com' }],
+      },
+      box,
+      { '$tags:tags': tagRows([{ name: 'a', color: '#1D4ED8' }]) },
+    );
+    expect(drawn.root.width).toBe(280);
+    expect(drawn.root.height).toBe(260);
+    expect(drawn.warnings).toEqual([]);
+  });
+});
+
+// Decision 5 (stage #5789): the note converted to notes 14 draws exactly what the old look drew at version 13.
+const frozenSpec = (() => {
+  const parsed = parseSpecText(
+    readFileSync(join(__dirname, 'fixtures', 'notes-v13.spec.json'), 'utf8'),
   );
+  if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+  return parsed.spec;
+})();
+const oldComponent = loadSpecComponents(
+  frozenSpec,
+  `specs/${NOTES_ID}/notes.spec.json`,
+  frozenSpec.version,
+  (path) =>
+    path.endsWith('components/note.json')
+      ? readFileSync(join(__dirname, 'fixtures', 'notes-v13-note.component.json'), 'utf8')
+      : NOTES_FILES.get(path.slice(`specs/${NOTES_ID}/`.length)),
+).byType.get('note')!;
+
+function scene(
+  drawing: typeof component,
+  values: Record<string, unknown>,
+  mode: 'light' | 'dark',
+) {
+  const tokens = drawing.tokenTables!.get({ mode });
+  return instantiate(
+    applyTokens(drawing, tokens),
+    { ...EMPTY, ...FILLED, ...values } as never,
+    { x: 0, y: 0, width: 300, height: 360 },
+    { measure: approximateMeasurer, tokens, style: { name: 'Event' } },
+  ).root;
+}
+
+const FILLED = {
+  title: 'checkout_started',
+  text: 'Body with `code` and a [link](https://a.test).',
+  rows: [{ $section: 'Request' }, { key: 'a', value: '"x"' }, { key: 'b', value: '{v}' }],
+  details: 'A remark.',
+  links: [{ label: 'Spec', address: 'https://example.com' }],
+  '$tags:tags': tagRows([{ name: 'a', color: '#1D4ED8' }]),
+};
+
+describe('the old looks draw the same after the conversion', () => {
+  it.each([
+    ['sticky', 'sticky', 'system', ['light']],
+    ['light', 'card', 'light', ['light', 'dark']],
+    ['dark', 'card', 'dark', ['light', 'dark']],
+    ['compact', 'compact card', 'light', ['light', 'dark']],
+  ] as const)('%s is the same scene as %s / %s', (card, type, theme, modes) => {
+    for (const mode of modes) {
+      expect(scene(component, { type, theme }, mode)).toEqual(
+        scene(oldComponent, { card }, mode),
+      );
+    }
+  });
 });

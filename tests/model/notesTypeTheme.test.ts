@@ -10,7 +10,7 @@ import {
   setFieldValue,
   type Project,
 } from '../../src/model';
-import { fieldDisplay } from '../../src/model/fieldDisplay';
+import { fieldDisplay } from '../../src/model/specFieldDisplay';
 import { approximateMeasurer, instantiate } from '../../src/model/components/instantiate';
 import { walk, type SceneNode } from '../../src/model/components/scene';
 import { applyTokens } from '../../src/model/components/tokens';
@@ -62,8 +62,8 @@ function paints(root: SceneNode): string[] {
     if (!node.visible) continue;
     for (const fill of 'fills' in node ? node.fills : [])
       if (fill.type === 'solid') out.push(`${node.name}:${fill.color}`);
-    const stroke = 'stroke' in node ? node.stroke : undefined;
-    if (stroke?.paint.type === 'solid') out.push(`${node.name}:s:${stroke.paint.color}`);
+    for (const paint of ('stroke' in node && node.stroke?.paints) || [])
+      if (paint.type === 'solid') out.push(`${node.name}:s:${paint.color}`);
   }
   return out;
 }
@@ -159,9 +159,9 @@ describe('the Type and the Theme of a note', () => {
     ['compact card', ['theme', 'accent'], ['color', 'author']],
   ])('the %s shows its fields', (kind, shown, hidden) => {
     const p = setFieldValue(noteProject(), 'A1', 'type', kind);
-    const display = fieldDisplay(type, values(p), false);
-    for (const key of shown) expect(display.hidden.has(key), key).toBe(false);
-    for (const key of hidden) expect(display.hidden.has(key), key).toBe(true);
+    const display = fieldDisplay(type, values(p), new Set());
+    for (const key of shown) expect(display.hidden.includes(key), key).toBe(false);
+    for (const key of hidden) expect(display.hidden.includes(key), key).toBe(true);
   });
 
   it('a project with notes offers the drawing mode', () => {
