@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/preact';
+import { act, cleanup, render, screen, within } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { t } from '../../src/i18n';
@@ -57,10 +57,13 @@ function view(
   );
 }
 
+/** The messages' own list: the composer below shows the signer's circle too. */
+const messages = () => within(document.querySelector<HTMLElement>('.thread-messages')!);
+
 describe('ThreadView', () => {
   it('each message shows initials, name, agent badge and the text as markdown', () => {
     view(['**strong** and `code`', 'reply']);
-    expect(screen.getByText('MA')).toBeTruthy();
+    expect(messages().getByText('MA')).toBeTruthy();
     expect(screen.getByText('AG')).toBeTruthy();
     expect(screen.getByText('strong').tagName).toBe('STRONG');
     expect(screen.getAllByText(t('thread.agent'))).toHaveLength(1);
@@ -153,7 +156,7 @@ describe('ThreadView › people faces (stage #4146, PE6)', () => {
   it('without a profile: the stored name and its initials; the agent is unchanged', async () => {
     await mountWithProfile(null);
     expect(authors()[0]).toBe(HUMAN.name);
-    expect(screen.getByText('MA')).toBeTruthy();
+    expect(messages().getByText('MA')).toBeTruthy();
     expect(screen.getByText('AG')).toBeTruthy();
   });
 
