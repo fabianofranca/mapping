@@ -12,7 +12,7 @@
 
 ## Alterado
 
-- Updating a project from Material 3 (Compose) library versions 23 to 26 to version 27 is one migration: the table rows of `bottom-sheet` and `carousel` become child markings, and the fields take their Compose names. The update dialog shows these losses: the `DropdownMenuItem` `selected` is not kept; `secure-text-field` `hasText` is removed (the new `initialText` takes its place, and the code does not pass it); `top-app-bar` `subtitle` and `subtitleContentColor` are removed; the badge `style` is removed (a badge with no content draws the small dot).
+- Updating a project from Material 3 (Compose) library versions 23 to 26 to version 27 is one migration: the table rows of `bottom-sheet` and `carousel` become child markings, and the fields take their Compose names. The update dialog shows these losses: the `DropdownMenuItem` `selected` is not kept; `secure-text-field` `hasText` is removed (the new `initialText` takes its place, and the code does not pass it); `top-app-bar` `subtitle` and `subtitleContentColor` are removed; the badge `style` is removed (a badge with no content draws the small dot); `tabs` `iconPosition` `top` is removed.
 - The Material 3 (Compose) specialization is `formatVersion` 48, and the components `$slot.*`, `anchor.flip` and `provideTo` use component `formatVersion` 7 (provisional until the closing).
 
 ## Corrigido

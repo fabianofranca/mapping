@@ -15,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   addBackgroundContainer,
   addContainer,
+  addTableRow,
   addTypedAnnotation,
   applyAccepted,
   applySpecialization,
@@ -23,6 +24,7 @@ import {
   parseSpecText,
   serialize,
   setFieldValue,
+  setTableCell,
   type Project,
   type Spec,
 } from '../../src/model';
@@ -37,6 +39,12 @@ import {
 } from './proposalSupport';
 import { connect, type Connection } from './workspace';
 import { projectWithLayer } from '../support/projectWithLayer';
+import {
+  CHILD_SPEC_ID,
+  CHILD_SPEC_NAME,
+  childMarkingsSpec,
+  writeChildMarkingsLibrary,
+} from '../support/childMarkingsLibrary';
 
 // Library update through the server (B4): `plan_library_update` (preview) and the
 // `apply_specialization`/`update_specialization` operations of `propose_changes` with the v4 package FOLDER.
@@ -149,6 +157,41 @@ function projectWithLibrary(): Project {
     type: { specId: 'material3', typeId: 'm3-chip' },
   });
   return p;
+}
+
+/** Project with the child-layout library v1 applied and a `row` whose table has one row. */
+function projectWithRows(): Project {
+  const parsed = parseSpecText(JSON.stringify(childMarkingsSpec(1)));
+  if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+  let p = projectWithLayer({
+    name: 'Kids',
+    now: NOW,
+    firstLayer: { id: ids.layer, name: 'Free', color: '#D32F2F' },
+  });
+  p = applySpecialization(p, parsed.spec, {
+    newId,
+    packageSpecName: CHILD_SPEC_NAME,
+  });
+  p = addContainer(p, {
+    id: ids.image,
+    file: 'images/photo.png',
+    width: 400,
+    height: 400,
+  });
+  p = createMarking(p, {
+    id: ids.marking,
+    containerId: ids.image,
+    rect: { x: 0, y: 0, width: 400, height: 100 },
+  });
+  const layer = p.layers.find((l) => l.spec?.specId === CHILD_SPEC_ID)!;
+  p = addTypedAnnotation(p, {
+    id: ids.field,
+    markingId: ids.marking,
+    layerId: layer.id,
+    type: { specId: CHILD_SPEC_ID, typeId: 'row' },
+  });
+  p = addTableRow(p, ids.field, 'items', 'r1');
+  return setTableCell(p, ids.field, 'items', 'r1', 'text', 'One');
 }
 
 /** One more `m3-text-field` next to `ids.field`, with `supporting` left empty (`null`, the default). */
@@ -1125,5 +1168,34 @@ describe('builtin: update to the built-in version of the notes library', () => {
       expect(JSON.stringify(failed), JSON.stringify(op)).toContain('invalid-arguments');
       expect(JSON.stringify(failed)).toContain('notes');
     }
+  });
+});
+
+describe('plan_library_update over a step that creates child markings', () => {
+  it('reports the pending item of a created child, referenced as plan_changes does', async () => {
+    const dir = join(root, 'projetos', 'kids');
+    mkdirSync(join(dir, 'specs', CHILD_SPEC_ID), { recursive: true });
+    writeChildMarkingsLibrary(join(dir, 'specs', CHILD_SPEC_ID), 1);
+    writeFileSync(join(dir, 'mapping.json'), serialize(projectWithRows()));
+    // v2 also requires an `image` on the `text` child, which the rows do not have.
+    const v2 = join(root, 'v2-kids', CHILD_SPEC_ID);
+    writeChildMarkingsLibrary(v2, 2);
+    const spec = childMarkingsSpec(2);
+    const layers = spec.layers as Spec['layers'];
+    const text = layers.flatMap((l) => l.annotationTypes).find((t) => t.id === 'text')!;
+    text.fields.push({ key: 'image', type: 'string', required: true });
+    writeFileSync(join(v2, CHILD_SPEC_NAME), JSON.stringify(spec));
+
+    const result = await plan(`v2-kids/${CHILD_SPEC_ID}`, 'kids');
+
+    expect(result.pendingTotal).toBe(1);
+    expect(result.pending).toEqual([
+      {
+        annotation: expect.stringMatching(/^mapping:\/\/kids\/a\/[0-9a-f]{8}/),
+        label: expect.stringContaining('Text'),
+        code: 'required-empty',
+        field: 'image',
+      },
+    ]);
   });
 });
