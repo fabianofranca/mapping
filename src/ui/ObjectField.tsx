@@ -35,8 +35,7 @@ type TableFieldDef = Extract<SpecField, { type: 'table' }>;
 // The object section of Details (stage #4557, OB6, decision 25): a collapsible section with the field-group look,
 // titled by the field's label, its inner fields edited in place through `renderInner` (the Details' `TypedField` at
 // the inner path), a nested object as a nested section, an inner table as a summary, the inner `visibleWhen` hiding
-// fields with a "<n> hidden fields · Show" line per section, and a pending mark on the header. The collapse state lasts
-// the session, with no undo (as the groups).
+// fields, and a pending mark on the header. The collapse state lasts the session, with no undo (as the groups).
 
 interface ObjectFieldProps extends FieldContext {
   readonly field: ObjectFieldDef;
@@ -203,7 +202,7 @@ export function InnerTableSummary({ field, path, project, annotation }: InnerTab
     .map((i) => issueMessage(project, annotation, i));
   const label = fieldLabel(field);
   return (
-    <div class="props-wide table-field table-summary" data-focus={key} data-field={key}>
+    <div class="props-wide table-field" data-focus={key} data-field={key}>
       <div class="table-field-head">
         <span class="props-label">{label}</span>
         <span class="table-field-count">{countText(rows.length)}</span>
