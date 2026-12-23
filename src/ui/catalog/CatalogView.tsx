@@ -24,6 +24,7 @@ import { TypeNoticeBadge } from '../NoticeBadge';
 import { Dialog } from '../Dialog';
 import { LibraryIssueList } from '../LibraryIssueList';
 import { CatalogPage } from './CatalogPage';
+import type { PlaygroundHost } from './Playground';
 import { DesignRulesPage } from './DesignRulesPage';
 import { FormatsPage } from './FormatsPage';
 import { catalogModeAxes, catalogModeKey, normalizeCatalogMode } from './catalogMode';
@@ -51,6 +52,8 @@ export interface CatalogViewProps {
   readonly images?: CatalogImages;
   /** Open project: with it the code `path` becomes a repository link. */
   readonly project?: Project | null;
+  /** The session's people and person, for the Playground (the editor's window only). */
+  readonly playgroundHost?: PlaygroundHost;
   readonly layout: 'split' | 'list';
   readonly onAddToScreen?: (typeId: string) => void;
   /** Reason Add is disabled (becomes the `title`). */
@@ -319,6 +322,7 @@ export function CatalogView({
   fontsEpoch = 0,
   images,
   project = null,
+  playgroundHost,
   layout,
   onAddToScreen,
   addDisabledReason,
@@ -600,6 +604,7 @@ export function CatalogView({
         onModeChange={setMode}
         index={layout === 'list' && maximized}
         project={project}
+        {...(playgroundHost === undefined ? {} : { playgroundHost })}
         designFindings={designFindingsOf(design, selected.type.id)}
         onLink={onLink}
         {...(onAddToScreen === undefined ? {} : { onAddToScreen })}
