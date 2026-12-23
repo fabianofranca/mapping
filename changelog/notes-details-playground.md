@@ -25,6 +25,7 @@
 - A yes/no column of a custom table shows only its checkbox, so it is as narrow as its header; screen readers still hear the column and row.
 - The tag field no longer passes the right edge of the Details panel.
 - The compact card always shows its tag dots, centered with the title.
+- In a narrow window, the `compact card` option of **Type** is shown whole, and the badge of a deep review row is no longer cut.
 - In a review, a changed object field keeps the layout of Details and is marked, with its changed inner fields, and the review list shows the values that changed instead of cut JSON.
 - **Linked by arrow** and the List show a note's own table columns and section titles.
 - The Tags list closes when the focus leaves the field.

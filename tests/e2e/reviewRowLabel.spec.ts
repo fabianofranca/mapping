@@ -82,3 +82,36 @@ test('no review row loses its label', async ({ page }) => {
   await page.mouse.click(x, y);
   await expect(row).toHaveClass(/review-row-selected/);
 });
+
+// CL4.2: the deep row of R146 (depth 3, a 327 px name column, a long label, a page and a flag). The badge is never
+// cut: the label, with its own floor, is what gives way.
+test('a deep row keeps its badge whole', async ({ page }) => {
+  await page.goto('/');
+  const result = await page.evaluate(() => {
+    const name = document.createElement('div');
+    name.className = 'review-row-name';
+    name.style.cssText = 'position:fixed;top:40px;left:40px;width:327px;z-index:99999';
+    name.style.setProperty('--depth', '3');
+    const add = (className: string, text: string) => {
+      const el = document.createElement('span');
+      el.className = className;
+      el.textContent = text;
+      name.append(el);
+      return el;
+    };
+    add('review-row-toggle', '');
+    add('decision-mark', '').style.cssText = 'flex:none;width:16px';
+    const badge = add('change-badge', 'Changed');
+    badge.dataset.kind = 'new';
+    const label = add('review-row-label', 'Annotation Note · Proposed compact and more');
+    add('review-row-page', 'Page 1');
+    add('flag flag-warn', 'Conflict');
+    document.body.append(name);
+    return {
+      cut: badge.scrollWidth - badge.clientWidth,
+      label: label.clientWidth,
+    };
+  });
+  expect(result.cut).toBeLessThanOrEqual(0);
+  expect(result.label).toBeGreaterThanOrEqual(100);
+});

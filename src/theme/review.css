@@ -817,7 +817,8 @@
 }
 
 .review-row-label {
-  flex: 0 1 auto;
+  /* Shrinks far ahead of the badge beside it, down to its minimum. */
+  flex: 0 1000 auto;
   /* Badges, page and flag never squeeze the label out: the page and the flag only take what is left. */
   min-width: var(--space-8);
   overflow: hidden;
@@ -2389,7 +2390,8 @@ del.identity-name {
   gap: var(--space-1-5);
 }
 
-/* In the review row the badge is compact: the name column is narrow (the Summary column needs the rest). */
+/* In the review row the badge is compact: the name column is narrow (the Summary column needs the rest). The label gives way
+   first; the badge is cut only once the label is at its minimum. */
 .review-row-name .change-badge {
   flex: 0 1 auto;
   min-width: 0;
