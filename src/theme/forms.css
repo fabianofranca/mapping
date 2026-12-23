@@ -117,8 +117,11 @@
 .color-dots {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(6, var(--size-control));
+  /* Six to a line; a narrower column of Details takes fewer, never a horizontal scroll. */
+  grid-template-columns: repeat(auto-fill, var(--size-control));
   gap: var(--space-1-5);
+  width: 100%;
+  max-width: calc(6 * var(--size-control) + 5 * var(--space-1-5));
 }
 
 .color-dot {
@@ -217,7 +220,13 @@
 .tag-input {
   position: relative;
   flex: 1 1 8em;
-  min-width: 8em;
+  /* 8em where the column has it; a narrower column takes its width (decision 44 of #5789). */
+  min-width: min(8em, 100%);
+}
+
+.tag-input .input {
+  width: 100%;
+  min-width: 0;
 }
 
 .tag-options {
