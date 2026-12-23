@@ -1274,6 +1274,8 @@ export const ptBR: Dictionary = {
   'library.styleAdd': '{label}: {name} · {style}',
   'typed.invalidValue': 'Valor inválido para este campo.',
   'suggestions.listLabel': 'Sugestões',
+  'suggestions.showValues': 'Mostrar valores',
+  'suggestions.default': 'padrão',
   'typed.unknownType':
     'O tipo "{type}" não existe mais na especialização. A anotação está somente leitura.',
   'typed.convertToFree': 'Converter em anotação livre',

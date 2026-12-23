@@ -49,8 +49,8 @@ import { projectNamedLookup } from '../../src/model/projectTokens';
 import { frozenNotesSpec, notesCatalog, notesProject } from './notesFixtures';
 import { projectWithLayer } from '../support/projectWithLayer';
 
-/** The `formatVersion` of the bundled notes library: it declares `mentions` (39) and nothing newer, so it stays at 39 while the current version moves on. */
-const NOTES_FORMAT_VERSION = 41;
+/** The `formatVersion` of the bundled notes library: the number `suggestions` of the Text's Size need 48 (#5789). */
+const NOTES_FORMAT_VERSION = 48;
 
 const ROOT = join(__dirname, '../../libraries/notes');
 
@@ -617,17 +617,13 @@ describe('Text type: the specialization', () => {
     ]);
     const field = (key: string) => type.fields.find((f) => f.key === key)!;
     expect(field('text')).toMatchObject({ type: 'string', required: true });
-    expect(field('size')).toMatchObject({ type: 'number' });
+    expect(field('size')).toMatchObject({
+      type: 'number',
+      suggestions: [10, 12, 14, 16, 20, 24, 32, 48, 64],
+      default: 14,
+    });
     expect(field('color')).toMatchObject({ type: 'string' });
-    for (const key of [
-      'size',
-      'weight',
-      'color',
-      'width',
-      'fixedWidth',
-      'family',
-      'align',
-    ]) {
+    for (const key of ['weight', 'color', 'width', 'fixedWidth', 'family', 'align']) {
       expect(field(key).required, key).toBeUndefined();
       expect('default' in field(key), key).toBe(false);
     }
@@ -1002,7 +998,7 @@ describe('Decorative notes types: the specialization', () => {
     }
   });
 
-  it('is version 14 at formatVersion 41, with the three types after the text', () => {
+  it('is version 14 at formatVersion 48, with the three types after the text', () => {
     const spec = notesV2();
     expect(spec.version).toBe(14);
     expect(spec.formatVersion).toBe(NOTES_FORMAT_VERSION);
@@ -1356,9 +1352,13 @@ const PORTUGUESE_IDS = [
 ];
 
 describe('English ids of the notes library', () => {
-  it('the package validates at formatVersion 41', () => {
+  it('the package validates at formatVersion 48', () => {
     const spec = notesV2();
-    expect(spec).toMatchObject({ id: 'notes', version: 14, formatVersion: 41 });
+    expect(spec).toMatchObject({
+      id: 'notes',
+      version: 14,
+      formatVersion: NOTES_FORMAT_VERSION,
+    });
     const files = [...NOTES_FILES].map(([path, text]) => ({ path, text }));
     const report = validateLibrary({ files, specPath: NOTES_SPEC_FILE });
     expect(report.errors).toEqual([]);

@@ -1264,6 +1264,8 @@ export const enUS = {
   'library.styleAdd': '{label}: {name} · {style}',
   'typed.invalidValue': 'Invalid value for this field.',
   'suggestions.listLabel': 'Suggestions',
+  'suggestions.showValues': 'Show values',
+  'suggestions.default': 'default',
   'typed.unknownType':
     'The type "{type}" no longer exists in the specialization. The annotation is read-only.',
   'typed.convertToFree': 'Convert to free annotation',
