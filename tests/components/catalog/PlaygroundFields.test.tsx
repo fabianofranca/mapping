@@ -226,7 +226,9 @@ describe('Playground fields: the controls of Details', () => {
     expect(title.closest('.string-editor')).not.toBeNull();
     expect(property(form, 'body').querySelector('textarea')).not.toBeNull();
     for (const key of ['count', 'step']) {
-      const input = within(property(form, key)).getByRole('textbox');
+      // `step` declares `suggestions`: the number field with a list.
+      const role = key === 'step' ? 'combobox' : 'textbox';
+      const input = within(property(form, key)).getByRole(role);
       expect(input.getAttribute('inputmode')).toBe('decimal');
       await redraws(() => user.type(input, '4{Enter}'));
     }
