@@ -82,7 +82,8 @@ export function NumberSuggestions({
 
   const setActive = (next: number) => sl.setList({ word: '', active: next, exact: true });
   const open = () => {
-    const start = currentAt >= 0 ? currentAt : numbers.indexOf(fallback ?? NaN);
+    // The default is active only in an empty field: over a typed number outside the list, Enter must keep it.
+    const start = current === null ? numbers.indexOf(fallback ?? NaN) : currentAt;
     setMoved(false);
     setActive(start);
   };

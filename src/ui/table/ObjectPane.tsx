@@ -31,7 +31,7 @@ type ObjectColumn = Extract<SpecColumn, { type: 'object' }>;
 
 // The side pane of the Table window (stage #4557, OB7, decision 28): the selected row's `object` columns, one section
 // each with the field-group look of Details (OB6). An inner field is edited in place and written to its path in the
-// row (`price.amount`, one undo entry); an inner `visibleWhen` hides fields behind a "<n> hidden fields · Show" line; a
+// row (`price.amount`, one undo entry); an inner `visibleWhen` hides fields; a
 // pending subfield marks the field and the section; a table inside an object is a summary that opens the next level.
 
 export interface ObjectPaneProps extends FieldContext {

@@ -7,9 +7,9 @@ import { classes } from './controls/classes';
 import { Icon } from './icons';
 
 // Field groups of a typed annotation (stage #2918, FG3; decisions 7 and 8): a collapsible subheading
-// as a full-width row inside the `PropertyGrid`, and the "<n> hidden fields · Show" line. The state
-// (collapsed groups, Show) belongs to the caller: the Details keeps it in `ui.collapsed` and in
-// `TypedBody`, the Catalog Playground in local state. Nothing here changes the project.
+// as a full-width row inside the `PropertyGrid`. The collapsed state belongs to the caller: the
+// Details keeps it in `ui.collapsed`, the Catalog Playground in local state. Nothing here changes the
+// project.
 
 interface FieldGroupProps {
   readonly name: string;
