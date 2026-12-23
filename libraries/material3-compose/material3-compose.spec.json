@@ -36667,7 +36667,7 @@
               "key": "floatingActionButton",
               "label": "floatingActionButton",
               "type": "icon",
-              "description": "Icon of the FAB built in on the right (floatingActionButton parameter). Empty = no FAB. An `ExtendedFloatingActionButton` is an `extended-fab` or `fab` marking in the slot."
+              "description": "Icon of the FAB built in on the right (floatingActionButton parameter). Empty = no FAB. An extended FAB is an `extended-fab` or `fab` marking in the slot."
             },
             {
               "key": "floatingActionButtonContentDescription",
