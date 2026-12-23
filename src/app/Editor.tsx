@@ -135,10 +135,16 @@ export function EditorScreen({ hidden = false }: { readonly hidden?: boolean } =
   // render again on every gesture preview, nor on every edit that does not change them.
   const hasProject = useComputed(() => store.committed.value !== null);
   // The empty state belongs to the project in view: in the review's Proposed view, the "how it would look"
-  // (a new import only has images in the preview; the notice cannot cover them).
-  const noImages = useComputed(
-    () => (review.derived.shownProject.value?.containers.length ?? 0) === 0,
-  );
+  // (a new import only has images in the preview; the notice cannot cover them). It leaves when the project
+  // has a container (on any page) or the open page has a marking or an arrow.
+  const emptyCanvas = useComputed(() => {
+    const onPage = review.derived.shownProject.value;
+    return (
+      (review.derived.shownAcrossPages.value?.containers.length ?? 0) === 0 &&
+      (onPage?.markings.length ?? 0) === 0 &&
+      (onPage?.arrows.length ?? 0) === 0
+    );
+  });
   const { busy } = notices;
 
   // Compact desktop (below 1200px): Details starts collapsed (B2). Only when opening the
@@ -204,7 +210,7 @@ export function EditorScreen({ hidden = false }: { readonly hidden?: boolean } =
               <QuickReviewBar />
               {/* The open legend sits above the minimap by z-index (--z-popover above --z-canvas-overlay), not by DOM order. */}
               <ReviewLegend />
-              {noImages.value && (
+              {emptyCanvas.value && (
                 <div class="canvas-empty">
                   <p class="muted">
                     {t(

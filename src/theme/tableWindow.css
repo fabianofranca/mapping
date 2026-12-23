@@ -89,3 +89,9 @@
   min-width: 0;
   font-weight: 600;
 }
+
+/* A yes/no cell (stage #5789, decision 55): only the checkbox, and the whole cell is its label. */
+.data-grid .grid-cell-value > .choice {
+  align-self: stretch;
+  width: 100%;
+}
