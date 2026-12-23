@@ -1,11 +1,11 @@
 ---
 name: watch-conversations
-description: Watch the conversations of the Mapping projects in this chat, and answer each one that waits for the agent as it arrives, without starting a new agent. Use when asked to watch the conversations, or to stop watching the conversations.
+description: Watch the comments of the Mapping projects in this chat, and answer each one that waits for the agent as it arrives, without starting a new agent. Use when asked to "watch the comments" or "watch the conversations", or to "stop watching the comments" or "stop watching the conversations".
 ---
 
-# Watch the conversations
+# Watch the comments
 
-A background process (`watch-comments.mjs --emit`) prints one `MAPPING_WAKE <json>` line when a conversation comes to await the agent. The line wakes **this chat**; nothing is spent while waiting. **Never edit `watch-comments.mjs`**: `setup.sh` replaces it on the next update; pass the options below instead.
+A background process (`watch-comments.mjs --emit`) prints one `MAPPING_WAKE <json>` line when a comment comes to await the agent. The line wakes **this chat**; nothing is spent while waiting. **Never edit `watch-comments.mjs`**: `setup.sh` replaces it on the next update; pass the options below instead.
 
 ## Preparation
 
@@ -15,7 +15,7 @@ A background process (`watch-comments.mjs --emit`) prints one `MAPPING_WAKE <jso
 
 ## Answer what is already waiting
 
-The watcher fires on start for conversations that already wait, so answer them first: `list_threads` (no filter), then, for each one, `get_thread` and `post_message` with `after` (see "On wake").
+The watcher fires on start for comments that already wait, so answer them first: `list_threads` (no filter), then, for each one, `get_thread` and `post_message` with `after` (see "On wake").
 
 ## Start
 
@@ -39,10 +39,10 @@ Tell the person that the watching is on, and how to stop it.
 
 ## On wake
 
-1. `list_threads` (no filter): the open conversations that await the agent.
+1. `list_threads` (no filter): the open comments that await the agent.
 2. For each one: `get_thread`, then, only if the mapping has to change, `plan_changes` and `propose_changes` (with `thread`) or `revise_proposal`, then `post_message` with `after` = the id of the last message read.
-3. On `stale-thread`, read the conversation again and answer again; nothing was written.
-4. Answer only what is asked of you. Never resolve a conversation and never sign as a person. Short sentences, in the conversation's language.
+3. On `stale-thread`, read the comment again and answer again; nothing was written.
+4. Answer only what is asked of you. Never resolve a comment and never sign as a person. Short sentences, in the comment's language.
 
 ## Stop
 
