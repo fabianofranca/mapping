@@ -12,7 +12,7 @@ This file is its record in the repository. It says what the DS is, **when** a ph
 - **It is not generated from the code.** The Claude Code skill `/design-sync` **does not apply** to this DS: it expects the `dist/` of a published component library and would turn the curated DS into a mirror of the build. Do not use it here.
 - **The code is the source of truth; the DS describes.** Where the two diverge, fix the DS. A divergence that looks like a defect of the app is not resolved here: record it in "Pending items" and take it to the owner.
 - **Name.** The artifact's index is called **Mapping**. If the old name "Mapeador de Imagens 2.0" shows up, it is the same artifact.
-- **Size today:** 135 component guides (plus the `Cover` cover), 13 preview groups, 216 tokens (not counting the 12 `t-*` text styles) and 99 icon files (artifact at version 185, epic `simpler-bottom-panel`; `arrange`, `conversation`, `chat-add`, `list` and `diagnostics` are kept there but out of the code). In the code, `src/ui/icons.tsx` has 94 glyphs (see "Icons").
+- **Size today:** 135 component guides (plus the `Cover` cover), 13 preview groups, 216 tokens (not counting the 12 `t-*` text styles) and 99 icon files (artifact at version 187, epic `notes-details-playground`; `arrange`, `conversation`, `chat-add`, `list` and `diagnostics` are kept there but out of the code). In the code, `src/ui/icons.tsx` has 94 glyphs (see "Icons").
 
 ## When to check
 

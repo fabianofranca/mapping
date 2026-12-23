@@ -1,4 +1,4 @@
-# The note's Type and Theme, simpler fields in Details and a truer Playground — [Não lançado] (épico `epic/notes-details-playground`)
+# The note's Type and Theme, simpler fields in Details and a truer Playground — 2026-12-23 (épico `epic/notes-details-playground`)
 
 ## Pendências
 
@@ -18,3 +18,24 @@
 - Review list columns (CL3): in a narrow list the name column takes 60% (never leaving the rest under its own minimum); the page and the conflict flag (down to its icon) use only what the label leaves.
 - Narrow fields (CL3): side padding `--space-0-5` in the X, Y, W, H fields and the annotation label; under 1200 px the Style row stacks, label over a full-width picker.
 - Narrow option selector and review badge (CL4): side padding `--space-0-5` in the text options of a Details selector; in a review row the label gives way before the badge.
+
+## Sincronização
+
+Gravado no artefato **Mapping** on 2026-12-23: version 187 (the files in version 186, the index in 187).
+
+- Table field as one control, in the guide and preview of `DataGrid`, the `PropertyGrid` guide and preview, `Revisao.md` and `Atalhos.md`.
+- Tag field and color dots inside their column (`PropertyGrid` and `ColorField` guides, `bundle.css`).
+- `Choice` `hideLabel` and the yes/no cell (guide and preview).
+- Renamed type or field in `ReviewHeader` (guide and preview).
+- Number field with common values in `TextField` (guide and preview).
+- Catalog Playground with the Details controls, in-place tables and the range up to four times the size (`CatalogPage` guide; the range in its preview).
+- Hidden-fields line removed from the `PropertyGrid`, `DataGrid` and `CatalogPage` guides, the `PropertyGrid` preview, `Contraste.md` and `bundle.css`.
+- Review marks on an object field (`ChangeMark` guide, `PropertyGrid` guide and preview); contrast with the existing tokens, light and dark.
+- Section row of the linked item's mini table (`ArrowPanel` guide, `bundle.css`).
+- Review row and list columns: label minimum, truncating conflict flag, 60% name column, badge (`ReviewRow` guide and preview, `bundle.css`).
+- Style summary row, growing label column, narrow fields, stacked Style row and narrow option selector (`StyleField` and `PropertyGrid` guides, `StyleField` preview, `bundle.css`).
+
+## Ficou sem gravar
+
+- A drawing of the in-place table inside the Playground preview of `CatalogPage`. Motivo: the preview is a static capture of the rendered app and the new Playground was not rendered for it; the guide describes the table and the `DataGrid` preview draws its parts.
+- A drawn state of the tag field at its column's edge. Motivo: the DS has no `TagSetField` guide or preview, and creating a component is the owner's decision; the rule is in `PropertyGrid` and in `bundle.css`.
