@@ -17,14 +17,6 @@ import {
 // a size field (decision 10), with the style of the annotation given to the conditions (decision 4), and the hint a
 // `string` field shows while it is empty (decision 2). No Preact here, so the rules are tested apart.
 
-/** The fields of the type but the ones in `hidden` (the size fields the component's `sizing` reads). */
-export function withoutFields<F extends { readonly key: string }>(
-  fields: readonly F[],
-  hidden: ReadonlySet<string>,
-): readonly F[] {
-  return hidden.size === 0 ? fields : fields.filter((f) => !hidden.has(f.key));
-}
-
 /** `fieldDisplay` of the listed fields: no size field, `$style` reading whether the annotation has a style. */
 export function detailsFieldDisplay<F extends DisplayFieldLike & { key: string }>(
   type: {
@@ -36,12 +28,7 @@ export function detailsFieldDisplay<F extends DisplayFieldLike & { key: string }
   hasStyle: boolean,
   sizeFields: ReadonlySet<string>,
 ): FieldDisplay<F> {
-  return fieldDisplay(
-    { fields: withoutFields(type.fields, sizeFields), fieldGroups: type.fieldGroups },
-    values,
-    keep,
-    hasStyle,
-  );
+  return fieldDisplay(type, values, keep, hasStyle, sizeFields);
 }
 
 /** The size fields Details leaves out: all of them but those with a pending item, a review mark or text below (`keep`). */

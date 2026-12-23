@@ -17,7 +17,7 @@ import type {
   SpecObjectField,
   SpecSimpleColumn,
 } from './spec';
-import { conditionHolds, shownAt } from './specFieldDisplay';
+import { fieldShows, shownAt } from './specFieldDisplay';
 import { tagSetText } from './tags';
 import { findSpecType, getSpec, ownerTypeIds, typeOfAnnotation } from './specLookup';
 import { resolvedPlain, styleOf } from './styleResolve';
@@ -277,7 +277,7 @@ function objectSummary(
   const parts: string[] = [];
   let alert = false;
   for (const inner of field.fields) {
-    const innerShown = shown && conditionHolds(inner.visibleWhen, record, field.fields);
+    const innerShown = shown && fieldShows(inner, record, field.fields);
     const part = summaryPart(p, inner, record[inner.key], texts, innerShown);
     alert = alert || part.alert;
     if (innerShown && part.text !== null) parts.push(part.text);
