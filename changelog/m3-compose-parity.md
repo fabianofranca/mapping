@@ -1,4 +1,4 @@
-# Material 3 like Compose — [Não lançado] (épico `epic/m3-compose-parity`, PR #5676, MCP 0.138.0, schema v34 unchanged)
+# Material 3 like Compose — [Não lançado] (épico `epic/m3-compose-parity`, PR #5676, MCP 0.140.0, schema v35)
 
 ## Adicionado
 
@@ -9,3 +9,13 @@
 - A slot's `provide` can be scoped to its own children with `"provideTo": "slot"` (component format 7, D1 of #5493): in the Material 3 top app bar the navigation icon draws `on-surface` (or `navigationIconContentColor`) and the actions draw `on-surface-variant` (or `actionIconContentColor`), even inside a `primary` Scaffold.
 - Material 3 (Compose) library: the layout, content and general component notices are fixed, drawn or removed (C2 of #5494): lazy grid cells stretch and take `columnWidth`/`span`, `reverseLayout` is drawn, pager pages fill the pager, `fab` has a `content` slot, list items wrap, the top app bar title wraps, the slider ends and ticks match Compose; `top-app-bar` `subtitle` and `subtitleContentColor` are removed (a loss on update); new `text` fields `fontStyle`, `fontWeight`, `fontFamily`, `textDecoration`, `overflow`, `autoSize`, pager `snapPosition` (code only) and grid `columns`/arrangement code.
 - Material 3 (Compose) library: the remaining notices are fixed, drawn, moved to the code notes or cite the decision that keeps them (C4 of #5494): slots for the Snackbar's `action`/`dismissAction`, the tooltip's `action` and the dialog's `icon`/`title`/`text`; the collapsed bottom sheet shows `sheetPeekHeight`; menu items wrap at 280; the carousel rests as Compose does; `ShortNavigationBarItem` labels wrap. New fields: tooltip `caretShape`, menu `offsetX`/`offsetY`, icon button and icon toggle button colors, wide rail `arrangement`; `preferredItemWidth` and `itemWidth` get their defaults.
+
+## Alterado
+
+- Updating a project from Material 3 (Compose) library versions 23 to 26 to version 27 is one migration: the table rows of `bottom-sheet` and `carousel` become child markings, and the fields take their Compose names. The update dialog shows these losses: the `DropdownMenuItem` `selected` is not kept; `secure-text-field` `hasText` is removed (the new `initialText` takes its place, and the code does not pass it); `top-app-bar` `subtitle` and `subtitleContentColor` are removed; the badge `style` is removed (a badge with no content draws the small dot).
+- The Material 3 (Compose) specialization is `formatVersion` 48, and the components `$slot.*`, `anchor.flip` and `provideTo` use component `formatVersion` 7 (provisional until the closing).
+
+## Corrigido
+
+- The Material 3 top app bar's navigation icon draws `on-surface` and its actions draw `on-surface-variant`, also inside a colored `Scaffold` (#5587).
+- A project at Material 3 (Compose) library versions 23 to 26 can be updated: the five required fields that the renames bring (button `contentText`, fab `content`, icon-button and icon-toggle-button `content`, swipe-to-dismiss `headlineContent`) are filled when they are empty.
