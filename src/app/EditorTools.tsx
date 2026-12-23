@@ -109,7 +109,7 @@ export function CommentButton() {
   const blocked = store.locked.value || review.proposalId.value !== null;
   return (
     <IconButton
-      icon="chatAdd"
+      icon="chat"
       label={t('comments.add')}
       text={t('comments.add')}
       tooltip={blocked ? t('comments.addDisabled') : t('comments.addTip')}

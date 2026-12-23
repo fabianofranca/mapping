@@ -855,8 +855,6 @@ export const enUS = {
   'comments.statusBar.openOne': '1 open comment',
   'comments.statusBar.awaiting': '{open} · {count} waiting for agent',
   'comments.statusBar.tip': 'Open the Comments window',
-  'comments.new': 'New comment',
-  'comments.newNoSelection': 'Select an item or use Comment here on the canvas',
   'comments.empty': 'No comments yet.',
   'comments.emptyFiltered': 'No comments match these filters.',
   'comments.row.open': 'Open the comment on {anchor}',
