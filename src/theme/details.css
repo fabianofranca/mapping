@@ -194,10 +194,10 @@
 .props:has(.props-label-cell > .action-menu):has(.person-field),
 .props:has(.props-label-cell > .action-menu):has(.mention-box),
 .props:has(.props-label-cell > .action-menu):has(.props-value > .segmented) {
-  grid-template-columns: calc(var(--size-label-col) + var(--control-height-sm)) minmax(
-      0,
-      1fr
-    );
+  /* The narrow column still grows to a label's longest word ("Alignment"), which would break in the middle. */
+  grid-template-columns:
+    minmax(calc(var(--size-label-col) + var(--control-height-sm)), min-content)
+    minmax(0, 1fr);
 }
 
 .props-label {
@@ -284,6 +284,12 @@
   gap: var(--space-1);
   margin-top: var(--space-1);
   font: var(--t-text-small);
+}
+
+/* Reset and Detach wrap to the next line together. */
+.style-summary-actions {
+  display: flex;
+  gap: var(--space-1);
 }
 
 .style-mark {
