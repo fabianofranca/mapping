@@ -1,4 +1,4 @@
-# A simpler bottom panel and one word for comments — [Não lançado] (épico `epic/simpler-bottom-panel`)
+# A simpler bottom panel and one word for comments — 2026-12-23 (épico `epic/simpler-bottom-panel`)
 
 ## Pendências
 
@@ -16,3 +16,22 @@
 - `FaceTip` (new, no DS guide): the name on hover over a person's circle; in the compact form a button that pins it by tap or Enter (`src/ui/people/FaceTip.tsx`).
 - Settings › About: the new line "Errors in this session: N", the new intro, and **Copy** takes the problem report with the errors and the technical problems, with codes and no names (`src/ui/SettingsDialog.tsx`, `src/ui/problemReport.ts`).
 - Details at narrow widths: `PersonField` names wrap and are never cut, and below 1200px its value takes the whole row under the label; `MentionChip` inside it follows; `ColorDots` uses up to six columns by the space; the `TagSetField` input follows the field width (`src/theme/details.css`, `src/theme/forms.css`).
+
+## Sincronização
+
+Gravado no artefato **Mapping** on 2026-12-23: version 185 (the files in version 184, the index in 185).
+
+- `chat` as the only comment icon, in the previews and the `ToolWindow`, `ToolStripButton`, `IconButton` and Icons guides.
+- Comments window: header with Mentions, the ⋯ menu and Close (`CommentsWindow`, `ToolWindow`).
+- Bottom windows with the title header and without the List, Notices, Diagnostics and tabs: `ToolWindow`, `ToolStripButton`, `Tabs`, `IconButton`, `Menu`, `StatusBar`, `DataGrid`, `Tags`, `Layouts.md`, `Atalhos.md`, `README.md`, `Contraste.md` and the guides that cited them.
+- The gray count on Incomplete (`badgeTone`); contrast 5.59:1 light and 7.16:1 dark.
+- `NoticesView`: the guide now opens by saying the window was removed.
+- Comment wording in the quoted labels and previews; the composer label shown once, labeling the field.
+- `AuthorshipLine` on one line with the compact form, and the `FaceTip` behavior inside its guide.
+- Settings › About, `PersonField`, `MentionChip` and `ColorField` (color dots).
+
+## Ficou sem gravar
+
+- Removal of the `NoticesView` component and of `conversation.svg`, `chat-add.svg`, `list.svg` and `diagnostics.svg`. Motivo: deleting DS files needs the owner's request; the guides say not to use them.
+- A `FaceTip` component with its own guide. Motivo: creating a component is the owner's decision; the behavior is described in `AuthorshipLine`.
+- The `TagSetField` input following the field width. Motivo: the DS has no `TagSetField` guide or preview.

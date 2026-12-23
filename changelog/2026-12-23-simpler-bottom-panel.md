@@ -1,4 +1,4 @@
-# A simpler bottom panel and one word for comments — [Não lançado] (épico `epic/simpler-bottom-panel`, PR #5836, MCP 0.139.3, schema v35)
+# A simpler bottom panel and one word for comments — 2026-12-23 (épico `epic/simpler-bottom-panel`, PR #5836, MCP 0.139.3, schema v35)
 
 ## Alterado
 

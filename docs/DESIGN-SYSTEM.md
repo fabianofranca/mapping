@@ -12,7 +12,7 @@ This file is its record in the repository. It says what the DS is, **when** a ph
 - **It is not generated from the code.** The Claude Code skill `/design-sync` **does not apply** to this DS: it expects the `dist/` of a published component library and would turn the curated DS into a mirror of the build. Do not use it here.
 - **The code is the source of truth; the DS describes.** Where the two diverge, fix the DS. A divergence that looks like a defect of the app is not resolved here: record it in "Pending items" and take it to the owner.
 - **Name.** The artifact's index is called **Mapping**. If the old name "Mapeador de Imagens 2.0" shows up, it is the same artifact.
-- **Size today:** 80 components with a guide (plus the `Cover` cover), 6 sections, 178 tokens (not counting the 12 `t-*` text styles) and 93 icons (artifact at version 109, epic `conversation-during-review`). In the code, `src/ui/icons.tsx` has 94 glyphs (see "Icons").
+- **Size today:** 135 component guides (plus the `Cover` cover), 13 preview groups, 216 tokens (not counting the 12 `t-*` text styles) and 99 icon files (artifact at version 185, epic `simpler-bottom-panel`; `arrange`, `conversation`, `chat-add`, `list` and `diagnostics` are kept there but out of the code). In the code, `src/ui/icons.tsx` has 94 glyphs (see "Icons").
 
 ## When to check
 
@@ -184,7 +184,7 @@ Each DS component and its origin in the code. A DS name can cover several files,
 | --- | --- | --- |
 | `Avatar` | `src/ui/people/Avatar.tsx`, `AuthorAvatar.tsx` | Photo circle, initials on the person's color or the agent's AG; `sm` 20 px, `md` 28 px, `lg` 64 px; guide and preview. |
 | `AuthorshipLine` | `src/ui/AuthorshipLine.tsx`, `src/ui/useAuthorshipFit.ts` | "Created by" and "Edited by" in Details, on one line; when the names do not fit, the compact form keeps only the face and the date, and the name is in the `FaceTip`. Guide only, no preview. |
-| `FaceTip` | `src/ui/people/FaceTip.tsx` | The name on a person's circle: a `Tooltip` on hover; in the compact form the circle is also a button that pins the name (tap or Enter; Esc, another tap or a tap outside close it). No DS guide yet (pending item of `epic/simpler-bottom-panel`). |
+| `FaceTip` | `src/ui/people/FaceTip.tsx` | The name on a person's circle: a `Tooltip` on hover; in the compact form the circle is also a button that pins the name (tap or Enter; Esc, another tap or a tap outside close it). No DS guide of its own: the `AuthorshipLine` guide describes it. |
 | `PersonMenu` | `src/ui/people/PersonMenu.tsx` | The main bar person button (the `Avatar`, or the `person` icon when nobody signs) and its menu; guide and preview. |
 | `PeopleDialogs` | `src/ui/people/WhoAreYouDialog.tsx`, `ProfileForm.tsx`, `PhotoCrop.tsx`, `PeopleDialog.tsx` | "Who are you?", the profile form, the photo crop, the People dialog and the removal confirmation; guide and preview. |
 | `MentionChip` | `src/ui/MentionChip.tsx` | A person as a chip: the `Avatar` (`sm`) and the current name, or the email for someone who is not in the project; the `person` field adds a remove button inside it. Shared by `PersonField`, `MentionText` and the conversations. |
@@ -233,7 +233,7 @@ Only the five text aliases `t-text`, `t-text-small`, `t-text-heading`, `t-text-t
 
 Single source: `src/ui/icons.tsx` (inline SVG, 16 px grid, 1.25 stroke, `currentColor`). The DS keeps each icon as an upload in the `Icons` group.
 
-Counted on 2026-12-23: **94 glyphs in `icons.tsx`**. `list`, `diagnostics`, `conversation` and `chatAdd` left the code (`epic/simpler-bottom-panel`; `chat` is the only comment icon); the artifact was not compared on this date. The counts below are those of the dates they cite.
+Counted on 2026-12-23: **94 glyphs in `icons.tsx`**. `list`, `diagnostics`, `conversation` and `chatAdd` left the code (`epic/simpler-bottom-panel`; `chat` is the only comment icon); the artifact keeps their four files (no DS file is deleted without the owner asking) and its Icons guide says not to use them. The counts below are those of the dates they cite.
 
 Checked on 2026-11-10 (DS3): **92 icons in the DS, 92 in `icons.tsx`**, with the two new `thread-awaiting-human` and `thread-awaiting-agent` (keys `threadAwaitingHuman` and `threadAwaitingAgent`). Before that, on 2026-11-04: **86 icons in the DS, 86 in `icons.tsx`, 1:1 correspondence**, with no leftover on either side (the 86th is `container-mark`, key `containerMark`, right after `container`). The only difference is the naming convention — the DS uses the file name in kebab-case (`zoom-in.svg`), the code uses the key in camelCase (`zoomIn`). When adding an icon, keep both names matching.
 
