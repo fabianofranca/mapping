@@ -23,7 +23,28 @@ const SLOT_WRAPPERS: Record<string, readonly string[]> = {
   card: ['texts', 'content slot'],
   // C3 of #5493: the frames that lay the clock beside the display (`layoutType`).
   'time-picker': ['body', 'display'],
-  'alert-dialog': ['content'],
+  // C4 of #5493: the dialog's icon, title and text are slots with default frames.
+  'alert-dialog': [
+    'icon slot',
+    'icon (default)',
+    'title slot',
+    'title (default)',
+    'title lines',
+    'text slot',
+    'text (default)',
+    'frame',
+  ],
+  'bottom-sheet': ['sheet body'],
+  // C4 of #5493: the snackbar's actions and the tooltip's rich action are slots with default frames.
+  snackbar: [
+    'actions',
+    'action slot',
+    'action (default)',
+    'dismissAction slot',
+    'dismissAction (default)',
+    'frame',
+  ],
+  tooltip: ['action slot', 'action (default)', 'touch target (action)', 'frame'],
   'navigation-drawer': ['content'],
   // #5569: the box that clips the large title below the top row.
   'top-app-bar': ['large title (box)'],

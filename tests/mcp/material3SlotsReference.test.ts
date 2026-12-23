@@ -53,6 +53,8 @@ const MOVED_TO_CHILDREN = new Set([
   'top-app-bar/center-one',
   'top-app-bar/medium-full',
   'top-app-bar/large-full',
+  // C4 of #5493: the collapsed standard sheet is only `sheetPeekHeight` high.
+  'bottom-sheet/standard',
 ]);
 const inReference = (key: string): boolean =>
   !MOVED_TO_CHILDREN.has(key.split('/').slice(0, 2).join('/'));
@@ -85,7 +87,7 @@ function rasterOfSheet(values: Record<string, unknown>, mode: 'light' | 'dark'):
 describe('the six slot types without children draw as the previous version (raster, no reference update)', () => {
   it('the reference covers every case of the six types, in light and dark', () => {
     expect(Object.keys(reference).sort()).toEqual(referenceKeys().sort());
-    expect(referenceKeys().filter((k) => !inReference(k))).toHaveLength(18);
+    expect(referenceKeys().filter((k) => !inReference(k))).toHaveLength(20);
     for (const id of SLOT_TYPES)
       // the drawer keeps three cases since A4 (#5493) (its `items` case moved to the item type)
       expect(Object.keys(CASES[id]).length).toBeGreaterThanOrEqual(3);

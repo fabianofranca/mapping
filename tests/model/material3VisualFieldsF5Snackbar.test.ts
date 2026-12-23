@@ -15,6 +15,7 @@ import {
   solid,
   typeOf,
 } from '../support/material3Library';
+import { paintedNodes } from '../support/paintedNodes';
 
 const catalog = buildCatalog(files);
 type Mode = 'light' | 'dark';
@@ -82,7 +83,7 @@ function expectSameAsBefore(id: string, values: Values, mode: Mode = 'light') {
     mode,
   );
   const now = draw(id, values, mode);
-  expect(visibleOnly(now.root), JSON.stringify(values)).toEqual(visibleOnly(old.root));
+  expect(paintedNodes(now.root), JSON.stringify(values)).toEqual(paintedNodes(old.root));
   expect(now.provides).toEqual(old.provides);
 }
 
@@ -401,10 +402,7 @@ describe('empty fields draw what they drew before', () => {
     ['snackbar', { message: 'Only a message' }],
     ['tooltip plain', { composable: 'PlainTooltip', text: 'Hint' }],
     ['tooltip plain long', { composable: 'PlainTooltip', text: LONG }],
-    [
-      'tooltip rich',
-      { composable: 'RichTooltip', text: 'Body', title: 'Title', action: 'Go' },
-    ],
+    // A rich action sits in a 48 target since C4 of #5493 (material3NoticesComponents).
     ['tooltip rich text only', { composable: 'RichTooltip', text: 'Body' }],
     [
       'tooltip 0 elevations',

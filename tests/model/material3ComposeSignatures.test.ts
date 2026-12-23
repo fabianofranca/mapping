@@ -540,7 +540,7 @@ const DROPPED: readonly {
       'title',
       'text',
     ],
-    slots: ['content'],
+    slots: ['icon', 'title', 'text'],
   },
   {
     type: 'dropdown-menu',
@@ -596,6 +596,9 @@ const DROPPED: readonly {
 /** C3 of #5493 (decision 27): a parameter added to the base that a case does not have is a `null` there too. */
 const ADDED_NULLS = [
   'time-picker/TimeInput/params/layoutType',
+  // C4 of #5493: the `ExposedDropdownMenu` has no `offset`.
+  'dropdown-menu/ExposedDropdownMenu/params/offsetX',
+  'dropdown-menu/ExposedDropdownMenu/params/offsetY',
   // The outlined fields have a border and no indicator.
   ...[
     'text-field/OutlinedTextField',
@@ -612,10 +615,10 @@ describe('Material 3 (Compose): the resolved code stays what the sheets gave (de
   const keysOf = (m: Record<string, string | null> | undefined): string[] =>
     Object.keys(m ?? {});
 
-  it('the table counts what the issue pinned: 17 cases, 56 params and 1 slots entry', () => {
+  it('the table counts what the issue pinned: 17 cases, 56 params and 3 slots entries', () => {
     expect(DROPPED).toHaveLength(17);
     expect(DROPPED.reduce((n, d) => n + d.params.length, 0)).toBe(56);
-    expect(DROPPED.reduce((n, d) => n + d.slots.length, 0)).toBe(1);
+    expect(DROPPED.reduce((n, d) => n + d.slots.length, 0)).toBe(3);
   });
 
   it('each dropped key is a `null` in its case, and no other `null` exists in the library', () => {

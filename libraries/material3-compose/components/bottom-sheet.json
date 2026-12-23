@@ -3,7 +3,7 @@
   "formatVersion": 4,
   "id": "bottom-sheet",
   "name": "Bottom sheet",
-  "description": "Bottom sheet on surface container low, top corners of 28, 32 × 4 handle in a 48 area, title and the content slot, of list items; modal has no shadow (the scrim belongs to the composable), standard has the level 1 shadow and a minimum height of sheetPeekHeight.",
+  "description": "Bottom sheet on surface container low, top corners of 28, 32 \u00d7 4 handle in a 48 area, title and the content slot, of list items; modal has no shadow (the scrim belongs to the composable), standard has the level 1 shadow and a minimum height of sheetPeekHeight.",
   "size": {
     "width": 412,
     "height": 320
@@ -47,7 +47,17 @@
         "$eq": ["composable", "BottomSheetScaffold"]
       },
       "then": {
-        "$field": "sheetPeekHeight"
+        "$field": "sheetPeekHeight",
+        "default": 56
+      }
+    },
+    "maxHeight": {
+      "$if": {
+        "$eq": ["composable", "BottomSheetScaffold"]
+      },
+      "then": {
+        "$field": "sheetPeekHeight",
+        "default": 56
       }
     },
     "shadow": [
@@ -357,9 +367,14 @@
       }
     ],
     "layout": {
-      "type": "column",
-      "gap": 0,
-      "padding": [0, 0, 16, 0]
+      "type": {
+        "$if": {
+          "$eq": ["composable", "BottomSheetScaffold"]
+        },
+        "then": "grid",
+        "else": "column"
+      },
+      "columns": 1
     },
     "children": [
       {
@@ -455,72 +470,88 @@
       },
       {
         "type": "frame",
-        "name": "handle area",
-        "width": "fill",
-        "height": 48,
-        "visible": {
-          "$not": {
-            "$eq": ["dragHandle", "false"]
-          }
-        },
-        "layout": {
-          "type": "row",
-          "align": "center",
-          "justify": "center"
-        },
-        "children": [
-          {
-            "type": "rect",
-            "name": "handle",
-            "width": 32,
-            "height": 4,
-            "cornerRadius": {
-              "$token": "corner-extra-large"
-            },
-            "fill": {
-              "$token": "on-surface-variant"
-            }
-          }
-        ]
-      },
-      {
-        "type": "frame",
-        "name": "header",
+        "name": "sheet body",
         "width": "fill",
         "height": "hug",
-        "visible": {
-          "$has": "title"
-        },
         "layout": {
           "type": "column",
-          "padding": [8, 16, 16, 16]
+          "gap": 0,
+          "padding": [0, 0, 16, 0]
         },
         "children": [
           {
-            "type": "text",
-            "name": "title",
-            "text": {
-              "$field": "title"
-            },
+            "type": "frame",
+            "name": "handle area",
             "width": "fill",
-            "font": {
-              "$token": "title-large"
+            "height": 48,
+            "visible": {
+              "$not": {
+                "$eq": ["dragHandle", "false"]
+              }
             },
-            "color": {
-              "$var": "content"
-            }
+            "layout": {
+              "type": "row",
+              "align": "center",
+              "justify": "center"
+            },
+            "children": [
+              {
+                "type": "rect",
+                "name": "handle",
+                "width": 32,
+                "height": 4,
+                "cornerRadius": {
+                  "$token": "corner-extra-large"
+                },
+                "fill": {
+                  "$token": "on-surface-variant"
+                }
+              }
+            ]
+          },
+          {
+            "type": "frame",
+            "name": "header",
+            "width": "fill",
+            "height": "hug",
+            "visible": {
+              "$has": "title"
+            },
+            "layout": {
+              "type": "column",
+              "padding": [8, 16, 16, 16]
+            },
+            "children": [
+              {
+                "type": "text",
+                "name": "title",
+                "text": {
+                  "$field": "title"
+                },
+                "width": "fill",
+                "font": {
+                  "$token": "title-large"
+                },
+                "color": {
+                  "$var": "content"
+                }
+              }
+            ]
+          },
+          {
+            "type": "slot",
+            "id": "content",
+            "name": "content",
+            "width": "fill",
+            "height": "hug",
+            "layout": {
+              "type": "column"
+            },
+            "childOverflow": "intended",
+            "clip": true
           }
-        ]
-      },
-      {
-        "type": "slot",
-        "id": "content",
-        "name": "content",
-        "width": "fill",
-        "height": "hug",
-        "layout": {
-          "type": "column"
-        }
+        ],
+        "overflow": "intended"
       }
     ],
     "let": {
@@ -1390,9 +1421,7 @@
         "then": {
           "$switch": "sheetShape",
           "cases": {
-            "none": {
-              "$token": "corner-none"
-            },
+            "none": 0,
             "extraSmall": {
               "$token": "corner-extra-small"
             },

@@ -10,6 +10,7 @@ import { SPEC_FILE, drawIn, files, solid, typeOf } from '../support/material3Lib
 import { resolveTokens } from '../../src/model/components/tokens';
 import { resolveWeightLimits } from '../../src/model/components/sizingResolve';
 import { defaultValues } from '../../src/model/libraryDrawing';
+import { paintedNodes } from '../support/paintedNodes';
 
 const catalog = buildCatalog(files);
 type Mode = 'light' | 'dark';
@@ -61,22 +62,11 @@ const corners = (n: SceneNode) => {
 const shadowsOf = (n: SceneNode) =>
   n.effects.map((e) => ({ y: e.offset.y, blur: e.blur, spread: e.spread ?? 0 }));
 
-/** Drops the invisible nodes and the positional `id`s: the tonal overlay is new, but invisible while the field is empty. */
-function visibleOnly(n: unknown): unknown {
-  if (Array.isArray(n)) return n.filter((c) => c.visible !== false).map(visibleOnly);
-  if (n !== null && typeof n === 'object')
-    return Object.fromEntries(
-      Object.entries(n as Record<string, unknown>)
-        .filter(([k]) => k !== 'id')
-        .map(([k, v]) => [k, visibleOnly(v)]),
-    );
-  return n;
-}
 function expectSameAsBefore(id: string, values: Values, mode: Mode = 'light') {
   if (before === null) return;
   const old = drawIn(before, findEntry(before, id)!, values as never, mode);
   const now = draw(id, values, mode);
-  expect(visibleOnly(now.root), JSON.stringify(values)).toEqual(visibleOnly(old.root));
+  expect(paintedNodes(now.root), JSON.stringify(values)).toEqual(paintedNodes(old.root));
   expect(now.provides).toEqual(old.provides);
 }
 
@@ -527,12 +517,8 @@ describe('dropdown-menu width and color (Compose: border = BorderStroke(width, c
 describe('empty fields draw what they drew before', () => {
   const cases: [string, Values][] = [
     ['bottom-sheet', { ...SHEET, composable: 'ModalBottomSheet' }],
-    [
-      'bottom-sheet',
-      { ...SHEET, composable: 'BottomSheetScaffold', sheetPeekHeight: 120 },
-    ],
+    // The collapsed standard sheet is redrawn since C4 of #5493 (material3NoticesComponents).
     ['bottom-sheet', { ...SHEET, composable: 'ModalBottomSheet', dragHandle: 'false' }],
-    ['bottom-sheet', { composable: 'BottomSheetScaffold' }],
     ['alert-dialog', DIALOG],
     ['alert-dialog', { ...DIALOG, composable: 'BasicAlertDialog' }],
     ['alert-dialog', { confirmButton: 'OK' }],

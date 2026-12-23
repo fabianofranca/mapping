@@ -78,7 +78,11 @@ const EXCEPTIONS = {
   // box, not its base). `material3Mc5GrupoA.test.ts` checks the positions; the `plain` one stays equal.
   tooltip: {
     rename: {},
-    drop: ['rich', 'título', 'corpo', 'texto', 'ação', 'botão da ação', 'rótulo da ação'],
+    drop: [
+      ...['rich', 'título', 'corpo', 'texto', 'ação', 'botão da ação', 'rótulo da ação'],
+      // C4 of #5493: the rich action is a slot with a default frame.
+      ...['action slot', 'action (default)', 'touch target (action)', 'frame'],
+    ],
   },
   // MC5 (#1033, group C): the label and the `conteúdo` frame of the button, the extended-fab and the chip now hug the
   // height of the lines (`hug`, like the Compose `Row` with `defaultMinSize`) instead of filling the whole box: their box
@@ -104,7 +108,21 @@ const EXCEPTIONS = {
   // SL7 (#1080): the `content` slot, the wrapper of the default content and the `items (default)` frame enter the scene; the
   // rows stay in the same place.
   // A6 of #5493: the rows are child markings, so the frame that stacked the table's rows (`itens`) goes with the slot.
-  'bottom-sheet': { rename: {}, drop: ['content', 'itens'] },
+  // C4 of #5493: `sheet body` clips the collapsed sheet, in the same box as before.
+  'bottom-sheet': { rename: {}, drop: ['content', 'itens', 'sheet body'] },
+  // C4 of #5493: slot wrappers around the actions.
+  snackbar: {
+    rename: {},
+    drop: [
+      'actions',
+      'action slot',
+      'action (default)',
+      'dismissAction slot',
+      'dismissAction (default)',
+      'frame',
+      'two lines',
+    ],
+  },
   // Card: the `recorte` frame (top corners of the media by the Card radius, even with the shadow widening the straight
   // clip of the root) wraps the `corpo`, in the same box as it; the rest of the scene stays equal (checked by
   // `material3CardMediaCorners.test.ts`).

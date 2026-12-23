@@ -23,6 +23,17 @@
     "width": "fill",
     "height": "hug",
     "minHeight": 48,
+    "minWidth": {
+      "$if": {
+        "$gt": [
+          {
+            "$lines": "text"
+          },
+          1
+        ]
+      },
+      "then": 280
+    },
     "layout": {
       "type": "row",
       "gap": 12,

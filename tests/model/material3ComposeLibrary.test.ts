@@ -1521,7 +1521,9 @@ describe('reading direction and anchor in the Material 3 (Compose) library (R5, 
     });
 
     it('dropdown-menu: bottom/start, no offset (DropdownMenu offset 0, 0)', () => {
-      expect(rootAnchor('dropdown-menu')).toEqual({
+      // C4 of #5493: the offset is `offsetX`/`offsetY` by expression, 0 while they are empty.
+      const file = findEntry(catalog, 'dropdown-menu')!.component!;
+      expect(componentAnchorDefaults(file, 1)).toEqual({
         side: 'bottom',
         align: 'start',
         offset: { main: 0, cross: 0 },
@@ -1722,7 +1724,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       type: 'tooltip',
       field: 'action',
       old: 'compose: the drawing assumes the default TextButton (40 high, 12 padding) for the action; an action of another size or content is not drawn, so pass it in code',
-      neu: "compose: Compose lays the rich tooltip's action out 48 high (touch target), the drawing 40, so it is 8 taller there; other content is not drawn, pass it in code",
     },
     {
       type: 'progress-indicator',
@@ -1740,7 +1741,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     {
       type: 'alert-dialog',
       old: 'compose: `title`, `text` and `icon` accept any composable and the text scrolls when taller than the window; the drawing shows only text and an icon from the set, with no scroll',
-      neu: 'compose: `title`, `text` and `icon` accept any composable and scroll only with `verticalScroll`; the drawing grows with the text and draws only text and an icon',
     },
     {
       type: 'navigation-rail',
@@ -2230,8 +2230,11 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
         };
         const withTitle = drawFitted('tooltip', values, mode);
         expect(first(withTitle.drawing.root, 'action button').height).toBe(40);
-        expect(withTitle.box.height).toBe(126);
-        expect(drawFitted('tooltip', { ...values, title: '' }, mode).box.height).toBe(93);
+        // The button's 48 touch target (C4 of #5493).
+        expect(withTitle.box.height).toBe(134);
+        expect(drawFitted('tooltip', { ...values, title: '' }, mode).box.height).toBe(
+          101,
+        );
       }
     });
 

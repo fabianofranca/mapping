@@ -18598,14 +18598,7 @@
               "label": "sheetPeekHeight",
               "type": "number",
               "default": 56,
-              "description": "Visible height of the collapsed sheet in dp. Only applies to the standard style.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the collapsed standard sheet shows only `sheetPeekHeight` of the content; the drawing shows all of it, using that height as the minimum",
-                  "ref": "docs/bottom-sheet.md"
-                }
-              ]
+              "description": "Visible height of the collapsed sheet in dp. Only applies to the standard style."
             },
             {
               "key": "sheetMaxWidth",
@@ -19159,7 +19152,7 @@
               "values": {
                 "title": "Details",
                 "composable": "BottomSheetScaffold",
-                "sheetPeekHeight": 96
+                "sheetPeekHeight": 128
               }
             }
           ],
@@ -26956,7 +26949,7 @@
                 "actionContentColor": "actionContentColor",
                 "dismissActionContentColor": "dismissActionContentColor"
               },
-              "notes": "Stable, no opt-in. The snackbar is usually shown by the `SnackbarHost` (file `SnackbarHost.kt`) in the Scaffold's `snackbarHost` slot: `snackbarHost = { SnackbarHost(snackbarHostState) }`, with `val snackbarHostState = remember { SnackbarHostState() }`, and appears with `scope.launch { snackbarHostState.showSnackbar(message = <message>, actionLabel = <actionLabel>, withDismissAction = <dismissAction>) }`; in that case the `Snackbar` is the host's default and is not called by hand. For a custom look, use `Snackbar(action = { TextButton(onClick = …) { Text(<actionLabel>) } }, dismissAction = { IconButton(onClick = …) { Icon(Icons.Filled.Close, contentDescription = …) } }, actionOnNewLine = <actionOnNewLine>) { Text(<message>) }`: `action` is emitted only with `actionLabel` filled and `dismissAction` only with `dismissAction = true`.",
+              "notes": "Stable, no opt-in. The snackbar is usually shown by the `SnackbarHost` (file `SnackbarHost.kt`) in the Scaffold's `snackbarHost` slot: `snackbarHost = { SnackbarHost(snackbarHostState) }`, with `val snackbarHostState = remember { SnackbarHostState() }`, and appears with `scope.launch { snackbarHostState.showSnackbar(message = <message>, actionLabel = <actionLabel>, withDismissAction = <dismissAction>) }`; in that case the `Snackbar` is the host's default and is not called by hand. For a custom look, use `Snackbar(action = { TextButton(onClick = …) { Text(<actionLabel>) } }, dismissAction = { IconButton(onClick = …) { Icon(Icons.Filled.Close, contentDescription = …) } }, actionOnNewLine = <actionOnNewLine>) { Text(<message>) }`: `action` is emitted only with `actionLabel` filled and `dismissAction` only with `dismissAction = true`. A child marking in the `action` or `dismissAction` slot is written inside that lambda instead. Only the `Snackbar` is drawn: the `SnackbarHost` (position on the screen, the 12 dp margin of `Snackbar(snackbarData)`, the queue and the display time) is code, so do not mark it.",
               "values": {
                 "shape": {
                   "none": "RectangleShape",
@@ -27118,6 +27111,10 @@
                   "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 }
+              },
+              "slots": {
+                "action": "action",
+                "dismissAction": "dismissAction"
               }
             }
           },
@@ -27144,16 +27141,16 @@
               }
             }
           ],
-          "notices": [
+          "slots": [
             {
-              "kind": "diverges",
-              "message": "compose: `action` and `dismissAction` accept any composable; the drawing has only the text action and the Close icon, so pass other content in code",
-              "ref": "docs/snackbar.md"
+              "id": "action",
+              "name": "Action",
+              "description": "The `action` of the Snackbar (any composable). Empty draws the text button of `actionLabel`."
             },
             {
-              "kind": "diverges",
-              "message": "compose: only the Snackbar is drawn; the SnackbarHost (screen position, the 12 margin of Snackbar(snackbarData), queue, display time) is code, so do not mark it",
-              "ref": "docs/snackbar.md"
+              "id": "dismissAction",
+              "name": "Dismiss action",
+              "description": "The `dismissAction` of the Snackbar (any composable). Empty draws the Close button when `dismissAction` is true."
             }
           ]
         },
@@ -27196,14 +27193,7 @@
               "key": "action",
               "label": "action",
               "type": "string",
-              "description": "Text of the RichTooltip's action button. Empty = no action. Only applies to RichTooltip.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: Compose lays the rich tooltip's action out 48 high (touch target), the drawing 40, so it is 8 taller there; other content is not drawn, pass it in code",
-                  "ref": "docs/tooltip.md"
-                }
-              ]
+              "description": "Text of the RichTooltip's action button. Empty = no action. Only applies to RichTooltip."
             },
             {
               "key": "maxWidth",
@@ -27495,19 +27485,26 @@
                 "surfaceContainerHighest"
               ],
               "description": "Content color of the tooltip action."
+            },
+            {
+              "key": "caretShape",
+              "label": "caretShape",
+              "type": "enum",
+              "options": ["true", "false"],
+              "description": "true or empty draws the arrow toward the anchor (only with an anchor); false draws none, like Compose's `caretShape = null`."
             }
           ],
           "code": {
             "compose": {
               "symbol": "androidx.compose.material3.PlainTooltip",
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Tooltip.kt",
-              "notes": "Requires @OptIn(ExperimentalMaterial3Api::class) (TooltipBox, PlainTooltip and RichTooltip are experimental at the pinned commit). The tooltip does not exist on its own: wrap the anchor element in `TooltipBox(positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above), tooltip = { PlainTooltip { Text(<text>) } }, state = rememberTooltipState()) { <anchor> }`; the argument-less `rememberTooltipPositionProvider()` overload is `@Deprecated` at the pinned commit, hence the position argument (`Above`, `Below`, `Start`, `End`, `Left`, `Right`). `PlainTooltip` and `RichTooltip` are extensions of the `TooltipScope` received by the `tooltip` lambda. The anchor is the marking under the tooltip; the text goes in the `content` lambda of the `PlainTooltip`. With the marking anchored (`anchor`), its side picks the position (`top` → `TooltipAnchorPosition.Above`, `bottom` → `Below`, `start` → `Start`, `end` → `End`, which follow the direction) and the spacing is Compose's `SpacingBetweenTooltipAndAnchor`, 4 dp (the default of `rememberTooltipPositionProvider`); the 16 × 8 dp arrow under the center of the anchor is `caretShape = TooltipDefaults.caretShape()` on the `PlainTooltip`; without an anchor the marking has no arrow, like Compose's `caretShape = null`.",
+              "notes": "Requires @OptIn(ExperimentalMaterial3Api::class) (TooltipBox, PlainTooltip and RichTooltip are experimental at the pinned commit). The tooltip does not exist on its own: wrap the anchor element in `TooltipBox(positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above), tooltip = { PlainTooltip { Text(<text>) } }, state = rememberTooltipState()) { <anchor> }`; the argument-less `rememberTooltipPositionProvider()` overload is `@Deprecated` at the pinned commit, hence the position argument (`Above`, `Below`, `Start`, `End`, `Left`, `Right`). `PlainTooltip` and `RichTooltip` are extensions of the `TooltipScope` received by the `tooltip` lambda. The anchor is the marking under the tooltip; the text goes in the `content` lambda of the `PlainTooltip`. With the marking anchored (`anchor`), its side picks the position (`top` → `TooltipAnchorPosition.Above`, `bottom` → `Below`, `start` → `Start`, `end` → `End`, which follow the direction) and the spacing is Compose's `SpacingBetweenTooltipAndAnchor`, 4 dp (the default of `rememberTooltipPositionProvider`); the 16 × 8 dp arrow under the center of the anchor is `caretShape = TooltipDefaults.caretShape()` on the `PlainTooltip` (the `caretShape` field; leave it out for no arrow); without an anchor the marking has no arrow, like Compose's `caretShape = null`.",
               "variants": {
                 "field": "composable",
                 "cases": {
                   "RichTooltip": {
                     "symbol": "androidx.compose.material3.RichTooltip",
-                    "notes": "Requires @OptIn(ExperimentalMaterial3Api::class). Same `TooltipBox`, with `tooltip = { RichTooltip(title = { Text(<title>) }, action = { TextButton(onClick = { /* ... */ }) { Text(<action>) } }) { Text(<text>) } }`, `state = rememberTooltipState(isPersistent = true)` when there is an `action` (so the tooltip does not disappear before the tap) and `TooltipBox(hasAction = true, …)`. `title` and `action` are emitted only when filled; the `text` goes in the trailing lambda (the `text` parameter). Anchored, it also takes `caretShape = TooltipDefaults.caretShape()` on the `RichTooltip`.",
+                    "notes": "Requires @OptIn(ExperimentalMaterial3Api::class). Same `TooltipBox`, with `tooltip = { RichTooltip(title = { Text(<title>) }, action = { TextButton(onClick = { /* ... */ }) { Text(<action>) } }) { Text(<text>) } }`, `state = rememberTooltipState(isPersistent = true)` when there is an `action` (so the tooltip does not disappear before the tap) and `TooltipBox(hasAction = true, …)`. `title` and `action` are emitted only when filled; the `text` goes in the trailing lambda (the `text` parameter). Anchored, it also takes `caretShape = TooltipDefaults.caretShape()` on the `RichTooltip`. A child marking in the `action` slot is written inside `action = { … }` instead.",
                     "params": {
                       "title": "title",
                       "action": "action",
@@ -27680,6 +27677,9 @@
                         "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
                         "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                       }
+                    },
+                    "slots": {
+                      "action": "action"
                     }
                   }
                 }
@@ -27690,7 +27690,8 @@
                 "contentColor": "contentColor",
                 "containerColor": "containerColor",
                 "tonalElevation": "tonalElevation",
-                "shadowElevation": "shadowElevation"
+                "shadowElevation": "shadowElevation",
+                "caretShape": "caretShape"
               },
               "formats": {
                 "maxWidth": "{value}.dp",
@@ -27781,6 +27782,10 @@
                   "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
                   "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
+                },
+                "caretShape": {
+                  "true": "TooltipDefaults.caretShape()",
+                  "false": null
                 }
               }
             }
@@ -27794,11 +27799,11 @@
               }
             }
           ],
-          "notices": [
+          "slots": [
             {
-              "kind": "diverges",
-              "message": "compose: the rich tooltip is 28 to over 100 high but starts at the plain 240 x 24; set `composable` RichTooltip and Fit to materialization (`fit_marking`)",
-              "ref": "docs/tooltip.md"
+              "id": "action",
+              "name": "Action",
+              "description": "The `action` of the RichTooltip (any composable). Empty draws the text button of `action`."
             }
           ]
         },
@@ -32644,7 +32649,7 @@
             "compose": {
               "symbol": "androidx.compose.material3.AlertDialog",
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/AlertDialog.kt",
-              "notes": "Stable, no opt-in: use the overload with `confirmButton` (the `content` one is `@Deprecated` and experimental). `AlertDialog(onDismissRequest = { … }, confirmButton = { TextButton(onClick = { … }) { Text(<confirmButton>) } }, dismissButton = { TextButton(onClick = { … }) { Text(<dismissButton>) } }, icon = { … }, title = { Text(<title>) }, text = { Text(<text>) })`. `dismissButton`, `icon`, `title` and `text` are emitted only when the field is filled (the parameters are optional and `null` by default). `onDismissRequest` closes the dialog (clears the state that shows it) and is not called by the buttons. With `icon` filled: `icon = { Icon(Icons.Filled.<icon>, contentDescription = <iconContentDescription>) }` (without `iconContentDescription`, pass `null`); with an icon, the title is centered. The width goes from 280 to 560 dp by content and the dialog is a window over the screen, not part of the layout: declare it where the state that opens it lives (`if (showDialog) AlertDialog(…)`). The dialog's accessible name is `title` (or `text`); the `iconContentDescription` field is the one of the `icon` part. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "notes": "Stable, no opt-in: use the overload with `confirmButton` (the `content` one is `@Deprecated` and experimental). `AlertDialog(onDismissRequest = { … }, confirmButton = { TextButton(onClick = { … }) { Text(<confirmButton>) } }, dismissButton = { TextButton(onClick = { … }) { Text(<dismissButton>) } }, icon = { … }, title = { Text(<title>) }, text = { Text(<text>) })`. `dismissButton`, `icon`, `title` and `text` are emitted only when the field is filled (the parameters are optional and `null` by default). `onDismissRequest` closes the dialog (clears the state that shows it) and is not called by the buttons. With `icon` filled: `icon = { Icon(Icons.Filled.<icon>, contentDescription = <iconContentDescription>) }` (without `iconContentDescription`, pass `null`); with an icon, the title is centered. The width goes from 280 to 560 dp by content and the dialog is a window over the screen, not part of the layout: declare it where the state that opens it lives (`if (showDialog) AlertDialog(…)`). The dialog's accessible name is `title` (or `text`); the `iconContentDescription` field is the one of the `icon` part. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\"). A child marking in the `icon`, `title` or `text` slot is written inside that lambda instead of the field's. The dialog has no scroll of its own: long `text` content takes `Modifier.verticalScroll(rememberScrollState())`.",
               "variants": {
                 "field": "composable",
                 "cases": {
@@ -32664,7 +32669,9 @@
                       "text": null
                     },
                     "slots": {
-                      "content": null
+                      "icon": null,
+                      "title": null,
+                      "text": null
                     }
                   }
                 }
@@ -32851,7 +32858,9 @@
                 }
               },
               "slots": {
-                "content": "text"
+                "icon": "icon",
+                "title": "title",
+                "text": "text"
               }
             }
           },
@@ -32897,18 +32906,6 @@
               }
             }
           ],
-          "notices": [
-            {
-              "kind": "diverges",
-              "message": "compose: with an icon and a multi-line title Compose left-aligns the lines in a centered title box, the drawing centers each line; check the title on screen",
-              "ref": "docs/alert-dialog.md"
-            },
-            {
-              "kind": "diverges",
-              "message": "compose: `title`, `text` and `icon` accept any composable and scroll only with `verticalScroll`; the drawing grows with the text and draws only text and an icon",
-              "ref": "docs/alert-dialog.md"
-            }
-          ],
           "accessibility": {
             "role": "dialog",
             "label": {
@@ -32929,9 +32926,34 @@
           },
           "slots": [
             {
-              "id": "content",
-              "name": "Content",
-              "description": "Body below the title. Empty draws `text`."
+              "id": "icon",
+              "name": "Icon",
+              "description": "The `icon` of the dialog. Empty draws the `icon` field.",
+              "accepts": ["icon", "image"],
+              "max": 1
+            },
+            {
+              "id": "title",
+              "name": "Title",
+              "description": "The `title` of the dialog. Empty draws the `title` field.",
+              "accepts": ["text", "row"],
+              "max": 1
+            },
+            {
+              "id": "text",
+              "name": "Text",
+              "description": "The `text` of the dialog, the body below the title. Empty draws the `text` field.",
+              "accepts": [
+                {
+                  "layer": "layout"
+                },
+                {
+                  "layer": "content"
+                },
+                {
+                  "layer": "components"
+                }
+              ]
             }
           ]
         },
@@ -33090,6 +33112,18 @@
                 "surfaceContainerHighest"
               ],
               "description": "Border color of the menu (Compose's `border = BorderStroke(width, color)`), drawn only with `borderWidth`. Empty = outline."
+            },
+            {
+              "key": "offsetX",
+              "label": "offsetX",
+              "type": "number",
+              "description": "Horizontal offset of the menu from its anchor, in dp (the `x` of Compose's `offset: DpOffset`). Empty = 0. Only applies to the DropdownMenu."
+            },
+            {
+              "key": "offsetY",
+              "label": "offsetY",
+              "type": "number",
+              "description": "Vertical offset of the menu from its anchor, in dp (the `y` of Compose's `offset: DpOffset`). Empty = 0. Only applies to the DropdownMenu."
             }
           ],
           "code": {
@@ -33103,9 +33137,11 @@
                 "tonalElevation": "tonalElevation",
                 "shadowElevation": "shadowElevation",
                 "borderWidth": "border.width",
-                "borderColor": "border.color"
+                "borderColor": "border.color",
+                "offsetX": "offset.x",
+                "offsetY": "offset.y"
               },
-              "notes": "Stable, no opt-in. The menu is a popup anchored to the composable where it is declared: put it in a `Box` next to the anchor element (the `IconButton` that opens it) and connect `expanded` to a screen state (`var expanded by remember { mutableStateOf(<expanded>) }`), with `onDismissRequest = { expanded = false }`. The items are the child markings (`dropdown-menu-item`, `divider` or `text`), written inside `DropdownMenu { … }`, each one as its own call. The width goes from 112 to 280 dp by content. Anchored (`anchor`, side `bottom`, alignment `start`), the menu opens right below the element, aligned to its start, and above it without room, as Compose does; the default `offset` is `DpOffset(0.dp, 0.dp)`.",
+              "notes": "Stable, no opt-in. The menu is a popup anchored to the composable where it is declared: put it in a `Box` next to the anchor element (the `IconButton` that opens it) and connect `expanded` to a screen state (`var expanded by remember { mutableStateOf(<expanded>) }`), with `onDismissRequest = { expanded = false }`. The items are the child markings (`dropdown-menu-item`, `divider` or `text`), written inside `DropdownMenu { … }`, each one as its own call. The width goes from 112 to 280 dp by content. Anchored (`anchor`, side `bottom`, alignment `start`), the menu opens right below the element, aligned to its start, and above it without room, as Compose does; the default `offset` is `DpOffset(0.dp, 0.dp)`; `offsetX` and `offsetY` are its `x` and `y`, and `DpOffset` takes both, so pass `0.dp` for the empty one.",
               "variants": {
                 "field": "composable",
                 "cases": {
@@ -33119,7 +33155,9 @@
                       "tonalElevation": null,
                       "shadowElevation": null,
                       "borderWidth": null,
-                      "borderColor": null
+                      "borderColor": null,
+                      "offsetX": null,
+                      "offsetY": null
                     }
                   }
                 }
@@ -33213,10 +33251,13 @@
               "formats": {
                 "tonalElevation": "{value}.dp",
                 "shadowElevation": "{value}.dp",
-                "borderWidth": "{value}.dp"
+                "borderWidth": "{value}.dp",
+                "offsetX": "{value}.dp",
+                "offsetY": "{value}.dp"
               },
               "calls": {
-                "border": "BorderStroke"
+                "border": "BorderStroke",
+                "offset": "androidx.compose.ui.unit.DpOffset"
               },
               "slots": {
                 "content": "content"
@@ -33249,7 +33290,7 @@
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: item text over 280 wraps and the menu hugs the widest line (Compose keeps 280); a long menu does not scroll.",
+              "message": "compose: a long menu does not scroll",
               "ref": "docs/dropdown-menu.md"
             }
           ],

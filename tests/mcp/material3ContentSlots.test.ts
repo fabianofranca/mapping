@@ -77,10 +77,10 @@ const TREES: Record<
   },
   'alert-dialog': {
     tree: node('alert-dialog', { title: 'Discard draft?' }, undefined, [
-      node('button', { contentText: 'Keep' }, 'content'),
-      node('button', { contentText: 'Discard' }, 'content'),
+      node('button', { contentText: 'Keep' }, 'text'),
+      node('button', { contentText: 'Discard' }, 'text'),
     ]),
-    slot: 'content',
+    slot: 'text',
     parameter: 'text',
     inside: ['button', 'button'],
   },
@@ -117,9 +117,11 @@ describe.each(Object.keys(TREES))('%s: a child in the content slot', (id) => {
     const parent = markingOf(project, root!.ref!);
     const children = project.markings.filter((m) => m.parentId === parent.id);
     expect(children.length).toBe(inside.length);
-    // A type with a single slot never stores `slot` (docs/FORMAT.md, v27); `list-item` has two.
+    // A type with a single slot never stores `slot` (docs/FORMAT.md, v27); `list-item` and the dialog have more.
     for (const child of children)
-      expect(child.slot, id).toBe(id === 'list-item' ? slot : undefined);
+      expect(child.slot, id).toBe(
+        id === 'list-item' || id === 'alert-dialog' ? slot : undefined,
+      );
   });
 
   it(`get_code_hints places them in \`${parameter}\``, async () => {

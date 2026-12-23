@@ -636,6 +636,9 @@ function exprFeatures(value: unknown, out: Set<string>, inCondition = false): vo
   if (!isRec(value)) return;
   if (inCondition || Object.keys(value).some((k) => DIRECT_CONDITION_OPS.includes(k))) {
     for (const op of CONDITION_OPS) if (op in value) out.add(`cond.${op}`);
+    // A measured operand of a comparison (`{ "$gt": [{ "$lines": "x" }, 1] }`) is a use of the operator too.
+    for (const operand of Object.values(value).flat())
+      if (isRec(operand) && '$lines' in operand) out.add('expr.$lines');
     if ('$not' in value) exprFeatures(value.$not, out, true);
     for (const op of ['$and', '$or']) {
       if (Array.isArray(value[op])) {

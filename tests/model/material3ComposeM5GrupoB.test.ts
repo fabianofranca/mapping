@@ -238,14 +238,15 @@ describe('M5 group B — tooltip', () => {
         mode,
       );
       const button = box(d, NAMES.actionButton);
-      expect([button.x, button.y, button.height]).toEqual([16, 78, 40]);
+      // The 40 button is centered in its 48 touch target (C4 of #5493).
+      expect([button.x, button.y, button.height]).toEqual([16, 82, 40]);
       const label = textIn(d, NAMES.actionButton)!;
       expect(fontOf(label)).toEqual(scale('label-large'));
       expect(solid(label.fills)).toBe(tok('primary', mode));
       expect(absOf(d, label).x).toBe(16 + 12);
       expect(button.width).toBe(12 + absOf(d, label).width + 12);
-      // 78 + 40 + ActionLabelBottomPadding (8)
-      expect(box(d, 'rich').height).toBe(126);
+      // 78 + 48 + ActionLabelBottomPadding (8)
+      expect(box(d, 'rich').height).toBe(134);
     }
   });
 
@@ -254,8 +255,8 @@ describe('M5 group B — tooltip', () => {
     // MC5 (#1033): the text box carries baselinePadding 24 and 21 (16 plus the 5 from the baseline to the end)
     const body = textIn(d, NAMES.text)!;
     expect([absOf(d, body).y, body.style.baselineTop]).toEqual([0, 24]);
-    expect(box(d, NAMES.actionButton).y).toBe(9 + 20 + 16);
-    expect(box(d, 'rich').height).toBe(9 + 20 + 16 + 40 + 8);
+    expect(box(d, NAMES.actionButton).y).toBe(9 + 20 + 16 + 4);
+    expect(box(d, 'rich').height).toBe(9 + 20 + 16 + 48 + 8);
   });
 
   it('the default and the examples keep the minSize 40 × 24 and draw without a clipping warning', () => {
