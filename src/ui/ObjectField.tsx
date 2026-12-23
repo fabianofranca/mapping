@@ -20,7 +20,7 @@ import {
   useChangedOnly,
   useDetailsExtension,
 } from './DetailsExtension';
-import { useEditor } from './EditorContext';
+import { useEditor, useScratchFlag } from './EditorContext';
 import type { FieldContext } from './FieldEditors';
 import { FieldGroup } from './FieldGroups';
 import { Icon } from './icons';
@@ -140,6 +140,7 @@ export function ObjectField(props: ObjectFieldProps) {
   const { ui } = useEditor();
   const ext = useDetailsExtension();
   const draft = useDraft();
+  const scratch = useScratchFlag();
   const issues = useFieldIssues(annotation.id);
   const resolved = typeOfAnnotation(project, annotation);
   const key = pathText(path);
@@ -155,7 +156,7 @@ export function ObjectField(props: ObjectFieldProps) {
       object={{ nested: path.length > 1, fieldKey: key }}
       pending={pending ? t('typed.object.pending') : null}
       menu={
-        (ext ?? draft) ? undefined : (
+        (ext ?? draft ?? scratch) ? undefined : (
           <ObjectMenu annotationId={annotation.id} fieldKey={key} label={label} />
         )
       }

@@ -5,7 +5,7 @@ import { isTagIdList } from '../model/fieldValues';
 import { fold } from '../model/fold';
 import type { SpecTagSetField } from '../model/spec';
 import { tagsOfSet } from '../model/tags';
-import { useEditor } from './EditorContext';
+import { useEditor, useScratchFlag } from './EditorContext';
 import { useDraft, useFieldActions, useFieldProject } from './fieldActions';
 import { Button, IconButton, TextField } from './controls';
 
@@ -209,6 +209,9 @@ function TagListFoot({
   readonly empty: boolean;
   readonly onConfigure: () => void;
 }) {
+  // The Catalog Playground's tags live in memory only: there is nothing to configure.
+  const scratch = useScratchFlag();
+  if (scratch) return null;
   if (drafting) {
     return empty ? <p class="muted tag-options-empty">{t('tags.noMatch')}</p> : null;
   }

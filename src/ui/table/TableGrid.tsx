@@ -29,6 +29,7 @@ import {
   type TableRowsExtra,
 } from '../DetailsExtension';
 import { Dialog } from '../Dialog';
+import { useScratchFlag } from '../EditorContext';
 import { SimpleEditor, type SimpleEditorProps } from '../FieldEditors';
 import { useFocusRequest } from '../focus';
 import { Icon } from '../icons';
@@ -910,6 +911,8 @@ function RowMenu({
 }) {
   const { rows, readOnly, rowMenuItems } = ctx.props;
   const { menuButtons, move, remove } = ctx;
+  // The Catalog Playground has no row menu (decision 17 of #5789).
+  if (useScratchFlag()) return null;
   return (
     <ActionMenu
       label={t('typed.rowActions', { row: name })}

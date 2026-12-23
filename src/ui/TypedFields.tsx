@@ -25,7 +25,7 @@ import { useCiteMenuItems } from './CiteMenuItems';
 import { IconButton, Tooltip } from './controls';
 import { classes } from './controls/classes';
 import { drawnValue, useDetailsExtension } from './DetailsExtension';
-import { useEditor } from './EditorContext';
+import { useEditor, useScratchFlag } from './EditorContext';
 import { useDraft, useFieldActions, useFieldIssues } from './fieldActions';
 import { Icon } from './icons';
 import { linkedFieldTargets } from './linkedRef';
@@ -56,6 +56,7 @@ export function TypedField({
   const editor = useEditor();
   const ext = useDetailsExtension();
   const draft = useDraft();
+  const scratch = useScratchFlag();
   const id = useId();
   const citeItems = useCiteMenuItems();
   const { project, annotation, readOnly } = ctx;
@@ -65,6 +66,7 @@ export function TypedField({
   const key = pathText(path);
   const topLevel = inside.length === 0;
   if (field.type === 'table') {
+    if (scratch) return <>{scratch.renderTable(field, path)}</>;
     return topLevel ? (
       <TableField field={field} {...ctx} />
     ) : (
@@ -99,8 +101,9 @@ export function TypedField({
       focusKey={key}
       fieldKey={key}
       menu={
-        // In the review the label column belongs to the change marker, and a draft is not citable: no menu.
-        (ext ?? draft) ? undefined : (
+        // In the review the label column belongs to the change marker, a draft is not citable and nothing of the
+        // Catalog Playground is in the project: no menu.
+        (ext ?? draft ?? scratch) ? undefined : (
           <ActionMenu
             label={t('cite.fieldActions', { name: label })}
             items={citeItems(
@@ -291,6 +294,9 @@ function RefField({
   const actions = useFieldActions();
   const { project, annotation, readOnly } = ctx;
   const followRef = useFollowRef(ctx.onGoToAnnotation);
+  const scratch = useScratchFlag();
+  // With no project behind the scratch there is nothing to point at.
+  const off = scratch?.hasProject === false;
   const [picking, setPicking] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const stored = getIn(annotation.values?.[path[0] ?? field.key], path.slice(1));
@@ -353,7 +359,8 @@ function RefField({
                 : { kind: 'value', value: text, layer: layer?.name },
           )}
           aria-keyshortcuts={ariaKeys(SHORTCUT_LABELS.pickRef)}
-          disabled={readOnly}
+          disabled={readOnly || off}
+          title={off ? t('typedForm.refUnavailable') : undefined}
           onClick={(e) => {
             if ((e.ctrlKey || e.metaKey) && target) goTo();
             else open();
@@ -368,7 +375,8 @@ function RefField({
         icon="externalLink"
         label={t('ref.goTo')}
         shortcut={t('ref.goToShortcut')}
-        disabled={!target}
+        // The scratch project has no canvas to go to.
+        disabled={!target || scratch !== undefined}
         onClick={goTo}
       />
       <IconButton
