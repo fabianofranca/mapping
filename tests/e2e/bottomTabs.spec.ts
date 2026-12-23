@@ -1,15 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureZip } from './proposalFixture';
 
-// Bottom window: the six tabs stay visible and clickable at 900 and 1280 px, with
+// Bottom window: the tabs stay visible and clickable at 900 and 1280 px, with
 // any one of them active; the header actions never cover another tab.
 
 const SHOTS = process.env.LAYOUT_SHOTS ?? '';
-const TABS = ['Incomplete', 'Diagnostics', 'Proposals', 'Comments', 'Table'] as const;
+const TABS = ['Incomplete', 'Proposals', 'Comments', 'Table'] as const;
 // Shortcut of each tab (Ctrl+Shift+N).
 const KEYS: Record<(typeof TABS)[number], string> = {
   Incomplete: '5',
-  Diagnostics: '6',
   Proposals: '7',
   Comments: '0',
   // Table has no shortcut: it opens from the strip.
@@ -31,7 +30,7 @@ async function open(page: Page): Promise<void> {
 }
 
 for (const width of [900, 1280]) {
-  test(`the six bottom window tabs stay in view at ${width} px`, async ({ page }) => {
+  test(`the bottom window tabs stay in view at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 860 });
     await open(page);
     for (const active of TABS) {
@@ -39,7 +38,7 @@ for (const width of [900, 1280]) {
       else await page.locator(`[data-strip-window="${active.toLowerCase()}"]`).click();
       const tablist = page
         .getByRole('tablist')
-        .filter({ has: page.getByRole('tab', { name: 'Diagnostics' }) });
+        .filter({ has: page.getByRole('tab', { name: 'Proposals' }) });
       await expect(tablist).toBeVisible();
       await expect(
         tablist.getByRole('tab', { name: active, exact: false }),
@@ -66,7 +65,7 @@ for (const width of [900, 1280]) {
 }
 
 // CL1 (1.1): the counter does not stick to the label (4px gap, `--space-1`) and, in the worst case (counter
-// on the tabs with a label, the Notices one with 2 digits), the six tabs stay whole at 900 and 1280 px.
+// on the tabs with a label, the Incomplete one with 2 digits), the tabs stay whole at 900 and 1280 px.
 const MIN_GAP = 4;
 
 for (const width of [900, 1280]) {
@@ -75,21 +74,21 @@ for (const width of [900, 1280]) {
   }) => {
     await page.setViewportSize({ width, height: 860 });
     await open(page);
-    await page.keyboard.press('Control+Shift+6');
+    await page.keyboard.press('Control+Shift+7');
     const tablist = page
       .getByRole('tablist')
-      .filter({ has: page.getByRole('tab', { name: 'Diagnostics' }) });
+      .filter({ has: page.getByRole('tab', { name: 'Proposals' }) });
     await expect(tablist).toBeVisible();
     const metrics = await tablist.evaluate((list) => {
       const tabs = [...list.querySelectorAll<HTMLElement>('[role=tab]')];
-      // The worst case: counter on every tab with a label (the Notices one with 2 digits).
+      // The worst case: counter on every tab with a label (the List one with 2 digits).
       for (const tab of tabs) {
         if (tab.querySelector('.tab-badge, .tab-alert')) continue;
         // The icon-only tab (Comments) has no label: it stays out of the worst case.
         if (!(tab.textContent ?? '').trim()) continue;
         const badge = document.createElement('span');
         badge.className = 'tab-badge';
-        badge.textContent = (tab.textContent ?? '').startsWith('Notices') ? '12' : '9';
+        badge.textContent = (tab.textContent ?? '').startsWith('List') ? '12' : '9';
         tab.append(badge);
       }
       const range = document.createRange();
@@ -114,14 +113,14 @@ for (const width of [900, 1280]) {
     // No horizontal scroll: neither the first nor the last tab is cut off.
     expect(metrics.overflow, metrics.sizes).toBe(false);
     const withText = metrics.rows.filter((r) => r.gap !== null);
-    expect(withText.length).toBeGreaterThanOrEqual(width === 900 ? 2 : 5);
+    expect(withText.length).toBeGreaterThanOrEqual(width === 900 ? 2 : 3);
     for (const row of withText)
       expect(row.gap, `label and counter: ${row.name}`).toBeGreaterThanOrEqual(MIN_GAP);
   });
 }
 
-// AI1: 8px between the visible contents of neighboring tabs at every width; Notices and
-// Diagnostics are icon-only in the narrow bottom window (900 px) and labeled at 1280 px.
+// AI1: 8px between the visible contents of neighboring tabs at every width; Table
+// is icon-only in the narrow bottom window (900 px) and labeled at 1280 px.
 const GAP = 8;
 
 for (const width of [900, 1280]) {
@@ -130,10 +129,10 @@ for (const width of [900, 1280]) {
   }) => {
     await page.setViewportSize({ width, height: 860 });
     await open(page);
-    await page.keyboard.press('Control+Shift+6');
+    await page.keyboard.press('Control+Shift+7');
     const tablist = page
       .getByRole('tablist')
-      .filter({ has: page.getByRole('tab', { name: 'Diagnostics' }) });
+      .filter({ has: page.getByRole('tab', { name: 'Proposals' }) });
     await expect(tablist).toBeVisible();
     const info = await tablist.evaluate((list) => {
       const tabs = [...list.querySelectorAll<HTMLElement>('[role=tab]')];
@@ -149,7 +148,7 @@ for (const width of [900, 1280]) {
         };
       });
       const gaps = edges.slice(1).map((e, i) => e.left - edges[i]!.right);
-      const compact = ['Notices', 'Diagnostics', 'Table'].map((name) => {
+      const compact = ['Table'].map((name) => {
         const tab = tabs.find((x) =>
           (x.getAttribute('aria-label') ?? '').startsWith(name),
         )!;

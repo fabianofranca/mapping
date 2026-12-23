@@ -240,8 +240,6 @@ describe('derived.auditFindings and the counts', () => {
     const p = a11yPut(a11yWorld(3), 'button', 'A', small, { label: 'Buy' });
     const { derived } = setup(p);
     expect(derived.auditedCount.value).toBe(1);
-    expect(derived.auditList.value).toHaveLength(1);
-    expect(derived.auditedCount.value).toBe(derived.auditList.value.length);
   });
 
   it('keeps the same map while the findings do not change', () => {

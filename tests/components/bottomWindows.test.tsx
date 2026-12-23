@@ -3,13 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../src/i18n';
 import { locale } from '../../src/store/settings';
-import { diagnosticsUnseen, markDiagnosticsSeen } from '../../src/store/diagnostics';
 import {
   hideToolWindow,
   isToolWindowOpen,
   showToolWindow,
 } from '../../src/store/toolWindows';
-import { DiagnosticsView } from '../../src/ui/DiagnosticsView';
 import { EditorContext } from '../../src/ui/EditorContext';
 import { IncompleteView } from '../../src/ui/IncompleteView';
 import { ToolStrip } from '../../src/ui/ToolStrip';
@@ -19,14 +17,12 @@ import { sampleProject } from '../model/fixtures';
 import { cadastroProject } from '../model/specFixtures';
 import { createHarness, type Harness } from './harness';
 
-// Bottom window (R7): Incomplete (B5) and Diagnostics (B4).
+// Bottom window (R7): Incomplete (B5).
 // pt-BR kept: shared fixture data (Porta, Maçaneta, Vidros, amassado, trinca, Título, Clique) asserted by tests/model
 
 beforeEach(() => {
   locale.value = 'en-US';
   clearReportedErrors();
-  markDiagnosticsSeen();
-  hideToolWindow('diagnostics');
   hideToolWindow('incomplete');
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
@@ -91,32 +87,6 @@ function derivedCount(harness: Harness): number {
   return [...issues.values()].reduce((sum, list) => sum + list.length, 0);
 }
 
-describe('Diagnostics (B4)', () => {
-  it('shows the log in a table, from the newest to the oldest', () => {
-    reportError('save', new Error('first'));
-    reportError('folder.write', new Error('second'));
-    const harness = createHarness(sampleProject());
-    withContext(harness, <DiagnosticsView />);
-    const rows = within(screen.getByRole('table')).getAllByRole('row');
-    expect(rows[1]?.textContent).toContain('second');
-    expect(rows[2]?.textContent).toContain('first');
-  });
-
-  it('with no errors it says so', () => {
-    const harness = createHarness(sampleProject());
-    withContext(harness, <DiagnosticsView />);
-    expect(screen.getByText(t('diagnostics.empty'))).toBeTruthy();
-  });
-
-  it('with the window in view the errors count as seen', () => {
-    reportError('save', new Error('failed'));
-    expect(diagnosticsUnseen.value).toBe(true);
-    const harness = createHarness(sampleProject());
-    withContext(harness, <DiagnosticsView />);
-    expect(diagnosticsUnseen.value).toBe(false);
-  });
-});
-
 describe('bottom window: tabs and strip', () => {
   it('the tabs switch windows and the window closes from the header', async () => {
     const harness = createHarness(sampleProject());
@@ -131,15 +101,13 @@ describe('bottom window: tabs and strip', () => {
     // Comments is only an icon and a count: the name comes from the `aria-label`.
     expect(tabs.map((tab) => tab.getAttribute('aria-label') ?? tab.textContent)).toEqual([
       t('incomplete.title'),
-      t('notices.title'),
-      t('diagnostics.title'),
       t('proposals.title'),
       t('comments.title'),
       t('tableWindow.title'),
     ]);
     expect(tabs[0]?.getAttribute('aria-selected')).toBe('true');
     await userEvent.click(tabs[1]!);
-    expect(isToolWindowOpen('notices')).toBe(true);
+    expect(isToolWindowOpen('proposals')).toBe(true);
     expect(isToolWindowOpen('incomplete')).toBe(false);
   });
 
@@ -174,28 +142,6 @@ describe('bottom window: tabs and strip', () => {
     ).toBe(false);
   });
 
-  it('Notices and Diagnostics render the label in .tab-label and an icon (compact)', () => {
-    const harness = createHarness(sampleProject());
-    showToolWindow('incomplete');
-    withContext(
-      harness,
-      <ToolWindow id="incomplete">
-        <p>content</p>
-      </ToolWindow>,
-    );
-    for (const title of [t('notices.title'), t('diagnostics.title')]) {
-      const tab = screen
-        .getAllByRole('tab')
-        .find((el) => (el.getAttribute('aria-label') ?? el.textContent) === title)!;
-      expect(tab.querySelector('.tab-label')?.textContent).toBe(title);
-      expect(tab.querySelector('svg.icon')).toBeTruthy();
-      expect(tab.getAttribute('aria-label')).toBe(title);
-    }
-    // Incomplete keeps no icon.
-    const incomplete = screen.getByRole('tab', { name: t('incomplete.title') });
-    expect(incomplete.querySelector('svg.icon')).toBeNull();
-  });
-
   it('the strip has a Table button; opening it selects the Table tab (compact, no shortcut number)', async () => {
     const harness = createHarness(sampleProject());
     const { container } = withContext(
@@ -220,32 +166,11 @@ describe('bottom window: tabs and strip', () => {
     hideToolWindow('table');
   });
 
-  it('a new error lights the dot on the strip and the tab; viewing the window clears it', async () => {
+  it('no strip button has an alert dot after an error (stage #5758, decision 13)', async () => {
     const harness = createHarness(sampleProject());
-    showToolWindow('incomplete');
-    withContext(
-      harness,
-      <>
-        <ToolStrip side="left" />
-        <ToolWindow id="incomplete">
-          <p>content</p>
-        </ToolWindow>
-      </>,
-    );
-    const name = t('diagnostics.title');
-    const stripButton = () =>
-      screen.getByRole('button', {
-        name: new RegExp(`^${name}`),
-      });
-    expect(stripButton().getAttribute('aria-label')).toBe(name);
+    const { container } = withContext(harness, <ToolStrip side="left" />);
     reportError('save', new Error('failed'));
-    await vi.waitFor(() =>
-      expect(stripButton().getAttribute('aria-label')).toContain(t('diagnostics.unseen')),
-    );
-    await userEvent.click(stripButton());
-    expect(isToolWindowOpen('diagnostics')).toBe(true);
-    // Open, the name stays the same; only aria-pressed changes.
-    expect(stripButton().getAttribute('aria-label')).toBe(name);
-    expect(stripButton().getAttribute('aria-pressed')).toBe('true');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(container.querySelectorAll('.icon-button-alert')).toHaveLength(0);
   });
 });

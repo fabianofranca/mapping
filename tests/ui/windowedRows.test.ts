@@ -8,7 +8,7 @@ import {
 } from '../../src/ui/windowedRows';
 
 // The flat rows of the tables (stage #4262, LW1): the order and the keys of the nested tbody rows of
-// the List, Incomplete and Notices, and the segments the window draws (spacers and runs by group).
+// the List and Incomplete, and the segments the window draws (spacers and runs by group).
 
 interface Group {
   readonly id: string;
@@ -89,16 +89,6 @@ describe('groupedRows', () => {
       (g.id === 'I1' ? ['an-1', 'an-2'] : ['an-3']).map((k) => ({ key: k, data: k })),
     );
     expect(keysOf(rows)).toEqual(['group:I1', 'an-1', 'an-2', 'group:canvas', 'an-3']);
-  });
-
-  it('Notices: a single accessibility group', () => {
-    const groups: Group[] = [{ id: 'accessibility', rows: [] }];
-    const rows = groupedRows(groups, groupKey, () => [
-      { key: 'contrast:m1', data: 'x' },
-      { key: 'name:m2', data: 'y' },
-    ]);
-    expect(keysOf(rows)).toEqual(['group:accessibility', 'contrast:m1', 'name:m2']);
-    expect(new Set(rows.map((r) => r.group))).toEqual(new Set(['accessibility']));
   });
 
   it('no groups, no rows', () => {

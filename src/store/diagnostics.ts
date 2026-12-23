@@ -1,22 +1,4 @@
-import { computed, signal, type ReadonlySignal } from '@preact/signals';
-import { reportedErrors, type ReportedError } from '../utils/report';
-
-// Diagnostics "Seen until" (B4): the last error the user has already seen. While the
-// log has a newer error, the strip shows the alert dot. UI state
-// (per browser session): outside the project, the history and `localStorage`.
-
-const seen = signal<ReportedError | null>(null);
-
-/** There is a logged error that has not been seen yet (the Diagnostics window was not open). */
-export const diagnosticsUnseen: ReadonlySignal<boolean> = computed(() => {
-  const last = reportedErrors.value.at(-1);
-  return last !== undefined && last !== seen.value;
-});
-
-/** Marks all the errors logged so far as seen. */
-export function markDiagnosticsSeen(): void {
-  seen.value = reportedErrors.peek().at(-1) ?? null;
-}
+import { signal, type ReadonlySignal } from '@preact/signals';
 
 // Remote image failures and blocks in Diagnostics (RI3). In memory, per session.
 export type RemoteImageIssueReason =

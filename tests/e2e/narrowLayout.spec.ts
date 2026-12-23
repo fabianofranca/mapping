@@ -65,10 +65,10 @@ function expectNoOverlap(list: readonly Box[]): void {
 
 test('bottom window tabs do not go under the actions', async ({ page }) => {
   await open(page);
-  await page.keyboard.press('Control+Shift+6');
-  const win = page.locator('[data-window="diagnostics"]');
+  await page.keyboard.press('Control+Shift+7');
+  const win = page.locator('[data-window="proposals"]');
   await expect(win).toBeVisible();
-  await shot(page, 'diagnostics');
+  await shot(page, 'proposals');
   const tablist = win.getByRole('tablist');
   const strip = (await boxes(tablist))[0]!;
   // Window too narrow even for the tabs: only they scroll (nothing is drawn outside the strip).
@@ -84,8 +84,8 @@ test('bottom window tabs do not go under the actions', async ({ page }) => {
 test('bottom window at 900 px: whole tabs, actions covering none', async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 720 });
   await open(page);
-  await page.keyboard.press('Control+Shift+6');
-  const win = page.locator('[data-window="diagnostics"]');
+  await page.keyboard.press('Control+Shift+7');
+  const win = page.locator('[data-window="proposals"]');
   await expect(win).toBeVisible();
   const tablist = win.getByRole('tablist');
   expect(await tablist.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(false);
@@ -99,13 +99,13 @@ test('the chosen tab stays visible when the tab list is narrowed afterwards', as
 }) => {
   await page.setViewportSize({ width: 1400, height: 860 });
   await open(page);
-  await page.keyboard.press('Control+Shift+6');
-  // The tabs belong to the same bottom window: the list is the one with the Diagnostics tab.
+  await page.keyboard.press('Control+Shift+7');
+  // The tabs belong to the same bottom window: the list is the one with the Proposals tab.
   const tablist = page
     .getByRole('tablist')
-    .filter({ has: page.getByRole('tab', { name: 'Diagnostics' }) });
+    .filter({ has: page.getByRole('tab', { name: 'Proposals' }) });
   await expect(tablist).toBeVisible();
-  // Wide: all tabs fit and Diagnostics is chosen.
+  // Wide: all tabs fit and Proposals is chosen.
   expect(await tablist.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(false);
   // Narrows the strip afterwards (what a smaller window does); the CSP forbids inline <style>,
   // the CSSOM (adopted sheet) is allowed.
@@ -197,8 +197,8 @@ test('windows opened wide and then narrowing the window: nothing falls off the s
   });
   await page.setViewportSize({ width: 1540, height: 860 });
   await open(page);
-  await page.keyboard.press('Control+Shift+6');
-  await expect(page.locator('[data-window="diagnostics"]')).toBeVisible();
+  await page.keyboard.press('Control+Shift+7');
+  await expect(page.locator('[data-window="proposals"]')).toBeVisible();
   expect((await page.locator('[data-window="details"]').boundingBox())!.width).toBe(560);
   for (const width of [1100, 902, 900]) {
     await page.setViewportSize({ width, height: 860 });
@@ -206,7 +206,7 @@ test('windows opened wide and then narrowing the window: nothing falls off the s
     await expect
       .poll(async () => {
         const out: number[] = [];
-        for (const id of ['tree', 'details', 'diagnostics']) {
+        for (const id of ['tree', 'details', 'proposals']) {
           const b = (await page.locator(`[data-window="${id}"]`).boundingBox())!;
           out.push(b.x + b.width);
         }

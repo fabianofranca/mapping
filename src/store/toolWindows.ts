@@ -9,15 +9,13 @@ import { readSetting, writeSetting } from '../utils/safeStorage';
 
 /**
  * Available windows. The bottom window has one tab per window: Incomplete,
- * Warnings, Diagnostics and Proposals (stage 4).
+ * Proposals (stage 4), Comments, History and Table.
  */
 export const TOOL_WINDOWS = [
   'tree',
   'details',
   'conversation',
   'incomplete',
-  'notices',
-  'diagnostics',
   'proposals',
   'comments',
   'history',
@@ -36,8 +34,6 @@ export const WINDOW_SIDE: Readonly<Record<ToolWindowId, ToolWindowSide>> = {
   details: 'right',
   conversation: 'right',
   incomplete: 'bottom',
-  notices: 'bottom',
-  diagnostics: 'bottom',
   proposals: 'bottom',
   comments: 'bottom',
   history: 'bottom',
@@ -49,9 +45,9 @@ export const WINDOW_SIDE: Readonly<Record<ToolWindowId, ToolWindowSide>> = {
 /**
  * Shortcut number of each window (Ctrl+Shift+N, and Alt+N where the browser allows it).
  * The numbering is that of the DS 2.0 Shortcuts section: Tree 1, Details 3 (the 2 was the Layers window, removed in stage #3180), and in the
- * bottom window Incomplete 5, Diagnostics 6 and Proposals 7; the Catalog
- * (Library stage, B5, which keeps B3's palette as a tab) is 9. The 8, vacant since B3,
- * is the Warnings window (stage #486), which sits in the tab between Incomplete and Diagnostics.
+ * bottom window Incomplete 5 and Proposals 7; the Catalog (Library stage, B5,
+ * which keeps B3's palette as a tab) is 9. The 4, 6 and 8 are free: the List, Diagnostics and
+ * Notices windows left (stage #5758).
  * The 0 is the Comments window (Comments stage), the last tab of the bottom window.
  * The Conversation window has no number (`null`): it opens from the strip or from a conversation.
  * The History window has none either: it opens from the strip.
@@ -62,8 +58,6 @@ export const WINDOW_NUMBER: Readonly<Record<ToolWindowId, number | null>> = {
   // The Conversation window has no number: 0 to 9 are all taken (stage #1881, decision 3).
   conversation: null,
   incomplete: 5,
-  notices: 8,
-  diagnostics: 6,
   proposals: 7,
   comments: 0,
   // The History window has no number either (stage #3219, decision 14): it opens from the strip.

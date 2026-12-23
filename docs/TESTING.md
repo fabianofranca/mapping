@@ -11308,7 +11308,7 @@ LANGUAGE=pt_BR:pt GTK_A11Y=atspi ACCESSIBILITY_ENABLED=1 nohup "$CHROME_BIN" --n
 
 ### Misleading selectors and names
 
-- **Windows:** each tool window is a `section` with `[data-window=tree|details|incomplete|notices|diagnostics|proposals|catalog]` (use one value at a time: `[data-window="tree"]`). The left column's windows are exclusive: `Ctrl+Shift+1` and `Ctrl+Shift+9` swap the Tree for the Catalog, which comes back on the **Components** tab.
+- **Windows:** each tool window is a `section` with `[data-window=tree|details|incomplete|proposals|comments|catalog|table]` (use one value at a time: `[data-window="tree"]`). The left column's windows are exclusive: `Ctrl+Shift+1` and `Ctrl+Shift+9` swap the Tree for the Catalog, which comes back on the **Components** tab.
 - **Repeated names and the locator that works** (checked in `src/ui/`; `cloud.mjs find <text>` lists the candidates):
   - **Review:** the "New proposal" notice's button is `Review` (`getByRole('button', { name: 'Review', exact: true })`); the one on the row in Proposals is `Review: <title>` (`locator('[data-window="proposals"]').getByRole('button', { name: /^Review: / })`).
   - **Conversations:** there is no bar button; the pins follow **Comments** in the eye's panel (`getByRole('checkbox', { name: 'Comments' })`); the window is **Comments** (`openWindow(page, 'comments')`). `getByText('Conversations')` also matches the section titles.

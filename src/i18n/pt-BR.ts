@@ -89,7 +89,7 @@ export const ptBR: Dictionary = {
   'editor.migrationBackup':
     'Projeto atualizado do formato v{version}; uma cópia do original foi guardada.',
   'editor.repairNotice':
-    'Projeto reparado ao abrir ({count} correção(ões); detalhes no Diagnóstico).',
+    'Projeto reparado ao abrir ({count} correção(ões); detalhes em Configurações › Sobre › Copiar).',
   'editor.repairBackupPending':
     'Uma cópia do original vai para backups/ na primeira gravação.',
   'editor.repairBackupSaved': 'Uma cópia do original foi guardada em backups/.',
@@ -722,22 +722,7 @@ export const ptBR: Dictionary = {
   'spec.failed': 'Não foi possível concluir a operação ({code}).',
   'annotation.untitled': 'Anotação',
   'ref.broken': '(referência quebrada)',
-  'diagnostics.title': 'Diagnóstico',
-  'diagnostics.intro':
-    'Últimos erros tratados pelo app nesta sessão. Copie e cole numa conversa para pedir ajuda.',
-  'diagnostics.empty': 'Nenhum erro registrado.',
-  'diagnostics.copy': 'Copiar',
   'diagnostics.copied': 'Copiado.',
-  'diagnostics.clear': 'Limpar',
-  'diagnostics.col.time': 'Hora',
-  'diagnostics.col.context': 'Contexto',
-  'diagnostics.col.message': 'Mensagem',
-  'diagnostics.unseen': 'há erros novos',
-  'diagnostics.repeated': '({count} vezes)',
-  'diagnostics.library': 'Biblioteca',
-  'diagnostics.libraryHint':
-    'Problemas da cópia da biblioteca aplicada ao abrir o projeto.',
-  'diagnostics.libraryItem': '{name}: {errors} erro(s) e {warnings} aviso(s)',
   'help.open': 'Ajuda',
   'help.about': 'Sobre {name}',
   'dialog.close': 'Fechar diálogo',
@@ -1054,9 +1039,6 @@ export const ptBR: Dictionary = {
   'about.remoteImages': 'Imagens remotas',
   'about.remoteImagesValue': '{count} origens permitidas neste navegador',
   'about.errors': 'Erros nesta sessão: {count}',
-  'diagnostics.remoteImages': 'Imagens remotas',
-  'diagnostics.remoteImagesHint':
-    'Imagens que não foram mostradas nesta sessão e o motivo.',
   'diagnostics.imageReason.blocked-consent': 'origem sem permissão',
   'diagnostics.imageReason.invalid': 'endereço não aceito',
   'diagnostics.imageReason.failed': 'não carregou',
@@ -1109,12 +1091,6 @@ export const ptBR: Dictionary = {
   'notice.since': 'Desde {date}',
   'notice.ref': 'Origem:',
   'notice.column': 'Coluna {column}: {message}',
-  'notices.title': 'Avisos',
-  'notices.empty': 'Nenhum aviso de acessibilidade.',
-  'notices.col.warning': 'Aviso',
-  'notices.accessibility.title': 'Acessibilidade',
-  'notices.accessibility.go': 'Ir para a anotação com aviso de acessibilidade em {name}',
-  'notices.accessibility.count': '{count} aviso(s)',
   'audit.touchTargetSmall':
     '{width} × {height}; mínimo {minWidth} × {minHeight} unidades ({pxWidth} × {pxHeight} px a {density}x)',
   'audit.touchTargetSmallSpacing':
@@ -1123,7 +1099,7 @@ export const ptBR: Dictionary = {
     'Área de toque sobrepõe {name} em {width} × {height} unidades ({pxWidth} × {pxHeight} px a {density}x)',
   'notices.status': 'Avisos: {count}',
   'notices.statusTip':
-    'Abrir a janela Avisos ({count} anotação(ões) com aviso de acessibilidade)',
+    '{count} anotação(ões) com aviso de acessibilidade: selecione o item para ler em Detalhes',
   'typed.chooseTypeTitle': 'Nova anotação em {layer}',
   'typed.chooseTypeHint':
     'Escolha o tipo. Os campos já vêm definidos; é só preencher os valores.',
@@ -1769,10 +1745,6 @@ export const ptBR: Dictionary = {
   'drawingMode.undeclared': '{mode} (não declarado)',
   'drawingMode.containerHint':
     'Fixa o modo dos componentes deste container; "Seguir o projeto" usa o modo do projeto.',
-  'diagnostics.drawingMode': 'Modo do desenho',
-  'diagnostics.drawingModeHint':
-    'O modo continua gravado; sem uma especialização que o declare, o desenho usa o primeiro modo dela.',
-  'diagnostics.modeUndeclared': 'modo {mode} não declarado',
   'containerClass.none': 'Nenhuma',
   'containerClass.chosenHint':
     'Escolhida para este container; um tipo feito para outras classes aparece como incompleto. Nenhuma não verifica nada.',
@@ -1787,16 +1759,6 @@ export const ptBR: Dictionary = {
   'variants.classEntry': '{set}: {class}',
   'variants.missing': 'Falta aqui',
   'variants.missingItem': '{type} (em {variant})',
-  'diagnostics.containerClasses': 'Classes do container',
-  'diagnostics.containerClassesHint':
-    'A escolha continua gravada; sem uma especialização que declare o conjunto e a classe, o container fica sem classe ali.',
-  'diagnostics.containerClassUndeclared':
-    '{container}: a classe {class} do conjunto {set} não está declarada',
-  'diagnostics.backgroundTokens': 'Tokens de fundo',
-  'diagnostics.backgroundTokensHint':
-    'O token continua salvo; sem uma especialização que o declare como cor, o fundo é desenhado em branco.',
-  'diagnostics.backgroundTokenUndeclared':
-    '{container}: o token de fundo {token} não está declarado',
   'direction.title': 'Direção de leitura',
   'direction.intro':
     'Escolhe para que lado a leitura corre no desenho dos componentes: da esquerda para a direita (o padrão) ou da direita para a esquerda. Nenhuma marcação muda de lugar.',
@@ -1806,25 +1768,6 @@ export const ptBR: Dictionary = {
   'direction.followProject': 'Segue o projeto',
   'direction.containerHint':
     'Fixa a direção de leitura dos componentes deste container; "Segue o projeto" usa a do projeto.',
-  'diagnostics.direction': 'Direção de leitura',
-  'diagnostics.directionHint':
-    'Os componentes são desenhados da direita para a esquerda no projeto ou nos containers listados.',
-  'diagnostics.directionProject': 'Projeto: {direction}',
-  'diagnostics.directionContainer': '{name}: {direction}',
-  'diagnostics.components': 'Componentes',
-  'diagnostics.componentsHint':
-    'Fontes que não carregaram, componentes que não puderam ser lidos e avisos do desenho.',
-  'diagnostics.fonts': 'Fontes',
-  'diagnostics.fontItem': '{family} · peso {weight} · {style}',
-  'diagnostics.fontStyle.normal': 'normal',
-  'diagnostics.fontStyle.italic': 'itálico',
-  'diagnostics.fontMissing': 'ausente ({path}): usando a fonte do sistema',
-  'diagnostics.fontNoFontFace': 'este navegador não tem FontFace',
-  'diagnostics.fontFailed': 'não carregou: {detail}',
-  'diagnostics.catalogProblems': 'Componentes que não carregaram',
-  'diagnostics.drawWarnings': 'Avisos do desenho',
-  'diagnostics.overflowCount': '{count} marcação(ões) com componente que não cabe',
-  'diagnostics.selectMarking': 'Selecionar {name}',
   'multi.title': '{count} itens selecionados',
   'multi.containers': '{count} container(s)',
   'multi.markings': '{count} marcação(ões)',

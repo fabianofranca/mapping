@@ -452,12 +452,8 @@
 }
 
 /*
- * Narrow bottom window (about 360px at 900px with Tree, Layers and Details open; 576px at
- * 1280px): Notices and Diagnostics keep only the icon, with the counter or the alert dot.
- * Threshold (measured in Chromium): the labeled worst case (counters on every labeled tab,
- * Notices with 2 digits, 8px gaps) takes 379px in en-US and 387px in pt-BR, so it fits at
- * 576px (1280px viewport) and not at 360px (900px); 470px keeps about 80px of slack for the
- * wider CI font.
+ * Narrow bottom window: its tabs keep only the icon, with the counter or the alert dot.
+ * The 470px threshold keeps slack for the wider CI font.
  */
 @container bottom-window (max-width: 470px) {
   /*

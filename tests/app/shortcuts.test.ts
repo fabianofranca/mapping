@@ -102,10 +102,9 @@ describe('editor shortcuts', () => {
       kind: 'toggle-window',
       window: 'incomplete',
     });
-    expect(shortcutFor(key('6', { ctrl: true, shift: true }))).toEqual({
-      kind: 'toggle-window',
-      window: 'diagnostics',
-    });
+    // The 6 and the 8 are free: not consumed (stage #5758, decision 32).
+    expect(shortcutFor(key('6', { ctrl: true, shift: true }))).toBeNull();
+    expect(shortcutFor(key('8', { ctrl: true, shift: true }))).toBeNull();
     // Alt+number turned off (Chrome on Linux switches tabs).
     expect(shortcutFor(key('5', { alt: true }), false)).toBeNull();
     expect(shortcutFor(key('5', { ctrl: true, shift: true }), false)).toEqual({

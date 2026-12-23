@@ -13,8 +13,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import JSZip from 'jszip';
 import { openLibraryZip, PACKAGE_CHECK_TIMEOUT, reviewPackageZip } from './helpers';
 
-// #1894: the Catalog said "Valid package, no errors or warnings." while Diagnostics and the package
-// window counted the warnings of the same package. The test reads the counts on screen, on the three
+// #1894: the Catalog said "Valid package, no errors or warnings." while the Diagnostics window of the
+// time and the package window counted the warnings of the same package. The test reads the counts, on the three
 // paths that the directed retest of CL1 skipped, and requires the same number everywhere.
 //
 // Every zipped copy gets one warning of its own (one extra field on a type that the
@@ -87,6 +87,24 @@ const warningsOf = async (locator: Locator): Promise<number> => {
   return warningsIn(await locator.textContent());
 };
 
+/** The text of Settings › About › Copy (stage #5758). */
+async function report(page: Page): Promise<string> {
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const about = page.getByRole('region', { name: 'About' });
+  await about.getByRole('button', { name: 'Copy' }).click();
+  await expect(about.getByRole('status')).toHaveText('Copied.');
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  return text;
+}
+
+/** The warning counts of the `library` problem lines of the report. */
+const libraryWarnings = (text: string): number[] =>
+  [
+    ...text.matchAll(/^- library: specialization \d+: \d+ errors?, (\d+) warnings?/gm),
+  ].map((match) => Number(match[1]));
+
 async function stubFolderPicker(page: Page): Promise<void> {
   await page.addInitScript((name) => {
     Reflect.set(window, 'showDirectoryPicker', async () => {
@@ -96,9 +114,9 @@ async function stubFolderPicker(page: Page): Promise<void> {
   }, FOLDER);
 }
 
-test.use({ actionTimeout: 10_000 });
+test.use({ actionTimeout: 10_000, permissions: ['clipboard-read', 'clipboard-write'] });
 
-test('#1894 (a): R25 path, the package window, the Catalog and Diagnostics count the same', async ({
+test('#1894 (a): R25 path, the package window, the Catalog and the copied report count the same', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -153,17 +171,13 @@ test('#1894 (a): R25 path, the package window, the Catalog and Diagnostics count
     })
     .toBe(inPackageWindow);
 
-  // Diagnostics (Ctrl+Shift+6): the Library section.
-  await page.keyboard.press('Control+Shift+6');
-  const diagnostics = page
-    .getByRole('region', { name: 'Library' })
-    .getByText(new RegExp(`^${LIBRARY_NAME.replace(/[()]/g, '\\$&')}: `));
+  // Settings › About › Copy: the `library` lines of the report (one per specialization, no names).
   await expect
-    .poll(() => warningsNow(diagnostics), {
-      message: 'Diagnostics, Library section',
+    .poll(async () => libraryWarnings(await report(page)), {
+      message: 'Copied report, library lines',
       timeout: PACKAGE_CHECK_TIMEOUT,
     })
-    .toBe(inPackageWindow);
+    .toContain(inPackageWindow);
 });
 
 for (const [path, build] of [
