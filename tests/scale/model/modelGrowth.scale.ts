@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   accessibilityAudit,
   approximateMeasurer,
-  buildListing,
   deserialize,
   layerDotsByMarking,
   layoutAfterOperation,
@@ -70,18 +69,6 @@ describe('model growth (n = 1,250, 4n = 5,000 markings)', () => {
       });
     },
   );
-
-  it('builds the list', GROWTH_OPTIONS, () => {
-    expectLinearGrowth('buildListing', {
-      build,
-      run: (p) => {
-        const listing = buildListing(p, p.layers, { showEmpty: true });
-        if (listing.length === 0) throw new Error('the list must not be empty');
-        return listing;
-      },
-      runs: 41,
-    });
-  });
 });
 
 describe('accessibility growth (n = 2,500, 4n = 10,000 markings)', () => {

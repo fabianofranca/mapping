@@ -357,7 +357,7 @@ button.tree-toggle:hover {
   flex: 1 1 100%;
 }
 
-/* Bottom window: List (P7) and Incomplete (B5) */
+/* Bottom window: Incomplete (B5) */
 .list-view {
   display: flex;
   flex-direction: column;
@@ -395,7 +395,7 @@ button.tree-toggle:hover {
   font: var(--t-text);
 }
 
-/* List and Incomplete: widths come from the header, so the table never goes past the window,
+/* Incomplete and Notices: widths come from the header, so the table never goes past the window,
    whatever the font. The last column (content/reasons) takes the rest. */
 .list-table-fixed {
   table-layout: fixed;
@@ -479,10 +479,6 @@ button.tree-toggle:hover {
   vertical-align: bottom;
 }
 
-.list-cell-content {
-  overflow-wrap: anywhere;
-}
-
 .list-marking {
   display: inline;
   min-height: var(--size-target-min);
@@ -504,20 +500,8 @@ button.tree-toggle:hover {
   gap: var(--space-1-5);
 }
 
-.list-none {
-  font-style: italic;
-}
-
 .list-annotation-name {
   display: block;
-}
-
-.list-entry {
-  display: block;
-}
-
-.list-key {
-  color: var(--color-text-muted);
 }
 
 .incomplete-reasons {
@@ -525,7 +509,7 @@ button.tree-toggle:hover {
   padding-left: var(--space-4);
 }
 
-/* Incomplete: the reasons are the long text, so they get more column than in the List; the layer
+/* Incomplete: the reasons are the long text, so they get more column; the layer
    (which already cuts with an ellipsis) and the marking give way. Without this, at 900×720 the word breaks mid-way. */
 .incomplete-table .list-col-marking {
   width: 20%;
@@ -678,10 +662,6 @@ button.tree-toggle:hover {
   padding: var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-}
-
-.list-linked {
-  font: var(--t-text-small);
 }
 
 .issue-badge {
@@ -1756,7 +1736,7 @@ button.tree-toggle:hover {
   font-family: var(--font-mono);
 }
 
-/* A windowed table (the List, stage #4262): a spacer `tbody` holds the height of the rows the window leaves out. */
+/* A windowed table (stage #4262): a spacer `tbody` holds the height of the rows the window leaves out. */
 .list-spacer td {
   padding: 0;
   border: 0;

@@ -189,7 +189,6 @@ describe('derived state of the open page', () => {
       d.layerDots.value,
       d.markingVisibility.value,
       d.incompleteMarkings.value,
-      d.listing.value,
       d.incompleteList.value,
       d.incompleteCount.value,
     ];

@@ -64,7 +64,7 @@ export function arrowText(
 }
 
 /**
- * Short text of the arrow under the origin marking (Tree and List): its name; with no name,
+ * Short text of the arrow under the origin marking (Tree): its name; with no name,
  * "→ Target".
  */
 export function arrowShort(

@@ -151,7 +151,6 @@ function windowTitles(
     tree: title('panel.tree'),
     details: title('panel.details'),
     conversation: title('conversation.title'),
-    list: title('view.list'),
     incomplete: title('incomplete.title'),
     comments: title('comments.title'),
     proposals: title('proposals.title'),

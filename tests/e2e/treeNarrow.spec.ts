@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
 // Findings 4.11 and 4.12 of round #812 (stage #294): at 900×720 with a 180 px Tree, the name and the
-// layer dots of a Tree row ran under the padlock and ⋯ buttons, and the List "Annotation" header was
+// layer dots of a Tree row ran under the padlock and ⋯ buttons, and the table "Annotation" header was
 // cut to "Annotatio" with no ellipsis.
 
 test.use({ viewport: { width: 900, height: 720 } });
@@ -55,11 +55,11 @@ test('in a narrow Tree no row content shows past its item, under the padlock', a
   for (const r of rows) expect(r.visible).toBeLessThanOrEqual(r.lockLeft + 0.5);
 });
 
-test('the List "Annotation" header ends in an ellipsis when it does not fit', async ({
+test('the Incomplete "Annotation" header ends in an ellipsis when it does not fit', async ({
   page,
 }) => {
   await openExample(page);
-  await page.keyboard.press('Control+Shift+Digit4');
+  await page.keyboard.press('Control+Shift+Digit5');
   const th = page.locator('th.list-col-annotation').first();
   await expect(th).toBeVisible();
   const m = await th.evaluate((el) => ({

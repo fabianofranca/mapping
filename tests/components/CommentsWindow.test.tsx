@@ -5,7 +5,7 @@ import { t } from '../../src/i18n';
 import type { Thread } from '../../src/model';
 import { clearIdentity, setIdentity } from '../../src/store/identity';
 import { locale } from '../../src/store/settings';
-import { composingAnchor, selectedThreadId } from '../../src/store/threadUi';
+import { selectedThreadId } from '../../src/store/threadUi';
 import { hideToolWindow, isToolWindowOpen } from '../../src/store/toolWindows';
 import { anchorLabel } from '../../src/ui/comments/anchorLabel';
 import {
@@ -14,7 +14,6 @@ import {
 } from '../../src/ui/comments/CommentsWindow';
 import { EditorContext } from '../../src/ui/EditorContext';
 import { sampleProject } from '../model/fixtures';
-import { pagesProject } from '../store/pageHarness';
 import { AGENT, HUMAN, T0, T1, T2, message, sampleThread } from '../model/threadFixtures';
 import {
   AWAITING_AGENT_PATHS,
@@ -258,60 +257,6 @@ describe.each(['pt-BR', 'en-US'] as const)('Comments window (%s)', (lang) => {
     expect(harness.ui.selection.value).toEqual({ kind: 'marking', id: 'M1' });
     expect(isToolWindowOpen('conversation')).toBe(true);
   });
-
-  it('New thread with a selection: opens the draft anchored to it', async () => {
-    const { user, harness } = await mount();
-    act(() => {
-      harness.ui.selection.value = { kind: 'image', id: 'I1' };
-    });
-    await user.click(screen.getByRole('button', { name: t('comments.new') }));
-    expect(composingAnchor(harness.ui)).toEqual({ kind: 'container', id: 'I1' });
-    expect(isToolWindowOpen('conversation')).toBe(true);
-  });
-
-  it('New thread without a selection is disabled, with the hint', async () => {
-    await mount();
-    const button = screen.getByRole('button', { name: t('comments.new') });
-    expect((button as HTMLButtonElement).disabled).toBe(true);
-    expect(
-      button.getAttribute('title') ?? button.getAttribute('aria-description') ?? '',
-    ).toContain(t('comments.newNoSelection'));
-  });
-
-  it('New thread is disabled when the selected item is on another page (not in the shown project)', async () => {
-    const harness = createHarness(pagesProject());
-    renderLive(harness, () => (
-      <EditorContext.Provider value={harness.context}>
-        <CommentsHeaderActions />
-      </EditorContext.Provider>
-    ));
-    const user = userEvent.setup();
-    const first = harness.project().pages[0]?.id ?? '';
-    act(() => {
-      harness.context.session.page.open('PG2');
-      harness.ui.selection.value = { kind: 'marking', id: 'M5' };
-    });
-    const button = screen.getByRole('button', { name: t('comments.new') });
-    expect((button as HTMLButtonElement).disabled).toBe(false);
-    act(() => {
-      harness.context.session.page.open(first);
-    });
-    expect((button as HTMLButtonElement).disabled).toBe(true);
-    await user.click(button);
-    expect(composingAnchor(harness.ui)).toBeNull();
-    // The selection is kept (reveal selects after switching).
-    expect(harness.ui.selection.value).toEqual({ kind: 'marking', id: 'M5' });
-  });
-
-  it('New thread without an identity still opens the draft', async () => {
-    const { user, harness } = await mount();
-    clearIdentity();
-    act(() => {
-      harness.ui.selection.value = { kind: 'marking', id: 'M1' };
-    });
-    await user.click(screen.getByRole('button', { name: t('comments.new') }));
-    expect(composingAnchor(harness.ui)).toEqual({ kind: 'marking', id: 'M1' });
-  });
 });
 
 describe('delete a thread', () => {
@@ -549,14 +494,13 @@ describe('delete threads in bulk', () => {
 });
 
 describe('proposal review (decisions 14 and 26)', () => {
-  it('no notice, no New conversation, no Delete conversations, no row menu', async () => {
+  it('no notice, no Delete conversations, no row menu', async () => {
     const { harness } = await mount([WAITING_HUMAN]);
     act(() => {
       harness.store.setReviewing('R');
       harness.ui.selection.value = { kind: 'marking', id: 'M1' };
     });
     expect(screen.queryByRole('note')).toBeNull();
-    expect(screen.queryByRole('button', { name: t('comments.new') })).toBeNull();
     expect(screen.queryByRole('button', { name: t('comments.windowMore') })).toBeNull();
     expect(
       screen.queryByRole('button', {

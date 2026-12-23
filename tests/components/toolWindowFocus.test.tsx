@@ -193,7 +193,7 @@ describe('return focus on close', () => {
 
   it('switching tabs of the bottom window moves focus to the active tab', async () => {
     const user = userEvent.setup();
-    showToolWindow('list');
+    showToolWindow('comments');
     render(<Shell />);
     await settle();
     await user.click(screen.getByRole('tab', { name: t('incomplete.title') }));
@@ -204,16 +204,16 @@ describe('return focus on close', () => {
   });
 
   it('switching tabs by shortcut, with focus on the canvas or on the content, focuses the active tab', async () => {
-    showToolWindow('list');
+    showToolWindow('comments');
     const { rerender } = render(<Shell />);
     await settle();
     for (const from of ['canvas', 'content'] as const) {
       hideToolWindow('incomplete');
-      showToolWindow('list');
+      showToolWindow('comments');
       rerender(<Shell />);
       await settle();
       if (from === 'canvas') screen.getByLabelText('canvas').focus();
-      else control('list').focus();
+      else control('comments').focus();
       showAndFocusToolWindow('incomplete');
       rerender(<Shell />);
       await settle();

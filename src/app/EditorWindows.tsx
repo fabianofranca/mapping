@@ -18,7 +18,6 @@ import {
   ConversationWindow,
 } from '../ui/comments/ConversationWindow';
 import { IncompleteView } from '../ui/IncompleteView';
-import { ListView } from '../ui/ListView';
 import { ToolStrip } from '../ui/ToolStrip';
 import { ToolWindow } from '../ui/ToolWindow';
 import { TreeWindow } from '../ui/TreeWindow';
@@ -85,12 +84,6 @@ function Window({
           />
         </ToolWindow>
       );
-    case 'list':
-      return (
-        <ToolWindow id={id}>
-          <ListView onSelect={onSelect} />
-        </ToolWindow>
-      );
     case 'incomplete': {
       const goTo = goToAnnotationIn(panel);
       return (
@@ -112,7 +105,7 @@ function goToAnnotationIn(panel: EditorPanelProps): EditorPanelProps['onGoToAnno
   };
 }
 
-/** The bottom windows that are neither the List nor Incomplete (`Window` delegates to them). */
+/** The bottom windows that are not Incomplete (`Window` delegates to them). */
 function MoreWindow({
   id,
   panel,

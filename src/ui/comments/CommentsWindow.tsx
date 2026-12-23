@@ -13,13 +13,8 @@ import {
 } from '../../model';
 import type { ThreadEntry } from '../../store/threadDerived';
 import { showAndFocusToolWindow } from '../toolWindowLayout';
-import {
-  selectedThreadId,
-  selectThread,
-  showConversation,
-  startComposing,
-} from '../../store/threadUi';
-import { resolveSelection, type Selection } from '../../store/ui';
+import { selectedThreadId, selectThread, showConversation } from '../../store/threadUi';
+import type { Selection } from '../../store/ui';
 import { ActionMenu } from '../ActionMenu';
 import { Button, Choice, Select, TextField } from '../controls';
 import { useEditor } from '../EditorContext';
@@ -102,33 +97,17 @@ function MentionsButton() {
   );
 }
 
-/** Mentions, New thread and the ⋯ menu (Delete threads…), in the window header. */
+/** Mentions and the ⋯ menu (Delete threads…), in the window header. */
 export function CommentsHeaderActions() {
-  const { ui, review, session } = useEditor();
+  const { review, session } = useEditor();
   const access = useAccess();
   const [bulk, setBulk] = useState(false);
   const project = review.derived.shownProject.value;
   if (!project) return null;
   if (access.reviewing) return <MentionsButton />;
-  // An item of another page (the selection survives a page switch) is not in the shown project.
-  const selected = resolveSelection(project, ui.selection.value) !== null;
-  const anchor = selected ? anchorOfSelection(ui.selection.value) : null;
-  const hint = anchor === null ? t('comments.newNoSelection') : undefined;
-  const newTitle = access.readOnly ? t('comments.error.readOnly') : hint;
   return (
     <>
       <MentionsButton />
-      <Button
-        size="sm"
-        disabled={anchor === null || access.readOnly}
-        title={newTitle}
-        onClick={() => {
-          if (anchor === null) return;
-          startComposing(ui, project, anchor);
-        }}
-      >
-        {t('comments.new')}
-      </Button>
       <ActionMenu
         label={t('comments.windowMore')}
         items={[

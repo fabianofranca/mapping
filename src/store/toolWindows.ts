@@ -8,14 +8,13 @@ import { readSetting, writeSetting } from '../utils/safeStorage';
 // `mapping.json` nor in the undo history.
 
 /**
- * Available windows. The bottom window has one tab per window: List, Incomplete,
+ * Available windows. The bottom window has one tab per window: Incomplete,
  * Proposals (stage 4), Comments, History and Table.
  */
 export const TOOL_WINDOWS = [
   'tree',
   'details',
   'conversation',
-  'list',
   'incomplete',
   'proposals',
   'comments',
@@ -34,7 +33,6 @@ export const WINDOW_SIDE: Readonly<Record<ToolWindowId, ToolWindowSide>> = {
   tree: 'left',
   details: 'right',
   conversation: 'right',
-  list: 'bottom',
   incomplete: 'bottom',
   proposals: 'bottom',
   comments: 'bottom',
@@ -47,8 +45,8 @@ export const WINDOW_SIDE: Readonly<Record<ToolWindowId, ToolWindowSide>> = {
 /**
  * Shortcut number of each window (Ctrl+Shift+N, and Alt+N where the browser allows it).
  * The numbering is that of the DS 2.0 Shortcuts section: Tree 1, Details 3 (the 2 was the Layers window, removed in stage #3180), and in the
- * bottom window List 4, Incomplete 5 and Proposals 7; the Catalog (Library stage, B5,
- * which keeps B3's palette as a tab) is 9. The 6 and the 8 are free: the Diagnostics and
+ * bottom window Incomplete 5 and Proposals 7; the Catalog (Library stage, B5,
+ * which keeps B3's palette as a tab) is 9. The 4, 6 and 8 are free: the List, Diagnostics and
  * Notices windows left (stage #5758).
  * The 0 is the Comments window (Comments stage), the last tab of the bottom window.
  * The Conversation window has no number (`null`): it opens from the strip or from a conversation.
@@ -59,7 +57,6 @@ export const WINDOW_NUMBER: Readonly<Record<ToolWindowId, number | null>> = {
   details: 3,
   // The Conversation window has no number: 0 to 9 are all taken (stage #1881, decision 3).
   conversation: null,
-  list: 4,
   incomplete: 5,
   proposals: 7,
   comments: 0,
@@ -189,7 +186,7 @@ function storedSize(value: unknown, side: ToolWindowSide): number {
     : WINDOW_LIMITS[side].default;
 }
 
-/** Open by default: Tree and Details (the List opens from the strip). */
+/** Open by default: Tree and Details (the bottom panel starts closed). */
 const DEFAULT_OPEN: readonly ToolWindowId[] = ['tree', 'details'];
 
 const stored = readStored();
@@ -258,7 +255,7 @@ export const tableMaximized: ReadonlySignal<boolean> = tableMaxSignal;
 const bottomTab = signal<ToolWindowId>(
   isToolWindow(stored.bottomTab) && WINDOW_SIDE[stored.bottomTab] === 'bottom'
     ? stored.bottomTab
-    : 'list',
+    : 'incomplete',
 );
 
 /**

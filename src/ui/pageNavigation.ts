@@ -52,7 +52,7 @@ export function goToAnnotationOnAnyPage(
 
 /**
  * Selects an item of the page in view and pans to it only when it is out of view, never
- * changing the zoom (#2810). Tree, List and breadcrumbs.
+ * changing the zoom (#2810). Tree and breadcrumbs.
  */
 export function selectInView(
   editor: EditorContextValue,

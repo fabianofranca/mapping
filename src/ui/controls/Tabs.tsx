@@ -64,11 +64,13 @@ export function Tabs<T extends string>({
     const list = listRef.current;
     const tab = list?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
     if (!list || !tab) return;
-    const left = tab.offsetLeft - list.offsetLeft;
-    const right = left + tab.offsetWidth;
-    if (left < list.scrollLeft) list.scrollLeft = left;
+    // Fractional boxes: the integer `offset*` values can leave half a pixel of the tab outside.
+    const box = tab.getBoundingClientRect();
+    const left = box.left - list.getBoundingClientRect().left + list.scrollLeft;
+    const right = left + box.width;
+    if (left < list.scrollLeft) list.scrollLeft = Math.floor(left);
     else if (right > list.scrollLeft + list.clientWidth)
-      list.scrollLeft = right - list.clientWidth;
+      list.scrollLeft = Math.ceil(right - list.clientWidth);
   };
   const revealRef = useRef(reveal);
   revealRef.current = reveal;

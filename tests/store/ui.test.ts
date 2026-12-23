@@ -24,7 +24,6 @@ describe('editor UI state', () => {
     const ui = createEditorUi();
     expect(ui.selection.value).toBeNull();
     expect(ui.mode.value).toBe('navigate');
-    expect(ui.listShowEmpty.value).toBe(false);
   });
 
   it('resolves the selection in the current project', () => {

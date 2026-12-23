@@ -202,11 +202,11 @@ test.describe('narrow window at 900x720', () => {
     });
     expect(tops.tops.length).toBeGreaterThan(1);
     expect(Math.max(...tops.tops) - Math.min(...tops.tops)).toBeLessThanOrEqual(4);
-    // One line: as tall as the List window's header.
-    await page.locator('[data-strip-window="list"]').click();
-    const list = page.locator('[data-window="list"] .tool-window-head').first();
-    await expect(list).toBeVisible();
-    const listHeight = (await list.boundingBox())!.height;
-    expect(Math.abs(tops.height - listHeight)).toBeLessThanOrEqual(2);
+    // One line: as tall as the Incomplete window's header.
+    await page.locator('[data-strip-window="incomplete"]').click();
+    const other = page.locator('[data-window="incomplete"] .tool-window-head').first();
+    await expect(other).toBeVisible();
+    const otherHeight = (await other.boundingBox())!.height;
+    expect(Math.abs(tops.height - otherHeight)).toBeLessThanOrEqual(2);
   });
 });

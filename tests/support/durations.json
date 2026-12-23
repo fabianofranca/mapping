@@ -296,7 +296,6 @@
   "tests/components/history/historyReview.test.tsx": 0.8,
   "tests/components/history/historyWindow.test.tsx": 1.4,
   "tests/components/iconButtonMarked.test.tsx": 0,
-  "tests/components/listMentionFilters.test.tsx": 0.2,
   "tests/components/locks.test.tsx": 4.2,
   "tests/components/mainBarEditing.test.tsx": 1.2,
   "tests/components/markingOrder.test.tsx": 1.1,

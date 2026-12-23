@@ -8,7 +8,6 @@ import { showToolWindow } from '../../src/store/toolWindows';
 import { collapseTree, revealInTree, treeKey } from '../../src/store/ui';
 import { Breadcrumbs, crumbsOf } from '../../src/ui/Breadcrumbs';
 import { EditorContext } from '../../src/ui/EditorContext';
-import { ListView } from '../../src/ui/ListView';
 import { IncompleteView } from '../../src/ui/IncompleteView';
 import { MarkingPanel } from '../../src/ui/MarkingPanel';
 import { MarkingTree } from '../../src/ui/MarkingTree';
@@ -16,7 +15,7 @@ import { SelectionPanel } from '../../src/ui/SelectionPanel';
 import { sampleProject } from '../model/fixtures';
 import { createHarness, renderLive, type Harness } from './harness';
 
-// ME1: the canvas marking (null `containerId`) in the Tree, the breadcrumb, the List, the
+// ME1: the canvas marking (null `containerId`) in the Tree, the breadcrumb, the
 // Incomplete and the Details. The project is the sample (I1 › M1 › M2 › M3, I2 › M4) with
 // the canvas marking "Group" around the two containers and a floating note.
 // pt-BR kept: shared fixture data (Porta, Maçaneta, images/frente) asserted by tests/model
@@ -170,17 +169,7 @@ describe('breadcrumb', () => {
   });
 });
 
-describe('List and Incomplete', () => {
-  it('the List has the Canvas group with the canvas marking', () => {
-    const harness = createHarness(canvasProject());
-    withContext(harness, <ListView onSelect={vi.fn()} />);
-    const header = screen.getByRole('columnheader', { name: t('canvas.name') });
-    expect(header).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: t('list.select', { name: 'Group' }) }),
-    ).toBeTruthy();
-  });
-
+describe('Incomplete', () => {
   it('the Incomplete group the canvas pending items under Canvas', () => {
     const harness = createHarness(canvasProject());
     withContext(harness, <IncompleteView onGoToAnnotation={vi.fn()} />);

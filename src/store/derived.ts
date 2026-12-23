@@ -9,7 +9,6 @@ import {
   typeSlots,
   acceptedPending,
   buildIncompleteList,
-  buildListing,
   changeStatus,
   changeType,
   checkRemoteImageUrl,
@@ -70,7 +69,6 @@ import {
   type LeftBehind,
   type ModelMessage,
   type LevelSummary,
-  type ListedImage,
   type Marking,
   type MarkingLockState,
   type MarkingVisibility,
@@ -101,7 +99,6 @@ import type { ProjectStore } from './history';
 import type { MergeIncoming } from './mergeIncoming';
 import * as imagePermissions from './imagePermissions';
 import type { PackageImages } from '../storage/packageImages';
-import { annotationsHoldingTags } from './tagActions';
 import { NO_PERSPECTIVE, projectInPerspective } from './perspectiveShown';
 import { showComponentsOnPhotos } from './settings';
 import { memoizedTextMeasurer, textMeasurer } from './textMeasure';
@@ -152,8 +149,6 @@ export interface EditorDerived {
   readonly markingLocks: ReadonlySignal<ReadonlyMap<string, MarkingLockState>>;
   /** Whether any image or marking has locked geometry (shortcut to avoid computing needlessly). */
   readonly hasLocks: ReadonlySignal<boolean>;
-  /** List View data, with its filters. */
-  readonly listing: ReadonlySignal<readonly ListedImage[]>;
   /** Pending items grouped by image, for the Incomplete window (B5). */
   readonly incompleteList: ReadonlySignal<readonly IncompleteImage[]>;
   /** How many annotations are incomplete in the project (all layers). */
@@ -629,31 +624,6 @@ function pageIssues(
  * already comes clipped
  * by it (`review.derived.shownProject`); here it decides the hidden layers.
  */
-/**
- * What the List's "Mentions me" and "I'm responsible" filters read of the mention inbox (stage #4149, MN7, decision
- * 23): the annotations with a `text` or an `assigned` item of the current person.
- */
-export interface MentionFilters {
-  readonly textAnnotations: ReadonlySignal<ReadonlySet<string>>;
-  readonly assignedAnnotations: ReadonlySignal<ReadonlySet<string>>;
-}
-
-const NO_ANNOTATION_IDS: ReadonlySet<string> = new Set();
-const NO_MENTION_FILTERS: MentionFilters = {
-  textAnnotations: signal(NO_ANNOTATION_IDS),
-  assignedAnnotations: signal(NO_ANNOTATION_IDS),
-};
-
-/** The ids every given set holds; `null` filters (off) do not count, and with none the result is `undefined` (no filter). */
-function intersectOnly(
-  sets: readonly (ReadonlySet<string> | null)[],
-): ReadonlySet<string> | undefined {
-  const on = sets.filter((set): set is ReadonlySet<string> => set !== null);
-  const [first, ...rest] = on;
-  if (first === undefined) return undefined;
-  return new Set([...first].filter((id) => rest.every((set) => set.has(id))));
-}
-
 const placeholderDeclared = new WeakMap<Project, boolean>();
 
 /** Does any specialization of the project declare a `placeholder` on a field? (Memoized per project object.) */
@@ -680,7 +650,6 @@ export function createEditorDerived(
   components: ComponentSources = NO_COMPONENTS,
   threadSources: ThreadSources = NO_THREAD_SOURCES,
   perspective: ReadonlySignal<Perspective | null> = NO_PERSPECTIVE,
-  mentions: MentionFilters = NO_MENTION_FILTERS,
 ): EditorDerived {
   const project = shown;
 
@@ -963,20 +932,6 @@ export function createEditorDerived(
     return markingLocks.value.size > 0 || (p?.containers.some((i) => i.locked) ?? false);
   });
 
-  const listing = computed((): readonly ListedImage[] => {
-    const p = project.value;
-    if (!p) return [];
-    return buildListing(p, p.layers, {
-      showEmpty: ui.listShowEmpty.value,
-      onlyAnnotations: intersectOnly([
-        ui.listIncompleteOnly.value ? new Set(issues.value.keys()) : null,
-        ui.listMentionsMe.value ? mentions.textAnnotations.value : null,
-        ui.listResponsible.value ? mentions.assignedAnnotations.value : null,
-        ui.listTags.value.size > 0 ? annotationsHoldingTags(p, ui.listTags.value) : null,
-      ]),
-    });
-  });
-
   const incompleteList = computed((): readonly IncompleteImage[] => {
     const p = project.value;
     if (!p) return [];
@@ -1177,7 +1132,6 @@ export function createEditorDerived(
     incompleteMarkings,
     markingLocks,
     hasLocks,
-    listing,
     incompleteList,
     incompleteCount,
     auditedCount: auditedCountSignal,

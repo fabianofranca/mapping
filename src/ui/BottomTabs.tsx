@@ -6,7 +6,7 @@ import { openToolWindow } from './toolWindowLayout';
 import { toolWindowMeta, windowBadge, windowsOfSide } from './toolWindowMeta';
 
 /**
- * Tabs of the bottom window (List | Incomplete | Proposals | Comments).
+ * Tabs of the bottom window (Incomplete | Proposals | Comments).
  * Incomplete shows how many annotations are pending.
  */
 export function BottomTabs({ active }: { readonly active: ToolWindowId }) {

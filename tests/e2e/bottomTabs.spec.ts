@@ -5,10 +5,9 @@ import { fixtureZip } from './proposalFixture';
 // any one of them active; the header actions never cover another tab.
 
 const SHOTS = process.env.LAYOUT_SHOTS ?? '';
-const TABS = ['List', 'Incomplete', 'Proposals', 'Comments', 'Table'] as const;
+const TABS = ['Incomplete', 'Proposals', 'Comments', 'Table'] as const;
 // Shortcut of each tab (Ctrl+Shift+N).
 const KEYS: Record<(typeof TABS)[number], string> = {
-  List: '4',
   Incomplete: '5',
   Proposals: '7',
   Comments: '0',
@@ -66,7 +65,7 @@ for (const width of [900, 1280]) {
 }
 
 // CL1 (1.1): the counter does not stick to the label (4px gap, `--space-1`) and, in the worst case (counter
-// on the tabs with a label, the List one with 2 digits), the tabs stay whole at 900 and 1280 px.
+// on the tabs with a label, the Incomplete one with 2 digits), the tabs stay whole at 900 and 1280 px.
 const MIN_GAP = 4;
 
 for (const width of [900, 1280]) {
@@ -114,7 +113,7 @@ for (const width of [900, 1280]) {
     // No horizontal scroll: neither the first nor the last tab is cut off.
     expect(metrics.overflow, metrics.sizes).toBe(false);
     const withText = metrics.rows.filter((r) => r.gap !== null);
-    expect(withText.length).toBeGreaterThanOrEqual(width === 900 ? 3 : 4);
+    expect(withText.length).toBeGreaterThanOrEqual(width === 900 ? 2 : 3);
     for (const row of withText)
       expect(row.gap, `label and counter: ${row.name}`).toBeGreaterThanOrEqual(MIN_GAP);
   });
