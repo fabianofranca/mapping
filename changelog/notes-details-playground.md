@@ -35,3 +35,5 @@
 - In a narrow window, the Style summary in Details uses the full width, and a field label no longer breaks in the middle of a word.
 - A note's table shows its section titles in upper case.
 - History keeps what a restore answered ("This version is the same as the project.") when the repository reconnects and opens the same selection again.
+- In a narrow review list, a row's label is no longer cut down to its first letters: the name column keeps more room, and the page and the conflict flag give way first.
+- With a wider system font, X, Y, W and H and the annotation label placeholder are no longer cut; in a compact window, the Style picker takes the panel's width.

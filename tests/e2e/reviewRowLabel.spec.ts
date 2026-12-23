@@ -39,6 +39,27 @@ test('no review row loses its label', async ({ page }) => {
     );
   expect(narrow).toEqual([]);
 
+  // R145.32 (#5874 CL2 retest): the 32px floor is not reading. The page and the flag's text give way, and the summary
+  // column narrows, before a label is cut under 100px (or under its whole text, when that is shorter).
+  const unreadable = await page
+    .locator('.review-row-label')
+    .evaluateAll((labels) =>
+      labels
+        .map((l) => ({ text: l.textContent, width: l.clientWidth, whole: l.scrollWidth }))
+        .filter((l) => l.width < Math.min(100, l.whole)),
+    );
+  expect(unreadable).toEqual([]);
+  // The flag that gives way keeps its icon inside the chip.
+  const cutIcons = await page.locator('.review-row-name .flag').evaluateAll(
+    (flags) =>
+      flags.filter((f) => {
+        const chip = f.getBoundingClientRect();
+        const icon = f.querySelector('.icon')!.getBoundingClientRect();
+        return icon.left < chip.left || icon.right > chip.right || icon.width < 12;
+      }).length,
+  );
+  expect(cutIcons).toBe(0);
+
   // R145.32 (#5874 CL2.1): the list is short at this size, so the last row is reached by scrolling it; the center of
   // its label is then the label itself, and a click there selects the row.
   const list = page.locator('.review-levels-body');

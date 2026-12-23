@@ -15,3 +15,5 @@
 - Mini table of a linked item (CL1): a new full-width bold section row (`.mini-section`).
 - Review row (CL1): the label has a minimum width and the conflict flag truncates.
 - Style summary in Details (`StyleField`, CL1): a full-width row under the Style select; a narrow label column grows to its longest word.
+- Review list columns (CL3): in a narrow list the name column takes 60% (never leaving the rest under its own minimum); the page and the conflict flag (down to its icon) use only what the label leaves.
+- Narrow fields (CL3): side padding `--space-0-5` in the X, Y, W, H fields and the annotation label; under 1200 px the Style row stacks, label over a full-width picker.
