@@ -31,10 +31,7 @@ async function setup(project: Project = pagesProject()) {
   const editor = createEditorContextValue({ session } as unknown as OpenProject);
   const shown = () => editor.review.derived.shownProject.value as Project;
   const ids = (list: readonly { readonly id: string }[]) => list.map((x) => x.id);
-  editor.ui.listShowEmpty.value = true;
-  const listed = (): string[] =>
-    editor.derived.listing.value.flatMap((g) => (g.image ? [g.image.id] : ['canvas']));
-  return { ...harness, editor, shown, ids, listed };
+  return { ...harness, editor, shown, ids };
 }
 
 describe('the shown project', () => {
@@ -101,16 +98,14 @@ describe('the shown project', () => {
 });
 
 describe('derived values see only the open page', () => {
-  it('list, annotations, pending items, indicators and layers follow the page', async () => {
-    const { session, editor, listed } = await setup();
+  it('annotations, pending items, indicators and layers follow the page', async () => {
+    const { session, editor } = await setup();
     const derived = editor.derived;
-    expect(listed()).toEqual(['I1', 'I2']);
     expect([...derived.annotationsByMarking.value.keys()].sort()).toEqual(
       ['M1', 'M2', 'M4'].sort(),
     );
     expect(derived.incompleteCount.value).toBeGreaterThanOrEqual(0);
     session.page.open('PG2');
-    expect(listed()).toEqual(['canvas', 'I3']);
     expect(derived.annotationsByMarking.value.size).toBe(0);
     expect(derived.layerDots.value.size).toBe(0);
     expect([...derived.markingsBySpace.value.keys()].sort()).toEqual(['I3', null].sort());

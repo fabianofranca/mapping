@@ -1,4 +1,4 @@
-// Flat rows of the tables (stage #4262): the List, Incomplete and Notices are one `tbody` per group
+// Flat rows of the tables (stage #4262): Incomplete and Notices are one `tbody` per group
 // (an image, or the Accessibility section) with a header row and the data rows. To draw only the rows
 // in view they are flattened in today's order, and the window picks runs of rows by group. Pure, so it
 // is tested without layout; `virtualRows.ts` does the geometry and `useRowsWindow.ts` reads the DOM.

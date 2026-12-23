@@ -1,5 +1,5 @@
 // Semantic zoom in Konva: the marking's name on the header line. The
-// annotations stay only in the right panel (Details and List).
+// annotations stay only in the right panel (Details).
 import Konva from 'konva/lib/Core';
 import { Text as KonvaText } from 'konva/lib/shapes/Text';
 import type { Marking, Rect } from '../../model';

@@ -23,6 +23,12 @@ describe('Help shortcut list (P10)', () => {
     }
   });
 
+  it('has no row for Ctrl+Shift+4 or Alt+4 (the List window is gone)', () => {
+    const texts = groups.flatMap((g) => g.rows.flatMap((r) => r.combos.map(comboText)));
+    expect(texts).not.toContain('Ctrl + Shift + 4');
+    expect(texts).not.toContain('Alt + 4');
+  });
+
   it('lists copy, paste and duplicate with their keys', () => {
     const rows = groups.flatMap((g) => g.rows);
     const texts = rows.flatMap((r) => r.combos.map(comboText));

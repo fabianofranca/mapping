@@ -93,7 +93,7 @@ describe('tab, shortcut and status bar', () => {
 
   it('the tab sits between Incomplete and Diagnostics and counts annotations with a warning', () => {
     const harness = createHarness(warned());
-    withContext(harness, <BottomTabs active="list" />);
+    withContext(harness, <BottomTabs active="incomplete" />);
     const names = screen.getAllByRole('tab').map((tab) => tab.textContent ?? '');
     const i = names.findIndex((n) => n.startsWith(t('notices.title')));
     expect(i).toBeGreaterThan(0);
@@ -104,7 +104,7 @@ describe('tab, shortcut and status bar', () => {
 
   it('a library notice gives the tab no number and the bar no "Notices" segment', () => {
     const harness = createHarness(noticeProject());
-    withContext(harness, <BottomTabs active="list" />);
+    withContext(harness, <BottomTabs active="incomplete" />);
     const tab = screen
       .getAllByRole('tab')
       .find((el) => (el.textContent ?? '').startsWith(t('notices.title')));

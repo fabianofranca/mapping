@@ -66,7 +66,7 @@ export function peopleLookup(
 
 /**
  * The lookup of the project open in the editor, for the app's texts (stage #4149, MN4, decision 18): the Tree, the
- * List, the breadcrumbs, the Details titles and the review rows show a `mentions` value as `@Name` and a `person` value
+ * breadcrumbs, the Details titles and the review rows show a `mentions` value as `@Name` and a `person` value
  * as its names. A text built outside a component reads it here, so it follows a renamed profile; one that has the
  * lookup in hand (a test, a surface with its own session) passes it instead.
  */

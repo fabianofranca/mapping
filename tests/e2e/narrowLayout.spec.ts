@@ -184,19 +184,6 @@ test('Incomplete without horizontal scrolling', async ({ page }) => {
   for (const d of over) expect(d).toBeLessThanOrEqual(0);
 });
 
-test('List without horizontal scrolling', async ({ page }) => {
-  await open(page);
-  await page.keyboard.press('Control+Shift+4');
-  const win = page.locator('[data-window="list"]');
-  await expect(win.locator('.list-row').first()).toBeVisible();
-  await widerFont(page);
-  await shot(page, 'list');
-  const over = await win
-    .locator('.tool-window-body, .list-scroll')
-    .evaluateAll((els) => els.map((e) => e.scrollWidth - e.clientWidth));
-  for (const d of over) expect(d).toBeLessThanOrEqual(0);
-});
-
 test('windows opened wide and then narrowing the window: nothing falls off the screen', async ({
   page,
 }) => {

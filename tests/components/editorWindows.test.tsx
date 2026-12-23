@@ -37,7 +37,7 @@ beforeEach(() => {
   locale.value = 'en-US';
   showToolWindow('tree');
   showToolWindow('details');
-  hideToolWindow('list');
+  hideToolWindow('incomplete');
   resetToolWindowSize('left', SPACE);
   resetToolWindowSize('right', SPACE);
 });
@@ -61,7 +61,7 @@ function fakeCanvas(harness: Harness) {
 }
 
 describe('strips and windows', () => {
-  it('the left strip opens and hides the Tree and the List', async () => {
+  it('the left strip opens and hides the Tree and Incomplete', async () => {
     const harness = createHarness(sampleProject());
     withContext(harness, <ToolStrip side="left" />);
     const user = userEvent.setup();
@@ -75,11 +75,11 @@ describe('strips and windows', () => {
     await user.click(treeButton());
     expect(isToolWindowOpen('tree')).toBe(true);
     expect(treeButton().getAttribute('aria-pressed')).toBe('true');
-    // The left strip also opens the bottom window (List).
-    const listButton = screen.getByRole('button', { name: t('list.title') });
+    // The left strip also opens the bottom window (Incomplete).
+    const listButton = screen.getByRole('button', { name: t('incomplete.title') });
     expect(listButton.getAttribute('aria-pressed')).toBe('false');
     await user.click(listButton);
-    expect(isToolWindowOpen('list')).toBe(true);
+    expect(isToolWindowOpen('incomplete')).toBe(true);
     expect(listButton.getAttribute('aria-pressed')).toBe('true');
     // There is no Layers window: the strip has no such button (#3180 L5).
     expect(screen.queryByRole('button', { name: t('layer.title') })).toBeNull();
@@ -328,7 +328,7 @@ describe('Table window (TW3)', () => {
   });
 
   it('the editor center is maximized only while the flag is on and Table is visible', () => {
-    showToolWindow('list');
+    showToolWindow('incomplete');
     toggleTableMaximized();
     const first = renderEditor();
     expect(

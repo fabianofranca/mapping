@@ -173,7 +173,7 @@ function pressOn(el: Element, key: string, mods: Mods = {}): KeyboardEvent {
 }
 
 beforeEach(() => {
-  for (const id of ['tree', 'details', 'list'] as const) hideToolWindow(id);
+  for (const id of ['tree', 'details', 'incomplete'] as const) hideToolWindow(id);
 });
 afterEach(() => {
   cleanup();
