@@ -5,11 +5,9 @@ import { t } from '../../src/i18n';
 import { typeOfAnnotation, type Project } from '../../src/model';
 import { goToAnnotation } from '../../src/store/ui';
 import { locale } from '../../src/store/settings';
-import { hideToolWindow, isToolWindowOpen } from '../../src/store/toolWindows';
 import { EditorContext } from '../../src/ui/EditorContext';
 import { IncompleteView } from '../../src/ui/IncompleteView';
 import { MarkingPanel } from '../../src/ui/MarkingPanel';
-import { NoticesView } from '../../src/ui/NoticesView';
 import { StatusBar } from '../../src/ui/StatusBar';
 import { BoundTable } from '../../src/ui/table/BoundTable';
 import { TypedField } from '../../src/ui/TypedFields';
@@ -18,12 +16,10 @@ import { a11yPut, a11yRows, a11yWorld } from '../model/accessibilityProject';
 import { annotationOf, createHarness, renderLive } from './harness';
 
 // Accessibility in the app (stage #1127, A2; decision 8 of #1081): the pending item with the part in the
-// Incomplete window and in the field, the Accessibility section of the Notices window, the status bar
-// count and the notice line in the marking's Details.
+// Incomplete window and in the field, the status bar count and the notice line in the marking's Details.
 
 beforeEach(() => {
   locale.value = 'en-US';
-  hideToolWindow('notices');
 });
 afterEach(cleanup);
 
@@ -194,58 +190,31 @@ describe('the pending item in the field and in the Incomplete window', () => {
   });
 });
 
-describe('the Accessibility section of the Notices window', () => {
-  it('lists the marking, the layer and the text, below an empty table, without the empty text', async () => {
+describe('the status bar count and the Details line', () => {
+  it('the status bar counts the annotations with the warning in plain text', () => {
     const harness = createHarness(world());
-    const onGo = vi.fn();
-    withContext(harness, <NoticesView onGoToAnnotation={onGo} />);
-    expect(screen.queryByText(t('notices.empty'))).toBeNull();
-    expect(screen.getByText(t('notices.accessibility.title'))).toBeTruthy();
-    const rows = screen
-      .getAllByRole('row')
-      .filter((r) => r.classList.contains('list-row'));
-    expect(rows).toHaveLength(1);
-    expect(rows[0]?.textContent).toContain(UNITS);
-    expect(rows[0]?.textContent).toContain('Interface');
-    await userEvent.click(within(rows[0] as HTMLElement).getByRole('button'));
-    expect(onGo).toHaveBeenCalledWith(expect.objectContaining({ id: 'A' }));
+    withContext(harness, <StatusBar />);
+    const text = screen.getByText(t('notices.status', { count: 1 }));
+    const item = text.closest<HTMLElement>('.status-item');
+    expect(item?.tagName).toBe('SPAN');
+    expect(item?.hasAttribute('tabindex')).toBe(false);
+    expect(
+      screen.queryByRole('button', { name: t('notices.status', { count: 1 }) }),
+    ).toBeNull();
+    expect(item?.getAttribute('title')).toBe(
+      '1 annotation(s) with an accessibility warning: select the item to read it in Details',
+    );
+    expect(harness.context.derived.auditedCount.value).toBe(1);
+    // The warning is not an incomplete annotation: only the bar's pending item is.
+    expect(harness.context.derived.incompleteCount.value).toBe(1);
   });
 
-  it('shows only the Accessibility section, with no filters', async () => {
-    const harness = createHarness(world());
-    withContext(harness, <NoticesView onGoToAnnotation={vi.fn()} />);
-    const count = () =>
-      screen.getAllByRole('row').filter((r) => r.classList.contains('list-row')).length;
-    expect(count()).toBe(1);
-    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
-    expect(document.querySelector('.notices-kinds')).toBeNull();
-    expect(screen.queryByRole('group')).toBeNull();
-    expect(screen.getByText(t('notices.accessibility.title'))).toBeTruthy();
-  });
-
-  it('shows the empty state without warnings', () => {
+  it('with no warning the status bar shows no count', () => {
     const harness = createHarness(
       a11yPut(a11yWorld(3), 'button', 'A', undefined, { label: 'Buy' }),
     );
-    withContext(harness, <NoticesView onGoToAnnotation={vi.fn()} />);
-    expect(screen.queryByText(t('notices.accessibility.title'))).toBeNull();
-    expect(screen.getByText('No accessibility warnings.')).toBeTruthy();
-  });
-});
-
-describe('the status bar count and the Details line', () => {
-  it('the status bar adds the annotations with the warning, and the click opens the window', async () => {
-    const harness = createHarness(world());
     withContext(harness, <StatusBar />);
-    const item = screen.getByRole('button', { name: t('notices.status', { count: 1 }) });
-    expect(item.getAttribute('title')).toBe(
-      'Open the Notices window (1 annotation(s) with an accessibility warning)',
-    );
-    expect(harness.context.derived.auditedCount.value).toBe(1);
-    await userEvent.click(item);
-    expect(isToolWindowOpen('notices')).toBe(true);
-    // The warning is not an incomplete annotation: only the bar's pending item is.
-    expect(harness.context.derived.incompleteCount.value).toBe(1);
+    expect(screen.queryByText(t('notices.status', { count: 0 }))).toBeNull();
   });
 
   it('the marking Details show the warning with the size in units and in pixels', () => {

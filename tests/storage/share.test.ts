@@ -109,22 +109,45 @@ describe('saveBlobWithPicker', () => {
     ).toBe('cancelled');
   });
 
-  it('a rejected data gives failed and aborts the writable', async () => {
-    const abort = vi.fn(async () => undefined);
+  /** A picker whose handle has `size` bytes on disk, with a spy on `remove` and `createWritable`. */
+  function handleOf(size: number, write: () => Promise<void> = async () => undefined) {
+    const remove = vi.fn(async () => undefined);
+    const createWritable = vi.fn(async () => ({
+      write,
+      close: async () => undefined,
+      abort: async () => undefined,
+    }));
     Reflect.set(
       globalThis,
       'showSaveFilePicker',
-      vi.fn(async () => ({
-        createWritable: async () => ({
-          write: async () => undefined,
-          close: async () => undefined,
-          abort,
-        }),
-      })),
+      vi.fn(async () => ({ createWritable, getFile: async () => ({ size }), remove })),
     );
-    const data = Promise.reject(new Error('crop failed'));
+    return { remove, createWritable };
+  }
+
+  it('a rejected data leaves no empty file behind', async () => {
+    const { remove, createWritable } = handleOf(0);
+    const data = Promise.reject(new Error('image file missing'));
     expect(await saveBlobWithPicker('a.png', 'image/png', data)).toBe('failed');
-    expect(abort).toHaveBeenCalled();
+    expect(createWritable).not.toHaveBeenCalled();
+    expect(remove).toHaveBeenCalled();
+  });
+
+  it('a failed write leaves no empty file behind', async () => {
+    const { remove } = handleOf(0, async () => Promise.reject(new Error('disk full')));
+    const data = Promise.resolve(new Blob(['x']));
+    expect(await saveBlobWithPicker('a.png', 'image/png', data)).toBe('failed');
+    expect(remove).toHaveBeenCalled();
+    remove.mockClear();
+    expect(await saveFileWithPicker(new File(['x'], 'a.zip'))).toBe('failed');
+    expect(remove).toHaveBeenCalled();
+  });
+
+  it('a failure keeps an existing file that has content', async () => {
+    const { remove } = handleOf(10);
+    const data = Promise.reject(new Error('image file missing'));
+    expect(await saveBlobWithPicker('a.png', 'image/png', data)).toBe('failed');
+    expect(remove).not.toHaveBeenCalled();
   });
 
   it('without the picker it gives failed', async () => {

@@ -104,7 +104,7 @@ const { automatedMark } = (await import('../../scripts/testing/round-guide.mjs')
 /** The steps with the `**Automated:**` mark (stage #4525, decision 6): the Steps column does not count them. */
 const automatedSteps = new Set<string>();
 
-/** The steps of the main test scripts (R0 to R145), in the order of the guide, outside the on-demand test scripts. */
+/** The steps of the main test scripts (R0 to R146), in the order of the guide, outside the on-demand test scripts. */
 function guideSteps(): string[] {
   const lines = GUIDE.split('\n');
   const start = lines.findIndex((l) => /^## 8\. Test scripts/.test(l));
@@ -197,7 +197,7 @@ const blockOf = (step: string): number[] =>
   blocks.filter((b) => b.steps.includes(step)).map((b) => b.n);
 
 describe('split of the full round into blocks (stages #424, #841, #2024 and #2625)', () => {
-  it('the guide has the steps from R0 to R145 and the table has 8 blocks numbered 1 to 8', () => {
+  it('the guide has the steps from R0 to R146 and the table has 8 blocks numbered 1 to 8', () => {
     expect(steps.length).toBeGreaterThan(200);
     expect(steps.some((s) => s.startsWith('R17.'))).toBe(true);
     expect(steps.some((s) => s.startsWith('R27.'))).toBe(true);
@@ -221,7 +221,7 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R83.'))).toHaveLength(10);
     expect(steps.filter((s) => s.startsWith('R85.'))).toHaveLength(6);
     expect(steps.filter((s) => s.startsWith('R96.'))).toHaveLength(18);
-    expect(steps.filter((s) => s.startsWith('R97.'))).toHaveLength(23);
+    expect(steps.filter((s) => s.startsWith('R97.'))).toHaveLength(22);
     expect(steps.filter((s) => s.startsWith('R102.'))).toHaveLength(16);
     expect(steps.filter((s) => s.startsWith('R104.'))).toHaveLength(14);
     expect(steps.filter((s) => s.startsWith('R94.'))).toHaveLength(17);
@@ -252,8 +252,8 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R123.'))).toHaveLength(18);
     expect(blockOf('R123.1')).toEqual([5]);
     expect(blockOf('R123.18')).toEqual([5]);
-    // R126 (notes 13: columns, tags and the Look, #5100): 35 steps, in block 2.
-    expect(steps.filter((s) => s.startsWith('R126.'))).toHaveLength(35);
+    // R126 (notes 13: columns, tags and the Look, #5100): 33 steps, in block 2.
+    expect(steps.filter((s) => s.startsWith('R126.'))).toHaveLength(33);
     expect(blockOf('R126.1')).toEqual([2]);
     expect(blockOf('R126.35')).toEqual([2]);
     // R127 (library format requests, #5128): 33 steps, in block 5.
@@ -313,13 +313,17 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R144.'))).toHaveLength(28);
     expect(blockOf('R144.1')).toEqual([1]);
     expect(blockOf('R144.28')).toEqual([1]);
-    // R145 (Type and Theme, the list of sizes and the Playground, #5789 INT): 32 steps in one sequence, in block 2, the only one with room for its guide (264 -> 296).
-    expect(steps.filter((s) => s.startsWith('R145.'))).toHaveLength(32);
+    // R145 (the bottom panel and the comments, #5780 INT): 22 steps in one sequence (shell and the app), in block 2, the one with the most room left (262 -> 284).
+    expect(steps.filter((s) => s.startsWith('R145.'))).toHaveLength(22);
     expect(blockOf('R145.1')).toEqual([2]);
-    expect(blockOf('R145.32')).toEqual([2]);
+    expect(blockOf('R145.22')).toEqual([2]);
+    // R146 (Type and Theme, the list of sizes and the Playground, #5789 INT): 32 steps in one sequence, in block 2, with R145; R93 went to block 4, or block 2 would pass the guide and base ceilings.
+    expect(steps.filter((s) => s.startsWith('R146.'))).toHaveLength(32);
+    expect(blockOf('R146.1')).toEqual([2]);
+    expect(blockOf('R146.32')).toEqual([2]);
   });
 
-  it('every step from R0 to R145 is in exactly one block, and R0 in all of them', () => {
+  it('every step from R0 to R146 is in exactly one block, and R0 in all of them', () => {
     for (const s of steps) {
       const where = blockOf(s);
       if (scriptOf(s) === 'R0') expect(where, s).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);

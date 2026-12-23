@@ -1551,11 +1551,8 @@ export const TOOL_WINDOW_IDS = [
   'tree',
   'details',
   'conversation',
-  'list',
   'incomplete',
-  'diagnostics',
   'proposals',
-  'notices',
   'comments',
   'history',
   'catalog',
@@ -1584,6 +1581,49 @@ export async function openWindow(page, id) {
 /** Closes the tool window `id` only if it is open (idempotent; never toggles). */
 export async function closeWindow(page, id) {
   await setWindowOpen(page, id, false);
+}
+
+const ABOUT_NAME = /^(About|Sobre)$/;
+const COPY_NAME = /^(Copy|Copiar)$/;
+
+/** Runs in the page: keeps the next copied text instead of writing it to the clipboard. */
+function captureClipboard() {
+  delete globalThis.__cloudReport;
+  navigator.clipboard.writeText = async (text) => {
+    globalThis.__cloudReport = text;
+  };
+}
+
+/** Runs in the page: returns the kept text and gives the clipboard back. */
+function takeClipboard() {
+  const text = globalThis.__cloudReport;
+  delete globalThis.__cloudReport;
+  delete navigator.clipboard.writeText;
+  return text;
+}
+
+/**
+ * The problem report (stage #5758, decision 46): opens Settings, clicks Copy in About, returns
+ * the copied text and closes the dialog. The system clipboard is not touched.
+ */
+export async function report(page) {
+  const about = page.getByRole('region', { name: ABOUT_NAME });
+  // By shortcut, not by button name: a marking may be named "Settings" too. Already open: keep it.
+  if (!(await about.isVisible())) await page.keyboard.press('Control+,');
+  // The home screen has no such shortcut: Settings is the last button of its navigation.
+  if (!(await about.isVisible()))
+    await page.locator('nav.home-nav button.home-nav-item').last().click();
+  let text;
+  try {
+    await page.evaluate(captureClipboard);
+    await about.getByRole('button', { name: COPY_NAME }).click();
+    await page.waitForFunction(() => typeof globalThis.__cloudReport === 'string');
+  } finally {
+    text = await page.evaluate(takeClipboard);
+    await page.keyboard.press('Escape');
+    await about.waitFor({ state: 'hidden' });
+  }
+  return text;
 }
 
 /** Hit radius of the container's handle in the app (`HANDLE_HIT_RADIUS`, `src/canvas/input/intents.ts`). */
@@ -2696,6 +2736,7 @@ function exportsOf() {
     openWindow,
     closeWindow,
     TOOL_WINDOW_IDS,
+    report,
     drag,
     nearHandle,
     onCanvas,
@@ -2828,9 +2869,13 @@ export const HELP = {
     sig: 'settle(page, { timeoutMs? = 5000, warn? })',
     desc: 'waits for no "Saving…", 2 frames and 200 ms without mutation; a timeout becomes a warning (use instead of waitForTimeout)',
   },
+  report: {
+    sig: 'report(page)',
+    desc: 'the text of Settings › About › Copy (errors and technical problems); closes the dialog',
+  },
   openWindow: {
     sig: 'openWindow(page, id)',
-    desc: 'opens the tool window only if closed (idempotent); id: tree, details, list, incomplete, diagnostics, proposals, notices, comments, catalog',
+    desc: 'opens the tool window only if closed (idempotent); id: tree, details, incomplete, proposals, comments, catalog',
   },
   closeWindow: {
     sig: 'closeWindow(page, id)',

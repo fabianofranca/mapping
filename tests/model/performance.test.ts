@@ -7,7 +7,6 @@ import {
   approximateMeasurer,
   componentPlacement,
   placementIsFree,
-  buildListing,
   buildPerspective,
   createMarking,
   canMoveItems,
@@ -79,14 +78,6 @@ describe('large project (20 images, 500 markings)', () => {
     const read = time(() => deserialize(written.value));
     expect(written.ms + read.ms).toBeLessThan(BUDGET_MS);
     expect(read.value.ok && serialize(read.value.project)).toBe(written.value);
-  });
-
-  it('builds the list fast', () => {
-    const { value, ms } = time(() =>
-      buildListing(project, project.layers, { showEmpty: true }),
-    );
-    expect(value.length).toBeGreaterThan(0);
-    expect(ms).toBeLessThan(BUDGET_MS);
   });
 
   it('settling the large project (containment by geometry) is fast and stable', () => {

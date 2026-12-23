@@ -3,22 +3,19 @@ import { tokenValue } from '../theme/tokens';
 import { readSetting, writeSetting } from '../utils/safeStorage';
 
 // Desktop tool windows (design system: docs/DESIGN-SYSTEM.md): which ones are
-// open, which tab the bottom window is on and the size of each side. It is UI state,
+// open, which window the bottom one shows and the size of each side. It is UI state,
 // per device: it lives in `localStorage` (with try/catch, in `safeStorage`), never in
 // `mapping.json` nor in the undo history.
 
 /**
- * Available windows. The bottom window has one tab per window: List, Incomplete,
- * Warnings, Diagnostics and Proposals (stage 4).
+ * Available windows. The bottom one shows one at a time: Incomplete,
+ * Proposals (stage 4), Comments, History or Table.
  */
 export const TOOL_WINDOWS = [
   'tree',
   'details',
   'conversation',
-  'list',
   'incomplete',
-  'notices',
-  'diagnostics',
   'proposals',
   'comments',
   'history',
@@ -31,15 +28,12 @@ export type ToolWindowId = (typeof TOOL_WINDOWS)[number];
 
 export type ToolWindowSide = 'left' | 'right' | 'bottom';
 
-/** Side of each window: left and right are columns; the bottom one has tabs. */
+/** Side of each window: left and right are columns; the bottom one shows one window at a time. */
 export const WINDOW_SIDE: Readonly<Record<ToolWindowId, ToolWindowSide>> = {
   tree: 'left',
   details: 'right',
   conversation: 'right',
-  list: 'bottom',
   incomplete: 'bottom',
-  notices: 'bottom',
-  diagnostics: 'bottom',
   proposals: 'bottom',
   comments: 'bottom',
   history: 'bottom',
@@ -51,28 +45,25 @@ export const WINDOW_SIDE: Readonly<Record<ToolWindowId, ToolWindowSide>> = {
 /**
  * Shortcut number of each window (Ctrl+Shift+N, and Alt+N where the browser allows it).
  * The numbering is that of the DS 2.0 Shortcuts section: Tree 1, Details 3 (the 2 was the Layers window, removed in stage #3180), and in the
- * bottom window List 4, Incomplete 5, Diagnostics 6 and Proposals 7; the Catalog
- * (Library stage, B5, which keeps B3's palette as a tab) is 9. The 8, vacant since B3,
- * is the Warnings window (stage #486), which sits in the tab between Incomplete and Diagnostics.
- * The 0 is the Comments window (Comments stage), the last tab of the bottom window.
- * The Conversation window has no number (`null`): it opens from the strip or from a conversation.
+ * bottom window Incomplete 5 and Proposals 7; the Catalog (Library stage, B5,
+ * which keeps B3's palette as a tab) is 9. The 4, 6 and 8 are free: the List, Diagnostics and
+ * Notices windows left (stage #5758).
+ * The 0 is the Comments window (Comments stage), the last numbered one of the bottom window.
+ * The Comment window has no number (`null`): it opens from the strip or from a comment.
  * The History window has none either: it opens from the strip.
  */
 export const WINDOW_NUMBER: Readonly<Record<ToolWindowId, number | null>> = {
   tree: 1,
   details: 3,
-  // The Conversation window has no number: 0 to 9 are all taken (stage #1881, decision 3).
+  // The Comment window has no number: 0 to 9 are all taken (stage #1881, decision 3).
   conversation: null,
-  list: 4,
   incomplete: 5,
-  notices: 8,
-  diagnostics: 6,
   proposals: 7,
   comments: 0,
   // The History window has no number either (stage #3219, decision 14): it opens from the strip.
   history: null,
   catalog: 9,
-  // The Table window has no number: 0 to 9 are all taken, like Conversation and History.
+  // The Table window has no number: 0 to 9 are all taken, like Comment and History.
   table: null,
   // The Changes window has none either (stage #4338, decision 18): it opens with a History view.
   changes: null,
@@ -109,7 +100,7 @@ const BOTTOM_MAX_FRACTION = 0.6;
 
 const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
 
-/** Minimum height of each window of the right column (Details and Conversation). */
+/** Minimum height of each window of the right column (Details and Comment). */
 const RIGHT_SPLIT_MIN = 160;
 
 /**
@@ -195,7 +186,7 @@ function storedSize(value: unknown, side: ToolWindowSide): number {
     : WINDOW_LIMITS[side].default;
 }
 
-/** Open by default: Tree and Details (the List opens from the strip). */
+/** Open by default: Tree and Details (the bottom panel starts closed). */
 const DEFAULT_OPEN: readonly ToolWindowId[] = ['tree', 'details'];
 
 const stored = readStored();
@@ -246,7 +237,7 @@ const sizes = signal<Readonly<Record<ToolWindowSide, number>>>({
   bottom: bottomHeights.normal,
 });
 
-/** Height of the Conversation window when it shares the right column with Details. */
+/** Height of the Comment window when it shares the right column with Details. */
 const conversationSplit = signal<number>(
   typeof stored.conversationHeight === 'number' &&
     Number.isFinite(stored.conversationHeight) &&
@@ -260,11 +251,11 @@ const tableMaxSignal = signal<boolean>(stored.tableMaximized === true);
 
 export const tableMaximized: ReadonlySignal<boolean> = tableMaxSignal;
 
-/** Active tab of the bottom window (one at a time, as in an IDE). */
+/** Window of the bottom one (one at a time, as in an IDE; `bottomTab` is its stored key). */
 const bottomTab = signal<ToolWindowId>(
   isToolWindow(stored.bottomTab) && WINDOW_SIDE[stored.bottomTab] === 'bottom'
     ? stored.bottomTab
-    : 'list',
+    : 'incomplete',
 );
 
 /**
@@ -315,7 +306,7 @@ export const conversationWindowHeight: ReadonlySignal<number> = conversationSpli
 
 /**
  * Visible windows of a side, in the order of the windows. The left has just the Tree (or the
- * Catalog); the right stacks Details and Conversation; the bottom shows the active tab.
+ * Catalog); the right stacks Details and Comment; the bottom shows the chosen one.
  */
 export function openWindowsOf(side: ToolWindowSide): readonly ToolWindowId[] {
   const open = openToolWindows.value;
@@ -333,7 +324,7 @@ export function openWindowOf(side: ToolWindowSide): ToolWindowId | null {
   return openWindowsOf(side)[0] ?? null;
 }
 
-/** The window is visible (and, in the bottom one, is the active tab). */
+/** The window is visible (and, in the bottom one, is the chosen one). */
 export function isToolWindowOpen(id: ToolWindowId): boolean {
   return openWindowsOf(WINDOW_SIDE[id]).includes(id);
 }
@@ -532,7 +523,7 @@ export function showToolWindow(id: ToolWindowId): void {
   const side = WINDOW_SIDE[id];
   if (side === 'bottom') bottomTab.value = id;
   const next = new Set(openIds.value);
-  // The right stacks Details and Conversation; the bottom shows one tab at a time. The left
+  // The right stacks Details and Comment; the bottom shows one tab at a time. The left
   // column holds one window at a time (Tree, Catalog or Changes): showing one hides the others.
   if (side === 'bottom' || side === 'left') {
     for (const other of next) if (WINDOW_SIDE[other] === side) next.delete(other);
@@ -602,7 +593,7 @@ export function collapseDetailsOnCompact(): void {
   hideToolWindow('details');
 }
 
-/** Writes the Conversation window height, limited to the right column's space. */
+/** Writes the Comment window height, limited to the right column's space. */
 export function resizeConversationWindow(size: number, columnHeight: number): void {
   const next = clampStackedHeight(size, columnHeight, RIGHT_SPLIT_MIN);
   if (next === conversationSplit.value) return;
@@ -610,7 +601,7 @@ export function resizeConversationWindow(size: number, columnHeight: number): vo
   persist();
 }
 
-/** Double click on the divider between Details and Conversation: back to the default height. */
+/** Double click on the divider between Details and Comment: back to the default height. */
 export function resetConversationWindowHeight(columnHeight: number): void {
   resizeConversationWindow(px('size-tw-conversation'), columnHeight);
 }

@@ -522,7 +522,7 @@ describe('CitationEditor › in the proposal review (decision 15)', () => {
     expect(names.length).toBeGreaterThan(0);
   });
 
-  it('Cite in the conversation on such a target is disabled with the hint', async () => {
+  it('Cite in the comment on such a target is disabled with the hint', async () => {
     await openReview();
     const only = screen.getByTestId('only') as HTMLButtonElement;
     expect(only.disabled).toBe(true);
@@ -530,7 +530,7 @@ describe('CitationEditor › in the proposal review (decision 15)', () => {
     expect((screen.getByTestId('existing') as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it('proposals and conversations that exist stay citable (only preview-only items are disabled)', async () => {
+  it('proposals and comments that exist stay citable (only preview-only items are disabled)', async () => {
     function Probe() {
       const actions = useCiteActions();
       const targets = {
@@ -659,5 +659,26 @@ describe('CitationEditor › people (mentions)', () => {
     const list = screen.getByRole('listbox', { name: t('citation.picker') });
     expect(groupNames(list)).not.toContain('People');
     expect(groupNames(list)[0]).toBe(t('citation.group.here'));
+  });
+});
+
+describe('CitationEditor › outside label (#5758, decision 60)', () => {
+  it('draws no label of its own and is named by the outside one', () => {
+    const harness = createHarness(sampleProject());
+    render(
+      <EditorContext.Provider value={harness.context}>
+        <span id="outside">{LABEL}</span>
+        <CitationEditor
+          labelledBy="outside"
+          value=""
+          anchor={null}
+          onInput={() => undefined}
+        />
+      </EditorContext.Provider>,
+    );
+    const field = screen.getByRole('textbox', { name: LABEL });
+    expect(field.getAttribute('aria-labelledby')).toBe('outside');
+    expect(field.getAttribute('aria-label')).toBeNull();
+    expect(screen.getAllByText(LABEL)).toHaveLength(1);
   });
 });

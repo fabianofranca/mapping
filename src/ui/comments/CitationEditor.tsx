@@ -65,9 +65,12 @@ import {
 // citation `[label](mapping://…)` appears as a chip. Enter breaks the line, Ctrl/Cmd+Enter sends,
 // `@` opens the item picker, pasting enters as plain text (`mapping://` URLs become a chip).
 
-interface CitationEditorProps {
-  /** Accessible name of the field (and visible label): "Comment as …" / "Reply as …". */
-  readonly label: string;
+/** The field's name: its own visible `label`, or the id of one already drawn outside. */
+type EditorName =
+  | { readonly label: string; readonly labelledBy?: never }
+  | { readonly label?: never; readonly labelledBy: string };
+
+interface CitationEditorBaseProps {
   /** The markdown (the draft); comes in and goes out as in the `TextArea`. */
   readonly value: string;
   readonly onInput: (value: string) => void;
@@ -84,6 +87,8 @@ interface CitationEditorProps {
 }
 
 type ChipPart = Extract<ComposerPart, { type: 'chip' }>;
+
+type CitationEditorProps = CitationEditorBaseProps & EditorName;
 
 // ------------------------------------------------------------------ chips
 
@@ -445,6 +450,7 @@ function assignRef(
 
 export function CitationEditor({
   label,
+  labelledBy,
   value,
   onInput,
   onSubmit,
@@ -502,7 +508,7 @@ export function CitationEditor({
   const showing = picker.visible;
   return (
     <div class="field">
-      <span aria-hidden="true">{label}</span>
+      {label !== undefined && <span aria-hidden="true">{label}</span>}
       <div
         ref={(el) => {
           root.current = el;
@@ -513,6 +519,7 @@ export function CitationEditor({
         data-composer-field={composerField ? '' : undefined}
         aria-multiline="true"
         aria-label={label}
+        aria-labelledby={labelledBy}
         aria-describedby={hintId}
         aria-autocomplete="list"
         aria-controls={showing ? listId : undefined}

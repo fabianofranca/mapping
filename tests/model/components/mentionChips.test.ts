@@ -167,6 +167,14 @@ describe('the mention chip: runs', () => {
     expect((node.runs ?? []).map((r) => r.text).join('')).toBe('Ask @Ana');
   });
 
+  it('an $if whose taken branch is exactly the field draws the chips', () => {
+    const run = {
+      markdown: { $if: { $has: 'blank' }, then: 'x', else: { $field: 'text' } },
+    };
+    const node = textNode([run], noteValues('Ask @[ana@example.com]'));
+    expect(chips(node).map((r) => r.text)).toEqual(['Ana']);
+  });
+
   it('a field without $mentionText draws as before', () => {
     const values = { text: 'Ask @Ana about **it**' } as unknown as FieldValues;
     const node = textNode(NOTE, values);

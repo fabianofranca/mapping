@@ -157,7 +157,7 @@ Example, the Team screen: after the batch of step 5, `audit_container({ project:
 - which values were inferred and from where (their `source`), and the ids of the design rules that shaped the screen (`spacing.proximity`, `lib.list-gap`);
 - every finding of `design` or `audit_container` you kept, each with its rule id and the reason (the reviewer reads this list: nothing about the findings is stored in the proposal).
 
-Pass `thread` when the request came from a conversation. Then notify the person and wait for the review (`get_proposal`, `get_proposal_review`); fix the same proposal with `revise_proposal` while nothing has been applied.
+Pass `thread` when the request came from a comment. Then notify the person and wait for the review (`get_proposal`, `get_proposal_review`); fix the same proposal with `revise_proposal` while nothing has been applied.
 
 ## Design checklist
 
@@ -207,7 +207,7 @@ The server infers what the library does not declare and `get_design_guidance` gi
 3. The components themselves: their `gap`, `padding` and sizes, read in `get_component` with `include: ["component"]`.
 4. The neutral default.
 
-Build the screen with what the applied libraries offer, what their components accept included (a free color, an image, an icon). When the job has no component and assembling does not give it (a banner with a trend line, a bar chart), tell the person the screen is limited to what the libraries offer (in the rationale and in the proposal's `description`), and mark the gap with a plain marking with a free annotation that says what it stands for, and a conversation (`open_thread`) on it. Creating the missing piece is library work (the `spec-author` skill), done when the person asks. The design guide's last chapter, "Beyond correctness", is reading on identity, emphasis, data visualization and journeys: read it while you plan, and never take it for a rule.
+Build the screen with what the applied libraries offer, what their components accept included (a free color, an image, an icon). When the job has no component and assembling does not give it (a banner with a trend line, a bar chart), tell the person the screen is limited to what the libraries offer (in the rationale and in the proposal's `description`), and mark the gap with a plain marking with a free annotation that says what it stands for, and a comment (`open_thread`) on it. Creating the missing piece is library work (the `spec-author` skill), done when the person asks. The design guide's last chapter, "Beyond correctness", is reading on identity, emphasis, data visualization and journeys: read it while you plan, and never take it for a rule.
 
 Neutral defaults, version 1:
 
@@ -219,7 +219,7 @@ Neutral defaults, version 1:
 
 `list_patterns` lists each library in `libraries` with its number of patterns. A library with `patterns: 0` carries the `hint` `this library declares no screen pattern`: the library lists none, nothing is wrong, and the screen is built from its components as before; a pattern the library could declare is a way to say what a good screen of it looks like.
 
-No component for a job: assemble it from what the library has. When that is not possible, a plain marking with a free annotation that says what it stands for, and a conversation (`open_thread`) on it.
+No component for a job: assemble it from what the library has. When that is not possible, a plain marking with a free annotation that says what it stands for, and a comment (`open_thread`) on it.
 
 ## Findings inform, they never block
 
@@ -228,5 +228,5 @@ A finding (a design rule, an `audit_container` finding, an audit warning) never 
 - Fix what can be fixed.
 - What you keep goes into the rationale, with the reason.
 - When the request conflicts with a rule and the developer must decide (two primary actions, for example), `open_thread` on the item and carry on with the rest.
-- A `must` rule you go against is handled the same way: a reason in the rationale, or a conversation, and then you carry on.
+- A `must` rule you go against is handled the same way: a reason in the rationale, or a comment, and then you carry on.
 - Never refuse to build, and never drop a finding in silence.

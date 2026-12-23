@@ -5,12 +5,10 @@ import {
   type PeopleLookup,
   NO_DRAWINGS,
   accessibilityAudit,
-  buildAuditRows,
   markingComponent,
   typeSlots,
   acceptedPending,
   buildIncompleteList,
-  buildListing,
   changeStatus,
   changeType,
   checkRemoteImageUrl,
@@ -55,7 +53,6 @@ import {
   type AuditFinding,
   type TouchTargetOverlapFinding,
   type TouchTargetSmallFinding,
-  type AuditRow,
   type Change,
   type ChangeEntity,
   type ChangeComparison,
@@ -72,7 +69,6 @@ import {
   type LeftBehind,
   type ModelMessage,
   type LevelSummary,
-  type ListedImage,
   type Marking,
   type MarkingLockState,
   type MarkingVisibility,
@@ -103,7 +99,6 @@ import type { ProjectStore } from './history';
 import type { MergeIncoming } from './mergeIncoming';
 import * as imagePermissions from './imagePermissions';
 import type { PackageImages } from '../storage/packageImages';
-import { annotationsHoldingTags } from './tagActions';
 import { NO_PERSPECTIVE, projectInPerspective } from './perspectiveShown';
 import { showComponentsOnPhotos } from './settings';
 import { memoizedTextMeasurer, textMeasurer } from './textMeasure';
@@ -154,15 +149,13 @@ export interface EditorDerived {
   readonly markingLocks: ReadonlySignal<ReadonlyMap<string, MarkingLockState>>;
   /** Whether any image or marking has locked geometry (shortcut to avoid computing needlessly). */
   readonly hasLocks: ReadonlySignal<boolean>;
-  /** List View data, with its filters. */
-  readonly listing: ReadonlySignal<readonly ListedImage[]>;
   /** Pending items grouped by image, for the Incomplete window (B5). */
   readonly incompleteList: ReadonlySignal<readonly IncompleteImage[]>;
   /** How many annotations are incomplete in the project (all layers). */
   readonly incompleteCount: ReadonlySignal<number>;
   /**
-   * How many annotations have an accessibility warning (`touch-target-small` or `touch-target-overlap`; Notices window tab and status bar;
-   * without filters).
+   * How many annotations have an accessibility warning (`touch-target-small` or `touch-target-overlap`;
+   * status bar; without filters).
    */
   readonly auditedCount: ReadonlySignal<number>;
   /**
@@ -171,8 +164,6 @@ export interface EditorDerived {
    * `accessible-label-missing` is not here: it is in `issues`.
    */
   readonly auditFindings: ReadonlySignal<ReadonlyMap<string, readonly AuditFinding[]>>;
-  /** The rows of the Notices window's Accessibility section . */
-  readonly auditList: ReadonlySignal<readonly AuditRow[]>;
   /** Anchored threads (Comments stage): window rows, counts and threads per item. */
   readonly threads: ThreadDerived;
   /**
@@ -267,7 +258,7 @@ export interface EditorDerived {
   readonly pendingImageOrigins: ReadonlySignal<readonly RemoteImageOrigin[]>;
   /** Types with a component from the applied specializations, for the palette. */
   readonly componentTypes: ReadonlySignal<readonly ComponentType[]>;
-  /** Drawing notices of each marking that has any (Diagnostics). */
+  /** Drawing notices of each marking that has any (for the problem report). */
   readonly componentWarnings: ReadonlySignal<
     readonly {
       readonly markingId: string;
@@ -481,19 +472,6 @@ function samePart(x: AnnotationIssue, y: AnnotationIssue): boolean {
   return x.part?.id === y.part?.id && x.part?.name === y.part?.name;
 }
 
-/** The row is the same one (same objects, and a finding that says the same). */
-function sameAuditRow(a: AuditRow, b: AuditRow | undefined): boolean {
-  return (
-    b !== undefined &&
-    a.annotation === b.annotation &&
-    a.marking === b.marking &&
-    a.layer === b.layer &&
-    a.arrow === b.arrow &&
-    sameItems(a.path, b.path) &&
-    sameFinding(a.finding, b.finding)
-  );
-}
-
 /** The slot, owner and max of `slot-not-accepted`, `slot-full`, `slot-hidden` and `slot-missing`. */
 function sameSlotIssue(x: AnnotationIssue, y: AnnotationIssue): boolean {
   return (
@@ -527,7 +505,6 @@ function sameIssues(
 
 const NO_AUDIT: AccessibilityAudit = new Map();
 const NO_FINDINGS: ReadonlyMap<string, readonly AuditFinding[]> = new Map();
-const NO_AUDIT_ROWS: readonly AuditRow[] = [];
 
 function sameSize(
   a: { readonly width: number; readonly height: number },
@@ -647,31 +624,6 @@ function pageIssues(
  * already comes clipped
  * by it (`review.derived.shownProject`); here it decides the hidden layers.
  */
-/**
- * What the List's "Mentions me" and "I'm responsible" filters read of the mention inbox (stage #4149, MN7, decision
- * 23): the annotations with a `text` or an `assigned` item of the current person.
- */
-export interface MentionFilters {
-  readonly textAnnotations: ReadonlySignal<ReadonlySet<string>>;
-  readonly assignedAnnotations: ReadonlySignal<ReadonlySet<string>>;
-}
-
-const NO_ANNOTATION_IDS: ReadonlySet<string> = new Set();
-const NO_MENTION_FILTERS: MentionFilters = {
-  textAnnotations: signal(NO_ANNOTATION_IDS),
-  assignedAnnotations: signal(NO_ANNOTATION_IDS),
-};
-
-/** The ids every given set holds; `null` filters (off) do not count, and with none the result is `undefined` (no filter). */
-function intersectOnly(
-  sets: readonly (ReadonlySet<string> | null)[],
-): ReadonlySet<string> | undefined {
-  const on = sets.filter((set): set is ReadonlySet<string> => set !== null);
-  const [first, ...rest] = on;
-  if (first === undefined) return undefined;
-  return new Set([...first].filter((id) => rest.every((set) => set.has(id))));
-}
-
 const placeholderDeclared = new WeakMap<Project, boolean>();
 
 /** Does any specialization of the project declare a `placeholder` on a field? (Memoized per project object.) */
@@ -698,7 +650,6 @@ export function createEditorDerived(
   components: ComponentSources = NO_COMPONENTS,
   threadSources: ThreadSources = NO_THREAD_SOURCES,
   perspective: ReadonlySignal<Perspective | null> = NO_PERSPECTIVE,
-  mentions: MentionFilters = NO_MENTION_FILTERS,
 ): EditorDerived {
   const project = shown;
 
@@ -981,20 +932,6 @@ export function createEditorDerived(
     return markingLocks.value.size > 0 || (p?.containers.some((i) => i.locked) ?? false);
   });
 
-  const listing = computed((): readonly ListedImage[] => {
-    const p = project.value;
-    if (!p) return [];
-    return buildListing(p, p.layers, {
-      showEmpty: ui.listShowEmpty.value,
-      onlyAnnotations: intersectOnly([
-        ui.listIncompleteOnly.value ? new Set(issues.value.keys()) : null,
-        ui.listMentionsMe.value ? mentions.textAnnotations.value : null,
-        ui.listResponsible.value ? mentions.assignedAnnotations.value : null,
-        ui.listTags.value.size > 0 ? annotationsHoldingTags(p, ui.listTags.value) : null,
-      ]),
-    });
-  });
-
   const incompleteList = computed((): readonly IncompleteImage[] => {
     const p = project.value;
     if (!p) return [];
@@ -1003,22 +940,8 @@ export function createEditorDerived(
 
   const incompleteCount = computed(() => issues.value.size);
 
-  // The Notices window's count (stage #2085): the annotations with an accessibility warning.
+  // The status bar's count (stage #2085): the annotations with an accessibility warning.
   const auditedCountSignal = computed(() => auditedCount(audit.value));
-  let lastAuditRows = NO_AUDIT_ROWS;
-  const auditList = computed((): readonly AuditRow[] => {
-    const p = project.value;
-    if (!p || audit.value.size === 0) return NO_AUDIT_ROWS;
-    const next = buildAuditRows(p, audit.value);
-    if (next.length === 0) return NO_AUDIT_ROWS;
-    const same =
-      next.length === lastAuditRows.length &&
-      next.every((row, i) => sameAuditRow(row, lastAuditRows[i]));
-    if (same) return lastAuditRows;
-    lastAuditRows = next;
-    return next;
-  });
-
   let lastOrigins = NO_IMAGE_ORIGINS;
   const remoteImageOrigins = computed((): readonly RemoteImageOrigin[] => {
     const policy = {
@@ -1209,12 +1132,10 @@ export function createEditorDerived(
     incompleteMarkings,
     markingLocks,
     hasLocks,
-    listing,
     incompleteList,
     incompleteCount,
     auditedCount: auditedCountSignal,
     auditFindings,
-    auditList,
     threads: createThreadDerived(project, ui, threadSources),
     densitySuggestions,
     catalog: components.catalog,
@@ -1512,7 +1433,7 @@ export interface ReviewDerived {
   readonly committedProject: ReadonlySignal<Project | null>;
   /**
    * `shownProject` before the page cut (stage #883): the same project in view, with every page. The
-   * conversations resolve their anchors against it, so a conversation on another page is not an
+   * comments resolve their anchors against it, so a comment on another page is not an
    * orphan and going to it can switch the page (`ThreadSources.project`).
    */
   readonly shownAcrossPages: ReadonlySignal<Project | null>;

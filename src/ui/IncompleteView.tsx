@@ -6,7 +6,7 @@ import { AnnotationTitle } from './AnnotationSummary';
 import { Button } from './controls';
 import { useEditor } from './EditorContext';
 import { fitAllMarkings, markingsToFit } from './fit';
-import { LayerCell, MarkingCell, markingPathLabel } from './ListView';
+import { LayerCell, MarkingCell, markingPathLabel } from './listCells';
 import { arrowText, imageLabel } from './labels';
 import { issueMessage } from './typedText';
 import { usePrincipalOnly } from './PerspectivesSection';

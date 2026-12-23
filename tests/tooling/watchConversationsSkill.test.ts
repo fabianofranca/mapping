@@ -19,6 +19,7 @@ describe('watch-conversations skill', () => {
     const fm = frontmatter(SKILL);
     expect(fm).toMatch(/^name: watch-conversations$/m);
     const description = /^description: (.+)$/m.exec(fm)?.[1] ?? '';
+    expect(description).toMatch(/watch the comments/i);
     expect(description).toMatch(/watch the conversations/i);
     expect(description).toMatch(/stop watching/i);
     expect(/^[ -~]+$/.test(description)).toBe(true);

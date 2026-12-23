@@ -12,7 +12,7 @@ This file is its record in the repository. It says what the DS is, **when** a ph
 - **It is not generated from the code.** The Claude Code skill `/design-sync` **does not apply** to this DS: it expects the `dist/` of a published component library and would turn the curated DS into a mirror of the build. Do not use it here.
 - **The code is the source of truth; the DS describes.** Where the two diverge, fix the DS. A divergence that looks like a defect of the app is not resolved here: record it in "Pending items" and take it to the owner.
 - **Name.** The artifact's index is called **Mapping**. If the old name "Mapeador de Imagens 2.0" shows up, it is the same artifact.
-- **Size today:** 80 components with a guide (plus the `Cover` cover), 6 sections, 178 tokens (not counting the 12 `t-*` text styles) and 93 icons (artifact at version 109, epic `conversation-during-review`).
+- **Size today:** 135 component guides (plus the `Cover` cover), 13 preview groups, 216 tokens (not counting the 12 `t-*` text styles) and 99 icon files (artifact at version 185, epic `simpler-bottom-panel`; `arrange`, `conversation`, `chat-add`, `list` and `diagnostics` are kept there but out of the code). In the code, `src/ui/icons.tsx` has 94 glyphs (see "Icons").
 
 ## When to check
 
@@ -68,12 +68,12 @@ Each DS component and its origin in the code. A DS name can cover several files,
 | Component | Origin in the code | Notes |
 | --- | --- | --- |
 | `Button` | `src/ui/controls/Button.tsx` | Includes the `LinkButton`. |
-| `IconButton` | `src/ui/controls/IconButton.tsx` | Includes the `IconLink`; uses `Tooltip`. |
+| `IconButton` | `src/ui/controls/IconButton.tsx` | Includes the `IconLink`; uses `Tooltip`. Numeric `badge` at the corner, with `badgeTone`: `info` (blue, default: something new) or `muted` (gray: a count of pending items). `marked` is the accent dot; there is no alert dot. |
 | `TextField` | `src/ui/controls/TextField.tsx`, `src/ui/CommitInput.tsx` | Includes the `TextArea`; the `CommitInput` provides the `onCommit`. |
 | `Select` | `src/ui/controls/Select.tsx` |  |
 | `Choice` | `src/ui/controls/Choice.tsx` | Checkbox and radio. |
 | `Segmented` | `src/ui/controls/Segmented.tsx` |  |
-| `Tabs` | `src/ui/controls/Tabs.tsx`, `src/ui/BottomTabs.tsx` | `BottomTabs` is the use in the bottom window. |
+| `Tabs` | `src/ui/controls/Tabs.tsx` | Icon and label (or icon only, with `ariaLabel`); no counter, alert dot or compact form. Used in the Catalog, the reference picker, the table navigator and the specialization configuration window, not by the bottom window. |
 | `Tooltip` | `src/ui/controls/Tooltip.tsx` |  |
 | `HelpTip` | `src/ui/controls/HelpTip.tsx` | Uses `Tooltip` and the `info` icon; pattern "explanation = icon with a hint". |
 | `Menu` | `src/ui/MenuPopover.tsx`, `src/ui/ActionMenu.tsx`, `src/ui/CanvasContextMenu.tsx`, `src/ui/CopyActions.tsx`, `src/ui/Popover.tsx` | Three menus in one guide; `Popover` is the positioning base. |
@@ -82,15 +82,15 @@ Each DS component and its origin in the code. A DS name can cover several files,
 | `Banner` | `src/ui/Banner.tsx`, `src/ui/PreviewBanner.tsx`, `src/ui/UpdateBanner.tsx` |  |
 | `Notice` | `src/ui/Notice.tsx`, `src/ui/InstallHint.tsx` | The `InstallHint` uses the `Notice` (`info` tone, with `title` and `actions`); the paragraph `.notice` stays in the CSS. |
 | `NoticeBadge` | `src/ui/NoticeBadge.tsx` | Badge, block and line for the four notice `kind`s of the specialization (`NoticeBadge`, `TypeNoticeBadge`, `NoticeBlock`, `NoticeLines`); color always with icon and text. |
-| `Tags` | `src/ui/controls/Chip.tsx` | Layer tag in `src/ui/ListView.tsx`. |
+| `Tags` | `src/ui/controls/Chip.tsx` | Layer tag (`LayerCell`) in `src/ui/listCells.tsx`. |
 | `Breadcrumbs` | `src/ui/Breadcrumbs.tsx` | Controls on the right of the bar in `src/app/EditorTools.tsx` and `src/ui/ZoomField.tsx`. |
-| `StatusBar` | `src/ui/StatusBar.tsx` |  |
+| `StatusBar` | `src/ui/StatusBar.tsx` | "Notices: N" (annotations with an accessibility warning; Details shows each) is a plain item with icon and tooltip: not a button, no focus stop. |
 | `PerspectivePicker` | `src/ui/PerspectivePicker.tsx` | guide only, no preview |
 | `PerspectiveDialogs` | `src/ui/NewPerspectiveDialog.tsx`, `ManagePerspectivesDialog.tsx`, `DeletePerspectiveDialog.tsx` | guide only, no preview |
 | `PerspectivesSection` | `src/ui/PerspectivesSection.tsx`, `ArrivalNotice.tsx` | guide only, no preview |
 | `ContainerVariantsSection` | `src/ui/ContainerVariantsSection.tsx` | guide only, no preview; the `.variants-*` rules are in `src/theme/details.css`. |
-| `ToolWindow` | `src/ui/ToolWindow.tsx` | Sizes in `src/ui/toolWindowLayout.ts`; assembly in `src/app/EditorWindows.tsx`. The Table window (TW3) is the eighth bottom tab, compact, with a Maximize/Restore action (`tableMaximized`, CSS only) that sits at the end of the path row with Follow selection, because the header has room for the close button only at 900 px. |
-| `ToolStripButton` | `src/ui/ToolStrip.tsx` | It is the `StripButton`, not exported; metadata in `src/ui/toolWindowMeta.ts`. |
+| `ToolWindow` | `src/ui/ToolWindow.tsx` | Sizes in `src/ui/toolWindowLayout.ts`; assembly in `src/app/EditorWindows.tsx`. Every window, the bottom one included, has the same header: title, actions and Close (no tabs). The bottom window shows one at a time: Incomplete, Proposals, Comments, History or Table. The Table window (TW3) is compact, with a Maximize/Restore action (`tableMaximized`, CSS only) that sits at the end of the path row with Follow selection. |
+| `ToolStripButton` | `src/ui/ToolStrip.tsx` | It is the `StripButton`, not exported; metadata in `src/ui/toolWindowMeta.ts`. Counters: Incomplete (pending items, `muted`), Proposals (new) and Comments (open), both `info`. |
 | `NarrowWindow` | `src/app/NarrowWindow.tsx` | Exports `NarrowWindowNotice` and `useNarrowWindow`; limit in `src/theme/breakpoints.ts`. |
 | `Home` | `src/app/Home.tsx` | Rows of the recent projects in `src/app/recentRows.ts`. |
 | `HelpDialog` | `src/ui/HelpDialog.tsx` | Shortcuts from `src/ui/shortcutList.ts`. |
@@ -120,7 +120,7 @@ Each DS component and its origin in the code. A DS name can cover several files,
 | `IconPickerField` | `src/ui/IconPickerField.tsx` | The `icon` field type and the cell editor of an `icon` column; sections for the project's icon packs. |
 | `StyleField` | `src/ui/StyleField.tsx` | The Style row of the Details. |
 | `FieldStyleNote` | `src/ui/StyleField.tsx` | The "From style" / "Differs from the style" mark under a field; has its own guide. |
-| `DataGrid` | `src/ui/table/TableGrid.tsx` (with `ColumnResizer.tsx` and `columnFit.ts`), `src/ui/TableField.tsx`, `src/ui/ListView.tsx` | Two uses under one name: the `table` field of Details and the List as a table. `LayerCell` and `MarkingCell` (button of the first column) are exported from `ListView.tsx` and also used by `IncompleteView.tsx` and `NoticesView.tsx`. `BoundTable` (`src/ui/table/BoundTable.tsx`) is the annotation-bound grid extracted from `TableField`; it renders this `DataGrid` in the Table window. The Details show a `table` field as one control with the look of a field (`TableField`: the row count and sections, the warning icon for a pending item, the table icon, the `is-shown` accent border while the window shows the field; in a review, the line of new, leaving and changed rows under it), with no cell editing. |
+| `DataGrid` | `src/ui/table/TableGrid.tsx` (with `ColumnResizer.tsx` and `columnFit.ts`), `src/ui/TableField.tsx` | The `table` field. `BoundTable` (`src/ui/table/BoundTable.tsx`) is the annotation-bound grid extracted from `TableField`; it renders this `DataGrid` in the Table window. The Details show a `table` field as one control with the look of a field (`TableField`: the row count and sections, the warning icon for a pending item, the table icon, the `is-shown` accent border while the window shows the field; in a review, the line of new, leaving and changed rows under it), with no cell editing. `LayerCell` and `MarkingCell` (button of the first column), in `src/ui/listCells.tsx`, are the cells of the Incomplete table (`IncompleteView.tsx`). |
 | `RefCell` | `src/ui/RefCell.tsx`, `src/ui/RefPicker.tsx` | Picker in `compact` mode. |
 | `ReferenceField` | `src/ui/TypedFields.tsx`, `src/ui/RefPicker.tsx` | `RefField` is an internal function of `TypedFields.tsx`. |
 | `InconsistentProjectDialog` | `src/ui/InconsistentProjectDialog.tsx` | Opened by `src/app/Home.tsx`. |
@@ -157,24 +157,23 @@ Each DS component and its origin in the code. A DS name can cover several files,
 | `SpecsDialog` | `src/ui/SpecsDialog.tsx` | Also `specPackageImport.ts`; its Configure… button opens `SpecConfigWindow`. |
 | `SpecConfigWindow` | `src/ui/SpecConfigWindow.tsx` | Styles and Icons tabs; also `StyleEditor.tsx`, `StylePreview.tsx` and `IconPacksPane.tsx`. |
 | `LibraryIssueList` | `src/ui/LibraryIssueList.tsx` |  |
-| `NoticesView` | `src/ui/NoticesView.tsx`, `src/ui/BottomTabs.tsx` | Notices window (`Ctrl+Shift+8`): only the Accessibility section (every layer), and the tab with the count of annotations with an accessibility warning. |
-| `Janela Comentários` | `src/ui/toolWindowMeta.ts`, `src/store/toolWindows.ts` | Tab of the bottom window, the last one (`WINDOW_NUMBER.comments = 0`, shortcut `Ctrl+Shift+0`, icon `chat`). |
-| `SettingsDialog` | `src/ui/SettingsDialog.tsx` | Also `SettingsBar.tsx`, `PlatformRepos.tsx` and `PrivacySettings.tsx`. |
-| `HistoryWindow` | `src/ui/history/HistoryWindow.tsx`, `src/ui/history/CommitRow.tsx` | The History window (bottom tab): commit rows (`CommitRow`, with the row menu) and Load more; `commitSummary.ts` builds the summary text. |
+| `Janela Comentários` | `src/ui/toolWindowMeta.ts`, `src/store/toolWindows.ts` | Window of the bottom area (`WINDOW_NUMBER.comments = 0`, shortcut `Ctrl+Shift+0`, icon `chat`). |
+| `SettingsDialog` | `src/ui/SettingsDialog.tsx` | Also `SettingsBar.tsx`, `PlatformRepos.tsx` and `PrivacySettings.tsx`. About has the line "Errors in this session: N", and its **Copy** takes the problem report (`src/ui/problemReport.ts`). |
+| `HistoryWindow` | `src/ui/history/HistoryWindow.tsx`, `src/ui/history/CommitRow.tsx` | The History window (bottom area): commit rows (`CommitRow`, with the row menu) and Load more; `commitSummary.ts` builds the summary text. |
 | `ConnectRepository` | `src/ui/history/ConnectRepository.tsx` | The notices of the History window: connecting, no repository, **Connect repository…**, **Allow reading the repository** and the unsupported layouts. |
 | `HistoryBar` | `src/ui/history/HistoryBar.tsx` | The bar over a past version or a comparison: "Viewing…" or "Comparing…", the Git LFS notice and **Back to the project**. |
 
-### Components: conversations and comments
+### Components: comments
 
 | Component | Origin in the code | Notes |
 | --- | --- | --- |
 | `CommentPin` | `src/canvas/commentPins.ts`, `src/canvas/renderers/commentPins.ts`, `src/canvas/theme.ts` | Pin drawn in Konva; no `.tsx`; guide only, no preview. |
 | `CitationChip` | `src/ui/comments/CitationChip.tsx`, `CitationEditor.tsx`, `CitePicker.tsx` | Guide only, no preview. |
 | `ThreadMessage` | `src/ui/comments/ThreadMessage.tsx`, `ThreadView.tsx` | Guide only, no preview. |
-| `ThreadsSection` | `src/ui/comments/ThreadsSection.tsx` | List of the conversations of an item, in Details (the conversation itself is in the `ConversationWindow`); guide and preview. |
-| `ConversationWindow` | `src/ui/comments/ConversationWindow.tsx` | Content of the Conversation window (right column, under Details); the DS folder takes the code name because a component folder must be an ASCII identifier; guide and preview. |
-| `Composer` | `src/ui/comments/Composer.tsx` | Guide only, no preview. |
-| `CommentsWindow` | `src/ui/comments/CommentsWindow.tsx` | Content of the Comments window (the tab is in "Janela Comentários", above); guide only, no preview. |
+| `ThreadsSection` | `src/ui/comments/ThreadsSection.tsx` | List of the comments of an item, in Details (the comment itself is in the `ConversationWindow`); guide and preview. |
+| `ConversationWindow` | `src/ui/comments/ConversationWindow.tsx` | Content of the Comment window (right column, under Details; strip icon `chat`, the only comment icon, also on the Comment button, the Comments window and the status bar); the DS folder takes the code name because a component folder must be an ASCII identifier; guide and preview. |
+| `Composer` | `src/ui/comments/Composer.tsx` | "Comment as …" / "Reply as …" shows once, beside the signer's circle, and is the label of the field (`CitationEditor`, `labelledBy`). Guide only, no preview. |
+| `CommentsWindow` | `src/ui/comments/CommentsWindow.tsx` | Content of the Comments window (its bottom area entry is "Janela Comentários", above). The header has **Mentions**, the ⋯ menu and Close, with no New button; guide only, no preview. |
 | `ProposalCard` | `src/ui/comments/ProposalCard.tsx` | Guide only, no preview. |
 | `DeleteThreadDialogs` | `src/ui/comments/useDeleteThread.tsx`, `BulkDeleteDialog.tsx`, `deleteText.ts` | Guide only, no preview. |
 | `ReferencedByRow` | `src/ui/ReferencedBy.tsx` | "Referenciada por" row of the `AnnotationEditor`; guide only, no preview. |
@@ -184,11 +183,13 @@ Each DS component and its origin in the code. A DS name can cover several files,
 | Component | Origin in the code | Notes |
 | --- | --- | --- |
 | `Avatar` | `src/ui/people/Avatar.tsx`, `AuthorAvatar.tsx` | Photo circle, initials on the person's color or the agent's AG; `sm` 20 px, `md` 28 px, `lg` 64 px; guide and preview. |
+| `AuthorshipLine` | `src/ui/AuthorshipLine.tsx`, `src/ui/useAuthorshipFit.ts` | "Created by" and "Edited by" in Details, on one line; when the names do not fit, the compact form keeps only the face and the date, and the name is in the `FaceTip`. Guide only, no preview. |
+| `FaceTip` | `src/ui/people/FaceTip.tsx` | The name on a person's circle: a `Tooltip` on hover; in the compact form the circle is also a button that pins the name (tap or Enter; Esc, another tap or a tap outside close it). No DS guide of its own: the `AuthorshipLine` guide describes it. |
 | `PersonMenu` | `src/ui/people/PersonMenu.tsx` | The main bar person button (the `Avatar`, or the `person` icon when nobody signs) and its menu; guide and preview. |
 | `PeopleDialogs` | `src/ui/people/WhoAreYouDialog.tsx`, `ProfileForm.tsx`, `PhotoCrop.tsx`, `PeopleDialog.tsx` | "Who are you?", the profile form, the photo crop, the People dialog and the removal confirmation; guide and preview. |
 | `MentionChip` | `src/ui/MentionChip.tsx` | A person as a chip: the `Avatar` (`sm`) and the current name, or the email for someone who is not in the project; the `person` field adds a remove button inside it. Shared by `PersonField`, `MentionText` and the conversations. |
 | `MentionText` | `src/ui/MentionText.tsx`, `src/ui/MentionBox.tsx` | A text with its `@[email]` mentions as `MentionChip`s; `MentionBox` lays it over the editor of a `mentions` field while it is not focused (`aria-hidden`, the editor keeps the name and the stored text). |
-| `PersonField` | `src/ui/PersonField.tsx`, `src/ui/people/personOptions.ts` | The `person` field type: chips and an **Add person** `IconButton` that opens a picker (filter, profiles, "From conversations", a "Use <email>" row). The `@` list of a `mentions` field is the same people in the `SuggestionPanel`. |
+| `PersonField` | `src/ui/PersonField.tsx`, `src/ui/people/personOptions.ts` | The `person` field type: chips and an **Add person** `IconButton` that opens a picker (filter, profiles, "From comments", a "Use <email>" row). The `@` list of a `mentions` field is the same people in the `SuggestionPanel`. In Details a chip never cuts the name (it wraps), and up to 1199px the chips take the whole row below the label. |
 | `MentionsDialog` | `src/ui/MentionsDialog.tsx`, `src/ui/comments/CommentsWindow.tsx` | "Mentions to you": a `Dialog` (`md`) with **New** and **Earlier** lists of `Button` rows (`ghost`: the author's `Avatar` `sm` or the `person` icon, the sentence, the relative time), **Mark all as seen** and **Close**; the Comments window's **Mentions** `Button` (`sm`) carries the count of new items in a pill (`.comments-mentions-count`). |
 
 ### Sections
@@ -232,6 +233,8 @@ Only the five text aliases `t-text`, `t-text-small`, `t-text-heading`, `t-text-t
 
 Single source: `src/ui/icons.tsx` (inline SVG, 16 px grid, 1.25 stroke, `currentColor`). The DS keeps each icon as an upload in the `Icons` group.
 
+Counted on 2026-12-23: **94 glyphs in `icons.tsx`**. `list`, `diagnostics`, `conversation` and `chatAdd` left the code (`epic/simpler-bottom-panel`; `chat` is the only comment icon); the artifact keeps their four files (no DS file is deleted without the owner asking) and its Icons guide says not to use them. The counts below are those of the dates they cite.
+
 Checked on 2026-11-10 (DS3): **92 icons in the DS, 92 in `icons.tsx`**, with the two new `thread-awaiting-human` and `thread-awaiting-agent` (keys `threadAwaitingHuman` and `threadAwaitingAgent`). Before that, on 2026-11-04: **86 icons in the DS, 86 in `icons.tsx`, 1:1 correspondence**, with no leftover on either side (the 86th is `container-mark`, key `containerMark`, right after `container`). The only difference is the naming convention — the DS uses the file name in kebab-case (`zoom-in.svg`), the code uses the key in camelCase (`zoomIn`). When adding an icon, keep both names matching.
 
 ## With a visible shape and no DS component
@@ -243,7 +246,7 @@ Surveyed on 2026-11-02. These files appear on screen and no DS guide covers them
 - Review: `src/ui/review/ReviewLevels.tsx` (the progress bar; the collapsed filters and the open panel are in the `ReviewRow` guide and preview), `src/ui/review/ProposalList.tsx` (the search and the empty state), `src/ui/review/ReviewCanvasControls.tsx` (the Atual/Proposto toggle and the legend of the marks), `src/ui/review/RevisedBefore.tsx` (the "Before the revision" block).
 - Details and fields: `src/ui/FieldEditors.tsx`, `src/ui/CommitInput.tsx`, `src/ui/AnnotationEditor.tsx`, `src/ui/AnnotationSummary.tsx`, `src/ui/DetailsSection.tsx`, `src/ui/DetailsIdentity.tsx`, `src/ui/MarkingColorField.tsx`, `src/ui/OwnerRoleField.tsx`, `src/ui/LinkedAnnotations.tsx`, `src/ui/IdentitySettings.tsx`.
 - Settings: `src/ui/PrivacySettings.tsx`, `src/ui/PlatformRepos.tsx`.
-- Others: `src/ui/Popover.tsx`, `src/ui/LibraryPalette.tsx`, `src/ui/DiagnosticsView.tsx`, `src/ui/IncompleteView.tsx`, `src/ui/TreeWindow.tsx`, `src/ui/comments/CitePicker.tsx`, `src/ui/comments/ConversationWindow.tsx`, `src/ui/comments/CitedIn.tsx`.
+- Others: `src/ui/Popover.tsx`, `src/ui/LibraryPalette.tsx`, `src/ui/IncompleteView.tsx`, `src/ui/TreeWindow.tsx`, `src/ui/comments/CitePicker.tsx`, `src/ui/comments/ConversationWindow.tsx`, `src/ui/comments/CitedIn.tsx`.
 
 Compositions and logic with no shape of their own (they do not need a component): `src/ui/SelectionPanel.tsx`, `src/ui/review/ReviewPanel.tsx`, `ReviewDetails.tsx`, `ProposalsWindow.tsx`, `reviewExtension.tsx`, `changeText.ts`, `levelRows.ts`, `src/canvas/reviewMarks.ts`, `src/store/proposedCatalog.ts`, `src/canvas/frame.ts`, `containment.ts`, `gestureMachine.ts`, `input/`, `viewportController.ts`.
 
@@ -253,8 +256,9 @@ Owner decision of 2026-11-08 (stage #954, item 38): the `<button>` of a **common
 
 | File | Button | Role |
 | --- | --- | --- |
+| `src/ui/people/FaceTip.tsx` | the face in the compact authorship line | the avatar itself is the button (name on a tap) |
 | `src/ui/StatusBar.tsx` | "Tentar novamente" of the write error | text link in the message (`.link`) |
-| `src/ui/StatusBar.tsx` | new proposals, notices and open conversations | status bar segment (`.status-item-button`) |
+| `src/ui/StatusBar.tsx` | new proposals and open comments ("Notices: N" is not a button) | status bar segment (`.status-item-button`) |
 | `src/ui/ReferencedBy.tsx` | each origin of "Referenciada por" | text link (`.link-button`) |
 | `src/ui/PersonField.tsx` | person rows and "Use <email>" row of the picker | list option (`role="option"`) |
 | `src/ui/PerspectivePicker.tsx` | list row | list option (`role="option"`) |

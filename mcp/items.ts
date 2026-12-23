@@ -206,13 +206,13 @@ export async function candidateLocations(
 
 const WHAT_IS: Record<string, string> = {
   l: 'a layer',
-  c: 'a conversation',
+  c: 'a comment',
   part: 'an annotation part (field, pair or row)',
 };
 
 /**
  * The full grammar (decision 27): field, pair and row count as the annotation that contains them
- * (with the part in `sub`); layer (`l`) and conversation (`c`) are not items, and the item tools
+ * (with the part in `sub`); layer (`l`) and comment (`c`) are not items, and the item tools
  * refuse them with `wrong-kind`.
  */
 function readExtended(

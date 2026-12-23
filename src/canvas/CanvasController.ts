@@ -1261,7 +1261,7 @@ export class CanvasController {
 
   /** Centers the canvas on the selected item (adjusting the zoom if it is too large or too small). */
   centerSelection(): void {
-    this.view.measure(); // The canvas may have just reappeared (List → Canvas tab).
+    this.view.measure(); // The canvas may have just reappeared (the Canvas tab is chosen again).
     const project = this.drawnProject.peek();
     const selected = resolveSelection(project, this.ui.selection.peek());
     if (!selected) {

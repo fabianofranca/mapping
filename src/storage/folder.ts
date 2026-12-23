@@ -1,3 +1,4 @@
+import { messagePath } from '../model/quotedName';
 import {
   COMMENTS_DIR,
   GITIGNORE_FILE,
@@ -157,9 +158,10 @@ export function isNotFound(e: unknown): boolean {
 
 function splitPath(path: string): { dirs: string[]; name: string } {
   const parts = path.split('/').filter((s) => s !== '' && s !== '.');
-  if (parts.some((s) => s === '..')) throw new Error(`invalid path: ${path}`);
+  if (parts.some((s) => s === '..'))
+    throw new Error(`invalid path: ${messagePath(path)}`);
   const name = parts.pop();
-  if (!name) throw new Error(`invalid path: ${path}`);
+  if (!name) throw new Error(`invalid path: ${messagePath(path)}`);
   return { dirs: parts, name };
 }
 
@@ -328,7 +330,7 @@ async function writeFile(
 ): Promise<FileHandleLike> {
   const { dirs, name } = splitPath(path);
   return withDir(cache, dirs, true, async (dir) => {
-    if (!dir) throw new Error(`cannot create ${path}`);
+    if (!dir) throw new Error(`cannot create ${messagePath(path)}`);
     const handle = await dir.getFileHandle(name, { create: true });
     const writable = await handle.createWritable();
     try {
