@@ -34,7 +34,6 @@ function readAll({ derived }: Setup) {
     derived.layerDots.value,
     derived.markingVisibility.value,
     derived.incompleteMarkings.value,
-    derived.listing.value,
     derived.incompleteList.value,
     derived.incompleteCount.value,
   ] as const;
@@ -42,13 +41,13 @@ function readAll({ derived }: Setup) {
 
 describe('derived state growth (n = 1,250, 4n = 5,000 markings)', () => {
   it('reads everything once and checks that there is something to measure', () => {
-    const [, annotations, dots, visibility, incomplete, listing, , count] = readAll(
+    const [, annotations, dots, visibility, incomplete, list, count] = readAll(
       setup(100),
     );
     expect(annotations.size).toBeGreaterThan(0);
     expect(dots.size).toBeGreaterThan(0);
     expect(visibility.size).toBeGreaterThan(0);
-    expect(listing.length).toBeGreaterThan(0);
+    expect(list.length).toBeGreaterThan(0);
     expect(count).toBeGreaterThanOrEqual(0);
     expect(incomplete.size).toBeGreaterThanOrEqual(0);
   });

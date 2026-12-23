@@ -24,7 +24,6 @@ const META: Readonly<Record<ToolWindowId, ToolWindowMeta>> = {
   tree: { icon: 'tree', title: () => t('panel.treeTitle'), tab: () => t('panel.tree') },
   details: { icon: 'panelRight', title: () => t('panel.details') },
   conversation: { icon: 'conversation', title: () => t('conversation.title') },
-  list: { icon: 'list', title: () => t('list.title'), tab: () => t('view.list') },
   incomplete: { icon: 'checklist', title: () => t('incomplete.title') },
   notices: { icon: 'warning', title: () => t('notices.title') },
   diagnostics: { icon: 'diagnostics', title: () => t('diagnostics.title') },

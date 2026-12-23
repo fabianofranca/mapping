@@ -314,11 +314,6 @@
       "count": 1
     }
   },
-  "src/model/listing.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/model/markdown.ts": {
     "complexity": {
       "count": 4

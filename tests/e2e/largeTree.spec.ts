@@ -1,11 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import JSZip from 'jszip';
-import { createPage, serialize, type Project } from '../../src/model';
+import { addAnnotation, createPage, serialize, type Project } from '../../src/model';
 import { scenarioProject } from '../model/scenarioProject';
 
 // Stage #4083 (LP2): on a page with thousands of rows the Marking tree draws only the rows in view
 // (`data-rows` counts every row, `data-drawn` the ones in the DOM). Tab, Locate and the scroll to a
-// selection made elsewhere (the List) keep working as on a small page.
+// selection made elsewhere (Incomplete) keep working as on a small page.
 
 test.use({ viewport: { width: 1280, height: 860 } });
 
@@ -41,8 +41,22 @@ async function buildProject(): Promise<Built> {
     .reverse()
     .find((m) => m.containerId && first.has(m.containerId));
   if (!far) throw new Error('no marking on the first page');
+  // The far marking's annotation has a type from a specialization the project lacks, so Incomplete lists it.
+  const annotated = addAnnotation(paged, {
+    id: 'pending-far',
+    markingId: far.id,
+    layerId: paged.layers[0]!.id,
+  });
+  const pending: Project = {
+    ...annotated,
+    annotations: annotated.annotations.map((a) =>
+      a.id === 'pending-far'
+        ? { ...a, type: { specId: 'ghost', typeId: 'gone' }, values: {}, entries: [] }
+        : a,
+    ),
+  };
   const zip = new JSZip();
-  zip.file('mapping.json', serialize(paged));
+  zip.file('mapping.json', serialize(pending));
   return { zip: await zip.generateAsync({ type: 'nodebuffer' }), far: far.id };
 }
 
@@ -60,52 +74,6 @@ async function openProject(page: Page, zip: Buffer): Promise<void> {
   await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
 }
 
-/** The List's own scroller (the Tree's is the body of its window). */
-const listScroller = (page: Page) => page.locator('[data-window="list"] .list-scroll');
-
-/** Whether the rows drawn in the List cover its view (the window has caught up with the scroll). */
-const listCoversView = (scroll: Locator) =>
-  scroll.evaluate((el) => {
-    const view = el.getBoundingClientRect();
-    const rows = [...el.querySelectorAll<HTMLElement>('tr[data-row]')].map((r) =>
-      r.getBoundingClientRect(),
-    );
-    return (
-      rows.length > 0 &&
-      Math.min(...rows.map((r) => r.top)) <= view.top &&
-      Math.max(...rows.map((r) => r.bottom)) >= view.bottom
-    );
-  });
-
-/**
- * The List draws only the rows in view (stage #4262): scrolls its scroller to the end and then up a page at
- * a time (the far row is near the end), until `row` is drawn. It scrolls again only once the window has
- * caught up with the last scroll.
- */
-async function scrollListUntilDrawn(page: Page, row: Locator): Promise<void> {
-  const scroll = listScroller(page);
-  let atEnd = false;
-  await expect
-    .poll(
-      async () => {
-        if ((await row.count()) > 0) return true;
-        if (!atEnd) {
-          atEnd = true;
-          await scroll.evaluate((el) => {
-            el.scrollTop = el.scrollHeight;
-          });
-        } else if (await listCoversView(scroll)) {
-          await scroll.evaluate((el) => {
-            el.scrollTop -= el.clientHeight * 0.8;
-          });
-        }
-        return false;
-      },
-      { timeout: 60_000 },
-    )
-    .toBe(true);
-}
-
 const numberAttr = async (list: Locator, name: string) =>
   Number(await list.getAttribute(name));
 
@@ -117,7 +85,7 @@ test.beforeAll(async () => {
   built = await buildProject();
 });
 
-test('a page of thousands of rows keeps the Tree window small, and Tab, the List and Locate work', async ({
+test('a page of thousands of rows keeps the Tree window small, and Tab, Incomplete and Locate work', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -186,11 +154,12 @@ test('a page of thousands of rows keeps the Tree window small, and Tab, the List
   expect(walked).toBe(true);
   expect(await numberAttr(list, 'data-drawn')).toBeLessThanOrEqual(DRAWN_MAX);
 
-  // 4. A marking selected far down the page in the List window shows up in the Tree as the current row.
-  await page.keyboard.press('Control+Shift+Digit4');
-  const farRow = page.locator(`tr[data-marking="${built.far}"]`).first();
-  await scrollListUntilDrawn(page, farRow);
-  await farRow.click();
+  // 4. A marking selected far down the page in Incomplete shows up in the Tree as the current row.
+  await page.keyboard.press('Control+Shift+Digit5');
+  await page
+    .locator('[data-window="incomplete"] tr.list-row button.list-marking')
+    .last()
+    .click();
   const current = list.locator('[aria-current="true"]');
   await expect(current).toHaveCount(1);
   await expect(current).toBeInViewport();

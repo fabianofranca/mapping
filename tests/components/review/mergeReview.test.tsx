@@ -330,7 +330,7 @@ describe('giving the bottom panel back with Details closed (#5731, decision 33)'
   async function reviewing() {
     const { project, proposal } = mergeScenario();
     const h = await openReviewHarness({ project, proposals: [proposal] });
-    showToolWindow('list');
+    showToolWindow('notices');
     const sync = renderInEditor(h, <Sync />, { form: false });
     const panel = renderInEditor(h, <EditorPanel {...panelProps()} />, { form: false });
     act(() => {
@@ -347,14 +347,14 @@ describe('giving the bottom panel back with Details closed (#5731, decision 33)'
     act(() => {
       h.review.close();
     });
-    expect(openWindowOf('bottom')).toBe('list');
+    expect(openWindowOf('bottom')).toBe('notices');
     expect(isToolWindowAvailable('changes')).toBe(false);
   });
 
   it('the project closing restores it', async () => {
     const { sync } = await reviewing();
     sync.unmount();
-    await waitFor(() => expect(openWindowOf('bottom')).toBe('list'));
+    await waitFor(() => expect(openWindowOf('bottom')).toBe('notices'));
     expect(isToolWindowAvailable('changes')).toBe(false);
   });
 });

@@ -4,7 +4,7 @@ import type { AuditRow, Project } from '../model';
 import type { AnnotationLocation } from '../store/ui';
 import { AnnotationTitle } from './AnnotationSummary';
 import { useEditor } from './EditorContext';
-import { LayerCell, MarkingCell, markingPathLabel } from './ListView';
+import { LayerCell, MarkingCell, markingPathLabel } from './listCells';
 import { arrowText } from './labels';
 import { auditFindingKey, auditFindingText } from './accessibilityText';
 import { useRowsWindow } from './useRowsWindow';

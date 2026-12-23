@@ -1,10 +1,11 @@
 import { act, cleanup, render, screen } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { renameMarking } from '../../src/model';
+import { addAnnotation, renameMarking } from '../../src/model';
+import { t } from '../../src/i18n';
 import { locale } from '../../src/store/settings';
 import { showToolWindow } from '../../src/store/toolWindows';
 import { EditorContext } from '../../src/ui/EditorContext';
-import { ListView } from '../../src/ui/ListView';
+import { IncompleteView } from '../../src/ui/IncompleteView';
 import { Minimap } from '../../src/ui/Minimap';
 import { markingOptions } from '../../src/ui/MarkingPicker';
 import { TreeWindow } from '../../src/ui/TreeWindow';
@@ -12,7 +13,7 @@ import { pagesProject } from '../store/pageHarness';
 import { createHarness, type Harness } from './harness';
 
 // The windows read the project in view, cut by the open page (stage #883, PG2, decision 16): the
-// Tree, the List and the minimap only show what is on the open page.
+// Tree, Incomplete and the minimap only show what is on the open page.
 // pt-BR kept: shared fixture data (names of sampleProject, extended by pagesProject)
 
 beforeEach(() => {
@@ -54,25 +55,29 @@ describe('windows cut by the open page', () => {
     expect(treeRow('Porta')).toBeNull();
   });
 
-  it('the List lists the open page only (rows and listing)', () => {
-    const h = start();
-    h.ui.listShowEmpty.value = true;
-    mount(h, <ListView onSelect={vi.fn()} />);
-    const rows = () =>
-      [...document.querySelectorAll<HTMLElement>('[data-marking]')].map(
-        (r) => r.dataset.marking,
-      );
-    expect(rows()).toContain('M1');
-    expect(rows()).not.toContain('M5');
+  it('Incomplete lists the pending items of the open page only', () => {
+    let p = pagesProject();
+    p = renameMarking(p, 'M5', 'Quadro');
+    p = addAnnotation(p, { id: 'P1', markingId: 'M1', layerId: 'L1' });
+    p = addAnnotation(p, { id: 'P2', markingId: 'M5', layerId: 'L1' });
+    // An unknown type is a pending item.
+    const type = { specId: 'gone', typeId: 'gone' };
+    p = {
+      ...p,
+      annotations: p.annotations.map((x) =>
+        x.id === 'P1' || x.id === 'P2' ? { ...x, type, values: {} } : x,
+      ),
+    };
+    const h = createHarness(p);
+    mount(h, <IncompleteView onGoToAnnotation={vi.fn()} />);
+    const go = (name: string) =>
+      screen.queryByRole('button', { name: t('incomplete.go', { name }) });
+    expect(go('Porta')).toBeTruthy();
+    expect(go('Quadro')).toBeNull();
 
     openPage(h, 'PG2');
-    expect(rows()).toContain('M5');
-    expect(rows()).toContain('K');
-    expect(rows()).not.toContain('M1');
-    const listed = h.context.derived.listing.value.flatMap((g) =>
-      g.markings.map((m) => m.marking.id),
-    );
-    expect(listed).not.toContain('M1');
+    expect(go('Quadro')).toBeTruthy();
+    expect(go('Porta')).toBeNull();
   });
 
   it('the minimap draws the images of the open page only', () => {

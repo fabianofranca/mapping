@@ -38,10 +38,6 @@ export interface MentionInbox {
   readonly newItems: ReadonlySignal<readonly MentionRow[]>;
   readonly earlierItems: ReadonlySignal<readonly MentionRow[]>;
   readonly newCount: ReadonlySignal<number>;
-  /** The annotations with a `text` item (a `mentions` field that names the person), seen or not: the List filter "Mentions me". */
-  readonly textAnnotations: ReadonlySignal<ReadonlySet<string>>;
-  /** The annotations with an `assigned` item (a `person` field that holds the person): the List filter "I'm responsible". */
-  readonly assignedAnnotations: ReadonlySignal<ReadonlySet<string>>;
   /** The markings with a new `text` or `assigned` item: the canvas draws a ring around each until it is seen. */
   readonly ringMarkings: ReadonlySignal<ReadonlySet<string>>;
   /** The current person's color (their profile's, else the one derived from the email), for the ring. */
@@ -123,16 +119,6 @@ export function createMentionInbox(sources: MentionInboxSources): MentionInbox {
       })
       .sort(byNewest);
   });
-
-  const annotationsOf = (kinds: readonly string[]) =>
-    computed((): ReadonlySet<string> => {
-      const ids = items.value
-        .filter((item) => kinds.includes(item.kind) && item.annotationId !== null)
-        .map((item) => item.annotationId as string);
-      return ids.length === 0 ? NO_IDS : new Set(ids);
-    });
-  const textAnnotations = annotationsOf(['text']);
-  const assignedAnnotations = annotationsOf(['assigned']);
 
   const newItems = computed(() => rows.value.filter((row) => row.isNew));
   const earlierItems = computed(() => rows.value.filter((row) => !row.isNew));
@@ -238,8 +224,6 @@ export function createMentionInbox(sources: MentionInboxSources): MentionInbox {
     newItems,
     earlierItems,
     newCount,
-    textAnnotations,
-    assignedAnnotations,
     ringMarkings,
     colorName,
     markSeen,

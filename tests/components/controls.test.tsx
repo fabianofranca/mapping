@@ -60,7 +60,7 @@ describe('IconButton', () => {
 
   it('with visible text, the name comes from the text; the tooltip can have other text', () => {
     const { container } = render(
-      <IconButton icon="list" label="Show list" text="List" tooltip="Another tip" />,
+      <IconButton icon="tree" label="Show list" text="List" tooltip="Another tip" />,
     );
     expect(screen.getByRole('button', { name: 'List' })).toBeTruthy();
     expect(container.querySelector('.tooltip')?.textContent).toBe('Another tip');
@@ -326,20 +326,12 @@ describe('Tabs', () => {
       disconnect = disconnect;
     }
     vi.stubGlobal('ResizeObserver', FakeObserver);
-    const geometry: Array<[string, number]> = [
-      ['offsetLeft', 300],
-      ['offsetWidth', 80],
-    ];
-    const restore = geometry.map(([key]) =>
-      Object.getOwnPropertyDescriptor(HTMLElement.prototype, key),
-    );
-    for (const [key, value] of geometry)
-      Object.defineProperty(HTMLElement.prototype, key, {
-        configurable: true,
-        get(this: HTMLElement) {
-          // Only the tabs have geometry; the list stays at 0.
-          return this.getAttribute('role') === 'tab' ? value : 0;
-        },
+    // Only the tabs have geometry, a fractional one; the list stays at 0.
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        const tab = this.getAttribute('role') === 'tab';
+        return new DOMRect(tab ? 300 : 0, 0, tab ? 80.4 : 0, 0);
       });
     try {
       const { unmount } = render(<Harness />);
@@ -349,18 +341,16 @@ describe('Tabs', () => {
       list.scrollLeft = 0;
       notify();
       expect(list.scrollLeft).toBe(0);
-      // Window narrowed afterwards: the strip becomes 200 and the chosen tab comes back into view.
+      // Window narrowed afterwards: the strip becomes 200 and the chosen tab comes back into view,
+      // whole: half a pixel is not left outside.
       Object.defineProperty(list, 'clientWidth', { configurable: true, value: 200 });
       notify();
-      expect(list.scrollLeft).toBe(180);
+      expect(list.scrollLeft).toBe(181);
       // Preact 11 runs the cleanup of passive effects after the paint; `act` flushes it.
       act(() => unmount());
       expect(disconnect).toHaveBeenCalled();
     } finally {
-      geometry.forEach(([key], i) => {
-        const d = restore[i];
-        if (d) Object.defineProperty(HTMLElement.prototype, key, d);
-      });
+      rect.mockRestore();
       vi.unstubAllGlobals();
     }
   });

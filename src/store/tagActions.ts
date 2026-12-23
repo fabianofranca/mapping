@@ -9,10 +9,8 @@ import {
   setTagIcon,
   typeOfAnnotation,
   unassignTag,
-  type Annotation,
   type Project,
 } from '../model';
-import { isTagIdList } from '../model/fieldValues';
 import type { ActionResult, ProjectStore } from './history';
 
 // Tag actions (stage #5100, C3 and C4, decisions 28 to 30): create, assign, unassign, rename (merging onto an existing
@@ -83,27 +81,4 @@ function setOfField(p: Project, annotationId: string, fieldKey: string): string 
   const a = p.annotations.find((x) => x.id === annotationId);
   const field = a && typeOfAnnotation(p, a)?.type.fields.find((f) => f.key === fieldKey);
   return field?.type === 'tagSet' ? field.set : '';
-}
-
-/**
- * The ids of the annotations whose `tagSet` values hold any of `tagIds` (the List's Tags menu, decision 31). A value
- * that is not a list of ids holds none.
- */
-export function annotationsHoldingTags(
-  p: Project,
-  tagIds: ReadonlySet<string>,
-): ReadonlySet<string> {
-  const result = new Set<string>();
-  for (const a of p.annotations) if (holdsAny(p, a, tagIds)) result.add(a.id);
-  return result;
-}
-
-function holdsAny(p: Project, a: Annotation, tagIds: ReadonlySet<string>): boolean {
-  const type = typeOfAnnotation(p, a)?.type;
-  if (!type || a.values === null) return false;
-  return type.fields.some((f) => {
-    if (f.type !== 'tagSet') return false;
-    const value = a.values?.[f.key];
-    return isTagIdList(value) && value.some((id) => tagIds.has(id));
-  });
 }
