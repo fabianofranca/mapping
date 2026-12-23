@@ -1,0 +1,13 @@
+{
+  "format": "mapping-icons",
+  "formatVersion": 1,
+  "viewBox": [24, 24],
+  "icons": {
+    "star": {
+      "paths": [
+        { "d": "M12 2l3 7h7l-5.5 4.5L19 21l-7-4.5L5 21l2.5-7.5L2 9h7z", "fill": true }
+      ]
+    },
+    "dot": { "paths": [{ "d": "M6 6h12v12H6z", "fill": true }] }
+  }
+}
