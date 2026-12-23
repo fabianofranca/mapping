@@ -319,6 +319,14 @@ code.props-text {
   grid-column: 1 / -1;
 }
 
+/* Compact windows: the control column cuts a style's name, so the Style row stacks, label over picker. */
+@media (max-width: 1199px) {
+  .props > .props-label-cell:has(+ .props-value[data-field='$style']),
+  .props > .props-value[data-field='$style'] {
+    grid-column: 1 / -1;
+  }
+}
+
 .props-pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -362,7 +370,7 @@ code.props-text {
   }
 
   .props-pair-item .input {
-    padding-inline: var(--space-1);
+    padding-inline: var(--space-0-5);
     appearance: textfield;
   }
 
@@ -615,6 +623,8 @@ button.layer-group-label:hover {
 }
 
 .annotation-header .annotation-name {
+  /* The placeholder fits whole at 360 px also with a wide system font (Inter). */
+  padding-inline: var(--space-0-5);
   font-weight: 600;
   background: transparent;
   border-color: transparent;

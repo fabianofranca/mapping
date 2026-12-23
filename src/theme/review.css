@@ -725,9 +725,18 @@
 .review-levels-head,
 .review-row {
   display: grid;
-  /* The summary shrinks (with an ellipsis) before the name is cut: nothing goes over anything. */
+  /* The summary shrinks (with an ellipsis) before the name is cut: nothing goes over anything. In a narrow list the
+     name keeps 60% of it, the same in the header and every row, so the columns stay aligned. Summary and buttons
+     still keep the width of the name's minimum, so the counters stay whole at 900×720. */
   grid-template-columns:
-    minmax(var(--size-review-col-name-min), 1fr) minmax(0, var(--size-review-col-summary))
+    minmax(
+      max(
+        var(--size-review-col-name-min),
+        min(60%, 100% - var(--size-review-col-name-min))
+      ),
+      1fr
+    )
+    minmax(0, var(--size-review-col-summary))
     calc(2 * var(--control-height-sm) + var(--space-0-5));
   align-items: center;
   column-gap: var(--space-1);
@@ -808,8 +817,8 @@
 }
 
 .review-row-label {
-  flex: 0 8 auto;
-  /* Badges, page and flag never squeeze the label out: the flag's text gives way instead. */
+  flex: 0 1 auto;
+  /* Badges, page and flag never squeeze the label out: the page and the flag only take what is left. */
   min-width: var(--space-8);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -817,8 +826,10 @@
 }
 
 .review-row-name .flag {
-  flex: 0 1 auto;
-  min-width: 0;
+  flex: 1 1 0;
+  /* Down to its icon, whole. */
+  min-width: var(--space-8);
+  max-width: max-content;
   overflow: hidden;
 }
 
@@ -829,8 +840,9 @@
 }
 
 .review-row-page {
-  flex: 0 1 auto;
+  flex: 1 1 0;
   min-width: 0;
+  max-width: max-content;
   overflow: hidden;
   font: var(--t-text-small);
   color: var(--color-text-muted);
@@ -851,6 +863,7 @@
 
 .review-row-perspective {
   flex: 1 0 100%;
+  max-width: none;
   overflow-wrap: anywhere;
   white-space: normal;
   text-overflow: clip;
@@ -1710,7 +1723,7 @@
 }
 
 .review-details-panel .props-pair-item .input {
-  padding-inline: var(--space-1);
+  padding-inline: var(--space-0-5);
 }
 
 .props-label-cell > .change-mark-host,

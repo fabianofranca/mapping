@@ -44,6 +44,23 @@ test('the Style summary reads on one line and Reset and Detach share a line', as
     .getByRole('combobox', { name: /^Style/ })
     .selectOption({ label: 'Spec sheet' });
 
+  // The select reads its style whole also with a classic scrollbar (about 15px off the panel), which headless hides.
+  const room = await details(page)
+    .getByRole('combobox', { name: /^Style/ })
+    .evaluate((e) => {
+      const select = e as HTMLSelectElement;
+      const style = getComputedStyle(select);
+      const context = document.createElement('canvas').getContext('2d')!;
+      context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      return (
+        select.clientWidth -
+        Number.parseFloat(style.paddingLeft) -
+        Number.parseFloat(style.paddingRight) -
+        context.measureText(select.selectedOptions[0]!.text).width
+      );
+    });
+  expect(room).toBeGreaterThanOrEqual(20);
+
   const summary = details(page).locator('.style-summary');
   expect(await lines(summary.locator('span.muted'))).toBe(1);
   const reset = await summary.getByRole('button', { name: 'Reset' }).boundingBox();
