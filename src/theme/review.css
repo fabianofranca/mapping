@@ -817,7 +817,8 @@
 }
 
 .review-row-label {
-  flex: 0 1 auto;
+  /* Shrinks far ahead of the badge beside it, down to its minimum. */
+  flex: 0 1000 auto;
   /* Badges, page and flag never squeeze the label out: the page and the flag only take what is left. */
   min-width: var(--space-8);
   overflow: hidden;
@@ -2389,10 +2390,14 @@ del.identity-name {
   gap: var(--space-1-5);
 }
 
-/* In the review row the badge is compact: the name column is narrow (the Summary column needs the rest). It is never
-   cut; the label gives way. */
+/* In the review row the badge is compact: the name column is narrow (the Summary column needs the rest). The label gives way
+   first; the badge is cut only once the label is at its minimum. */
 .review-row-name .change-badge {
+  flex: 0 1 auto;
+  min-width: 0;
   padding: 0 var(--space-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* A changed field of the Details in review (stage #5229, RV3, D5): warning background and a left
