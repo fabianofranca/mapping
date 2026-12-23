@@ -206,7 +206,7 @@ export async function candidateLocations(
 
 const WHAT_IS: Record<string, string> = {
   l: 'a layer',
-  c: 'a conversation',
+  c: 'a comment',
   part: 'an annotation part (field, pair or row)',
 };
 

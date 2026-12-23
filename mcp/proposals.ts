@@ -226,8 +226,8 @@ export class Proposals {
         // The proposal is already written: resending it would duplicate it. The warning says what to do.
         warnings.push({
           code: 'thread-not-linked',
-          message: `the proposal was written, but the message in the conversation was not: ${error instanceof Error ? error.message : String(error)}`,
-          hint: 'tell the conversation with post_message citing the proposal: [title](mapping://<project>/p/<code>)',
+          message: `the proposal was written, but the message in the comment was not: ${error instanceof Error ? error.message : String(error)}`,
+          hint: 'post in the comment with post_message, citing the proposal: [title](mapping://<project>/p/<code>)',
         });
       }
     }

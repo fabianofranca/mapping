@@ -1218,7 +1218,7 @@ describe('resources and instructions', () => {
       expect(mcp.client.getInstructions()).not.toContain(prescribed);
     }
     expect(mcp.client.getInstructions()).toContain(
-      'open_thread on an item gives an ambiguity that the specialization does not settle to the people in a conversation',
+      'open_thread on an item gives an ambiguity that the specialization does not settle to the people in a comment',
     );
   });
 });
