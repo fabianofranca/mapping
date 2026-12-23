@@ -184,6 +184,17 @@ describe('openHistoryView carries the wanted state', () => {
     return { ...view, ...carry, base, open, wanted };
   }
 
+  it('keeps the restore status when the same selection opens again, and drops it for another one', async () => {
+    const h = await setup();
+    await h.open('aaaaaaa');
+    h.restoreStatus.value = { status: 'same' };
+    // The History connection came back with another repository object: same row, new view.
+    await h.open('aaaaaaa');
+    expect(h.restoreStatus.value).toEqual({ status: 'same' });
+    await h.open('bbbbbbb');
+    expect(h.restoreStatus.value).toEqual({ status: 'idle' });
+  });
+
   it('seeds the first open from the project, and takes what the person changed in each view', async () => {
     const before = JSON.stringify({ ...localStorage });
     const h = await setup();

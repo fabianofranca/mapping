@@ -503,7 +503,7 @@ describe("the note's table (RN6)", () => {
 
   it('a row whose key starts with "## " is a section: the key without the prefix, in bold, over the full width', () => {
     const drawn = draw({ ...NOTE_LOOKS.light, rows: REQUEST }, BOX);
-    expect(textOf(drawn.root, 'section')).toEqual(['Request']);
+    expect(textOf(drawn.root, 'section')).toEqual(['REQUEST']);
     const [section] = named(drawn.root, 'section');
     expect((section!.node as TextNode).style.fontWeight).toBeGreaterThanOrEqual(700);
     // The section is not a data row: four keys and four values, none of them "## Request".
@@ -599,7 +599,7 @@ describe("the note's table (RN6)", () => {
     for (const gone of ['head-key', 'head-value', 'count']) {
       expect(named(drawn.root, gone), gone).toEqual([]);
     }
-    expect(textOf(drawn.root, 'section')).toEqual(['Request']);
+    expect(textOf(drawn.root, 'section')).toEqual(['REQUEST']);
     expect(drawn.warnings).toEqual([]);
   });
 

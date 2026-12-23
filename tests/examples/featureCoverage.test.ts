@@ -374,7 +374,6 @@ const MISSING_TODAY: string[] = [
   // tests/fixtures/text-expressions/ (pinned by tests/model/textExpressionsFixture.test.ts) and, in the app and
   // the MCP, by script R68.
   'component:expr.$charAt',
-  'component:expr.$upper',
   'component:expr.$lower',
   'component:expr.$trim',
   // Icons (formatVersion 15, stage #747, CF7): the `icons` root and the `icon` node already have an example in the
