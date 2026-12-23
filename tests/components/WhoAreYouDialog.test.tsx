@@ -72,7 +72,7 @@ describe('WhoAreYouDialog › listing', () => {
     expect(screen.getByText('Ana Souza')).toBeTruthy();
     expect(screen.getByText('Designer')).toBeTruthy();
     expect(screen.getByText('ana@example.com')).toBeTruthy();
-    expect(screen.getByText('From conversations')).toBeTruthy();
+    expect(screen.getByText('From comments')).toBeTruthy();
     expect(screen.getByText('Carlos Dias')).toBeTruthy();
     expect(screen.getByText('No profile')).toBeTruthy();
   });

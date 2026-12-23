@@ -184,7 +184,7 @@ describe('DeletePageDialog: point conversations of the page', () => {
     await openDialog(harness, { kind: 'deletePage', id });
     expect(
       screen.getByText(
-        '2 conversations on empty spots of this page lose their place: they stay in Comments, without a place.',
+        '2 comments on empty spots of this page lose their place: they stay in Comments, without a place.',
       ),
     ).toBeTruthy();
   });
@@ -194,7 +194,7 @@ describe('DeletePageDialog: point conversations of the page', () => {
     await openDialog(harness, { kind: 'deletePage', id });
     expect(
       screen.getByText(
-        '1 conversation on an empty spot of this page loses its place: it stays in Comments, without a place.',
+        '1 comment on an empty spot of this page loses its place: it stays in Comments, without a place.',
       ),
     ).toBeTruthy();
   });

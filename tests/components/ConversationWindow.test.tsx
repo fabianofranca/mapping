@@ -73,14 +73,15 @@ describe('ConversationWindow', () => {
     renderWindow(harness);
     expect(
       screen.getByText(
-        'No conversation open. Choose one in Details, in Comments or on a pin.',
+        'No comment open. Choose one in Details, in Comments or on a pin.',
       ),
     ).toBeTruthy();
     cleanup();
     locale.value = 'pt-BR';
     renderWindow(harness);
     expect(screen.getByText(t('conversation.empty'))).toBeTruthy();
-    expect(t('conversation.title')).toBe('Conversa');
+    // pt-BR kept: the word of the comment window is the text under test.
+    expect(t('conversation.title')).toBe('Comentário');
   });
 
   it('shows the state badge, the anchor line and the thread', async () => {
