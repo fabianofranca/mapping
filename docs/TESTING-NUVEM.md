@@ -132,9 +132,9 @@ The full round (R0 to R146) runs in **simultaneous sessions, one per block**. Ea
 | Block | Scripts, in the order of the guide                                                                                                             | Steps |
 | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
 | 1     | R0, R1, section 6, R2, R3, R6.3 to R6.7, R6.12 to R6.14, R7, R5, R8, R14, R27, R56, R74, R75, R85, R103, R105, R125, R138, R142, R143 and R144 | 303   |
-| 2     | R0, section 6, R25, R52, R68, R79, R87, R93, R104, R112, R113, R100, R109, R107, R116, R114, R115, R126, R145 and R146                         | 318   |
+| 2     | R0, section 6, R25, R52, R68, R79, R87, R104, R112, R113, R100, R109, R107, R116, R114, R115, R126, R145 and R146                              | 307   |
 | 3     | R0, section 6, R12, R15, R31, R40, R44, R45, R55, R78, R77, R96, R111, R120 and R133                                                           | 282   |
-| 4     | R0, section 6, R4, R6.8a to R6.11, R9, R10, R13, R16, R22, R24, R43, R49, R54, R91, R92, R99, R94, R122, R134 and visual pass                  | 279   |
+| 4     | R0, section 6, R4, R6.8a to R6.11, R9, R10, R13, R16, R22, R24, R43, R49, R54, R91, R92, R93, R99, R94, R122, R134 and visual pass             | 288   |
 | 5     | R0, section 6, R17, R21, R23, R29, R46, R51, R53, R81, R95, R102, R108, R123 and R127                                                          | 263   |
 | 6     | R0, section 6, R11, R18, R32, R37, R38, R39, R42, R48, R50, R57, R60, R84, R83, R110, R118, R119, R136 and R137                                | 293   |
 | 7     | R0, section 6, R19, R20, R28, R30, R41, R47, R65, R88, R90, R98, R106, R117, R124, R132 and R139                                               | 280   |

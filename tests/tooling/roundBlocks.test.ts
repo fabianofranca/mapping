@@ -317,7 +317,7 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R145.'))).toHaveLength(22);
     expect(blockOf('R145.1')).toEqual([2]);
     expect(blockOf('R145.22')).toEqual([2]);
-    // R146 (Type and Theme, the list of sizes and the Playground, #5789 INT): 32 steps in one sequence, in block 2, with R145 (286 -> 318).
+    // R146 (Type and Theme, the list of sizes and the Playground, #5789 INT): 32 steps in one sequence, in block 2, with R145; R93 went to block 4, or block 2 would pass the guide and base ceilings.
     expect(steps.filter((s) => s.startsWith('R146.'))).toHaveLength(32);
     expect(blockOf('R146.1')).toEqual([2]);
     expect(blockOf('R146.32')).toEqual([2]);
