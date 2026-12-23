@@ -298,7 +298,6 @@ export const ptBR: Dictionary = {
   'tableWindow.open': 'Abrir tabela',
   'tableWindow.moreRows': 'e mais {count}',
   'tableWindow.openRow': 'Abrir a linha {row} na janela Tabela',
-  'window.bottomTabs': 'Janelas inferiores',
 
   'crumbs.label': 'Caminho da seleção',
   'crumbs.image': 'Imagem {name}',
@@ -345,6 +344,8 @@ export const ptBR: Dictionary = {
   'list.col.layer': 'Camada',
   'list.col.annotation': 'Anotação',
   'incomplete.title': 'Incompletas',
+  'incomplete.count': '{count} incompletas',
+  'incomplete.countOne': '1 incompleta',
   'incomplete.empty': 'Nenhuma anotação incompleta.',
   'incomplete.go': 'Ir para a anotação incompleta em {name}',
   'incomplete.col.reasons': 'Motivos',
