@@ -96,7 +96,7 @@ describe('create_project with the notes library', () => {
       }>('get_specialization', { project: 'with-notes', specId: 'notes' }),
     );
     expect(data).toMatchObject({ id: 'notes', file: 'specs/notes/notes.spec.json' });
-    expect(data.spec.formatVersion).toBe(41);
+    expect(data.spec.formatVersion).toBe(48);
     const types = data.spec.layers.flatMap((l) => l.annotationTypes);
     expect(types.map((t) => t.id)).toEqual(['note', 'text', 'frame', 'bracket', 'line']);
     expect(types[0]).toMatchObject({

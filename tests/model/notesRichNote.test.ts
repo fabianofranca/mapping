@@ -126,7 +126,7 @@ describe('notes library version 14', () => {
     expect(report.errors).toEqual([]);
     expect(report.warnings).toEqual([]);
     expect(current.version).toBe(14);
-    expect(current.formatVersion).toBe(41);
+    expect(current.formatVersion).toBe(48);
     expect(current.icons).toBe('icons.json');
     expect(NOTES_FILES.size).toBe(12);
   });
