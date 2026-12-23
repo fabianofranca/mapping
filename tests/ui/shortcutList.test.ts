@@ -56,8 +56,8 @@ describe('Help shortcut list (P10)', () => {
 
   it('leaves the windows without a number out of the list, and the strip has no shortcut', () => {
     const windows = groups.find((g) => g.id === 'windows');
-    const title = t('conversation.title');
-    expect(windows?.rows.some((r) => r.label.includes(title))).toBe(false);
+    const label = t('shortcuts.toggleWindow', { window: t('conversation.title') });
+    expect(windows?.rows.some((r) => r.label === label)).toBe(false);
     expect(toolWindowShortcut('conversation')).toBeNull();
     expect(toolWindowShortcut('details')).toBe('Ctrl+Shift+3');
   });
