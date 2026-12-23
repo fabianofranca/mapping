@@ -9,10 +9,13 @@ import { seedFolder, stubFolderPicker } from './projectFolder';
 // face by mouse and by touch.
 
 const NOW = '2026-10-09T12:00:00.000Z';
-const AT = '2020-03-04T10:30:00.000Z';
+// The clock is fixed so the stamps print as "04/03", the date form of decisions 25 to 28: today,
+// yesterday and other years print longer and may wrap at 360 px (#5838).
+const CLOCK = '2026-10-09T12:00:00.000Z';
+const AT = '2026-03-04T10:30:00.000Z';
 
 const NAMES = {
-  short: { created: 'Ana', edited: 'Bo' },
+  short: { created: 'Marina', edited: 'Bruno' },
   long: {
     created: 'Maria Fernanda Albuquerque de Vasconcelos',
     edited: 'João Guilherme Cavalcanti Figueiredo',
@@ -56,6 +59,7 @@ async function openDetails(
   width: number,
   locale: 'en-US' | 'pt-BR',
 ): Promise<void> {
+  await page.clock.setFixedTime(CLOCK);
   await page.addInitScript(
     ([right, lang]) => {
       localStorage.setItem('mapping.locale', lang);
@@ -131,7 +135,7 @@ test('the face shows the name by mouse in both forms', async ({ page }) => {
   const tip = page.locator('.authorship .tooltip').first();
   await page.locator('.authorship .avatar').first().hover();
   await expect(tip).toBeVisible();
-  await expect(tip).toHaveText('Ana');
+  await expect(tip).toHaveText('Marina');
 });
 
 test('the keyboard pins the name, and Esc closes it without clearing the selection', async ({
