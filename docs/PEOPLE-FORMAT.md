@@ -2,9 +2,9 @@
 
 A **person** is a profile of someone who works on the project: name, email, role, color and an optional photo. Profiles live in the project folder, one file per person, so they travel with it (git, a shared drive, the exported zip) and two people who create a profile at the same time on two machines never conflict. A profile **signs, it does not protect**: it is not a login, and anyone who opens the project may pick or edit any profile.
 
-The project format is in [`FORMAT.md`](FORMAT.md) and the conversation format is in [`COMMENT-FORMAT.md`](COMMENT-FORMAT.md).
+The project format is in [`FORMAT.md`](FORMAT.md) and the comment format is in [`COMMENT-FORMAT.md`](COMMENT-FORMAT.md).
 
-**The format is new** (stage #4146, "Project people"). `mapping.json` stays on schema 29 and the spec, component, proposal and conversation formats do not change. The MCP server **reads** the profiles (`list_people`, and the authors' current name and role in the conversations) and never writes them: the agent keeps signing with its own name and has no profile.
+**The format is new** (stage #4146, "Project people"). `mapping.json` stays on schema 29 and the spec, component, proposal and comment formats do not change. The MCP server **reads** the profiles (`list_people`, and the authors' current name and role in the comments) and never writes them: the agent keeps signing with its own name and has no profile.
 
 Validation (zod) and all the rules live in `src/model/` (`people.ts` and `peopleDirectory.ts`), as pure functions used by the app. This document is not served by the MCP.
 
@@ -21,7 +21,7 @@ my-project/
 ```
 
 - **One file per person**, at `people/<id>.json`. The photo, when there is one, sits next to it as `people/<id>.webp` or `people/<id>.jpg`.
-- The `id` is a UUID made by the app. It becomes a file name, so it follows the conversation id rule: only `[A-Za-z0-9._-]`, not starting with a dot (`PERSON_ID_RE`). The same `id` is in the file name and in the field.
+- The `id` is a UUID made by the app. It becomes a file name, so it follows the comment id rule: only `[A-Za-z0-9._-]`, not starting with a dot (`PERSON_ID_RE`). The same `id` is in the file name and in the field.
 - **Outside `mapping.json`.** A profile does not enter undo, does not become a proposal and does not raise the schema.
 - `repairProject` (mechanical repair) and the session cleanup **never read** `people/`: nothing deletes a profile on its own.
 - Only the app session writes `people/` (as it does `comments/`).
@@ -99,7 +99,7 @@ Two files with the same email (a git merge of two creations) are **both read**: 
 `peopleDirectory(people, threads)` (`src/model/peopleDirectory.ts`, memoized by the two lists) gives:
 
 - `profiles`: every readable profile, by name;
-- `authors`: the people who appear **only in conversations** (human messages and `resolved.by`) whose email matches no profile, with `profile: null` ("No profile"), named by their latest message. The agent is never a person;
+- `authors`: the people who appear **only in comments** (human messages and `resolved.by`) whose email matches no profile, with `profile: null` ("No profile"), named by their latest message. The agent is never a person;
 - `duplicates`: the groups of profiles that share an email, the answering profile (`winner`) first.
 
 `personFor(directory, email)` finds the profile that answers an email (case and spaces ignored). `faceOf(directory, author)` gives what to draw: the profile's **current** name, initials, color and photo path when the author's email has a profile (the name stored in a message does not win), and the stored name with the color derived from the email otherwise.
@@ -118,7 +118,7 @@ Every write **rereads the person file** before writing:
 2. **It redoes the operation on it** (`updatePerson` is a pure function of the person) and writes `revision + 1`.
 3. A file that became unreadable is **not overwritten**: the operation answers `unreadable`, and the file becomes a problem listed apart from the profiles, recorded in the error log as `people.invalid` (read it in **Settings** › **About** › **Copy**).
 
-The operations follow the same rules as the conversations:
+The operations follow the same rules as the comments:
 
 - **`create`** refuses an id that already exists (`exists`) and an email that another readable profile has (`person-email-taken`).
 - **`setPhoto`** writes the photo file first, then the person file that names it. The person file is always written, with `revision + 1`, even when only the photo bytes change and the file name stays the same. An older photo with another name is deleted only after that.
@@ -136,7 +136,7 @@ The operations follow the same rules as the conversations:
 
 ## The git limit
 
-- **Two edits of the same profile on two machines** give a textual git conflict in the person file. Solve it by hand, as with a conversation: keep the valid content, keep the greater `revision`, and make the file valid JSON again.
+- **Two edits of the same profile on two machines** give a textual git conflict in the person file. Solve it by hand, as with a comment: keep the valid content, keep the greater `revision`, and make the file valid JSON again.
 - **Two people creating profiles at the same time never conflict**, because each person has its own file.
 - **Two files with the same email** (a merge of two creations) are both read. See "The email as key".
 

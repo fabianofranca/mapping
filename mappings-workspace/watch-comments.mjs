@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Mapping conversation watcher (Node >= 20, no dependencies).
+// Mapping comment watcher (Node >= 20, no dependencies).
 //
-// Watches `projects/*/comments/` (or `projetos/*/comments/` in an old workspace that only has that folder) and, when some OPEN conversation awaits the agent (the last
+// Watches `projects/*/comments/` (or `projetos/*/comments/` in an old workspace that only has that folder) and, when some OPEN comment awaits the agent (the last
 // message is from a person), either runs ONE command (the agent) with the list of them in
 // `MAPPING_AWAITING`, or (`--emit`) prints ONE line `MAPPING_WAKE <json>` per batch to stdout, which a
 // background-process notification (Claude Code's `Monitor`, Cursor's `notify_on_output`) turns into a wake
@@ -14,13 +14,13 @@
 //   node watch-comments.mjs --emit --state .mapping-watch/state.json --quiet 1
 //
 // `--emit` and `-- <command>` together, or neither, are a usage error (exit 2).
-// `--state <file>` keeps the handled conversation/message pairs between runs (temporary file + rename), so a
+// `--state <file>` keeps the handled comment/message pairs between runs (temporary file + rename), so a
 // restart does not repeat a wake; a pair that no longer awaits the agent leaves the file. A missing file
 // starts empty; an invalid one starts empty with a warning and is overwritten on the next batch.
 //
 // Installed and updated by `setup.sh`; do not edit (the next update overwrites it).
 //
-// Conversation format: Mapping's `docs/COMMENT-FORMAT.md`.
+// Comment format: Mapping's `docs/COMMENT-FORMAT.md`.
 import { spawn } from 'node:child_process';
 import { existsSync, fstatSync, realpathSync, watch } from 'node:fs';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
@@ -39,7 +39,7 @@ function log(message) {
   process.stderr.write(`${PREFIX} ${message}\n`);
 }
 
-/** Validates the minimum the watcher uses of the conversation; the rest is up to the app and the MCP server. */
+/** Validates the minimum the watcher uses of the comment; the rest is up to the app and the MCP server. */
 function parseThread(text) {
   const thread = JSON.parse(text);
   if (thread === null || typeof thread !== 'object') throw new Error('not an object');
@@ -70,7 +70,7 @@ function compareMessages(a, b) {
 }
 
 /**
- * Id of the last message if the conversation awaits the agent (open and the last message is from a
+ * Id of the last message if the comment awaits the agent (open and the last message is from a
  * person); `null` when it is resolved, empty or awaits a person.
  */
 export function awaitingAgent(thread) {
@@ -89,12 +89,12 @@ async function listDir(dir) {
   }
 }
 
-/** Reads a conversation; an unreadable or invalid one becomes a warning on stderr and `null`. */
+/** Reads a comment; an unreadable or invalid one becomes a warning on stderr and `null`. */
 async function readThread(path) {
   try {
     return parseThread(await readFile(path, 'utf8'));
   } catch (err) {
-    log(`conversation ignored (${path}): ${err.message}`);
+    log(`comment ignored (${path}): ${err.message}`);
     return null;
   }
 }
@@ -114,7 +114,7 @@ async function scanProject(root, project) {
   return found;
 }
 
-/** The open conversations (`comments/*.json` of each project under `root`) that await the agent. */
+/** The open comments (`comments/*.json` of each project under `root`) that await the agent. */
 export async function scanAwaiting(root) {
   const projects = (await listDir(root))
     .filter((entry) => entry.isDirectory())
@@ -174,7 +174,7 @@ async function saveState(statePath, handled) {
 }
 
 /**
- * The watcher cycle: an event restarts the quiet period; once it has passed, reads the conversations
+ * The watcher cycle: an event restarts the quiet period; once it has passed, reads the comments
  * and runs the command if there is a new pair; one command at a time; a change during the run marks "pending".
  */
 function createRunner({ root, quietMs, command, args, emit, statePath, handled }) {
@@ -204,13 +204,13 @@ function createRunner({ root, quietMs, command, args, emit, statePath, handled }
   function emitWake(items) {
     if (stopped) return;
     process.stdout.write(`${WAKE_PREFIX} ${JSON.stringify(toPayload(items))}\n`);
-    log(`${items.length} conversation(s) awaiting the agent; MAPPING_WAKE emitted`);
+    log(`${items.length} comment(s) awaiting the agent; MAPPING_WAKE emitted`);
     release();
   }
 
   function runCommand(items) {
     const payload = toPayload(items);
-    log(`${items.length} conversation(s) awaiting the agent; running ${command}`);
+    log(`${items.length} comment(s) awaiting the agent; running ${command}`);
     let finished = false;
     const finish = (message) => {
       if (finished) return;
@@ -243,7 +243,7 @@ function createRunner({ root, quietMs, command, args, emit, statePath, handled }
       if (emit) emitWake(fresh);
       else runCommand(fresh);
     } catch (err) {
-      log(`error reading the conversations: ${err.message}`);
+      log(`error reading the comments: ${err.message}`);
       release();
     }
   }

@@ -21,7 +21,7 @@ my-project/
 │   └── 8c1f…/
 │       ├── proposal.json
 │       └── images/   # new or replaced images, until they are accepted
-├── comments/         # anchored conversations, one per file; the resolved ones in comments/resolved/ (see COMMENT-FORMAT.md)
+├── comments/         # anchored comments, one per file; the resolved ones in comments/resolved/ (see COMMENT-FORMAT.md)
 ├── people/           # project people, one file per person (and an optional photo), see PEOPLE-FORMAT.md
 ├── shared.json       # optional: the shared folder this project uses for its people (outside mapping.json), see SHARED-FORMAT.md
 └── backups/          # folder mode only: originals saved before migrating the schema
@@ -1393,7 +1393,7 @@ v29 takes layers out of the perspective: a perspective is only a **cut of contai
 
 ### Migration v28 → v29
 
-Each perspective loses `hiddenLayers`, and every layer with `spec: null` that no annotation cites by `layerId` is removed (the other layers keep their order). Nothing else changes: `comments/` is not read, so a conversation anchored on a removed layer becomes an orphan (it stays listed and nothing is deleted). As in every migration, the original goes to `backups/` before the first write and the migration banner appears at the top.
+Each perspective loses `hiddenLayers`, and every layer with `spec: null` that no annotation cites by `layerId` is removed (the other layers keep their order). Nothing else changes: `comments/` is not read, so a comment anchored on a removed layer becomes an orphan (it stays listed and nothing is deleted). As in every migration, the original goes to `backups/` before the first write and the migration banner appears at the top.
 
 ## Fields of v30 (type styles and icon packs)
 
@@ -1437,7 +1437,7 @@ v31 adds two optional keys to each marking (`markings[]`) and to each arrow (`ar
 }
 ```
 
-- **Shape.** Each is `{ "by": { "name", "email" }, "at": "<ISO 8601>" }`. `by` follows the rule of a conversation's `resolved.by`: `name` and `email` are trimmed and not empty. `at` is read like every other date (a time zone becomes UTC). `by` is absent when nobody was identified (`{ "at": "…" }`); `at` is always there. An empty object, an empty name or email and a bad `at` make the file invalid, like any schema error. There is no other invariant and no repair.
+- **Shape.** Each is `{ "by": { "name", "email" }, "at": "<ISO 8601>" }`. `by` follows the rule of a comment's `resolved.by`: `name` and `email` are trimmed and not empty. `at` is read like every other date (a time zone becomes UTC). `by` is absent when nobody was identified (`{ "at": "…" }`); `at` is always there. An empty object, an empty name or email and a bad `at` make the file invalid, like any schema error. There is no other invariant and no repair.
 - **Absent means unknown.** Every marking and arrow from before v31 has neither key, and so has one nobody created or changed through the app. `created` and `edited` are never written empty or `null`.
 - **Order.** `created` then `edited` are the last keys of the marking and of the arrow, written only when present; `by` holds `name` then `email`, and the stamp holds `by` then `at`.
 - **What counts as a creation.** A marking or arrow that was not there before the change. A paste or a duplicate is a new marking: the copy gets its own `created` (the person who pasted) and no `edited`, whatever the original carried.
