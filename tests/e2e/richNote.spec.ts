@@ -34,8 +34,14 @@ test('a link on the selected light note opens its address in a new tab', async (
   await page.getByLabel('Text', { exact: true }).fill('Write your comment here.');
 
   // The light look, in the Look group of Details.
-  await page.getByLabel('Type', { exact: true }).selectOption('card');
-  await page.getByLabel('Theme', { exact: true }).selectOption('light');
+  await page
+    .getByRole('group', { name: 'Type' })
+    .getByText('card', { exact: true })
+    .click();
+  await page
+    .getByRole('group', { name: 'Theme' })
+    .getByText('light', { exact: true })
+    .click();
 
   // One link row, through the Table window.
   await page.getByRole('button', { name: 'Edit table' }).nth(1).click();
@@ -120,8 +126,14 @@ test('a note with a "## " row and a variable value keeps them in the saved proje
   await enterEdit(page);
   const host = page.locator('.canvas-host');
   await addNote(page, host);
-  await page.getByLabel('Type', { exact: true }).selectOption('card');
-  await page.getByLabel('Theme', { exact: true }).selectOption('light');
+  await page
+    .getByRole('group', { name: 'Type' })
+    .getByText('card', { exact: true })
+    .click();
+  await page
+    .getByRole('group', { name: 'Theme' })
+    .getByText('light', { exact: true })
+    .click();
 
   // The first table is the rows: a "## " key, then a key with a variable.
   await page.getByRole('button', { name: 'Edit table' }).first().click();
