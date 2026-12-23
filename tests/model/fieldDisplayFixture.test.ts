@@ -20,6 +20,7 @@ function pkg(): LibraryFile[] {
   }));
   return [
     { path: 'field-display.spec.json', text: read('field-display.spec.json') },
+    { path: 'icons.json', text: read('icons.json') },
     ...components,
   ];
 }
@@ -27,11 +28,11 @@ function pkg(): LibraryFile[] {
 describe('the field-display fixture', () => {
   const report = validateLibrary({ files: pkg() });
 
-  it('validates with no error and no warning, four types', () => {
+  it('validates with no error and no warning, five types', () => {
     expect(report.errors).toEqual([]);
     expect(report.warnings).toEqual([]);
     expect(report.ok).toBe(true);
-    expect(report.summary.types).toBe(4);
+    expect(report.summary.types).toBe(5);
   });
 
   it('is at the current specialization formatVersion', () => {
@@ -49,12 +50,28 @@ describe('the field-display fixture', () => {
     };
     const [content] = specTypeSlots(spec, 'scroll', comp('scroll'));
     expect([...(content!.accepts ?? [])].sort()).toEqual([
+      'card',
       'column',
       'decorated-text',
       'text',
     ]);
     const [items] = specTypeSlots(spec, 'column', comp('column'));
     expect(items!.accepts).toBeUndefined();
+  });
+
+  it('card is the last type, with a component and two conditional groups (R52.3 cites by position)', () => {
+    const types = report.spec!.layers[0]!.annotationTypes;
+    const card = types[types.length - 1]!;
+    expect(card.id).toBe('card');
+    expect(card.component).toBe('components/card.json');
+    expect(card.fieldGroups).toHaveLength(2);
+    expect(card.fieldGroups!.every((g) => g.visibleWhen !== undefined)).toBe(true);
+    const by = (key: string) => card.fields.find((f) => f.key === key);
+    expect(by('rows')?.type).toBe('table');
+    expect(by('topics')?.type).toBe('tagSet');
+    expect(by('glyph')?.type).toBe('icon');
+    expect(by('note')).toMatchObject({ type: 'string', mentions: true });
+    expect(by('step')).toMatchObject({ type: 'number', suggestions: [1, 2, 4] });
   });
 
   it('fieldDisplay of decorated-text gives the counts of R52', () => {

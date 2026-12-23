@@ -4,6 +4,7 @@
   "id": "field-display",
   "name": "Test field display",
   "version": 1,
+  "icons": "icons.json",
   "layers": [
     {
       "id": "ui",
@@ -121,6 +122,73 @@
               "name": "Piece 2",
               "visibleWhen": {
                 "variant": "htmlTagged"
+              }
+            }
+          ]
+        },
+        {
+          "id": "card",
+          "name": "Card",
+          "component": "components/card.json",
+          "fields": [
+            {
+              "key": "title",
+              "type": "string",
+              "default": "Card"
+            },
+            {
+              "key": "variant",
+              "type": "enum",
+              "options": ["simple", "rich"],
+              "default": "rich"
+            },
+            {
+              "key": "note",
+              "type": "string",
+              "mentions": true,
+              "group": "content"
+            },
+            {
+              "key": "topics",
+              "type": "tagSet",
+              "set": "topics",
+              "group": "content"
+            },
+            {
+              "key": "rows",
+              "type": "table",
+              "columns": [
+                { "key": "key", "type": "string" },
+                { "key": "value", "type": "string" }
+              ],
+              "group": "data"
+            },
+            {
+              "key": "step",
+              "type": "number",
+              "suggestions": [1, 2, 4],
+              "group": "data"
+            },
+            {
+              "key": "glyph",
+              "type": "icon",
+              "default": "star",
+              "group": "data"
+            }
+          ],
+          "fieldGroups": [
+            {
+              "id": "content",
+              "name": "Content",
+              "visibleWhen": {
+                "variant": "rich"
+              }
+            },
+            {
+              "id": "data",
+              "name": "Data",
+              "visibleWhen": {
+                "variant": "rich"
               }
             }
           ]
