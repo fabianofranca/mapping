@@ -24,6 +24,8 @@ const FILE_ADDRESS = new RegExp(
   'gi',
 );
 const ADDRESS = /\b(?:https?|data|blob):[^\s"'“”<>]*[^\s"'“”<>.,:;)]/gi;
+/** What `JSON.parse` copies of the file into its message: it may hold quotes of its own. */
+const JSON_SNIPPET = /(?:\.\.\.)?"[\s\S]*"(?:\.\.\.)?(?= is not valid JSON)/g;
 const QUOTED = /"[^"]*"|“[^”]*”/g;
 /**
  * A stretch of a message between punctuation: a path or a file name stays inside it, spaces,
@@ -87,6 +89,7 @@ function namedStretch(stretch: string): string {
 
 export function withoutNames(text: string): string {
   return text
+    .replace(JSON_SNIPPET, '"<text>"')
     .replace(FILE_ADDRESS, '<address>')
     .replace(ADDRESS, '<address>')
     .replace(QUOTED, '"<text>"')

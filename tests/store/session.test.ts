@@ -1,8 +1,10 @@
 // @vitest-environment node
+import { withoutNames } from '../../src/utils/problemText';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   SCHEMA_VERSION,
+  applySpecialization,
   deserialize,
   serialize,
   serializeProposal,
@@ -67,6 +69,25 @@ describe('project session', () => {
   afterEach(async () => {
     await session?.close();
     session = null;
+  });
+
+  it('CL1.22: a package missing from memory is reported with no specialization id in the copied text', async () => {
+    const root = new MemoryDirectory('p');
+    session = start(root);
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    clearReportedErrors();
+    const sdui = loadExample('sdui');
+    // Applied straight to the store: the session never got the package files.
+    session.store.apply((p) =>
+      applySpecialization(p, sdui, { packageSpecName: 'sdui.spec.json' }),
+    );
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    const entry = reportedErrors.value.find((e) => e.context === 'session.package');
+    expect(entry?.message).toContain('sdui@');
+    expect(withoutNames(entry?.message ?? '')).toBe(
+      'package "<text>" missing from memory: specs/<name>',
+    );
+    errorLog.mockRestore();
   });
 
   it('writes and removes the copy in specs/ on apply, remove and undo', async () => {

@@ -1,3 +1,4 @@
+import { messagePath } from '../model/quotedName';
 import { parsePersonText, personFilePath, type Person } from '../model';
 import { mapLimit } from '../utils/mapLimit';
 import { reportError } from '../utils/report';
@@ -99,7 +100,7 @@ export function reportPersonProblem(problem: PersonProblem, prefix = ''): void {
   const where = prefix === '' ? '' : `${prefix.replace(/\/+$/, '')}/`;
   reportError(
     'people.invalid',
-    `${where}${personFilePath(problem.id)}: ${problem.errors.join('; ')}`,
+    `${messagePath(where + personFilePath(problem.id))}: ${problem.errors.join('; ')}`,
   );
 }
 

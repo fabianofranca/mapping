@@ -1,3 +1,4 @@
+import { messagePath } from '../../model/quotedName';
 import type { DirectoryHandleLike } from '../folder';
 import type { AttrSource } from './attributes';
 import type { GitWriteRefusal, GitWriteResult } from './errors';
@@ -436,7 +437,7 @@ async function readBlob(
   path: string,
 ): Promise<Uint8Array> {
   const bytes = await readSmall(ready.state.repo, hash, path);
-  if (bytes === 'large') throw new GitFormatError(`File too large: ${path}`);
+  if (bytes === 'large') throw new GitFormatError(`File too large: ${messagePath(path)}`);
   return bytes;
 }
 

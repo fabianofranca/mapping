@@ -98,7 +98,8 @@ export function WhoAreYouDialog({ onClose }: WhoAreYouDialogProps) {
   const profiles = orderedProfiles(directory.profiles, settings?.email);
 
   // Esc and the close button: with nobody signed it is "Just read for now"; while someone is signed
-  // (the dialog was opened to switch) it only closes and keeps who signs.
+  // (the dialog was opened to switch) it only closes and keeps who signs. The "Just read for now"
+  // button always leaves no identity.
   const dismiss = () => {
     if (who.effective.peek() === null) who.readOnlyForNow();
     onClose();
@@ -139,7 +140,9 @@ export function WhoAreYouDialog({ onClose }: WhoAreYouDialogProps) {
             checked={remember}
             onChange={(e) => setRemember(e.currentTarget.checked)}
           />
-          <Button onClick={dismiss}>{t('who.readOnly')}</Button>
+          <Button onClick={() => pick(() => who.readOnlyForNow())}>
+            {t('who.readOnly')}
+          </Button>
           <Button variant="primary" onClick={() => setMode('new')}>
             {t('who.new')}
           </Button>

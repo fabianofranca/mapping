@@ -17,6 +17,7 @@ import { selectedThreadId, selectThread, showConversation } from '../../store/th
 import type { Selection } from '../../store/ui';
 import { ActionMenu } from '../ActionMenu';
 import { Button, Choice, Select, TextField } from '../controls';
+import { shownPeople } from '../../store/peopleLookup';
 import { useEditor } from '../EditorContext';
 import { AuthorAvatar, useAuthorFace } from '../people/AuthorAvatar';
 import { navigateTo } from '../pageNavigation';
@@ -332,7 +333,9 @@ function ThreadRow({
       <td class="list-cell comments-anchor">
         <AnchorCell anchor={anchor} selected={selected} unread={unread} />
       </td>
-      <td class="list-cell comments-last">{last ? messagePlainText(last.text) : ''}</td>
+      <td class="list-cell comments-last">
+        {last ? messagePlainText(last.text, shownPeople.value) : ''}
+      </td>
       <td class="list-cell comments-count">{thread.messages.length}</td>
       <td class="list-cell">
         <StatusBadge thread={thread} />

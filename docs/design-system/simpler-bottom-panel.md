@@ -15,3 +15,4 @@
 - `AuthorshipLine`: "Created by" and "Edited by" on one line, with a compact form (face and date) when the names do not fit (`src/ui/AuthorshipLine.tsx`, `src/ui/useAuthorshipFit.ts`, `src/theme/details.css`).
 - `FaceTip` (new, no DS guide): the name on hover over a person's circle; in the compact form a button that pins it by tap or Enter (`src/ui/people/FaceTip.tsx`).
 - Settings › About: the new line "Errors in this session: N", the new intro, and **Copy** takes the problem report with the errors and the technical problems, with codes and no names (`src/ui/SettingsDialog.tsx`, `src/ui/problemReport.ts`).
+- Details at narrow widths: `PersonField` names wrap and are never cut, and below 1200px its value takes the whole row under the label; `MentionChip` inside it follows; `ColorDots` uses up to six columns by the space; the `TagSetField` input follows the field width (`src/theme/details.css`, `src/theme/forms.css`).

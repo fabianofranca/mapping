@@ -322,12 +322,13 @@ export const MESSAGE_PLAIN_MAX = 200;
 
 /**
  * The message text on one line, without the markdown markup (like the subject, decision 17):
- * lines with text are joined by a space, and the link becomes the label.
+ * lines with text are joined by a space, the link becomes the label and a mention reads `@Name`
+ * through `people`, as in the subject.
  */
-export function messagePlainText(text: string): string {
+export function messagePlainText(text: string, people?: PeopleLookup): string {
   const lines = text
     .split(/\r?\n/)
-    .map((line) => plainLine(line))
+    .map((line) => plainLine(line, undefined, people))
     .filter((line) => line !== '');
   return clip(lines.join(' '), MESSAGE_PLAIN_MAX);
 }

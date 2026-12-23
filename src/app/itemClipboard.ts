@@ -1,6 +1,7 @@
 // "Copy reference" and "Copy crop": what Ctrl+C, Ctrl+Alt+C and the menus do.
 // The reference (`mapping://<folder>/<m|i|a>/<code>`, just the URL) is what the dev pastes in the
 // chat for the agent (MCP) to find the item; it only exists in projects opened from a folder.
+import { messagePath } from '../model/quotedName';
 import { signal } from '@preact/signals';
 import { t } from '../i18n';
 import {
@@ -217,7 +218,7 @@ export async function copyCrop(
   const file = image.file;
   const png = (async () => {
     const data = await session.readImage(file);
-    if (!data) throw new Error(`image file missing: ${file}`);
+    if (!data) throw new Error(`image file missing: ${messagePath(file)}`);
     return cropToPng(data, marking.rect);
   })();
   // The error is handled below; without this a refusal of `write` would leave the promise dangling.

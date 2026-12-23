@@ -117,7 +117,10 @@
 .color-dots {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(6, var(--size-control));
+  /* Six columns, fewer where the control is narrower (Details at 900px). */
+  grid-template-columns: repeat(auto-fill, var(--size-control));
+  width: calc(6 * var(--size-control) + 5 * var(--space-1-5));
+  max-width: 100%;
   gap: var(--space-1-5);
 }
 
@@ -217,7 +220,12 @@
 .tag-input {
   position: relative;
   flex: 1 1 8em;
-  min-width: 8em;
+  min-width: min(8em, 100%);
+}
+
+/* An input keeps its own intrinsic width: without this the Tags input overflowed Details at 900px. */
+.tag-input > .input {
+  width: 100%;
 }
 
 .tag-options {

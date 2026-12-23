@@ -316,11 +316,15 @@ describe('folder project', () => {
     // Interface language aside: the text carries the platforms, the templates and the guidance.
     const message = entries[0]?.message ?? '';
     expect(message).toContain('Schema 11');
-    expect(message).toContain('android, ios');
+    expect(message).toContain('"android", "ios"');
     expect(message).toContain(
-      'https://git.example/{path}, https://git.example/ios/{path}',
+      '"https://git.example/{path}", "https://git.example/ios/{path}"',
     );
     expect(message).toContain('repo (formatVersion 5)');
+    // CL1.23: neither the platform ids nor the templates are in the copied text.
+    const { withoutNames } = await import('../../src/utils/problemText');
+    expect(withoutNames(message)).toContain('"<text>", "<text>" ("<text>", "<text>")');
+    expect(withoutNames(message)).not.toMatch(/android|ios\b|git\.example/);
 
     // The original goes to backups/ on the first save, as in every migration.
     expect(await backupsOf(root)).toEqual([]);
@@ -1190,6 +1194,18 @@ describe('project people (stage #4146)', () => {
 describe('project with inconsistent data', () => {
   const repairable = readInvalidFixture('missing-parent');
   const unrepairable = readInvalidFixture('duplicate-id');
+
+  it('a name with double quotes is not copied from the repair summary', async () => {
+    const data = repairable.replace('"Nome"', '"The \\"Quokka\\" screen"');
+    pickDirectory.mockResolvedValue(folderWith({ 'mapping.json': data }));
+    const result = await app.openFolder();
+    if (result.ok || !result.inconsistent?.repair) throw new Error('should ask');
+    await result.inconsistent.repair();
+    const report = await import('../../src/utils/report');
+    const { withoutNames } = await import('../../src/utils/problemText');
+    const message = report.reportedErrors.value.find((e) => e.context === 'open.repair');
+    expect(withoutNames(message?.message ?? '')).not.toContain('Quokka');
+  });
 
   it('folder: refuses with the list and offers to repair; the backup goes out on the first save', async () => {
     const root = folderWith({ 'mapping.json': repairable });

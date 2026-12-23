@@ -194,6 +194,16 @@ describe('WhoAreYouDialog › reading only', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it('"Just read for now" while someone is signed leaves no identity', async () => {
+    const harness = createHarness(sampleProject());
+    const [ana] = await withPeople(harness, ['Ana Souza']);
+    who(harness).choosePerson(ana!, false);
+    const onClose = mountDialog(harness);
+    fireEvent.click(screen.getByRole('button', { name: 'Just read for now' }));
+    expect(who(harness).effective.value).toBeNull();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('Esc with nobody signed is "Just read for now"; Esc while signed keeps the identity', async () => {
     const harness = createHarness(sampleProject());
     const [ana] = await withPeople(harness, ['Ana Souza']);

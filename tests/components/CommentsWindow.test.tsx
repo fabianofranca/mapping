@@ -540,6 +540,23 @@ describe('Comments window › people faces (stage #4146, PE6)', () => {
     expect(cell()).toBe('Ana Souza');
     expect(within(rowOf('ta')).getByText('AS')).toBeTruthy();
   });
+
+  it('the "Last message" column reads a mention as @Name, following the profile', async () => {
+    const mentioning = sampleThread({
+      id: 'tl',
+      anchor: { kind: 'marking', id: 'M1' },
+      messages: [message('m1', T0, OTHER, 'Look @[marina@exemplo.com] now')],
+    });
+    const { harness } = await mount([mentioning]);
+    const cell = () => rowOf('tl').querySelector('.comments-last')?.textContent;
+    const created = await harness.context.session.people.create({
+      name: 'Marina Alves',
+      email: 'marina@exemplo.com',
+    });
+    if (!created.ok) throw new Error('profile not created');
+    await act(async () => {});
+    expect(cell()).toBe('Look @Marina Alves now');
+  });
 });
 
 // The Mentions button (stage #4149, MN6, decision 22): the count of new items, opening "Mentions to you".

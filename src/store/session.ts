@@ -1,3 +1,4 @@
+import { quotedName } from '../model/quotedName';
 import { batch, effect, signal, type ReadonlySignal } from '@preact/signals';
 import {
   canReplaceImage,
@@ -1189,7 +1190,10 @@ export function openSession(options: SessionOptions): ProjectSession {
       if (have?.key === key) continue;
       const files = packageCache.get(key);
       if (!files) {
-        reportError('session.package', `package ${key} missing from memory: ${dir}`);
+        reportError(
+          'session.package',
+          `package ${quotedName(key)} missing from memory: ${dir}`,
+        );
         continue;
       }
       planned.push({ spec: s, dir, key, have, files });

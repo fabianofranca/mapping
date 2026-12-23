@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/preact';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../src/i18n';
 import type { Thread } from '../../src/model';
@@ -75,6 +75,25 @@ describe('the rows', () => {
       }),
     );
     expect(screen.queryByRole('list', { name: t('mentions.earlier') })).toBeNull();
+  });
+
+  it('names the author by the current profile name, not the stored one', async () => {
+    const { harness } = await mount();
+    let ana;
+    for (const [name, email] of [
+      ['Bruno Souza', BRUNO.email ?? ''],
+      ['Ana', ANA],
+    ] as const) {
+      const created = await harness.context.session.people.create({ name, email });
+      if (!created.ok) throw new Error('profile not created');
+      ana = created.person;
+    }
+    // A project with people asks who is reading: Ana answers.
+    act(() => harness.context.session.who.choosePerson(ana!, false));
+    const where = anchorLabel(harness.project(), { kind: 'marking', id: 'M1' });
+    expect(
+      await screen.findByText(t('mentions.message', { name: 'Bruno Souza', where })),
+    ).toBeTruthy();
   });
 
   it('moves a seen item to Earlier', async () => {
