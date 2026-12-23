@@ -50,7 +50,7 @@ test('the pins are born shown, Comment opens the draft and the click on the pin 
     await page.keyboard.press('Escape');
   };
   const conversationWindow = page.getByRole('region', {
-    name: 'Conversation',
+    name: 'Comment',
     exact: true,
   });
   await expect(
@@ -441,19 +441,17 @@ test('with no identity, New conversation, Comment and the menu Comment lead to t
 
   // (1) New conversation, in the Comments window.
   await page.keyboard.press('Control+Shift+Digit0');
-  await page.getByRole('button', { name: 'New conversation' }).click();
+  await page.getByRole('button', { name: 'New comment' }).click();
   await expectNotice();
 
   // (2) Conversation window closed: the armed Comment, then the click on the selected marking.
-  await page.getByRole('button', { name: 'Close the Conversation window' }).click();
+  await page.getByRole('button', { name: 'Close the Comment window' }).click();
   await expect(notice).toBeHidden();
   const center = await settledSelectionBox(page, host);
   await page.getByRole('button', { name: 'Comment', exact: true }).first().click();
   await page.mouse.click(center.x, center.y);
   await expect(
-    page
-      .getByRole('region', { name: 'Conversation', exact: true })
-      .getByText('on Register'),
+    page.getByRole('region', { name: 'Comment', exact: true }).getByText('on Register'),
   ).toBeVisible();
   await expectNotice();
 
