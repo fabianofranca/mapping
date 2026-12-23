@@ -367,6 +367,25 @@ const FIELD_COLORS = stateColors(
 export const C4_FIELDS: Record<string, string[]> = {
   tooltip: ['caretShape'],
   'dropdown-menu': ['offsetX', 'offsetY'],
+  'icon-button': [
+    'containerColor',
+    'contentColor',
+    'disabledContainerColor',
+    'disabledContentColor',
+  ],
+  'icon-toggle-button': [
+    'containerColor',
+    'contentColor',
+    'disabledContainerColor',
+    'disabledContentColor',
+    'checkedContainerColor',
+    'checkedContentColor',
+  ],
+  'navigation-rail': ['arrangement'],
+};
+/** The fields that got the `default` the drawing already used when empty (C4 of #5493). */
+const C4_DEFAULTS: Record<string, string[]> = {
+  carousel: ['preferredItemWidth', 'itemWidth'],
 };
 export const C3_FIELDS: Record<string, string[]> = {
   'text-field': ['textStyle', 'labelPosition', 'visualTransformation', ...FIELD_COLORS],
@@ -998,6 +1017,7 @@ export function v1WithEstados(
       delete copy.placeholder;
       // F1 (#5529): the non-visual fields are `codeOnly` now, which v1 does not have.
       delete (copy as { codeOnly?: unknown }).codeOnly;
+      if (C4_DEFAULTS[id]?.includes(f.key as string)) delete copy.default;
       return withoutCustomOption(withoutImportNotices(withoutAddedColumns(id, copy)));
     });
   const actualExamples = (now.examples ?? [])

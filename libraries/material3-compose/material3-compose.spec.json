@@ -2090,7 +2090,7 @@
             {
               "kind": "diverges",
               "message": "compose: a child wider than the Row is clipped at the box (Compose shrinks it to the Row width); mark the children inside the Row's width.",
-              "ref": "docs/row.md"
+              "ref": "#5491"
             }
           ]
         },
@@ -2507,7 +2507,7 @@
             {
               "kind": "diverges",
               "message": "compose: scrolling is not drawn, so anything past the box is clipped and cannot be reached; mark only the visible part of the list.",
-              "ref": "docs/lazy-column.md"
+              "ref": "#1078"
             }
           ]
         },
@@ -2746,7 +2746,9 @@
               "key": "fixedWidth",
               "label": "fixedWidth",
               "type": "number",
-              "visibleWhen": { "width": "fixed" },
+              "visibleWhen": {
+                "width": "fixed"
+              },
               "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -2761,7 +2763,9 @@
               "key": "fixedHeight",
               "label": "fixedHeight",
               "type": "number",
-              "visibleWhen": { "height": "fixed" },
+              "visibleWhen": {
+                "height": "fixed"
+              },
               "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
@@ -3033,7 +3037,7 @@
             {
               "kind": "diverges",
               "message": "compose: rows always stack from the top and children beyond `maxLines` stay drawn (Compose hides them); mark only what fits",
-              "ref": "docs/flow-row.md"
+              "ref": "#5491"
             }
           ]
         },
@@ -3705,7 +3709,7 @@
                 {
                   "kind": "diverges",
                   "message": "compose: only the set's `Filled` icons draw; another name or variant (Outlined, Rounded...) shows a placeholder, so choose a listed icon",
-                  "ref": "docs/icon.md"
+                  "ref": "#833, #5319"
                 }
               ]
             },
@@ -6114,7 +6118,7 @@
             {
               "kind": "diverges",
               "message": "compose: the drawing shows a surface-variant placeholder (the server never loads the image) and Compose has no background; judge `contentScale` in the app",
-              "ref": "docs/image.md"
+              "ref": "#1903"
             }
           ],
           "accessibility": {
@@ -7747,7 +7751,9 @@
                 "focusedElevation": "{value}.dp",
                 "hoveredElevation": "{value}.dp"
               },
-              "slots": { "content": "content" }
+              "slots": {
+                "content": "content"
+              }
             }
           },
           "examples": [
@@ -18434,13 +18440,6 @@
               }
             }
           ],
-          "notices": [
-            {
-              "kind": "diverges",
-              "message": "compose: the label never wraps (`hug`; Compose wraps it); keep it short or widen the destination, and the drawing check warns when it does not fit.",
-              "ref": "docs/navigation-bar.md"
-            }
-          ],
           "accessibility": {
             "role": "navigation"
           },
@@ -19230,6 +19229,182 @@
               "description": "Shape of the icon button."
             },
             {
+              "key": "containerColor",
+              "label": "containerColor",
+              "type": "enum",
+              "options": [
+                "primary",
+                "onPrimary",
+                "primaryContainer",
+                "onPrimaryContainer",
+                "secondary",
+                "onSecondary",
+                "secondaryContainer",
+                "onSecondaryContainer",
+                "tertiary",
+                "onTertiary",
+                "tertiaryContainer",
+                "onTertiaryContainer",
+                "error",
+                "onError",
+                "errorContainer",
+                "onErrorContainer",
+                "background",
+                "onBackground",
+                "surface",
+                "onSurface",
+                "surfaceVariant",
+                "onSurfaceVariant",
+                "surfaceTint",
+                "inverseSurface",
+                "inverseOnSurface",
+                "inversePrimary",
+                "outline",
+                "outlineVariant",
+                "scrim",
+                "surfaceBright",
+                "surfaceDim",
+                "surfaceContainerLowest",
+                "surfaceContainerLow",
+                "surfaceContainer",
+                "surfaceContainerHigh",
+                "surfaceContainerHighest"
+              ],
+              "description": "Container color when enabled."
+            },
+            {
+              "key": "contentColor",
+              "label": "contentColor",
+              "type": "enum",
+              "options": [
+                "primary",
+                "onPrimary",
+                "primaryContainer",
+                "onPrimaryContainer",
+                "secondary",
+                "onSecondary",
+                "secondaryContainer",
+                "onSecondaryContainer",
+                "tertiary",
+                "onTertiary",
+                "tertiaryContainer",
+                "onTertiaryContainer",
+                "error",
+                "onError",
+                "errorContainer",
+                "onErrorContainer",
+                "background",
+                "onBackground",
+                "surface",
+                "onSurface",
+                "surfaceVariant",
+                "onSurfaceVariant",
+                "surfaceTint",
+                "inverseSurface",
+                "inverseOnSurface",
+                "inversePrimary",
+                "outline",
+                "outlineVariant",
+                "scrim",
+                "surfaceBright",
+                "surfaceDim",
+                "surfaceContainerLowest",
+                "surfaceContainerLow",
+                "surfaceContainer",
+                "surfaceContainerHigh",
+                "surfaceContainerHighest"
+              ],
+              "description": "Icon color when enabled."
+            },
+            {
+              "key": "disabledContainerColor",
+              "label": "disabledContainerColor",
+              "type": "enum",
+              "options": [
+                "primary",
+                "onPrimary",
+                "primaryContainer",
+                "onPrimaryContainer",
+                "secondary",
+                "onSecondary",
+                "secondaryContainer",
+                "onSecondaryContainer",
+                "tertiary",
+                "onTertiary",
+                "tertiaryContainer",
+                "onTertiaryContainer",
+                "error",
+                "onError",
+                "errorContainer",
+                "onErrorContainer",
+                "background",
+                "onBackground",
+                "surface",
+                "onSurface",
+                "surfaceVariant",
+                "onSurfaceVariant",
+                "surfaceTint",
+                "inverseSurface",
+                "inverseOnSurface",
+                "inversePrimary",
+                "outline",
+                "outlineVariant",
+                "scrim",
+                "surfaceBright",
+                "surfaceDim",
+                "surfaceContainerLowest",
+                "surfaceContainerLow",
+                "surfaceContainer",
+                "surfaceContainerHigh",
+                "surfaceContainerHighest"
+              ],
+              "description": "Container color when disabled."
+            },
+            {
+              "key": "disabledContentColor",
+              "label": "disabledContentColor",
+              "type": "enum",
+              "options": [
+                "primary",
+                "onPrimary",
+                "primaryContainer",
+                "onPrimaryContainer",
+                "secondary",
+                "onSecondary",
+                "secondaryContainer",
+                "onSecondaryContainer",
+                "tertiary",
+                "onTertiary",
+                "tertiaryContainer",
+                "onTertiaryContainer",
+                "error",
+                "onError",
+                "errorContainer",
+                "onErrorContainer",
+                "background",
+                "onBackground",
+                "surface",
+                "onSurface",
+                "surfaceVariant",
+                "onSurfaceVariant",
+                "surfaceTint",
+                "inverseSurface",
+                "inverseOnSurface",
+                "inversePrimary",
+                "outline",
+                "outlineVariant",
+                "scrim",
+                "surfaceBright",
+                "surfaceDim",
+                "surfaceContainerLowest",
+                "surfaceContainerLow",
+                "surfaceContainer",
+                "surfaceContainerHigh",
+                "surfaceContainerHighest"
+              ],
+              "description": "Icon color when disabled."
+            },
+            {
               "key": "borderWidth",
               "label": "borderWidth",
               "type": "number",
@@ -19286,17 +19461,27 @@
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/IconButton.kt",
               "params": {
                 "enabled": "enabled",
-                "shape": "shape"
+                "shape": "shape",
+                "containerColor": "colors.containerColor",
+                "contentColor": "colors.contentColor",
+                "disabledContainerColor": "colors.disabledContainerColor",
+                "disabledContentColor": "colors.disabledContentColor"
               },
               "notes": "`onClick` connects to the screen's logic and the icon goes in `content = { Icon(Icons.Filled.<content>, contentDescription = <contentDescription>) }` (without `contentDescription`, pass `null`). The container is 40 dp with the full shape; no style requires an opt-in. 1.4.0 does not ship the icons: the app adds `androidx.compose.material:material-icons-core` (or `-extended`) or uses a Material Symbol with `painterResource`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
               "variants": {
                 "field": "composable",
                 "cases": {
                   "FilledIconButton": {
-                    "symbol": "androidx.compose.material3.FilledIconButton"
+                    "symbol": "androidx.compose.material3.FilledIconButton",
+                    "calls": {
+                      "colors": "androidx.compose.material3.IconButtonDefaults.filledIconButtonColors"
+                    }
                   },
                   "FilledTonalIconButton": {
-                    "symbol": "androidx.compose.material3.FilledTonalIconButton"
+                    "symbol": "androidx.compose.material3.FilledTonalIconButton",
+                    "calls": {
+                      "colors": "androidx.compose.material3.IconButtonDefaults.filledTonalIconButtonColors"
+                    }
                   },
                   "OutlinedIconButton": {
                     "symbol": "androidx.compose.material3.OutlinedIconButton",
@@ -19305,7 +19490,8 @@
                       "borderColor": "border.color"
                     },
                     "calls": {
-                      "border": "BorderStroke"
+                      "border": "BorderStroke",
+                      "colors": "androidx.compose.material3.IconButtonDefaults.outlinedIconButtonColors"
                     },
                     "formats": {
                       "borderWidth": "{value}.dp"
@@ -19361,7 +19547,162 @@
                   "medium": "MaterialTheme.shapes.medium",
                   "large": "MaterialTheme.shapes.large",
                   "extraLarge": "MaterialTheme.shapes.extraLarge"
+                },
+                "containerColor": {
+                  "primary": "MaterialTheme.colorScheme.primary",
+                  "onPrimary": "MaterialTheme.colorScheme.onPrimary",
+                  "primaryContainer": "MaterialTheme.colorScheme.primaryContainer",
+                  "onPrimaryContainer": "MaterialTheme.colorScheme.onPrimaryContainer",
+                  "secondary": "MaterialTheme.colorScheme.secondary",
+                  "onSecondary": "MaterialTheme.colorScheme.onSecondary",
+                  "secondaryContainer": "MaterialTheme.colorScheme.secondaryContainer",
+                  "onSecondaryContainer": "MaterialTheme.colorScheme.onSecondaryContainer",
+                  "tertiary": "MaterialTheme.colorScheme.tertiary",
+                  "onTertiary": "MaterialTheme.colorScheme.onTertiary",
+                  "tertiaryContainer": "MaterialTheme.colorScheme.tertiaryContainer",
+                  "onTertiaryContainer": "MaterialTheme.colorScheme.onTertiaryContainer",
+                  "error": "MaterialTheme.colorScheme.error",
+                  "onError": "MaterialTheme.colorScheme.onError",
+                  "errorContainer": "MaterialTheme.colorScheme.errorContainer",
+                  "onErrorContainer": "MaterialTheme.colorScheme.onErrorContainer",
+                  "background": "MaterialTheme.colorScheme.background",
+                  "onBackground": "MaterialTheme.colorScheme.onBackground",
+                  "surface": "MaterialTheme.colorScheme.surface",
+                  "onSurface": "MaterialTheme.colorScheme.onSurface",
+                  "surfaceVariant": "MaterialTheme.colorScheme.surfaceVariant",
+                  "onSurfaceVariant": "MaterialTheme.colorScheme.onSurfaceVariant",
+                  "surfaceTint": "MaterialTheme.colorScheme.surfaceTint",
+                  "inverseSurface": "MaterialTheme.colorScheme.inverseSurface",
+                  "inverseOnSurface": "MaterialTheme.colorScheme.inverseOnSurface",
+                  "inversePrimary": "MaterialTheme.colorScheme.inversePrimary",
+                  "outline": "MaterialTheme.colorScheme.outline",
+                  "outlineVariant": "MaterialTheme.colorScheme.outlineVariant",
+                  "scrim": "MaterialTheme.colorScheme.scrim",
+                  "surfaceBright": "MaterialTheme.colorScheme.surfaceBright",
+                  "surfaceDim": "MaterialTheme.colorScheme.surfaceDim",
+                  "surfaceContainerLowest": "MaterialTheme.colorScheme.surfaceContainerLowest",
+                  "surfaceContainerLow": "MaterialTheme.colorScheme.surfaceContainerLow",
+                  "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
+                  "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
+                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
+                },
+                "contentColor": {
+                  "primary": "MaterialTheme.colorScheme.primary",
+                  "onPrimary": "MaterialTheme.colorScheme.onPrimary",
+                  "primaryContainer": "MaterialTheme.colorScheme.primaryContainer",
+                  "onPrimaryContainer": "MaterialTheme.colorScheme.onPrimaryContainer",
+                  "secondary": "MaterialTheme.colorScheme.secondary",
+                  "onSecondary": "MaterialTheme.colorScheme.onSecondary",
+                  "secondaryContainer": "MaterialTheme.colorScheme.secondaryContainer",
+                  "onSecondaryContainer": "MaterialTheme.colorScheme.onSecondaryContainer",
+                  "tertiary": "MaterialTheme.colorScheme.tertiary",
+                  "onTertiary": "MaterialTheme.colorScheme.onTertiary",
+                  "tertiaryContainer": "MaterialTheme.colorScheme.tertiaryContainer",
+                  "onTertiaryContainer": "MaterialTheme.colorScheme.onTertiaryContainer",
+                  "error": "MaterialTheme.colorScheme.error",
+                  "onError": "MaterialTheme.colorScheme.onError",
+                  "errorContainer": "MaterialTheme.colorScheme.errorContainer",
+                  "onErrorContainer": "MaterialTheme.colorScheme.onErrorContainer",
+                  "background": "MaterialTheme.colorScheme.background",
+                  "onBackground": "MaterialTheme.colorScheme.onBackground",
+                  "surface": "MaterialTheme.colorScheme.surface",
+                  "onSurface": "MaterialTheme.colorScheme.onSurface",
+                  "surfaceVariant": "MaterialTheme.colorScheme.surfaceVariant",
+                  "onSurfaceVariant": "MaterialTheme.colorScheme.onSurfaceVariant",
+                  "surfaceTint": "MaterialTheme.colorScheme.surfaceTint",
+                  "inverseSurface": "MaterialTheme.colorScheme.inverseSurface",
+                  "inverseOnSurface": "MaterialTheme.colorScheme.inverseOnSurface",
+                  "inversePrimary": "MaterialTheme.colorScheme.inversePrimary",
+                  "outline": "MaterialTheme.colorScheme.outline",
+                  "outlineVariant": "MaterialTheme.colorScheme.outlineVariant",
+                  "scrim": "MaterialTheme.colorScheme.scrim",
+                  "surfaceBright": "MaterialTheme.colorScheme.surfaceBright",
+                  "surfaceDim": "MaterialTheme.colorScheme.surfaceDim",
+                  "surfaceContainerLowest": "MaterialTheme.colorScheme.surfaceContainerLowest",
+                  "surfaceContainerLow": "MaterialTheme.colorScheme.surfaceContainerLow",
+                  "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
+                  "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
+                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
+                },
+                "disabledContainerColor": {
+                  "primary": "MaterialTheme.colorScheme.primary",
+                  "onPrimary": "MaterialTheme.colorScheme.onPrimary",
+                  "primaryContainer": "MaterialTheme.colorScheme.primaryContainer",
+                  "onPrimaryContainer": "MaterialTheme.colorScheme.onPrimaryContainer",
+                  "secondary": "MaterialTheme.colorScheme.secondary",
+                  "onSecondary": "MaterialTheme.colorScheme.onSecondary",
+                  "secondaryContainer": "MaterialTheme.colorScheme.secondaryContainer",
+                  "onSecondaryContainer": "MaterialTheme.colorScheme.onSecondaryContainer",
+                  "tertiary": "MaterialTheme.colorScheme.tertiary",
+                  "onTertiary": "MaterialTheme.colorScheme.onTertiary",
+                  "tertiaryContainer": "MaterialTheme.colorScheme.tertiaryContainer",
+                  "onTertiaryContainer": "MaterialTheme.colorScheme.onTertiaryContainer",
+                  "error": "MaterialTheme.colorScheme.error",
+                  "onError": "MaterialTheme.colorScheme.onError",
+                  "errorContainer": "MaterialTheme.colorScheme.errorContainer",
+                  "onErrorContainer": "MaterialTheme.colorScheme.onErrorContainer",
+                  "background": "MaterialTheme.colorScheme.background",
+                  "onBackground": "MaterialTheme.colorScheme.onBackground",
+                  "surface": "MaterialTheme.colorScheme.surface",
+                  "onSurface": "MaterialTheme.colorScheme.onSurface",
+                  "surfaceVariant": "MaterialTheme.colorScheme.surfaceVariant",
+                  "onSurfaceVariant": "MaterialTheme.colorScheme.onSurfaceVariant",
+                  "surfaceTint": "MaterialTheme.colorScheme.surfaceTint",
+                  "inverseSurface": "MaterialTheme.colorScheme.inverseSurface",
+                  "inverseOnSurface": "MaterialTheme.colorScheme.inverseOnSurface",
+                  "inversePrimary": "MaterialTheme.colorScheme.inversePrimary",
+                  "outline": "MaterialTheme.colorScheme.outline",
+                  "outlineVariant": "MaterialTheme.colorScheme.outlineVariant",
+                  "scrim": "MaterialTheme.colorScheme.scrim",
+                  "surfaceBright": "MaterialTheme.colorScheme.surfaceBright",
+                  "surfaceDim": "MaterialTheme.colorScheme.surfaceDim",
+                  "surfaceContainerLowest": "MaterialTheme.colorScheme.surfaceContainerLowest",
+                  "surfaceContainerLow": "MaterialTheme.colorScheme.surfaceContainerLow",
+                  "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
+                  "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
+                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
+                },
+                "disabledContentColor": {
+                  "primary": "MaterialTheme.colorScheme.primary",
+                  "onPrimary": "MaterialTheme.colorScheme.onPrimary",
+                  "primaryContainer": "MaterialTheme.colorScheme.primaryContainer",
+                  "onPrimaryContainer": "MaterialTheme.colorScheme.onPrimaryContainer",
+                  "secondary": "MaterialTheme.colorScheme.secondary",
+                  "onSecondary": "MaterialTheme.colorScheme.onSecondary",
+                  "secondaryContainer": "MaterialTheme.colorScheme.secondaryContainer",
+                  "onSecondaryContainer": "MaterialTheme.colorScheme.onSecondaryContainer",
+                  "tertiary": "MaterialTheme.colorScheme.tertiary",
+                  "onTertiary": "MaterialTheme.colorScheme.onTertiary",
+                  "tertiaryContainer": "MaterialTheme.colorScheme.tertiaryContainer",
+                  "onTertiaryContainer": "MaterialTheme.colorScheme.onTertiaryContainer",
+                  "error": "MaterialTheme.colorScheme.error",
+                  "onError": "MaterialTheme.colorScheme.onError",
+                  "errorContainer": "MaterialTheme.colorScheme.errorContainer",
+                  "onErrorContainer": "MaterialTheme.colorScheme.onErrorContainer",
+                  "background": "MaterialTheme.colorScheme.background",
+                  "onBackground": "MaterialTheme.colorScheme.onBackground",
+                  "surface": "MaterialTheme.colorScheme.surface",
+                  "onSurface": "MaterialTheme.colorScheme.onSurface",
+                  "surfaceVariant": "MaterialTheme.colorScheme.surfaceVariant",
+                  "onSurfaceVariant": "MaterialTheme.colorScheme.onSurfaceVariant",
+                  "surfaceTint": "MaterialTheme.colorScheme.surfaceTint",
+                  "inverseSurface": "MaterialTheme.colorScheme.inverseSurface",
+                  "inverseOnSurface": "MaterialTheme.colorScheme.inverseOnSurface",
+                  "inversePrimary": "MaterialTheme.colorScheme.inversePrimary",
+                  "outline": "MaterialTheme.colorScheme.outline",
+                  "outlineVariant": "MaterialTheme.colorScheme.outlineVariant",
+                  "scrim": "MaterialTheme.colorScheme.scrim",
+                  "surfaceBright": "MaterialTheme.colorScheme.surfaceBright",
+                  "surfaceDim": "MaterialTheme.colorScheme.surfaceDim",
+                  "surfaceContainerLowest": "MaterialTheme.colorScheme.surfaceContainerLowest",
+                  "surfaceContainerLow": "MaterialTheme.colorScheme.surfaceContainerLow",
+                  "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
+                  "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
+                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 }
+              },
+              "calls": {
+                "colors": "androidx.compose.material3.IconButtonDefaults.iconButtonColors"
               }
             }
           },
@@ -19505,6 +19846,270 @@
               "description": "Shape of the icon button."
             },
             {
+              "key": "containerColor",
+              "label": "containerColor",
+              "type": "enum",
+              "options": [
+                "primary",
+                "onPrimary",
+                "primaryContainer",
+                "onPrimaryContainer",
+                "secondary",
+                "onSecondary",
+                "secondaryContainer",
+                "onSecondaryContainer",
+                "tertiary",
+                "onTertiary",
+                "tertiaryContainer",
+                "onTertiaryContainer",
+                "error",
+                "onError",
+                "errorContainer",
+                "onErrorContainer",
+                "background",
+                "onBackground",
+                "surface",
+                "onSurface",
+                "surfaceVariant",
+                "onSurfaceVariant",
+                "surfaceTint",
+                "inverseSurface",
+                "inverseOnSurface",
+                "inversePrimary",
+                "outline",
+                "outlineVariant",
+                "scrim",
+                "surfaceBright",
+                "surfaceDim",
+                "surfaceContainerLowest",
+                "surfaceContainerLow",
+                "surfaceContainer",
+                "surfaceContainerHigh",
+                "surfaceContainerHighest"
+              ],
+              "description": "Container color when enabled."
+            },
+            {
+              "key": "contentColor",
+              "label": "contentColor",
+              "type": "enum",
+              "options": [
+                "primary",
+                "onPrimary",
+                "primaryContainer",
+                "onPrimaryContainer",
+                "secondary",
+                "onSecondary",
+                "secondaryContainer",
+                "onSecondaryContainer",
+                "tertiary",
+                "onTertiary",
+                "tertiaryContainer",
+                "onTertiaryContainer",
+                "error",
+                "onError",
+                "errorContainer",
+                "onErrorContainer",
+                "background",
+                "onBackground",
+                "surface",
+                "onSurface",
+                "surfaceVariant",
+                "onSurfaceVariant",
+                "surfaceTint",
+                "inverseSurface",
+                "inverseOnSurface",
+                "inversePrimary",
+                "outline",
+                "outlineVariant",
+                "scrim",
+                "surfaceBright",
+                "surfaceDim",
+                "surfaceContainerLowest",
+                "surfaceContainerLow",
+                "surfaceContainer",
+                "surfaceContainerHigh",
+                "surfaceContainerHighest"
+              ],
+              "description": "Icon color when enabled."
+            },
+            {
+              "key": "disabledContainerColor",
+              "label": "disabledContainerColor",
+              "type": "enum",
+              "options": [
+                "primary",
+                "onPrimary",
+                "primaryContainer",
+                "onPrimaryContainer",
+                "secondary",
+                "onSecondary",
+                "secondaryContainer",
+                "onSecondaryContainer",
+                "tertiary",
+                "onTertiary",
+                "tertiaryContainer",
+                "onTertiaryContainer",
+                "error",
+                "onError",
+                "errorContainer",
+                "onErrorContainer",
+                "background",
+                "onBackground",
+                "surface",
+                "onSurface",
+                "surfaceVariant",
+                "onSurfaceVariant",
+                "surfaceTint",
+                "inverseSurface",
+                "inverseOnSurface",
+                "inversePrimary",
+                "outline",
+                "outlineVariant",
+                "scrim",
+                "surfaceBright",
+                "surfaceDim",
+                "surfaceContainerLowest",
+                "surfaceContainerLow",
+                "surfaceContainer",
+                "surfaceContainerHigh",
+                "surfaceContainerHighest"
+              ],
+              "description": "Container color when disabled."
+            },
+            {
+              "key": "disabledContentColor",
+              "label": "disabledContentColor",
+              "type": "enum",
+              "options": [
+                "primary",
+                "onPrimary",
+                "primaryContainer",
+                "onPrimaryContainer",
+                "secondary",
+                "onSecondary",
+                "secondaryContainer",
+                "onSecondaryContainer",
+                "tertiary",
+                "onTertiary",
+                "tertiaryContainer",
+                "onTertiaryContainer",
+                "error",
+                "onError",
+                "errorContainer",
+                "onErrorContainer",
+                "background",
+                "onBackground",
+                "surface",
+                "onSurface",
+                "surfaceVariant",
+                "onSurfaceVariant",
+                "surfaceTint",
+                "inverseSurface",
+                "inverseOnSurface",
+                "inversePrimary",
+                "outline",
+                "outlineVariant",
+                "scrim",
+                "surfaceBright",
+                "surfaceDim",
+                "surfaceContainerLowest",
+                "surfaceContainerLow",
+                "surfaceContainer",
+                "surfaceContainerHigh",
+                "surfaceContainerHighest"
+              ],
+              "description": "Icon color when disabled."
+            },
+            {
+              "key": "checkedContainerColor",
+              "label": "checkedContainerColor",
+              "type": "enum",
+              "options": [
+                "primary",
+                "onPrimary",
+                "primaryContainer",
+                "onPrimaryContainer",
+                "secondary",
+                "onSecondary",
+                "secondaryContainer",
+                "onSecondaryContainer",
+                "tertiary",
+                "onTertiary",
+                "tertiaryContainer",
+                "onTertiaryContainer",
+                "error",
+                "onError",
+                "errorContainer",
+                "onErrorContainer",
+                "background",
+                "onBackground",
+                "surface",
+                "onSurface",
+                "surfaceVariant",
+                "onSurfaceVariant",
+                "surfaceTint",
+                "inverseSurface",
+                "inverseOnSurface",
+                "inversePrimary",
+                "outline",
+                "outlineVariant",
+                "scrim",
+                "surfaceBright",
+                "surfaceDim",
+                "surfaceContainerLowest",
+                "surfaceContainerLow",
+                "surfaceContainer",
+                "surfaceContainerHigh",
+                "surfaceContainerHighest"
+              ],
+              "description": "Container color when checked."
+            },
+            {
+              "key": "checkedContentColor",
+              "label": "checkedContentColor",
+              "type": "enum",
+              "options": [
+                "primary",
+                "onPrimary",
+                "primaryContainer",
+                "onPrimaryContainer",
+                "secondary",
+                "onSecondary",
+                "secondaryContainer",
+                "onSecondaryContainer",
+                "tertiary",
+                "onTertiary",
+                "tertiaryContainer",
+                "onTertiaryContainer",
+                "error",
+                "onError",
+                "errorContainer",
+                "onErrorContainer",
+                "background",
+                "onBackground",
+                "surface",
+                "onSurface",
+                "surfaceVariant",
+                "onSurfaceVariant",
+                "surfaceTint",
+                "inverseSurface",
+                "inverseOnSurface",
+                "inversePrimary",
+                "outline",
+                "outlineVariant",
+                "scrim",
+                "surfaceBright",
+                "surfaceDim",
+                "surfaceContainerLowest",
+                "surfaceContainerLow",
+                "surfaceContainer",
+                "surfaceContainerHigh",
+                "surfaceContainerHighest"
+              ],
+              "description": "Icon color when checked."
+            },
+            {
               "key": "borderWidth",
               "label": "borderWidth",
               "type": "number",
@@ -19562,17 +20167,29 @@
               "params": {
                 "checked": "checked",
                 "enabled": "enabled",
-                "shape": "shape"
+                "shape": "shape",
+                "containerColor": "colors.containerColor",
+                "contentColor": "colors.contentColor",
+                "disabledContainerColor": "colors.disabledContainerColor",
+                "disabledContentColor": "colors.disabledContentColor",
+                "checkedContainerColor": "colors.checkedContainerColor",
+                "checkedContentColor": "colors.checkedContentColor"
               },
               "notes": "`onCheckedChange` connects to the screen's logic and the icon goes in `content = { Icon(Icons.Filled.<content>, contentDescription = <contentDescription>) }`. It is customary to swap the icon when on (for example `Icons.Filled.Favorite` when on and `Icons.Outlined.FavoriteBorder` when off): the drawing uses the same `content` in both states. No style requires an opt-in. 1.4.0 does not ship the icons: the app adds `androidx.compose.material:material-icons-core` (or `-extended`) or uses a Material Symbol with `painterResource`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
               "variants": {
                 "field": "composable",
                 "cases": {
                   "FilledIconToggleButton": {
-                    "symbol": "androidx.compose.material3.FilledIconToggleButton"
+                    "symbol": "androidx.compose.material3.FilledIconToggleButton",
+                    "calls": {
+                      "colors": "androidx.compose.material3.IconButtonDefaults.filledIconToggleButtonColors"
+                    }
                   },
                   "FilledTonalIconToggleButton": {
-                    "symbol": "androidx.compose.material3.FilledTonalIconToggleButton"
+                    "symbol": "androidx.compose.material3.FilledTonalIconToggleButton",
+                    "calls": {
+                      "colors": "androidx.compose.material3.IconButtonDefaults.filledTonalIconToggleButtonColors"
+                    }
                   },
                   "OutlinedIconToggleButton": {
                     "symbol": "androidx.compose.material3.OutlinedIconToggleButton",
@@ -19581,7 +20198,8 @@
                       "borderColor": "border.color"
                     },
                     "calls": {
-                      "border": "BorderStroke"
+                      "border": "BorderStroke",
+                      "colors": "androidx.compose.material3.IconButtonDefaults.outlinedIconToggleButtonColors"
                     },
                     "formats": {
                       "borderWidth": "{value}.dp"
@@ -19637,7 +20255,238 @@
                   "medium": "MaterialTheme.shapes.medium",
                   "large": "MaterialTheme.shapes.large",
                   "extraLarge": "MaterialTheme.shapes.extraLarge"
+                },
+                "containerColor": {
+                  "primary": "MaterialTheme.colorScheme.primary",
+                  "onPrimary": "MaterialTheme.colorScheme.onPrimary",
+                  "primaryContainer": "MaterialTheme.colorScheme.primaryContainer",
+                  "onPrimaryContainer": "MaterialTheme.colorScheme.onPrimaryContainer",
+                  "secondary": "MaterialTheme.colorScheme.secondary",
+                  "onSecondary": "MaterialTheme.colorScheme.onSecondary",
+                  "secondaryContainer": "MaterialTheme.colorScheme.secondaryContainer",
+                  "onSecondaryContainer": "MaterialTheme.colorScheme.onSecondaryContainer",
+                  "tertiary": "MaterialTheme.colorScheme.tertiary",
+                  "onTertiary": "MaterialTheme.colorScheme.onTertiary",
+                  "tertiaryContainer": "MaterialTheme.colorScheme.tertiaryContainer",
+                  "onTertiaryContainer": "MaterialTheme.colorScheme.onTertiaryContainer",
+                  "error": "MaterialTheme.colorScheme.error",
+                  "onError": "MaterialTheme.colorScheme.onError",
+                  "errorContainer": "MaterialTheme.colorScheme.errorContainer",
+                  "onErrorContainer": "MaterialTheme.colorScheme.onErrorContainer",
+                  "background": "MaterialTheme.colorScheme.background",
+                  "onBackground": "MaterialTheme.colorScheme.onBackground",
+                  "surface": "MaterialTheme.colorScheme.surface",
+                  "onSurface": "MaterialTheme.colorScheme.onSurface",
+                  "surfaceVariant": "MaterialTheme.colorScheme.surfaceVariant",
+                  "onSurfaceVariant": "MaterialTheme.colorScheme.onSurfaceVariant",
+                  "surfaceTint": "MaterialTheme.colorScheme.surfaceTint",
+                  "inverseSurface": "MaterialTheme.colorScheme.inverseSurface",
+                  "inverseOnSurface": "MaterialTheme.colorScheme.inverseOnSurface",
+                  "inversePrimary": "MaterialTheme.colorScheme.inversePrimary",
+                  "outline": "MaterialTheme.colorScheme.outline",
+                  "outlineVariant": "MaterialTheme.colorScheme.outlineVariant",
+                  "scrim": "MaterialTheme.colorScheme.scrim",
+                  "surfaceBright": "MaterialTheme.colorScheme.surfaceBright",
+                  "surfaceDim": "MaterialTheme.colorScheme.surfaceDim",
+                  "surfaceContainerLowest": "MaterialTheme.colorScheme.surfaceContainerLowest",
+                  "surfaceContainerLow": "MaterialTheme.colorScheme.surfaceContainerLow",
+                  "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
+                  "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
+                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
+                },
+                "contentColor": {
+                  "primary": "MaterialTheme.colorScheme.primary",
+                  "onPrimary": "MaterialTheme.colorScheme.onPrimary",
+                  "primaryContainer": "MaterialTheme.colorScheme.primaryContainer",
+                  "onPrimaryContainer": "MaterialTheme.colorScheme.onPrimaryContainer",
+                  "secondary": "MaterialTheme.colorScheme.secondary",
+                  "onSecondary": "MaterialTheme.colorScheme.onSecondary",
+                  "secondaryContainer": "MaterialTheme.colorScheme.secondaryContainer",
+                  "onSecondaryContainer": "MaterialTheme.colorScheme.onSecondaryContainer",
+                  "tertiary": "MaterialTheme.colorScheme.tertiary",
+                  "onTertiary": "MaterialTheme.colorScheme.onTertiary",
+                  "tertiaryContainer": "MaterialTheme.colorScheme.tertiaryContainer",
+                  "onTertiaryContainer": "MaterialTheme.colorScheme.onTertiaryContainer",
+                  "error": "MaterialTheme.colorScheme.error",
+                  "onError": "MaterialTheme.colorScheme.onError",
+                  "errorContainer": "MaterialTheme.colorScheme.errorContainer",
+                  "onErrorContainer": "MaterialTheme.colorScheme.onErrorContainer",
+                  "background": "MaterialTheme.colorScheme.background",
+                  "onBackground": "MaterialTheme.colorScheme.onBackground",
+                  "surface": "MaterialTheme.colorScheme.surface",
+                  "onSurface": "MaterialTheme.colorScheme.onSurface",
+                  "surfaceVariant": "MaterialTheme.colorScheme.surfaceVariant",
+                  "onSurfaceVariant": "MaterialTheme.colorScheme.onSurfaceVariant",
+                  "surfaceTint": "MaterialTheme.colorScheme.surfaceTint",
+                  "inverseSurface": "MaterialTheme.colorScheme.inverseSurface",
+                  "inverseOnSurface": "MaterialTheme.colorScheme.inverseOnSurface",
+                  "inversePrimary": "MaterialTheme.colorScheme.inversePrimary",
+                  "outline": "MaterialTheme.colorScheme.outline",
+                  "outlineVariant": "MaterialTheme.colorScheme.outlineVariant",
+                  "scrim": "MaterialTheme.colorScheme.scrim",
+                  "surfaceBright": "MaterialTheme.colorScheme.surfaceBright",
+                  "surfaceDim": "MaterialTheme.colorScheme.surfaceDim",
+                  "surfaceContainerLowest": "MaterialTheme.colorScheme.surfaceContainerLowest",
+                  "surfaceContainerLow": "MaterialTheme.colorScheme.surfaceContainerLow",
+                  "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
+                  "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
+                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
+                },
+                "disabledContainerColor": {
+                  "primary": "MaterialTheme.colorScheme.primary",
+                  "onPrimary": "MaterialTheme.colorScheme.onPrimary",
+                  "primaryContainer": "MaterialTheme.colorScheme.primaryContainer",
+                  "onPrimaryContainer": "MaterialTheme.colorScheme.onPrimaryContainer",
+                  "secondary": "MaterialTheme.colorScheme.secondary",
+                  "onSecondary": "MaterialTheme.colorScheme.onSecondary",
+                  "secondaryContainer": "MaterialTheme.colorScheme.secondaryContainer",
+                  "onSecondaryContainer": "MaterialTheme.colorScheme.onSecondaryContainer",
+                  "tertiary": "MaterialTheme.colorScheme.tertiary",
+                  "onTertiary": "MaterialTheme.colorScheme.onTertiary",
+                  "tertiaryContainer": "MaterialTheme.colorScheme.tertiaryContainer",
+                  "onTertiaryContainer": "MaterialTheme.colorScheme.onTertiaryContainer",
+                  "error": "MaterialTheme.colorScheme.error",
+                  "onError": "MaterialTheme.colorScheme.onError",
+                  "errorContainer": "MaterialTheme.colorScheme.errorContainer",
+                  "onErrorContainer": "MaterialTheme.colorScheme.onErrorContainer",
+                  "background": "MaterialTheme.colorScheme.background",
+                  "onBackground": "MaterialTheme.colorScheme.onBackground",
+                  "surface": "MaterialTheme.colorScheme.surface",
+                  "onSurface": "MaterialTheme.colorScheme.onSurface",
+                  "surfaceVariant": "MaterialTheme.colorScheme.surfaceVariant",
+                  "onSurfaceVariant": "MaterialTheme.colorScheme.onSurfaceVariant",
+                  "surfaceTint": "MaterialTheme.colorScheme.surfaceTint",
+                  "inverseSurface": "MaterialTheme.colorScheme.inverseSurface",
+                  "inverseOnSurface": "MaterialTheme.colorScheme.inverseOnSurface",
+                  "inversePrimary": "MaterialTheme.colorScheme.inversePrimary",
+                  "outline": "MaterialTheme.colorScheme.outline",
+                  "outlineVariant": "MaterialTheme.colorScheme.outlineVariant",
+                  "scrim": "MaterialTheme.colorScheme.scrim",
+                  "surfaceBright": "MaterialTheme.colorScheme.surfaceBright",
+                  "surfaceDim": "MaterialTheme.colorScheme.surfaceDim",
+                  "surfaceContainerLowest": "MaterialTheme.colorScheme.surfaceContainerLowest",
+                  "surfaceContainerLow": "MaterialTheme.colorScheme.surfaceContainerLow",
+                  "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
+                  "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
+                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
+                },
+                "disabledContentColor": {
+                  "primary": "MaterialTheme.colorScheme.primary",
+                  "onPrimary": "MaterialTheme.colorScheme.onPrimary",
+                  "primaryContainer": "MaterialTheme.colorScheme.primaryContainer",
+                  "onPrimaryContainer": "MaterialTheme.colorScheme.onPrimaryContainer",
+                  "secondary": "MaterialTheme.colorScheme.secondary",
+                  "onSecondary": "MaterialTheme.colorScheme.onSecondary",
+                  "secondaryContainer": "MaterialTheme.colorScheme.secondaryContainer",
+                  "onSecondaryContainer": "MaterialTheme.colorScheme.onSecondaryContainer",
+                  "tertiary": "MaterialTheme.colorScheme.tertiary",
+                  "onTertiary": "MaterialTheme.colorScheme.onTertiary",
+                  "tertiaryContainer": "MaterialTheme.colorScheme.tertiaryContainer",
+                  "onTertiaryContainer": "MaterialTheme.colorScheme.onTertiaryContainer",
+                  "error": "MaterialTheme.colorScheme.error",
+                  "onError": "MaterialTheme.colorScheme.onError",
+                  "errorContainer": "MaterialTheme.colorScheme.errorContainer",
+                  "onErrorContainer": "MaterialTheme.colorScheme.onErrorContainer",
+                  "background": "MaterialTheme.colorScheme.background",
+                  "onBackground": "MaterialTheme.colorScheme.onBackground",
+                  "surface": "MaterialTheme.colorScheme.surface",
+                  "onSurface": "MaterialTheme.colorScheme.onSurface",
+                  "surfaceVariant": "MaterialTheme.colorScheme.surfaceVariant",
+                  "onSurfaceVariant": "MaterialTheme.colorScheme.onSurfaceVariant",
+                  "surfaceTint": "MaterialTheme.colorScheme.surfaceTint",
+                  "inverseSurface": "MaterialTheme.colorScheme.inverseSurface",
+                  "inverseOnSurface": "MaterialTheme.colorScheme.inverseOnSurface",
+                  "inversePrimary": "MaterialTheme.colorScheme.inversePrimary",
+                  "outline": "MaterialTheme.colorScheme.outline",
+                  "outlineVariant": "MaterialTheme.colorScheme.outlineVariant",
+                  "scrim": "MaterialTheme.colorScheme.scrim",
+                  "surfaceBright": "MaterialTheme.colorScheme.surfaceBright",
+                  "surfaceDim": "MaterialTheme.colorScheme.surfaceDim",
+                  "surfaceContainerLowest": "MaterialTheme.colorScheme.surfaceContainerLowest",
+                  "surfaceContainerLow": "MaterialTheme.colorScheme.surfaceContainerLow",
+                  "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
+                  "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
+                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
+                },
+                "checkedContainerColor": {
+                  "primary": "MaterialTheme.colorScheme.primary",
+                  "onPrimary": "MaterialTheme.colorScheme.onPrimary",
+                  "primaryContainer": "MaterialTheme.colorScheme.primaryContainer",
+                  "onPrimaryContainer": "MaterialTheme.colorScheme.onPrimaryContainer",
+                  "secondary": "MaterialTheme.colorScheme.secondary",
+                  "onSecondary": "MaterialTheme.colorScheme.onSecondary",
+                  "secondaryContainer": "MaterialTheme.colorScheme.secondaryContainer",
+                  "onSecondaryContainer": "MaterialTheme.colorScheme.onSecondaryContainer",
+                  "tertiary": "MaterialTheme.colorScheme.tertiary",
+                  "onTertiary": "MaterialTheme.colorScheme.onTertiary",
+                  "tertiaryContainer": "MaterialTheme.colorScheme.tertiaryContainer",
+                  "onTertiaryContainer": "MaterialTheme.colorScheme.onTertiaryContainer",
+                  "error": "MaterialTheme.colorScheme.error",
+                  "onError": "MaterialTheme.colorScheme.onError",
+                  "errorContainer": "MaterialTheme.colorScheme.errorContainer",
+                  "onErrorContainer": "MaterialTheme.colorScheme.onErrorContainer",
+                  "background": "MaterialTheme.colorScheme.background",
+                  "onBackground": "MaterialTheme.colorScheme.onBackground",
+                  "surface": "MaterialTheme.colorScheme.surface",
+                  "onSurface": "MaterialTheme.colorScheme.onSurface",
+                  "surfaceVariant": "MaterialTheme.colorScheme.surfaceVariant",
+                  "onSurfaceVariant": "MaterialTheme.colorScheme.onSurfaceVariant",
+                  "surfaceTint": "MaterialTheme.colorScheme.surfaceTint",
+                  "inverseSurface": "MaterialTheme.colorScheme.inverseSurface",
+                  "inverseOnSurface": "MaterialTheme.colorScheme.inverseOnSurface",
+                  "inversePrimary": "MaterialTheme.colorScheme.inversePrimary",
+                  "outline": "MaterialTheme.colorScheme.outline",
+                  "outlineVariant": "MaterialTheme.colorScheme.outlineVariant",
+                  "scrim": "MaterialTheme.colorScheme.scrim",
+                  "surfaceBright": "MaterialTheme.colorScheme.surfaceBright",
+                  "surfaceDim": "MaterialTheme.colorScheme.surfaceDim",
+                  "surfaceContainerLowest": "MaterialTheme.colorScheme.surfaceContainerLowest",
+                  "surfaceContainerLow": "MaterialTheme.colorScheme.surfaceContainerLow",
+                  "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
+                  "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
+                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
+                },
+                "checkedContentColor": {
+                  "primary": "MaterialTheme.colorScheme.primary",
+                  "onPrimary": "MaterialTheme.colorScheme.onPrimary",
+                  "primaryContainer": "MaterialTheme.colorScheme.primaryContainer",
+                  "onPrimaryContainer": "MaterialTheme.colorScheme.onPrimaryContainer",
+                  "secondary": "MaterialTheme.colorScheme.secondary",
+                  "onSecondary": "MaterialTheme.colorScheme.onSecondary",
+                  "secondaryContainer": "MaterialTheme.colorScheme.secondaryContainer",
+                  "onSecondaryContainer": "MaterialTheme.colorScheme.onSecondaryContainer",
+                  "tertiary": "MaterialTheme.colorScheme.tertiary",
+                  "onTertiary": "MaterialTheme.colorScheme.onTertiary",
+                  "tertiaryContainer": "MaterialTheme.colorScheme.tertiaryContainer",
+                  "onTertiaryContainer": "MaterialTheme.colorScheme.onTertiaryContainer",
+                  "error": "MaterialTheme.colorScheme.error",
+                  "onError": "MaterialTheme.colorScheme.onError",
+                  "errorContainer": "MaterialTheme.colorScheme.errorContainer",
+                  "onErrorContainer": "MaterialTheme.colorScheme.onErrorContainer",
+                  "background": "MaterialTheme.colorScheme.background",
+                  "onBackground": "MaterialTheme.colorScheme.onBackground",
+                  "surface": "MaterialTheme.colorScheme.surface",
+                  "onSurface": "MaterialTheme.colorScheme.onSurface",
+                  "surfaceVariant": "MaterialTheme.colorScheme.surfaceVariant",
+                  "onSurfaceVariant": "MaterialTheme.colorScheme.onSurfaceVariant",
+                  "surfaceTint": "MaterialTheme.colorScheme.surfaceTint",
+                  "inverseSurface": "MaterialTheme.colorScheme.inverseSurface",
+                  "inverseOnSurface": "MaterialTheme.colorScheme.inverseOnSurface",
+                  "inversePrimary": "MaterialTheme.colorScheme.inversePrimary",
+                  "outline": "MaterialTheme.colorScheme.outline",
+                  "outlineVariant": "MaterialTheme.colorScheme.outlineVariant",
+                  "scrim": "MaterialTheme.colorScheme.scrim",
+                  "surfaceBright": "MaterialTheme.colorScheme.surfaceBright",
+                  "surfaceDim": "MaterialTheme.colorScheme.surfaceDim",
+                  "surfaceContainerLowest": "MaterialTheme.colorScheme.surfaceContainerLowest",
+                  "surfaceContainerLow": "MaterialTheme.colorScheme.surfaceContainerLow",
+                  "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
+                  "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
+                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 }
+              },
+              "calls": {
+                "colors": "androidx.compose.material3.IconButtonDefaults.iconToggleButtonColors"
               }
             }
           },
@@ -19741,13 +20590,6 @@
                 "MultiChoiceSegmentedButtonRow"
               ],
               "description": "The composable: SingleChoiceSegmentedButtonRow checks one segment; MultiChoiceSegmentedButtonRow accepts several.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: `SingleChoiceSegmentedButtonRow` and `MultiChoiceSegmentedButtonRow` draw the same check; `composable` picks one.",
-                  "ref": "docs/segmented-button.md"
-                }
-              ],
               "codeOnly": true
             },
             {
@@ -22448,7 +23290,7 @@
             {
               "kind": "diverges",
               "message": "compose: `SearchBar` adds the status bar's height above the field's 8, and the expanded `SearchBar` fills the screen; the drawing has no status bar",
-              "ref": "docs/search-bar.md"
+              "ref": "#5511"
             }
           ],
           "accessibility": {
@@ -23692,7 +24534,9 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "visibleWhen": { "initialDisplayMode": "Input" },
+              "visibleWhen": {
+                "initialDisplayMode": "Input"
+              },
               "description": "Typed date color of the input mode's field."
             },
             {
@@ -23737,7 +24581,9 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "visibleWhen": { "initialDisplayMode": "Input" },
+              "visibleWhen": {
+                "initialDisplayMode": "Input"
+              },
               "description": "Container color of the input mode's field."
             },
             {
@@ -23782,7 +24628,9 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "visibleWhen": { "initialDisplayMode": "Input" },
+              "visibleWhen": {
+                "initialDisplayMode": "Input"
+              },
               "description": "Border color of the input mode's field."
             },
             {
@@ -23827,7 +24675,9 @@
                 "surfaceContainerHigh",
                 "surfaceContainerHighest"
               ],
-              "visibleWhen": { "initialDisplayMode": "Input" },
+              "visibleWhen": {
+                "initialDisplayMode": "Input"
+              },
               "description": "Label color of the input mode's field."
             }
           ],
@@ -25120,7 +25970,9 @@
               "label": "layoutType",
               "type": "enum",
               "options": ["Vertical", "Horizontal"],
-              "visibleWhen": { "composable": "TimePicker" },
+              "visibleWhen": {
+                "composable": "TimePicker"
+              },
               "description": "Where the clock sits: below the display or beside it. Empty = `Vertical`."
             },
             {
@@ -25806,7 +26658,9 @@
                 "cases": {
                   "TimeInput": {
                     "symbol": "androidx.compose.material3.TimeInput",
-                    "params": { "layoutType": null },
+                    "params": {
+                      "layoutType": null
+                    },
                     "notes": "Requires the same @OptIn(ExperimentalMaterial3Api::class). `TimeInput(state = state)` uses the same `state` from `rememberTimePickerState(initialHour = <initialHour>, initialMinute = <initialMinute>, is24Hour = <is24Hour>)`, but draws only the hour and minute fields, without the clock; `selection` says which field starts focused. In a dialog, use the `TimePickerDialog` as in the base one."
                   }
                 }
@@ -26700,13 +27554,6 @@
               "values": {
                 "content": "99+"
               }
-            }
-          ],
-          "notices": [
-            {
-              "kind": "diverges",
-              "message": "compose: `BadgedBox` is not drawn; the position is the marking's anchor",
-              "ref": "docs/badge.md"
             }
           ]
         },
@@ -33291,7 +34138,7 @@
             {
               "kind": "diverges",
               "message": "compose: a long menu does not scroll",
-              "ref": "docs/dropdown-menu.md"
+              "ref": "#1078"
             }
           ],
           "slots": [
@@ -33892,13 +34739,20 @@
               "type": "number",
               "default": 0,
               "description": "Spacing applied to the top of the rail, in dp. It is usually needed to align the content between the collapse and the expand animations."
+            },
+            {
+              "key": "arrangement",
+              "label": "arrangement",
+              "type": "enum",
+              "options": ["Top", "Center", "Bottom"],
+              "description": "Vertical arrangement of the destinations of the wide rails; empty is Top."
             }
           ],
           "code": {
             "compose": {
               "symbol": "androidx.compose.material3.NavigationRail",
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/NavigationRail.kt",
-              "notes": "Stable, no opt-in. The destinations are the child markings (`navigation-rail-item` in `NavigationRail { … }`, `wide-navigation-rail-item` in the wide rails), each one as its own call. The rail's `header = { … }` slot (a FAB or the menu button) is not a field. The minimum width is 80 dp, coming from the composable; the height fills the screen (`fillMaxHeight`). The Scaffold has no slot for the rail: it goes in a `Row` before the content, inside `content = { innerPadding -> Row(Modifier.padding(innerPadding)) { rail; Box(Modifier.weight(1f)) { … } } }`.",
+              "notes": "Stable, no opt-in. The destinations are the child markings (`navigation-rail-item` in `NavigationRail { … }`, `wide-navigation-rail-item` in the wide rails), each one as its own call. The rail's `header = { … }` slot (a FAB or the menu button) is not a field: pass `header` in the code. The minimum width is 80 dp, coming from the composable; the height fills the screen (`fillMaxHeight`). The Scaffold has no slot for the rail: it goes in a `Row` before the content, inside `content = { innerPadding -> Row(Modifier.padding(innerPadding)) { rail; Box(Modifier.weight(1f)) { … } } }`.",
               "variants": {
                 "field": "composable",
                 "cases": {
@@ -33914,7 +34768,8 @@
                       "modalContentColor": "colors.modalContentColor",
                       "initialValue": "state.initialValue",
                       "containerColor": null,
-                      "contentColor": null
+                      "contentColor": null,
+                      "arrangement": "arrangement"
                     },
                     "values": {
                       "initialValue": {
@@ -34118,6 +34973,11 @@
                         "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
                         "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
                         "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
+                      },
+                      "arrangement": {
+                        "Top": "Arrangement.Top",
+                        "Center": "Arrangement.Center",
+                        "Bottom": "Arrangement.Bottom"
                       }
                     },
                     "notes": "Stable, no opt-in. `WideNavigationRail(state = rememberWideNavigationRailState(initialValue = <initialValue>)) { … }` (`initialValue` is a parameter of `rememberWideNavigationRailState`; the composable reads the same `state`). One `WideNavigationRailItem` per row of `items`: `selected = <selected>`, `onClick = { /* screen logic */ }`, `icon = { Icon(Icons.Filled.<icon>, contentDescription = null) }`, `label = { Text(<label>) }` and `railExpanded = state.targetValue == WideNavigationRailValue.Expanded` (required and equal in all items; the item's `iconPosition` follows: beside the label when expanded, above it when collapsed). The `label` is nullable. `alwaysShowLabel` does not exist here. The `header = { … }` slot is not a field. The collapsed rail is 96 dp wide and the expanded one 220 to 360 dp, coming from the composable. Outside the Scaffold: it goes in a `Row` before the content, inside `content = { innerPadding -> … }`. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
@@ -34141,7 +35001,8 @@
                       "expandedHeaderTopPadding": "expandedHeaderTopPadding",
                       "initialValue": "state.initialValue",
                       "containerColor": null,
-                      "contentColor": null
+                      "contentColor": null,
+                      "arrangement": "arrangement"
                     },
                     "values": {
                       "initialValue": {
@@ -34239,6 +35100,11 @@
                         "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
                         "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
                         "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
+                      },
+                      "arrangement": {
+                        "Top": "Arrangement.Top",
+                        "Center": "Arrangement.Center",
+                        "Bottom": "Arrangement.Bottom"
                       }
                     },
                     "notes": "Stable, no opt-in. `ModalWideNavigationRail(state = rememberWideNavigationRailState(initialValue = <initialValue>)) { … }`: collapsed, it stays in place like the wide one; expanded, it opens in a modal window over the screen, with a scrim; the `state` expands and collapses it (`expand()`, `collapse()` and `toggle()`, in a coroutine), and `hideOnCollapse = true` makes the rail leave the screen when collapsed. One `WideNavigationRailItem` per row of `items`: `selected = <selected>`, `onClick = { /* screen logic */ }`, `icon = { Icon(Icons.Filled.<icon>, contentDescription = null) }`, `label = { Text(<label>) }` and `railExpanded = state.targetValue == WideNavigationRailValue.Expanded` (required and equal in all items; the item's `iconPosition` follows: beside the label when expanded, above it when collapsed). The `label` is nullable. The `header = { … }` slot is not a field. It sits beside the content, in a `Row` before it, inside the Scaffold's `content = { innerPadding -> … }`; the `Scaffold` has no slot for it. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
@@ -34392,8 +35258,8 @@
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: the drawing has no scrim or `header`, and `ModalWideNavigationRail` draws only the sheet; mark them as separate markings and pass `header` in the code.",
-              "ref": "docs/navigation-rail.md"
+              "message": "compose: the drawing has no scrim, and `ModalWideNavigationRail` draws only the sheet; mark the scrim as a separate marking.",
+              "ref": "#5513"
             }
           ],
           "accessibility": {
@@ -34896,14 +35762,7 @@
               "type": "enum",
               "default": "Top",
               "options": ["Top", "Start"],
-              "description": "Top puts the icon above the label; Start puts the icon beside it.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: with `Start` the pill is the label plus 60 wide and overflows its item when the label exceeds item width minus 60; Compose wraps it; shorten labels",
-                  "ref": "docs/short-navigation-bar-item.md"
-                }
-              ]
+              "description": "Top puts the icon above the label; Start puts the icon beside it."
             }
           ],
           "code": {
@@ -35187,8 +36046,8 @@
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: the sheet takes the marking's width, Compose's is 360 by default (`sizeIn` 240 to 360): mark 360 or pass `Modifier.width`; the scrim is not drawn",
-              "ref": "docs/navigation-drawer.md"
+              "message": "compose: the drawing is only the sheet, without the scrim of `ModalNavigationDrawer`; mark the scrim as a separate marking.",
+              "ref": "#5513"
             }
           ],
           "slots": [
@@ -35808,14 +36667,7 @@
               "key": "floatingActionButton",
               "label": "floatingActionButton",
               "type": "icon",
-              "description": "Icon of the FAB built in on the right (floatingActionButton parameter). Empty = no FAB.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the `floatingActionButton` field is always the regular 56 FAB; for an `ExtendedFloatingActionButton` mark an `extended-fab` or `fab` in the slot",
-                  "ref": "docs/bottom-app-bar.md"
-                }
-              ]
+              "description": "Icon of the FAB built in on the right (floatingActionButton parameter). Empty = no FAB. An `ExtendedFloatingActionButton` is an `extended-fab` or `fab` marking in the slot."
             },
             {
               "key": "floatingActionButtonContentDescription",
@@ -36109,13 +36961,15 @@
               "key": "preferredItemWidth",
               "label": "preferredItemWidth",
               "type": "number",
-              "description": "Only in multi-browse (required in Compose): the width the large items want to have; the carousel chooses how many large ones fit and adjusts their size, and that of the medium and small ones (from 40 to 56), to the marking's width."
+              "description": "Only in multi-browse (required in Compose): the width the large items want to have; the carousel chooses how many large ones fit and adjusts their size, and that of the medium and small ones (from 40 to 56), to the marking's width.",
+              "default": 186
             },
             {
               "key": "itemWidth",
               "label": "itemWidth",
               "type": "number",
-              "description": "Only in uncontained (required in Compose): the fixed width of each item."
+              "description": "Only in uncontained (required in Compose): the fixed width of each item.",
+              "default": 140
             },
             {
               "key": "itemSpacing",
@@ -36210,7 +37064,7 @@
                 "contentPaddingHorizontal": "contentPadding.horizontal",
                 "contentPaddingVertical": "contentPadding.vertical"
               },
-              "notes": "Requires @OptIn(ExperimentalMaterial3Api::class) (the three carousels, the `CarouselState` and the `CarouselItemScope` are experimental at the pinned commit). `state = rememberCarouselState { <number of children> }` (the `itemCount` is the trailing lambda) and `content = { index -> … }` draws the item of the child at `index`, inside the `CarouselItemScope` (see `carousel-item`). The item width is a required parameter depending on the style: `preferredItemWidth = <preferredItemWidth>.dp` in multi-browse and `itemWidth = <itemWidth>.dp` in uncontained; centered-hero takes no width (the optional `maxItemWidth` is not mapped). `itemSpacing` becomes `<itemSpacing>.dp`. The height comes from the item (`Modifier.height(…)`), not from the carousel. Size: `fillMaxWidth` becomes `Modifier.fillMaxWidth()` and `fillMaxHeight` becomes `Modifier.fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and the marking's `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row or Column).",
+              "notes": "Requires @OptIn(ExperimentalMaterial3Api::class) (the three carousels, the `CarouselState` and the `CarouselItemScope` are experimental at the pinned commit). `state = rememberCarouselState { <number of children> }` (the `itemCount` is the trailing lambda) and `content = { index -> … }` draws the item of the child at `index`, inside the `CarouselItemScope` (see `carousel-item`). The item width is a required parameter depending on the style: `preferredItemWidth = <preferredItemWidth>.dp` in multi-browse and `itemWidth = <itemWidth>.dp` in uncontained; centered-hero takes no required width (the optional `maxItemWidth` becomes `maxItemWidth = <maxItemWidth>.dp`). `itemSpacing` becomes `<itemSpacing>.dp`. The height comes from the item (`Modifier.height(…)`), not from the carousel. Size: `fillMaxWidth` becomes `Modifier.fillMaxWidth()` and `fillMaxHeight` becomes `Modifier.fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and the marking's `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row or Column).",
               "variants": {
                 "field": "composable",
                 "cases": {
@@ -36285,18 +37139,6 @@
                 "width": "fillMaxWidth",
                 "height": "fixed"
               }
-            }
-          ],
-          "notices": [
-            {
-              "kind": "diverges",
-              "message": "compose: just above `preferredItemWidth` (to ~1.15x) the first item can collapse to 0 wide; near 1.5x Compose shows two large, a medium, a small; check it",
-              "ref": "docs/carousel.md"
-            },
-            {
-              "kind": "diverges",
-              "message": "compose: the drawing is the unscrolled state: centered-hero centers the large item (Compose snaps it to the start), uncontained shows the remaining edge item",
-              "ref": "docs/carousel.md"
             }
           ],
           "slots": [
@@ -36482,7 +37324,7 @@
             {
               "kind": "diverges",
               "message": "compose: the drawing is one frame at the refresh threshold (indicator at 40, full arrow), not the drag or spinner; mark the indicator at that position.",
-              "ref": "docs/pull-to-refresh.md"
+              "ref": "#869"
             }
           ]
         },
@@ -36685,12 +37527,7 @@
             {
               "kind": "diverges",
               "message": "compose: the drawing is a frame of a 56 drag, not a settled state; removal on dismiss (`onDismiss`) and the background following progress belong to the app",
-              "ref": "docs/swipe-to-dismiss.md"
-            },
-            {
-              "kind": "diverges",
-              "message": "compose: the content takes any composable, but the type draws only a ListItem (title, supporting text); mark the real content as a child in `content`.",
-              "ref": "docs/swipe-to-dismiss.md"
+              "ref": "#869"
             }
           ]
         }
@@ -44446,9 +45283,33 @@
             "large": "LargeTopAppBar"
           }
         },
-        { "op": "remove-field", "type": "top-app-bar", "field": "subtitle" },
-        { "op": "remove-field", "type": "top-app-bar", "field": "subtitleContentColor" },
-        { "op": "remove-field", "type": "secure-text-field", "field": "hasText" }
+        {
+          "op": "remove-field",
+          "type": "top-app-bar",
+          "field": "subtitle"
+        },
+        {
+          "op": "remove-field",
+          "type": "top-app-bar",
+          "field": "subtitleContentColor"
+        },
+        {
+          "op": "remove-field",
+          "type": "secure-text-field",
+          "field": "hasText"
+        },
+        {
+          "op": "fill-field",
+          "type": "carousel",
+          "field": "preferredItemWidth",
+          "default": 186
+        },
+        {
+          "op": "fill-field",
+          "type": "carousel",
+          "field": "itemWidth",
+          "default": 140
+        }
       ]
     },
     {
@@ -45972,9 +46833,33 @@
             "large": "LargeTopAppBar"
           }
         },
-        { "op": "remove-field", "type": "top-app-bar", "field": "subtitle" },
-        { "op": "remove-field", "type": "top-app-bar", "field": "subtitleContentColor" },
-        { "op": "remove-field", "type": "secure-text-field", "field": "hasText" }
+        {
+          "op": "remove-field",
+          "type": "top-app-bar",
+          "field": "subtitle"
+        },
+        {
+          "op": "remove-field",
+          "type": "top-app-bar",
+          "field": "subtitleContentColor"
+        },
+        {
+          "op": "remove-field",
+          "type": "secure-text-field",
+          "field": "hasText"
+        },
+        {
+          "op": "fill-field",
+          "type": "carousel",
+          "field": "preferredItemWidth",
+          "default": 186
+        },
+        {
+          "op": "fill-field",
+          "type": "carousel",
+          "field": "itemWidth",
+          "default": 140
+        }
       ]
     },
     {
@@ -47498,9 +48383,33 @@
             "large": "LargeTopAppBar"
           }
         },
-        { "op": "remove-field", "type": "top-app-bar", "field": "subtitle" },
-        { "op": "remove-field", "type": "top-app-bar", "field": "subtitleContentColor" },
-        { "op": "remove-field", "type": "secure-text-field", "field": "hasText" }
+        {
+          "op": "remove-field",
+          "type": "top-app-bar",
+          "field": "subtitle"
+        },
+        {
+          "op": "remove-field",
+          "type": "top-app-bar",
+          "field": "subtitleContentColor"
+        },
+        {
+          "op": "remove-field",
+          "type": "secure-text-field",
+          "field": "hasText"
+        },
+        {
+          "op": "fill-field",
+          "type": "carousel",
+          "field": "preferredItemWidth",
+          "default": 186
+        },
+        {
+          "op": "fill-field",
+          "type": "carousel",
+          "field": "itemWidth",
+          "default": 140
+        }
       ]
     },
     {
@@ -49024,9 +49933,33 @@
             "large": "LargeTopAppBar"
           }
         },
-        { "op": "remove-field", "type": "top-app-bar", "field": "subtitle" },
-        { "op": "remove-field", "type": "top-app-bar", "field": "subtitleContentColor" },
-        { "op": "remove-field", "type": "secure-text-field", "field": "hasText" }
+        {
+          "op": "remove-field",
+          "type": "top-app-bar",
+          "field": "subtitle"
+        },
+        {
+          "op": "remove-field",
+          "type": "top-app-bar",
+          "field": "subtitleContentColor"
+        },
+        {
+          "op": "remove-field",
+          "type": "secure-text-field",
+          "field": "hasText"
+        },
+        {
+          "op": "fill-field",
+          "type": "carousel",
+          "field": "preferredItemWidth",
+          "default": 186
+        },
+        {
+          "op": "fill-field",
+          "type": "carousel",
+          "field": "itemWidth",
+          "default": 140
+        }
       ]
     }
   ],

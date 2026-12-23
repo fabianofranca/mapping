@@ -73,7 +73,7 @@ The bar provides its `interaction` to the item. The state applies to the selecte
 **What still differs from Compose**
 
 - The Compose 1.4.0 indicator measures 56 × 32 (`NavigationBarVerticalItemTokens.ActiveIndicatorWidth`): the drawing follows the `.kt`.
-- The label is `hug` and stays on one line; the drawing does not wrap it. Keep it short or widen the destination; the drawing check warns when it does not fit.
+- The label wraps at the width of the destination, as in Compose.
 - The state is a resting frame: no animated ripple and no focus ring (Compose does not define `FocusIndicatorColor` for it in the pinned commit).
 - The icon is only a name from the library's Material Icons set.
 

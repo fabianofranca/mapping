@@ -484,9 +484,8 @@ describe('notices that stay cite the decision', () => {
     ['image', undefined, '#1903'],
   ])('%s %s: %s', (type, field, decision) => {
     const [notice] = noticesOf(type as string, field as string | undefined);
-    // A `ref` of this library is the type's document (checked by the library tests): the document names the decision.
-    expect(notice!.ref).toBe(`docs/${type}.md`);
-    expect(text(notice!.ref)).toContain(decision);
+    // C4 (#5571): the `ref` is the decision itself (`#833, #5319` cites two).
+    expect(notice!.ref.split(', ')).toContain(decision);
   });
 });
 

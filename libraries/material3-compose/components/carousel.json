@@ -44,40 +44,6 @@
     "type": "frame",
     "name": "carousel",
     "let": {
-      "heroStart": {
-        "$if": {
-          "$gte": [
-            {
-              "$var": "availW"
-            },
-            {
-              "$add": [
-                {
-                  "$mul": [
-                    {
-                      "$var": "minSmall"
-                    },
-                    2
-                  ]
-                },
-                50
-              ]
-            }
-          ]
-        },
-        "then": {
-          "$add": [
-            {
-              "$var": "minSmall"
-            },
-            {
-              "$field": "itemSpacing",
-              "default": 8
-            }
-          ]
-        },
-        "else": 0
-      },
       "availW": {
         "$sub": [
           {
@@ -745,39 +711,11 @@
         },
         "children": [
           {
-            "type": "frame",
-            "name": "inset",
-            "width": {
-              "$var": "heroStart"
-            },
-            "layout": {
-              "type": "none"
-            },
-            "visible": {
-              "$eq": ["composable", "HorizontalCenteredHeroCarousel"]
-            }
-          },
-          {
             "type": "slot",
             "id": "content",
             "name": "content",
             "width": {
-              "$if": {
-                "$eq": ["composable", "HorizontalCenteredHeroCarousel"]
-              },
-              "then": {
-                "$sub": [
-                  {
-                    "$var": "availW"
-                  },
-                  {
-                    "$var": "heroStart"
-                  }
-                ]
-              },
-              "else": {
-                "$var": "availW"
-              }
+              "$var": "availW"
             },
             "height": "fill",
             "clip": true,
@@ -1063,9 +1001,6 @@
                   }
                 ]
               },
-              "heroStart": {
-                "$var": "heroStart"
-              },
               "heroWidth": {
                 "$if": {
                   "$gte": [
@@ -1140,6 +1075,64 @@
                 "else": {
                   "$var": "availW"
                 }
+              },
+              "heroCount": {
+                "$var": "shared2"
+              },
+              "compact": {
+                "$if": {
+                  "$lte": [
+                    {
+                      "$var": "availW"
+                    },
+                    {
+                      "$add": [
+                        {
+                          "$field": "preferredItemWidth",
+                          "default": 186
+                        },
+                        {
+                          "$field": "itemSpacing",
+                          "default": 8
+                        },
+                        {
+                          "$var": "maxSmall"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "then": 1,
+                "else": 0
+              },
+              "compactSmall": {
+                "$clamp": [
+                  {
+                    "$sub": [
+                      {
+                        "$sub": [
+                          {
+                            "$var": "availW"
+                          },
+                          {
+                            "$field": "itemSpacing",
+                            "default": 8
+                          }
+                        ]
+                      },
+                      {
+                        "$field": "preferredItemWidth",
+                        "default": 186
+                      }
+                    ]
+                  },
+                  {
+                    "$var": "minSmall"
+                  },
+                  {
+                    "$var": "maxSmall"
+                  }
+                ]
               }
             }
           }

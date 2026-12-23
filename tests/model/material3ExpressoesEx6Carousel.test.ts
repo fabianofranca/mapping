@@ -403,9 +403,9 @@ describe('EX6 carousel — uncontained', () => {
     expect(itemBoxes(d)).toEqual([
       [0, 0, 140, HEIGHT],
       [152, 0, 140, HEIGHT],
-      // L2 (#1078): the item that crosses the right edge gets only the remaining width (360 − 304), instead of
-      // going past the box and being cut off (warning `content larger than the box`)
-      [304, 0, 56, HEIGHT],
+      // C4 (#5571): the item that crosses the right edge has its Compose size (1.5 times the 56 left) and the slot
+      // cuts it; its marking ends at the edge, so there is no `content larger than the box` warning.
+      [304, 0, 84, HEIGHT],
     ]);
     const wide = itemBoxes(
       drawAt(600, {
@@ -433,8 +433,8 @@ const heroValues = (n: number, spacing = 8): Values => ({
  * The Compose hero without `maxItemWidth` (Keylines.kt, `heroKeylineList`, lines 215 to 289, and the same
  * `findLowestCostArrangement` as multi-browse): the large target is the whole width (line 235), the small
  * one is a third of it clamped between 40 and 56 (237), and `fit` (Arrangement.kt, 198 to 206) shrinks the
- * smalls down to the minimum of 40 because the large does not fit the target. `start` is where the first item
- * begins: after the small one and the spacing, when the arrangement is centered (3 items or more).
+ * smalls down to the minimum of 40 because the large does not fit the target. At the start of the scroll the
+ * large one is at the start of the box and the small ones follow it (Strategy.kt, `getStartKeylineSteps`).
  */
 function heroOracle(width: number, spacing: number, items: number) {
   const center = items >= 3;
@@ -461,36 +461,34 @@ function heroOracle(width: number, spacing: number, items: number) {
     targetLarge,
     largeCounts,
   )!;
-  const start =
-    center && items >= count(a) ? (a.smallCount / 2) * (a.small + spacing) : 0;
-  return { large: a.large, small: a.small, smallCount: a.smallCount, start };
+  return { large: a.large, small: a.small, smallCount: a.smallCount };
 }
 
-/** The boxes the drawing must have, by the oracle: each item is cut at the edge and disappears when less than 32 of the box remains from its start. */
+/** The boxes the drawing must have, by the oracle: the large item, then the small ones, as far as there are items. */
 function heroBoxes(width: number, spacing: number, items: number): number[][] {
-  const { large, start } = heroOracle(width, spacing, items);
+  const { large, small, smallCount } = heroOracle(width, spacing, items);
   const boxes: number[][] = [];
-  for (let i = 0; i < items; i++) {
-    const x = start + i * (large + spacing);
-    const w = Math.min(large, width - x);
-    if (width - x >= 32) boxes.push([x, 0, w, HEIGHT]);
+  let x = 0;
+  for (const w of [large, ...Array<number>(smallCount).fill(small)].slice(0, items)) {
+    boxes.push([x, 0, w, HEIGHT]);
+    x += w + spacing;
   }
   return boxes;
 }
 
 describe('EX6 carousel — centered-hero by the width of the marking', () => {
-  it('at 360, with spacing 8: large 264, smalls of 40 and the first item after the missing small one (48), like Compose', () => {
+  it('at 360, with spacing 8: large 264 at the start and the two smalls of 40 after it, like Compose', () => {
     // Without maxItemWidth the large is the whole width and fit shrinks the smalls to 40 (Arrangement.kt, 198 to 206):
-    // 360 − 2 × 40 − 2 × 8 = 264. The second item gets only the width left in the box (40) and the third,
-    // which was outside it (x = 592), is not drawn.
-    expect(heroOracle(360, 8, 3)).toMatchObject({ large: 264, small: 40, start: 48 });
+    // 360 − 2 × 40 − 2 × 8 = 264.
+    expect(heroOracle(360, 8, 3)).toMatchObject({ large: 264, small: 40, smallCount: 2 });
     expectBoxes(itemBoxes(drawAt(360, heroValues(3))), [
-      [48, 0, 264, HEIGHT],
+      [0, 0, 264, HEIGHT],
+      [272, 0, 40, HEIGHT],
       [320, 0, 40, HEIGHT],
     ]);
   });
 
-  it('the large, the small and the inset follow the Compose computation for every width and every itemSpacing', () => {
+  it('the large and the smalls follow the Compose computation for every width and every itemSpacing', () => {
     for (const width of [130, 140, 150, 200, 240, 360, 480, 600, 900]) {
       for (const spacing of [0, 4, 8, 12, 16]) {
         for (const items of [3, 4, 6]) {
@@ -502,19 +500,19 @@ describe('EX6 carousel — centered-hero by the width of the marking', () => {
         }
       }
     }
-    // 360 with spacing 16: small 40, large 360 − 80 − 32 = 248, inset 56
-    expect(itemBoxes(drawAt(360, heroValues(3, 16)))[0]).toEqual([56, 0, 248, HEIGHT]);
-    // 480 with spacing 8: large 480 − 80 − 16 = 384; the small one on the right starts at 480 − 40
-    expect(itemBoxes(drawAt(480, heroValues(4)))[1]![0]).toBeCloseTo(480 - 40, 6);
+    // 360 with spacing 16: small 40, large 360 − 80 − 32 = 248
+    expect(itemBoxes(drawAt(360, heroValues(3, 16)))[0]).toEqual([0, 0, 248, HEIGHT]);
+    // 480 with spacing 8: large 480 − 80 − 16 = 384; the last small one starts at 480 − 40
+    expect(itemBoxes(drawAt(480, heroValues(4)))[2]![0]).toBeCloseTo(480 - 40, 6);
   });
 
-  // A6 of #5493: the parent cannot count its children, so a hero with 1 or 2 of them keeps the inset and the two small
-  // items of the 3-item arrangement (docs/carousel.md), where the table aligned to the start.
-  it('with 1 or 2 items it keeps the inset and the large item of the 3-item arrangement', () => {
+  // C4 (#5571): each item counts its siblings, so 1 or 2 of them take the start-aligned arrangement of Compose.
+  it('with 1 or 2 items there is one small item and the large one takes the rest', () => {
     for (const n of [1, 2]) {
       for (const spacing of [8, 12]) {
         const boxes = itemBoxes(drawAt(360, heroValues(n, spacing)));
-        expectBoxes(boxes, heroBoxes(360, spacing, 3).slice(0, n));
+        expect(heroOracle(360, spacing, n)).toMatchObject({ large: 320 - spacing });
+        expectBoxes(boxes, heroBoxes(360, spacing, n));
       }
     }
   });
@@ -534,10 +532,11 @@ describe('EX6 carousel — centered-hero by the width of the marking', () => {
       ).toBe(only);
       expectBoxes(boxes, heroBoxes(width, 0, items));
     }
-    // With fewer than 3 items the table kept the small one from 90 on; the children keep the threshold of 3.
-    for (const width of [90, 100]) {
-      expectBoxes(itemBoxes(drawAt(width, heroValues(2, 0))), [[0, 0, width, HEIGHT]]);
-    }
+    // With fewer than 3 items the small one is kept from 90 on.
+    expectBoxes(itemBoxes(drawAt(100, heroValues(2, 0))), [
+      [0, 0, 60, HEIGHT],
+      [60, 0, 40, HEIGHT],
+    ]);
   });
 
   it('in a narrow marking (< 130 with 3 items) only the large fits, with no inset', () => {

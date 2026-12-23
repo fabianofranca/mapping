@@ -185,7 +185,7 @@
         "type": "frame",
         "name": "indicator",
         "width": "hug",
-        "height": 40,
+        "height": "hug",
         "visible": {
           "$eq": ["iconPosition", "Start"]
         },
@@ -260,11 +260,11 @@
             "type": "frame",
             "name": "content",
             "width": "hug",
-            "height": "fill",
+            "height": "hug",
             "layout": {
               "type": "row",
               "gap": 4,
-              "padding": [0, 16],
+              "padding": [8, 16],
               "align": "center"
             },
             "children": [
@@ -314,11 +314,48 @@
                 "visible": {
                   "$has": "label"
                 },
-                "height": "fill"
+                "height": "fill",
+                "maxWidth": {
+                  "$sub": [
+                    {
+                      "$div": [
+                        {
+                          "$field": "$slot.width",
+                          "default": 412
+                        },
+                        {
+                          "$field": "$sibling.count",
+                          "default": 3
+                        }
+                      ]
+                    },
+                    28
+                  ]
+                },
+                "minHeight": 24
               }
-            ]
+            ],
+            "anchors": {
+              "centerX": true,
+              "centerY": true
+            },
+            "overflow": "intended"
           }
-        ]
+        ],
+        "minHeight": 40,
+        "maxWidth": {
+          "$div": [
+            {
+              "$field": "$slot.width",
+              "default": 412
+            },
+            {
+              "$field": "$sibling.count",
+              "default": 3
+            }
+          ]
+        },
+        "overflow": "intended"
       }
     ],
     "minWidth": {

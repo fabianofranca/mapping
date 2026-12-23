@@ -69,7 +69,7 @@ The bar provides its `interaction` to the item, which draws the state layer on t
 **What still differs from Compose**
 
 - The width the item asks for is that of the content the drawing measures (the 56 indicator or the widest label, with the icon on top; the 40 pill with the icon beside), not the `maxIntrinsicWidth` of the `ShortNavigationBarItem`: with long labels the point where the item stops growing can differ.
-- With the icon beside, the pill is the label plus 60 and is wider than `width / items` when the label is wider than that minus 60 (at 412 wide: 43 with 4 destinations, 22 with 5, 9 with 6). The item stops at that ceiling and the pill overflows it, with the "content larger than the box" warning; the drawing neither clips nor abbreviates the label. Compose clamps the pill to the item and wraps the label (`NavigationItem.kt` 647 to 735).
+- With the icon beside, the pill is the label plus 60, up to the item (`width / items`): past that the pill takes the item and the label wraps at the item minus 28 (the icon and the space), with a taller pill, as Compose does (`NavigationItem.kt` 647 to 735).
 - The state is a still frame: no animated ripple, no indicator animation and no focus ring (Compose does not define `FocusIndicatorColor` for it at the pinned commit).
 - The item's 48 minimum touch height does not appear in the drawing.
 
