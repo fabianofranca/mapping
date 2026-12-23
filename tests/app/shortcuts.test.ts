@@ -91,15 +91,11 @@ describe('editor shortcuts', () => {
       kind: 'toggle-window',
       window: 'details',
     });
-    expect(shortcutFor(key('4', { alt: true }))).toEqual({
-      kind: 'toggle-window',
-      window: 'list',
-    });
-    // With Shift the browser sends the symbol ($ on the US layout): the physical key counts.
-    expect(shortcutFor(key('$', { ctrl: true, shift: true }, 'Digit4'))).toEqual({
-      kind: 'toggle-window',
-      window: 'list',
-    });
+    // 4 belonged to the removed List window (with Shift the browser sends the symbol, $ on the
+    // US layout: the physical key counts).
+    expect(shortcutFor(key('4', { alt: true }))).toBeNull();
+    expect(shortcutFor(key('4', { ctrl: true, shift: true }))).toBeNull();
+    expect(shortcutFor(key('$', { ctrl: true, shift: true }, 'Digit4'))).toBeNull();
     // Ctrl+Shift+2 belonged to the removed Layers window.
     expect(shortcutFor(key('2', { ctrl: true, shift: true }))).toBeNull();
     expect(shortcutFor(key('5', { ctrl: true, shift: true }))).toEqual({
@@ -111,10 +107,10 @@ describe('editor shortcuts', () => {
       window: 'diagnostics',
     });
     // Alt+number turned off (Chrome on Linux switches tabs).
-    expect(shortcutFor(key('4', { alt: true }), false)).toBeNull();
-    expect(shortcutFor(key('4', { ctrl: true, shift: true }), false)).toEqual({
+    expect(shortcutFor(key('5', { alt: true }), false)).toBeNull();
+    expect(shortcutFor(key('5', { ctrl: true, shift: true }), false)).toEqual({
       kind: 'toggle-window',
-      window: 'list',
+      window: 'incomplete',
     });
   });
 

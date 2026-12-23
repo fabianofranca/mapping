@@ -7,7 +7,7 @@ import { openToolWindow } from './toolWindowLayout';
 import { toolWindowMeta, windowBadge, windowsOfSide } from './toolWindowMeta';
 
 /**
- * Tabs of the bottom window (List | Incomplete | Notices | Diagnostics | Proposals | Comments).
+ * Tabs of the bottom window (Incomplete | Notices | Diagnostics | Proposals | Comments).
  * Incomplete shows how many annotations are pending; Notices, how many have an accessibility
  * warning; Diagnostics, the new-error alert dot (B4).
  */

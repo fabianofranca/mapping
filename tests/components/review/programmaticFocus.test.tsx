@@ -158,12 +158,12 @@ describe('review opened from code returns focus on closing', () => {
     }
   });
 
-  it('opening the review from the List swaps the List for Proposals and focus goes to the active tab', async () => {
+  it('opening the review from Incomplete swaps it for Proposals and focus goes to the active tab', async () => {
     const h = await mount();
-    showToolWindow('list');
+    showToolWindow('incomplete');
     remount(h);
-    // Focus inside the List at the time of the call (the command comes from its content).
-    control('list').focus();
+    // Focus inside Incomplete at the time of the call (the command comes from its content).
+    control('incomplete').focus();
     opener('open review').click();
     await settle();
     expect(active()).not.toBe(document.body);

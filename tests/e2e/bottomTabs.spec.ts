@@ -5,17 +5,9 @@ import { fixtureZip } from './proposalFixture';
 // any one of them active; the header actions never cover another tab.
 
 const SHOTS = process.env.LAYOUT_SHOTS ?? '';
-const TABS = [
-  'List',
-  'Incomplete',
-  'Diagnostics',
-  'Proposals',
-  'Comments',
-  'Table',
-] as const;
+const TABS = ['Incomplete', 'Diagnostics', 'Proposals', 'Comments', 'Table'] as const;
 // Shortcut of each tab (Ctrl+Shift+N).
 const KEYS: Record<(typeof TABS)[number], string> = {
-  List: '4',
   Incomplete: '5',
   Diagnostics: '6',
   Proposals: '7',
@@ -39,7 +31,7 @@ async function open(page: Page): Promise<void> {
 }
 
 for (const width of [900, 1280]) {
-  test(`the seven bottom window tabs stay in view at ${width} px`, async ({ page }) => {
+  test(`the six bottom window tabs stay in view at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 860 });
     await open(page);
     for (const active of TABS) {
@@ -74,7 +66,7 @@ for (const width of [900, 1280]) {
 }
 
 // CL1 (1.1): the counter does not stick to the label (4px gap, `--space-1`) and, in the worst case (counter
-// on the tabs with a label, the Notices one with 2 digits), the seven tabs stay whole at 900 and 1280 px.
+// on the tabs with a label, the Notices one with 2 digits), the six tabs stay whole at 900 and 1280 px.
 const MIN_GAP = 4;
 
 for (const width of [900, 1280]) {
@@ -122,7 +114,7 @@ for (const width of [900, 1280]) {
     // No horizontal scroll: neither the first nor the last tab is cut off.
     expect(metrics.overflow, metrics.sizes).toBe(false);
     const withText = metrics.rows.filter((r) => r.gap !== null);
-    expect(withText.length).toBeGreaterThanOrEqual(width === 900 ? 3 : 5);
+    expect(withText.length).toBeGreaterThanOrEqual(width === 900 ? 2 : 5);
     for (const row of withText)
       expect(row.gap, `label and counter: ${row.name}`).toBeGreaterThanOrEqual(MIN_GAP);
   });

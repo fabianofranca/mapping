@@ -137,29 +137,27 @@ test('desktop: tool windows open, resize and are remembered', async ({ page }) =
   await expect(page.getByText(`schema v${SCHEMA_VERSION}`)).toBeVisible();
   await expect(page.locator('.crumbs')).toContainText('Nothing selected');
 
-  // Tree and Details open by default; the List opens from the strip.
+  // Tree and Details open by default; Incomplete opens from the strip.
   const tree = page.getByRole('region', { name: 'Marking tree' });
-  const list = page.getByRole('region', { name: 'Annotation list' });
+  const incomplete = page.getByRole('region', { name: 'Incomplete' });
   await expect(tree).toBeVisible();
   await expect(page.getByRole('region', { name: 'Details' })).toBeVisible();
-  await expect(list).toBeHidden();
-  await page.getByRole('button', { name: 'Annotation list', exact: true }).click();
-  await expect(list).toBeVisible();
+  await expect(incomplete).toBeHidden();
+  await page.getByRole('button', { name: 'Incomplete', exact: true }).click();
+  await expect(incomplete).toBeVisible();
 
-  // Close from the header; reopen with the official shortcut (Ctrl+Shift+4).
-  await page.getByRole('button', { name: 'Close the Annotation list window' }).click();
-  await expect(list).toBeHidden();
-  await page.keyboard.press('Control+Shift+Digit4');
-  await expect(list).toBeVisible();
+  // Close from the header; reopen with the official shortcut (Ctrl+Shift+5).
+  await page.getByRole('button', { name: 'Close the Incomplete window' }).click();
+  await expect(incomplete).toBeHidden();
+  await page.keyboard.press('Control+Shift+Digit5');
+  await expect(incomplete).toBeVisible();
 
   // The bottom window has one tab per window (R7): Incomplete (5) and Diagnostics (6).
-  await page.keyboard.press('Control+Shift+Digit5');
-  await expect(page.getByRole('region', { name: 'Incomplete' })).toBeVisible();
-  await expect(list).toBeHidden();
   await page.keyboard.press('Control+Shift+Digit6');
   await expect(page.getByRole('region', { name: 'Diagnostics' })).toBeVisible();
-  await page.getByRole('tab', { name: 'List' }).click();
-  await expect(list).toBeVisible();
+  await expect(incomplete).toBeHidden();
+  await page.getByRole('tab', { name: 'Incomplete' }).click();
+  await expect(incomplete).toBeVisible();
 
   // Ctrl+Shift+arrows resize the focused window, in steps of 16px.
   const width = () =>
@@ -174,8 +172,33 @@ test('desktop: tool windows open, resize and are remembered', async ({ page }) =
   await page.getByRole('menuitem', { name: 'Close project', exact: true }).click();
   await page.locator('[data-recent-open]').first().click();
   await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
-  await expect(list).toBeVisible();
+  await expect(incomplete).toBeVisible();
   expect(await width()).toBe(before + 16);
+});
+
+// The List window is gone: a profile that stored it opens with the bottom panel closed, and its
+// old shortcut opens nothing.
+test('desktop: a stored List window opens with the bottom panel closed', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    localStorage.setItem(
+      'mapping.toolWindows',
+      JSON.stringify({ open: ['tree', 'details', 'list'], bottomTab: 'list' }),
+    );
+  });
+  await page.reload();
+  await createProject(page, 'Stored List');
+
+  const bottom = page.getByRole('region', {
+    name: /^(Annotation list|Incomplete|Notices|Diagnostics)$/,
+  });
+  await expect(page.getByRole('region', { name: 'Marking tree' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Details' })).toBeVisible();
+  await expect(bottom).toHaveCount(0);
+  await page.keyboard.press('Control+Shift+Digit4');
+  await expect(bottom).toHaveCount(0);
 });
 
 // Stage #3180 (L5): the Layers window is gone; the left column holds only the Tree.

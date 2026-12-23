@@ -1,16 +1,15 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
+import { cleanup, fireEvent, render, screen } from '@testing-library/preact';
 import { h } from 'preact';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { t } from '../../src/i18n';
 import type { SpecTagSetField } from '../../src/model/spec';
 import { locale } from '../../src/store/settings';
 import { EditorContext } from '../../src/ui/EditorContext';
-import { ListView } from '../../src/ui/ListView';
 import { TagSetField } from '../../src/ui/TagSetField';
 import { createHarness, type Harness } from '../components/harness';
 import { NOTE_TYPE, TAGS, tagProject } from '../support/tagProject';
 
-// The Tags field of the Details and the List's Tags menu (stage #5100, C3, decisions 29 and 31).
+// The Tags field of the Details (stage #5100, C3, decision 29).
 
 const FIELD: SpecTagSetField = { key: 'topics', type: 'tagSet', set: 'topics' };
 let copy = 0;
@@ -106,45 +105,5 @@ describe('Tags field', () => {
     const again = screen.getByRole('combobox') as HTMLInputElement;
     fireEvent.keyDown(again, { key: 'Backspace' });
     expect(harness.project().annotations[0]?.values?.topics).toBeUndefined();
-  });
-});
-
-describe("List's Tags menu", () => {
-  function mountList(harness: Harness) {
-    const view = render(
-      h(
-        EditorContext.Provider,
-        { value: harness.context },
-        h(ListView, { onSelect: () => undefined }),
-      ),
-    );
-    const rows = () =>
-      [...view.container.querySelectorAll<HTMLElement>('[data-marking]')].map(
-        (row) => row.dataset.marking,
-      );
-    return { rows };
-  }
-
-  it('is hidden while the project has no tags', () => {
-    const harness = createHarness(tagProject(2), false, { copyId: `copy-${++copy}` });
-    mountList(harness);
-    expect(screen.queryByText(t('list.tags'))).toBeNull();
-  });
-
-  it('filters the rows to the annotations holding any chosen tag', () => {
-    const harness = harnessOf();
-    harness.actions.assignTag('A1', 'topics', 'T1');
-    harness.actions.assignTag('A2', 'topics', 'T2');
-    const { rows } = mountList(harness);
-    expect(rows().sort()).toEqual(['M1', 'M2', 'M3']);
-    fireEvent.click(screen.getByText(t('list.tags')));
-    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /Navigation/ }));
-    expect(rows()).toEqual(['M1']);
-    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /Caf\u00e9/ }));
-    expect(rows().sort()).toEqual(['M1', 'M2']);
-    act(() => {
-      harness.ui.listTags.value = new Set();
-    });
-    expect(rows().sort()).toEqual(['M1', 'M2', 'M3']);
   });
 });

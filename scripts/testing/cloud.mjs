@@ -1551,7 +1551,6 @@ export const TOOL_WINDOW_IDS = [
   'tree',
   'details',
   'conversation',
-  'list',
   'incomplete',
   'diagnostics',
   'proposals',
@@ -2830,7 +2829,7 @@ export const HELP = {
   },
   openWindow: {
     sig: 'openWindow(page, id)',
-    desc: 'opens the tool window only if closed (idempotent); id: tree, details, list, incomplete, diagnostics, proposals, notices, comments, catalog',
+    desc: 'opens the tool window only if closed (idempotent); id: tree, details, incomplete, diagnostics, proposals, notices, comments, catalog',
   },
   closeWindow: {
     sig: 'closeWindow(page, id)',
