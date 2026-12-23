@@ -3,13 +3,13 @@ import { tokenValue } from '../theme/tokens';
 import { readSetting, writeSetting } from '../utils/safeStorage';
 
 // Desktop tool windows (design system: docs/DESIGN-SYSTEM.md): which ones are
-// open, which tab the bottom window is on and the size of each side. It is UI state,
+// open, which window the bottom one shows and the size of each side. It is UI state,
 // per device: it lives in `localStorage` (with try/catch, in `safeStorage`), never in
 // `mapping.json` nor in the undo history.
 
 /**
- * Available windows. The bottom window has one tab per window: Incomplete,
- * Proposals (stage 4), Comments, History and Table.
+ * Available windows. The bottom one shows one at a time: Incomplete,
+ * Proposals (stage 4), Comments, History or Table.
  */
 export const TOOL_WINDOWS = [
   'tree',
@@ -28,7 +28,7 @@ export type ToolWindowId = (typeof TOOL_WINDOWS)[number];
 
 export type ToolWindowSide = 'left' | 'right' | 'bottom';
 
-/** Side of each window: left and right are columns; the bottom one has tabs. */
+/** Side of each window: left and right are columns; the bottom one shows one window at a time. */
 export const WINDOW_SIDE: Readonly<Record<ToolWindowId, ToolWindowSide>> = {
   tree: 'left',
   details: 'right',
@@ -48,7 +48,7 @@ export const WINDOW_SIDE: Readonly<Record<ToolWindowId, ToolWindowSide>> = {
  * bottom window Incomplete 5 and Proposals 7; the Catalog (Library stage, B5,
  * which keeps B3's palette as a tab) is 9. The 4, 6 and 8 are free: the List, Diagnostics and
  * Notices windows left (stage #5758).
- * The 0 is the Comments window (Comments stage), the last tab of the bottom window.
+ * The 0 is the Comments window (Comments stage), the last numbered one of the bottom window.
  * The Conversation window has no number (`null`): it opens from the strip or from a conversation.
  * The History window has none either: it opens from the strip.
  */
@@ -251,7 +251,7 @@ const tableMaxSignal = signal<boolean>(stored.tableMaximized === true);
 
 export const tableMaximized: ReadonlySignal<boolean> = tableMaxSignal;
 
-/** Active tab of the bottom window (one at a time, as in an IDE). */
+/** Window of the bottom one (one at a time, as in an IDE; `bottomTab` is its stored key). */
 const bottomTab = signal<ToolWindowId>(
   isToolWindow(stored.bottomTab) && WINDOW_SIDE[stored.bottomTab] === 'bottom'
     ? stored.bottomTab
@@ -306,7 +306,7 @@ export const conversationWindowHeight: ReadonlySignal<number> = conversationSpli
 
 /**
  * Visible windows of a side, in the order of the windows. The left has just the Tree (or the
- * Catalog); the right stacks Details and Conversation; the bottom shows the active tab.
+ * Catalog); the right stacks Details and Conversation; the bottom shows the chosen one.
  */
 export function openWindowsOf(side: ToolWindowSide): readonly ToolWindowId[] {
   const open = openToolWindows.value;
@@ -324,7 +324,7 @@ export function openWindowOf(side: ToolWindowSide): ToolWindowId | null {
   return openWindowsOf(side)[0] ?? null;
 }
 
-/** The window is visible (and, in the bottom one, is the active tab). */
+/** The window is visible (and, in the bottom one, is the chosen one). */
 export function isToolWindowOpen(id: ToolWindowId): boolean {
   return openWindowsOf(WINDOW_SIDE[id]).includes(id);
 }

@@ -195,7 +195,7 @@ Button and menu names are the app's English texts. On the home screen: **Open fo
 
 **What you can see.**
 
-- The 48 actions are drawn past the 44 bar, above and below. The app shows no "The component does not fit" pending item and no Diagnostics entry: only `validate_library` reports an intended overflow, as the warning `overflow intended: <frame>`. The package validates with no error and exactly four such warnings (the Top bar's and the List item's preview and example).
+- The 48 actions are drawn past the 44 bar, above and below. The app shows no "The component does not fit" pending item and no `drawing` line in the problem report (**Settings** › **About** › **Copy**): only `validate_library` reports an intended overflow, as the warning `overflow intended: <frame>`. The package validates with no error and exactly four such warnings (the Top bar's and the List item's preview and example).
 - The List item is 72 high (16 + two 20 texts + 16): the state layer covers the whole box (the padding does not apply to it) and does not grow the item. In an `rtl` container the touch area moves to the left edge.
 - A 48 × 48 child marking in the Touch row's 40 high slot gives no pending item; without `childOverflow` the item reads `content larger than the box: slot actions`.
 
@@ -375,7 +375,7 @@ To apply a loose file: **Specializations** › **Apply specialization…**. The 
 - Editing cases: a locked marking (**Title**), one with a position to review (**Age**, in **Incomplete**), a floating note from the notes library and the nested markings in the **Tree**.
 - An open proposal, **Profile screen and Sign up tweak**, with ten changes to practice the review (the types are from `material3-compose`: `top-app-bar`, `list-item` and `button`): accept, reject with a note and apply.
 - Three **conversations** in `comments/` (made-up names and emails, `example.com`): one opened by the agent on the **style** field of the **Register** button, which waits for you and cites other markings; one on the **Save** marking, which waits for the agent; and a resolved one, on **Manage plan**. Open the **Comments** window (`Ctrl+Shift+0`) and turn on the **Conversations** button to see the pins. The guide has a text step about them.
-- The continuous layout on a Row with chips and the **Preferences** Column with the two Switches and the Checkbox inside, the **Catalog** with the **Palette** and **Diagnostics**.
+- The continuous layout on a Row with chips and the **Preferences** Column with the two Switches and the Checkbox inside, the **Catalog** with the **Palette**.
 
 **Scripts.** R11 and R22.
 

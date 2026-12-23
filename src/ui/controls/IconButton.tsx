@@ -26,12 +26,12 @@ interface IconButtonProps extends NativeButton {
   readonly shortcut?: string;
   /** Toggle button (e.g. mode): `aria-pressed` and visual highlight. */
   readonly pressed?: boolean;
-  /** Alert dot at the icon corner (e.g. new error in Diagnostics). */
-  readonly alert?: boolean;
   /** Accent dot at the icon corner (e.g. the eye while the canvas filter hides something). */
   readonly marked?: boolean;
   /** Informative numeric badge at the corner (e.g. new proposals on the side strip). */
   readonly badge?: string;
+  /** `info` (blue, default): something new; `muted` (gray): a count of pending items. */
+  readonly badgeTone?: 'info' | 'muted';
   /** Hides the tip (the panel the button opened is already open). */
   readonly tooltipSuppressed?: boolean;
   /** Where the tip opens (`end`: beside it, on the side strip); default: below. */
@@ -65,9 +65,9 @@ function IconButtonView({
   text,
   shortcut,
   pressed,
-  alert,
   marked,
   badge,
+  badgeTone = 'info',
   size = 'md',
   type = 'button',
   buttonRef,
@@ -90,16 +90,23 @@ function IconButtonView({
         aria-keyshortcuts={ariaKeys(shortcut)}
       >
         <Icon name={icon} />
-        {alert && <span class="icon-button-alert" aria-hidden="true" />}
         {marked && <span class="icon-button-marked" aria-hidden="true" />}
-        {badge && (
-          <span class="icon-button-badge" aria-hidden="true">
-            {badge}
-          </span>
-        )}
+        {badge && <CornerBadge text={badge} tone={badgeTone} />}
         {text && <span class="icon-button-text">{text}</span>}
       </button>
     </Tooltip>
+  );
+}
+
+/** Count at the corner of the icon; the button's name already says it. */
+function CornerBadge({ text, tone }: { text: string; tone: 'info' | 'muted' }) {
+  return (
+    <span
+      class={classes('icon-button-badge', tone === 'muted' && 'icon-button-badge-muted')}
+      aria-hidden="true"
+    >
+      {text}
+    </span>
   );
 }
 

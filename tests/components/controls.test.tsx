@@ -400,24 +400,19 @@ describe('review variants', () => {
     expect(proposals.querySelector('.icon-button-badge')?.textContent).toBe('2');
   });
 
-  it('Tabs with an informative counter', () => {
+  it('IconButton badge tone: blue by default, gray with muted', () => {
     render(
-      <Tabs
-        label="Windows"
-        value="a"
-        onChange={() => {}}
-        tabs={[
-          { id: 'a', label: 'List', badge: '3' },
-          { id: 'b', label: 'Proposals', badge: '1', badgeTone: 'info' },
-        ]}
-      />,
+      <>
+        <IconButton icon="proposal" label="Proposals" badge="2" />
+        <IconButton icon="checklist" label="Incomplete" badge="3" badgeTone="muted" />
+      </>,
     );
-    expect(
-      screen.getByRole('tab', { name: /^Proposals/ }).querySelector('.tab-badge-info'),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole('tab', { name: /^List/ }).querySelector('.tab-badge-info'),
-    ).toBeNull();
+    const badge = (name: string) =>
+      screen.getByRole('button', { name }).querySelector('.icon-button-badge')!;
+    expect(badge('Proposals').className).toBe('icon-button-badge');
+    expect(badge('Incomplete').className).toBe(
+      'icon-button-badge icon-button-badge-muted',
+    );
   });
 
   it('TextArea: several lines, saves on leaving the field', () => {
