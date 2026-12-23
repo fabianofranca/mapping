@@ -162,7 +162,7 @@ function PlaygroundTable({ scratch, field, path }: TableProps) {
   }));
   const { project, annotation, followsStyle, typeName, rows } =
     useTableRows(path)(annotationId);
-  const keyed = { ...field, key };
+  const keyed = { ...field, key, label: fieldLabel(field) };
   const bind = (level: TableLevel, index: number): LevelBinding | null => {
     const table = tableAtDepth(keyed, location.steps, index);
     if (table === null) return null;

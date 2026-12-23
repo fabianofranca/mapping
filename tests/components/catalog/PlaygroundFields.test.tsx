@@ -1,7 +1,14 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/preact';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { signal } from '@preact/signals';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../../src/i18n';
 import {
   applySpecialization,
@@ -18,6 +25,24 @@ import { locale } from '../../../src/store/settings';
 import { EditorContext, type EditorContextValue } from '../../../src/ui/EditorContext';
 import { Playground } from '../../../src/ui/catalog/Playground';
 import { createCatalogRenderer } from '../../../src/ui/catalog/renderer';
+
+/** The keys the Width and Height inputs wrote into the scratch project. */
+const written = vi.hoisted(() => [] as string[]);
+
+vi.mock('../../../src/store/scratchProject', async (original) => {
+  const real = await original<typeof import('../../../src/store/scratchProject')>();
+  return {
+    ...real,
+    createScratchProject: (...args: Parameters<typeof real.createScratchProject>) => {
+      const scratch = real.createScratchProject(...args);
+      const write: typeof scratch.write = (key, value) => {
+        written.push(key);
+        scratch.write(key, value);
+      };
+      return { ...scratch, write };
+    },
+  };
+});
 
 // D2 of #5789 (decisions 17, 48 to 51): the Playground edits its scratch project with the controls of Details.
 
@@ -92,8 +117,10 @@ const SPEC = {
             },
             { key: 'width', type: 'number' },
             { key: 'height', type: 'number' },
+            { key: 'areas', type: 'tagSet', set: 'areas' },
           ],
         },
+        { id: 'other', name: 'Other', fields: [{ key: 'a', type: 'string' }] },
       ],
     },
   ],
@@ -117,14 +144,16 @@ const ICONS = {
   icons: { dot: { paths: [{ d: 'M2 2h20v20H2z', fill: true }] } },
 };
 
-const catalog = buildCatalog(
-  [
-    { path: 'play.spec.json', text: JSON.stringify(SPEC) },
-    { path: 'components/kit.json', text: JSON.stringify(COMPONENT) },
-    { path: 'icons.json', text: JSON.stringify(ICONS) },
-  ],
-  { proofs: false },
-);
+const catalogOf = (spec: unknown, component: unknown) =>
+  buildCatalog(
+    [
+      { path: 'play.spec.json', text: JSON.stringify(spec) },
+      { path: 'components/kit.json', text: JSON.stringify(component) },
+      { path: 'icons.json', text: JSON.stringify(ICONS) },
+    ],
+    { proofs: false },
+  );
+const catalog = catalogOf(SPEC, COMPONENT);
 const entry = findEntry(catalog, 'kit')!;
 const NOW = '2026-01-02T03:04:05.000Z';
 const TYPE = { specId: 'play', typeId: 'kit' };
@@ -149,12 +178,12 @@ function ownOpen(): Project {
   return createStyle(p, { id: 'S1', type: TYPE, name: 'Mine', values: {} });
 }
 
-function mount(project: Project | null = null) {
+function mount(project: Project | null = null, library = catalog) {
   const user = userEvent.setup();
   const view = render(
     <Playground
-      catalog={catalog}
-      entry={entry}
+      catalog={library}
+      entry={library === catalog ? entry : findEntry(library, 'kit')!}
       renderer={renderer()}
       specId="play"
       project={project}
@@ -405,5 +434,72 @@ describe('Playground samples', () => {
     expect(people().map((o) => o.textContent)).toEqual([
       expect.stringContaining('bob@example.com'),
     ]);
+  });
+});
+
+describe('Playground: review findings', () => {
+  it('Width writes only the field the axis lands on', async () => {
+    const width = {
+      $switch: 'level',
+      cases: { high: { $field: 'count' } },
+      default: { $field: 'width' },
+    };
+    const library = catalogOf(SPEC, {
+      ...COMPONENT,
+      sizing: { ...COMPONENT.sizing, width },
+    });
+    const { user } = mount(null, library);
+    written.length = 0;
+    await user.clear(sizeInput('width'));
+    await user.type(sizeInput('width'), '300{Enter}');
+    expect(written).toEqual(['width']);
+  });
+
+  it('Esc that closes an open list is consumed, so the Catalog stays open', async () => {
+    const { user, form } = mount();
+    const tags = within(property(form, 'topics')).getByRole('combobox');
+    await user.click(tags);
+    expect(fireEvent.keyDown(tags, { key: 'Escape' })).toBe(false);
+    await user.click(
+      within(property(form, 'who')).getByRole('button', { name: t('person.add') }),
+    );
+    expect(fireEvent.keyDown(people()[0]!, { key: 'Escape' })).toBe(false);
+    await user.click(
+      within(property(form, 'glyph')).getByRole('button', {
+        name: `glyph: ${t('typed.iconNone')}`,
+      }),
+    );
+    const icon = screen.getByRole('option', { name: 'dot' });
+    expect(fireEvent.keyDown(icon, { key: 'Escape' })).toBe(false);
+  });
+
+  it('a style of another type and a tag of one set keep the other samples', async () => {
+    let open = createTag(emptyOpen(), { id: 'T1', set: 'topics', name: 'Alpha' });
+    const other = { specId: 'play', typeId: 'other' };
+    open = createStyle(open, { id: 'S2', type: other, name: 'Theirs', values: {} });
+    const { user, form } = mount(open);
+    const picker = within(property(form, '$style')).getByRole('combobox');
+    expect(
+      within(picker)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual([t('style.none'), t('catalog.playground.sample.style')]);
+    await user.click(within(property(form, 'areas')).getByRole('combobox'));
+    expect(listed(t('tags.options', { name: 'areas' }))).toHaveLength(3);
+  });
+
+  it('an example style with a tag value is offered without it', () => {
+    const spec = structuredClone(SPEC);
+    Object.assign(spec.layers[0]!.annotationTypes[0]!, {
+      styles: [{ name: 'Tagged', values: { title: 'x', topics: ['some'] } }],
+    });
+    const { form } = mount(null, catalogOf(spec, COMPONENT));
+    expect(property(form, '$style').textContent).toContain('Tagged');
+  });
+
+  it('a table inside an object is named by its own key, not the dotted one', () => {
+    const { form } = mount();
+    expect(tableOf(form, 'specs.tiers').textContent).toContain('tiers');
+    expect(tableOf(form, 'specs.tiers').textContent).not.toContain('specs.tiers');
   });
 });

@@ -63,6 +63,7 @@ export function TagSetField({
   const project = useFieldProject();
   // The merge review's Edit offers only the tags that exist: no create row and no tag settings.
   const drafting = useDraft() !== null;
+  const scratch = useScratchFlag();
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
   if (!project) return null;
@@ -91,6 +92,15 @@ export function TagSetField({
     if (type) ui.configureTags.value = { type, set: field.set };
     reset();
   };
+  const onEscape = (e: KeyboardEvent) => {
+    // In a draft and in the Catalog Playground, Esc closes the list only; the next one cancels the edit (or closes
+    // the Catalog).
+    if ((drafting || scratch) && open) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    setOpen(false);
+  };
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -100,14 +110,7 @@ export function TagSetField({
     } else if (e.key === 'Backspace' && text === '') {
       const last = ids.at(-1);
       if (last !== undefined) actions.unassignTag(annotationId, field.key, last);
-    } else if (e.key === 'Escape') {
-      // In a draft, Esc closes the list only; the next one cancels the edit.
-      if (drafting && open) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-      setOpen(false);
-    }
+    } else if (e.key === 'Escape') onEscape(e);
   };
 
   return (

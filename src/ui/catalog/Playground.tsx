@@ -16,6 +16,7 @@ import {
   rawMessage,
   type ModelMessage,
 } from '../../model';
+import { resolveSizingFields } from '../../model/components/sizing';
 import { sizingFieldKeys } from '../../model/sizeFields';
 import { createScratchProject, type ScratchProject } from '../../store/scratchProject';
 import { drawnArea } from '../../model/components/drawnArea';
@@ -206,14 +207,25 @@ export function Playground({
   // The page mounts the Playground only for a type with a component (`catalogPageLayout`).
   if (component === null || range === null || scratch === null) return null;
 
+  /** Writes the size into the number field the axis lands on with the values drawn, if it is one. */
+  const writeSizeField = (dimension: 'width' | 'height', value: number) => {
+    if (scene === null) return;
+    const { values: drawnValues, instance } = scene;
+    const key = resolveSizingFields(
+      scene.entry.component ?? component,
+      drawnValues,
+      instance.tokens,
+    )[dimension];
+    if (entry.type.fields.some((f) => f.key === key && f.type === 'number'))
+      scratch.write(key!, value);
+  };
   const setDimension = (dimension: 'width' | 'height') => (text: string) => {
     const n = Number(text);
     if (text.trim() === '' || !Number.isFinite(n)) return false;
     const typed = { ...size, [dimension]: n };
     const fixed = clampPlaygroundSize(component, typed, MAX_SCALE)[dimension];
     setManual((current) => ({ ...current, [dimension]: fixed }));
-    const axis = { sizing: component.sizing?.[dimension] };
-    for (const key of sizingFieldKeys(axis, entry.type)) scratch.write(key, fixed);
+    writeSizeField(dimension, fixed);
     return true;
   };
   const reset = () => {

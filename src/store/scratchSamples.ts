@@ -28,21 +28,36 @@ function withSampleStyles(
   const examples = type.styles?.length
     ? type.styles
     : [{ name: t('catalog.playground.sample.style'), values: {} }];
+  // A style holds no tag, so an example's tags are left out.
+  const tagKeys = new Set(
+    type.fields.flatMap((f) => (f.type === 'tagSet' ? [f.key] : [])),
+  );
+  const styleValues = (values: object) =>
+    Object.fromEntries(
+      Object.entries(values).filter(([key]) => !tagKeys.has(key)),
+    ) as TypedValues;
   return examples.reduce(
     (next, example, i) =>
       createStyle(next, {
         id: `${PREFIX}style-${i}`,
         type: ref,
         name: example.name,
-        values: example.values as TypedValues,
+        values: styleValues(example.values),
       }),
     p,
   );
 }
 
-/** Three tags in each tag set the type reads. */
-function withSampleTags(p: Project, type: SpecAnnotationType): Project {
-  const sets = new Set(type.fields.flatMap((f) => (f.type === 'tagSet' ? [f.set] : [])));
+/** Three tags in each tag set the type reads and `own` has no tag in. */
+function withSampleTags(
+  p: Project,
+  type: SpecAnnotationType,
+  own: Project | null,
+): Project {
+  const taken = new Set((own?.tags ?? []).map((tag) => tag.set));
+  const sets = new Set(
+    type.fields.flatMap((f) => (f.type === 'tagSet' && !taken.has(f.set) ? [f.set] : [])),
+  );
   const names = [
     t('catalog.playground.sample.tagOne'),
     t('catalog.playground.sample.tagTwo'),
@@ -57,7 +72,7 @@ function withSampleTags(p: Project, type: SpecAnnotationType): Project {
   return next;
 }
 
-/** `p` with the samples of each kind the open project (`own`) has none of. */
+/** `p` with the samples of what the open project (`own`) lacks: styles of this type, tags of each set it reads. */
 export function withSamples(
   p: Project,
   ref: AnnotationTypeRef,
@@ -65,8 +80,10 @@ export function withSamples(
 ): Project {
   const type = findSpecType(p, ref)?.type;
   if (type === undefined) return p;
-  const styled = own?.styles?.length ? p : withSampleStyles(p, ref, type);
-  return own?.tags?.length ? styled : withSampleTags(styled, type);
+  const styledType = own?.styles?.some(
+    (s) => s.type.specId === ref.specId && s.type.typeId === ref.typeId,
+  );
+  return withSampleTags(styledType ? p : withSampleStyles(p, ref, type), type, own);
 }
 
 /** The annotation without the sample style and tags that `p` no longer has (the project got its own). */
