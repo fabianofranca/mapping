@@ -1,9 +1,8 @@
-import { cleanup, render, screen, within } from '@testing-library/preact';
+import { cleanup, screen, within } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { t } from '../../src/i18n';
 import { locale } from '../../src/store/settings';
-import { DiagnosticsView } from '../../src/ui/DiagnosticsView';
 import { DrawingModeSettings } from '../../src/ui/DrawingModeSettings';
 import { EditorContext } from '../../src/ui/EditorContext';
 import { SelectionPanel } from '../../src/ui/SelectionPanel';
@@ -130,38 +129,6 @@ describe('Container Details: drawing mode', () => {
   it('with no declared modes the field does not appear', () => {
     setup(sampleProject());
     expect(screen.queryByLabelText(t('drawingMode.label'))).toBeNull();
-  });
-});
-
-describe('Diagnostics: drawing mode', () => {
-  it('a stored, undeclared mode is warned about and stays stored', () => {
-    const harness = createHarness({
-      ...projectWithModes(),
-      drawingMode: { mode: 'solar' },
-    });
-    render(
-      <EditorContext.Provider value={harness.context}>
-        <DiagnosticsView />
-      </EditorContext.Provider>,
-    );
-    const region = screen.getByRole('region', { name: t('diagnostics.drawingMode') });
-    expect(
-      within(region).getByText(t('diagnostics.modeUndeclared', { mode: 'solar' })),
-    ).toBeTruthy();
-    expect(t('diagnostics.modeUndeclared', { mode: 'solar' })).toContain('solar');
-    expect(harness.project().drawingMode).toEqual({ mode: 'solar' });
-  });
-
-  it('with no undeclared mode the section does not appear', () => {
-    const harness = createHarness(projectWithModes());
-    render(
-      <EditorContext.Provider value={harness.context}>
-        <DiagnosticsView />
-      </EditorContext.Provider>,
-    );
-    expect(
-      screen.queryByRole('region', { name: t('diagnostics.drawingMode') }),
-    ).toBeNull();
   });
 });
 

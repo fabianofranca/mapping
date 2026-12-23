@@ -79,7 +79,7 @@ export function InconsistentProjectDialog({
       size="md"
       actions={
         <>
-          <span class="muted diagnostics-status" role="status">
+          <span class="muted copy-status" role="status">
             {copied === true
               ? t('inconsistent.copied')
               : copied === false

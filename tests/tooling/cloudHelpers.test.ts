@@ -1355,7 +1355,7 @@ describe('settle, openWindow, drag, setViewport and find (stage #1148, TR2)', ()
       const mod = await load();
       const a = fakeWindowPage({});
       await expect(mod.openWindow(a.page, 'unknown')).rejects.toThrow(
-        /unknown.*tree.*details.*incomplete.*diagnostics.*proposals.*notices.*comments.*catalog/s,
+        /unknown.*tree.*details.*incomplete.*proposals.*comments.*catalog/s,
       );
       expect(a.clicks).toEqual([]);
     });

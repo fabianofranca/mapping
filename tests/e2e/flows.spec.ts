@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import JSZip from 'jszip';
 import { join } from 'node:path';
+import { accessibilityZip } from './accessibilityFixture';
 import {
   addImage,
   applySpecialization,
@@ -152,12 +153,12 @@ test('desktop: tool windows open, resize and are remembered', async ({ page }) =
   await page.keyboard.press('Control+Shift+Digit5');
   await expect(incomplete).toBeVisible();
 
-  // The bottom window has one tab per window (R7): Incomplete (5) and Diagnostics (6).
-  await page.keyboard.press('Control+Shift+Digit6');
-  await expect(page.getByRole('region', { name: 'Diagnostics' })).toBeVisible();
-  await expect(incomplete).toBeHidden();
-  await page.getByRole('tab', { name: 'Incomplete' }).click();
-  await expect(incomplete).toBeVisible();
+  // Stage #5758 (B2): 6 and 8 answer no window; Incomplete stays.
+  for (const digit of ['6', '8']) {
+    await page.keyboard.press(`Control+Shift+Digit${digit}`);
+    await expect(incomplete).toBeVisible();
+    await expect(page.locator('.tool-window-bottom')).toHaveCount(1);
+  }
 
   // Ctrl+Shift+arrows resize the focused window, in steps of 16px.
   const width = () =>
@@ -174,6 +175,25 @@ test('desktop: tool windows open, resize and are remembered', async ({ page }) =
   await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
   await expect(incomplete).toBeVisible();
   expect(await width()).toBe(before + 16);
+});
+
+test('the status bar count of accessibility notices opens nothing', async ({ page }) => {
+  await page.goto('/');
+  await page
+    .locator('input[type=file][accept^=".zip"]:not([data-library-zip])')
+    .setInputFiles({
+      name: 'accessibility.zip',
+      mimeType: 'application/zip',
+      buffer: await accessibilityZip(),
+    });
+  await expect(page.locator('main canvas').first()).toBeVisible();
+  const count = page
+    .getByRole('contentinfo', { name: 'Status bar' })
+    .getByText(/^Notices: \d+$/);
+  await expect(count).toBeVisible();
+  await expect(page.locator('.tool-window-bottom')).toHaveCount(0);
+  await count.click();
+  await expect(page.locator('.tool-window-bottom')).toHaveCount(0);
 });
 
 // The List window is gone: a profile that stored it opens with the bottom panel closed, and its

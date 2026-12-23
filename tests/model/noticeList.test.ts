@@ -10,7 +10,7 @@ import {
 import { noticeProject } from '../components/noticeFixtures';
 
 // Notices helpers (stage #486, AV3; stage #2085): the notices of an annotation, the review's
-// notices and the count of the Notices window (annotations with an accessibility warning).
+// notices and the count of the status bar (annotations with an accessibility warning).
 
 const finding = (annotationId: string): AuditFinding => ({
   code: 'touch-target-small',

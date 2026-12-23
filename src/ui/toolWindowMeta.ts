@@ -25,8 +25,6 @@ const META: Readonly<Record<ToolWindowId, ToolWindowMeta>> = {
   details: { icon: 'panelRight', title: () => t('panel.details') },
   conversation: { icon: 'chat', title: () => t('conversation.title') },
   incomplete: { icon: 'checklist', title: () => t('incomplete.title') },
-  notices: { icon: 'warning', title: () => t('notices.title') },
-  diagnostics: { icon: 'diagnostics', title: () => t('diagnostics.title') },
   proposals: { icon: 'proposal', title: () => t('proposals.title') },
   comments: { icon: 'chat', title: () => t('comments.title') },
   history: { icon: 'history', title: () => t('history.title') },
@@ -45,10 +43,7 @@ export function toolWindowShortcut(id: ToolWindowId): string | null {
   return n === null ? null : `Ctrl+Shift+${n}`;
 }
 
-/**
- * Windows of one side, in the order of `TOOL_WINDOWS` (that of the tabs: Notices sits between
- * Incomplete and Diagnostics, although its shortcut is 8).
- */
+/** Windows of one side, in the order of `TOOL_WINDOWS` (that of the tabs). */
 export function windowsOfSide(side: ToolWindowSide): readonly ToolWindowId[] {
   return TOOL_WINDOWS.filter(
     (id) => WINDOW_SIDE[id] === side && isToolWindowAvailable(id),
@@ -56,20 +51,17 @@ export function windowsOfSide(side: ToolWindowSide): readonly ToolWindowId[] {
 }
 
 /**
- * Counter of a window's tab: the pending items in Incomplete, the annotations with an accessibility
- * warning in Notices, the new proposals (informational, highlighted) in Proposals and the open threads in
- * Comments.
+ * Counter of a window's tab: the pending items in Incomplete, the new proposals (informational,
+ * highlighted) in Proposals and the open threads in Comments.
  */
 export function windowBadge(
   id: ToolWindowId,
   incomplete: number,
   freshProposals: number,
-  audited = 0,
   openThreads = 0,
 ): { readonly badge?: string; readonly badgeTone?: 'muted' | 'info' } {
   const counts: Partial<Record<ToolWindowId, number>> = {
     incomplete,
-    notices: audited,
     comments: openThreads,
   };
   const count = counts[id] ?? 0;

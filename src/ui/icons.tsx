@@ -141,7 +141,6 @@ const SHAPES = {
   checklist: {
     d: ['m2.5 4.5 1 1 2-2', 'm2.5 10.5 1 1 2-2', 'M8 4.5h5.5', 'M8 10.5h5.5'],
   },
-  diagnostics: { d: ['M2 8h3l2-4.5 2 9 2-4.5h3'] },
   specialization: {
     d: [
       'M2.5 2.5h4.5v4.5h-4.5Z',
