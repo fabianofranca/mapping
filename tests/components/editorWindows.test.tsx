@@ -244,7 +244,7 @@ describe('zoom and minimap', () => {
   });
 });
 
-describe('Conversation window (CV1)', () => {
+describe('Comment window (CV1)', () => {
   function renderColumns() {
     const harness = createHarness(sampleProject());
     const panel = {
@@ -261,7 +261,7 @@ describe('Conversation window (CV1)', () => {
 
   afterEach(() => hideToolWindow('conversation'));
 
-  it('Details and Conversation share the right column, Conversation below with a splitter', () => {
+  it('Details and Comment share the right column, Comment below with a splitter', () => {
     showToolWindow('conversation');
     const { container } = renderColumns();
     const columns = container.querySelectorAll('[data-tool-column]');
@@ -280,7 +280,7 @@ describe('Conversation window (CV1)', () => {
     ).toBeTruthy();
   });
 
-  it('with only Conversation open it takes the column', () => {
+  it('with only Comment open it takes the column', () => {
     hideToolWindow('details');
     showToolWindow('conversation');
     const { container } = renderColumns();

@@ -18,21 +18,21 @@ import type { ProjectLocation } from './projects';
 import { writeNewFile } from './proposalStore';
 import { compareByCreated } from './shared';
 
-// Conversations on disk (Comments stage, CM6): `comments/<id>.json` (open) and
+// Comments on disk (Comments stage, CM6): `comments/<id>.json` (open) and
 // `comments/resolved/<id>.json` (resolved). The server reads both folders and merges the copies of the
-// same conversation (decision 7); it writes only the new file of `open_thread` and the addition of a
+// same comment (decision 7); it writes only the new file of `open_thread` and the addition of a
 // message in `comments/<id>.json`, with `revision + 1`. It NEVER writes in `comments/resolved/` nor
 // resolves, reopens or deletes: that belongs to the person, in the app. Like the proposal, the write checks the
 // file's text immediately before and, if the app changed the file in the meantime, rereads and redoes it.
 
-/** A conversation file larger than this is refused, so memory is not exhausted. */
+/** A comment file larger than this is refused, so memory is not exhausted. */
 const MAX_THREAD_BYTES = 16 * 1024 * 1024;
 /** Attempts of an addition when the file changes between the read and the write. */
 const MAX_ATTEMPTS = 3;
 
 export interface StoredThread {
   readonly id: string;
-  /** The conversation with the two copies already merged (`mergeThreadCopies`). */
+  /** The comment with the two copies already merged (`mergeThreadCopies`). */
   readonly thread: Thread;
 }
 
@@ -73,7 +73,7 @@ async function idsIn(location: ProjectLocation, folder: string): Promise<string[
   );
 }
 
-/** Ids of all the project's conversations (open and resolved), in alphabetical order, without reading the files. */
+/** Ids of all the project's comments (open and resolved), in alphabetical order, without reading the files. */
 export async function listThreadIds(location: ProjectLocation): Promise<string[]> {
   const [open, resolved] = await Promise.all([
     idsIn(location, COMMENTS_DIR),
@@ -131,7 +131,7 @@ function parseCopy(id: string, copy: Copy | null): Parsed | null {
 const isThread = (parsed: Parsed | null): parsed is Thread =>
   parsed !== null && !('error' in parsed);
 
-/** Merges the copies; if one exists and is not readable, its error (the conversation is not rewritten). */
+/** Merges the copies; if one exists and is not readable, its error (the comment is not rewritten). */
 function mergeCopies(id: string, copies: Copies): MergedThread | { error: string } {
   const open = parseCopy(id, copies.open);
   const resolved = parseCopy(id, copies.resolved);
@@ -160,7 +160,7 @@ function readFailure(error: unknown): string {
       : String(error);
 }
 
-/** All the project's conversations; the unreadable ones come in `broken`. Creation order. */
+/** All the project's comments; the unreadable ones come in `broken`. Creation order. */
 export async function listStoredThreads(
   roots: Roots,
   location: ProjectLocation,
@@ -189,7 +189,7 @@ export async function listStoredThreads(
   return { threads, broken };
 }
 
-/** A conversation, with the copies merged; `thread-not-found` or `invalid-thread`. */
+/** A comment, with the copies merged; `thread-not-found` or `invalid-thread`. */
 export async function readStoredThread(
   roots: Roots,
   location: ProjectLocation,
@@ -213,7 +213,7 @@ function mergedOrThrow(id: string, copies: Copies): Thread {
 }
 
 /**
- * Writes the new conversation in `comments/<id>.json`: a temporary file + `link`, which never
+ * Writes the new comment in `comments/<id>.json`: a temporary file + `link`, which never
  * overwrites (fails with `EEXIST` if the destination already exists).
  */
 export async function writeNewThread(
@@ -232,12 +232,12 @@ export async function writeNewThread(
 const sameText = (a: Copy | null, b: Copy | null): boolean => a?.text === b?.text;
 
 /**
- * Appends to the conversation: reads the two copies, lets `transform` compute the new conversation on the
+ * Appends to the comment: reads the two copies, lets `transform` compute the new comment on the
  * disk version (it may refuse with a `ToolError`) and, immediately before writing, checks that
  * the files are still as they were read. If the app (or another person) changed something in the meantime, rereads and
  * redoes it; with no success in `MAX_ATTEMPTS`, `revision-conflict`. The write is always in
  * `comments/<id>.json` (the app moves the file between folders and deletes the other copy on its next
- * write). A `transform` that returns the same conversation writes nothing.
+ * write). A `transform` that returns the same comment writes nothing.
  */
 export async function updateStoredThread(
   roots: Roots,
@@ -277,7 +277,7 @@ export async function updateStoredThread(
 
 /**
  * Cheap signature of the two folders (name, size and date of the files), so
- * `wait_for_comment` only rereads the conversations when something changed.
+ * `wait_for_comment` only rereads the comments when something changed.
  */
 export async function commentsSignature(location: ProjectLocation): Promise<string> {
   const parts: string[] = [];

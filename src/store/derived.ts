@@ -154,8 +154,8 @@ export interface EditorDerived {
   /** How many annotations are incomplete in the project (all layers). */
   readonly incompleteCount: ReadonlySignal<number>;
   /**
-   * How many annotations have an accessibility warning (`touch-target-small` or `touch-target-overlap`; Notices window tab and status bar;
-   * without filters).
+   * How many annotations have an accessibility warning (`touch-target-small` or `touch-target-overlap`;
+   * status bar; without filters).
    */
   readonly auditedCount: ReadonlySignal<number>;
   /**
@@ -258,7 +258,7 @@ export interface EditorDerived {
   readonly pendingImageOrigins: ReadonlySignal<readonly RemoteImageOrigin[]>;
   /** Types with a component from the applied specializations, for the palette. */
   readonly componentTypes: ReadonlySignal<readonly ComponentType[]>;
-  /** Drawing notices of each marking that has any (Diagnostics). */
+  /** Drawing notices of each marking that has any (for the problem report). */
   readonly componentWarnings: ReadonlySignal<
     readonly {
       readonly markingId: string;
@@ -1433,7 +1433,7 @@ export interface ReviewDerived {
   readonly committedProject: ReadonlySignal<Project | null>;
   /**
    * `shownProject` before the page cut (stage #883): the same project in view, with every page. The
-   * conversations resolve their anchors against it, so a conversation on another page is not an
+   * comments resolve their anchors against it, so a comment on another page is not an
    * orphan and going to it can switch the page (`ThreadSources.project`).
    */
   readonly shownAcrossPages: ReadonlySignal<Project | null>;

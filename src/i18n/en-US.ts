@@ -267,7 +267,6 @@ export const enUS = {
   'annotation.ownerEmpty':
     'No options: create an annotation on this marking whose type accepts this one (for free ones, in another layer) so you can link this one to it.',
   'annotation.linkedTo': '↳ of {name}',
-  'annotation.linkedToRole': '↳ of {name} ({role})',
   'annotation.linkedHeading': 'Linked',
   'annotation.referencedByHeading': 'Referenced by',
   'annotation.referencedByItem': '{source} (in {marking})',
@@ -988,7 +987,7 @@ export const enUS = {
   'citation.group.people': 'People',
   'citation.mentionLabel': '{name}, mention',
   'drawingLink.elsewhere': 'This link points to an item that is not in this project.',
-  // CM5-D: Cited in, selection filter and proposal in the conversation
+  // CM5-D: Cited in, selection filter and proposal in the comment
   'thread.citedIn': 'Cited in',
   'comments.filter.citesSelection': 'Citing selection',
   'comments.filter.citesSelectionHint':
@@ -1034,11 +1033,6 @@ export const enUS = {
   'about.remoteImages': 'Remote images',
   'about.remoteImagesValue': '{count} allowed origins in this browser',
   'about.errors': 'Errors in this session: {count}',
-  'diagnostics.imageReason.blocked-consent': 'origin not allowed',
-  'diagnostics.imageReason.invalid': 'address not accepted',
-  'diagnostics.imageReason.failed': 'failed to load',
-  'diagnostics.imageReason.too-large': 'image too large',
-  'diagnostics.imageReason.timeout': 'took too long',
   'about.copy': 'Copy',
   'home.projects': 'Projects',
   'home.sideLabel': 'Home',

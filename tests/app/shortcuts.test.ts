@@ -75,7 +75,7 @@ describe('editor shortcuts', () => {
   });
 
   // Ctrl+Shift+number is the official shortcut.
-  it('the Conversation window has no number: no digit toggles it', () => {
+  it('the Comment window has no number: no digit toggles it', () => {
     for (let n = 0; n <= 9; n++) {
       const found = shortcutFor(key(String(n), { ctrl: true, shift: true }));
       expect(found).not.toEqual({ kind: 'toggle-window', window: 'conversation' });

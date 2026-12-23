@@ -120,9 +120,9 @@ export interface EditorUi {
   /** Review: before/after comparison of the replaced image open (image id). */
   readonly compareImage: Signal<string | null>;
   /**
-   * The Conversation window's target (stage #1881, decision 6): a chosen conversation or a new
+   * The Comment window's target (stage #1881, decision 6): a chosen comment or a new
    * one in draft. It does not follow the selection and is never saved; it changes when another
-   * conversation opens, on Cancel of a draft and when the conversation is deleted.
+   * comment opens, on Cancel of a draft and when the comment is deleted.
    */
   readonly conversation: Signal<ConversationTarget | null>;
   /**
@@ -165,7 +165,7 @@ export interface ArmedComment {
   readonly mode: EditorMode;
 }
 
-/** What the Conversation window shows: a conversation, or a new one in draft (not yet saved). */
+/** What the Comment window shows: a comment, or a new one in draft (not yet saved). */
 export type ConversationTarget =
   | { readonly kind: 'thread'; readonly id: string }
   | { readonly kind: 'new'; readonly anchor: ThreadAnchor };

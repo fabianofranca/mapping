@@ -522,7 +522,7 @@ describe('CitationEditor › in the proposal review (decision 15)', () => {
     expect(names.length).toBeGreaterThan(0);
   });
 
-  it('Cite in the conversation on such a target is disabled with the hint', async () => {
+  it('Cite in the comment on such a target is disabled with the hint', async () => {
     await openReview();
     const only = screen.getByTestId('only') as HTMLButtonElement;
     expect(only.disabled).toBe(true);
@@ -530,7 +530,7 @@ describe('CitationEditor › in the proposal review (decision 15)', () => {
     expect((screen.getByTestId('existing') as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it('proposals and conversations that exist stay citable (only preview-only items are disabled)', async () => {
+  it('proposals and comments that exist stay citable (only preview-only items are disabled)', async () => {
     function Probe() {
       const actions = useCiteActions();
       const targets = {

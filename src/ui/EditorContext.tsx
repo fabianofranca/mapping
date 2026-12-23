@@ -216,7 +216,7 @@ export function createEditorContextValue(
       copyId: session.storage.copyId ?? null,
       identity: session.who.effective,
       proposals: session.proposals.list,
-      // The anchors resolve on every page: a conversation on another page is not an orphan.
+      // The anchors resolve on every page: a comment on another page is not an orphan.
       project: review.derived.shownAcrossPages,
       pageId: session.page.id,
       people: session.peopleLookup,

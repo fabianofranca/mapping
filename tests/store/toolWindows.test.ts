@@ -434,7 +434,7 @@ describe('malformed stored layout (#943)', () => {
   });
 });
 
-describe('Conversation window (right column)', () => {
+describe('Comment window (right column)', () => {
   const reset2 = () => {
     hideToolWindow('conversation');
     resetConversationWindowHeight(800);

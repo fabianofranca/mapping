@@ -45,7 +45,7 @@ interface EditorWindowsProps {
 
 /**
  * Each window, with its own header.
- * `stacked`: the window shares the column with another (Conversation below Details).
+ * `stacked`: the window shares the column with another (Comment below Details).
  */
 function Window({
   id,
@@ -197,7 +197,7 @@ export function EditorWindows({ panel, onSelect, canvas }: EditorWindowsProps) {
           {bottom && toolWindow(bottom)}
         </div>
         {right.length > 0 && (
-          // The width belongs to the column: stacked Details and Conversation share it.
+          // The width belongs to the column: stacked Details and Comment share it.
           <div
             class="tool-column tool-column-right"
             data-tool-column

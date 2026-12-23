@@ -1,6 +1,6 @@
 import { signal, type ReadonlySignal } from '@preact/signals';
 
-// Remote image failures and blocks in Diagnostics (RI3). In memory, per session.
+// Remote image failures and blocks, for the problem report (RI3). In memory, per session.
 export type RemoteImageIssueReason =
   'blocked-consent' | 'invalid' | 'failed' | 'too-large' | 'timeout';
 
@@ -46,8 +46,8 @@ export const remoteImageIssues: ReadonlySignal<readonly RemoteImageIssue[]> = is
 
 /**
  * Records a remote image failure or block. Each URL appears once, in the order of its
- * first time; if the reason changes (e.g. "address not accepted" becomes "did not load" after the
- * person turns on a Privacy switch), the row gets the new reason in the same place.
+ * first time; if the reason changes (e.g. `invalid` becomes `failed` after the person turns on a
+ * Privacy switch), the entry gets the new reason in the same place.
  */
 export function reportRemoteImageIssue(
   url: string,
@@ -66,8 +66,8 @@ export function reportRemoteImageIssue(
 }
 
 /**
- * Removes the URL from the list: it came to be drawn in this session (it loaded), so Diagnostics
- * should no longer say it was not shown. The rows below move up and the index follows.
+ * Removes the URL from the list: it came to be drawn in this session (it loaded), so the report
+ * should no longer count it as not shown. The entries below move up and the index follows.
  */
 export function resolveRemoteImageIssue(url: string): void {
   const at = issueIndex.get(url);

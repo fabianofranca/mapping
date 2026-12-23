@@ -36,7 +36,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Canvas bar', () => {
-  it('has no conversations (bubble) button: "Comments" lives in the filter', async () => {
+  it('has no comments (bubble) button: "Comments" lives in the filter', async () => {
     const h = await setup();
     mount(h, <CommentButton />);
     expect(screen.queryByRole('button', { name: 'Conversations' })).toBeNull();
@@ -125,7 +125,7 @@ describe('canvas context menu', () => {
     expect(composingAnchor(h.ui)).toEqual({ kind: 'marking', id: 'M1' });
   });
 
-  it('Comment and Comment here open the Conversation window, not Details', async () => {
+  it('Comment and Comment here open the Comment window, not Details', async () => {
     const h = await setup();
     const menus = [
       {

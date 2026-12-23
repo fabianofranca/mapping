@@ -22,7 +22,7 @@ import { toolWindowMeta } from './toolWindowMeta';
 // Docked tool window (B1 and B2): 32px header with a title and actions,
 // scrolling body and an 8px drag divider. The size lives in the UI state
 // (`store/toolWindows`), not in the project. The width of a side belongs to the column that holds
-// its windows (`EditorWindows`); the Conversation window, when below Details,
+// its windows (`EditorWindows`); the Comment window, when below Details,
 // also gets a horizontal divider and its own height.
 
 interface ToolWindowProps {
@@ -176,8 +176,8 @@ function columnHeight(el: Element): number {
 }
 
 /**
- * Horizontal divider between Details and the Conversation: dragging up grows the
- * Conversation, double click returns to the default height. Same drag as the side divider.
+ * Horizontal divider between Details and the Comment: dragging up grows the
+ * Comment, double click returns to the default height. Same drag as the side divider.
  */
 function ToolSplitter({ name }: { readonly name: string }) {
   const onPointerDown = (e: PointerEvent) => {

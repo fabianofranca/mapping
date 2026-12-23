@@ -161,7 +161,7 @@ describe('DeletePageDialog: the deliberate delete of the open page', () => {
   });
 });
 
-describe('DeletePageDialog: point conversations of the page', () => {
+describe('DeletePageDialog: point comments of the page', () => {
   const point = (id: string, pageId: string): Thread =>
     sampleThread({
       id,
@@ -179,7 +179,7 @@ describe('DeletePageDialog: point conversations of the page', () => {
     return { ...s, id };
   }
 
-  it('the move and discard forms say how many conversations lose their place', async () => {
+  it('the move and discard forms say how many comments lose their place', async () => {
     const { harness, id } = await withThreads(0);
     await openDialog(harness, { kind: 'deletePage', id });
     expect(

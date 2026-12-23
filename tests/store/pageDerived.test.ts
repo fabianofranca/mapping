@@ -231,7 +231,7 @@ describe('perspectives and pages', () => {
   });
 });
 
-describe('conversations and pages', () => {
+describe('comments and pages', () => {
   it('anchors resolve across pages while the pins only draw the open page', async () => {
     const { session, editor } = await setup();
     const onOther = sampleThread({ anchor: { kind: 'marking', id: 'M5' } });
@@ -243,7 +243,7 @@ describe('conversations and pages', () => {
       identity: signal(null),
       project: editor.review.derived.shownAcrossPages,
     });
-    // On PG1 (the open page) the conversation is on PG2 (M5): found, not an orphan, but no pin yet.
+    // On PG1 (the open page) the comment is on PG2 (M5): found, not an orphan, but no pin yet.
     expect(derived.entries.value[0]?.resolution.orphan).toBe(false);
     expect(derived.rows.value).toHaveLength(1);
     expect(derived.pins.value).toEqual([]);

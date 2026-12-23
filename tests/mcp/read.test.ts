@@ -1140,7 +1140,7 @@ describe('resources and instructions', () => {
     ]);
     const readOnly = tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name);
     expect(readOnly).not.toContain('create_project');
-    // The only tools that write anything: the empty project, the proposals, the conversations (never mapping.json) and the icons file of a library package.
+    // The only tools that write anything: the empty project, the proposals, the comments (never mapping.json) and the icons file of a library package.
     const writers = tools.filter((t) => !t.annotations?.readOnlyHint).map((t) => t.name);
     expect(writers.sort()).toEqual([
       'create_project',
