@@ -1,8 +1,8 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/preact';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../src/i18n';
-import { clearReportedErrors, reportedErrors } from '../../src/utils/report';
+import { clearReportedErrors, reportedErrors, reportError } from '../../src/utils/report';
 
 const controller = vi.hoisted(() => ({
   createFolderProject: vi.fn(),
@@ -938,4 +938,43 @@ describe('Home: Abrir biblioteca (B5)', () => {
       expect((await screen.findByRole('alert')).textContent).toBe(text);
     },
   );
+});
+
+describe('Home: Settings › About', () => {
+  const openAbout = async () => {
+    const user = userEvent.setup();
+    render(<Home />);
+    await user.click(screen.getByRole('button', { name: t('settings.title') }));
+    const about = await screen.findByRole('region', {
+      name: t('about.title'),
+      hidden: true,
+    });
+    return { user, about };
+  };
+
+  beforeEach(() => {
+    clearReportedErrors();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+
+  it('copies the errors with no project open, and shows the live count', async () => {
+    const writeText = vi.fn<(text: string) => Promise<void>>(async () => undefined);
+    const { user, about } = await openAbout();
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+    expect(within(about).getByText(t('about.intro'))).toBeTruthy();
+    expect(within(about).getByText(t('about.errors', { count: 0 }))).toBeTruthy();
+    await act(async () => reportError('window', new Error('loose promise')));
+    expect(within(about).getByText(t('about.errors', { count: 1 }))).toBeTruthy();
+
+    await user.click(
+      within(about).getByRole('button', { name: t('about.copy'), hidden: true }),
+    );
+    const text = writeText.mock.calls[0]?.[0] ?? '';
+    expect(text).toContain('\nstorage: -\n');
+    expect(text).toContain('[window] loose promise');
+    expect(within(about).getByText(t('diagnostics.copied'))).toBeTruthy();
+  });
 });
