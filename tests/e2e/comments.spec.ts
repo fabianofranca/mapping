@@ -29,6 +29,24 @@ async function pins(host: Locator): Promise<number> {
   return Number((await host.getAttribute('data-pins')) ?? 0);
 }
 
+test('New in the Comments section of Details opens the draft on the selected item', async ({
+  page,
+}) => {
+  await createProject(page, 'Comments');
+  await addImage(page);
+  await setIdentity(page);
+  const host = page.locator('.canvas-host');
+  await drawMarking(page, await canvasPoint(page));
+  await page
+    .locator('[data-window="details"]')
+    .getByRole('button', { name: 'New', exact: true })
+    .click();
+  const composer = page.getByRole('textbox', { name: /Comment as Marina Alves/ });
+  await composer.fill('Started in Details');
+  await composer.press('Control+Enter');
+  await expect.poll(() => pins(host)).toBe(1);
+});
+
 test('the pins are born shown, Comment opens the draft and the click on the pin opens the conversation', async ({
   page,
 }) => {
@@ -416,7 +434,7 @@ async function settledSelectionBox(
   return { x: hostBox.x + left + width / 2, y: hostBox.y + top + height / 2 };
 }
 
-test('with no identity, New conversation, Comment and the menu Comment lead to the notice with the focus', async ({
+test('with no identity, Comment and the menu Comment lead to the notice with the focus', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -439,14 +457,7 @@ test('with no identity, New conversation, Comment and the menu Comment lead to t
     await expect(notice).toBeInViewport();
   };
 
-  // (1) New conversation, in the Comments window.
-  await page.keyboard.press('Control+Shift+Digit0');
-  await page.getByRole('button', { name: 'New comment' }).click();
-  await expectNotice();
-
-  // (2) Conversation window closed: the armed Comment, then the click on the selected marking.
-  await page.getByRole('button', { name: 'Close the Comment window' }).click();
-  await expect(notice).toBeHidden();
+  // (1) The armed Comment at the top, then the click on the selected marking.
   const center = await settledSelectionBox(page, host);
   await page.getByRole('button', { name: 'Comment', exact: true }).first().click();
   await page.mouse.click(center.x, center.y);
@@ -455,7 +466,7 @@ test('with no identity, New conversation, Comment and the menu Comment lead to t
   ).toBeVisible();
   await expectNotice();
 
-  // (3) The Comment of the ⋯ of the style field.
+  // (2) The Comment of the ⋯ of the style field.
   await page
     .getByRole('button', { name: /Actions for field style/i })
     .first()
