@@ -2022,26 +2022,50 @@ button.layer-group-label:hover {
   min-width: 0;
 }
 
-/* Authorship lines under the identity block (stage #4196): "Created by <face> Name · when". */
+/*
+ * Authorship line under the identity block (stage #4196): "Created by <face> Name · when" and
+ * "Edited by …" side by side; the second wraps when the panel is too narrow (stage #5758).
+ */
 .authorship {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+  row-gap: var(--space-1);
   font: var(--t-text-small);
   color: var(--color-text-muted);
 }
 
 .authorship-row {
   display: flex;
-  flex-wrap: wrap;
+  flex: none;
   align-items: center;
   gap: var(--space-1);
-  min-width: 0;
+  white-space: nowrap;
 }
 
 .authorship-name {
   color: var(--color-text);
-  overflow-wrap: anywhere;
+}
+
+/* The read of `useAuthorshipFit`: the width of one row with the names, in either form. */
+.authorship.is-measuring {
+  flex-wrap: nowrap;
+  width: max-content;
+}
+
+.authorship.is-measuring [hidden] {
+  display: block;
+}
+
+/* The circle as a button (compact form): a bigger target that takes no more room in the line. */
+.face-tip-button {
+  display: inline-flex;
+  margin: calc(-1 * var(--space-1));
+  padding: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  cursor: pointer;
 }
 
 .layer-icon {
