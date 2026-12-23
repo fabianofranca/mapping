@@ -210,6 +210,21 @@
         ]
       },
       "hasTags": { "$gt": [{ "$tags": "tags" }, 0] },
+      "chipRoom": {
+        "$div": [
+          {
+            "$sub": [
+              { "$size": "width" },
+              { "$add": [44, { "$mul": [12, { "$tags": "tags" }] }] }
+            ]
+          },
+          {
+            "$if": { "$or": [{ "$has": "title" }, { "$var": "blank" }] },
+            "then": 2,
+            "else": 1
+          }
+        ]
+      },
       "first": { "$lte": [{ "$field": "$index" }, 0] },
       "showHead": {
         "$or": [
@@ -345,7 +360,22 @@
                   {
                     "type": "frame",
                     "name": "chip",
-                    "visible": { "$has": "$style.name" },
+                    "visible": {
+                      "$and": [
+                        { "$has": "$style.name" },
+                        {
+                          "$or": [
+                            { "$not": { "$var": "compact" } },
+                            { "$gte": [{ "$var": "chipRoom" }, 30] }
+                          ]
+                        }
+                      ]
+                    },
+                    "maxWidth": {
+                      "$if": { "$var": "compact" },
+                      "then": { "$var": "chipRoom" },
+                      "else": 100000
+                    },
                     "layout": {
                       "type": "row",
                       "gap": 6,
@@ -382,9 +412,25 @@
                           "size": 11,
                           "weight": 600,
                           "lineHeight": 14,
-                          "wrap": "none"
+                          "wrap": "none",
+                          "ellipsis": { "$var": "compact" }
                         },
-                        "width": "hug"
+                        "width": "hug",
+                        "maxWidth": {
+                          "$if": { "$var": "compact" },
+                          "then": {
+                            "$max": [
+                              1,
+                              {
+                                "$sub": [
+                                  { "$var": "chipRoom" },
+                                  { "$if": { "$has": "icon" }, "then": 36, "else": 30 }
+                                ]
+                              }
+                            ]
+                          },
+                          "else": 100000
+                        }
                       }
                     ]
                   },
@@ -466,6 +512,7 @@
                     "direction": "row",
                     "gap": 4,
                     "width": "hug",
+                    "height": "hug",
                     "visible": { "$and": [{ "$var": "hasTags" }, { "$var": "compact" }] },
                     "template": {
                       "type": "frame",

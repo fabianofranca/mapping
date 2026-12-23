@@ -384,6 +384,23 @@ const FILLED = {
   '$tags:tags': tagRows([{ name: 'a', color: '#1D4ED8' }]),
 };
 
+/**
+ * The compact card without what A2 of #5789 changed on purpose: the ellipsis of the chip's name and the hugging height
+ * (and so the vertical position) of the tag dots.
+ */
+function withoutCompactLineFix(node: SceneNode): unknown {
+  const copy: Record<string, unknown> = { ...node };
+  if (node.name === 'chip-name' && node.type === 'text') {
+    copy.style = { ...node.style, ellipsis: undefined };
+  }
+  if (node.name === 'tag-dots') {
+    delete copy.transform;
+    delete copy.height;
+  }
+  if ('children' in node) copy.children = node.children.map(withoutCompactLineFix);
+  return copy;
+}
+
 describe('the old looks draw the same after the conversion', () => {
   it.each([
     ['sticky', 'sticky', 'system', ['light']],
@@ -392,9 +409,13 @@ describe('the old looks draw the same after the conversion', () => {
     ['compact', 'compact card', 'light', ['light', 'dark']],
   ] as const)('%s is the same scene as %s / %s', (card, noteType, theme, modes) => {
     for (const mode of modes) {
-      expect(scene(component, { noteType, theme }, mode)).toEqual(
-        scene(oldComponent, { card }, mode),
-      );
+      const now = scene(component, { noteType, theme }, mode);
+      const before = scene(oldComponent, { card }, mode);
+      if (noteType === 'compact card') {
+        expect(withoutCompactLineFix(now)).toEqual(withoutCompactLineFix(before));
+      } else {
+        expect(now).toEqual(before);
+      }
     }
   });
 });
