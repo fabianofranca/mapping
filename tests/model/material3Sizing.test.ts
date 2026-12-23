@@ -4,6 +4,8 @@
 // keep their `sizing` (decision 20).
 import { describe, expect, it } from 'vitest';
 import { sizeFieldsOf } from '../../src/model';
+import { measureComponent } from '../../src/model/components/instantiate';
+import { defaultValues } from '../../src/model/libraryDrawing';
 import type { FieldValues } from '../../src/model/components/componentFormat';
 import {
   resolveSizing,
@@ -11,8 +13,8 @@ import {
   type SizingAxis,
 } from '../../src/model/components/sizing';
 import { base, catalog, component, put } from '../support/material3Adoption';
-import { entryOf } from '../support/material3Fitted';
-import { files } from '../support/material3Library';
+import { catalog as fitted, entryOf } from '../support/material3Fitted';
+import { files, instantiateOptions } from '../support/material3Library';
 import otherSizing from '../fixtures/material3-other-sizing.json';
 
 type Spec = number | string;
@@ -63,9 +65,9 @@ const WRAP: Record<string, Partial<Record<SizingAxis, Spec>>> = {
   // Compose's pager takes the available width also when it wraps (#5569).
   'horizontal-pager': { width: 'fill' },
   'search-bar': { height: 64 },
-  // The height by style (outlined 64 / 84 with supporting text, else 56 / 76), here the plain `filled` one.
-  'text-field': { height: 56 },
-  'secure-text-field': { height: 56 },
+  // C3 of #5493: the text fields hug their content (the supporting text wraps and grows them) and wrap it at their width.
+  'text-field': { width: 'min-content' },
+  'secure-text-field': { width: 'min-content' },
 };
 const wrapOf = (id: string, axis: SizingAxis): Spec => WRAP[id]?.[axis] ?? 'hug';
 
@@ -148,8 +150,15 @@ describe('the 22 types: the sizing follows the Width/Height option (decision 11)
     for (const [id, values] of [
       ['text-field', { ...v, composable: v.composable.replace('Secure', '') }],
       ['secure-text-field', v],
-    ] as const)
-      expect(sized(id, { ...values, height: 'wrap' }, 'height')).toBe(h);
+    ] as const) {
+      const measured = measureComponent(
+        entryOf(id).component!,
+        { ...defaultValues(entryOf(id).type), ...values } as never,
+        { width: 280, height: null },
+        instantiateOptions(fitted, 'light'),
+      );
+      expect(measured.height).toBe(h);
+    }
   });
 
   it('box: the height no longer reads the option by itself (`fixed` is the field, not `fillMaxHeight`)', () => {
@@ -211,6 +220,20 @@ describe('the 28 other types keep their sizing (decision 20)', () => {
     tabs: { width: 'fill', height: 'hug' },
     // #5493: the generated Checkbox is the 48 touch target, not the container's width.
     checkbox: { width: 'hug', height: 48 },
+    // C3 of #5493: the horizontal time picker is wider.
+    'time-picker': {
+      width: {
+        $if: {
+          $and: [
+            { $eq: ['layoutType', 'Horizontal'] },
+            { $not: { $eq: ['composable', 'TimeInput'] } },
+          ],
+        },
+        then: 556,
+        else: 328,
+      },
+      height: 'hug',
+    },
   };
 
   it.each(Object.entries(otherSizing))('%s', (id, sizing) => {

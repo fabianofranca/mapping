@@ -21,6 +21,8 @@ const before = fixture as unknown as Before;
  */
 const SLOT_WRAPPERS: Record<string, readonly string[]> = {
   card: ['texts', 'content slot'],
+  // C3 of #5493: the frames that lay the clock beside the display (`layoutType`).
+  'time-picker': ['body', 'display'],
   'alert-dialog': ['content'],
   'navigation-drawer': ['content'],
   // #5569: the box that clips the large title below the top row.
@@ -38,6 +40,23 @@ const SLOT_WRAPPERS: Record<string, readonly string[]> = {
 
 const withoutSlotWrappers = (id: string, nodes: readonly string[]): string[] =>
   nodes.filter((line) => !(SLOT_WRAPPERS[id] ?? []).includes(line.split('|')[1] ?? ''));
+
+/**
+ * C3 of #5493 (decision 29): the secure field draws one bullet per character of `initialText` in place of the single node
+ * of eight bullets, so both sides are compared without the typed text (material3NoticesInputs covers it).
+ */
+const withoutTypedText = (id: string, nodes: readonly string[]): string[] =>
+  id === 'secure-text-field'
+    ? nodes.filter(
+        (line) => !/^(value|bullets|bullet cell|bullet)$/.test(line.split('|')[1]!),
+      )
+    : [...nodes];
+
+/** C3 of #5493: the date picker's grid always has 6 rows, so both sides are compared without the grid's own height. */
+const withoutGridHeight = (id: string, nodes: readonly string[]): string[] =>
+  id === 'date-picker'
+    ? nodes.map((line) => line.replace(/^(frame\|grid\|0,\d+,360),\d+/, '$1'))
+    : [...nodes];
 
 /** The sizing words the labels of the recorded scenes carry: `fill` is `fillMaxWidth`/`fillMaxHeight` since the rename (#5493). */
 const legacySizing = (nodes: readonly string[]): string[] =>
@@ -193,6 +212,8 @@ describe('Material 3 named values — parity with the loose tokens', () => {
     const BAB = 'bottom-app-bar';
     // A5 (#5493): the three parents of the new item types were redrawn: their scenes left the recording too.
     const REDRAWN = new Set([BAB, 'tabs', 'segmented-button', 'dropdown-menu']);
+    // C3 of #5493: the "Outlined with hint" example is unfocused, so it draws the expanded label and no hint, as Compose does.
+    const UNFOCUSED_HINT = /^text-field-ex1-/;
     const isNew = (k: string): boolean =>
       k.startsWith('card-ex7-') ||
       PARENTS.has(now[k]!.id) ||
@@ -218,18 +239,30 @@ describe('Material 3 named values — parity with the loose tokens', () => {
     let compared = 0;
     for (const key of Object.keys(now)) {
       const recorded = recordedOf(key);
-      if (recorded === undefined) continue;
+      if (recorded === undefined || UNFOCUSED_HINT.test(key)) continue;
       compared++;
-      const drawn = withoutWeightCaption(
-        withoutSlotWrappers(
+      const drawn = withoutGridHeight(
+        now[key]!.id,
+        withoutTypedText(
           now[key]!.id,
-          undoTouchTarget(now[key]!.id, legacySizing(now[key]!.nodes)),
+          withoutWeightCaption(
+            withoutSlotWrappers(
+              now[key]!.id,
+              undoTouchTarget(now[key]!.id, legacySizing(now[key]!.nodes)),
+            ),
+          ),
         ),
       );
-      const wanted = hugCheckboxLabel(
+      const wanted = withoutGridHeight(
         now[key]!.id,
-        withoutTopBarActions(now[key]!.id, withoutWeightCaption(recorded.nodes)),
-        drawn,
+        hugCheckboxLabel(
+          now[key]!.id,
+          withoutTypedText(
+            now[key]!.id,
+            withoutTopBarActions(now[key]!.id, withoutWeightCaption(recorded.nodes)),
+          ),
+          drawn,
+        ),
       );
       if (!PARENTS.has(now[key]!.id)) {
         expect(withoutTopBarActions(now[key]!.id, drawn), key).toEqual(wanted);

@@ -104,8 +104,9 @@ describe('list_components with fields: true', () => {
   });
 
   // A5 (#5493): four more item types (tab, leading icon tab, segment, menu item) in the sheet.
-  it('keeps the sheet of the material3-compose library within 45,000 bytes', async () => {
+  // C3 (#5570): the owner raised the budget from 45,000 (decision 27 color fields; C4 to come).
+  it('keeps the sheet of the material3-compose library within 55,000 bytes', async () => {
     const out = await sheet(true);
-    expect(Buffer.byteLength(JSON.stringify(out))).toBeLessThanOrEqual(45_000);
+    expect(Buffer.byteLength(JSON.stringify(out))).toBeLessThanOrEqual(55_000);
   });
 });

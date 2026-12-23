@@ -102,8 +102,9 @@ function expectMonth(year: number, month: number, values: Values = {}) {
   });
   const { offset, days } = calendar(year, month);
   const grid = gridOf(d);
+  // C3 of #5493: the grid always has 6 rows.
   const rows = Math.ceil((offset + days) / 7);
-  expect(grid.height, `${month}/${year} rows`).toBe(rows * 48);
+  expect(grid.height, `${month}/${year}`).toBe(288);
   const shown = shownDays(d);
   expect([...shown.keys()].sort((a, b) => a - b)).toEqual(
     Array.from({ length: days }, (_, i) => i + 1),
@@ -121,9 +122,9 @@ function expectMonth(year: number, month: number, values: Values = {}) {
 }
 
 describe('EX4 date-picker — the calendar from month and year', () => {
-  it('February 2028: 29 days, day 1 on Tuesday, in 5 rows', () => {
+  it('February 2028: 29 days, day 1 on Tuesday', () => {
     const { d, grid } = expectMonth(2028, 2);
-    expect(grid.height).toBe(240);
+    expect(grid.height).toBe(288);
     expect(shownDays(d).get(1)![0]).toBe(grid.x + 2 * 48);
     expect(shownDays(d).has(30)).toBe(false);
   });
@@ -133,9 +134,9 @@ describe('EX4 date-picker — the calendar from month and year', () => {
     expect(grid.height).toBe(288);
   });
 
-  it('a 28-day month that starts on Sunday (February 2026) has 4 rows', () => {
+  it('a 28-day month that starts on Sunday (February 2026) still has 6 rows', () => {
     const { grid } = expectMonth(2026, 2);
-    expect(grid.height).toBe(192);
+    expect(grid.height).toBe(288);
   });
 
   it('checks the grid of every month of the years that exercise the leap-year rule', () => {
@@ -154,7 +155,7 @@ describe('EX4 date-picker — the calendar from month and year', () => {
       });
       const grid = gridOf(d);
       const shown = shownDays(d);
-      expect(grid.height).toBe(240);
+      expect(grid.height).toBe(288);
       expect(shown.size).toBe(31);
       expect(shown.get(1)![0]).toBe(grid.x + 3 * 48);
     }

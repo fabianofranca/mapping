@@ -67,7 +67,10 @@ describe('M3 — selection and input in format 4', () => {
       const now = component(id);
       const { actual, expected } = v1WithEstados(id, type, before);
       expect(actual).toEqual(expected);
-      expect(maskTextValues(type.fields, now.preview as Rec)).toEqual(
+      // C3 of #5493: the secure field previews `initialText` in place of the v1 `hasText`.
+      const preview = { ...(now.preview as Rec) };
+      delete preview.initialText;
+      expect(maskTextValues(type.fields, preview)).toEqual(
         maskTextValues(
           type.fields,
           renameV1Values(

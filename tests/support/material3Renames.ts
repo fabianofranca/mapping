@@ -121,6 +121,8 @@ export const V1_FIELD_RENAMES: Record<string, Record<string, string>> = {
 /** The v1 fields the library no longer has (they became child markings or were removed), per component id. */
 export const V1_DROPPED_FIELDS: Record<string, readonly string[]> = {
   badge: ['style'],
+  // C3 of #5493 (decision 29): `hasText` became `initialText`, which v1 does not have.
+  'secure-text-field': ['hasText'],
   'top-app-bar': [
     'actionIcon1',
     'actionIcon1Description',

@@ -3,9 +3,21 @@
   "formatVersion": 4,
   "id": "time-picker",
   "name": "Time picker",
-  "description": "Time picker in a 328 dialog: in TimePicker, the hour and minute fields and the 256 clock with the selector; in TimeInput, only the fields with the labels. Without 24 hours, shows AM/PM.",
+  "description": "Time picker in a 328 dialog: in TimePicker, the hour and minute fields and the 256 clock with the selector, below them or, with `layoutType` `Horizontal`, beside them (556 wide, the AM and PM toggle below the fields); in TimeInput, only the fields with the labels. Without 24 hours, shows AM/PM.",
   "size": { "width": 328, "height": 528 },
-  "sizing": { "width": 328, "height": "hug" },
+  "sizing": {
+    "width": {
+      "$if": {
+        "$and": [
+          { "$eq": ["layoutType", "Horizontal"] },
+          { "$not": { "$eq": ["composable", "TimeInput"] } }
+        ]
+      },
+      "then": 556,
+      "else": 328
+    },
+    "height": "hug"
+  },
   "preview": {
     "title": "Select time",
     "composable": "TimePicker",
@@ -40,650 +52,642 @@
       },
       {
         "type": "frame",
-        "name": "hour and minute",
-        "layout": { "type": "row", "align": "start", "justify": "center" },
+        "name": "body",
         "width": "fill",
-        "height": {
-          "$if": { "$eq": ["composable", "TimeInput"] },
-          "then": "hug",
-          "else": 80
+        "height": "hug",
+        "layout": {
+          "type": {
+            "$if": {
+              "$and": [
+                { "$eq": ["layoutType", "Horizontal"] },
+                { "$not": { "$eq": ["composable", "TimeInput"] } }
+              ]
+            },
+            "then": "row",
+            "else": "column"
+          },
+          "align": "center"
         },
         "children": [
           {
             "type": "frame",
-            "name": "hour field",
-            "layout": {
-              "type": "column",
-              "gap": {
-                "$if": { "$eq": ["composable", "TimeInput"] },
-                "then": 7,
-                "else": 0
-              }
+            "name": "display",
+            "width": {
+              "$if": {
+                "$and": [
+                  { "$eq": ["layoutType", "Horizontal"] },
+                  { "$not": { "$eq": ["composable", "TimeInput"] } }
+                ]
+              },
+              "then": 216,
+              "else": "fill"
             },
-            "width": 96,
             "height": "hug",
+            "layout": { "type": "column", "gap": 12 },
             "children": [
               {
                 "type": "frame",
-                "name": "hour",
-                "layout": { "type": "none" },
-                "width": 96,
+                "name": "hour and minute",
+                "layout": { "type": "row", "align": "start", "justify": "center" },
+                "width": "fill",
                 "height": {
                   "$if": { "$eq": ["composable", "TimeInput"] },
-                  "then": 72,
+                  "then": "hug",
                   "else": 80
-                },
-                "cornerRadius": { "$token": "corner-small" },
-                "fill": {
-                  "$if": { "$not": { "$eq": ["selection", "minute"] } },
-                  "then": { "$var": "timeSelContainer" },
-                  "else": { "$var": "timeUnselContainer" }
-                },
-                "stroke": {
-                  "color": {
-                    "$if": {
-                      "$and": [
-                        { "$eq": ["composable", "TimeInput"] },
-                        { "$not": { "$eq": ["selection", "minute"] } }
-                      ]
-                    },
-                    "then": { "$token": "primary" },
-                    "else": "none"
-                  },
-                  "width": 2,
-                  "align": "inside"
                 },
                 "children": [
                   {
-                    "type": "rect",
-                    "name": "state",
-                    "cornerRadius": { "$token": "corner-small" },
-                    "fill": { "$var": "timeSelContent" },
-                    "opacity": {
-                      "$switch": "interaction",
-                      "cases": {
-                        "hovered": { "$token": "state-hover" },
-                        "focused": { "$token": "state-focus" },
-                        "pressed": { "$token": "state-pressed" }
-                      },
-                      "default": 0
-                    },
-                    "anchors": { "left": 0, "right": 0, "top": 0, "bottom": 0 },
-                    "visible": {
-                      "$and": [
-                        { "$not": { "$eq": ["interaction", "none"] } },
-                        { "$not": { "$eq": ["selection", "minute"] } }
-                      ]
-                    }
-                  },
-                  {
-                    "type": "text",
-                    "name": "value",
-                    "text": {
-                      "$if": { "$has": "initialHour" },
-                      "then": {
-                        "$if": {
-                          "$lt": [
-                            {
-                              "$if": { "$eq": ["is24Hour", "false"] },
-                              "then": {
-                                "$add": [
-                                  {
-                                    "$mod": [
-                                      { "$add": [{ "$field": "initialHour" }, 11] },
-                                      12
-                                    ]
-                                  },
-                                  1
-                                ]
-                              },
-                              "else": { "$field": "initialHour" }
-                            },
-                            10
-                          ]
-                        },
-                        "then": {
-                          "$concat": [
-                            "0",
-                            {
-                              "$if": { "$eq": ["is24Hour", "false"] },
-                              "then": {
-                                "$add": [
-                                  {
-                                    "$mod": [
-                                      { "$add": [{ "$field": "initialHour" }, 11] },
-                                      12
-                                    ]
-                                  },
-                                  1
-                                ]
-                              },
-                              "else": { "$field": "initialHour" }
-                            }
-                          ]
-                        },
-                        "else": {
-                          "$if": { "$eq": ["is24Hour", "false"] },
-                          "then": {
-                            "$add": [
-                              {
-                                "$mod": [
-                                  { "$add": [{ "$field": "initialHour" }, 11] },
-                                  12
-                                ]
-                              },
-                              1
-                            ]
-                          },
-                          "else": { "$field": "initialHour" }
-                        }
-                      },
-                      "else": {
-                        "$if": { "$eq": ["is24Hour", "false"] },
-                        "then": "12",
-                        "else": "00"
+                    "type": "frame",
+                    "name": "hour field",
+                    "layout": {
+                      "type": "column",
+                      "gap": {
+                        "$if": { "$eq": ["composable", "TimeInput"] },
+                        "then": 7,
+                        "else": 0
                       }
                     },
-                    "font": {
-                      "size": {
-                        "$if": { "$eq": ["composable", "TimeInput"] },
-                        "then": { "$token": "display-medium.size" },
-                        "else": { "$token": "display-large.size" }
+                    "width": 96,
+                    "height": "hug",
+                    "children": [
+                      {
+                        "type": "frame",
+                        "name": "hour",
+                        "layout": { "type": "none" },
+                        "width": 96,
+                        "height": {
+                          "$if": { "$eq": ["composable", "TimeInput"] },
+                          "then": 72,
+                          "else": 80
+                        },
+                        "cornerRadius": { "$token": "corner-small" },
+                        "fill": {
+                          "$if": { "$not": { "$eq": ["selection", "minute"] } },
+                          "then": { "$var": "timeSelContainer" },
+                          "else": { "$var": "timeUnselContainer" }
+                        },
+                        "stroke": {
+                          "color": {
+                            "$if": {
+                              "$and": [
+                                { "$eq": ["composable", "TimeInput"] },
+                                { "$not": { "$eq": ["selection", "minute"] } }
+                              ]
+                            },
+                            "then": { "$token": "primary" },
+                            "else": "none"
+                          },
+                          "width": 2,
+                          "align": "inside"
+                        },
+                        "children": [
+                          {
+                            "type": "rect",
+                            "name": "state",
+                            "cornerRadius": { "$token": "corner-small" },
+                            "fill": { "$var": "timeSelContent" },
+                            "opacity": {
+                              "$switch": "interaction",
+                              "cases": {
+                                "hovered": { "$token": "state-hover" },
+                                "focused": { "$token": "state-focus" },
+                                "pressed": { "$token": "state-pressed" }
+                              },
+                              "default": 0
+                            },
+                            "anchors": { "left": 0, "right": 0, "top": 0, "bottom": 0 },
+                            "visible": {
+                              "$and": [
+                                { "$not": { "$eq": ["interaction", "none"] } },
+                                { "$not": { "$eq": ["selection", "minute"] } }
+                              ]
+                            }
+                          },
+                          {
+                            "type": "text",
+                            "name": "value",
+                            "text": {
+                              "$if": { "$has": "initialHour" },
+                              "then": {
+                                "$if": {
+                                  "$lt": [
+                                    {
+                                      "$if": { "$eq": ["is24Hour", "false"] },
+                                      "then": {
+                                        "$add": [
+                                          {
+                                            "$mod": [
+                                              {
+                                                "$add": [{ "$field": "initialHour" }, 11]
+                                              },
+                                              12
+                                            ]
+                                          },
+                                          1
+                                        ]
+                                      },
+                                      "else": { "$field": "initialHour" }
+                                    },
+                                    10
+                                  ]
+                                },
+                                "then": {
+                                  "$concat": [
+                                    "0",
+                                    {
+                                      "$if": { "$eq": ["is24Hour", "false"] },
+                                      "then": {
+                                        "$add": [
+                                          {
+                                            "$mod": [
+                                              {
+                                                "$add": [{ "$field": "initialHour" }, 11]
+                                              },
+                                              12
+                                            ]
+                                          },
+                                          1
+                                        ]
+                                      },
+                                      "else": { "$field": "initialHour" }
+                                    }
+                                  ]
+                                },
+                                "else": {
+                                  "$if": { "$eq": ["is24Hour", "false"] },
+                                  "then": {
+                                    "$add": [
+                                      {
+                                        "$mod": [
+                                          { "$add": [{ "$field": "initialHour" }, 11] },
+                                          12
+                                        ]
+                                      },
+                                      1
+                                    ]
+                                  },
+                                  "else": { "$field": "initialHour" }
+                                }
+                              },
+                              "else": {
+                                "$if": { "$eq": ["is24Hour", "false"] },
+                                "then": "12",
+                                "else": "00"
+                              }
+                            },
+                            "font": {
+                              "size": {
+                                "$if": { "$eq": ["composable", "TimeInput"] },
+                                "then": { "$token": "display-medium.size" },
+                                "else": { "$token": "display-large.size" }
+                              },
+                              "weight": { "$token": "display-large.weight" },
+                              "lineHeight": {
+                                "$if": { "$eq": ["composable", "TimeInput"] },
+                                "then": { "$token": "display-medium.lineHeight" },
+                                "else": { "$token": "display-large.lineHeight" }
+                              },
+                              "letterSpacing": {
+                                "$if": { "$eq": ["composable", "TimeInput"] },
+                                "then": { "$token": "display-medium.letterSpacing" },
+                                "else": { "$token": "display-large.letterSpacing" }
+                              },
+                              "verticalAlign": "cap-middle"
+                            },
+                            "color": {
+                              "$if": { "$not": { "$eq": ["selection", "minute"] } },
+                              "then": { "$var": "timeSelContent" },
+                              "else": { "$var": "timeUnselContent" }
+                            },
+                            "anchors": { "centerX": true, "top": 0, "bottom": 0 }
+                          }
+                        ]
                       },
-                      "weight": { "$token": "display-large.weight" },
-                      "lineHeight": {
-                        "$if": { "$eq": ["composable", "TimeInput"] },
-                        "then": { "$token": "display-medium.lineHeight" },
-                        "else": { "$token": "display-large.lineHeight" }
-                      },
-                      "letterSpacing": {
-                        "$if": { "$eq": ["composable", "TimeInput"] },
-                        "then": { "$token": "display-medium.letterSpacing" },
-                        "else": { "$token": "display-large.letterSpacing" }
-                      },
-                      "verticalAlign": "cap-middle"
+                      {
+                        "type": "text",
+                        "name": "hour label",
+                        "text": "Hour",
+                        "font": { "$token": "body-small" },
+                        "color": { "$token": "on-surface-variant" },
+                        "visible": { "$eq": ["composable", "TimeInput"] }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "frame",
+                    "name": "colon",
+                    "layout": { "type": "row", "align": "center", "justify": "center" },
+                    "width": 24,
+                    "height": {
+                      "$if": { "$eq": ["composable", "TimeInput"] },
+                      "then": 72,
+                      "else": 80
                     },
-                    "color": {
-                      "$if": { "$not": { "$eq": ["selection", "minute"] } },
-                      "then": { "$var": "timeSelContent" },
-                      "else": { "$var": "timeUnselContent" }
+                    "children": [
+                      {
+                        "type": "text",
+                        "name": "separator",
+                        "text": ":",
+                        "font": {
+                          "size": {
+                            "$if": { "$eq": ["composable", "TimeInput"] },
+                            "then": { "$token": "display-medium.size" },
+                            "else": { "$token": "display-large.size" }
+                          },
+                          "weight": { "$token": "display-large.weight" },
+                          "lineHeight": {
+                            "$if": { "$eq": ["composable", "TimeInput"] },
+                            "then": { "$token": "display-medium.lineHeight" },
+                            "else": { "$token": "display-large.lineHeight" }
+                          },
+                          "letterSpacing": {
+                            "$if": { "$eq": ["composable", "TimeInput"] },
+                            "then": { "$token": "display-medium.letterSpacing" },
+                            "else": { "$token": "display-large.letterSpacing" }
+                          },
+                          "align": "center",
+                          "verticalAlign": "cap-middle",
+                          "maxLines": 1
+                        },
+                        "color": { "$token": "on-surface" },
+                        "width": "fill",
+                        "height": "fill"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "frame",
+                    "name": "minute field",
+                    "layout": {
+                      "type": "column",
+                      "gap": {
+                        "$if": { "$eq": ["composable", "TimeInput"] },
+                        "then": 7,
+                        "else": 0
+                      }
                     },
-                    "anchors": { "centerX": true, "top": 0, "bottom": 0 }
+                    "width": 96,
+                    "height": "hug",
+                    "children": [
+                      {
+                        "type": "frame",
+                        "name": "minute",
+                        "layout": { "type": "none" },
+                        "width": 96,
+                        "height": {
+                          "$if": { "$eq": ["composable", "TimeInput"] },
+                          "then": 72,
+                          "else": 80
+                        },
+                        "cornerRadius": { "$token": "corner-small" },
+                        "fill": {
+                          "$if": { "$eq": ["selection", "minute"] },
+                          "then": { "$var": "timeSelContainer" },
+                          "else": { "$var": "timeUnselContainer" }
+                        },
+                        "stroke": {
+                          "color": {
+                            "$if": {
+                              "$and": [
+                                { "$eq": ["composable", "TimeInput"] },
+                                { "$eq": ["selection", "minute"] }
+                              ]
+                            },
+                            "then": { "$token": "primary" },
+                            "else": "none"
+                          },
+                          "width": 2,
+                          "align": "inside"
+                        },
+                        "children": [
+                          {
+                            "type": "rect",
+                            "name": "state",
+                            "cornerRadius": { "$token": "corner-small" },
+                            "fill": { "$var": "timeSelContent" },
+                            "opacity": {
+                              "$switch": "interaction",
+                              "cases": {
+                                "hovered": { "$token": "state-hover" },
+                                "focused": { "$token": "state-focus" },
+                                "pressed": { "$token": "state-pressed" }
+                              },
+                              "default": 0
+                            },
+                            "anchors": { "left": 0, "right": 0, "top": 0, "bottom": 0 },
+                            "visible": {
+                              "$and": [
+                                { "$not": { "$eq": ["interaction", "none"] } },
+                                { "$eq": ["selection", "minute"] }
+                              ]
+                            }
+                          },
+                          {
+                            "type": "text",
+                            "name": "value",
+                            "text": {
+                              "$if": { "$has": "initialMinute" },
+                              "then": {
+                                "$if": { "$lt": [{ "$field": "initialMinute" }, 10] },
+                                "then": {
+                                  "$concat": ["0", { "$field": "initialMinute" }]
+                                },
+                                "else": { "$field": "initialMinute" }
+                              },
+                              "else": "00"
+                            },
+                            "font": {
+                              "size": {
+                                "$if": { "$eq": ["composable", "TimeInput"] },
+                                "then": { "$token": "display-medium.size" },
+                                "else": { "$token": "display-large.size" }
+                              },
+                              "weight": { "$token": "display-large.weight" },
+                              "lineHeight": {
+                                "$if": { "$eq": ["composable", "TimeInput"] },
+                                "then": { "$token": "display-medium.lineHeight" },
+                                "else": { "$token": "display-large.lineHeight" }
+                              },
+                              "letterSpacing": {
+                                "$if": { "$eq": ["composable", "TimeInput"] },
+                                "then": { "$token": "display-medium.letterSpacing" },
+                                "else": { "$token": "display-large.letterSpacing" }
+                              },
+                              "verticalAlign": "cap-middle"
+                            },
+                            "color": {
+                              "$if": { "$eq": ["selection", "minute"] },
+                              "then": { "$var": "timeSelContent" },
+                              "else": { "$var": "timeUnselContent" }
+                            },
+                            "anchors": { "centerX": true, "top": 0, "bottom": 0 }
+                          }
+                        ]
+                      },
+                      {
+                        "type": "text",
+                        "name": "minute label",
+                        "text": "Minute",
+                        "font": { "$token": "body-small" },
+                        "color": { "$token": "on-surface-variant" },
+                        "visible": { "$eq": ["composable", "TimeInput"] }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "rect",
+                    "name": "space",
+                    "width": 12,
+                    "height": 1,
+                    "fill": "none",
+                    "visible": { "$eq": ["is24Hour", "false"] }
+                  },
+                  {
+                    "type": "frame",
+                    "name": "AM and PM",
+                    "layout": { "type": "column" },
+                    "width": 52,
+                    "height": {
+                      "$if": { "$eq": ["composable", "TimeInput"] },
+                      "then": 72,
+                      "else": 80
+                    },
+                    "cornerRadius": { "$token": "corner-small" },
+                    "clip": true,
+                    "stroke": {
+                      "color": { "$var": "periodBorder" },
+                      "width": 1,
+                      "align": "inside"
+                    },
+                    "visible": {
+                      "$and": [
+                        { "$eq": ["is24Hour", "false"] },
+                        {
+                          "$not": {
+                            "$and": [
+                              { "$eq": ["layoutType", "Horizontal"] },
+                              { "$not": { "$eq": ["composable", "TimeInput"] } }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    "children": [
+                      {
+                        "type": "frame",
+                        "name": "AM",
+                        "layout": {
+                          "type": "row",
+                          "align": "center",
+                          "justify": "center"
+                        },
+                        "width": "fill",
+                        "height": "fill",
+                        "fill": {
+                          "$if": {
+                            "$not": { "$gte": [{ "$field": "initialHour" }, 12] }
+                          },
+                          "then": { "$var": "periodSelContainer" },
+                          "else": { "$var": "periodUnselContainer" }
+                        },
+                        "children": [
+                          {
+                            "type": "text",
+                            "name": "text",
+                            "text": "AM",
+                            "font": {
+                              "$token": "title-medium",
+                              "verticalAlign": "cap-middle"
+                            },
+                            "color": {
+                              "$if": {
+                                "$not": { "$gte": [{ "$field": "initialHour" }, 12] }
+                              },
+                              "then": { "$var": "periodSelContent" },
+                              "else": { "$var": "periodUnselContent" }
+                            },
+                            "height": "fill"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "rect",
+                        "name": "divider",
+                        "width": "fill",
+                        "height": 1,
+                        "fill": { "$var": "periodBorder" }
+                      },
+                      {
+                        "type": "frame",
+                        "name": "PM",
+                        "layout": {
+                          "type": "row",
+                          "align": "center",
+                          "justify": "center"
+                        },
+                        "width": "fill",
+                        "height": "fill",
+                        "fill": {
+                          "$if": { "$gte": [{ "$field": "initialHour" }, 12] },
+                          "then": { "$var": "periodSelContainer" },
+                          "else": { "$var": "periodUnselContainer" }
+                        },
+                        "children": [
+                          {
+                            "type": "text",
+                            "name": "text",
+                            "text": "PM",
+                            "font": {
+                              "$token": "title-medium",
+                              "verticalAlign": "cap-middle"
+                            },
+                            "color": {
+                              "$if": { "$gte": [{ "$field": "initialHour" }, 12] },
+                              "then": { "$var": "periodSelContent" },
+                              "else": { "$var": "periodUnselContent" }
+                            },
+                            "height": "fill"
+                          }
+                        ]
+                      }
+                    ]
                   }
                 ]
               },
               {
-                "type": "text",
-                "name": "hour label",
-                "text": "Hour",
-                "font": { "$token": "body-small" },
-                "color": { "$token": "on-surface-variant" },
-                "visible": { "$eq": ["composable", "TimeInput"] }
-              }
-            ]
-          },
-          {
-            "type": "frame",
-            "name": "colon",
-            "layout": { "type": "row", "align": "center", "justify": "center" },
-            "width": 24,
-            "height": {
-              "$if": { "$eq": ["composable", "TimeInput"] },
-              "then": 72,
-              "else": 80
-            },
-            "children": [
-              {
-                "type": "text",
-                "name": "separator",
-                "text": ":",
-                "font": {
-                  "size": {
-                    "$if": { "$eq": ["composable", "TimeInput"] },
-                    "then": { "$token": "display-medium.size" },
-                    "else": { "$token": "display-large.size" }
-                  },
-                  "weight": { "$token": "display-large.weight" },
-                  "lineHeight": {
-                    "$if": { "$eq": ["composable", "TimeInput"] },
-                    "then": { "$token": "display-medium.lineHeight" },
-                    "else": { "$token": "display-large.lineHeight" }
-                  },
-                  "letterSpacing": {
-                    "$if": { "$eq": ["composable", "TimeInput"] },
-                    "then": { "$token": "display-medium.letterSpacing" },
-                    "else": { "$token": "display-large.letterSpacing" }
-                  },
-                  "align": "center",
-                  "verticalAlign": "cap-middle",
-                  "maxLines": 1
-                },
-                "color": { "$token": "on-surface" },
-                "width": "fill",
-                "height": "fill"
-              }
-            ]
-          },
-          {
-            "type": "frame",
-            "name": "minute field",
-            "layout": {
-              "type": "column",
-              "gap": {
-                "$if": { "$eq": ["composable", "TimeInput"] },
-                "then": 7,
-                "else": 0
-              }
-            },
-            "width": 96,
-            "height": "hug",
-            "children": [
-              {
                 "type": "frame",
-                "name": "minute",
-                "layout": { "type": "none" },
-                "width": 96,
-                "height": {
-                  "$if": { "$eq": ["composable", "TimeInput"] },
-                  "then": 72,
-                  "else": 80
-                },
+                "name": "horizontal period",
+                "width": 216,
+                "height": 38,
+                "layout": { "type": "row" },
                 "cornerRadius": { "$token": "corner-small" },
-                "fill": {
-                  "$if": { "$eq": ["selection", "minute"] },
-                  "then": { "$var": "timeSelContainer" },
-                  "else": { "$var": "timeUnselContainer" }
-                },
+                "clip": true,
                 "stroke": {
-                  "color": {
-                    "$if": {
-                      "$and": [
-                        { "$eq": ["composable", "TimeInput"] },
-                        { "$eq": ["selection", "minute"] }
-                      ]
-                    },
-                    "then": { "$token": "primary" },
-                    "else": "none"
-                  },
-                  "width": 2,
+                  "color": { "$var": "periodBorder" },
+                  "width": 1,
                   "align": "inside"
+                },
+                "visible": {
+                  "$and": [
+                    { "$eq": ["is24Hour", "false"] },
+                    {
+                      "$and": [
+                        { "$eq": ["layoutType", "Horizontal"] },
+                        { "$not": { "$eq": ["composable", "TimeInput"] } }
+                      ]
+                    }
+                  ]
                 },
                 "children": [
                   {
-                    "type": "rect",
-                    "name": "state",
-                    "cornerRadius": { "$token": "corner-small" },
-                    "fill": { "$var": "timeSelContent" },
-                    "opacity": {
-                      "$switch": "interaction",
-                      "cases": {
-                        "hovered": { "$token": "state-hover" },
-                        "focused": { "$token": "state-focus" },
-                        "pressed": { "$token": "state-pressed" }
-                      },
-                      "default": 0
+                    "type": "frame",
+                    "name": "AM",
+                    "width": "fill",
+                    "height": "fill",
+                    "layout": { "type": "row", "align": "center", "justify": "center" },
+                    "fill": {
+                      "$if": { "$not": { "$gte": [{ "$field": "initialHour" }, 12] } },
+                      "then": { "$var": "periodSelContainer" },
+                      "else": { "$var": "periodUnselContainer" }
                     },
-                    "anchors": { "left": 0, "right": 0, "top": 0, "bottom": 0 },
-                    "visible": {
-                      "$and": [
-                        { "$not": { "$eq": ["interaction", "none"] } },
-                        { "$eq": ["selection", "minute"] }
-                      ]
-                    }
+                    "children": [
+                      {
+                        "type": "text",
+                        "name": "text",
+                        "text": "AM",
+                        "font": {
+                          "$token": "title-medium",
+                          "verticalAlign": "cap-middle"
+                        },
+                        "color": {
+                          "$if": {
+                            "$not": { "$gte": [{ "$field": "initialHour" }, 12] }
+                          },
+                          "then": { "$var": "periodSelContent" },
+                          "else": { "$var": "periodUnselContent" }
+                        },
+                        "height": "fill"
+                      }
+                    ]
                   },
                   {
-                    "type": "text",
-                    "name": "value",
-                    "text": {
-                      "$if": { "$has": "initialMinute" },
-                      "then": {
-                        "$if": { "$lt": [{ "$field": "initialMinute" }, 10] },
-                        "then": { "$concat": ["0", { "$field": "initialMinute" }] },
-                        "else": { "$field": "initialMinute" }
-                      },
-                      "else": "00"
+                    "type": "rect",
+                    "name": "divider",
+                    "width": 1,
+                    "height": "fill",
+                    "fill": { "$var": "periodBorder" }
+                  },
+                  {
+                    "type": "frame",
+                    "name": "PM",
+                    "width": "fill",
+                    "height": "fill",
+                    "layout": { "type": "row", "align": "center", "justify": "center" },
+                    "fill": {
+                      "$if": { "$gte": [{ "$field": "initialHour" }, 12] },
+                      "then": { "$var": "periodSelContainer" },
+                      "else": { "$var": "periodUnselContainer" }
                     },
-                    "font": {
-                      "size": {
-                        "$if": { "$eq": ["composable", "TimeInput"] },
-                        "then": { "$token": "display-medium.size" },
-                        "else": { "$token": "display-large.size" }
-                      },
-                      "weight": { "$token": "display-large.weight" },
-                      "lineHeight": {
-                        "$if": { "$eq": ["composable", "TimeInput"] },
-                        "then": { "$token": "display-medium.lineHeight" },
-                        "else": { "$token": "display-large.lineHeight" }
-                      },
-                      "letterSpacing": {
-                        "$if": { "$eq": ["composable", "TimeInput"] },
-                        "then": { "$token": "display-medium.letterSpacing" },
-                        "else": { "$token": "display-large.letterSpacing" }
-                      },
-                      "verticalAlign": "cap-middle"
-                    },
-                    "color": {
-                      "$if": { "$eq": ["selection", "minute"] },
-                      "then": { "$var": "timeSelContent" },
-                      "else": { "$var": "timeUnselContent" }
-                    },
-                    "anchors": { "centerX": true, "top": 0, "bottom": 0 }
+                    "children": [
+                      {
+                        "type": "text",
+                        "name": "text",
+                        "text": "PM",
+                        "font": {
+                          "$token": "title-medium",
+                          "verticalAlign": "cap-middle"
+                        },
+                        "color": {
+                          "$if": { "$gte": [{ "$field": "initialHour" }, 12] },
+                          "then": { "$var": "periodSelContent" },
+                          "else": { "$var": "periodUnselContent" }
+                        },
+                        "height": "fill"
+                      }
+                    ]
                   }
                 ]
-              },
-              {
-                "type": "text",
-                "name": "minute label",
-                "text": "Minute",
-                "font": { "$token": "body-small" },
-                "color": { "$token": "on-surface-variant" },
-                "visible": { "$eq": ["composable", "TimeInput"] }
               }
             ]
           },
           {
             "type": "rect",
-            "name": "space",
-            "width": 12,
-            "height": 1,
-            "fill": "none",
-            "visible": { "$eq": ["is24Hour", "false"] }
-          },
-          {
-            "type": "frame",
-            "name": "AM and PM",
-            "layout": { "type": "column" },
-            "width": 52,
-            "height": {
-              "$if": { "$eq": ["composable", "TimeInput"] },
-              "then": 72,
-              "else": 80
-            },
-            "cornerRadius": { "$token": "corner-small" },
-            "clip": true,
-            "stroke": {
-              "color": { "$var": "periodBorder" },
-              "width": 1,
-              "align": "inside"
-            },
-            "visible": { "$eq": ["is24Hour", "false"] },
-            "children": [
-              {
-                "type": "frame",
-                "name": "AM",
-                "layout": { "type": "row", "align": "center", "justify": "center" },
-                "width": "fill",
-                "height": "fill",
-                "fill": {
-                  "$if": { "$not": { "$gte": [{ "$field": "initialHour" }, 12] } },
-                  "then": { "$var": "periodSelContainer" },
-                  "else": { "$var": "periodUnselContainer" }
-                },
-                "children": [
-                  {
-                    "type": "text",
-                    "name": "text",
-                    "text": "AM",
-                    "font": { "$token": "title-medium", "verticalAlign": "cap-middle" },
-                    "color": {
-                      "$if": { "$not": { "$gte": [{ "$field": "initialHour" }, 12] } },
-                      "then": { "$var": "periodSelContent" },
-                      "else": { "$var": "periodUnselContent" }
-                    },
-                    "height": "fill"
-                  }
-                ]
-              },
-              {
-                "type": "rect",
-                "name": "divider",
-                "width": "fill",
-                "height": 1,
-                "fill": { "$var": "periodBorder" }
-              },
-              {
-                "type": "frame",
-                "name": "PM",
-                "layout": { "type": "row", "align": "center", "justify": "center" },
-                "width": "fill",
-                "height": "fill",
-                "fill": {
-                  "$if": { "$gte": [{ "$field": "initialHour" }, 12] },
-                  "then": { "$var": "periodSelContainer" },
-                  "else": { "$var": "periodUnselContainer" }
-                },
-                "children": [
-                  {
-                    "type": "text",
-                    "name": "text",
-                    "text": "PM",
-                    "font": { "$token": "title-medium", "verticalAlign": "cap-middle" },
-                    "color": {
-                      "$if": { "$gte": [{ "$field": "initialHour" }, 12] },
-                      "then": { "$var": "periodSelContent" },
-                      "else": { "$var": "periodUnselContent" }
-                    },
-                    "height": "fill"
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      },
-      {
-        "type": "rect",
-        "name": "margin",
-        "width": "fill",
-        "height": 36,
-        "fill": "none",
-        "visible": { "$not": { "$eq": ["composable", "TimeInput"] } }
-      },
-      {
-        "type": "frame",
-        "name": "clock",
-        "layout": { "type": "none" },
-        "width": 256,
-        "height": 256,
-        "cornerRadius": { "$token": "corner-full" },
-        "fill": { "$var": "dial" },
-        "children": [
-          {
-            "type": "repeat",
-            "name": "numbers",
-            "count": {
+            "name": "margin",
+            "width": {
               "$if": {
                 "$and": [
-                  { "$not": { "$eq": ["is24Hour", "false"] } },
-                  { "$not": { "$eq": ["selection", "minute"] } }
+                  { "$eq": ["layoutType", "Horizontal"] },
+                  { "$not": { "$eq": ["composable", "TimeInput"] } }
                 ]
               },
-              "then": 24,
-              "else": 12
+              "then": 36,
+              "else": "fill"
             },
-            "direction": "row",
-            "width": 0,
-            "height": 0,
-            "anchors": { "left": 0, "top": 0 },
-            "template": {
-              "type": "frame",
-              "name": "position",
-              "width": 0,
-              "height": 0,
-              "layout": { "type": "none" },
-              "children": [
-                {
-                  "type": "text",
-                  "name": "number",
-                  "text": {
-                    "$if": { "$eq": ["selection", "minute"] },
-                    "then": { "$mul": [{ "$field": "$index" }, 5] },
-                    "else": {
-                      "$if": { "$gte": [{ "$field": "$index" }, 12] },
-                      "then": { "$field": "$index" },
-                      "else": {
-                        "$if": { "$eq": ["is24Hour", "false"] },
-                        "then": {
-                          "$if": { "$lt": [{ "$field": "$index" }, 1] },
-                          "then": 12,
-                          "else": { "$field": "$index" }
-                        },
-                        "else": { "$field": "$index" }
-                      }
-                    }
-                  },
-                  "font": {
-                    "$token": "body-large",
-                    "align": "center",
-                    "verticalAlign": "cap-middle"
-                  },
-                  "color": { "$var": "dialUnselected" },
-                  "width": 24,
-                  "height": 24,
-                  "anchors": {
-                    "right": {
-                      "$sub": [
-                        -140,
-                        {
-                          "$mul": [
-                            {
-                              "$if": { "$gte": [{ "$field": "$index" }, 12] },
-                              "then": 69,
-                              "else": 101
-                            },
-                            {
-                              "$sin": {
-                                "$mul": [{ "$mod": [{ "$field": "$index" }, 12] }, 30]
-                              }
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    "bottom": {
-                      "$sub": [
-                        {
-                          "$mul": [
-                            {
-                              "$if": { "$gte": [{ "$field": "$index" }, 12] },
-                              "then": 69,
-                              "else": 101
-                            },
-                            {
-                              "$cos": {
-                                "$mul": [{ "$mod": [{ "$field": "$index" }, 12] }, 30]
-                              }
-                            }
-                          ]
-                        },
-                        140
-                      ]
-                    }
-                  }
-                }
-              ]
-            }
-          },
-          {
-            "type": "path",
-            "name": "track",
-            "width": 256,
-            "height": 256,
-            "viewBox": [256, 256],
-            "d": {
-              "$concat": [
-                "M128 128L",
-                {
-                  "$add": [
-                    128,
-                    {
-                      "$mul": [
-                        {
-                          "$if": {
-                            "$and": [
-                              { "$not": { "$eq": ["is24Hour", "false"] } },
-                              { "$not": { "$eq": ["selection", "minute"] } },
-                              { "$gte": [{ "$field": "initialHour" }, 12] }
-                            ]
-                          },
-                          "then": 69,
-                          "else": 101
-                        },
-                        {
-                          "$sin": {
-                            "$if": { "$eq": ["selection", "minute"] },
-                            "then": {
-                              "$mul": [{ "$field": "initialMinute", "default": 0 }, 6]
-                            },
-                            "else": {
-                              "$mul": [
-                                {
-                                  "$mod": [{ "$field": "initialHour", "default": 0 }, 12]
-                                },
-                                30
-                              ]
-                            }
-                          }
-                        }
-                      ]
-                    }
-                  ]
-                },
-                " ",
-                {
-                  "$sub": [
-                    128,
-                    {
-                      "$mul": [
-                        {
-                          "$if": {
-                            "$and": [
-                              { "$not": { "$eq": ["is24Hour", "false"] } },
-                              { "$not": { "$eq": ["selection", "minute"] } },
-                              { "$gte": [{ "$field": "initialHour" }, 12] }
-                            ]
-                          },
-                          "then": 69,
-                          "else": 101
-                        },
-                        {
-                          "$cos": {
-                            "$if": { "$eq": ["selection", "minute"] },
-                            "then": {
-                              "$mul": [{ "$field": "initialMinute", "default": 0 }, 6]
-                            },
-                            "else": {
-                              "$mul": [
-                                {
-                                  "$mod": [{ "$field": "initialHour", "default": 0 }, 12]
-                                },
-                                30
-                              ]
-                            }
-                          }
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
+            "height": {
+              "$if": {
+                "$and": [
+                  { "$eq": ["layoutType", "Horizontal"] },
+                  { "$not": { "$eq": ["composable", "TimeInput"] } }
+                ]
+              },
+              "then": 1,
+              "else": 36
             },
             "fill": "none",
-            "stroke": { "color": { "$var": "selector" }, "width": 2, "align": "center" },
-            "anchors": { "left": 0, "top": 0 }
+            "visible": { "$not": { "$eq": ["composable", "TimeInput"] } }
           },
           {
             "type": "frame",
-            "name": "handle",
-            "width": 48,
-            "height": 48,
-            "cornerRadius": { "$token": "corner-full" },
-            "fill": { "$var": "selector" },
+            "name": "clock",
             "layout": { "type": "none" },
+            "width": 256,
+            "height": 256,
+            "cornerRadius": { "$token": "corner-full" },
+            "fill": { "$var": "dial" },
             "children": [
               {
                 "type": "repeat",
-                "name": "numbers under the handle",
+                "name": "numbers",
                 "count": {
                   "$if": {
                     "$and": [
@@ -697,7 +701,7 @@
                 "direction": "row",
                 "width": 0,
                 "height": 0,
-                "anchors": { "left": -24, "top": -24 },
+                "anchors": { "left": 0, "top": 0 },
                 "template": {
                   "type": "frame",
                   "name": "position",
@@ -707,7 +711,7 @@
                   "children": [
                     {
                       "type": "text",
-                      "name": "number under the handle",
+                      "name": "number",
                       "text": {
                         "$if": { "$eq": ["selection", "minute"] },
                         "then": { "$mul": [{ "$field": "$index" }, 5] },
@@ -730,350 +734,573 @@
                         "align": "center",
                         "verticalAlign": "cap-middle"
                       },
-                      "color": { "$var": "dialSelected" },
+                      "color": { "$var": "dialUnselected" },
                       "width": 24,
                       "height": 24,
                       "anchors": {
                         "right": {
                           "$sub": [
-                            -48,
+                            -140,
                             {
-                              "$max": [
+                              "$mul": [
                                 {
-                                  "$sub": [
-                                    {
-                                      "$sub": [
-                                        {
-                                          "$add": [
-                                            128,
-                                            {
-                                              "$mul": [
-                                                {
-                                                  "$if": {
-                                                    "$gte": [{ "$field": "$index" }, 12]
-                                                  },
-                                                  "then": 69,
-                                                  "else": 101
-                                                },
-                                                {
-                                                  "$sin": {
-                                                    "$mul": [
-                                                      {
-                                                        "$mod": [
-                                                          { "$field": "$index" },
-                                                          12
-                                                        ]
-                                                      },
-                                                      30
-                                                    ]
-                                                  }
-                                                }
-                                              ]
-                                            }
-                                          ]
-                                        },
-                                        12
-                                      ]
-                                    },
-                                    {
-                                      "$sub": [
-                                        {
-                                          "$add": [
-                                            128,
-                                            {
-                                              "$mul": [
-                                                {
-                                                  "$if": {
-                                                    "$and": [
-                                                      {
-                                                        "$not": {
-                                                          "$eq": ["is24Hour", "false"]
-                                                        }
-                                                      },
-                                                      {
-                                                        "$not": {
-                                                          "$eq": ["selection", "minute"]
-                                                        }
-                                                      },
-                                                      {
-                                                        "$gte": [
-                                                          { "$field": "initialHour" },
-                                                          12
-                                                        ]
-                                                      }
-                                                    ]
-                                                  },
-                                                  "then": 69,
-                                                  "else": 101
-                                                },
-                                                {
-                                                  "$sin": {
-                                                    "$if": {
-                                                      "$eq": ["selection", "minute"]
-                                                    },
-                                                    "then": {
-                                                      "$mul": [
-                                                        {
-                                                          "$field": "initialMinute",
-                                                          "default": 0
-                                                        },
-                                                        6
-                                                      ]
-                                                    },
-                                                    "else": {
-                                                      "$mul": [
-                                                        {
-                                                          "$mod": [
-                                                            {
-                                                              "$field": "initialHour",
-                                                              "default": 0
-                                                            },
-                                                            12
-                                                          ]
-                                                        },
-                                                        30
-                                                      ]
-                                                    }
-                                                  }
-                                                }
-                                              ]
-                                            }
-                                          ]
-                                        },
-                                        24
-                                      ]
-                                    }
-                                  ]
+                                  "$if": { "$gte": [{ "$field": "$index" }, 12] },
+                                  "then": 69,
+                                  "else": 101
                                 },
-                                -24
+                                {
+                                  "$sin": {
+                                    "$mul": [{ "$mod": [{ "$field": "$index" }, 12] }, 30]
+                                  }
+                                }
                               ]
                             }
                           ]
                         },
                         "bottom": {
                           "$sub": [
-                            -48,
                             {
-                              "$max": [
+                              "$mul": [
                                 {
-                                  "$sub": [
-                                    {
-                                      "$sub": [
-                                        128,
-                                        {
-                                          "$add": [
-                                            12,
-                                            {
-                                              "$mul": [
-                                                {
-                                                  "$if": {
-                                                    "$gte": [{ "$field": "$index" }, 12]
-                                                  },
-                                                  "then": 69,
-                                                  "else": 101
-                                                },
-                                                {
-                                                  "$cos": {
-                                                    "$mul": [
-                                                      {
-                                                        "$mod": [
-                                                          { "$field": "$index" },
-                                                          12
-                                                        ]
-                                                      },
-                                                      30
-                                                    ]
-                                                  }
-                                                }
-                                              ]
-                                            }
-                                          ]
-                                        }
-                                      ]
-                                    },
-                                    {
-                                      "$sub": [
-                                        {
-                                          "$sub": [
-                                            128,
-                                            {
-                                              "$mul": [
-                                                {
-                                                  "$if": {
-                                                    "$and": [
-                                                      {
-                                                        "$not": {
-                                                          "$eq": ["is24Hour", "false"]
-                                                        }
-                                                      },
-                                                      {
-                                                        "$not": {
-                                                          "$eq": ["selection", "minute"]
-                                                        }
-                                                      },
-                                                      {
-                                                        "$gte": [
-                                                          { "$field": "initialHour" },
-                                                          12
-                                                        ]
-                                                      }
-                                                    ]
-                                                  },
-                                                  "then": 69,
-                                                  "else": 101
-                                                },
-                                                {
-                                                  "$cos": {
-                                                    "$if": {
-                                                      "$eq": ["selection", "minute"]
-                                                    },
-                                                    "then": {
-                                                      "$mul": [
-                                                        {
-                                                          "$field": "initialMinute",
-                                                          "default": 0
-                                                        },
-                                                        6
-                                                      ]
-                                                    },
-                                                    "else": {
-                                                      "$mul": [
-                                                        {
-                                                          "$mod": [
-                                                            {
-                                                              "$field": "initialHour",
-                                                              "default": 0
-                                                            },
-                                                            12
-                                                          ]
-                                                        },
-                                                        30
-                                                      ]
-                                                    }
-                                                  }
-                                                }
-                                              ]
-                                            }
-                                          ]
-                                        },
-                                        24
-                                      ]
-                                    }
-                                  ]
+                                  "$if": { "$gte": [{ "$field": "$index" }, 12] },
+                                  "then": 69,
+                                  "else": 101
                                 },
-                                -24
+                                {
+                                  "$cos": {
+                                    "$mul": [{ "$mod": [{ "$field": "$index" }, 12] }, 30]
+                                  }
+                                }
                               ]
-                            }
+                            },
+                            140
                           ]
                         }
                       }
                     }
                   ]
                 }
+              },
+              {
+                "type": "path",
+                "name": "track",
+                "width": 256,
+                "height": 256,
+                "viewBox": [256, 256],
+                "d": {
+                  "$concat": [
+                    "M128 128L",
+                    {
+                      "$add": [
+                        128,
+                        {
+                          "$mul": [
+                            {
+                              "$if": {
+                                "$and": [
+                                  { "$not": { "$eq": ["is24Hour", "false"] } },
+                                  { "$not": { "$eq": ["selection", "minute"] } },
+                                  { "$gte": [{ "$field": "initialHour" }, 12] }
+                                ]
+                              },
+                              "then": 69,
+                              "else": 101
+                            },
+                            {
+                              "$sin": {
+                                "$if": { "$eq": ["selection", "minute"] },
+                                "then": {
+                                  "$mul": [{ "$field": "initialMinute", "default": 0 }, 6]
+                                },
+                                "else": {
+                                  "$mul": [
+                                    {
+                                      "$mod": [
+                                        { "$field": "initialHour", "default": 0 },
+                                        12
+                                      ]
+                                    },
+                                    30
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    " ",
+                    {
+                      "$sub": [
+                        128,
+                        {
+                          "$mul": [
+                            {
+                              "$if": {
+                                "$and": [
+                                  { "$not": { "$eq": ["is24Hour", "false"] } },
+                                  { "$not": { "$eq": ["selection", "minute"] } },
+                                  { "$gte": [{ "$field": "initialHour" }, 12] }
+                                ]
+                              },
+                              "then": 69,
+                              "else": 101
+                            },
+                            {
+                              "$cos": {
+                                "$if": { "$eq": ["selection", "minute"] },
+                                "then": {
+                                  "$mul": [{ "$field": "initialMinute", "default": 0 }, 6]
+                                },
+                                "else": {
+                                  "$mul": [
+                                    {
+                                      "$mod": [
+                                        { "$field": "initialHour", "default": 0 },
+                                        12
+                                      ]
+                                    },
+                                    30
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "fill": "none",
+                "stroke": {
+                  "color": { "$var": "selector" },
+                  "width": 2,
+                  "align": "center"
+                },
+                "anchors": { "left": 0, "top": 0 }
+              },
+              {
+                "type": "frame",
+                "name": "handle",
+                "width": 48,
+                "height": 48,
+                "cornerRadius": { "$token": "corner-full" },
+                "fill": { "$var": "selector" },
+                "layout": { "type": "none" },
+                "children": [
+                  {
+                    "type": "repeat",
+                    "name": "numbers under the handle",
+                    "count": {
+                      "$if": {
+                        "$and": [
+                          { "$not": { "$eq": ["is24Hour", "false"] } },
+                          { "$not": { "$eq": ["selection", "minute"] } }
+                        ]
+                      },
+                      "then": 24,
+                      "else": 12
+                    },
+                    "direction": "row",
+                    "width": 0,
+                    "height": 0,
+                    "anchors": { "left": -24, "top": -24 },
+                    "template": {
+                      "type": "frame",
+                      "name": "position",
+                      "width": 0,
+                      "height": 0,
+                      "layout": { "type": "none" },
+                      "children": [
+                        {
+                          "type": "text",
+                          "name": "number under the handle",
+                          "text": {
+                            "$if": { "$eq": ["selection", "minute"] },
+                            "then": { "$mul": [{ "$field": "$index" }, 5] },
+                            "else": {
+                              "$if": { "$gte": [{ "$field": "$index" }, 12] },
+                              "then": { "$field": "$index" },
+                              "else": {
+                                "$if": { "$eq": ["is24Hour", "false"] },
+                                "then": {
+                                  "$if": { "$lt": [{ "$field": "$index" }, 1] },
+                                  "then": 12,
+                                  "else": { "$field": "$index" }
+                                },
+                                "else": { "$field": "$index" }
+                              }
+                            }
+                          },
+                          "font": {
+                            "$token": "body-large",
+                            "align": "center",
+                            "verticalAlign": "cap-middle"
+                          },
+                          "color": { "$var": "dialSelected" },
+                          "width": 24,
+                          "height": 24,
+                          "anchors": {
+                            "right": {
+                              "$sub": [
+                                -48,
+                                {
+                                  "$max": [
+                                    {
+                                      "$sub": [
+                                        {
+                                          "$sub": [
+                                            {
+                                              "$add": [
+                                                128,
+                                                {
+                                                  "$mul": [
+                                                    {
+                                                      "$if": {
+                                                        "$gte": [
+                                                          { "$field": "$index" },
+                                                          12
+                                                        ]
+                                                      },
+                                                      "then": 69,
+                                                      "else": 101
+                                                    },
+                                                    {
+                                                      "$sin": {
+                                                        "$mul": [
+                                                          {
+                                                            "$mod": [
+                                                              { "$field": "$index" },
+                                                              12
+                                                            ]
+                                                          },
+                                                          30
+                                                        ]
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            12
+                                          ]
+                                        },
+                                        {
+                                          "$sub": [
+                                            {
+                                              "$add": [
+                                                128,
+                                                {
+                                                  "$mul": [
+                                                    {
+                                                      "$if": {
+                                                        "$and": [
+                                                          {
+                                                            "$not": {
+                                                              "$eq": ["is24Hour", "false"]
+                                                            }
+                                                          },
+                                                          {
+                                                            "$not": {
+                                                              "$eq": [
+                                                                "selection",
+                                                                "minute"
+                                                              ]
+                                                            }
+                                                          },
+                                                          {
+                                                            "$gte": [
+                                                              { "$field": "initialHour" },
+                                                              12
+                                                            ]
+                                                          }
+                                                        ]
+                                                      },
+                                                      "then": 69,
+                                                      "else": 101
+                                                    },
+                                                    {
+                                                      "$sin": {
+                                                        "$if": {
+                                                          "$eq": ["selection", "minute"]
+                                                        },
+                                                        "then": {
+                                                          "$mul": [
+                                                            {
+                                                              "$field": "initialMinute",
+                                                              "default": 0
+                                                            },
+                                                            6
+                                                          ]
+                                                        },
+                                                        "else": {
+                                                          "$mul": [
+                                                            {
+                                                              "$mod": [
+                                                                {
+                                                                  "$field": "initialHour",
+                                                                  "default": 0
+                                                                },
+                                                                12
+                                                              ]
+                                                            },
+                                                            30
+                                                          ]
+                                                        }
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            24
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    -24
+                                  ]
+                                }
+                              ]
+                            },
+                            "bottom": {
+                              "$sub": [
+                                -48,
+                                {
+                                  "$max": [
+                                    {
+                                      "$sub": [
+                                        {
+                                          "$sub": [
+                                            128,
+                                            {
+                                              "$add": [
+                                                12,
+                                                {
+                                                  "$mul": [
+                                                    {
+                                                      "$if": {
+                                                        "$gte": [
+                                                          { "$field": "$index" },
+                                                          12
+                                                        ]
+                                                      },
+                                                      "then": 69,
+                                                      "else": 101
+                                                    },
+                                                    {
+                                                      "$cos": {
+                                                        "$mul": [
+                                                          {
+                                                            "$mod": [
+                                                              { "$field": "$index" },
+                                                              12
+                                                            ]
+                                                          },
+                                                          30
+                                                        ]
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "$sub": [
+                                            {
+                                              "$sub": [
+                                                128,
+                                                {
+                                                  "$mul": [
+                                                    {
+                                                      "$if": {
+                                                        "$and": [
+                                                          {
+                                                            "$not": {
+                                                              "$eq": ["is24Hour", "false"]
+                                                            }
+                                                          },
+                                                          {
+                                                            "$not": {
+                                                              "$eq": [
+                                                                "selection",
+                                                                "minute"
+                                                              ]
+                                                            }
+                                                          },
+                                                          {
+                                                            "$gte": [
+                                                              { "$field": "initialHour" },
+                                                              12
+                                                            ]
+                                                          }
+                                                        ]
+                                                      },
+                                                      "then": 69,
+                                                      "else": 101
+                                                    },
+                                                    {
+                                                      "$cos": {
+                                                        "$if": {
+                                                          "$eq": ["selection", "minute"]
+                                                        },
+                                                        "then": {
+                                                          "$mul": [
+                                                            {
+                                                              "$field": "initialMinute",
+                                                              "default": 0
+                                                            },
+                                                            6
+                                                          ]
+                                                        },
+                                                        "else": {
+                                                          "$mul": [
+                                                            {
+                                                              "$mod": [
+                                                                {
+                                                                  "$field": "initialHour",
+                                                                  "default": 0
+                                                                },
+                                                                12
+                                                              ]
+                                                            },
+                                                            30
+                                                          ]
+                                                        }
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            24
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    -24
+                                  ]
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "anchors": {
+                  "left": {
+                    "$sub": [
+                      {
+                        "$add": [
+                          128,
+                          {
+                            "$mul": [
+                              {
+                                "$if": {
+                                  "$and": [
+                                    { "$not": { "$eq": ["is24Hour", "false"] } },
+                                    { "$not": { "$eq": ["selection", "minute"] } },
+                                    { "$gte": [{ "$field": "initialHour" }, 12] }
+                                  ]
+                                },
+                                "then": 69,
+                                "else": 101
+                              },
+                              {
+                                "$sin": {
+                                  "$if": { "$eq": ["selection", "minute"] },
+                                  "then": {
+                                    "$mul": [
+                                      { "$field": "initialMinute", "default": 0 },
+                                      6
+                                    ]
+                                  },
+                                  "else": {
+                                    "$mul": [
+                                      {
+                                        "$mod": [
+                                          { "$field": "initialHour", "default": 0 },
+                                          12
+                                        ]
+                                      },
+                                      30
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      24
+                    ]
+                  },
+                  "top": {
+                    "$sub": [
+                      {
+                        "$sub": [
+                          128,
+                          {
+                            "$mul": [
+                              {
+                                "$if": {
+                                  "$and": [
+                                    { "$not": { "$eq": ["is24Hour", "false"] } },
+                                    { "$not": { "$eq": ["selection", "minute"] } },
+                                    { "$gte": [{ "$field": "initialHour" }, 12] }
+                                  ]
+                                },
+                                "then": 69,
+                                "else": 101
+                              },
+                              {
+                                "$cos": {
+                                  "$if": { "$eq": ["selection", "minute"] },
+                                  "then": {
+                                    "$mul": [
+                                      { "$field": "initialMinute", "default": 0 },
+                                      6
+                                    ]
+                                  },
+                                  "else": {
+                                    "$mul": [
+                                      {
+                                        "$mod": [
+                                          { "$field": "initialHour", "default": 0 },
+                                          12
+                                        ]
+                                      },
+                                      30
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      24
+                    ]
+                  }
+                },
+                "clip": true
+              },
+              {
+                "type": "ellipse",
+                "name": "center",
+                "width": 8,
+                "height": 8,
+                "fill": { "$var": "selector" },
+                "anchors": { "left": 124, "top": 124 }
               }
             ],
-            "anchors": {
-              "left": {
-                "$sub": [
-                  {
-                    "$add": [
-                      128,
-                      {
-                        "$mul": [
-                          {
-                            "$if": {
-                              "$and": [
-                                { "$not": { "$eq": ["is24Hour", "false"] } },
-                                { "$not": { "$eq": ["selection", "minute"] } },
-                                { "$gte": [{ "$field": "initialHour" }, 12] }
-                              ]
-                            },
-                            "then": 69,
-                            "else": 101
-                          },
-                          {
-                            "$sin": {
-                              "$if": { "$eq": ["selection", "minute"] },
-                              "then": {
-                                "$mul": [{ "$field": "initialMinute", "default": 0 }, 6]
-                              },
-                              "else": {
-                                "$mul": [
-                                  {
-                                    "$mod": [
-                                      { "$field": "initialHour", "default": 0 },
-                                      12
-                                    ]
-                                  },
-                                  30
-                                ]
-                              }
-                            }
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  24
-                ]
-              },
-              "top": {
-                "$sub": [
-                  {
-                    "$sub": [
-                      128,
-                      {
-                        "$mul": [
-                          {
-                            "$if": {
-                              "$and": [
-                                { "$not": { "$eq": ["is24Hour", "false"] } },
-                                { "$not": { "$eq": ["selection", "minute"] } },
-                                { "$gte": [{ "$field": "initialHour" }, 12] }
-                              ]
-                            },
-                            "then": 69,
-                            "else": 101
-                          },
-                          {
-                            "$cos": {
-                              "$if": { "$eq": ["selection", "minute"] },
-                              "then": {
-                                "$mul": [{ "$field": "initialMinute", "default": 0 }, 6]
-                              },
-                              "else": {
-                                "$mul": [
-                                  {
-                                    "$mod": [
-                                      { "$field": "initialHour", "default": 0 },
-                                      12
-                                    ]
-                                  },
-                                  30
-                                ]
-                              }
-                            }
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  24
-                ]
-              }
-            },
-            "clip": true
-          },
-          {
-            "type": "ellipse",
-            "name": "center",
-            "width": 8,
-            "height": 8,
-            "fill": { "$var": "selector" },
-            "anchors": { "left": 124, "top": 124 }
+            "visible": { "$not": { "$eq": ["composable", "TimeInput"] } }
           }
-        ],
-        "visible": { "$not": { "$eq": ["composable", "TimeInput"] } }
+        ]
       }
     ],
     "let": {

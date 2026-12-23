@@ -70,7 +70,8 @@ const EXCEPTIONS = {
     drop: ['leading', 'leading (default)', 'trailing', 'trailing (default)', 'frame'],
   },
   // Number under the handle: `valor selecionado` goes away and the copy of the numbers enters inside the `alça`.
-  'time-picker': { rename: {}, drop: ['valor selecionado'] },
+  // C3 of #5493: the `body` and `display` frames wrap the same boxes, to lay the clock beside the display.
+  'time-picker': { rename: {}, drop: ['valor selecionado', 'body', 'display'] },
   // MC5 (#1033): the rich tooltip moved from the Roboto 14/20 estimate (13, 9, 4 and 16 of padding) to the Compose
   // baseline distances (`baselinePadding`): the boxes of the title, the text and the action change place and the height
   // of the card with a title goes from 73 to 78 (`TooltipTest.kt` line 260: the text sits 24 below the END of the title
@@ -147,7 +148,12 @@ const RECORDED_VALUES: Record<string, Record<string, Record<string, unknown>>> =
     Plain: { text: 'Adicionar aos favoritos' },
   },
   'text-field': {
-    'Contornado com dica': { label: 'E-mail', placeholder: 'nome@exemplo.com' },
+    'Contornado com dica': {
+      label: 'E-mail',
+      placeholder: 'nome@exemplo.com',
+      // C3 of #5493: the hint shows only with focus, as in Compose (same boxes as the recording's).
+      interaction: 'focused',
+    },
     'Em erro': { label: 'Senha', supportingText: 'Mínimo de 8 caracteres' },
     'Com foco': { label: 'E-mail', value: 'nome@exemplo.com' },
   },
@@ -355,6 +361,24 @@ function diffScene(before: Rec[], now: Rec[]): string[] {
   return out;
 }
 
+/**
+ * C3 of #5493 (decision 29): the secure field draws one bullet per character of `initialText` in place of the single node
+ * of eight bullets, so both sides are compared without the typed text (material3NoticesInputs covers it).
+ */
+const withoutTypedText = (id: string, recs: Rec[]): Rec[] =>
+  id === 'secure-text-field'
+    ? recs.filter((r) => !/^(value|bullets|bullet cell|bullet)$/.test(r[1]))
+    : recs;
+
+/**
+ * C3 of #5493: the hint sits in the row of the typed text, between the prefix and the suffix, so a focused empty field
+ * draws that row around it; the hint keeps its box.
+ */
+const withoutHintRow = (id: string, example: string, recs: Rec[]): Rec[] =>
+  id === 'text-field' && currentExampleName(id, example) === 'Outlined with hint'
+    ? recs.filter((r) => r[1] !== 'value (clip)')
+    : recs;
+
 describe('MF4: scene regression of the touched types', () => {
   const catalog = buildCatalog(files);
   const before = JSON.parse(readFileSync(FIXTURE, 'utf8')) as Record<string, Rec[]>;
@@ -371,7 +395,14 @@ describe('MF4: scene regression of the touched types', () => {
         const nowKey = `${kid}|${mode}|${currentExampleName(id, example)}`;
         expect(now[nowKey], nowKey).toBeDefined();
         expect(
-          diffScene(normalize(id, translated(id, before[key]!)), now[nowKey]!),
+          diffScene(
+            withoutHintRow(
+              id,
+              example,
+              withoutTypedText(id, normalize(id, translated(id, before[key]!))),
+            ),
+            withoutHintRow(id, example, withoutTypedText(id, now[nowKey]!)),
+          ),
           key,
         ).toEqual([]);
       }

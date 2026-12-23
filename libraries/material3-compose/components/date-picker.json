@@ -3,7 +3,7 @@
   "formatVersion": 4,
   "id": "date-picker",
   "name": "Date picker",
-  "description": "Date picker 360 wide on surface container high, with 28 corners: header (title, headline and the button that switches the mode), the month with arrows (single) or the month subtitle (range), the weekdays and the 48 day grid with the chosen day in primary (single) or the range in secondary container with the ends in primary (range). The grid is that of the month given by `month` and `year` (4, 5 or 6 rows, leap years included); without both, a 31-day month that starts on a Wednesday. Today (`today`) gets a 1 outline and the number in primary, unless it is the chosen day.",
+  "description": "Date picker 360 wide on surface container high, with 28 corners: header (title, headline and the button that switches the mode), the month with arrows (single) or the month subtitle (range), the weekdays and the 48 day grid of 6 rows with the chosen day in primary (single) or the range in secondary container with the ends in primary (range). With `initialDisplayMode` `Input`, the calendar gives way to the typed date field (two in range). The grid is that of the month given by `month` and `year` (leap years included, 6 rows always reserved); without both, a 31-day month that starts on a Wednesday. Today (`today`) gets a 1 outline and the number in primary, unless it is the chosen day.",
   "size": { "width": 360, "height": 512 },
   "sizing": { "width": 360, "height": "hug" },
   "preview": {
@@ -59,7 +59,13 @@
                   "then": { "$field": "title" },
                   "else": {
                     "$switch": "composable",
-                    "cases": { "DateRangePicker": "Select dates" },
+                    "cases": {
+                      "DateRangePicker": {
+                        "$if": { "$eq": ["initialDisplayMode", "Input"] },
+                        "then": "Enter dates",
+                        "else": "Select dates"
+                      }
+                    },
                     "default": "Select date"
                   }
                 },
@@ -106,7 +112,11 @@
                           "else": {
                             "$switch": "composable",
                             "cases": { "DateRangePicker": "Start – End" },
-                            "default": "Selected date"
+                            "default": {
+                              "$if": { "$eq": ["initialDisplayMode", "Input"] },
+                              "then": "Entered date",
+                              "else": "Selected date"
+                            }
                           }
                         },
                         "font": {
@@ -158,6 +168,17 @@
                           {
                             "type": "icon",
                             "name": "edit",
+                            "visible": {
+                              "$not": { "$eq": ["initialDisplayMode", "Input"] }
+                            },
+                            "color": { "$var": "headline" },
+                            "width": 24,
+                            "height": 24
+                          },
+                          {
+                            "type": "icon",
+                            "name": "date_range",
+                            "visible": { "$eq": ["initialDisplayMode", "Input"] },
                             "color": { "$var": "headline" },
                             "width": 24,
                             "height": 24
@@ -181,10 +202,192 @@
       },
       {
         "type": "frame",
+        "name": "date input",
+        "width": "fill",
+        "height": "hug",
+        "visible": { "$eq": ["initialDisplayMode", "Input"] },
+        "layout": { "type": "row", "gap": 8, "padding": [10, 24, 16, 24] },
+        "children": [
+          {
+            "type": "frame",
+            "name": "date field",
+            "width": "fill",
+            "height": 64,
+            "layout": { "type": "none" },
+            "children": [
+              {
+                "type": "rect",
+                "name": "date box",
+                "height": 56,
+                "anchors": { "left": 0, "right": 0, "top": 8 },
+                "cornerRadius": { "$token": "corner-extra-small" },
+                "fill": { "$var": "dateContainer" },
+                "stroke": {
+                  "color": { "$var": "dateBorder" },
+                  "width": 1,
+                  "align": "inside"
+                }
+              },
+              {
+                "type": "text",
+                "name": "date label",
+                "text": {
+                  "$if": { "$eq": ["composable", "DateRangePicker"] },
+                  "then": "Start date",
+                  "else": "Date"
+                },
+                "font": { "$token": "body-large", "verticalAlign": "cap-middle" },
+                "color": { "$var": "dateLabel" },
+                "visible": { "$not": { "$gt": [{ "$var": "firstDay" }, 0] } },
+                "height": 56,
+                "anchors": { "left": 16, "top": 8 }
+              },
+              {
+                "type": "frame",
+                "name": "date label notch",
+                "width": "hug",
+                "height": 16,
+                "anchors": { "left": 12, "top": 0 },
+                "layout": { "type": "row", "align": "center", "padding": [0, 4] },
+                "fill": { "$var": "container" },
+                "visible": { "$gt": [{ "$var": "firstDay" }, 0] },
+                "children": [
+                  {
+                    "type": "text",
+                    "name": "date label",
+                    "text": {
+                      "$if": { "$eq": ["composable", "DateRangePicker"] },
+                      "then": "Start date",
+                      "else": "Date"
+                    },
+                    "font": { "$token": "body-small", "verticalAlign": "cap-middle" },
+                    "color": { "$var": "dateLabel" }
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "name": "date value",
+                "text": {
+                  "$concat": [
+                    {
+                      "$if": { "$lt": [{ "$field": "month", "default": 10 }, 10] },
+                      "then": { "$concat": ["0", { "$field": "month", "default": 10 }] },
+                      "else": { "$field": "month", "default": 10 }
+                    },
+                    "/",
+                    {
+                      "$if": { "$lt": [{ "$var": "firstDay" }, 10] },
+                      "then": { "$concat": ["0", { "$var": "firstDay" }] },
+                      "else": { "$var": "firstDay" }
+                    },
+                    "/",
+                    { "$field": "year", "default": 2025 }
+                  ]
+                },
+                "font": { "$token": "body-large", "verticalAlign": "cap-middle" },
+                "color": { "$var": "dateText" },
+                "visible": { "$gt": [{ "$var": "firstDay" }, 0] },
+                "height": 56,
+                "anchors": { "left": 16, "top": 8 }
+              }
+            ]
+          },
+          {
+            "type": "frame",
+            "name": "date field",
+            "width": "fill",
+            "height": 64,
+            "layout": { "type": "none" },
+            "visible": { "$eq": ["composable", "DateRangePicker"] },
+            "children": [
+              {
+                "type": "rect",
+                "name": "date box",
+                "height": 56,
+                "anchors": { "left": 0, "right": 0, "top": 8 },
+                "cornerRadius": { "$token": "corner-extra-small" },
+                "fill": { "$var": "dateContainer" },
+                "stroke": {
+                  "color": { "$var": "dateBorder" },
+                  "width": 1,
+                  "align": "inside"
+                }
+              },
+              {
+                "type": "text",
+                "name": "date label",
+                "text": "End date",
+                "font": { "$token": "body-large", "verticalAlign": "cap-middle" },
+                "color": { "$var": "dateLabel" },
+                "visible": {
+                  "$not": { "$gt": [{ "$field": "rangeEndDay", "default": 0 }, 0] }
+                },
+                "height": 56,
+                "anchors": { "left": 16, "top": 8 }
+              },
+              {
+                "type": "frame",
+                "name": "date label notch",
+                "width": "hug",
+                "height": 16,
+                "anchors": { "left": 12, "top": 0 },
+                "layout": { "type": "row", "align": "center", "padding": [0, 4] },
+                "fill": { "$var": "container" },
+                "visible": { "$gt": [{ "$field": "rangeEndDay", "default": 0 }, 0] },
+                "children": [
+                  {
+                    "type": "text",
+                    "name": "date label",
+                    "text": "End date",
+                    "font": { "$token": "body-small", "verticalAlign": "cap-middle" },
+                    "color": { "$var": "dateLabel" }
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "name": "date value",
+                "text": {
+                  "$concat": [
+                    {
+                      "$if": { "$lt": [{ "$field": "month", "default": 10 }, 10] },
+                      "then": { "$concat": ["0", { "$field": "month", "default": 10 }] },
+                      "else": { "$field": "month", "default": 10 }
+                    },
+                    "/",
+                    {
+                      "$if": { "$lt": [{ "$field": "rangeEndDay", "default": 0 }, 10] },
+                      "then": {
+                        "$concat": ["0", { "$field": "rangeEndDay", "default": 0 }]
+                      },
+                      "else": { "$field": "rangeEndDay", "default": 0 }
+                    },
+                    "/",
+                    { "$field": "year", "default": 2025 }
+                  ]
+                },
+                "font": { "$token": "body-large", "verticalAlign": "cap-middle" },
+                "color": { "$var": "dateText" },
+                "visible": { "$gt": [{ "$field": "rangeEndDay", "default": 0 }, 0] },
+                "height": 56,
+                "anchors": { "left": 16, "top": 8 }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "frame",
         "name": "month navigation",
         "width": "fill",
         "height": 56,
-        "visible": { "$not": { "$eq": ["composable", "DateRangePicker"] } },
+        "visible": {
+          "$and": [
+            { "$not": { "$eq": ["composable", "DateRangePicker"] } },
+            { "$not": { "$eq": ["initialDisplayMode", "Input"] } }
+          ]
+        },
         "layout": {
           "type": "row",
           "align": "center",
@@ -263,6 +466,7 @@
       {
         "type": "frame",
         "name": "weekdays",
+        "visible": { "$not": { "$eq": ["initialDisplayMode", "Input"] } },
         "width": "fill",
         "height": 48,
         "layout": { "type": "row", "padding": [0, 12] },
@@ -365,7 +569,12 @@
         "name": "range month",
         "width": "fill",
         "height": "hug",
-        "visible": { "$eq": ["composable", "DateRangePicker"] },
+        "visible": {
+          "$and": [
+            { "$eq": ["composable", "DateRangePicker"] },
+            { "$not": { "$eq": ["initialDisplayMode", "Input"] } }
+          ]
+        },
         "layout": { "type": "row", "padding": [20, 0, 8, 24] },
         "children": [
           {
@@ -381,7 +590,8 @@
         "type": "frame",
         "name": "grid",
         "width": "fill",
-        "height": "hug",
+        "height": 288,
+        "visible": { "$not": { "$eq": ["initialDisplayMode", "Input"] } },
         "layout": { "type": "none" },
         "children": [
           {
@@ -1149,6 +1359,179 @@
       }
     ],
     "let": {
+      "firstDay": {
+        "$if": { "$eq": ["composable", "DateRangePicker"] },
+        "then": { "$field": "rangeStartDay", "default": 0 },
+        "else": { "$field": "selectedDay", "default": 0 }
+      },
+      "dateText": {
+        "$switch": "unfocusedTextColor",
+        "cases": {
+          "primary": { "$token": "primary" },
+          "onPrimary": { "$token": "on-primary" },
+          "primaryContainer": { "$token": "primary-container" },
+          "onPrimaryContainer": { "$token": "on-primary-container" },
+          "secondary": { "$token": "secondary" },
+          "onSecondary": { "$token": "on-secondary" },
+          "secondaryContainer": { "$token": "secondary-container" },
+          "onSecondaryContainer": { "$token": "on-secondary-container" },
+          "tertiary": { "$token": "tertiary" },
+          "onTertiary": { "$token": "on-tertiary" },
+          "tertiaryContainer": { "$token": "tertiary-container" },
+          "onTertiaryContainer": { "$token": "on-tertiary-container" },
+          "error": { "$token": "error" },
+          "onError": { "$token": "on-error" },
+          "errorContainer": { "$token": "error-container" },
+          "onErrorContainer": { "$token": "on-error-container" },
+          "background": { "$token": "background" },
+          "onBackground": { "$token": "on-background" },
+          "surface": { "$token": "surface" },
+          "onSurface": { "$token": "on-surface" },
+          "surfaceVariant": { "$token": "surface-variant" },
+          "onSurfaceVariant": { "$token": "on-surface-variant" },
+          "surfaceTint": { "$token": "surface-tint" },
+          "inverseSurface": { "$token": "inverse-surface" },
+          "inverseOnSurface": { "$token": "inverse-on-surface" },
+          "inversePrimary": { "$token": "inverse-primary" },
+          "outline": { "$token": "outline" },
+          "outlineVariant": { "$token": "outline-variant" },
+          "scrim": { "$token": "scrim" },
+          "surfaceBright": { "$token": "surface-bright" },
+          "surfaceDim": { "$token": "surface-dim" },
+          "surfaceContainerLowest": { "$token": "surface-container-lowest" },
+          "surfaceContainerLow": { "$token": "surface-container-low" },
+          "surfaceContainer": { "$token": "surface-container" },
+          "surfaceContainerHigh": { "$token": "surface-container-high" },
+          "surfaceContainerHighest": { "$token": "surface-container-highest" }
+        },
+        "default": { "$token": "on-surface" }
+      },
+      "dateContainer": {
+        "$switch": "unfocusedContainerColor",
+        "cases": {
+          "primary": { "$token": "primary" },
+          "onPrimary": { "$token": "on-primary" },
+          "primaryContainer": { "$token": "primary-container" },
+          "onPrimaryContainer": { "$token": "on-primary-container" },
+          "secondary": { "$token": "secondary" },
+          "onSecondary": { "$token": "on-secondary" },
+          "secondaryContainer": { "$token": "secondary-container" },
+          "onSecondaryContainer": { "$token": "on-secondary-container" },
+          "tertiary": { "$token": "tertiary" },
+          "onTertiary": { "$token": "on-tertiary" },
+          "tertiaryContainer": { "$token": "tertiary-container" },
+          "onTertiaryContainer": { "$token": "on-tertiary-container" },
+          "error": { "$token": "error" },
+          "onError": { "$token": "on-error" },
+          "errorContainer": { "$token": "error-container" },
+          "onErrorContainer": { "$token": "on-error-container" },
+          "background": { "$token": "background" },
+          "onBackground": { "$token": "on-background" },
+          "surface": { "$token": "surface" },
+          "onSurface": { "$token": "on-surface" },
+          "surfaceVariant": { "$token": "surface-variant" },
+          "onSurfaceVariant": { "$token": "on-surface-variant" },
+          "surfaceTint": { "$token": "surface-tint" },
+          "inverseSurface": { "$token": "inverse-surface" },
+          "inverseOnSurface": { "$token": "inverse-on-surface" },
+          "inversePrimary": { "$token": "inverse-primary" },
+          "outline": { "$token": "outline" },
+          "outlineVariant": { "$token": "outline-variant" },
+          "scrim": { "$token": "scrim" },
+          "surfaceBright": { "$token": "surface-bright" },
+          "surfaceDim": { "$token": "surface-dim" },
+          "surfaceContainerLowest": { "$token": "surface-container-lowest" },
+          "surfaceContainerLow": { "$token": "surface-container-low" },
+          "surfaceContainer": { "$token": "surface-container" },
+          "surfaceContainerHigh": { "$token": "surface-container-high" },
+          "surfaceContainerHighest": { "$token": "surface-container-highest" }
+        },
+        "default": "none"
+      },
+      "dateBorder": {
+        "$switch": "unfocusedBorderColor",
+        "cases": {
+          "primary": { "$token": "primary" },
+          "onPrimary": { "$token": "on-primary" },
+          "primaryContainer": { "$token": "primary-container" },
+          "onPrimaryContainer": { "$token": "on-primary-container" },
+          "secondary": { "$token": "secondary" },
+          "onSecondary": { "$token": "on-secondary" },
+          "secondaryContainer": { "$token": "secondary-container" },
+          "onSecondaryContainer": { "$token": "on-secondary-container" },
+          "tertiary": { "$token": "tertiary" },
+          "onTertiary": { "$token": "on-tertiary" },
+          "tertiaryContainer": { "$token": "tertiary-container" },
+          "onTertiaryContainer": { "$token": "on-tertiary-container" },
+          "error": { "$token": "error" },
+          "onError": { "$token": "on-error" },
+          "errorContainer": { "$token": "error-container" },
+          "onErrorContainer": { "$token": "on-error-container" },
+          "background": { "$token": "background" },
+          "onBackground": { "$token": "on-background" },
+          "surface": { "$token": "surface" },
+          "onSurface": { "$token": "on-surface" },
+          "surfaceVariant": { "$token": "surface-variant" },
+          "onSurfaceVariant": { "$token": "on-surface-variant" },
+          "surfaceTint": { "$token": "surface-tint" },
+          "inverseSurface": { "$token": "inverse-surface" },
+          "inverseOnSurface": { "$token": "inverse-on-surface" },
+          "inversePrimary": { "$token": "inverse-primary" },
+          "outline": { "$token": "outline" },
+          "outlineVariant": { "$token": "outline-variant" },
+          "scrim": { "$token": "scrim" },
+          "surfaceBright": { "$token": "surface-bright" },
+          "surfaceDim": { "$token": "surface-dim" },
+          "surfaceContainerLowest": { "$token": "surface-container-lowest" },
+          "surfaceContainerLow": { "$token": "surface-container-low" },
+          "surfaceContainer": { "$token": "surface-container" },
+          "surfaceContainerHigh": { "$token": "surface-container-high" },
+          "surfaceContainerHighest": { "$token": "surface-container-highest" }
+        },
+        "default": { "$token": "outline" }
+      },
+      "dateLabel": {
+        "$switch": "unfocusedLabelColor",
+        "cases": {
+          "primary": { "$token": "primary" },
+          "onPrimary": { "$token": "on-primary" },
+          "primaryContainer": { "$token": "primary-container" },
+          "onPrimaryContainer": { "$token": "on-primary-container" },
+          "secondary": { "$token": "secondary" },
+          "onSecondary": { "$token": "on-secondary" },
+          "secondaryContainer": { "$token": "secondary-container" },
+          "onSecondaryContainer": { "$token": "on-secondary-container" },
+          "tertiary": { "$token": "tertiary" },
+          "onTertiary": { "$token": "on-tertiary" },
+          "tertiaryContainer": { "$token": "tertiary-container" },
+          "onTertiaryContainer": { "$token": "on-tertiary-container" },
+          "error": { "$token": "error" },
+          "onError": { "$token": "on-error" },
+          "errorContainer": { "$token": "error-container" },
+          "onErrorContainer": { "$token": "on-error-container" },
+          "background": { "$token": "background" },
+          "onBackground": { "$token": "on-background" },
+          "surface": { "$token": "surface" },
+          "onSurface": { "$token": "on-surface" },
+          "surfaceVariant": { "$token": "surface-variant" },
+          "onSurfaceVariant": { "$token": "on-surface-variant" },
+          "surfaceTint": { "$token": "surface-tint" },
+          "inverseSurface": { "$token": "inverse-surface" },
+          "inverseOnSurface": { "$token": "inverse-on-surface" },
+          "inversePrimary": { "$token": "inverse-primary" },
+          "outline": { "$token": "outline" },
+          "outlineVariant": { "$token": "outline-variant" },
+          "scrim": { "$token": "scrim" },
+          "surfaceBright": { "$token": "surface-bright" },
+          "surfaceDim": { "$token": "surface-dim" },
+          "surfaceContainerLowest": { "$token": "surface-container-lowest" },
+          "surfaceContainerLow": { "$token": "surface-container-low" },
+          "surfaceContainer": { "$token": "surface-container" },
+          "surfaceContainerHigh": { "$token": "surface-container-high" },
+          "surfaceContainerHighest": { "$token": "surface-container-highest" }
+        },
+        "default": { "$token": "on-surface-variant" }
+      },
       "container": {
         "$switch": "containerColor",
         "cases": {

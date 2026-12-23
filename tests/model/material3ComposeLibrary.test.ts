@@ -1665,7 +1665,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       type: 'text-field',
       field: 'placeholder',
       old: 'compose: the drawing shows the placeholder with the minimized label; in Compose the placeholder only appears with focus, and unfocused and empty the label stays expanded',
-      neu: 'compose: the placeholder is drawn with the minimized label even unfocused; Compose does it only focused, unless `Attached(alwaysMinimize = true)`',
     },
     {
       type: 'checkbox',
@@ -1701,7 +1700,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     {
       type: 'date-picker',
       old: "compose: the calendar always reserves 6 rows (512 high); the drawing hugs the month's 4, 5 or 6 rows, so a box of 512 shows empty space below; crop to the real month",
-      neu: "compose: the calendar always reserves 6 rows (512 high in single); the drawing hugs the month's 4 to 6 rows (416, 464, 512 by `fit_marking`); mark 512 to match",
     },
     {
       type: 'time-picker',
@@ -1738,7 +1736,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     {
       type: 'secure-text-field',
       old: 'compose: the fitted height counts one line of `supportingText`, so a two-line one overflows the box; mark the field taller (and the hint shows with the minimized label).',
-      neu: 'compose: a two-line `supportingText` overflows the box (mark it taller) and the hint is drawn minimized, which Compose does only when focused',
     },
     {
       type: 'alert-dialog',
@@ -1990,37 +1987,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       }
     });
 
-    it('text-field: the placeholder is drawn with the minimized label even unfocused', () => {
-      const entry = entryOf('text-field');
-      const label = (root: SceneNode) => texts(root, 'label')[0]!;
-      for (const mode of MODES) {
-        const bare = drawIn(sharedCatalog, entry, vals({ label: 'Name' }), mode);
-        expect(label(bare.root).style.fontSize).toBe(16);
-        const hinted = drawIn(
-          sharedCatalog,
-          entry,
-          vals({ label: 'Name', placeholder: 'Your name' }),
-          mode,
-        );
-        expect(label(hinted.root).style.fontSize).toBe(12);
-        expect(texts(hinted.root, 'hint').map((n) => n.text)).toEqual(['Your name']);
-        const focused = drawIn(
-          sharedCatalog,
-          entry,
-          vals({ label: 'Name', placeholder: 'Your name', interaction: 'focused' }),
-          mode,
-        );
-        expect(texts(focused.root, 'hint').map((n) => n.text)).toEqual(['Your name']);
-        const filled = drawIn(
-          sharedCatalog,
-          entry,
-          vals({ label: 'Name', placeholder: 'Your name', value: 'Ana' }),
-          mode,
-        );
-        expect(named(filled.root, 'hint')).toEqual([]);
-      }
-    });
-
     it('list-item: draws no divider between items', () => {
       const entry = entryOf('list-item');
       for (const mode of MODES) {
@@ -2143,28 +2109,17 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     });
 
     it.each([
-      [2, 2026, 4],
-      [10, 2025, 5],
-      [11, 2025, 6],
-    ])(
-      'date-picker: month %i/%i has %i rows and the fitted height follows them',
-      (month, year, rows) => {
-        for (const mode of MODES) {
-          const values = {
-            month,
-            year,
-            composable: 'SingleChoiceSegmentedButtonRow',
-            selectedDay: 15,
-          };
-          expect(drawFitted('date-picker', values, mode).box.height).toBe(
-            416 + (rows - 4) * 48,
-          );
-          const d = drawFitted('date-picker', values, mode, { width: 360, height: 512 });
-          expect(first(d.drawing.root, 'grid').height).toBe(rows * 48);
-          expect(d.drawing.root.height).toBe(512);
-        }
-      },
-    );
+      [2, 2026],
+      [10, 2025],
+      [11, 2025],
+    ])('date-picker: month %i/%i always reserves 6 rows', (month, year) => {
+      for (const mode of MODES) {
+        const values = { month, year, composable: 'DatePicker', selectedDay: 15 };
+        expect(drawFitted('date-picker', values, mode).box.height).toBe(512);
+        const d = drawFitted('date-picker', values, mode, { width: 360, height: 512 });
+        expect(first(d.drawing.root, 'grid').height).toBe(288);
+      }
+    });
 
     it('time-picker: the default size keeps 72 the drawing does not paint; the fitted height is the content', () => {
       expect(entryOf('time-picker').component!.size).toEqual({ width: 328, height: 528 });
@@ -2327,29 +2282,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
           expect(track.stroke?.cap, cap).toBe(drawn);
           expect(track.rotation, cap).toBeCloseTo(180 + gapSweep, 3);
         }
-      }
-    });
-
-    it('secure-text-field: the fitted height counts one line of supportingText and the hint is drawn with the minimized label', () => {
-      const long =
-        'This password must have at least twelve characters, with one digit and one symbol, otherwise it is rejected';
-      for (const mode of MODES) {
-        const { box, drawing } = drawFitted(
-          'secure-text-field',
-          // LA4: the width is `fillMaxWidth` (the 280 of the size), where the long text wraps; `wrap` would hug it on one line.
-          { label: 'Password', supportingText: long, width: 'fillMaxWidth' },
-          mode,
-        );
-        expect(box.height).toBe(76);
-        const at = absoluteBoxes(drawing.root).get(first(drawing.root, 'support').id)!;
-        expect(at.y + at.height).toBeGreaterThan(box.height);
-        const hinted = drawFitted(
-          'secure-text-field',
-          { label: 'Password', placeholder: 'Enter it' },
-          mode,
-        ).drawing;
-        expect(named(hinted.root, 'hint')).toHaveLength(1);
-        expect(texts(hinted.root, 'label')[0]!.style.fontSize).toBe(12);
       }
     });
 

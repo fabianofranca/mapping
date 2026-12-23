@@ -83,10 +83,9 @@ const PENDING_AFTER_REMOVAL: string[] = [];
  */
 const MISSING_TODAY: string[] = [
   // The notes library v13 (stage #5100, D2) counts data rows with `$sections` and strips no prefix any more, so
-  // `$join`, `$length` and `$slice` have no distributed example; covered by tests/model/components/.
+  // `$join` has no distributed example; covered by tests/model/components/. (`$length` and `$slice` are used by the
+  // Material 3 text fields since C3 of #5570.)
   'component:expr.$join',
-  'component:expr.$length',
-  'component:expr.$slice',
   // `$sum` (stage #5128, C1): no distributed example yet; covered by tests/model/components/sumExpression.test.ts.
   'component:expr.$sum',
   // `code.<platform>.rows`, in the base and in a `variants` case (formatVersion 42, delivery #5128, B2; decisions 22 and 23): no
@@ -287,9 +286,9 @@ const MISSING_TODAY: string[] = [
   'spec:migrations[].steps[].property=justify',
   'spec:migrations[].steps[].property=span',
   // A5 (#5493): the tab row and the segmented row lay out child markings in a slot, so no distributed library
-  // repeats with a `repeat.layout` anymore; covered by tests/model/components.
+  // distributes a repeat anymore; covered by tests/model/components. (`repeat.layout` is used by the bullets of the
+  // Material 3 secure text field since C3 of #5570.)
   'component:node.repeat.distribute',
-  'component:node.repeat.layout',
   // `weightFill` (formatVersion 47, stage #5622, WF4): no distributed library cites it (decision 17: Material 3 follows in
   // a later stage); covered by tests/model/weightFillCode.test.ts, libraryMigrationWeightFill.test.ts and
   // tests/mcp/codeHintsWeightFill.test.ts.
@@ -377,7 +376,6 @@ const MISSING_TODAY: string[] = [
   // textOpsParse.test.ts, textUnits.test.ts and tests/model/libraryTextOps.test.ts), by the fixture
   // tests/fixtures/text-expressions/ (pinned by tests/model/textExpressionsFixture.test.ts) and, in the app and
   // the MCP, by script R68.
-  'component:expr.$charAt',
   'component:expr.$upper',
   'component:expr.$lower',
   'component:expr.$trim',
