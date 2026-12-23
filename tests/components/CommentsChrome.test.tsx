@@ -78,13 +78,13 @@ describe('Comments window shortcuts', () => {
   });
 });
 
-// pt-BR kept: the strip, tab and status bar are checked in both locales
-describe.each(['pt-BR', 'en-US'] as const)('strip, tab and status bar (%s)', (lang) => {
+// pt-BR kept: the strip and status bar are checked in both locales
+describe.each(['pt-BR', 'en-US'] as const)('strip and status bar (%s)', (lang) => {
   beforeEach(() => {
     locale.value = lang;
   });
 
-  it('the strip and the tab show the count of open threads', async () => {
+  it('the strip shows the count, in blue, of open threads', async () => {
     const harness = await harnessWith([OPEN_A, OPEN_B]);
     showToolWindow('comments');
     withContext(
@@ -101,10 +101,11 @@ describe.each(['pt-BR', 'en-US'] as const)('strip, tab and status bar (%s)', (la
     expect(strip?.getAttribute('aria-label')).toContain(
       t('comments.openCount', { count: 2 }),
     );
-    const tab = screen
-      .getAllByRole('tab')
-      .find((el) => el.getAttribute('aria-label') === `${t('comments.title')} 2`);
-    expect(tab?.textContent).toContain('2');
+    expect(
+      strip
+        ?.querySelector('.icon-button-badge')
+        ?.classList.contains('icon-button-badge-muted'),
+    ).toBe(false);
   });
 
   it('with no open threads there is no badge', async () => {

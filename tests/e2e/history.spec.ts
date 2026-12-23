@@ -478,9 +478,8 @@ async function headHeight(page: Page): Promise<number> {
 test('the header stays on one line at 900×720 (Details open, wider tab font), as at 1280×720', async ({
   page,
 }) => {
-  // 900 px with Tree, Layers and Details open: the window is the narrowest (360 px). The tabs
-  // plus Refresh and Close fit with 8 px to spare, so a wider font on another machine (emulated
-  // by a wide font) used to push Close to a second line.
+  // 900 px with Tree, Layers and Details open: the window is the narrowest (360 px). A wider
+  // font on another machine (emulated by a wide font) must not push Close to a second line.
   await page.setViewportSize({ width: 900, height: 720 });
   await openHistory(page);
   await page.locator('[data-strip-window="details"]').click();
@@ -489,7 +488,7 @@ test('the header stays on one line at 900×720 (Details open, wider tab font), a
     page.evaluate(() => {
       const sheet = new CSSStyleSheet();
       sheet.replaceSync(
-        '.tool-window-tabs .tab { font-family: "DejaVu Sans", Verdana, sans-serif !important; letter-spacing: 0.4px !important; }',
+        '.tool-window-title { font-family: "DejaVu Sans", Verdana, sans-serif !important; letter-spacing: 0.4px !important; }',
       );
       document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
     });

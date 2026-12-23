@@ -440,51 +440,19 @@ a.button {
   cursor: default;
 }
 
-/* Tab counter and alert dot */
-.tab-badge {
-  margin-left: var(--space-1-5);
-  padding: 0 var(--space-1-5);
-  font: var(--t-text-small);
-  color: var(--color-text-muted);
-  background: var(--color-selection-muted);
-  border-radius: var(--radius-full);
-}
-
-/* News counter (e.g. new proposals): `mp-count--info` of the DS */
-.tab-badge-info {
-  color: var(--color-accent-text);
-  background: var(--color-accent);
-}
-
-.tab-alert {
-  display: inline-block;
-  width: var(--space-1-5);
-  height: var(--space-1-5);
-  margin-left: var(--space-1-5);
-  vertical-align: middle;
-  background: var(--color-danger);
-  border-radius: var(--radius-full);
-}
-
-/* Icon button alert dot */
+/* Icon button dot (a filter is on) */
 .icon-button {
   position: relative;
 }
 
-.icon-button-alert,
 .icon-button-marked {
   position: absolute;
   top: var(--space-1);
   right: var(--space-1);
   width: var(--space-1-5);
   height: var(--space-1-5);
-  background: var(--color-danger);
-  border-radius: var(--radius-full);
-}
-
-/* The accent dot (a filter is on), not an alert */
-.icon-button-marked {
   background: var(--color-accent);
+  border-radius: var(--radius-full);
 }
 
 /* Icon button numeric badge (`mp-sb__badge--info`: news on the side strip) */
@@ -501,6 +469,12 @@ a.button {
   color: var(--color-accent-text);
   background: var(--color-accent);
   border-radius: var(--radius-full);
+}
+
+/* Gray count of pending items (Incomplete) */
+.icon-button-badge-muted {
+  color: var(--color-bg);
+  background: var(--color-text-muted);
 }
 
 /* Tooltip */

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/preact';
+import { act, cleanup, render, screen, within } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../src/i18n';
@@ -12,6 +12,7 @@ import { EditorContext } from '../../src/ui/EditorContext';
 import { IncompleteView } from '../../src/ui/IncompleteView';
 import { ToolStrip } from '../../src/ui/ToolStrip';
 import { ToolWindow } from '../../src/ui/ToolWindow';
+import { toolWindowMeta } from '../../src/ui/toolWindowMeta';
 import { clearReportedErrors, reportError } from '../../src/utils/report';
 import { sampleProject } from '../model/fixtures';
 import { cadastroProject } from '../model/specFixtures';
@@ -87,82 +88,76 @@ function derivedCount(harness: Harness): number {
   return [...issues.values()].reduce((sum, list) => sum + list.length, 0);
 }
 
-describe('bottom window: tabs and strip', () => {
-  it('the tabs switch windows and the window closes from the header', async () => {
-    const harness = createHarness(sampleProject());
-    showToolWindow('incomplete');
-    withContext(
-      harness,
-      <ToolWindow id="incomplete">
-        <p>content</p>
-      </ToolWindow>,
-    );
-    const tabs = screen.getAllByRole('tab');
-    // Comments is only an icon and a count: the name comes from the `aria-label`.
-    expect(tabs.map((tab) => tab.getAttribute('aria-label') ?? tab.textContent)).toEqual([
-      t('incomplete.title'),
-      t('proposals.title'),
-      t('comments.title'),
-      t('tableWindow.title'),
-    ]);
-    expect(tabs[0]?.getAttribute('aria-selected')).toBe('true');
-    await userEvent.click(tabs[1]!);
-    expect(isToolWindowOpen('proposals')).toBe(true);
-    expect(isToolWindowOpen('incomplete')).toBe(false);
-  });
+// pt-BR kept: the count on the icon is checked in both locales
+describe.each(['pt-BR', 'en-US'] as const)(
+  'Incomplete count on the side icon (%s)',
+  (lang) => {
+    beforeEach(() => {
+      locale.value = lang;
+    });
 
-  it('the Incomplete tab shows how many annotations are pending', () => {
-    const harness = createHarness(cadastroProject());
-    showToolWindow('incomplete');
-    withContext(
-      harness,
-      <ToolWindow id="incomplete">
-        <p>content</p>
-      </ToolWindow>,
-    );
-    const count = harness.context.derived.incompleteCount.value;
-    expect(count).toBeGreaterThan(0);
-    const tab = screen.getByRole('tab', { name: `${t('incomplete.title')} ${count}` });
-    expect(tab).toBeTruthy();
-    // The counter is decoration for the accessibility tree: the name already carries it.
-    expect(tab.querySelector('.tab-badge')?.getAttribute('aria-hidden')).toBe('true');
-  });
+    const strip = (container: Element) =>
+      container.querySelector<HTMLElement>('[data-strip-window="incomplete"]')!;
 
-  it('a tab without a counter keeps its name from the content', () => {
-    const harness = createHarness(sampleProject());
-    showToolWindow('incomplete');
-    withContext(
-      harness,
-      <ToolWindow id="incomplete">
-        <p>content</p>
-      </ToolWindow>,
-    );
-    expect(
-      screen.getByRole('tab', { name: t('incomplete.title') }).hasAttribute('aria-label'),
-    ).toBe(false);
-  });
+    it('shows the gray count with the window closed and open, in the accessible name', () => {
+      const harness = createHarness(cadastroProject());
+      const { container } = withContext(harness, <ToolStrip side="left" />);
+      const count = harness.context.derived.incompleteCount.value;
+      expect(count).toBe(1);
+      const suffix = lang === 'pt-BR' ? '(1 incompleta)' : '(1 incomplete)';
+      for (const open of [false, true]) {
+        if (open) act(() => showToolWindow('incomplete'));
+        const badge = strip(container).querySelector('.icon-button-badge');
+        expect(badge?.textContent).toBe(String(count));
+        expect(badge?.classList.contains('icon-button-badge-muted')).toBe(true);
+        expect(strip(container).getAttribute('aria-label')).toBe(
+          `${t('incomplete.title')} ${suffix}`,
+        );
+        expect(strip(container).getAttribute('aria-pressed')).toBe(String(open));
+      }
+    });
 
-  it('the strip has a Table button; opening it selects the Table tab (compact, no shortcut number)', async () => {
-    const harness = createHarness(sampleProject());
-    const { container } = withContext(
-      harness,
-      <>
-        <ToolStrip side="left" />
-        <ToolWindow id="table">
+    it('nothing at 0', () => {
+      const harness = createHarness(sampleProject());
+      const { container } = withContext(harness, <ToolStrip side="left" />);
+      expect(strip(container).querySelector('.icon-button-badge')).toBeNull();
+      expect(strip(container).getAttribute('aria-label')).toBe(t('incomplete.title'));
+    });
+  },
+);
+
+describe('bottom window: title and strip', () => {
+  it.each(['incomplete', 'proposals', 'comments', 'history', 'table'] as const)(
+    '%s has its title in the header and no tab',
+    (id) => {
+      const harness = createHarness(sampleProject());
+      const { container } = withContext(
+        harness,
+        <ToolWindow id={id}>
           <p>content</p>
-        </ToolWindow>
-      </>,
-    );
+        </ToolWindow>,
+      );
+      const title = toolWindowMeta(id).title();
+      const heading = screen.getByRole('heading', { level: 2, name: title });
+      expect(heading.className).toBe('tool-window-title');
+      expect(heading.getAttribute('title')).toBe(title);
+      expect(screen.queryByRole('tablist')).toBeNull();
+      expect(screen.queryByRole('tab')).toBeNull();
+      expect(container.querySelector('[role="tabpanel"]')).toBeNull();
+      expect(screen.getByRole('region', { name: title })).toBeTruthy();
+    },
+  );
+
+  it('the strip has a Table button; opening it presses the icon (no shortcut number)', async () => {
+    const harness = createHarness(sampleProject());
+    const { container } = withContext(harness, <ToolStrip side="left" />);
     showToolWindow('incomplete');
     const button = container.querySelector<HTMLElement>('[data-strip-window="table"]');
     expect(button).toBeTruthy();
     expect(button!.getAttribute('aria-keyshortcuts')).toBeNull();
     await userEvent.click(button!);
     expect(isToolWindowOpen('table')).toBe(true);
-    const tab = screen.getByRole('tab', { name: t('tableWindow.title') });
-    expect(tab.getAttribute('aria-selected')).toBe('true');
-    expect(tab.querySelector('.tab-label')?.textContent).toBe(t('tableWindow.title'));
-    expect(tab.querySelector('svg.icon')).toBeTruthy();
+    expect(button!.getAttribute('aria-pressed')).toBe('true');
     hideToolWindow('table');
   });
 

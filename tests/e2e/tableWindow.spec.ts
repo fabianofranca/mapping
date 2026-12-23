@@ -183,16 +183,17 @@ test.describe('Details summary of a table field at 1280x860', () => {
 test.describe('narrow window at 900x720', () => {
   test.use({ viewport: { width: 900, height: 720 } });
 
-  test('the Table header stays on one line and its tab is visible', async ({ page }) => {
+  test('the Table header stays on one line and its title is visible', async ({
+    page,
+  }) => {
     await openExample(page, ['tree', 'details']);
     await selectNavigation(page);
     const win = await openTable(page);
-    const tab = page.getByRole('tab', { name: 'Table' });
-    await expect(tab).toBeVisible();
+    await expect(win.getByRole('heading', { name: 'Table' })).toBeVisible();
     const header = win.locator('.tool-window-head').first();
     await expect(header).toBeVisible();
     const tops = await header.evaluate((el) => {
-      const rects = [...el.querySelectorAll<HTMLElement>('button, [role=tab]')]
+      const rects = [...el.querySelectorAll<HTMLElement>('button, h2')]
         .map((c) => c.getBoundingClientRect())
         .filter((r) => r.width > 0);
       return {
