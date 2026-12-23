@@ -42,8 +42,11 @@ export interface ScratchProject {
   write(key: string, value: JsonValue): void;
   /** The open project changed: remakes the copy and keeps what was tried. */
   sync(open: Project | null): void;
-  /** Back to the start: the preview values, without the tried tags and styles. */
-  restore(): void;
+  /**
+   * Back to the start: the preview values, without the tried tags and styles. `current` is the catalog's entry
+   * when it was rebuilt since the scratch was made.
+   */
+  restore(current?: CatalogEntry): void;
 }
 
 /** What was tried: the scratch marking and annotation, and the styles and tags the source does not have. */
@@ -79,6 +82,12 @@ function valuesWithRowIds(
     if (field.key in out) out[field.key] = withRowIds(field, out[field.key]);
   }
   return out;
+}
+
+/** The component's size as a marking's: whole pixels, at least 1. The drawing keeps the size asked for. */
+function markingSize(entry: CatalogEntry): { width: number; height: number } {
+  const { width, height } = entry.component?.size ?? { width: 1, height: 1 };
+  return { width: Math.ceil(width), height: Math.ceil(height) };
 }
 
 /** The copy the marking goes into: the open project with the library applied, plus the scratch page. */
@@ -129,18 +138,22 @@ export function createScratchProject(options: ScratchOptions): ScratchProject {
   const pageId = crypto.randomUUID();
   const markingId = crypto.randomUUID();
   const annotationId = crypto.randomUUID();
-  const values = valuesWithRowIds(entry.type.fields, entry.previewValues ?? {});
   let source = options.open;
 
   /** The loose marking and its annotation, made by an operation so the store stamps the author. */
-  const mount = (p: Project): Project => {
-    const size = entry.component?.size ?? { width: 1, height: 1 };
-    const marked = createMarking(p, {
-      id: markingId,
-      containerId: null,
-      pageId,
-      rect: { x: 0, y: 0, ...size },
-    });
+  const mount = (p: Project, current: CatalogEntry): Project => {
+    const marked = createMarking(
+      p,
+      {
+        id: markingId,
+        containerId: null,
+        pageId,
+        rect: { x: 0, y: 0, ...markingSize(current) },
+      },
+      // A divider or a progress bar is thinner than a marking drawn by hand may be.
+      { minSize: { width: 1, height: 1 } },
+    );
+    const values = valuesWithRowIds(current.type.fields, current.previewValues ?? {});
     const annotation: Annotation = {
       id: annotationId,
       markingId,
@@ -154,9 +167,9 @@ export function createScratchProject(options: ScratchOptions): ScratchProject {
     };
     return { ...marked, annotations: [...marked.annotations, annotation] };
   };
-  const restore = () => {
+  const restore = (current = entry) => {
     store.load(baseOf(options, source, pageId));
-    store.apply(mount);
+    store.apply((p) => mount(p, current));
   };
   restore();
 

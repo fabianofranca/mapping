@@ -146,6 +146,24 @@ describe('createScratchProject', () => {
     expect(scratch.project.value).toBe(p);
   });
 
+  it('mounts a component thinner than a marking may be, or of a fractional size', () => {
+    const thin = {
+      ...entry,
+      component: { ...entry.component!, size: { width: 240.5, height: 0.25 } },
+    };
+    const scratch = createScratchProject({ spec, entry: thin, open: null });
+    const [marking] = scratch.project.value.markings;
+    expect(marking?.rect).toMatchObject({ width: 241, height: 1 });
+    scratch.write('title', 'Tried');
+    expect(annotationOf(scratch).values?.title).toBe('Tried');
+  });
+
+  it('restore takes the preview values of the entry it is given', () => {
+    const scratch = scratchOf(null);
+    scratch.restore({ ...entry, previewValues: { title: 'Rebuilt' } });
+    expect(annotationOf(scratch).values?.title).toBe('Rebuilt');
+  });
+
   it('gives the rows of the preview the ids a nested table needs', () => {
     const nested = {
       ...entry,

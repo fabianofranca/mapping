@@ -208,7 +208,7 @@ export function Playground({
     return true;
   };
   const reset = () => {
-    scratch.restore();
+    scratch.restore(entry);
     setManual({});
   };
 
