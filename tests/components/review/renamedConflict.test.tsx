@@ -50,7 +50,7 @@ async function review() {
 
 const panelText = () => document.body.textContent ?? '';
 const noteCount = (h: Awaited<ReturnType<typeof review>>) =>
-  h.session.store.project.value.annotations.length;
+  h.session.store.project.value!.annotations.length;
 
 describe('an old name in a pending proposal', () => {
   it.each(['en-US', 'pt-BR'] as const)(

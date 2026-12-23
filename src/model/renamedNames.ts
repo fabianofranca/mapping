@@ -58,13 +58,18 @@ function typeIdsOf(spec: Spec, typeId: string): ReadonlySet<string> {
 export function renamedFieldKey(spec: Spec, typeId: string, key: string): string | null {
   const type = findTypeInSpec(spec, typeId)?.type;
   if (!type || fieldOf(type, key)) return null;
-  const ids = typeIdsOf(spec, typeId);
+  const name = latestFieldName(spec, typeIdsOf(spec, typeId), key);
+  return name !== key && fieldOf(type, name) ? name : null;
+}
+
+/** The key after every `rename-field` of those types, in order. */
+function latestFieldName(spec: Spec, ids: ReadonlySet<string>, key: string): string {
   let name = key;
   for (const step of stepsOf(spec)) {
     if (step.op !== 'rename-field' || !ids.has(step.type)) continue;
     if (step.from === name && !step.to.includes('.')) name = step.to;
   }
-  return name !== key && fieldOf(type, name) ? name : null;
+  return name;
 }
 
 /** The type of a whole annotation or style, or the free one (`null`). */
@@ -141,9 +146,15 @@ export function renamedInChange(
 ): RenamedName | undefined {
   if (c.entity !== 'annotation' && c.entity !== 'style') return undefined;
   if (c.kind === 'create') return renamedInCreation(p, c.to);
-  if (c.kind !== 'update' || c.to === null || !c.field?.startsWith(VALUES_PREFIX)) {
-    return undefined;
-  }
+  return c.kind === 'update' ? renamedInUpdate(p, changes, c) : undefined;
+}
+
+function renamedInUpdate(
+  p: Project,
+  changes: readonly Change[],
+  c: Change,
+): RenamedName | undefined {
+  if (c.to === null || !c.field?.startsWith(VALUES_PREFIX)) return undefined;
   const ref = updatedType(p, changes, c);
   const spec = ref && specOf(p, ref.specId);
   if (!ref || !spec) return undefined;
