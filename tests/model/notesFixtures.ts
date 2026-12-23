@@ -19,6 +19,14 @@ import { emptyProject } from './fixtures';
 
 export const NOTES_SPEC_ID = 'notes';
 
+/** The values that pick each look of a note: its Type and, on the cards, its Theme. */
+export const NOTE_LOOKS = {
+  sticky: { type: 'sticky' },
+  light: { type: 'card', theme: 'light' },
+  dark: { type: 'card', theme: 'dark' },
+  compact: { type: 'compact card', theme: 'light' },
+} as const;
+
 /**
  * An earlier version of the notes library, from its frozen copy in `tests/model/fixtures/` (`notas-v<n>.spec.json`,
  * old data: the Portuguese ids stay), with the specialization and the layer renamed to `notes`: what a project

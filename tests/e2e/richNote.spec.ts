@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { createProject, drag, enterEdit, exportMapping, setMode } from './helpers';
 
-// Rich Note (stage #4150, RN4/RN5): the bundled notes library's `note` has a Card look and a table of links. A link
+// Rich Note (stage #4150, RN4/RN5): the bundled notes library's `note` has a Type and Theme look and a table of links. A link
 // on the selected note opens in a new tab, and an arrow that touches a note is drawn dashed (the type's `arrows`).
 
 /** Where the "Docs" link sits inside the light note, as fractions of the note fitted to the canvas (title, text, link). */
@@ -34,7 +34,8 @@ test('a link on the selected light note opens its address in a new tab', async (
   await page.getByLabel('Text', { exact: true }).fill('Write your comment here.');
 
   // The light look, in the Look group of Details.
-  await page.getByLabel('Card', { exact: true }).selectOption('light');
+  await page.getByLabel('Type', { exact: true }).selectOption('card');
+  await page.getByLabel('Theme', { exact: true }).selectOption('light');
 
   // One link row, through the Table window.
   await page.getByRole('button', { name: 'Edit table' }).nth(1).click();
@@ -74,7 +75,8 @@ test('a link on the selected light note opens its address in a new tab', async (
   const { mapping } = await exportMapping(page);
   const note = mapping.annotations.find((a) => a.type?.typeId === 'note');
   expect(note?.values).toMatchObject({
-    card: 'light',
+    type: 'card',
+    theme: 'light',
     links: [{ label: 'Docs', address: 'https://example.com/docs' }],
   });
 });
@@ -118,7 +120,8 @@ test('a note with a "## " row and a variable value keeps them in the saved proje
   await enterEdit(page);
   const host = page.locator('.canvas-host');
   await addNote(page, host);
-  await page.getByLabel('Card', { exact: true }).selectOption('light');
+  await page.getByLabel('Type', { exact: true }).selectOption('card');
+  await page.getByLabel('Theme', { exact: true }).selectOption('light');
 
   // The first table is the rows: a "## " key, then a key with a variable.
   await page.getByRole('button', { name: 'Edit table' }).first().click();
@@ -134,7 +137,8 @@ test('a note with a "## " row and a variable value keeps them in the saved proje
   const { mapping } = await exportMapping(page);
   const note = mapping.annotations.find((a) => a.type?.typeId === 'note');
   expect(note?.values).toMatchObject({
-    card: 'light',
+    type: 'card',
+    theme: 'light',
     rows: [{ key: '## Request' }, { key: 'userId', value: '{userId}' }],
   });
 });
