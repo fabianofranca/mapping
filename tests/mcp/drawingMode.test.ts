@@ -105,7 +105,7 @@ afterAll(async () => {
 /** A project with both libraries applied (declared axes: `mode`, `theme`, `accent`). */
 async function newProject(): Promise<{ name: string; dir: string }> {
   const name = `modo-${++counter}`;
-  ok(await mcp.call('create_project', { path: `projetos/${name}`, name }));
+  ok(await mcp.call('create_project', { path: `projetos/${name}`, name, notes: false }));
   const dir = join(root, 'projetos', name);
   const applied = await propose(mcp, name, [
     { op: 'apply_specialization', file: 'fontes/modes.json' },
