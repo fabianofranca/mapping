@@ -998,17 +998,29 @@ button.layer-group-label:hover {
   color: var(--color-text-muted);
 }
 
-/* Table field summary (Details): the count, the row names and "Edit table"; the window edits */
-.table-summary {
-  padding: var(--space-1-5);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+/* Table field (Details): one control with the look of a field; the window edits */
+.button.table-control {
+  justify-content: flex-start;
+  gap: var(--space-1-5);
+  width: 100%;
+  min-width: 0;
+  font: var(--t-text-input);
 }
 
-.table-summary.is-shown {
+.table-control.is-shown {
   border-color: var(--color-accent);
 }
 
+.table-control-count {
+  flex: 1;
+  overflow: hidden;
+  min-width: 0;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The row names of a table inside an object (`InnerTableSummary`). */
 .table-summary-rows {
   display: flex;
   flex-wrap: wrap;
@@ -1024,13 +1036,6 @@ button.layer-group-label:hover {
   gap: var(--space-1);
   min-width: 0;
   max-width: 100%;
-}
-
-.table-summary-row {
-  overflow: hidden;
-  min-width: 0;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .table-summary-warning {
