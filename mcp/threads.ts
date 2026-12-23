@@ -85,7 +85,7 @@ const WAIT_PROGRESS_MS = 15_000;
 const THREAD_REF_ACCEPTED = [
   'mapping://project/c/3f2a9c1e',
   'c/3f2a9c1e (with the project given separately)',
-  'the full id of the conversation (with the project given separately)',
+  'the full id of the comment (with the project given separately)',
 ];
 const ANCHOR_ACCEPTED = [
   'mapping://project/m/3f2a9c1e (marking or arrow), …/i/… (container), …/a/… (annotation), …/l/… (layer)',
@@ -519,7 +519,7 @@ function brokenCites(env: Env, text: string): Json[] {
 // Input references
 
 function invalidRef(refText: string): ToolError {
-  return new ToolError('invalid-ref', `invalid conversation reference: ${refText}`, {
+  return new ToolError('invalid-ref', `invalid comment reference: ${refText}`, {
     accepted: THREAD_REF_ACCEPTED,
     hint: INVALID_REF_HINT,
   });
@@ -571,15 +571,15 @@ export async function findThread(
   }
   if (found.length === 1) return found[0] as FoundThread;
   if (found.length === 0) {
-    throw new ToolError('thread-not-found', `no conversation matches ${refText}`, {
+    throw new ToolError('thread-not-found', `no comment matches ${refText}`, {
       ref: refText,
       searched: locations.map((l) => l.path),
-      hint: 'use list_threads(project) to see the conversations of the project',
+      hint: 'use list_threads(project) to see the comments of the project',
     });
   }
   throw new ToolError(
     'ambiguous-ref',
-    `${found.length} conversations start with that code: use the full reference of one of them`,
+    `${found.length} comments start with that code: use the full reference of one of them`,
     {
       ref: refText,
       candidates: found.slice(0, 20).map((c) => ({
@@ -612,7 +612,7 @@ function missingAnchor(given: unknown): ToolError {
 /** Target -> anchor; a conversation and a proposal are not anchors. */
 function anchorOfTarget(target: CitationTarget, given: unknown): ThreadAnchor {
   if (target.kind === 'thread' || target.kind === 'proposal') {
-    throw invalidAnchor('a conversation or a proposal is not an anchor', given);
+    throw invalidAnchor('a comment or a proposal is not an anchor', given);
   }
   return target;
 }
@@ -630,7 +630,7 @@ function resolveRefAnchor(env: Env, refText: string, given: unknown): ThreadAnch
     parsed.ref.type === 'item' &&
     (parsed.ref.kind === 'p' || parsed.ref.kind === 'c')
   ) {
-    throw invalidAnchor('a conversation or a proposal is not an anchor', given);
+    throw invalidAnchor('a comment or a proposal is not an anchor', given);
   }
   const resolution = resolveCitation(env.ctx, parsed.ref);
   if (resolution.found) return anchorOfTarget(resolution.target, given);
@@ -897,7 +897,7 @@ export class Threads {
     if (!thread) {
       // The conversation exists but the file is unreadable: `readStoredThread` explains.
       await readStoredThread(this.roots, location, id);
-      throw new ToolError('thread-not-found', `conversation not found: ${refText}`);
+      throw new ToolError('thread-not-found', `comment not found: ${refText}`);
     }
     return this.threadView(env, thread);
   }
@@ -1141,10 +1141,10 @@ function sleep(ms: number, signal: AbortSignal | undefined): Promise<void> {
 function resolvedError(refText: string): ToolError {
   return new ToolError(
     'thread-resolved',
-    'the conversation is resolved: no one adds more messages to it',
+    'the comment is resolved: no one adds more messages to it',
     {
       ref: refText,
-      hint: 'open another conversation with open_thread and cite this one in it: [subject](mapping://<project>/c/<code>)',
+      hint: 'open another comment with open_thread and cite this one in it: [subject](mapping://<project>/c/<code>)',
     },
   );
 }
@@ -1159,7 +1159,7 @@ function guardAfter(thread: Thread, after: string, directory: PeopleDirectory): 
   throw new ToolError(
     'stale-thread',
     index === -1
-      ? '`after` is not the id of any message of this conversation: read the conversation again'
+      ? '`after` is not the id of any message of this comment: read the comment again'
       : 'messages came in after the last one you read; nothing was written',
     {
       last: last.id,

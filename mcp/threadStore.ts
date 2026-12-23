@@ -95,7 +95,7 @@ async function readCopy(
   );
   if (real === null) return null;
   if ((await stat(real)).size > MAX_THREAD_BYTES) {
-    throw new ToolError('file-too-large', `conversation too large: ${id}`);
+    throw new ToolError('file-too-large', `comment too large: ${id}`);
   }
   return { real, text: await readFile(real, 'utf8') };
 }
@@ -201,11 +201,11 @@ export async function readStoredThread(
 
 function mergedOrThrow(id: string, copies: Copies): Thread {
   if (copies.open === null && copies.resolved === null) {
-    throw new ToolError('thread-not-found', `conversation not found: ${id}`);
+    throw new ToolError('thread-not-found', `comment not found: ${id}`);
   }
   const merged = mergeCopies(id, copies);
   if ('error' in merged) {
-    throw new ToolError('invalid-thread', `unreadable conversation: ${merged.error}`, {
+    throw new ToolError('invalid-thread', `unreadable comment: ${merged.error}`, {
       thread: id,
     });
   }
@@ -270,7 +270,7 @@ export async function updateStoredThread(
   }
   throw new ToolError(
     'revision-conflict',
-    'the conversation was changed by another process while it was being updated; reread and try again',
+    'the comment was changed by another process while it was being updated; reread and try again',
     { thread: id },
   );
 }
