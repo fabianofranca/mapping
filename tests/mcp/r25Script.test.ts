@@ -165,7 +165,11 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
       // C3 (#5570): the new code of the input types (params, values and formats) adds 19 version errors.
       // The pickers (input mode, field colors, `layoutType`) add 7 more.
       // Review: the outlined cases of the text fields `null` their 4 indicator params each, 8 more.
-      8 +
+      // C4 (overlays): the slots, the `offset`/`caretShape` code and their `null`s add 9 more.
+      // C4 (components): the `colors` code of the icon buttons and `arrangement` of the rail add 6 more.
+      6 +
+        9 +
+        8 +
         7 +
         19 +
         // C2 (#5569): net one version error more (the `false` code values of `autoSize` and `thumbContent`).
@@ -357,7 +361,11 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
       // C3 (#5570): the new code of the input types (params, values and formats) adds 19 version errors.
       // The pickers (input mode, field colors, `layoutType`) add 7 more.
       // Review: the outlined cases of the text fields `null` their 4 indicator params each, 8 more.
-      8 +
+      // C4 (overlays): the slots, the `offset`/`caretShape` code and their `null`s add 9 more.
+      // C4 (components): the `colors` code of the icon buttons and `arrangement` of the rail add 6 more.
+      6 +
+        9 +
+        8 +
         7 +
         19 +
         // C2 (#5569): net one version error more (the `false` code values of `autoSize` and `thumbContent`).

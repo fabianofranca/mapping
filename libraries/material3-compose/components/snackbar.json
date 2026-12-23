@@ -539,18 +539,6 @@
         "height": "hug",
         "minHeight": {
           "$if": {
-            "$gt": [
-              {
-                "$lines": "message"
-              },
-              1
-            ]
-          },
-          "then": 68,
-          "else": 48
-        },
-        "visible": {
-          "$not": {
             "$and": [
               {
                 "$eq": ["actionOnNewLine", "true"]
@@ -559,17 +547,69 @@
                 "$has": "actionLabel"
               }
             ]
+          },
+          "then": 0,
+          "else": {
+            "$if": {
+              "$gt": [
+                {
+                  "$lines": "message"
+                },
+                1
+              ]
+            },
+            "then": 68,
+            "else": 48
           }
         },
         "layout": {
-          "type": "row",
-          "align": "center",
+          "type": {
+            "$if": {
+              "$and": [
+                {
+                  "$eq": ["actionOnNewLine", "true"]
+                },
+                {
+                  "$has": "actionLabel"
+                }
+              ]
+            },
+            "then": "column",
+            "else": "row"
+          },
+          "align": {
+            "$if": {
+              "$and": [
+                {
+                  "$eq": ["actionOnNewLine", "true"]
+                },
+                {
+                  "$has": "actionLabel"
+                }
+              ]
+            },
+            "then": "start",
+            "else": "center"
+          },
           "padding": {
             "$if": {
-              "$eq": ["dismissAction", "true"]
+              "$and": [
+                {
+                  "$eq": ["actionOnNewLine", "true"]
+                },
+                {
+                  "$has": "actionLabel"
+                }
+              ]
             },
-            "then": [0, 0, 0, 16],
-            "else": [0, 8, 0, 16]
+            "then": [0, 0, 2, 16],
+            "else": {
+              "$if": {
+                "$eq": ["dismissAction", "true"]
+              },
+              "then": [0, 0, 0, 16],
+              "else": [0, 8, 0, 16]
+            }
           }
         },
         "children": [
@@ -606,14 +646,30 @@
               }
             ],
             "visible": {
-              "$not": {
-                "$gt": [
-                  {
-                    "$lines": "message"
-                  },
-                  1
-                ]
-              }
+              "$and": [
+                {
+                  "$not": {
+                    "$and": [
+                      {
+                        "$eq": ["actionOnNewLine", "true"]
+                      },
+                      {
+                        "$has": "actionLabel"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "$not": {
+                    "$gt": [
+                      {
+                        "$lines": "message"
+                      },
+                      1
+                    ]
+                  }
+                }
+              ]
             }
           },
           {
@@ -653,94 +709,30 @@
               }
             ],
             "visible": {
-              "$gt": [
+              "$and": [
                 {
-                  "$lines": "message"
+                  "$not": {
+                    "$and": [
+                      {
+                        "$eq": ["actionOnNewLine", "true"]
+                      },
+                      {
+                        "$has": "actionLabel"
+                      }
+                    ]
+                  }
                 },
-                1
+                {
+                  "$gt": [
+                    {
+                      "$lines": "message"
+                    },
+                    1
+                  ]
+                }
               ]
             }
           },
-          {
-            "type": "frame",
-            "name": "action",
-            "width": "hug",
-            "height": 48,
-            "minWidth": 58,
-            "layout": {
-              "type": "row",
-              "padding": [0, 12],
-              "align": "center",
-              "justify": "center"
-            },
-            "visible": {
-              "$has": "actionLabel"
-            },
-            "children": [
-              {
-                "type": "text",
-                "name": "action label",
-                "text": {
-                  "$field": "actionLabel"
-                },
-                "font": {
-                  "$token": "label-large",
-                  "verticalAlign": "cap-middle"
-                },
-                "color": {
-                  "$var": "actionColor"
-                },
-                "height": "fill"
-              }
-            ]
-          },
-          {
-            "type": "frame",
-            "name": "dismiss",
-            "width": 48,
-            "height": 48,
-            "layout": {
-              "type": "row",
-              "align": "center",
-              "justify": "center"
-            },
-            "visible": {
-              "$eq": ["dismissAction", "true"]
-            },
-            "children": [
-              {
-                "type": "icon",
-                "name": "close",
-                "color": {
-                  "$var": "dismissColor"
-                },
-                "width": 24,
-                "height": 24
-              }
-            ]
-          }
-        ]
-      },
-      {
-        "type": "frame",
-        "name": "two lines",
-        "width": "fill",
-        "height": "hug",
-        "visible": {
-          "$and": [
-            {
-              "$eq": ["actionOnNewLine", "true"]
-            },
-            {
-              "$has": "actionLabel"
-            }
-          ]
-        },
-        "layout": {
-          "type": "column",
-          "padding": [0, 0, 2, 16]
-        },
-        "children": [
           {
             "type": "frame",
             "name": "message with action on new line",
@@ -770,12 +762,35 @@
                   "bottom": 12
                 }
               }
-            ]
+            ],
+            "visible": {
+              "$and": [
+                {
+                  "$eq": ["actionOnNewLine", "true"]
+                },
+                {
+                  "$has": "actionLabel"
+                }
+              ]
+            }
           },
           {
             "type": "frame",
             "name": "actions",
-            "width": "fill",
+            "width": {
+              "$if": {
+                "$and": [
+                  {
+                    "$eq": ["actionOnNewLine", "true"]
+                  },
+                  {
+                    "$has": "actionLabel"
+                  }
+                ]
+              },
+              "then": "fill",
+              "else": "hug"
+            },
             "height": "hug",
             "layout": {
               "type": "row",
@@ -783,70 +798,132 @@
               "justify": "end",
               "padding": {
                 "$if": {
-                  "$eq": ["dismissAction", "true"]
+                  "$and": [
+                    {
+                      "$and": [
+                        {
+                          "$eq": ["actionOnNewLine", "true"]
+                        },
+                        {
+                          "$has": "actionLabel"
+                        }
+                      ]
+                    },
+                    {
+                      "$not": {
+                        "$eq": ["dismissAction", "true"]
+                      }
+                    }
+                  ]
                 },
-                "then": [0, 0, 0, 0],
-                "else": [0, 8, 0, 0]
+                "then": [0, 8, 0, 0],
+                "else": [0, 0, 0, 0]
               }
             },
             "children": [
               {
-                "type": "frame",
-                "name": "action",
+                "type": "slot",
+                "id": "action",
+                "name": "action slot",
                 "width": "hug",
-                "height": 48,
-                "minWidth": 58,
+                "height": "hug",
                 "layout": {
                   "type": "row",
-                  "padding": [0, 12],
-                  "align": "center",
-                  "justify": "center"
+                  "align": "center"
                 },
-                "visible": {
-                  "$has": "actionLabel"
-                },
-                "children": [
-                  {
-                    "type": "text",
-                    "name": "action label",
-                    "text": {
-                      "$field": "actionLabel"
-                    },
-                    "font": {
-                      "$token": "label-large",
-                      "verticalAlign": "cap-middle"
-                    },
-                    "color": {
-                      "$var": "actionColor"
-                    },
-                    "height": "fill"
-                  }
-                ]
+                "fallback": {
+                  "type": "frame",
+                  "name": "action (default)",
+                  "width": "hug",
+                  "height": "hug",
+                  "layout": {
+                    "type": "row",
+                    "align": "center"
+                  },
+                  "children": [
+                    {
+                      "type": "frame",
+                      "name": "action",
+                      "width": "hug",
+                      "height": 48,
+                      "minWidth": 58,
+                      "layout": {
+                        "type": "row",
+                        "padding": [0, 12],
+                        "align": "center",
+                        "justify": "center"
+                      },
+                      "visible": {
+                        "$has": "actionLabel"
+                      },
+                      "children": [
+                        {
+                          "type": "text",
+                          "name": "action label",
+                          "text": {
+                            "$field": "actionLabel"
+                          },
+                          "font": {
+                            "$token": "label-large",
+                            "verticalAlign": "cap-middle"
+                          },
+                          "color": {
+                            "$var": "actionColor"
+                          },
+                          "height": "fill"
+                        }
+                      ]
+                    }
+                  ]
+                }
               },
               {
-                "type": "frame",
-                "name": "dismiss",
-                "width": 48,
-                "height": 48,
+                "type": "slot",
+                "id": "dismissAction",
+                "name": "dismissAction slot",
+                "width": "hug",
+                "height": "hug",
                 "layout": {
                   "type": "row",
-                  "align": "center",
-                  "justify": "center"
+                  "align": "center"
                 },
-                "visible": {
-                  "$eq": ["dismissAction", "true"]
-                },
-                "children": [
-                  {
-                    "type": "icon",
-                    "name": "close",
-                    "color": {
-                      "$var": "dismissColor"
-                    },
-                    "width": 24,
-                    "height": 24
-                  }
-                ]
+                "fallback": {
+                  "type": "frame",
+                  "name": "dismissAction (default)",
+                  "width": "hug",
+                  "height": "hug",
+                  "layout": {
+                    "type": "row",
+                    "align": "center"
+                  },
+                  "children": [
+                    {
+                      "type": "frame",
+                      "name": "dismiss",
+                      "width": 48,
+                      "height": 48,
+                      "layout": {
+                        "type": "row",
+                        "align": "center",
+                        "justify": "center"
+                      },
+                      "visible": {
+                        "$eq": ["dismissAction", "true"]
+                      },
+                      "children": [
+                        {
+                          "type": "icon",
+                          "name": "close",
+                          "color": {
+                            "$var": "dismissColor"
+                          },
+                          "width": 24,
+                          "height": 24
+                        }
+                      ]
+                    }
+                  ]
+                }
               }
             ]
           }

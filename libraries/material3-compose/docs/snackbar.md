@@ -13,6 +13,11 @@ Annotation type: `snackbar` (layer Components).
 | `dismissAction`   | dismissAction   | enum   | no       | `true`, `false` | `false` | true shows the dismiss button (Close icon) after the action.                                                                                                   |
 | `actionOnNewLine` | actionOnNewLine | enum   | no       | `true`, `false` | `false` | true puts the action below the message, for long texts (with one line of text the rectangle height goes from 48 to 92; the 68 is the single row of two lines). |
 
+## Slots
+
+- `action` (Action): the `action` of the Snackbar (any composable). Empty draws the text button of `actionLabel`.
+- `dismissAction` (Dismiss action): the `dismissAction` of the Snackbar (any composable). Empty draws the Close button when `dismissAction` is `true`.
+
 ## Compose
 
 - Symbol: `androidx.compose.material3.Snackbar`
@@ -49,7 +54,7 @@ Snackbar(
 
 `code` notes (what the tool hands to the agent):
 
-> Stable, no opt-in. The snackbar is usually shown by the `SnackbarHost` (file `SnackbarHost.kt`) in the `snackbarHost` slot of the Scaffold: `snackbarHost = { SnackbarHost(snackbarHostState) }`, with `val snackbarHostState = remember { SnackbarHostState() }`, and appears with `scope.launch { snackbarHostState.showSnackbar(message = <message>, actionLabel = <actionLabel>, withDismissAction = <dismissAction>) }`; in that case the `Snackbar` is the host default and is not called by hand. For a custom look, use `Snackbar(action = { TextButton(onClick = …) { Text(<actionLabel>) } }, dismissAction = { IconButton(onClick = …) { Icon(Icons.Filled.Close, contentDescription = …) } }, actionOnNewLine = <actionOnNewLine>) { Text(<message>) }`: `action` is only included with `actionLabel` filled and `dismissAction` only with `dismissAction = true`.
+> Stable, no opt-in. The snackbar is usually shown by the `SnackbarHost` (file `SnackbarHost.kt`) in the `snackbarHost` slot of the Scaffold: `snackbarHost = { SnackbarHost(snackbarHostState) }`, with `val snackbarHostState = remember { SnackbarHostState() }`, and appears with `scope.launch { snackbarHostState.showSnackbar(message = <message>, actionLabel = <actionLabel>, withDismissAction = <dismissAction>) }`; in that case the `Snackbar` is the host default and is not called by hand. For a custom look, use `Snackbar(action = { TextButton(onClick = …) { Text(<actionLabel>) } }, dismissAction = { IconButton(onClick = …) { Icon(Icons.Filled.Close, contentDescription = …) } }, actionOnNewLine = <actionOnNewLine>) { Text(<message>) }`: `action` is only included with `actionLabel` filled and `dismissAction` only with `dismissAction = true`. A child marking in the `action` or `dismissAction` slot is written inside that lambda instead. Only the `Snackbar` is drawn: the `SnackbarHost` (position on the screen, the 12 dp margin of `Snackbar(snackbarData)`, the queue and the display time) is code, so do not mark it.
 
 ## Examples
 
@@ -81,6 +86,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 **What still differs from Compose**
 
+- The action goes to a new line only with `actionLabel` filled: with a child in the `action` slot and no `actionLabel`, `actionOnNewLine` draws the single row, where Compose draws two (the format has no condition for a filled slot): fill `actionLabel` too to draw both lines. The padding at the end follows the `dismissAction` field, not a child in the `dismissAction` slot.
 - The number of lines comes from the measurer of whoever draws (the app, the MCP PNG, the approximate measurer in the tests): the wrap can differ from Android's Roboto, and with it the choice between 48, 68 and 81. The 11 at the end is the floor: with a font whose baseline is more than 5 from the end of the line, the distance is the font's, as in Compose.
 - The limit of 600 only applies when the component is measured without a rectangle (`hug`), and this component's `sizing` is `fill` in width; with the marking drawn the width is the marking's.
 - The two shadows (point and ambient) come from the `elevation-3-point` and `elevation-3-ambient` tokens (`$token` in `shadow`, a list of two shadows with `spread`); Material 3 elevation values for the web: `elevation/internal/_elevation.scss` of `material-components/material-web` (version 2.5.0, commit `37aa14b843dcaeb3a46f898679fa6fcd109b1905`), a source outside Compose, which on Android hands the elevation to the platform and does not carry the numbers: point shadow in black at 30% and ambient shadow in black at 15%, with `y`, `blur` and `spread` per level (tokens `elevation-3-point` and `elevation-3-ambient`).

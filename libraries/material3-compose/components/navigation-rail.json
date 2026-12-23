@@ -29,8 +29,16 @@
         "width": {
           "$if": {
             "$and": [
-              { "$not": { "$eq": ["composable", "NavigationRail"] } },
-              { "$not": { "$eq": ["initialValue", "Collapsed"] } }
+              {
+                "$not": {
+                  "$eq": ["composable", "NavigationRail"]
+                }
+              },
+              {
+                "$not": {
+                  "$eq": ["initialValue", "Collapsed"]
+                }
+              }
             ]
           },
           "then": "fill",
@@ -136,28 +144,34 @@
             "then": [4, 0],
             "else": [
               {
-                "$add": [
-                  44,
-                  {
-                    "$if": {
-                      "$and": [
-                        {
-                          "$eq": ["composable", "ModalWideNavigationRail"]
-                        },
-                        {
-                          "$not": {
-                            "$eq": ["initialValue", "Collapsed"]
+                "$if": {
+                  "$eq": ["arrangement", "Center"]
+                },
+                "then": 0,
+                "else": {
+                  "$add": [
+                    44,
+                    {
+                      "$if": {
+                        "$and": [
+                          {
+                            "$eq": ["composable", "ModalWideNavigationRail"]
+                          },
+                          {
+                            "$not": {
+                              "$eq": ["initialValue", "Collapsed"]
+                            }
                           }
-                        }
-                      ]
-                    },
-                    "then": {
-                      "$field": "expandedHeaderTopPadding",
-                      "default": 0
-                    },
-                    "else": 0
-                  }
-                ]
+                        ]
+                      },
+                      "then": {
+                        "$field": "expandedHeaderTopPadding",
+                        "default": 0
+                      },
+                      "else": 0
+                    }
+                  ]
+                }
               },
               0,
               0,
@@ -190,6 +204,22 @@
                 },
                 "then": 0,
                 "else": 4
+              },
+              "justify": {
+                "$if": {
+                  "$not": {
+                    "$eq": ["composable", "NavigationRail"]
+                  }
+                },
+                "then": {
+                  "$switch": "arrangement",
+                  "cases": {
+                    "Center": "center",
+                    "Bottom": "end"
+                  },
+                  "default": "start"
+                },
+                "else": "start"
               }
             },
             "provide": {
@@ -215,7 +245,8 @@
                 "then": 1,
                 "else": 0
               }
-            }
+            },
+            "height": "fill"
           }
         ],
         "visible": {

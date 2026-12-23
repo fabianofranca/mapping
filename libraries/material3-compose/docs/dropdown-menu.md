@@ -16,6 +16,8 @@ Annotation type: `dropdown-menu` (Components layer). The items are child marking
 | `shadowElevation` | shadowElevation | number | no       |                                                                |                | Elevation of the shadow below the menu, in dp.                                                                                                                                                                        |
 | `borderWidth`     | borderWidth     | number | no       |                                                                |                | Border width of the menu, in dp (Compose's `border = BorderStroke(width, color)`): draws the border together with `borderColor`. Empty = no border.                                                                   |
 | `borderColor`     | borderColor     | enum   | no       | a theme color role                                             |                | Border color of the menu (Compose's `border = BorderStroke(width, color)`), drawn only with `borderWidth`. Empty = outline.                                                                                           |
+| `offsetX`         | offsetX         | number | no       |                                                                |                | Horizontal offset of the menu from its anchor, in dp (the `x` of Compose's `offset: DpOffset`). Empty = 0. Only applies to the DropdownMenu.                                                                          |
+| `offsetY`         | offsetY         | number | no       |                                                                |                | Vertical offset of the menu from its anchor, in dp (the `y` of Compose's `offset: DpOffset`). Empty = 0. Only applies to the DropdownMenu.                                                                            |
 
 ## Slots
 
@@ -37,7 +39,7 @@ DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {    
 
 Notes from `code` (what the tool hands to the agent):
 
-> Stable, no opt-in. The menu is a popup anchored to the composable where it is declared: put it in a `Box` next to the anchor element (the `IconButton` that opens it) and connect `expanded` to a screen state (`var expanded by remember { mutableStateOf(<expanded>) }`), with `onDismissRequest = { expanded = false }`. The items are the child markings (`dropdown-menu-item`, `divider` or `text`), written inside `DropdownMenu { … }`, each one as its own call. The width goes from 112 to 280 dp by content. Anchored (`anchor`, side `bottom`, alignment `start`), the menu opens right below the element, aligned to its start, and above it without room, as Compose does; the default `offset` is `DpOffset(0.dp, 0.dp)`.
+> Stable, no opt-in. The menu is a popup anchored to the composable where it is declared: put it in a `Box` next to the anchor element (the `IconButton` that opens it) and connect `expanded` to a screen state (`var expanded by remember { mutableStateOf(<expanded>) }`), with `onDismissRequest = { expanded = false }`. The items are the child markings (`dropdown-menu-item`, `divider` or `text`), written inside `DropdownMenu { … }`, each one as its own call. The width goes from 112 to 280 dp by content. Anchored (`anchor`, side `bottom`, alignment `start`), the menu opens right below the element, aligned to its start, and above it without room, as Compose does; the default `offset` is `DpOffset(0.dp, 0.dp)`; `offsetX` and `offsetY` are its `x` and `y`, and `DpOffset` takes both, so pass `0.dp` for the empty one.
 
 Case `ExposedDropdownMenu` (`androidx.compose.material3.ExposedDropdownMenu`):
 
@@ -62,7 +64,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 **How the drawing follows Compose**
 
-- Menu: `surface-container`, shape `corner-extra-small`, the two level 2 shadows and 8 of padding on top and bottom. The width is that of the widest item, between 112 and 280; in the exposed case it is the width of the anchor (the text field), as `matchAnchorWidth` does.
+- Menu: `surface-container`, shape `corner-extra-small`, the two level 2 shadows and 8 of padding on top and bottom. The width is that of the widest item, between 112 and 280 (an item whose text wraps takes the 280); in the exposed case it is the width of the anchor (the text field), as `matchAnchorWidth` does.
 - The menu is a popup: the marking is anchored (`anchor`, side `bottom`, alignment `start`) to the element that opens it, and `flip` puts it above the anchor when there is no room below.
 - In the exposed case the field is a separate `text-field` marking, the `menuAnchor` of the box.
 - The items of an exposed menu have 16 of side padding, of the other menu 12 (the menu provides it).
@@ -71,8 +73,8 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 **What still differs from Compose**
 
-- Item text over 280 wraps and the menu hugs the widest line (Compose keeps 280).
-- A long menu does not scroll, and there is no opening animation.
+- A long menu does not scroll (scrolling is not part of the format, #1078), and there is no opening animation.
+- When the menu flips above its anchor, `offsetY` still moves it away from the anchor, where Compose adds it downwards. A new `offsetX` or `offsetY` moves the menu at the next Snap to anchor or Arrange.
 - The anchor only positions: the width of the field is read when the menu is measured.
 - A migrated exposed menu leaves its text field without the arrow (`ExposedDropdownMenuDefaults.TrailingIcon`): set `trailingIcon` `arrow_drop_down` on the field to draw it.
 

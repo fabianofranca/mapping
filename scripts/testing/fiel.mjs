@@ -600,4 +600,4 @@ for (const layer of spec.layers)
         throw new Error('example "Long label" of the button not found');
     }
 fs.writeFileSync(specFile, JSON.stringify(spec, null, 2));
-dropSlots(process.argv[2], ['card', 'list-item']);
+dropSlots(process.argv[2], ['card', 'list-item', 'snackbar']);

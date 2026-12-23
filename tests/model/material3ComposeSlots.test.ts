@@ -493,6 +493,10 @@ describe('a child of a slot hidden by `visible` stays in it (#1978, option A)', 
 // B1 of #5319 (decision 16): `card`, `list-item`, `alert-dialog` and `navigation-drawer` gain content slots. The drawing
 // without children is the previous version's (`tests/mcp/material3SlotsReference.test.ts`); the creation and the
 // code hints are in `tests/mcp/material3ContentSlots.test.ts`.
+const EVERY_TYPE = spec.layers
+  .filter((l) => ['layout', 'content', 'components'].includes(l.id!))
+  .flatMap((l) => l.annotationTypes.map((t) => t.id));
+
 const CONTENT: Record<
   string,
   readonly {
@@ -508,7 +512,12 @@ const CONTENT: Record<
     { id: 'leading', parameter: 'leadingContent', max: 1, fallback: true },
     { id: 'trailing', parameter: 'trailingContent', max: 1, fallback: true },
   ],
-  'alert-dialog': [{ id: 'content', parameter: 'text', fallback: false }],
+  'alert-dialog': [
+    { id: 'icon', parameter: 'icon', max: 1, fallback: true, accepts: ['icon', 'image'] },
+    { id: 'title', parameter: 'title', max: 1, fallback: true, accepts: ['text', 'row'] },
+    // The body slot (`text`) takes every type of the library's three layers.
+    { id: 'content', parameter: 'text', fallback: true, accepts: EVERY_TYPE },
+  ],
   'navigation-drawer': [
     {
       id: 'content',

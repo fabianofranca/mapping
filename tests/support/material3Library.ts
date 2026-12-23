@@ -363,6 +363,30 @@ const FIELD_COLORS = stateColors(
     'Suffix',
   ],
 );
+/** The parameters C4 of #5493 added to the overlay types. */
+export const C4_FIELDS: Record<string, string[]> = {
+  tooltip: ['caretShape'],
+  'dropdown-menu': ['offsetX', 'offsetY'],
+  'icon-button': [
+    'containerColor',
+    'contentColor',
+    'disabledContainerColor',
+    'disabledContentColor',
+  ],
+  'icon-toggle-button': [
+    'containerColor',
+    'contentColor',
+    'disabledContainerColor',
+    'disabledContentColor',
+    'checkedContainerColor',
+    'checkedContentColor',
+  ],
+  'navigation-rail': ['arrangement'],
+};
+/** The fields that got the `default` the drawing already used when empty (C4 of #5493). */
+const C4_DEFAULTS: Record<string, string[]> = {
+  carousel: ['preferredItemWidth', 'itemWidth'],
+};
 export const C3_FIELDS: Record<string, string[]> = {
   'text-field': ['textStyle', 'labelPosition', 'visualTransformation', ...FIELD_COLORS],
   'secure-text-field': [
@@ -926,6 +950,12 @@ export function v1Renamed<T extends { fields: Raw[]; examples?: Raw[] }>(
   return { ...type, fields, ...(examples === undefined ? {} : { examples }) };
 }
 
+/** C4 of #5493: the collapsed sheet is 128 high, so its title fits (it was only a minimum height). */
+function withCollapsedPeek(id: string, example: Raw): Raw {
+  if (id !== 'bottom-sheet' || example.values?.sheetPeekHeight !== 96) return example;
+  return { ...example, values: { ...example.values, sheetPeekHeight: 128 } };
+}
+
 /**
  * Compares the fields and the examples of a type with those of v1, without what the Material 3 with states stage added
  * (the `interaction` field and the examples that use it, and the examples of the ME2 limits) (the text is compared masked, see `TEXT_PLACEHOLDER`).
@@ -977,6 +1007,7 @@ export function v1WithEstados(
         !IMPORTED_FIELDS[id]?.includes(f.key as string) &&
         !C2_FIELDS[id]?.includes(f.key as string) &&
         !C3_FIELDS[id]?.includes(f.key as string) &&
+        !C4_FIELDS[id]?.includes(f.key as string) &&
         !a4Keys(id).includes(f.key as string) &&
         !isFreeColorSibling(f),
     )
@@ -986,6 +1017,7 @@ export function v1WithEstados(
       delete copy.placeholder;
       // F1 (#5529): the non-visual fields are `codeOnly` now, which v1 does not have.
       delete (copy as { codeOnly?: unknown }).codeOnly;
+      if (C4_DEFAULTS[id]?.includes(f.key as string)) delete copy.default;
       return withoutCustomOption(withoutImportNotices(withoutAddedColumns(id, copy)));
     });
   const actualExamples = (now.examples ?? [])
@@ -1011,7 +1043,7 @@ export function v1WithEstados(
       ? v1Examples.map((e) => ({ ...e, values: toNumbers(e.values) }))
       : v1Examples
           .filter((e) => !L2_REMOVED_EXAMPLES[id]?.includes(e.name as string))
-          .map((e) => withoutA4Values(id, e));
+          .map((e) => withCollapsedPeek(id, withoutA4Values(id, e)));
   return {
     actual: maskType(actualFields, actualExamples),
     expected: maskType(c2Order(id, expectedFields), expectedExamples),

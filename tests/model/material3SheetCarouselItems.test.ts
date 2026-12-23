@@ -240,7 +240,8 @@ const CASES: [string, object, number, number, [number, number][]][] = [
     3,
     360,
     [
-      [48, 264],
+      [0, 264],
+      [272, 40],
       [320, 40],
     ],
   ],
@@ -250,9 +251,10 @@ const CASES: [string, object, number, number, [number, number][]][] = [
     6,
     360,
     [
-      [48, 83],
-      [139, 83],
-      [229, 83],
+      [0, 83],
+      [91, 83],
+      [182, 83],
+      [272, 40],
       [320, 40],
     ],
   ],

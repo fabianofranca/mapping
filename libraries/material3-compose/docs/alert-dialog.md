@@ -16,6 +16,12 @@ Annotation type: `alert-dialog` (Components layer).
 | `icon`                   | icon                   | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |               | Icon above the title. Empty = no icon.                                                                                               |
 | `iconContentDescription` | iconContentDescription | string | no       |                                                          |               | Accessibility text of the icon (goes into the Icon's `contentDescription`). Empty = decorative icon.                                 |
 
+## Slots
+
+- `icon` (Icon): the `icon` of the dialog. Empty draws the `icon` field. Accepts `icon`, `image`.
+- `title` (Title): the `title` of the dialog. Empty draws the `title` field. Accepts `text`, `row`.
+- `content` (Text): the `text` of the dialog, the body below the title. Empty draws the `text` field.
+
 ## Compose
 
 - Symbol: `androidx.compose.material3.AlertDialog`
@@ -97,7 +103,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 **How the drawing follows Compose**
 
 - `surface-container-high` container with `corner-extra-large` (28) and 24 of padding on all four sides, no shadow: the dialog `Surface` has `tonalElevation` 0 and no `shadowElevation`, so the token's `Level3` is not drawn.
-- 24 icon from the set in `secondary` (`IconColor`), centered, with 16 down to the title. Title in `headline-small` (24/32, weight 400) in `on-surface`, 16 from the text, centered when there is an icon and left-aligned without it. Text in `body-medium` (14/20) in `on-surface-variant`, 24 from the buttons. Everything through the typography tokens, without `family`.
+- 24 icon from the set in `secondary` (`IconColor`), centered, with 16 down to the title. Title in `headline-small` (24/32, weight 400) in `on-surface`, 16 from the text; with an icon a one line title is centered and a title of more lines is left-aligned (Compose centers the title box, which takes the whole width when the text wraps), and without an icon it is left-aligned. Text in `body-medium` (14/20) in `on-surface-variant`, 24 from the buttons. Everything through the typography tokens, without `family`.
 - Text buttons on the right, the dismiss one before the confirm one and 8 between them. Each is a `TextButton`: label in `label-large` (14/20, weight 500, spacing 0.1) in `primary`, 12 on each side (`TextButtonContentPadding`), minimum width of 58 (`ButtonDefaults.MinWidth`, the frame's `minWidth`) and minimum height of 40 (`ButtonDefaults.MinHeight`), with 24 to the bottom edge, as in Material. The button height hugs the label (`hug`): 8 of breathing room above and below (`TextButtonContentPadding`, `Button.kt` lines 469 and 504 to 510) and the minimum of 40 (lines 143 to 148); each button sits in a `touch target (<button>)` frame of at least 48, the `TextButton` touch target (`minimumInteractiveComponentSize`), with the 40 button centered in it, and the row of buttons hugs those frames (and also has the minimum of 48). A label longer than the row width wraps into lines of 20 (the `label content`, a `hug` column, limits the text to the parent width) and the button, the row and the dialog grow along with it: 3 lines give a button of 76.
 - The buttons wrap into lines like the `AlertDialogFlowRow`: the row of buttons is `wrap-reverse`, with 8 between the buttons on the same line (`ButtonsMainAxisSpacing`, the `gap`) and 12 between the lines (`ButtonsCrossAxisSpacing`, the `lineGap`). When the two do not fit in the row width, the dismiss one stays on the bottom line and the confirm one goes to the top one, both on the right (`justify: end` applies to each line), and the row and the dialog grow: 48 + 12 + 48.
 - Width from 280 to 560 (`DialogMinWidth` and `DialogMaxWidth`, the root's `minWidth` and `maxWidth`) and a height that hugs the content (`sizing` with `height: "hug"`). The width `sizing` stays 312, the Material starting value.
@@ -107,15 +113,14 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 **Slots (named, B1 of #5319)**
 
-- `content` is the `text` parameter of `AlertDialog` (`AlertDialog.kt`, cited above; the compose commit is `5113b82a4ed6416d6344efa50e41db8cb65928ff`), the area between the title and the buttons, as wide as the dialog and as high as its children (hug).
-- The slot sits right after the `text` field, which keeps drawing as before (its 24 of space below stays with it) and grows the dialog with long text. The slot has no default content: it takes no room while empty. With children, `get_code_hints` writes them inside the `text` lambda, and the child (a column with two buttons, a text field) brings its own spacing to the buttons. The engine measures the default content of a hug slot without the width, so the `text` field cannot be the slot's fallback (the dialog would stop growing with wrapped text); #5357 holds that decision.
+- `icon`, `title` and `text` are the parameters of `AlertDialog` with the same names (`AlertDialog.kt`, cited above; the compose commit is `5113b82a4ed6416d6344efa50e41db8cb65928ff`). Each one draws its field while empty; a child marking replaces it and `get_code_hints` writes the child inside that lambda, with no argument from the field. `icon` accepts `icon` and `image` (one), `title` accepts `text` and `row` (one) and `content` (the `text` parameter) accepts any type, as wide as the dialog and as high as its children (hug).
 
 **What still differs from Compose**
 
 - The wrapping of the button lines starts from the natural size of each button (the label on a single line), the `wrap` rule: a label that alone exceeds the row width stays alone on its line and wraps inside its own button, and text that changes height when wrapping does not change the lines. There is no `alignContent`: the lines stay together, separated by the 12.
 - The dialog window's shadow (from the system) and the `scrim` behind it are not part of the drawing, and neither are the `onDismissRequest`, the window, the focus and the opening animation.
-- Title of more than one line with an icon: Compose centers the title box and leaves the lines left-aligned inside it; the drawing centers each line (`font.align: "center"`).
-- Compose gives the text box `weight(1f, fill = false)` (`AlertDialog.kt` line 351), so the text is limited to the window height and scrolls only when the screen's `text` content applies `verticalScroll` (the dialog has no scroll of its own); the drawing has neither the limit nor the scroll and grows with the text. The free content of the `title`, `text` and `icon` slots (composables) does not exist: only text and an icon from the set.
+- With a child in the `icon` slot, fill the `icon` field too so the `title` field is centered as Compose centers it; a child in the `title` slot is not centered.
+- Compose gives the text box `weight(1f, fill = false)` (`AlertDialog.kt` line 351), so the text is limited to the window height and scrolls only when the screen's `text` content applies `verticalScroll` (the dialog has no scroll of its own); the drawing has neither the limit nor the scroll and grows with the text.
 - The button row measures 48 and the `size` is 312 × 248 (the dialog of the "Confirmation with icon" example): the `TextButton` takes 48 in the layout, the button's 40 plus the minimum touch target of `minimumInteractiveComponentSize` (`Surface.kt` line 219). The drawn button stays 40 tall, centered in the 48 (the `touch target (<button>)` frame), and the label sits 28 from the bottom edge as in Compose; with the buttons on two lines the row measures 48 + 12 + 48. Examples without an icon or with less text have leftover space at the bottom (accepted effect, as in #863).
 - No node of the dialog has an estimated vertical position: the spaces are Compose's 24, 16 and 8 and the label is centered in the button. `cap-middle` centers the capital letter, not the line box that Compose's `Text` centers; with Roboto the difference is below 1 px.
 

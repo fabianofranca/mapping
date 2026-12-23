@@ -57,10 +57,9 @@ describe('Material 3 notices of A2', () => {
   it('notice 3 (the tonal table) is gone', () => {
     expect(text).not.toContain('the tonal overlay is tabled');
   });
-  it('notice 86 keeps only what is still true', () => {
+  // C4 (#5571): the badge notice is gone, the anchor offsets already follow `BadgedBox`.
+  it('notice 86 is gone', () => {
     expect(text).not.toContain('for the `large` counter declare offset main -12');
-    expect(text).toContain(
-      "compose: `BadgedBox` is not drawn; the position is the marking's anchor",
-    );
+    expect(text).not.toContain('compose: `BadgedBox` is not drawn');
   });
 });

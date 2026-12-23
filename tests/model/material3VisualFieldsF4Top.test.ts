@@ -470,12 +470,12 @@ describe('carousel small item width (minSmallItemWidth, maxSmallItemWidth)', () 
   });
   it('centered-hero: the small items give way down to minSmallItemWidth', () => {
     const items = itemBoxes({ composable: 'HorizontalCenteredHeroCarousel' });
-    expect(round(items[0]!.x)).toBe(48);
+    expect(round(items[0]!.x)).toBe(0);
     const moved = itemBoxes({
       composable: 'HorizontalCenteredHeroCarousel',
       minSmallItemWidth: 52,
     });
-    expect(round(moved[0]!.x)).toBe(60);
+    expect(round(moved[0]!.x)).toBe(0);
     expect(round(moved[0]!.w)).toBe(round(items[0]!.w - 24));
   });
 });
@@ -492,7 +492,7 @@ describe('carousel maxItemWidth', () => {
     expect(capped[0]!.w).toBeLessThanOrEqual(160);
     expect(capped[0]!.w).toBeGreaterThan(100);
     expect(capped.length).toBeGreaterThan(1);
-    expect(round(capped[0]!.x)).toBe(48);
+    expect(round(capped[0]!.x)).toBe(0);
   });
   it('a cap above the hero width changes nothing', () => {
     const wide = { width: 480, height: 205 };
@@ -521,7 +521,8 @@ describe('carousel contentPadding (horizontal, vertical)', () => {
       const base = itemBoxes({ composable });
       expect(round(items[0]!.x)).toBe(round(base[0]!.x + 16));
       const last = items[items.length - 1]!;
-      expect(last.x + last.w).toBeLessThanOrEqual(360 - 16 + 0.01);
+      // C4 (#5571): the cut item of uncontained keeps its size and the slot (16 to 344) cuts it.
+      expect(last.x).toBeLessThan(360 - 16);
     });
   it('multi-browse: the arrangement is the one of the narrower width', () => {
     const padded = itemBoxes({
@@ -538,7 +539,8 @@ describe('carousel contentPadding (horizontal, vertical)', () => {
 
 describe('carousel empty fields draw what they drew before', () => {
   for (const mode of ['light', 'dark'] as const)
-    for (const composable of Object.values(COMPOSABLES))
+    // C4 (#5571): centered-hero is not here, its resting state moved to the start, as in Compose.
+    for (const composable of [COMPOSABLES['multi-browse'], COMPOSABLES.uncontained])
       for (const width of [200, 360, 440, 600])
         for (const count of [1, 2, 3, 6])
           it(`${mode} ${composable} ${width} wide, ${count} items`, () => {

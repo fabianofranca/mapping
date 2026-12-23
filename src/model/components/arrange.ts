@@ -467,7 +467,7 @@ export function clippedSlotBox(root: FrameNode, id?: string): Box | undefined {
   return undefined;
 }
 
-/** A rounded frame that cuts the child of a slot (`slotClipShapes`), in the scene's units. */
+/** A frame above a slot that cuts its child (`slotClipShapes`), in the scene's units. */
 export interface SlotClipShape {
   readonly box: Box;
   readonly radius: CornerRadius;
@@ -475,6 +475,26 @@ export interface SlotClipShape {
 
 const hasRadius = (radius: CornerRadius): boolean =>
   typeof radius === 'number' ? radius > 0 : radius.some((r) => r > 0);
+
+const holds = (outer: Box, inner: Box): boolean =>
+  inner.x >= outer.x &&
+  inner.y >= outer.y &&
+  inner.x + inner.width <= outer.x + outer.width &&
+  inner.y + inner.height <= outer.y + outer.height;
+
+function clipShapeOf(
+  node: SceneNode,
+  boxes: ReadonlyMap<string, Box>,
+  slot: Box | undefined,
+): SlotClipShape | undefined {
+  if (node.type !== 'frame' || !node.clip) return undefined;
+  const box = boxes.get(node.id);
+  if (box === undefined) return undefined;
+  const cuts = slot !== undefined && !holds(box, slot);
+  return hasRadius(node.cornerRadius) || cuts
+    ? { box, radius: node.cornerRadius }
+    : undefined;
+}
 
 /** The ancestors of the node `target` (from the root), or `undefined` when it is not in the tree. */
 function ancestorsOf(root: SceneNode, target: SceneNode): SceneNode[] | undefined {
@@ -488,10 +508,11 @@ function ancestorsOf(root: SceneNode, target: SceneNode): SceneNode[] | undefine
 }
 
 /**
- * The rounded shapes that also cut the child of the slot `id` (decision 23): the frames above the slot
- * node with `clip` true and a `cornerRadius` greater than 0, outermost first, with their absolute box
- * and radius in the scene's units. Only when the slot itself has `clip` (a slot with `clip` false shows
- * its child whole, inside a rounded frame or not); empty when no frame is rounded.
+ * The shapes that also cut the child of the slot `id` (decision 23): the frames above the slot node with
+ * `clip` true that are rounded (`cornerRadius` greater than 0) or do not hold the whole slot box (a
+ * collapsed sheet), outermost first, with their absolute box and radius in the scene's units. Only when
+ * the slot itself has `clip` (a slot with `clip` false shows its child whole, inside such a frame or
+ * not); empty when no frame cuts it.
  */
 export function slotClipShapes(root: FrameNode, id?: string): readonly SlotClipShape[] {
   const slot = [...walk(root)].find((node) => isSlotNode(node, id));
@@ -499,11 +520,11 @@ export function slotClipShapes(root: FrameNode, id?: string): readonly SlotClipS
     return [];
   const above = ancestorsOf(root, slot) ?? [];
   const boxes = absoluteBoxes(root);
+  const own = boxes.get(slot.id);
   const shapes: SlotClipShape[] = [];
   for (const node of above) {
-    if (node.type !== 'frame' || !node.clip || !hasRadius(node.cornerRadius)) continue;
-    const box = boxes.get(node.id);
-    if (box !== undefined) shapes.push({ box, radius: node.cornerRadius });
+    const shape = clipShapeOf(node, boxes, own);
+    if (shape !== undefined) shapes.push(shape);
   }
   return shapes;
 }

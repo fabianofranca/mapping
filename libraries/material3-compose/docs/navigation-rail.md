@@ -23,6 +23,7 @@ Annotation type: `navigation-rail` (Components layer).
 | `expandedShape`            | expandedShape            | enum   | no       | `none`, `extraSmall`, `small`, `medium`, `large`, `extraLarge`    |                  | Shape of the wide navigation rail container when it is expanded.                                                                                                                                                                                                                                      |
 | `hideOnCollapse`           | hideOnCollapse           | enum   | no       | `true`, `false`                                                   | `false`          | Defines whether the wide rail slides off the screen and is hidden when collapsed, or stays on screen as a collapsed wide rail (default).                                                                                                                                                              |
 | `expandedHeaderTopPadding` | expandedHeaderTopPadding | number | no       | dp                                                                | `0`              | Spacing applied to the top of the rail, in dp. It is usually needed to align the content between the collapse and the expand animations.                                                                                                                                                              |
+| `arrangement`              | arrangement              | enum   | no       | `Top`, `Center`, `Bottom`                                         |                  | Vertical arrangement of the destinations of the wide rails; empty is Top.                                                                                                                                                                                                                             |
 
 ## Slots
 
@@ -75,7 +76,7 @@ WideNavigationRail(state = state) {
 
 Notes from `code` (what the tool hands to the agent):
 
-> Stable, no opt-in. The destinations are the child markings (`navigation-rail-item` in `NavigationRail { … }`, `wide-navigation-rail-item` in the wide rails), each one as its own call. The rail's `header = { … }` slot (a FAB or the menu button) is not a field. The minimum width is 80 dp, coming from the composable; the height fills the screen (`fillMaxHeight`). The Scaffold has no slot for the rail: it goes in a `Row` before the content, inside `content = { innerPadding -> Row(Modifier.padding(innerPadding)) { rail; Box(Modifier.weight(1f)) { … } } }`.
+> Stable, no opt-in. The destinations are the child markings (`navigation-rail-item` in `NavigationRail { … }`, `wide-navigation-rail-item` in the wide rails), each one as its own call. The rail's `header = { … }` slot (a FAB or the menu button) is not a field: pass `header` in the code. The minimum width is 80 dp, coming from the composable; the height fills the screen (`fillMaxHeight`). The Scaffold has no slot for the rail: it goes in a `Row` before the content, inside `content = { innerPadding -> Row(Modifier.padding(innerPadding)) { rail; Box(Modifier.weight(1f)) { … } } }`.
 
 Variant `WideNavigationRail`: `WideNavigationRail(state = rememberWideNavigationRailState(initialValue = <initialValue>)) { … }`; the composable reads the same `state`. The `ModalWideNavigationRail` variant takes the same state: collapsed, it stays in place; expanded, it opens over the screen with a scrim, and `hideOnCollapse = true` makes it leave the screen when it collapses. The collapsed rail is 96 dp wide and the expanded one from 220 to 360 dp, coming from the composable.
 
@@ -115,7 +116,8 @@ The field chooses the resting look of a state for the selected destination; it d
 
 **What still differs from Compose**
 
-- The scrim, the expand and collapse animation and the header (`header`: menu button, FAB or logo) are not part of the drawing; the `ModalWideNavigationRail` style draws only the sheet. The modal sheet has no shadow in the composable (the Level2 token is not applied), the same as the drawing.
+- `arrangement` (wide rails, `WideNavigationRail.kt`): Top starts under the 44 of the top, Center centers the destinations in the whole height and Bottom ends them at the bottom.
+- The scrim (#5513), the expand and collapse animation and the header (`header`: menu button, FAB or logo) are not part of the drawing; the `ModalWideNavigationRail` style draws only the sheet. The modal sheet has no shadow in the composable (the Level2 token is not applied), the same as the drawing.
 - The narrow rail's width is `hug` with a minimum of 80 (Compose's `widthIn(min = 80)`); the collapsed wide is capped at 96 even with a wider label, like Compose's `actualMinWidth`.
 - The `interaction` is a resting frame: no animated ripple or focus ring (Compose does not define `FocusIndicatorColor` for it in the pinned commit), and no `enabled`.
 

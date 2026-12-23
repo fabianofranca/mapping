@@ -30,8 +30,26 @@
     "side": "bottom",
     "align": "start",
     "offset": {
-      "main": 0,
-      "cross": 0
+      "main": {
+        "$if": {
+          "$eq": ["composable", "ExposedDropdownMenu"]
+        },
+        "then": 0,
+        "else": {
+          "$field": "offsetY",
+          "default": 0
+        }
+      },
+      "cross": {
+        "$if": {
+          "$eq": ["composable", "ExposedDropdownMenu"]
+        },
+        "then": 0,
+        "else": {
+          "$field": "offsetX",
+          "default": 0
+        }
+      }
     },
     "flip": true
   },

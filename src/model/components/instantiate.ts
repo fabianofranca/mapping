@@ -2546,11 +2546,18 @@ function createEngine(
   };
 
   /** A `slot` node's content size on an axis: its children's, or (empty) its default content's. */
-  const slotInner = (node: TemplateNode, axis: Axis): number | undefined => {
+  const slotInner = (
+    node: TemplateNode,
+    axis: Axis,
+    otherSize?: number,
+  ): number | undefined => {
     if (node.type !== 'slot') return undefined;
     const given = slotContentOf(node);
     if (given !== undefined) return given[axis === 'w' ? 'width' : 'height'];
-    return slotFilled(node) ? undefined : fallbackSize(node, axis, undefined);
+    // The height is measured at the already resolved width, so wrapped default text grows the slot.
+    return slotFilled(node)
+      ? undefined
+      : fallbackSize(node, axis, axis === 'h' ? otherSize : undefined);
   };
 
   /** A `slot` node with content: the size of the arranged children or of the default content (see the top of the file). */
@@ -2560,8 +2567,9 @@ function createEngine(
     axis: Axis,
     content: number | null,
     anchors: ResolvedAnchors | undefined,
+    otherSize?: number,
   ): number | undefined => {
-    const inner = slotInner(node, axis);
+    const inner = slotInner(node, axis, otherSize);
     if (inner === undefined) return undefined;
     const takesContent =
       spec === 'hug' ||
@@ -2819,7 +2827,7 @@ function createEngine(
     const early =
       anchoredSize(anchors, space.content) ??
       (typeof spec === 'number' ? spec : undefined) ??
-      slotSize(node, spec, axis, space.content, anchors);
+      slotSize(node, spec, axis, space.content, anchors, otherSize);
     if (early !== undefined) return early;
     if (isIntrinsicSize(spec)) return intrinsicKid(node, axis, spec, otherSize, space);
     if (spec === 'hug') return hugKid(node, axis, space, otherSize, layout, anchors);

@@ -348,7 +348,17 @@ function missingIn(
   const d = drawBar(rows, 412, barValues, s.mode, {
     iconPosition: s.values['iconPosition'],
   } as Values);
-  return missingNodesIn([d.bar, ...d.items.map((k) => k.drawing)], nodes, {
+  // C4 (#5571): beside the icon the label box is 24 inside the 8 of padding of the pill (it wraps and the pill
+  // grows), centered where the 40 box was. The label is the only 40 high text of the recorded scenes.
+  const now =
+    s.values['iconPosition'] === 'Start'
+      ? nodes.map((o) =>
+          o.t === 'text' && o.r[3] === 40
+            ? { ...o, r: [o.r[0]!, o.r[1]! + 8, o.r[2]!, 24] }
+            : o,
+        )
+      : nodes;
+  return missingNodesIn([d.bar, ...d.items.map((k) => k.drawing)], now, {
     component: 'short-navigation-bar',
     tol,
     rename: { destino: 'short navigation bar item' },

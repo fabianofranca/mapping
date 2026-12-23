@@ -238,14 +238,15 @@ describe('M5 group B — tooltip', () => {
         mode,
       );
       const button = box(d, NAMES.actionButton);
-      expect([button.x, button.y, button.height]).toEqual([16, 78, 40]);
+      // The 40 button is centered in its 48 touch target (C4 of #5493).
+      expect([button.x, button.y, button.height]).toEqual([16, 82, 40]);
       const label = textIn(d, NAMES.actionButton)!;
       expect(fontOf(label)).toEqual(scale('label-large'));
       expect(solid(label.fills)).toBe(tok('primary', mode));
       expect(absOf(d, label).x).toBe(16 + 12);
       expect(button.width).toBe(12 + absOf(d, label).width + 12);
-      // 78 + 40 + ActionLabelBottomPadding (8)
-      expect(box(d, 'rich').height).toBe(126);
+      // 78 + 48 + ActionLabelBottomPadding (8)
+      expect(box(d, 'rich').height).toBe(134);
     }
   });
 
@@ -254,8 +255,8 @@ describe('M5 group B — tooltip', () => {
     // MC5 (#1033): the text box carries baselinePadding 24 and 21 (16 plus the 5 from the baseline to the end)
     const body = textIn(d, NAMES.text)!;
     expect([absOf(d, body).y, body.style.baselineTop]).toEqual([0, 24]);
-    expect(box(d, NAMES.actionButton).y).toBe(9 + 20 + 16);
-    expect(box(d, 'rich').height).toBe(9 + 20 + 16 + 40 + 8);
+    expect(box(d, NAMES.actionButton).y).toBe(9 + 20 + 16 + 4);
+    expect(box(d, 'rich').height).toBe(9 + 20 + 16 + 48 + 8);
   });
 
   it('the default and the examples keep the minSize 40 × 24 and draw without a clipping warning', () => {
@@ -543,19 +544,19 @@ describe('M5 group B — carousel', () => {
       }),
     ).light;
     expect(itemsOf(d).map((n) => absOf(d, n).x)).toEqual([0, 152, 304]);
-    // L2 (#1078): the third item crosses the right edge (304 + 140 > 360) and gets only the width that is left
-    expect(itemsOf(d).map((n) => absOf(d, n).width)).toEqual([140, 140, 360 - 304]);
+    // C4 (#5571): the third item crosses the right edge (304 + 140 > 360), has its Compose size (1.5 times the 56
+    // left) and the slot cuts it
+    expect(itemsOf(d).map((n) => absOf(d, n).width)).toEqual([140, 140, 84]);
   });
 
-  it('centered-hero: 264 large item (360 - 2 x 40 of small items - 2 x 8) with the small item space before the first (40 + 8), like Compose without maxItemWidth', () => {
+  it('centered-hero: 264 large item (360 - 2 x 40 of small items - 2 x 8) at the start, the two small ones after it, like Compose without maxItemWidth', () => {
     // #1504: the Arrangement fit (Arrangement.kt, 198 to 206) shrinks the small ones down to the minimum of 40
     const d = both(
       withItems({ composable: 'HorizontalCenteredHeroCarousel', itemSpacing: 8 }),
     ).light;
     const boxes = itemsOf(d).map((n) => absOf(d, n));
     expect(boxes[0]!.width).toBe(360 - 2 * 40 - 2 * 8);
-    expect(boxes[0]!.x).toBe(40 + 8);
-    expect(boxes[1]!.x).toBe(40 + 8 + 264 + 8);
+    expect(boxes.map((b) => b.x)).toEqual([0, 264 + 8, 264 + 8 + 40 + 8]);
   });
 
   it('label over the item: label-large in a fixed color in both modes, over the veil in a bottom-to-top gradient, from scrim with alpha 0.55 (solid up to 75%) to 0 at the top (library choice for the 4.5:1 contrast, see material3CarouselRotulo.test.ts)', () => {

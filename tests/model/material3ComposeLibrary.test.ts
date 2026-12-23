@@ -1145,6 +1145,9 @@ describe('Material 3 (Compose) library update with the numeric slider', () => {
   }, 30_000);
 });
 
+/** A notice `ref` that cites decisions: `#1078` or `#833, #5319`. */
+const DECISION_REF = /^#\d+(, #\d+)*$/;
+
 /** The notices of a type: the type's, its fields' and its table columns' (with the `ref` each one may use). */
 function allNotices(): {
   where: string;
@@ -1183,11 +1186,13 @@ describe('Material 3 (Compose) fidelity notices (C1 of #1134)', () => {
       for (const c of Object.values(compose?.variants?.cases ?? {}))
         if (c.signature !== undefined) sheets.add(c.signature);
       expect(n.ref, `${n.where}: the notice has no ref`).toBeDefined();
+      // C4 (#5571): a `diverges` notice that stays cites its decision (`#<issue>`).
+      const decision = DECISION_REF.test(n.ref ?? '');
       expect(
-        n.ref === t.doc || sheets.has(n.ref ?? ''),
-        `${n.where}: ref ${n.ref} is neither the doc (${t.doc}) nor a signature of the type`,
+        decision || n.ref === t.doc || sheets.has(n.ref ?? ''),
+        `${n.where}: ref ${n.ref} is neither a decision, the doc (${t.doc}) nor a signature of the type`,
       ).toBe(true);
-      if (n.ref === t.doc) {
+      if (decision || n.ref === t.doc) {
         expect(
           n.message.startsWith('compose: '),
           `${n.where}: message without the compose: prefix`,
@@ -1521,7 +1526,9 @@ describe('reading direction and anchor in the Material 3 (Compose) library (R5, 
     });
 
     it('dropdown-menu: bottom/start, no offset (DropdownMenu offset 0, 0)', () => {
-      expect(rootAnchor('dropdown-menu')).toEqual({
+      // C4 of #5493: the offset is `offsetX`/`offsetY` by expression, 0 while they are empty.
+      const file = findEntry(catalog, 'dropdown-menu')!.component!;
+      expect(componentAnchorDefaults(file, 1)).toEqual({
         side: 'bottom',
         align: 'start',
         offset: { main: 0, cross: 0 },
@@ -1722,7 +1729,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       type: 'tooltip',
       field: 'action',
       old: 'compose: the drawing assumes the default TextButton (40 high, 12 padding) for the action; an action of another size or content is not drawn, so pass it in code',
-      neu: "compose: Compose lays the rich tooltip's action out 48 high (touch target), the drawing 40, so it is 8 taller there; other content is not drawn, pass it in code",
     },
     {
       type: 'progress-indicator',
@@ -1740,23 +1746,21 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     {
       type: 'alert-dialog',
       old: 'compose: `title`, `text` and `icon` accept any composable and the text scrolls when taller than the window; the drawing shows only text and an icon from the set, with no scroll',
-      neu: 'compose: `title`, `text` and `icon` accept any composable and scroll only with `verticalScroll`; the drawing grows with the text and draws only text and an icon',
     },
     {
       type: 'navigation-rail',
       old: 'compose: the drawing has no scrim, header, rail button or modal elevation (`modal-wide` draws only the sheet); mark them as separate markings and pass `header` in the code.',
-      neu: 'compose: the drawing has no scrim or `header`, and `ModalWideNavigationRail` draws only the sheet; mark them as separate markings and pass `header` in the code.',
+      neu: 'compose: the drawing has no scrim, and `ModalWideNavigationRail` draws only the sheet; mark the scrim as a separate marking.',
     },
     {
       type: 'short-navigation-bar-item',
       field: 'iconPosition',
       old: 'compose: with `Start` and 5 or 6 items the pill is wider than its item and overflows it (the drawing neither clips nor abbreviates); use the icon on top or fewer items.',
-      neu: 'compose: with `Start` the pill is the label plus 60 wide and overflows its item when the label exceeds item width minus 60; Compose wraps it; shorten labels',
     },
     {
       type: 'navigation-drawer',
       old: "compose: the sheet takes the marking's width, while Compose keeps it between 240 and 360; mark a width in that range, and the scrim is not drawn (mark it separately if needed).",
-      neu: "compose: the sheet takes the marking's width, Compose's is 360 by default (`sizeIn` 240 to 360): mark 360 or pass `Modifier.width`; the scrim is not drawn",
+      neu: 'compose: the drawing is only the sheet, without the scrim of `ModalNavigationDrawer`; mark the scrim as a separate marking.',
     },
     {
       type: 'tabs',
@@ -1765,17 +1769,14 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     {
       type: 'carousel',
       old: 'compose: with a width slightly above `preferredItemWidth` Compose may shrink to several large items plus medium and small ones, while the drawing keeps a single large item; check the layout on screen',
-      neu: 'compose: just above `preferredItemWidth` (to ~1.15x) the first item can collapse to 0 wide; near 1.5x Compose shows two large, a medium, a small; check it',
     },
     {
       type: 'carousel',
       old: 'compose: the drawing is the unscrolled state: centered-hero shows the large item centered (Compose snaps it to the start at scroll 0) and uncontained shows the cut item at full width (Compose masks it)',
-      neu: 'compose: the drawing is the unscrolled state: centered-hero centers the large item (Compose snaps it to the start), uncontained shows the remaining edge item',
     },
     {
       type: 'swipe-to-dismiss',
       old: 'compose: the content takes any composable (a Card, a ListItem with icons), but the type only draws a ListItem with title and supporting text; pass the real content in code',
-      neu: 'compose: the content takes any composable, but the type draws only a ListItem (title, supporting text); mark the real content as a child in `content`.',
     },
   ];
 
@@ -1804,7 +1805,8 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       }
       expect(
         notices.filter(
-          (n) => n.kind === 'diverges' && n.ref === t.doc && n.message === neu,
+          (n) =>
+            n.kind === 'diverges' && DECISION_REF.test(n.ref ?? '') && n.message === neu,
         ),
         `${place}: the rewritten notice is missing or repeated`,
       ).toHaveLength(1);
@@ -2230,8 +2232,11 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
         };
         const withTitle = drawFitted('tooltip', values, mode);
         expect(first(withTitle.drawing.root, 'action button').height).toBe(40);
-        expect(withTitle.box.height).toBe(126);
-        expect(drawFitted('tooltip', { ...values, title: '' }, mode).box.height).toBe(93);
+        // The button's 48 touch target (C4 of #5493).
+        expect(withTitle.box.height).toBe(134);
+        expect(drawFitted('tooltip', { ...values, title: '' }, mode).box.height).toBe(
+          101,
+        );
       }
     });
 
@@ -2409,7 +2414,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       }
     });
 
-    it('carousel: just above preferredItemWidth the first item collapses to 1 wide and 1.5x keeps one large', () => {
+    it('carousel: just above preferredItemWidth one large and one small item, and 1.5x keeps one large', () => {
       const items = Array.from({ length: 8 }, (_, i) => ({
         image: `https://e.com/${i}.jpg`,
         label: `Item ${i}`,
@@ -2429,14 +2434,10 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
           );
           return named(d.root, 'item').map((n) => rounded(n.width));
         };
-        // HC2 of #5611, checked against Compose material3 1.4.0 (5113b82a): carousel/Keylines.kt:46-150 and
-        // Arrangement.kt:98-146 give [152, 40] here (one large item and one small, never a 0 first item): this pin keeps
-        // the rule's value, and the library mismatch (carousel.json) goes to #5493.
-        // A6 of #5493: the item is a child marking and a marking is at least 1 wide, so the collapsed first item is 1
-        // (the table drew 0) and the edge item after it is 1 narrower (47, not 48).
-        expect(widths(200), `200 ${mode}`).toEqual([1, 136, 47]);
-        expect(widths(214)[0], `214 ${mode}`).toBe(1);
-        expect(widths(215)[0], `215 ${mode}`).toBeGreaterThan(1);
+        // C4 (#5571): one large item and one small (`[152, 40]` at 200), as Compose; never a collapsed first item.
+        expect(widths(200), `200 ${mode}`).toEqual([152, 40]);
+        expect(widths(214), `214 ${mode}`).toEqual([166, 40]);
+        expect(widths(215), `215 ${mode}`).toEqual([167, 40]);
         expect(widths(280), `280 ${mode}`).toEqual([216, 56]);
         // A marking's rect is whole pixels, so each item is within half a pixel of the keyline width.
         for (const [width, want] of [
@@ -2454,7 +2455,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       }
     });
 
-    it('carousel: uncontained shows the crossing item as the part that remains and centered-hero centers the large one', () => {
+    it('carousel: uncontained keeps the Compose size of the crossing item and centered-hero starts with the large one', () => {
       const items = Array.from({ length: 5 }, (_, i) => ({
         image: `https://e.com/${i}.jpg`,
         label: `Item ${i}`,
@@ -2471,7 +2472,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
           mode,
           { width: 360, height: 205 },
         );
-        expect(named(unc.root, 'item').map((n) => n.width)).toEqual([140, 140, 56]);
+        expect(named(unc.root, 'item').map((n) => n.width)).toEqual([140, 140, 84]);
         const hero = drawWithItems(
           'carousel',
           { composable: 'HorizontalCenteredHeroCarousel', itemSpacing: 8, items },
@@ -2479,7 +2480,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
           { width: 360, height: 205 },
         );
         const heroItem = first(hero.root, 'item');
-        expect(absoluteBoxes(hero.root).get(heroItem.id)!.x).toBe(48);
+        expect(absoluteBoxes(hero.root).get(heroItem.id)!.x).toBe(0);
         expect(heroItem.width).toBe(264);
       }
     });
