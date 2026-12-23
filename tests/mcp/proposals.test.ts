@@ -7,7 +7,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   applyAccepted,
@@ -16,6 +16,8 @@ import {
   projectIndex,
   renameMarking,
   serialize,
+  serializeProposal,
+  serializeSpec,
   setMarkingLocked,
   type Change,
   type Proposal,
@@ -36,6 +38,7 @@ import {
   type Proposed,
 } from './proposalSupport';
 import { connect, type Connection } from './workspace';
+import { base13, oldNamesProposal, update14 } from '../model/renamedProposalFixtures';
 
 // Proposals through dist-mcp/mapping-mcp.js, over stdio (stage 4.2): whole import, simulated
 // review (editing decisions and notes in the file, as the app does), new proposal with
@@ -1350,4 +1353,45 @@ describe('who decided, applied and wrote (formatVersion 19, stage #4168)', () =>
 interface Signed extends ChangeRow {
   decidedBy?: unknown;
   appliedBy?: unknown;
+}
+
+describe('an old name in a pending proposal (stage #5789)', () => {
+  it('get_proposal gives conflict.renamed, and get_proposal_review lists it', async () => {
+    const base = base13();
+    const project = update14(base);
+    const folder = join(root, 'renamed');
+    const spec = project.specializations[0]!;
+    mkdirSync(dirname(join(folder, spec.file)), { recursive: true });
+    writeFileSync(join(folder, spec.file), serializeSpec(spec.spec!));
+    writeFileSync(join(folder, 'mapping.json'), serialize(project));
+    mkdirSync(join(folder, 'proposals', 'P1'), { recursive: true });
+    writeFileSync(
+      join(folder, 'proposals', 'P1', 'proposal.json'),
+      serializeProposal(oldNamesProposal(base)),
+    );
+    const listed = ok(await mcp.call<Listed>('list_proposals', { project: 'renamed' }));
+    const { ref } = listed.proposals[0]!;
+
+    const got = ok(await mcp.call<Got>('get_proposal', { ref }));
+    const conflicts = got.changes.flatMap((c) => (c.conflict ? [c.conflict] : []));
+    expect(conflicts).toHaveLength(3);
+    for (const conflict of conflicts) {
+      expect(conflict).toMatchObject({
+        renamed: { kind: 'field', from: 'card', to: 'noteType' },
+      });
+    }
+    expect(Object.keys((conflicts[0] as Renamed).renamed!)).toEqual([
+      'kind',
+      'from',
+      'to',
+    ]);
+
+    const review = ok(await mcp.call<Reviewed>('get_proposal_review', { ref }));
+    expect(review.conflicts).toHaveLength(3);
+    expect(review.conflicts[0]).toMatchObject({ renamed: { from: 'card' } });
+  });
+});
+
+interface Renamed {
+  renamed?: Record<string, string>;
 }

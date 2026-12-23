@@ -91,7 +91,7 @@ function noteProject(): Project {
 describe('the notes library v14', () => {
   it('is version 14 and has no missing migration from version 12 (nor from 10 and 11)', () => {
     expect(current.version).toBe(14);
-    expect(current.formatVersion).toBe(41);
+    expect(current.formatVersion).toBe(48);
     for (const v of [10, 11, 12])
       expect(missingMigrations({ ...v12, version: v }, current)).toEqual([]);
     expect(missingMigrations(v12, current)).toEqual([]);

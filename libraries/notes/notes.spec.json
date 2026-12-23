@@ -1,6 +1,6 @@
 {
   "format": "mapping-spec",
-  "formatVersion": 41,
+  "formatVersion": 48,
   "id": "notes",
   "name": "Notes",
   "version": 14,
@@ -269,7 +269,9 @@
               "key": "size",
               "label": "Size",
               "type": "number",
-              "description": "Font size in the component's units (multiplied by the container's density). Empty draws 14."
+              "description": "Font size in the component's units (multiplied by the container's density). Empty draws 14.",
+              "suggestions": [10, 12, 14, 16, 20, 24, 32, 48, 64],
+              "default": 14
             },
             {
               "key": "weight",

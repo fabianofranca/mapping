@@ -6,3 +6,5 @@
 - Tag field (`.tag-input`, C1): never passes the right edge of its column.
 - Color dots (`.color-dots`, C1): six to a line at most, fewer in a narrow column.
 - `Choice` (`src/ui/controls/Choice.tsx`): new `hideLabel`, a label only for screen readers; the yes/no cell of a custom table (`src/ui/table/TableGrid.tsx`, `src/theme/tableWindow.css`) shows only the checkbox.
+- Review conflict text (`ReviewHeader`, A3): a new sentence for a change that uses a renamed type or field, in the header of the proposal, the item and the change; a merge review shows only its first part.
+- Number field with `suggestions` (`src/ui/NumberSuggestions.tsx`, `src/theme/editor.css`, B2): a small arrow button inside the field at its right end opens a `SuggestionPanel` with every value; the current one is highlighted and the default carries a muted `default` / `padrão` at the right.

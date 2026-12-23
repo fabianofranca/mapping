@@ -3,6 +3,7 @@
 ## Adicionado
 
 - Number fields accept `suggestions` in the specialization format (`formatVersion` 48): a `number` field, a `number` column of a table at any level and a `number` inner field of an object take a list of common numbers, which never restricts the value. It is checked by `validate_library` and `validate_specialization`.
+- A number field with `suggestions` has an arrow at its right end that opens the list of common values (also ↓, Alt+↓ and Ctrl+Space), marking the current value and the default; any other number can still be typed. The Text's Size of the notes library offers 10 to 64 and defaults to 14.
 
 ## Alterado
 
@@ -10,6 +11,7 @@
 
 ## Corrigido
 
+- A pending proposal that uses a type id or a field name that an update of the specialization renamed now shows the change in conflict and says the new name, instead of applying the old one without a word.
 - The "no images yet" message no longer covers a canvas that has notes, markings or arrows; it shows only on an empty one.
 - A yes/no column of a custom table shows only its checkbox, so it is as narrow as its header; screen readers still hear the column and row.
 - The tag field no longer passes the right edge of the Details panel.
