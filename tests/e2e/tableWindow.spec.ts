@@ -138,7 +138,9 @@ test.describe('Details summary of a table field at 1280x860', () => {
     await openExample(page, ['tree', 'details']);
     await selectForm(page);
     const details = page.getByRole('region', { name: 'Details' });
-    const control = details.getByRole('button', { name: 'attributes: 1 row. Edit table' });
+    const control = details.getByRole('button', {
+      name: 'attributes: 1 row. Edit table',
+    });
     await expect(control).toBeVisible();
     // No row name, and the cells are never edited in the Details.
     await expect(details.getByText('email', { exact: true })).toHaveCount(0);

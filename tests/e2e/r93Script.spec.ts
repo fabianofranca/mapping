@@ -25,7 +25,6 @@ let page: Page;
 const NAVIGATION_ANNOTATION = 'c151d51b-4afb-4147-8a05-b6f22a7a434b';
 const FORM_ANNOTATION = '87c0cdec-b2fb-4c1d-aef6-dfc2f319b714';
 const EMAIL_ROW = 'b4e15dbd-07a0-4e31-892d-8bbb66da9f7c';
-const ROW_2 = 'd3ec78de-a84f-4dcb-9e99-4a3d32ee322e';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -500,9 +499,7 @@ test('R93.12 — a pending item links to the cell', async () => {
     name: 'Class · Contact · attributes, row 2, name — required and empty',
   });
   await expect(issue).toBeVisible();
-  await expect(
-    control().locator('.table-summary-warning'),
-  ).toBeVisible();
+  await expect(control().locator('.table-summary-warning')).toBeVisible();
   // Closes the window and moves the focus away: the link must bring both back.
   await page.locator('[data-strip-window="table"]').click();
   await expect(win()).toHaveCount(0);

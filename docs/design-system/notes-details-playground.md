@@ -2,4 +2,6 @@
 
 ## Pendências
 
-None yet.
+- Table field in Details (`TableField`, C1): one full-width control with the text field's height and shape (count, warning icon, table icon; accent border while the window shows the field), replacing the summary with row names; in a review, one muted line of row counts under it.
+- Tag field (`.tag-input`, C1): never passes the right edge of its column.
+- Color dots (`.color-dots`, C1): six to a line at most, fewer in a narrow column.

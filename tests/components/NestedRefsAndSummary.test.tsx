@@ -90,7 +90,9 @@ describe('the Details summary of a field with nested rows', () => {
   }
 
   const reason = () =>
-    document.querySelector('.table-control .table-summary-warning')?.getAttribute('title');
+    document
+      .querySelector('.table-control .table-summary-warning')
+      ?.getAttribute('title');
 
   it('the control warns for a pending item in a row at any level', () => {
     summary(nestedWorld());

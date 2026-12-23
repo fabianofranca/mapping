@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useId } from 'preact/hooks';
 import { t } from '../i18n';
 import {
@@ -48,7 +49,8 @@ function controlCount(rows: readonly TableRow[]): string {
 }
 
 /** The line under the control in a review: top-level rows, only the counts that are not zero (decision 39). */
-function reviewLine(counts: TableRowCounts): string {
+function reviewLine(counts: TableRowCounts | undefined): string {
+  if (!counts) return '';
   const parts = [
     counts.added > 0 && plural('review.panel.tableNew', counts.added),
     counts.removed > 0 && plural('review.panel.tableLeaves', counts.removed),
@@ -104,6 +106,31 @@ function TableControl({ id, name, count, reasons, shown, open }: TableControlPro
   );
 }
 
+/** The control, or in a merge conflict (or a value that came in directly) its box and **Open table** (decision 40). */
+function ControlOrBox({
+  box,
+  field,
+  readOnly,
+  ...control
+}: Omit<TableControlProps, 'name'> & {
+  readonly box: ComponentChildren;
+  readonly field: string;
+  readonly readOnly: boolean;
+}) {
+  if (!box) {
+    const key = readOnly ? 'tableWindow.controlOpen' : 'tableWindow.controlEdit';
+    return <TableControl {...control} name={t(key, { field, count: control.count })} />;
+  }
+  return (
+    <>
+      {box}
+      <Button size="sm" class="button-link" onClick={control.open}>
+        {t('tableWindow.open')}
+      </Button>
+    </>
+  );
+}
+
 /**
  * `table` field of the Details (decisions 12, 13 and 37 to 40 of #5789): drawn like the other fields, with one
  * control that opens the Table window, where every edit happens (`BoundTable`). In a merge conflict (or a value that
@@ -122,8 +149,7 @@ export function TableField({
   const reasons = useIssuesOf(annotation.id)
     .filter((i) => i.key === field.key && i.rowId !== undefined)
     .map((i) => issueMessage(project, annotation, i));
-  const counts = ext?.tableRows(annotation.id, field.key)?.counts;
-  const line = counts ? reviewLine(counts) : '';
+  const line = reviewLine(ext?.tableRows(annotation.id, field.key)?.counts);
   // In a review the window opens read only (decision 87 of #5731).
   const readOnly = ctx.readOnly || editor.review.proposalId.value !== null;
   const label = fieldLabel(field);
@@ -131,21 +157,6 @@ export function TableField({
   const path = `values.${field.key}`;
   const open = () =>
     openTableAt(editor, project, fieldLocation(annotation.id, field.key), null);
-  // A merge conflict (or a value that came in directly) draws its own box; the table still opens (decision 40).
-  const box = ext?.value(annotation.id, path);
-  const control = (
-    <TableControl
-      id={id}
-      name={t(readOnly ? 'tableWindow.controlOpen' : 'tableWindow.controlEdit', {
-        field: label,
-        count,
-      })}
-      count={count}
-      reasons={reasons}
-      shown={isShown(annotation.id, field.key)}
-      open={open}
-    />
-  );
   return (
     <Property
       label={label}
@@ -157,16 +168,16 @@ export function TableField({
       mark={ext?.mark(annotation.id, path)}
       below={ext?.below(annotation.id, path)}
     >
-      {box ? (
-        <>
-          {box}
-          <Button size="sm" class="button-link" onClick={open}>
-            {t('tableWindow.open')}
-          </Button>
-        </>
-      ) : (
-        control
-      )}
+      <ControlOrBox
+        box={ext?.value(annotation.id, path)}
+        id={id}
+        field={label}
+        readOnly={readOnly}
+        count={count}
+        reasons={reasons}
+        shown={isShown(annotation.id, field.key)}
+        open={open}
+      />
       {line !== '' && <small class="muted table-field-note">{line}</small>}
       {resolvedType && (
         <FieldStyleNote
