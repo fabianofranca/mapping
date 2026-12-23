@@ -162,8 +162,10 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
       // F1 (#5529): the 34 (41 after F2, 42 after F3, 51 after F4, 63 after F5) `codeOnly` fields of Material 3 are errors below `formatVersion` 24.
       // A6 (#5565): 9 more for the `carousel-item` type and the sheet and carousel children.
       // D1 (#5608): one `codeOnly` field less (`actionIconContentColor` is drawn now).
-      // C2 (#5569): net one version error more (the `false` code values of `autoSize` and `thumbContent`).
-      1 +
+      // C3 (#5570): the new code of the input types (params, values and formats) adds 19 version errors.
+      19 +
+        // C2 (#5569): net one version error more (the `false` code values of `autoSize` and `thumbContent`).
+        1 +
         -1 +
         9 +
         362 +
@@ -348,8 +350,10 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
       // F1 (#5529): the 34 (41 after F2, 42 after F3, 51 after F4, 63 after F5) `codeOnly` fields of Material 3 are errors below `formatVersion` 24.
       // A6 (#5565): 9 more for the `carousel-item` type and the sheet and carousel children.
       // D1 (#5608): one `codeOnly` field less (`actionIconContentColor` is drawn now).
-      // C2 (#5569): net one version error more (the `false` code values of `autoSize` and `thumbContent`).
-      1 +
+      // C3 (#5570): the new code of the input types (params, values and formats) adds 19 version errors.
+      19 +
+        // C2 (#5569): net one version error more (the `false` code values of `autoSize` and `thumbContent`).
+        1 +
         -1 +
         9 +
         363 +
