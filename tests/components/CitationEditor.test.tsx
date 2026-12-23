@@ -661,3 +661,24 @@ describe('CitationEditor › people (mentions)', () => {
     expect(groupNames(list)[0]).toBe(t('citation.group.here'));
   });
 });
+
+describe('CitationEditor › outside label (#5758, decision 60)', () => {
+  it('draws no label of its own and is named by the outside one', () => {
+    const harness = createHarness(sampleProject());
+    render(
+      <EditorContext.Provider value={harness.context}>
+        <span id="outside">{LABEL}</span>
+        <CitationEditor
+          labelledBy="outside"
+          value=""
+          anchor={null}
+          onInput={() => undefined}
+        />
+      </EditorContext.Provider>,
+    );
+    const field = screen.getByRole('textbox', { name: LABEL });
+    expect(field.getAttribute('aria-labelledby')).toBe('outside');
+    expect(field.getAttribute('aria-label')).toBeNull();
+    expect(screen.getAllByText(LABEL)).toHaveLength(1);
+  });
+});
