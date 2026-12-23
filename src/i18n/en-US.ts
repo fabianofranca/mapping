@@ -293,10 +293,9 @@ export const enUS = {
   'tableWindow.openRows': '{count} rows ›',
   'tableWindow.objectPane': 'Object fields of {row}',
   'tableWindow.openRowsOne': '1 row ›',
-  'tableWindow.edit': 'Edit table',
+  'tableWindow.controlEdit': '{field}: {count}. Edit table',
+  'tableWindow.controlOpen': '{field}: {count}. Open table',
   'tableWindow.open': 'Open table',
-  'tableWindow.moreRows': 'and {count} more',
-  'tableWindow.openRow': 'Open row {row} in the Table window',
   'window.bottomTabs': 'Bottom windows',
 
   'crumbs.label': 'Selection path',

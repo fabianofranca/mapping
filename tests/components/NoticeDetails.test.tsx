@@ -51,7 +51,7 @@ describe('Details — no specialization notices (stage #2085)', () => {
     ).toBeNull();
     expect(screen.getByLabelText('legacyStyle')).toBeTruthy();
     // The table field is a summary in the Details; its edit button is the control.
-    expect(screen.getByRole('button', { name: t('tableWindow.edit') })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Edit table$/ })).toBeTruthy();
   });
 
   it('read-only mode and the empty field show no notice either', () => {

@@ -89,24 +89,19 @@ describe('the Details summary of a field with nested rows', () => {
     });
   }
 
-  it('a top-level row shows the pending icon when a row below it has a pending item', () => {
+  const reason = () =>
+    document.querySelector('.table-control .table-summary-warning')?.getAttribute('title');
+
+  it('the control warns for a pending item in a row at any level', () => {
     summary(nestedWorld());
-    // `O3` (under `V2`) has no `value` and `X1` (under `V1` › `O1`) no `note`, both required: each icon sits on its
-    // top-level row and names the cell by the rows above it.
-    const reason = (id: string) =>
-      document
-        .querySelector(`[data-row-id="${id}"] .table-summary-warning`)
-        ?.getAttribute('aria-label');
-    expect(reason('V2')).toContain('variations › Size');
-    expect(reason('V1')).toContain('variations › Color › Black');
+    // `O3` (under `V2`) has no `value` and `X1` (under `V1` › `O1`) no `note`, both required: one warning names
+    // each cell by the rows above it.
+    expect(reason()).toContain('variations › Size');
+    expect(reason()).toContain('variations › Color › Black');
   });
 
-  it('the summary lists the top-level rows only', () => {
+  it('the control counts the top-level rows only', () => {
     summary(setFieldValue(nestedWorld(), 'C', 'pick', null));
-    expect(
-      [...document.querySelectorAll('.table-summary-item[data-row-id]')].map((e) =>
-        e.getAttribute('data-row-id'),
-      ),
-    ).toEqual(['V1', 'V2']);
+    expect(document.querySelector('.table-control-count')?.textContent).toBe('2 rows');
   });
 });

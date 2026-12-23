@@ -179,7 +179,7 @@ describe('the pending item in the field and in the Incomplete window', () => {
     });
     const message = 'Missing accessible label on the part Tab, row 2';
     // The Details summary marks the pending row with a warning icon (the row has no cell editor there).
-    expect(document.querySelector('.table-summary [role="img"]')).not.toBeNull();
+    expect(document.querySelector('.table-control .table-summary-warning')).not.toBeNull();
     // The cell (`label` column of the row) in the grid carries it as its title and is invalid; the window lists it.
     const cell = document.querySelector('[data-focus="items:R2:label"]');
     expect(cell?.querySelector('[title]')?.getAttribute('title')).toBe(message);

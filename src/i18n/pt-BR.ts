@@ -294,10 +294,9 @@ export const ptBR: Dictionary = {
   'tableWindow.openRows': '{count} linhas ›',
   'tableWindow.objectPane': 'Campos de objeto de {row}',
   'tableWindow.openRowsOne': '1 linha ›',
-  'tableWindow.edit': 'Editar tabela',
+  'tableWindow.controlEdit': '{field}: {count}. Editar tabela',
+  'tableWindow.controlOpen': '{field}: {count}. Abrir tabela',
   'tableWindow.open': 'Abrir tabela',
-  'tableWindow.moreRows': 'e mais {count}',
-  'tableWindow.openRow': 'Abrir a linha {row} na janela Tabela',
   'window.bottomTabs': 'Janelas inferiores',
 
   'crumbs.label': 'Caminho da seleção',

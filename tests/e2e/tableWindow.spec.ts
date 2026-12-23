@@ -132,29 +132,24 @@ test.describe('main flow at 1280x860', () => {
 test.describe('Details summary of a table field at 1280x860', () => {
   test.use({ viewport: { width: 1280, height: 860 } });
 
-  test('Details shows only the summary; a row name opens the window at that row', async ({
+  test('Details shows one control per table; a click opens the window at the field', async ({
     page,
   }) => {
     await openExample(page, ['tree', 'details']);
     await selectForm(page);
     const details = page.getByRole('region', { name: 'Details' });
-    const summary = details.locator('.table-summary');
-    await expect(summary).toBeVisible();
-    await expect(summary).toContainText('1 row');
-    await expect(details.getByRole('button', { name: 'Edit table' })).toBeVisible();
-    // The cells are never edited in the Details.
-    await expect(summary.getByRole('textbox')).toHaveCount(0);
+    const control = details.getByRole('button', { name: 'attributes: 1 row. Edit table' });
+    await expect(control).toBeVisible();
+    // No row name, and the cells are never edited in the Details.
+    await expect(details.getByText('email', { exact: true })).toHaveCount(0);
     await expect(details.getByLabel('example (Row 1)')).toHaveCount(0);
     await expect(page.locator('[data-window="table"]')).toHaveCount(0);
 
-    await details
-      .getByRole('button', { name: 'Open row email in the Table window' })
-      .click();
+    await control.click();
     const win = await openTable(page);
     const row = win.locator('[data-row-id="b4e15dbd-07a0-4e31-892d-8bbb66da9f7c"]');
     await expect(row).toBeVisible();
-    await expect(row.locator(':focus')).toHaveCount(1);
-    await expect(summary).toHaveClass(/is-shown/);
+    await expect(control).toHaveClass(/is-shown/);
   });
 
   test('a pending-cell link opens the window at the cell and focuses it', async ({
