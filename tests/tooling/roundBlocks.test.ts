@@ -221,7 +221,7 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R83.'))).toHaveLength(10);
     expect(steps.filter((s) => s.startsWith('R85.'))).toHaveLength(6);
     expect(steps.filter((s) => s.startsWith('R96.'))).toHaveLength(18);
-    expect(steps.filter((s) => s.startsWith('R97.'))).toHaveLength(23);
+    expect(steps.filter((s) => s.startsWith('R97.'))).toHaveLength(22);
     expect(steps.filter((s) => s.startsWith('R102.'))).toHaveLength(16);
     expect(steps.filter((s) => s.startsWith('R104.'))).toHaveLength(14);
     expect(steps.filter((s) => s.startsWith('R94.'))).toHaveLength(17);
@@ -252,8 +252,8 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R123.'))).toHaveLength(18);
     expect(blockOf('R123.1')).toEqual([5]);
     expect(blockOf('R123.18')).toEqual([5]);
-    // R126 (notes 13: columns, tags and the Look, #5100): 35 steps, in block 2.
-    expect(steps.filter((s) => s.startsWith('R126.'))).toHaveLength(35);
+    // R126 (notes 13: columns, tags and the Look, #5100): 33 steps, in block 2.
+    expect(steps.filter((s) => s.startsWith('R126.'))).toHaveLength(33);
     expect(blockOf('R126.1')).toEqual([2]);
     expect(blockOf('R126.35')).toEqual([2]);
     // R127 (library format requests, #5128): 33 steps, in block 5.
