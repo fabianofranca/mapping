@@ -785,7 +785,8 @@ export const enUS = {
   'shortcuts.settings': 'Open settings',
   'settings.shortcuts': 'View keyboard shortcuts',
   'about.title': 'About',
-  'about.intro': 'Include these details when reporting a problem.',
+  'about.intro':
+    "Copy these details when reporting a problem. The text also carries the app's latest errors in this session.",
   'about.build': 'Build',
   'about.channel': 'Channel',
   'about.schema': 'Format version',
@@ -1056,6 +1057,7 @@ export const enUS = {
     "Without CORS the browser sends that site's cookies with the request, so the site can recognize who is logged in.",
   'about.remoteImages': 'Remote images',
   'about.remoteImagesValue': '{count} allowed origins in this browser',
+  'about.errors': 'Errors in this session: {count}',
   'diagnostics.remoteImages': 'Remote images',
   'diagnostics.remoteImagesHint': 'Images that were not shown in this session and why.',
   'diagnostics.imageReason.blocked-consent': 'origin not allowed',

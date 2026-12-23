@@ -85,7 +85,7 @@ describe('loadProject', () => {
       });
       const [error] = reportedErrors.value;
       expect(error?.context).toBe('open.readIconPack');
-      expect(error?.message).toContain('brand');
+      expect(error?.message).toContain('unreadable icon pack');
     });
 
     it('an invalid pack file opens the project with an empty pack and reports it', async () => {
@@ -96,7 +96,7 @@ describe('loadProject', () => {
       const loaded = await loadProject(createFolderStorage(root));
       expect(loaded.ok && loaded.project.iconPacks?.[0]?.icons).toBeNull();
       expect(reportedErrors.value.map((e) => e.context)).toEqual(['open.readIconPack']);
-      expect(reportedErrors.value[0]?.message).toContain('brand');
+      expect(reportedErrors.value[0]?.message).toContain('unreadable icon pack');
     });
 
     it('a read error counts as missing and is reported', async () => {

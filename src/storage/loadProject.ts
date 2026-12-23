@@ -76,11 +76,9 @@ async function readIconPackTexts(
   return texts;
 }
 
-function reportPackProblem(pack: ProjectIconPack, reason: string): void {
-  reportError(
-    'open.readIconPack',
-    new Error(`icon pack ${pack.id} (${pack.file}): ${reason}`),
-  );
+/** Without the pack's id or file: the text is copied from Settings › About, which carries no names. */
+function reportPackProblem(_pack: ProjectIconPack, reason: string): void {
+  reportError('open.readIconPack', new Error(`unreadable icon pack: ${reason}`));
 }
 
 /**

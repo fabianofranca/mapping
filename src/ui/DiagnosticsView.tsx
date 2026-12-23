@@ -1,7 +1,6 @@
 import { useContext, useEffect } from 'preact/hooks';
 import { t } from '../i18n';
 import {
-  SCHEMA_VERSION,
   projectIndex,
   undeclaredContainerClasses,
   undeclaredBackgroundTokens,
@@ -9,20 +8,12 @@ import {
 } from '../model';
 import type { FontProblem } from '../storage/fonts';
 import { markDiagnosticsSeen, remoteImageIssues } from '../store/diagnostics';
-import { allowedOrigins } from '../store/imagePermissions';
 import { revealItem } from '../store/reveal';
-import { locale, theme } from '../store/settings';
-import { BUILD_ID } from '../utils/build';
+import { locale } from '../store/settings';
 import { writeClipboardText } from '../utils/clipboard';
-import { CHANNEL } from '../utils/channel';
-import {
-  clearReportedErrors,
-  formatDiagnosticsReport,
-  reportedErrors,
-  type DiagnosticsInfo,
-} from '../utils/report';
+import { clearReportedErrors, reportedErrors } from '../utils/report';
 import { Button } from './controls';
-import { EditorContext, type EditorContextValue } from './EditorContext';
+import { EditorContext } from './EditorContext';
 import { DiagnosticsDirection } from './DiagnosticsDirection';
 import { declaredDrawingAxes, undeclaredModeText } from './drawingModes';
 import { imageLabel } from './labels';
@@ -30,6 +21,7 @@ import { LibraryIssueList } from './LibraryIssueList';
 import { markingLabel } from './labels';
 import { useCopyResult } from './useCopyResult';
 import { messageText } from './modelMessage';
+import { buildProblemReport } from './problemReport';
 
 function formatTime(iso: string): string {
   try {
@@ -42,29 +34,6 @@ function formatTime(iso: string): string {
   }
 }
 
-/** Environment of the report; the project data only exists inside the editor. */
-function diagnosticsInfo(editor: EditorContextValue | null): DiagnosticsInfo {
-  const project = editor?.store.committed.peek() ?? null;
-  return {
-    build: BUILD_ID,
-    channel: CHANNEL,
-    schema: SCHEMA_VERSION,
-    remoteImageOrigins: allowedOrigins.peek().length,
-    storage: editor?.open.kind ?? null,
-    folder: editor?.session.folderCalls?.snapshot() ?? null,
-    userAgent: navigator.userAgent,
-    window: { width: window.innerWidth, height: window.innerHeight },
-    language: locale.peek(),
-    theme: theme.peek(),
-    counts: project && {
-      containers: project.containers.length,
-      markings: project.markings.length,
-      annotations: project.annotations.length,
-    },
-    pendingSave: editor ? editor.session.saveStatus.peek() !== 'saved' : null,
-  };
-}
-
 /**
  * Copy the environment header and the log as text; `copied` holds the result
  * for the notice (goes back to empty after 2 s or on clearing the log).
@@ -74,10 +43,7 @@ export function useCopyErrors() {
   const { result, copy, reset } = useCopyResult();
   // Without the API (or permission), `writeClipboardText` returns `false` and logs the error in
   // Diagnostics; the table stays on screen to copy by hand.
-  const write = () =>
-    writeClipboardText(
-      formatDiagnosticsReport(diagnosticsInfo(editor), reportedErrors.peek()),
-    );
+  const write = () => writeClipboardText(buildProblemReport(editor));
   return { copied: result, copy: () => copy(write), reset };
 }
 
