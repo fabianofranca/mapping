@@ -191,19 +191,19 @@ describe('return focus on close', () => {
     expect(active()).toBe(stripButton('tree'));
   });
 
-  it('switching tabs of the bottom window moves focus to the active tab', async () => {
+  it('clicking another side icon leaves the focus on the icon', async () => {
     const user = userEvent.setup();
     showToolWindow('comments');
     render(<Shell />);
     await settle();
-    await user.click(screen.getByRole('tab', { name: t('incomplete.title') }));
+    control('comments').focus();
+    await user.click(stripButton('incomplete') as HTMLElement);
     await settle();
-    expect(active()).not.toBe(document.body);
-    expect(active()?.getAttribute('role')).toBe('tab');
-    expect(active()?.getAttribute('aria-selected')).toBe('true');
+    expect(isToolWindowOpen('comments')).toBe(false);
+    expect(active()).toBe(stripButton('incomplete'));
   });
 
-  it('switching tabs by shortcut, with focus on the canvas or on the content, focuses the active tab', async () => {
+  it('switching by shortcut, with focus on the canvas or on the content, focuses the new window', async () => {
     showToolWindow('comments');
     const { rerender } = render(<Shell />);
     await settle();
@@ -217,9 +217,18 @@ describe('return focus on close', () => {
       showAndFocusToolWindow('incomplete');
       rerender(<Shell />);
       await settle();
-      expect(active()?.getAttribute('role')).toBe('tab');
-      expect(active()?.getAttribute('aria-selected')).toBe('true');
+      expect(active()?.getAttribute('data-window')).toBe('incomplete');
     }
+  });
+
+  it('switching by a programmatic open from inside the leaving window focuses the new one', async () => {
+    showToolWindow('comments');
+    render(<Shell />);
+    await settle();
+    control('comments').focus();
+    openToolWindow('incomplete');
+    await settle();
+    expect(active()?.getAttribute('data-window')).toBe('incomplete');
   });
 });
 

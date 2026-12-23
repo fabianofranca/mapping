@@ -4,3 +4,4 @@
 
 - A comment has the same icon everywhere: the Comment button, both side strips and the status bar.
 - The Comments window header no longer has a "New comment" button: create a comment with **Comment** at the top or with **New** in the Comments section of Details.
+- The bottom windows have no tabs: each shows its title in the header, and you switch between them with the side icons or the shortcuts. The **Incomplete** icon shows the count of pending items in gray.

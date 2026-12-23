@@ -158,7 +158,7 @@ describe('review opened from code returns focus on closing', () => {
     }
   });
 
-  it('opening the review from Incomplete swaps it for Proposals and focus goes to the active tab', async () => {
+  it('opening the review from Incomplete swaps it for Proposals and focus goes to the new window', async () => {
     const h = await mount();
     showToolWindow('incomplete');
     remount(h);
@@ -167,7 +167,6 @@ describe('review opened from code returns focus on closing', () => {
     opener('open review').click();
     await settle();
     expect(active()).not.toBe(document.body);
-    expect(active()?.getAttribute('role')).toBe('tab');
-    expect(active()?.getAttribute('aria-selected')).toBe('true');
+    expect(active()?.getAttribute('data-window')).toBe('proposals');
   });
 });

@@ -297,7 +297,6 @@ export const enUS = {
   'tableWindow.open': 'Open table',
   'tableWindow.moreRows': 'and {count} more',
   'tableWindow.openRow': 'Open row {row} in the Table window',
-  'window.bottomTabs': 'Bottom windows',
 
   'crumbs.label': 'Selection path',
   'crumbs.image': 'Image {name}',
@@ -344,6 +343,8 @@ export const enUS = {
   'list.col.layer': 'Layer',
   'list.col.annotation': 'Annotation',
   'incomplete.title': 'Incomplete',
+  'incomplete.count': '{count} incomplete',
+  'incomplete.countOne': '1 incomplete',
   'incomplete.empty': 'No incomplete annotations.',
   'incomplete.go': 'Go to the incomplete annotation in {name}',
   'incomplete.col.reasons': 'Reasons',

@@ -134,37 +134,6 @@ test.describe('initial height of the bottom window (900 × 720, no saved height)
   });
 });
 
-test.describe('bottom window tab strip (900 × 720)', () => {
-  test.use({ viewport: { width: 900, height: 720 } });
-
-  // Minimum slack (px) before the strip would scroll: the tabs' content against the header width
-  // (with less room beside them, the header actions wrap to a second row and the tabs take the
-  // whole line). It covers wider fonts on other machines and counts with more digits.
-  const SLACK = 12;
-
-  test('the six tabs fit whole, without scrolling and with slack', async ({ page }) => {
-    await openComments(page, 'All');
-    const strip = page.locator('.tool-window-bottom [role=tablist]');
-    const sizes = await strip.evaluate((el) => ({
-      s: el.scrollWidth,
-      c: el.clientWidth,
-      left: el.scrollLeft,
-      content:
-        (el.querySelector('[role=tab]:last-of-type')?.getBoundingClientRect().right ??
-          0) - el.getBoundingClientRect().left,
-      room: el.closest('.tool-window-head')!.getBoundingClientRect().width,
-    }));
-    expect(
-      sizes.s,
-      `tab strip: scrollWidth ${sizes.s} > clientWidth ${sizes.c} (scrollLeft ${sizes.left})`,
-    ).toBeLessThanOrEqual(sizes.c);
-    expect(
-      sizes.room - sizes.content,
-      `slack ${sizes.room - sizes.content} px < ${SLACK} px between the tabs (${sizes.content}) and the header width (${sizes.room})`,
-    ).toBeGreaterThanOrEqual(SLACK);
-  });
-});
-
 test.describe('anchor of the resolved conversation (900 × 720)', () => {
   test.use({ viewport: { width: 900, height: 720 } });
 
