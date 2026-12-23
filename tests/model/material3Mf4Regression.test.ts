@@ -147,7 +147,12 @@ const RECORDED_VALUES: Record<string, Record<string, Record<string, unknown>>> =
     Plain: { text: 'Adicionar aos favoritos' },
   },
   'text-field': {
-    'Contornado com dica': { label: 'E-mail', placeholder: 'nome@exemplo.com' },
+    'Contornado com dica': {
+      label: 'E-mail',
+      placeholder: 'nome@exemplo.com',
+      // C3 of #5493: the hint shows only with focus, as in Compose (same boxes as the recording's).
+      interaction: 'focused',
+    },
     'Em erro': { label: 'Senha', supportingText: 'Mínimo de 8 caracteres' },
     'Com foco': { label: 'E-mail', value: 'nome@exemplo.com' },
   },
@@ -355,6 +360,15 @@ function diffScene(before: Rec[], now: Rec[]): string[] {
   return out;
 }
 
+/**
+ * C3 of #5493 (decision 29): the secure field draws one bullet per character of `initialText` in place of the single node
+ * of eight bullets, so both sides are compared without the typed text (material3NoticesInputs covers it).
+ */
+const withoutTypedText = (id: string, recs: Rec[]): Rec[] =>
+  id === 'secure-text-field'
+    ? recs.filter((r) => !/^(value|bullets|bullet cell|bullet)$/.test(r[1]))
+    : recs;
+
 describe('MF4: scene regression of the touched types', () => {
   const catalog = buildCatalog(files);
   const before = JSON.parse(readFileSync(FIXTURE, 'utf8')) as Record<string, Rec[]>;
@@ -371,7 +385,10 @@ describe('MF4: scene regression of the touched types', () => {
         const nowKey = `${kid}|${mode}|${currentExampleName(id, example)}`;
         expect(now[nowKey], nowKey).toBeDefined();
         expect(
-          diffScene(normalize(id, translated(id, before[key]!)), now[nowKey]!),
+          diffScene(
+            withoutTypedText(id, normalize(id, translated(id, before[key]!))),
+            withoutTypedText(id, now[nowKey]!),
+          ),
           key,
         ).toEqual([]);
       }

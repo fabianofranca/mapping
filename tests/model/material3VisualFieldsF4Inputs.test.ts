@@ -6,9 +6,10 @@ import { describe, expect, it } from 'vitest';
 import { GitUnavailableError, gitShowAtHead } from '../support/gitBaseline';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
 import type { SceneNode } from '../../src/model/components/scene';
-import { resolveSizing } from '../../src/model/components/sizing';
+import { measureComponent } from '../../src/model/components/instantiate';
+import { defaultValues } from '../../src/model/libraryDrawing';
 import { resolveTokens } from '../../src/model/components/tokens';
-import { drawIn, files } from '../support/material3Library';
+import { drawIn, files, instantiateOptions } from '../support/material3Library';
 
 const catalog = buildCatalog(files);
 type Values = Record<string, unknown>;
@@ -53,12 +54,14 @@ const textsBox = (id: string, values: Values) => {
   const n = named(id, values, 'texts')[0]!;
   return { x: n.transform[4], width: n.width };
 };
+/** The height a wrapped field measures at its 280 of width (C3 of #5493: the text fields hug their content). */
 const wrapHeight = (id: string, values: Values) =>
-  resolveSizing(entryOf(id).component!, {
-    ...renameV1Values(id, values),
-    height: 'wrap',
-  } as never).height.spec;
-
+  measureComponent(
+    entryOf(id).component!,
+    { ...defaultValues(entryOf(id).type), ...renameV1Values(id, values) } as never,
+    { width: 280, height: null },
+    instantiateOptions(catalog, 'light'),
+  ).height;
 /** Drops the invisible nodes and the positional `id`s. */
 function visibleOnly(n: unknown): unknown {
   if (Array.isArray(n)) return n.filter((c) => c.visible !== false).map(visibleOnly);
@@ -96,21 +99,13 @@ const BASES: Values[] = [
   { label: 'Name', style: 'outlined', value: 'Maria' },
   { label: 'Name', supportingText: 'Help', isError: 'true' },
   { label: 'Name', enabled: 'false', leadingIcon: 'search', trailingIcon: 'close' },
-  { label: 'Name', style: 'outlined', interaction: 'focused', hasText: 'true' },
+  { label: 'Name', style: 'outlined', interaction: 'hovered' },
 ];
 
 describe.each(IDS)('%s: an empty field draws what it drew before', (id) => {
   for (const base of BASES)
     it(`unchanged for ${JSON.stringify(base)}`, () => {
       expectSameAsBefore(id, base);
-      expect(wrapHeight(id, base)).toBe(
-        before === null
-          ? wrapHeight(id, base)
-          : resolveSizing(findEntry(before, id)!.component!, {
-              ...renameV1Values(id, base),
-              height: 'wrap',
-            } as never).height.spec,
-      );
     });
 });
 

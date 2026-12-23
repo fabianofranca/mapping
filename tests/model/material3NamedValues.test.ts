@@ -39,6 +39,17 @@ const SLOT_WRAPPERS: Record<string, readonly string[]> = {
 const withoutSlotWrappers = (id: string, nodes: readonly string[]): string[] =>
   nodes.filter((line) => !(SLOT_WRAPPERS[id] ?? []).includes(line.split('|')[1] ?? ''));
 
+/**
+ * C3 of #5493 (decision 29): the secure field draws one bullet per character of `initialText` in place of the single node
+ * of eight bullets, so both sides are compared without the typed text (material3NoticesInputs covers it).
+ */
+const withoutTypedText = (id: string, nodes: readonly string[]): string[] =>
+  id === 'secure-text-field'
+    ? nodes.filter(
+        (line) => !/^(value|bullets|bullet cell|bullet)$/.test(line.split('|')[1]!),
+      )
+    : [...nodes];
+
 /** The sizing words the labels of the recorded scenes carry: `fill` is `fillMaxWidth`/`fillMaxHeight` since the rename (#5493). */
 const legacySizing = (nodes: readonly string[]): string[] =>
   nodes.map((line) => line.replace(/fillMax(?:Width|Height)/g, 'fill'));
@@ -193,6 +204,8 @@ describe('Material 3 named values — parity with the loose tokens', () => {
     const BAB = 'bottom-app-bar';
     // A5 (#5493): the three parents of the new item types were redrawn: their scenes left the recording too.
     const REDRAWN = new Set([BAB, 'tabs', 'segmented-button', 'dropdown-menu']);
+    // C3 of #5493: the "Outlined with hint" example is unfocused, so it draws the expanded label and no hint, as Compose does.
+    const UNFOCUSED_HINT = /^text-field-ex1-/;
     const isNew = (k: string): boolean =>
       k.startsWith('card-ex7-') ||
       PARENTS.has(now[k]!.id) ||
@@ -218,17 +231,23 @@ describe('Material 3 named values — parity with the loose tokens', () => {
     let compared = 0;
     for (const key of Object.keys(now)) {
       const recorded = recordedOf(key);
-      if (recorded === undefined) continue;
+      if (recorded === undefined || UNFOCUSED_HINT.test(key)) continue;
       compared++;
-      const drawn = withoutWeightCaption(
-        withoutSlotWrappers(
-          now[key]!.id,
-          undoTouchTarget(now[key]!.id, legacySizing(now[key]!.nodes)),
+      const drawn = withoutTypedText(
+        now[key]!.id,
+        withoutWeightCaption(
+          withoutSlotWrappers(
+            now[key]!.id,
+            undoTouchTarget(now[key]!.id, legacySizing(now[key]!.nodes)),
+          ),
         ),
       );
       const wanted = hugCheckboxLabel(
         now[key]!.id,
-        withoutTopBarActions(now[key]!.id, withoutWeightCaption(recorded.nodes)),
+        withoutTypedText(
+          now[key]!.id,
+          withoutTopBarActions(now[key]!.id, withoutWeightCaption(recorded.nodes)),
+        ),
         drawn,
       );
       if (!PARENTS.has(now[key]!.id)) {

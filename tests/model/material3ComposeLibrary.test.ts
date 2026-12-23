@@ -1665,7 +1665,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       type: 'text-field',
       field: 'placeholder',
       old: 'compose: the drawing shows the placeholder with the minimized label; in Compose the placeholder only appears with focus, and unfocused and empty the label stays expanded',
-      neu: 'compose: the placeholder is drawn with the minimized label even unfocused; Compose does it only focused, unless `Attached(alwaysMinimize = true)`',
     },
     {
       type: 'checkbox',
@@ -1738,7 +1737,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     {
       type: 'secure-text-field',
       old: 'compose: the fitted height counts one line of `supportingText`, so a two-line one overflows the box; mark the field taller (and the hint shows with the minimized label).',
-      neu: 'compose: a two-line `supportingText` overflows the box (mark it taller) and the hint is drawn minimized, which Compose does only when focused',
     },
     {
       type: 'alert-dialog',
@@ -1987,37 +1985,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
             `${composable} ${mode}`,
           ).toBe(JSON.stringify(drawIn(sharedCatalog, entry, vals(plain), mode).root));
         }
-      }
-    });
-
-    it('text-field: the placeholder is drawn with the minimized label even unfocused', () => {
-      const entry = entryOf('text-field');
-      const label = (root: SceneNode) => texts(root, 'label')[0]!;
-      for (const mode of MODES) {
-        const bare = drawIn(sharedCatalog, entry, vals({ label: 'Name' }), mode);
-        expect(label(bare.root).style.fontSize).toBe(16);
-        const hinted = drawIn(
-          sharedCatalog,
-          entry,
-          vals({ label: 'Name', placeholder: 'Your name' }),
-          mode,
-        );
-        expect(label(hinted.root).style.fontSize).toBe(12);
-        expect(texts(hinted.root, 'hint').map((n) => n.text)).toEqual(['Your name']);
-        const focused = drawIn(
-          sharedCatalog,
-          entry,
-          vals({ label: 'Name', placeholder: 'Your name', interaction: 'focused' }),
-          mode,
-        );
-        expect(texts(focused.root, 'hint').map((n) => n.text)).toEqual(['Your name']);
-        const filled = drawIn(
-          sharedCatalog,
-          entry,
-          vals({ label: 'Name', placeholder: 'Your name', value: 'Ana' }),
-          mode,
-        );
-        expect(named(filled.root, 'hint')).toEqual([]);
       }
     });
 
@@ -2327,29 +2294,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
           expect(track.stroke?.cap, cap).toBe(drawn);
           expect(track.rotation, cap).toBeCloseTo(180 + gapSweep, 3);
         }
-      }
-    });
-
-    it('secure-text-field: the fitted height counts one line of supportingText and the hint is drawn with the minimized label', () => {
-      const long =
-        'This password must have at least twelve characters, with one digit and one symbol, otherwise it is rejected';
-      for (const mode of MODES) {
-        const { box, drawing } = drawFitted(
-          'secure-text-field',
-          // LA4: the width is `fillMaxWidth` (the 280 of the size), where the long text wraps; `wrap` would hug it on one line.
-          { label: 'Password', supportingText: long, width: 'fillMaxWidth' },
-          mode,
-        );
-        expect(box.height).toBe(76);
-        const at = absoluteBoxes(drawing.root).get(first(drawing.root, 'support').id)!;
-        expect(at.y + at.height).toBeGreaterThan(box.height);
-        const hinted = drawFitted(
-          'secure-text-field',
-          { label: 'Password', placeholder: 'Enter it' },
-          mode,
-        ).drawing;
-        expect(named(hinted.root, 'hint')).toHaveLength(1);
-        expect(texts(hinted.root, 'label')[0]!.style.fontSize).toBe(12);
       }
     });
 

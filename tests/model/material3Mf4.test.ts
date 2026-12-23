@@ -399,7 +399,7 @@ describe('MF4: rounded gap in the text-field and secure-text-field outline (deci
     'secure-text-field': {
       composable: 'OutlinedSecureTextField',
       label: 'Password',
-      hasText: 'true',
+      initialText: 'secret12',
     },
   };
   it.each(['text-field', 'secure-text-field'])(

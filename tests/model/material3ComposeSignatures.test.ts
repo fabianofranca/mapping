@@ -406,7 +406,7 @@ describe('Material 3 (Compose): the drawing follows the imported fields (decisio
   it('text-field: prefix and suffix draw the texts (and the secure-text-field too)', () => {
     for (const id of ['text-field', 'secure-text-field']) {
       // the `text-field` shows the typed text (`value`); the `secure-text-field`, the dots (`hasText`)
-      const typed = id === 'text-field' ? { value: 'abc' } : { hasText: 'true' };
+      const typed = id === 'text-field' ? { value: 'abc' } : { initialText: 'secret12' };
       const base = draw(id, typed, 'light');
       const both = draw(id, { ...typed, prefix: 'R$', suffix: 'kg' }, 'light');
       expect(allText(both.root), id).toEqual(expect.arrayContaining(['R$', 'kg']));

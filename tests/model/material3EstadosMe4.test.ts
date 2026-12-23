@@ -160,7 +160,7 @@ function textFieldSuite(id: 'text-field' | 'secure-text-field', base: Values) {
         { ...filled, ...err },
         outlined,
         { ...outlined, ...err, trailingIcon: 'lock' },
-        { ...outlined, ...(id === 'text-field' ? { value: '' } : { hasText: 'false' }) },
+        { ...outlined, ...(id === 'text-field' ? { value: '' } : { initialText: '' }) },
       ],
     });
 
@@ -206,7 +206,7 @@ function textFieldSuite(id: 'text-field' | 'secure-text-field', base: Values) {
     });
 
     // With a value, the minimized label opens the gap in the outline; without value or hint, the label stays inside and there is no gap.
-    const hasValue = base.hasText !== undefined || base.value !== undefined;
+    const hasValue = base.initialText !== undefined || base.value !== undefined;
     const labelName = hasValue ? 'minimized label' : 'label';
     const outlineOf = (values: Values, mode: Mode) => {
       const nodes = visibleNamed(id, values, mode, 'outline');
@@ -264,7 +264,7 @@ function textFieldSuite(id: 'text-field' | 'secure-text-field', base: Values) {
 }
 
 textFieldSuite('text-field', { label: 'Name', value: 'Maria' });
-textFieldSuite('secure-text-field', { label: 'Password', hasText: 'true' });
+textFieldSuite('secure-text-field', { label: 'Password', initialText: 'secret12' });
 
 describe('search-bar (SearchBarTokens.kt)', () => {
   interactionSuite({

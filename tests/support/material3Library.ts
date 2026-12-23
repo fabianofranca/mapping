@@ -344,6 +344,41 @@ const C2_FIELDS: Record<string, string[]> = {
   'horizontal-pager': ['snapPosition'],
 };
 
+/** C3 of #5493: the parameters of decision 27 of the input types (and `initialText`, decision 29). */
+const stateColors = (states: readonly string[], parts: readonly string[]): string[] =>
+  parts.flatMap((part) => states.map((state) => `${state}${part}Color`));
+const FIELD_COLORS = stateColors(
+  ['focused', 'unfocused', 'disabled', 'error'],
+  [
+    'Text',
+    'Container',
+    'Indicator',
+    'Border',
+    'LeadingIcon',
+    'TrailingIcon',
+    'Label',
+    'Placeholder',
+    'SupportingText',
+    'Prefix',
+    'Suffix',
+  ],
+);
+export const C3_FIELDS: Record<string, string[]> = {
+  'text-field': ['textStyle', 'labelPosition', 'visualTransformation', ...FIELD_COLORS],
+  'secure-text-field': [
+    'initialText',
+    'textStyle',
+    'labelPosition',
+    'textObfuscationMode',
+    'textObfuscationCharacter',
+    ...FIELD_COLORS,
+  ],
+  'search-bar': stateColors(
+    ['focused', 'unfocused'],
+    ['Text', 'LeadingIcon', 'TrailingIcon', 'Placeholder'],
+  ),
+};
+
 /** C2 of #5493: the grid's `columns` follows `minSize`, so that the filled `minSize` wins the `columns` argument. */
 function c2Order<T extends { key?: unknown }>(id: string, fields: T[]): T[] {
   if (id !== 'lazy-vertical-grid') return fields;
@@ -811,7 +846,11 @@ function withoutAddedColumns(id: string, field: Raw): Raw {
  */
 function withoutA4Values(id: string, example: Raw): Raw {
   // The `fab` already had `contentDescription`; A4 only filled it in its examples (no label pending).
-  const drop = [...a4Keys(id), ...(id === 'fab' ? ['contentDescription'] : [])];
+  const drop = [
+    ...a4Keys(id),
+    ...(id === 'fab' ? ['contentDescription'] : []),
+    ...(id === 'secure-text-field' ? ['initialText'] : []),
+  ];
   if (example.values === undefined || drop.length === 0) return example;
   return {
     ...example,
@@ -932,6 +971,7 @@ export function v1WithEstados(
         !MF5_FIELDS[id]?.includes(f.key as string) &&
         !IMPORTED_FIELDS[id]?.includes(f.key as string) &&
         !C2_FIELDS[id]?.includes(f.key as string) &&
+        !C3_FIELDS[id]?.includes(f.key as string) &&
         !a4Keys(id).includes(f.key as string) &&
         !isFreeColorSibling(f),
     )
