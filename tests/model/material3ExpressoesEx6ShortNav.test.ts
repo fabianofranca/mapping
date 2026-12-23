@@ -349,11 +349,11 @@ function missingIn(
     iconPosition: s.values['iconPosition'],
   } as Values);
   // C4 (#5571): beside the icon the label box is 24 inside the 8 of padding of the pill (it wraps and the pill
-  // grows), centered where the 40 box was. pt-BR kept: the node name is data of the recorded scenes.
+  // grows), centered where the 40 box was. The label is the only 40 high text of the recorded scenes.
   const now =
     s.values['iconPosition'] === 'Start'
       ? nodes.map((o) =>
-          o.t === 'text' && o.n === 'rótulo'
+          o.t === 'text' && o.r[3] === 40
             ? { ...o, r: [o.r[0]!, o.r[1]! + 8, o.r[2]!, 24] }
             : o,
         )
