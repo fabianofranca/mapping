@@ -783,7 +783,8 @@ export const ptBR: Dictionary = {
   'shortcuts.settings': 'Abrir as configurações',
   'settings.shortcuts': 'Ver os atalhos de teclado',
   'about.title': 'Sobre',
-  'about.intro': 'Inclua estes dados ao relatar um problema.',
+  'about.intro':
+    'Copie estes dados ao relatar um problema. O texto leva também os últimos erros do app nesta sessão.',
   'about.build': 'Versão',
   'about.channel': 'Canal',
   'about.schema': 'Versão do formato',
@@ -1054,6 +1055,7 @@ export const ptBR: Dictionary = {
     'Sem CORS o navegador manda os cookies daquele site junto com o pedido, e o site pode reconhecer quem está logado nele.',
   'about.remoteImages': 'Imagens remotas',
   'about.remoteImagesValue': '{count} origens permitidas neste navegador',
+  'about.errors': 'Erros nesta sessão: {count}',
   'diagnostics.remoteImages': 'Imagens remotas',
   'diagnostics.remoteImagesHint':
     'Imagens que não foram mostradas nesta sessão e o motivo.',

@@ -337,6 +337,36 @@ describe('folder project', () => {
     ).toBe(v10);
   });
 
+  it('v12 project: the discarded inheritance names the markings by their 8-character code', async () => {
+    type Raw = Record<string, unknown>;
+    const data = JSON.parse(serialize(sampleProject())) as Record<string, Raw[]>;
+    delete data['arrows'];
+    data['annotations'] = data['annotations']!.map((a) => ({
+      ...a,
+      inherit: a['id'] === 'A1',
+    }));
+    const without = (list: Raw[], key: string): Raw[] =>
+      list.map((item) =>
+        Object.fromEntries(Object.entries(item).filter(([k]) => k !== key)),
+      );
+    data['markings'] = without(data['markings']!, 'floating');
+    data['containers'] = without(data['containers']!, 'parentId');
+    const id = 'feedbee2-1111-4222-8333-123456789abc';
+    const v12 = JSON.stringify({ ...data, schemaVersion: 12 }).replaceAll(
+      '"M1"',
+      `"${id}"`,
+    );
+    pickDirectory.mockResolvedValue(folderWith({ 'mapping.json': v12 }));
+    expect((await app.openFolder()).ok).toBe(true);
+    const report = await import('../../src/utils/report');
+    const message = report.reportedErrors.value.find(
+      (e) => e.context === 'open.migration',
+    )?.message;
+    expect(message).toContain('feedbee2');
+    expect(message).not.toContain(id);
+    expect(message).not.toContain('Porta');
+  });
+
   it('v10 project with only localPath migrates without recording anything in Diagnostics', async () => {
     const data = legacyJson(emptyProject());
     data.platformRepos = { android: { urlTemplate: null, localPath: '..' } };
