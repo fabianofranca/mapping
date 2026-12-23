@@ -39,7 +39,7 @@ describe('Canvas bar', () => {
   it('has no comments (bubble) button: "Comments" lives in the filter', async () => {
     const h = await setup();
     mount(h, <CommentButton />);
-    expect(screen.queryByRole('button', { name: 'Conversations' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Comments' })).toBeNull();
   });
 });
 

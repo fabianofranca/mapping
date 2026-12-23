@@ -72,7 +72,7 @@ test('the pins are born shown, Comment opens the draft and the click on the pin 
     exact: true,
   });
   await expect(
-    page.locator('.canvas-bar').getByRole('button', { name: 'Conversations' }),
+    page.locator('.canvas-bar').getByRole('button', { name: 'Comments' }),
   ).toHaveCount(0);
   expect(await pins(host)).toBe(0);
   await setComments(false);

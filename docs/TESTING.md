@@ -10926,7 +10926,8 @@ for s in preview-fonts pessoas accessibility; do cp -r "$REPO/tests/fixtures/$s"
 # A tag narrower than its text (the overflow); its font file is not in the fixture (the missing font).
 T=$PRJ/specs/preview-fonts/components/tag.json
 jq '.size.width=40 | .sizing.width=40' "$T" > "$W145/t" && mv "$W145/t" "$T"
-AT=$(date -u +%Y)-03-04T10:30:00.000Z
+DAY=04; case $(date +%m-%d) in 03-0[3-6]) DAY=14;; esac  # near 03/04 the app writes "today"
+AT=$(date -u +%Y)-03-${DAY}T10:30:00.000Z
 jq -n --arg at "$AT" '
   def by($n; $e): {by:{name:$n,email:$e}, at:$at};
   def mk($id; $name; $x; $w; $h): {id:$id, containerId:null, parentId:null, pageId:"P1", name:$name, rect:{x:$x,y:0,width:$w,height:$h}, needsReview:false, locked:false, floating:false, source:null};
@@ -10957,7 +10958,7 @@ echo '[{"name":"propose_changes","args":{"project":"p145","title":"One more","op
 (cd "$W145/ws" && node "$REPO/scripts/testing/mcp-stdio-client.mjs" "$W145/call.json") | grep -o "mapping://p145/p/[a-f0-9]*" | head -1; ls "$PRJ/proposals" | wc -l; jq -c '[.schemaVersion,(.markings|length)]' "$PRJ/mapping.json"
 # Playwright over CDP, in the app page:
 # oldLayout(): await page.evaluate(() => { localStorage.setItem('mapping.toolWindows', JSON.stringify({ open: ['tree','details','list','notices','diagnostics'], bottomTab: 'notices' })); localStorage.setItem('mapping.imageOrigins', '["https://okapi.invalid"]') })
-# forgetPhoto(): await page.evaluate(() => localStorage.removeItem('mapping.imageOrigins'))
+# forgetDevice(): await page.evaluate(() => ['mapping.imageOrigins','mapping.people.me'].forEach((k) => localStorage.removeItem(k)))
 # icon(selector): await page.locator(selector).first().innerHTML()
 # authorship(): await page.locator('.authorship').evaluate((l) => ({ lines: new Set([...l.querySelectorAll('.authorship-row')].map((r) => Math.round(r.getBoundingClientRect().top))).size, text: l.innerText }))
 # width(w): drag the separator "Drag to resize Details" with page.mouse to the left by w minus the width of its [data-tool-column]
@@ -10980,13 +10981,13 @@ echo '[{"name":"propose_changes","args":{"project":"p145","title":"One more","op
 | R145.13 | **The report on the home screen.** `Zebrafish: project actions` › **Close project**; take `report(page)`. | **Screen:** `storage: -`, `containers: -, markings: -, annotations: -`, `pendingSave: -`, `problems: 1` (only `- remote-image: 1 failed`), `errors: 1` with the same `[window]` line; no name of R145.12. |
 | R145.14 | **With registered people (shell and app).** In the shell run `mkdir -p "$PRJ/people"; for p in "1 Paula teal" "2 Rui amber"; do read -r n name c <<< "$p"; id=00000000-0000-4000-8000-00000000b14$n; jq -n --arg id "$id" --arg n "$name" --arg c "$c" '{format:"mapping-person",formatVersion:1,id:$id,name:$n,email:"\($n\|ascii_downcase)@example.com",role:null,color:$c,photo:null,createdAt:"2026-01-01T00:00:00.000Z",updatedAt:"2026-01-01T00:00:00.000Z",revision:0}' > "$PRJ/people/$id.json"; done`. **Open folder** the project again; in **Who are you?** click **Paula**. Repeat R145.8 and R145.9 (without **Settings**). | **Screen:** **Reply as Paula** once on the Quokka comment and **Comment as Paula** once on the new one (then **Cancel**); no "conversation". The **Comments** header is that of R145.10. |
 | R145.15 | **The words in pt-BR.** **Settings** › **Language** › **Português (Brasil)**. Open **Comentários** and the row of **Quokka**; on **Numbat** start a new comment (**Novo**); read the texts, tooltips and accessible names; repeat the four icons of R145.11 (status bar `title="Abrir a janela Comentários"`, button **Comentar**). Then set **English (US)**. | **Screen:** **Comentários**, **Comentário**, **2 comentários abertos**, **Responder como Paula** and **Comentar como Paula** once each; neither "conversa" nor "thread" anywhere; the same drawing four times. |
-| R145.16 | **Short names, 560 and 360 px.** Select **Quokka**, `width(560)`, read `authorship()`; `width(360)`, read again. | **Screen:** at 560: one line, **Created by** Marina · 03/04 and **Edited by** Bruno · 03/04, each with a circle of initials. At 360: one line, only circle and date for **both**, no name. |
+| R145.16 | **Short names, 560 and 360 px.** Select **Quokka**, `width(560)`, read `authorship()`; `width(360)`, read again. | **Screen:** at 560: one line, **Created by** Marina · 03/04 and **Edited by** Bruno · 03/04 (03/14 if the setup ran on March 3 to 6), each with a circle of initials. At 360: one line, only circle and date for **both**, no name. |
 | R145.17 | **Short names, 280 px.** `width(280)`, read `authorship()`. | **Screen:** circles and dates only, on **two** lines: **Edited by** wraps below **Created by**; nothing leaves the panel. |
 | R145.18 | **Long names, three widths.** Select **Numbat**; `width(560)`, `width(360)`, `width(280)`, reading `authorship()` after each. | **Screen:** circles and dates only for both at the three widths (`MV`, `JF`): one line at 560 and 360, two at 280. No name is cut with an ellipsis. |
 | R145.19 | **Name by mouse.** At 360 px on **Numbat**, rest the pointer on the first circle for 1 s; then select **Quokka**, `width(560)` and do the same; count the buttons in `.authorship`. | **Screen:** a tooltip with **Maria Fernanda Albuquerque de Vasconcelos**, then one with **Marina**. With the names written, `.authorship` has no button (the circle is no focus stop). |
 | R145.20 | **Name by keyboard.** Select **Numbat**, `width(360)`; `focus()` the first `.authorship button`, press `Enter`, read; press `Esc`. | **Screen:** the button is named by the full name; `Enter` gives `aria-expanded="true"` and the tooltip stays; `Esc` gives `false`, and Numbat stays selected. |
 | R145.21 | **Name by touch.** `touchTap` the center of that circle and read; `touchTap` the **Details** title; then `touchTap` the circle twice, 1 s apart, reading `aria-expanded` after each. | **Screen:** the first tap shows the full name; the tap on the title hides it; the two taps give `true` then `false`. |
-| R145.22 | **Cleanup.** **Settings** › **Identity** › **Forget**, close the dialog, close the project and run `forgetPhoto()`. | **Screen:** the home screen. |
+| R145.22 | **Cleanup.** **Settings** › **Identity** › **Forget**, close the dialog, close the project and run `forgetDevice()`. | **Screen:** the home screen. |
 
 **Visual pass** (not a numbered step): at `900×720` and in the dark theme, with each bottom window and the **Details** of Numbat open, check that no header or authorship line is cut.
 
