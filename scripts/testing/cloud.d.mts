@@ -315,3 +315,4 @@ export function runViaServer(
     io?: { log: (message: string) => void; error: (message: string) => void };
   },
 ): Promise<number>;
+export function report(page: unknown): Promise<string>;

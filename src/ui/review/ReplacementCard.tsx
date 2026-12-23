@@ -10,13 +10,14 @@ import { Button, IconButton } from '../controls';
 import { Notice } from '../Notice';
 import { useEditor } from '../EditorContext';
 import { DecisionMark } from './DecisionMark';
+import { proposalKey, reviewKey } from './mergeText';
 import { NoteField, useHasNote, useNotesAllowed } from './NoteField';
 import { pairPreviewPlan } from './previewPlan';
 import { IssueNotices } from './ReviewHeader';
 import { Thumb } from './ReviewPreview';
 import { replacementRows, sideName, sideType, type SideRead } from './replacementRows';
 import { setDecideEach } from './replacementUi';
-import { useDecidable, useDecideMany } from './useReview';
+import { useDecidable, useDecideSides, useReviewOrigin } from './useReview';
 
 // The Replacement card (stage #3206, RV7, decision 12): a removed marking and the marking created
 // in its place, reviewed as one replacement: Before and After side by side, a table of what
@@ -55,11 +56,21 @@ function SideLine({
 /** The card's title and its decision state; only the title in a history session. */
 function StateLine({ state }: { readonly state: ReplacementState }) {
   const decidable = useDecidable();
+  const origin = useReviewOrigin();
+  const tone = origin === 'merge' ? 'merge' : undefined;
   return (
     <div class="review-header-state">
-      {decidable && <DecisionMark state={MARK[state]} decorative />}
+      {decidable && <DecisionMark state={MARK[state]} tone={tone} decorative />}
       <b>{t('review.replacement.title')}</b>
-      {decidable && <span class="muted">{t(`review.replacement.state.${state}`)}</span>}
+      {decidable && (
+        <span class="muted">
+          {t(
+            state === 'accepted' || state === 'undecided'
+              ? reviewKey(origin, `replacement.state.${state}`)
+              : `review.replacement.state.${state}`,
+          )}
+        </span>
+      )}
     </div>
   );
 }
@@ -81,8 +92,9 @@ function ReplacementActions({
   onNote,
 }: ReplacementActionsProps) {
   const { review } = useEditor();
-  const decideMany = useDecideMany();
+  const decideSides = useDecideSides();
   const decidable = useDecidable();
+  const origin = useReviewOrigin();
   const notesAllowed = useNotesAllowed();
   if (!decidable) return null;
   return (
@@ -91,14 +103,14 @@ function ReplacementActions({
         variant="primary"
         size="sm"
         disabled={!open}
-        onClick={() => decideMany(pair.changeIds, 'accepted')}
+        onClick={() => decideSides(pair.changeIds, 'accepted')}
       >
-        {t('review.replacement.accept')}
+        {t(reviewKey(origin, 'replacement.accept'))}
       </Button>
       <Button
         size="sm"
         disabled={!open}
-        onClick={() => decideMany(pair.changeIds, 'rejected')}
+        onClick={() => decideSides(pair.changeIds, 'rejected')}
       >
         {t('review.replacement.keep', { name: oldName })}
       </Button>
@@ -146,6 +158,7 @@ export function ReplacementCard({ pair }: ReplacementCardProps) {
   if (!proposal) return null;
   const state = replacementState(proposal, pair);
   const open = proposal.status === 'open';
+  const lockedText = t(proposalKey(proposal, 'locked.text'));
   const locked = pair.changeIds.some((id) => d.situation.value.get(id)?.locked === true);
   const warning = warnings.find((w) => w.pair.removed === pair.removed);
   const oldName = sideName(before);
@@ -206,12 +219,15 @@ export function ReplacementCard({ pair }: ReplacementCardProps) {
       <IssueNotices target={target} ids={pair.changeIds} open={open} />
       {locked && (
         <Notice tone="warning" size="sm" icon="lock" title={t('review.locked.title')}>
-          <span>{t('review.locked.text')}</span>
+          <span>{lockedText}</span>
         </Notice>
       )}
       {warning && (
         <p class="review-replacement-warning" role="status">
-          {t('review.replacement.warning', { new: newName, old: oldName })}
+          {t(proposalKey(proposal, 'replacement.warning'), {
+            new: newName,
+            old: oldName,
+          })}
         </p>
       )}
       <ReplacementActions

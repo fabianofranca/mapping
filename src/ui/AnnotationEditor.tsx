@@ -1,4 +1,5 @@
 import type { DisplayFieldLike, DisplayItem } from '../model/specFieldDisplay';
+import { Fragment, type ComponentProps } from 'preact';
 import { useEffect, useId, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import {
@@ -20,7 +21,7 @@ import {
   annotationSizeFields,
   detailsFieldDisplay,
   hiddenSizeFields,
-  onlyChangedFields,
+  onlyFields,
 } from './detailsFields';
 import {
   expandSections,
@@ -32,7 +33,13 @@ import { IssueBadge } from './AnnotationSummary';
 import { CodeDefinitions } from './CodeDefinitions';
 import { CommitInput } from './CommitInput';
 import { CopyButtons, ItemMenu } from './CopyActions';
-import { hasContent, useDetailsExtension } from './DetailsExtension';
+import {
+  drawnValue,
+  hasContent,
+  OnlyChanged,
+  useChangedOnly,
+  useDetailsExtension,
+} from './DetailsExtension';
 import { useSplitHeader } from './useSplitHeader';
 import { Dialog } from './Dialog';
 import { LinkedRow } from './LinkedAnnotations';
@@ -107,12 +114,16 @@ function useExpandFocusedGroup(project: Project, annotation: Annotation): void {
 function reviewFieldItems<F extends DisplayFieldLike>(
   items: readonly DisplayItem<F>[],
   hiddenCount: number,
-  ext: ReturnType<typeof useDetailsExtension>,
-  changedOnly: boolean,
+  only: ReturnType<typeof useChangedOnly>,
   annotationId: string,
 ) {
-  if (ext === null || !changedOnly) return { items, hiddenCount };
-  return { items: onlyChangedFields(items, ext, annotationId), hiddenCount: 0 };
+  if (!only.on) return { items, hiddenCount };
+  return {
+    items: onlyFields(items, (f: F & { key: string }) =>
+      only.field(annotationId, `values.${f.key}`),
+    ),
+    hiddenCount: 0,
+  };
 }
 
 /** Fields of the typed annotation; nonexistent type: read-only values and "Convert". */
@@ -133,6 +144,7 @@ function TypedBody({
     request.value = annotation.type;
   };
   const ext = useDetailsExtension();
+  const only = useChangedOnly();
   const issues = useIssuesOf(annotation.id);
   // "Show" lists every hidden field until the selection changes (local state, per annotation).
   // The id it applies to is kept, so a new selection never renders one frame with it on.
@@ -205,8 +217,7 @@ function TypedBody({
   const { items, hiddenCount } = reviewFieldItems(
     display.items,
     base.hidden.length,
-    ext,
-    ui.reviewChangedOnly.value,
+    only,
     annotation.id,
   );
   const groupSection = (groupId: string) =>
@@ -214,12 +225,14 @@ function TypedBody({
   return (
     <>
       <PropertyGrid>
-        <StyleField
-          project={project}
-          annotation={annotation}
-          readOnly={readOnly}
-          onConfigure={configureStyles}
-        />
+        <OnlyChanged entityId={annotation.id} fields={['style']}>
+          <StyleField
+            project={project}
+            annotation={annotation}
+            readOnly={readOnly}
+            onConfigure={configureStyles}
+          />
+        </OnlyChanged>
         <FieldDisplayItems
           items={items}
           isCollapsed={(id) => isSectionCollapsed(ui, groupSection(id))}
@@ -235,14 +248,46 @@ function TypedBody({
             }
           />
         )}
-        <CodeDefinitions
-          project={project}
-          specId={resolved.spec.id}
-          type={resolved.type}
-          values={annotation.values}
-        />
+        <OnlyChanged entityId={annotation.id} fields={['']}>
+          <CodeDefinitions
+            project={project}
+            specId={resolved.spec.id}
+            type={resolved.type}
+            values={annotation.values}
+          />
+        </OnlyChanged>
       </PropertyGrid>
     </>
+  );
+}
+
+/** The fields of the header have no row below them: what a merge conflict needs there goes here. */
+function HeaderRows({ annotationId }: { readonly annotationId: string }) {
+  const ext = useDetailsExtension();
+  if (!ext) return null;
+  return (
+    <>
+      {['name', 'type', 'layerId', 'markingId'].map((field) => (
+        <Fragment key={field}>{ext.row(annotationId, field)}</Fragment>
+      ))}
+    </>
+  );
+}
+
+/** The role field; a merge conflict on it shows the value that will be used in its place (decision 67). */
+function RoleRow(props: ComponentProps<typeof OwnerRoleField>) {
+  const ext = useDetailsExtension();
+  const id = props.annotation.id;
+  const value = ext?.value(id, 'parentRole');
+  if (!ext || !value) return <OwnerRoleField {...props} />;
+  return (
+    <Property
+      label={t('typed.roleDefaultLabel')}
+      mark={ext.mark(id, 'parentRole')}
+      below={ext.below(id, 'parentRole')}
+    >
+      {value}
+    </Property>
   );
 }
 
@@ -259,6 +304,7 @@ export function AnnotationEditor({
 }: AnnotationEditorProps) {
   const { actions, ui } = useEditor();
   const ext = useDetailsExtension();
+  const only = useChangedOnly();
   const ownerId = useId();
   const header = useSplitHeader();
   const [pending, setPending] = useState<PendingDelete | null>(null);
@@ -372,31 +418,49 @@ export function AnnotationEditor({
           onClick={() => toggleSection(ui, section)}
         />
         {ext?.mark(annotation.id, '')}
-        {typed && (
-          <span class="type">{resolved?.type.name ?? annotation.type?.typeId}</span>
+        {/* A conflicting type has its value box even while the annotation in view is free. */}
+        {drawnValue(
+          ext,
+          annotation.id,
+          'type',
+          typed && (
+            <span class="type">{resolved?.type.name ?? annotation.type?.typeId}</span>
+          ),
         )}
         {resolved?.type.description && (
           <HelpTip name={resolved.type.name} text={resolved.type.description} />
         )}
         {ext?.mark(annotation.id, 'type')}
         <IssueBadge project={project} annotation={annotation} />
-        <CommitInput
-          class="input input-sm annotation-name"
-          aria-label={typed ? t('typed.instanceName') : t('annotation.name')}
-          placeholder={
-            typed
-              ? t('typed.instanceName')
-              : annotationLabel({ name: null, entries: annotation.entries })
-          }
-          value={annotation.name ?? ''}
-          disabled={readOnly}
-          onCommit={(text) => {
-            if ((text.trim() || null) === annotation.name) return false;
-            return actions.renameAnnotation(annotation.id, text).ok;
-          }}
-        />
+        {/* An empty instance label is no identity: it leaves with "Only changed" unless the name changed. */}
+        {(annotation.name || only.field(annotation.id, 'name')) && (
+          <>
+            {drawnValue(
+              ext,
+              annotation.id,
+              'name',
+              <CommitInput
+                class="input input-sm annotation-name"
+                aria-label={typed ? t('typed.instanceName') : t('annotation.name')}
+                placeholder={
+                  typed
+                    ? t('typed.instanceName')
+                    : annotationLabel({ name: null, entries: annotation.entries })
+                }
+                value={annotation.name ?? ''}
+                disabled={readOnly}
+                onCommit={(text) => {
+                  if ((text.trim() || null) === annotation.name) return false;
+                  return actions.renameAnnotation(annotation.id, text).ok;
+                }}
+              />,
+            )}
+          </>
+        )}
         {ext?.mark(annotation.id, 'name')}
+        {ext?.value(annotation.id, 'layerId')}
         {ext?.mark(annotation.id, 'layerId')}
+        {ext?.value(annotation.id, 'markingId')}
         {ext?.mark(annotation.id, 'markingId')}
         {ext?.decision(annotation.id)}
         <span class="annotation-header-actions">
@@ -412,11 +476,13 @@ export function AnnotationEditor({
         </span>
       </div>
 
+      <HeaderRows annotationId={annotation.id} />
+
       {collapsed ? (
         <p class="annotation-summary">{annotationSummary(project, annotation)}</p>
       ) : (
         <>
-          {owner && (
+          {owner && only.field(annotation.id, 'parentAnnotationId') && (
             <p class="annotation-linked muted">
               {t('annotation.linkedTo', { name: name(owner) })}
             </p>
@@ -439,75 +505,88 @@ export function AnnotationEditor({
             />
           )}
 
-          {showOwner && (
+          {showOwner && only.field(annotation.id, 'parentAnnotationId', 'parentRole') && (
             <PropertyGrid>
-              <Property
-                label={t('annotation.owner')}
-                for={ownerId}
-                focusKey="owner"
-                hint={t('annotation.ownerHelp')}
-                mark={ownerMark}
-                below={ownerBelow}
-                status={noOwnerOptions ? t('annotation.ownerEmpty') : null}
-                issue={ownerIssue ? issueReason(project, annotation, ownerIssue) : null}
-              >
-                <Select
-                  id={ownerId}
-                  size="sm"
-                  title={ownerTitle}
-                  invalid={ownerIssue !== undefined}
-                  value={annotation.parentAnnotationId ?? ''}
-                  disabled={readOnly || noOwnerOptions}
-                  onChange={(e) => {
-                    const value = e.currentTarget.value;
-                    actions.setAnnotationParent(
-                      annotation.id,
-                      value === '' ? null : value,
-                    );
-                  }}
+              <OnlyChanged entityId={annotation.id} fields={['parentAnnotationId']}>
+                <Property
+                  label={t('annotation.owner')}
+                  for={ownerId}
+                  focusKey="owner"
+                  hint={t('annotation.ownerHelp')}
+                  mark={ownerMark}
+                  below={ownerBelow}
+                  status={noOwnerOptions ? t('annotation.ownerEmpty') : null}
+                  issue={ownerIssue ? issueReason(project, annotation, ownerIssue) : null}
                 >
-                  {(!ownerRequired || annotation.parentAnnotationId === null) && (
-                    <option value="">{t('annotation.noOwner')}</option>
+                  {drawnValue(
+                    ext,
+                    annotation.id,
+                    'parentAnnotationId',
+                    <Select
+                      id={ownerId}
+                      size="sm"
+                      title={ownerTitle}
+                      invalid={ownerIssue !== undefined}
+                      value={annotation.parentAnnotationId ?? ''}
+                      disabled={readOnly || noOwnerOptions}
+                      onChange={(e) => {
+                        const value = e.currentTarget.value;
+                        actions.setAnnotationParent(
+                          annotation.id,
+                          value === '' ? null : value,
+                        );
+                      }}
+                    >
+                      {(!ownerRequired || annotation.parentAnnotationId === null) && (
+                        <option value="">{t('annotation.noOwner')}</option>
+                      )}
+                      {owners.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {t('annotation.ownerOption', {
+                            layer: layerOf(a.layerId)?.name ?? '',
+                            name: name(a),
+                          })}
+                        </option>
+                      ))}
+                      {storedOwnerInvalid && (
+                        <option value={annotation.parentAnnotationId ?? ''}>
+                          {t('annotation.ownerOptionInvalid', {
+                            layer: owner ? (layerOf(owner.layerId)?.name ?? '') : '',
+                            name: owner
+                              ? name(owner)
+                              : (annotation.parentAnnotationId ?? ''),
+                          })}
+                        </option>
+                      )}
+                    </Select>,
                   )}
-                  {owners.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {t('annotation.ownerOption', {
-                        layer: layerOf(a.layerId)?.name ?? '',
-                        name: name(a),
-                      })}
-                    </option>
-                  ))}
-                  {storedOwnerInvalid && (
-                    <option value={annotation.parentAnnotationId ?? ''}>
-                      {t('annotation.ownerOptionInvalid', {
-                        layer: owner ? (layerOf(owner.layerId)?.name ?? '') : '',
-                        name: owner ? name(owner) : (annotation.parentAnnotationId ?? ''),
-                      })}
-                    </option>
-                  )}
-                </Select>
-              </Property>
-              <OwnerRoleField
-                project={project}
-                annotation={annotation}
-                owner={owner}
-                readOnly={readOnly}
-              />
+                </Property>
+              </OnlyChanged>
+              <OnlyChanged entityId={annotation.id} fields={['parentRole']}>
+                <RoleRow
+                  project={project}
+                  annotation={annotation}
+                  owner={owner}
+                  readOnly={readOnly}
+                />
+              </OnlyChanged>
             </PropertyGrid>
           )}
 
-          <LinkedRow
-            project={project}
-            annotation={annotation}
-            readOnly={readOnly}
-            onGoToAnnotation={onGoToAnnotation}
-            onAddChild={addChild}
-          />
-          <ReferencedByRow
-            project={project}
-            annotation={annotation}
-            onGoToAnnotation={onGoToAnnotation}
-          />
+          <OnlyChanged entityId={annotation.id} fields={['']}>
+            <LinkedRow
+              project={project}
+              annotation={annotation}
+              readOnly={readOnly}
+              onGoToAnnotation={onGoToAnnotation}
+              onAddChild={addChild}
+            />
+            <ReferencedByRow
+              project={project}
+              annotation={annotation}
+              onGoToAnnotation={onGoToAnnotation}
+            />
+          </OnlyChanged>
         </>
       )}
 

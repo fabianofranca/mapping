@@ -32,14 +32,14 @@ describe('derived state covers every layer', () => {
     expect(visibility.get('M3')).toBe('full');
   });
 
-  it('the dots and the list count the annotations of every layer', () => {
+  it('the dots and the lookup count the annotations of every layer', () => {
     const { derived } = setup();
     const dots = derived.layerDots.value;
     expect(dots.get('M2')?.map((d) => d.layer.id)).toEqual(['L1']);
     expect(dots.get('M4')?.map((d) => d.layer.id)).toEqual(['L2']);
     expect(dots.get('M1')?.map((d) => d.layer.id)).toEqual(['L1', 'L2']);
-    const rows = derived.listing.value.flatMap((image) => image.markings);
-    const layerIds = new Set(rows.flatMap((row) => row.sections.map((s) => s.layer.id)));
+    const annotations = [...derived.annotationsByMarking.value.values()].flat();
+    const layerIds = new Set(annotations.map((a) => a.layerId));
     expect(layerIds).toEqual(new Set(['L1', 'L2']));
   });
 });

@@ -1,6 +1,7 @@
 // "Export image…": the PNG of a marking, a selection of markings, or a whole container: the file's crop, or the
 // drawn components (stage #4056), at the full size of the original pixels, through "Save as" or a download. A read: it never writes the
 // project (it reads `store.committed`, like `copyCrop`).
+import { messagePath } from '../model/quotedName';
 import { t } from '../i18n';
 import {
   type DrawnBackground,
@@ -186,7 +187,7 @@ async function readContainerFile(
   file: string,
 ): Promise<Blob> {
   const data = await editor.session.readImage(file);
-  if (!data) throw new Error(`image file missing: ${file}`);
+  if (!data) throw new Error(`image file missing: ${messagePath(file)}`);
   return data;
 }
 

@@ -23,9 +23,11 @@ import {
   resizeToolWindow,
   REVIEW_BOTTOM_DEFAULT,
   setHistoryAvailable,
-  enterMergeReviewLayout,
+  enterBottomReview,
+  leaveBottomReview,
+  enterChangesReviewLayout,
   isToolWindowAvailable,
-  leaveMergeReviewLayout,
+  leaveChangesReviewLayout,
   setChangesAvailable,
   enterHistoryLayout,
   leaveHistoryLayout,
@@ -49,7 +51,7 @@ const SPACE = { width: 1400, height: 800, otherWidth: 0 };
 function reset(): void {
   showToolWindow('tree');
   showToolWindow('details');
-  hideToolWindow('list');
+  hideToolWindow('incomplete');
   resetToolWindowSize('left', SPACE);
   resetToolWindowSize('right', SPACE);
   resetToolWindowSize('bottom', SPACE);
@@ -79,11 +81,11 @@ describe('opening and closing windows', () => {
   });
 
   it('clicking the strip opens and hides', () => {
-    toggleToolWindow('list');
-    expect(isToolWindowOpen('list')).toBe(true);
-    expect(bottomToolWindow.value).toBe('list');
-    toggleToolWindow('list');
-    expect(isToolWindowOpen('list')).toBe(false);
+    toggleToolWindow('incomplete');
+    expect(isToolWindowOpen('incomplete')).toBe(true);
+    expect(bottomToolWindow.value).toBe('incomplete');
+    toggleToolWindow('incomplete');
+    expect(isToolWindowOpen('incomplete')).toBe(false);
     expect(openWindowOf('bottom')).toBeNull();
   });
 
@@ -97,13 +99,12 @@ describe('opening and closing windows', () => {
   it('the shortcut number only counts for the windows that exist', () => {
     expect(toolWindowByNumber(1)).toBe('tree');
     expect(toolWindowByNumber(3)).toBe('details');
-    expect(toolWindowByNumber(4)).toBe('list');
+    expect(toolWindowByNumber(4)).toBeNull();
     expect(toolWindowByNumber(2)).toBeNull();
     expect(toolWindowByNumber(5)).toBe('incomplete');
-    expect(toolWindowByNumber(6)).toBe('diagnostics');
-    // The 8 became vacant when the B3 palette became a tab of the Catalog (B5); stage #486 gave it to the
-    // Notices window.
-    expect(toolWindowByNumber(8)).toBe('notices');
+    // Stage #5758 (B2): the Diagnostics (6) and Notices (8) windows left.
+    expect(toolWindowByNumber(6)).toBeNull();
+    expect(toolWindowByNumber(8)).toBeNull();
     expect(toolWindowByNumber(9)).toBe('catalog');
     expect(toolWindowByNumber(10)).toBeNull();
   });
@@ -120,14 +121,12 @@ describe('opening and closing windows', () => {
   });
 
   it('the bottom window shows one tab at a time', () => {
-    showToolWindow('list');
     showToolWindow('incomplete');
-    expect(openWindowOf('bottom')).toBe('incomplete');
-    expect(isToolWindowOpen('list')).toBe(false);
-    showToolWindow('diagnostics');
-    expect(bottomToolWindow.value).toBe('diagnostics');
+    showToolWindow('proposals');
+    expect(bottomToolWindow.value).toBe('proposals');
+    expect(openWindowOf('bottom')).toBe('proposals');
     expect(isToolWindowOpen('incomplete')).toBe(false);
-    hideToolWindow('diagnostics');
+    hideToolWindow('proposals');
     expect(openWindowOf('bottom')).toBeNull();
   });
 });
@@ -220,6 +219,27 @@ describe('stored layout with the old Library id', () => {
   });
 });
 
+describe('stored layout with a window that left (stage #5758, decision 2)', () => {
+  it.each(['notices', 'diagnostics'])(
+    'a stored %s opens with the bottom panel closed',
+    async (id) => {
+      localStorage.setItem(
+        'mapping.toolWindows',
+        JSON.stringify({ open: ['tree', 'details', id], bottomTab: id }),
+      );
+      vi.resetModules();
+      try {
+        const fresh = await import('../../src/store/toolWindows');
+        expect(fresh.openWindowOf('bottom')).toBeNull();
+        expect([...fresh.openToolWindows.value].sort()).toEqual(['details', 'tree']);
+      } finally {
+        localStorage.removeItem('mapping.toolWindows');
+        vi.resetModules();
+      }
+    },
+  );
+});
+
 describe('Details collapse in the compact window', () => {
   it('only applies on the first visit: once Details is reopened, a new call (another project) does not collapse it', async () => {
     localStorage.removeItem('mapping.toolWindows');
@@ -235,6 +255,39 @@ describe('Details collapse in the compact window', () => {
       localStorage.removeItem('mapping.toolWindows');
       vi.resetModules();
     }
+  });
+});
+
+describe('stored layout with the removed List window', () => {
+  async function load(layout: object) {
+    localStorage.setItem('mapping.toolWindows', JSON.stringify(layout));
+    vi.resetModules();
+    try {
+      return await import('../../src/store/toolWindows');
+    } finally {
+      localStorage.removeItem('mapping.toolWindows');
+      vi.resetModules();
+    }
+  }
+
+  it('a stored open List opens with the bottom panel closed, the rest as stored', async () => {
+    const fresh = await load({ open: ['tree', 'details', 'list'], bottomTab: 'list' });
+    expect([...fresh.openToolWindows.value].sort()).toEqual(['details', 'tree']);
+    expect(fresh.openWindowOf('bottom')).toBeNull();
+    expect(fresh.openWindowsOf('left')).toEqual(['tree']);
+    expect(fresh.openWindowsOf('right')).toEqual(['details']);
+  });
+
+  it('a stored List tab falls back to Incomplete, without opening it', async () => {
+    const fresh = await load({ open: ['catalog'], bottomTab: 'list' });
+    expect(fresh.bottomToolWindow.value).toBe('incomplete');
+    expect(fresh.openWindowOf('bottom')).toBeNull();
+    expect([...fresh.openToolWindows.value]).toEqual(['catalog']);
+  });
+
+  it('there is no List window, under any number', () => {
+    expect((TOOL_WINDOWS as readonly string[]).includes('list')).toBe(false);
+    expect(toolWindowByNumber(4)).toBeNull();
   });
 });
 
@@ -328,7 +381,7 @@ describe('malformed stored layout (#943)', () => {
         const fresh = await import('../../src/store/toolWindows');
         expect(fresh.isToolWindowOpen('tree')).toBe(true);
         expect(fresh.isToolWindowOpen('details')).toBe(true);
-        expect(fresh.isToolWindowOpen('list')).toBe(false);
+        expect(fresh.isToolWindowOpen('incomplete')).toBe(false);
       } finally {
         localStorage.removeItem('mapping.toolWindows');
         vi.resetModules();
@@ -367,12 +420,12 @@ describe('malformed stored layout (#943)', () => {
   it('open with items that are not text ignores only those items', async () => {
     localStorage.setItem(
       'mapping.toolWindows',
-      JSON.stringify({ open: [1, null, 'list'] }),
+      JSON.stringify({ open: [1, null, 'incomplete'] }),
     );
     vi.resetModules();
     try {
       const fresh = await import('../../src/store/toolWindows');
-      expect(fresh.isToolWindowOpen('list')).toBe(true);
+      expect(fresh.isToolWindowOpen('incomplete')).toBe(true);
       expect(fresh.isToolWindowOpen('tree')).toBe(false);
     } finally {
       localStorage.removeItem('mapping.toolWindows');
@@ -381,7 +434,7 @@ describe('malformed stored layout (#943)', () => {
   });
 });
 
-describe('Conversation window (right column)', () => {
+describe('Comment window (right column)', () => {
   const reset2 = () => {
     hideToolWindow('conversation');
     resetConversationWindowHeight(800);
@@ -453,11 +506,11 @@ describe('the History window (stage #3219, decision 14)', () => {
 
   it('shares the bottom window with the other tabs: one at a time', () => {
     setHistoryAvailable(true);
-    showToolWindow('list');
+    showToolWindow('incomplete');
     showToolWindow('history');
     expect(openWindowsOf('bottom')).toEqual(['history']);
-    showToolWindow('list');
-    expect(openWindowsOf('bottom')).toEqual(['list']);
+    showToolWindow('incomplete');
+    expect(openWindowsOf('bottom')).toEqual(['incomplete']);
   });
 });
 
@@ -506,7 +559,7 @@ describe('Table window (TW3)', () => {
 
   it('isBottomMaximized needs the flag and Table as the visible bottom window', () => {
     toggleTableMaximized();
-    showToolWindow('list');
+    showToolWindow('incomplete');
     expect(isBottomMaximized()).toBe(false);
     showToolWindow('table');
     expect(isBottomMaximized()).toBe(true);
@@ -526,7 +579,7 @@ describe('Table window (TW3)', () => {
 
   it('resizing the bottom window while another tab is visible keeps the flag', () => {
     toggleTableMaximized();
-    showToolWindow('list');
+    showToolWindow('incomplete');
     resizeToolWindow('bottom', 300, SPACE);
     expect(tableMaximized.value).toBe(true);
     showToolWindow('table');
@@ -679,9 +732,9 @@ function openToolWindowsHas(id: 'changes'): boolean {
   return openToolWindows.value.has(id);
 }
 
-describe('the Changes window of a merge review (stage #5229, RV6, D37)', () => {
+describe('the Changes window of a merge or restore review (stage #5229, RV6, D37)', () => {
   afterEach(() => {
-    leaveMergeReviewLayout();
+    leaveChangesReviewLayout();
     setChangesAvailable(false);
     hideToolWindow('changes');
   });
@@ -689,7 +742,7 @@ describe('the Changes window of a merge review (stage #5229, RV6, D37)', () => {
   it('is available while a merge review is open, with no History view', () => {
     showToolWindow('tree');
     expect(isToolWindowAvailable('changes')).toBe(false);
-    enterMergeReviewLayout();
+    enterChangesReviewLayout();
     expect(isToolWindowAvailable('changes')).toBe(true);
     expect(openWindowsOf('left')).toEqual(['changes']);
     // `App` keeps the History flag in step on every render: it must not turn the merge's off.
@@ -699,9 +752,85 @@ describe('the Changes window of a merge review (stage #5229, RV6, D37)', () => {
 
   it('leaving brings the left windows back and removes the window', () => {
     showToolWindow('tree');
-    enterMergeReviewLayout();
-    leaveMergeReviewLayout();
+    enterChangesReviewLayout();
+    leaveChangesReviewLayout();
     expect(isToolWindowAvailable('changes')).toBe(false);
     expect(openWindowsOf('left')).toEqual(['tree']);
+  });
+});
+
+describe('the bottom window during a merge review (#5731, decision 33)', () => {
+  const stored = (): { open: string[]; bottomTab: string } =>
+    JSON.parse(localStorage.getItem('mapping.toolWindows') ?? '{}') as {
+      open: string[];
+      bottomTab: string;
+    };
+
+  beforeEach(() => {
+    setHistoryAvailable(true);
+  });
+  afterEach(() => {
+    leaveBottomReview();
+    setHistoryAvailable(false);
+    hideToolWindow('history');
+    hideToolWindow('proposals');
+  });
+
+  it('entering closes the bottom and leaving puts History back', () => {
+    showToolWindow('history');
+    enterBottomReview();
+    expect(openWindowOf('bottom')).toBeNull();
+    leaveBottomReview();
+    expect(openWindowOf('bottom')).toBe('history');
+    expect(bottomToolWindow.value).toBe('history');
+  });
+
+  it('closed before, closed after, on the same tab', () => {
+    showToolWindow('history');
+    hideToolWindow('history');
+    enterBottomReview();
+    showToolWindow('proposals');
+    leaveBottomReview();
+    expect(openWindowOf('bottom')).toBeNull();
+    expect(bottomToolWindow.value).toBe('history');
+  });
+
+  it('a window opened during the review gives way to the remembered one', () => {
+    showToolWindow('history');
+    enterBottomReview();
+    showToolWindow('incomplete');
+    expect(openWindowOf('bottom')).toBe('incomplete');
+    leaveBottomReview();
+    expect(openWindowsOf('bottom')).toEqual(['history']);
+  });
+
+  it('entering twice keeps the first memory', () => {
+    showToolWindow('history');
+    enterBottomReview();
+    showToolWindow('incomplete');
+    enterBottomReview();
+    leaveBottomReview();
+    expect(openWindowOf('bottom')).toBe('history');
+  });
+
+  it('what is stored during the review is what was remembered', () => {
+    showToolWindow('history');
+    enterBottomReview();
+    showToolWindow('incomplete');
+    expect(stored().bottomTab).toBe('history');
+    expect(stored().open).toContain('history');
+    expect(stored().open).not.toContain('incomplete');
+  });
+
+  it('the bottom has its normal height in a merge and the review one in an agent review', () => {
+    const normal = toolWindowSizes.value.bottom;
+    enterBottomReview();
+    showToolWindow('incomplete');
+    setReviewLayout(false);
+    expect(toolWindowSizes.value.bottom).toBe(normal);
+    leaveBottomReview();
+    setReviewLayout(true);
+    expect(toolWindowSizes.value.bottom).toBe(REVIEW_BOTTOM_DEFAULT);
+    setReviewLayout(false);
   });
 });

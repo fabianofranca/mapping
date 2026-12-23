@@ -1,6 +1,6 @@
 // The whole annotation as the target of `ref` (stage #679, CF3): the field and cell selector, the value,
 // the "Referenced by" row and the deletion of the target. The model (CF1) already resolves and validates.
-import { cleanup, render, screen, within } from '@testing-library/preact';
+import { cleanup, screen, within } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -11,8 +11,6 @@ import {
   type Project,
 } from '../../src/model';
 import { locale } from '../../src/store/settings';
-import { ListView } from '../../src/ui/ListView';
-import { EditorContext } from '../../src/ui/EditorContext';
 import { AnnotationEditor } from '../../src/ui/AnnotationEditor';
 import { TypedField } from '../../src/ui/TypedFields';
 import { BoundTable } from '../../src/ui/table/BoundTable';
@@ -214,21 +212,5 @@ describe('"Referenced by" row', () => {
     setupEditor('AM', p);
     const row = screen.getByText('Referenced by').closest('.annotation-referenced');
     expect(within(row as HTMLElement).getAllByRole('button')).toHaveLength(2);
-  });
-});
-
-describe('Lista', () => {
-  it('the content column shows the label of the whole-annotation target', () => {
-    const harness = createHarness(
-      setFieldValue(world(), 'AL', 'item', { annotationId: 'AM' }),
-    );
-    render(
-      <EditorContext.Provider value={harness.context}>
-        <ListView onSelect={vi.fn()} />
-      </EditorContext.Provider>,
-    );
-    const row = screen.getAllByRole('row').find((r) => r.textContent?.includes('Lista'));
-    expect(row?.textContent).toContain('Cliente');
-    expect(row?.textContent).not.toContain('annotationId');
   });
 });

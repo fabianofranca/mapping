@@ -108,6 +108,8 @@ describe('dictionaries', () => {
       'catalog.libraryDesign.title',
       // An instance's name, "{type} · {label}": only parameters and a separator.
       'marking.instanceLabel',
+      // Where a merge row's change is, "{page} › {container}": only parameters and a separator.
+      'history.changes.place',
       // "Tag" is the same word in both languages.
       'inconsistent.entity.tag',
       'review.entity.tag',
@@ -197,7 +199,6 @@ describe('dictionaries', () => {
       'library.container',
       'library.typeSize',
       'image.containerUntitled',
-      'diagnostics.fontStyle.normal',
       // "<text>: <target>" formats that are the same in both languages (accessible name, SA1).
       'review.decide.named',
       'library.addType',
@@ -252,8 +253,6 @@ describe('dictionaries', () => {
       'review.deciders.more',
       // "§" is a symbol, the same in both languages (the mark of a section row, A4 of #5100).
       'typed.sectionMark',
-      // "Tags" is the same word in both languages (the List's Tags menu, C3 of #5100).
-      'list.tags',
       // "Tags" and "Tag {n}" are the same in both languages (the Tags tab, C4 of #5100).
       'styleWin.tabTags',
       'tagsPane.newName',

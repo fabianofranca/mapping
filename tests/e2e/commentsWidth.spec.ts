@@ -9,7 +9,7 @@ import JSZip from 'jszip';
 const EXAMPLE_ZIP = 'examples/full-example.zip';
 const FIRST_THREAD = 'comments/5d0e8a41-2c7b-4f1e-9a63-b8c1d4e7f902.json';
 
-/** The example with a 4th open conversation (copy of the first, long anchor and unread). */
+/** The example with a 4th open comment (copy of the first, long anchor and unread). */
 async function exampleWithFourThreads(): Promise<Buffer> {
   const zip = await JSZip.loadAsync(readFileSync(EXAMPLE_ZIP));
   const first = JSON.parse(await zip.file(FIRST_THREAD)!.async('string')) as {
@@ -134,36 +134,7 @@ test.describe('initial height of the bottom window (900 × 720, no saved height)
   });
 });
 
-test.describe('bottom window tab strip (900 × 720)', () => {
-  test.use({ viewport: { width: 900, height: 720 } });
-
-  // Minimum slack (px) between the last tab and the strip edge: covers wider fonts on other
-  // machines and counts with more digits (the CL2 report and CI measure 362 to 363 px of content for 356 before the fix; here, with the local font, the slack is larger).
-  const SLACK = 12;
-
-  test('the six tabs fit whole, without scrolling and with slack', async ({ page }) => {
-    await openComments(page, 'All');
-    const strip = page.locator('.tool-window-bottom [role=tablist]');
-    const sizes = await strip.evaluate((el) => ({
-      s: el.scrollWidth,
-      c: el.clientWidth,
-      left: el.scrollLeft,
-      lastRight:
-        el.querySelector('[role=tab]:last-of-type')?.getBoundingClientRect().right ?? 0,
-      right: el.getBoundingClientRect().right,
-    }));
-    expect(
-      sizes.s,
-      `tab strip: scrollWidth ${sizes.s} > clientWidth ${sizes.c} (scrollLeft ${sizes.left})`,
-    ).toBeLessThanOrEqual(sizes.c);
-    expect(
-      sizes.right - sizes.lastRight,
-      `slack ${sizes.right - sizes.lastRight} px < ${SLACK} px between the last tab and the strip edge`,
-    ).toBeGreaterThanOrEqual(SLACK);
-  });
-});
-
-test.describe('anchor of the resolved conversation (900 × 720)', () => {
+test.describe('anchor of the resolved comment (900 × 720)', () => {
   test.use({ viewport: { width: 900, height: 720 } });
 
   for (const status of ['Resolved', 'All'] as const) {

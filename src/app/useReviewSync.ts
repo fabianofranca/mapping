@@ -1,10 +1,16 @@
 import { effect } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
 import { projectIndex, type ReviewTarget, type ReviewTree } from '../model';
-import { setReviewLayout } from '../store/toolWindows';
+import {
+  leaveBottomReview,
+  leaveChangesReviewLayout,
+  setReviewLayout,
+} from '../store/toolWindows';
 import { resolveSelection, type Selection } from '../store/ui';
 import { useEditor } from '../ui/EditorContext';
 import { canvasSelectionOf, revealReviewItem } from '../ui/review/canvasSelection';
+import { reviewOrigin } from '../ui/review/reviewOrigin';
+import { isChangesReview } from '../ui/review/useReviewCommands';
 
 // Connects the review to the rest of the editor: the bottom window layout (review height), the
 // Browse mode (Draw does not exist in read-only) and the selection in both directions —
@@ -37,11 +43,32 @@ export function useReviewSync(): void {
     () =>
       effect(() => {
         const open = review.proposalId.value !== null;
-        setReviewLayout(open);
+        // Only an agent review is read in the bottom panel, with its larger height (decision 34).
+        setReviewLayout(open && reviewOrigin(review.derived.proposal.value) === 'agent');
         if (open && ui.mode.peek() === 'draw') ui.mode.value = 'navigate';
       }),
     [review, ui],
   );
+
+  // The end of a merge or restore review gives the windows back even with Details hidden
+  // (`EditorPanel` enters the layout) or the project closing. Only the editor that saw it does it.
+  useEffect(() => {
+    let entered = false;
+    const leave = () => {
+      if (!entered) return;
+      entered = false;
+      leaveChangesReviewLayout();
+      leaveBottomReview();
+    };
+    const stop = effect(() => {
+      if (isChangesReview(review.derived.proposal.value)) entered = true;
+      else leave();
+    });
+    return () => {
+      stop();
+      leave();
+    };
+  }, [review]);
 
   // Review → canvas.
   useEffect(

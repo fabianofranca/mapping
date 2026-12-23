@@ -99,6 +99,7 @@ export const historyEnUS = {
   'history.changes.pair': '{a} → {b}',
   'history.changes.uncommitted': 'Uncommitted changes against {head}',
   'history.changes.other': 'Other changes',
+  'history.changes.place': '{page} › {container}',
   'history.changes.deleted': 'Deleted',
   'history.changes.newInCommit': 'New in this commit',
   'history.changes.new': 'New',
@@ -113,10 +114,15 @@ export const historyEnUS = {
   'history.changes.filter.all': 'All',
   'history.changes.filter.noHistory':
     'Needs the History connected: what comes in is compared with the commit you are on (HEAD).',
-  'history.changes.side.none': 'No side',
+  'history.changes.side.none': 'No choice',
   'history.changes.side.ours': 'Ours',
   'history.changes.side.theirs': 'Theirs',
+  'history.changes.side.edited': 'Edited',
   'history.changes.side.mixed': 'Mixed',
+  'history.changes.decision.undecided': 'Undecided',
+  'history.changes.decision.accepted': 'Accepted',
+  'history.changes.decision.rejected': 'Rejected',
+  'history.changes.decision.mixed': 'Mixed',
   'history.changes.noParent':
     "This commit's parent cannot be read, so there is nothing to compare.",
   // The branch strip and New branch (stage #4763, GW2)
@@ -595,6 +601,7 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.changes.pair': '{a} → {b}',
   'history.changes.uncommitted': 'Alterações não commitadas contra {head}',
   'history.changes.other': 'Outras alterações',
+  'history.changes.place': '{page} › {container}',
   'history.changes.deleted': 'Apagada',
   'history.changes.newInCommit': 'Novo neste commit',
   'history.changes.new': 'Novo',
@@ -611,7 +618,12 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.changes.side.none': 'Sem escolha',
   'history.changes.side.ours': 'Nosso',
   'history.changes.side.theirs': 'Deles',
+  'history.changes.side.edited': 'Editado',
   'history.changes.side.mixed': 'Misto',
+  'history.changes.decision.undecided': 'Sem decisão',
+  'history.changes.decision.accepted': 'Aceita',
+  'history.changes.decision.rejected': 'Rejeitada',
+  'history.changes.decision.mixed': 'Misto',
   'history.changes.noParent':
     'O pai deste commit não pode ser lido, então não há com o que comparar.',
   // A faixa da branch e Nova branch (etapa #4763, GW2)

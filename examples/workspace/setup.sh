@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Brings the mappings folder to the version of an MCP release (mcp-v*): the server, the spec-author,
 # watch-conversations and screen-builder skills (in .agents/ and in the link under .claude/), the AGENTS.md rules
-# block, the conversation watcher (watch-comments.mjs) and this script.
+# block, the comment watcher (watch-comments.mjs) and this script.
 # Usage: ./setup.sh [tag] [--no-self-update] [--libraries <ids|all>] [--libraries-replace <id>]
 #        (the flags may come before or after the tag; any other --option exits 2 before anything is downloaded)
 #        ./setup.sh                      latest stable release
@@ -387,7 +387,7 @@ install_screen_skill() {
   install_skill_copy screen-builder "$TMP/screen-builder.SKILL.md"
 }
 
-# --- conversation watcher -----------------------------------------------------------------------
+# --- comment watcher -----------------------------------------------------------------------
 
 # Managed file, like the server: overwritten by the release version, no backup.
 install_watcher() {

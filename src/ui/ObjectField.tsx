@@ -15,13 +15,19 @@ import { styleOf } from '../model/styleResolve';
 import { isSectionCollapsed, toggleSection } from '../store/ui';
 import { ActionMenu } from './ActionMenu';
 import { useCiteMenuItems } from './CiteMenuItems';
-import { hasContent, useDetailsExtension } from './DetailsExtension';
+import {
+  drawnValue,
+  hasContent,
+  useChangedOnly,
+  useDetailsExtension,
+} from './DetailsExtension';
 import { useEditor } from './EditorContext';
 import type { FieldContext } from './FieldEditors';
 import { FieldGroup, HiddenFieldsLine } from './FieldGroups';
 import { Icon } from './icons';
 import { issueMessage } from './typedText';
-import { useIssuesOf } from './useIssues';
+import type { useIssuesOf } from './useIssues';
+import { useDraft, useFieldIssues } from './fieldActions';
 import { countText } from './TableField';
 
 type ObjectFieldDef = Extract<SpecField, { type: 'object' }>;
@@ -69,7 +75,7 @@ function useVisibleInner(
   annotation: FieldContext['annotation'],
 ): { readonly visible: readonly SpecField[]; readonly hidden: number } {
   const ext = useDetailsExtension();
-  const issues = useIssuesOf(annotation.id);
+  const issues = useFieldIssues(annotation.id);
   const resolved = typeOfAnnotation(project, annotation);
   // The stored values, the style's where a linked field follows it: the inner conditions read the siblings' meaning.
   const values = resolved ? resolvedPlain(project, annotation, resolved.type) : {};
@@ -114,25 +120,49 @@ function ObjectMenu({
   );
 }
 
-export function ObjectField({
+/** The inner fields of an object, with the line that shows the hidden ones: the section's body. */
+export function ObjectBody({
   field,
   path,
   renderInner,
   project,
   annotation,
 }: ObjectFieldProps) {
-  const { ui } = useEditor();
-  const ext = useDetailsExtension();
-  const issues = useIssuesOf(annotation.id);
   // "Show" lists every hidden subfield of the section until the selection changes (local state, per annotation).
   const [showAllFor, setShowAllFor] = useState<string | null>(null);
   const showAll = showAllFor === annotation.id;
+  const { visible, hidden } = useVisibleInner(field, path, project, annotation);
+  const only = useChangedOnly();
+  // "Only changed" keeps the subfields that differ, and drops the hidden-fields line.
+  const listed = (showAll ? field.fields : visible).filter((inner) =>
+    only.field(annotation.id, `values.${pathText([...path, inner.key])}`),
+  );
+  return (
+    <>
+      {listed.map((inner) => renderInner(inner, [...path, inner.key]))}
+      {hidden > 0 && !only.on && (
+        <HiddenFieldsLine
+          count={hidden}
+          shown={showAll}
+          onToggle={() =>
+            setShowAllFor((id) => (id === annotation.id ? null : annotation.id))
+          }
+        />
+      )}
+    </>
+  );
+}
+
+export function ObjectField(props: ObjectFieldProps) {
+  const { field, path, project, annotation } = props;
+  const { ui } = useEditor();
+  const ext = useDetailsExtension();
+  const draft = useDraft();
+  const issues = useFieldIssues(annotation.id);
   const resolved = typeOfAnnotation(project, annotation);
   const key = pathText(path);
   const label = fieldLabel(field);
   const section = sectionOf(resolved, key);
-  const { visible, hidden } = useVisibleInner(field, path, project, annotation);
-  const listed = showAll ? field.fields : visible;
   const pending = hasPendingInside(issues, key);
   return (
     <FieldGroup
@@ -143,23 +173,14 @@ export function ObjectField({
       object={{ nested: path.length > 1, fieldKey: key }}
       pending={pending ? t('typed.object.pending') : null}
       menu={
-        ext ? undefined : (
+        (ext ?? draft) ? undefined : (
           <ObjectMenu annotationId={annotation.id} fieldKey={key} label={label} />
         )
       }
       mark={ext?.mark(annotation.id, `values.${key}`)}
     >
       {ext?.below(annotation.id, `values.${key}`)}
-      {listed.map((inner) => renderInner(inner, [...path, inner.key]))}
-      {hidden > 0 && (
-        <HiddenFieldsLine
-          count={hidden}
-          shown={showAll}
-          onToggle={() =>
-            setShowAllFor((id) => (id === annotation.id ? null : annotation.id))
-          }
-        />
-      )}
+      {drawnValue(ext, annotation.id, `values.${key}`, <ObjectBody {...props} />)}
     </FieldGroup>
   );
 }
@@ -186,7 +207,7 @@ function rowName(
  * that path is the window's own navigation (OB7), so the summary only reads here.
  */
 export function InnerTableSummary({ field, path, project, annotation }: InnerTableProps) {
-  const issues = useIssuesOf(annotation.id);
+  const issues = useFieldIssues(annotation.id);
   const key = pathText(path);
   // The meaning of the top value (the style's where the object follows it), as the sibling fields read it.
   const resolved = typeOfAnnotation(project, annotation);

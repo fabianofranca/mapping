@@ -431,13 +431,37 @@ async function openWindow(page: Page, id: string): Promise<void> {
   await expect(page.locator(`[data-window="${id}"]`)).toBeVisible();
 }
 
+/** The text of Settings › About › Copy (stage #5758): the problems and errors, with no names. */
+async function report(page: Page): Promise<string> {
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const about = page.getByRole('region', { name: 'About' });
+  await about.getByRole('button', { name: 'Copy' }).click();
+  await expect(about.getByRole('status')).toHaveText('Copied.');
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  return text;
+}
+
+/**
+ * A component, drawing or font line of the copied report, or a library with errors. The generated
+ * `fiel` libraries have their own warnings (`library.fieldOnlyInCode`), which the report only counts.
+ */
+const COMPONENT_PROBLEM =
+  /^- (component|drawing|font):|^- library: .*: [1-9]\d* errors?,/m;
+
 /** Opens a context in a new page (a serial chain shares one project). */
 async function newPage(
   browser: Browser,
   baseURL: string | undefined,
   viewport = { width: 1280, height: 720 },
 ): Promise<Page> {
-  const context = await browser.newContext({ baseURL, locale: 'en-US', viewport });
+  const context = await browser.newContext({
+    baseURL,
+    locale: 'en-US',
+    viewport,
+    permissions: ['clipboard-read', 'clipboard-write'],
+  });
   return context.newPage();
 }
 
@@ -773,12 +797,9 @@ test.describe('fiel: faithful components', () => {
       'novo',
     );
     const raw = await settled(page, FIEL);
+    // Nothing for the Chip: no component, drawing or font problem and no library error in the report.
+    expect(await report(page)).not.toMatch(COMPONENT_PROBLEM);
     await page.locator('[data-window="details"] .tool-window-title').click();
-    await page.keyboard.press('Control+Shift+6');
-    const diagnostics = page.locator('[data-window="diagnostics"]');
-    await expect(diagnostics).toBeVisible();
-    // Nothing for the Chip: no error or warning of its own in Diagnostics.
-    await expect(diagnostics).not.toContainText(/\bChip\b/);
     await page.keyboard.press('Control+Shift+5');
     const incomplete = page.locator('[data-window="incomplete"]');
     await expect(incomplete).toBeVisible();
@@ -812,7 +833,7 @@ test.describe('fiel: faithful components', () => {
   });
 
   test('R25.17 — bold in the middle of the line', async () => {
-    await closeWindows(page, ['incomplete', 'diagnostics']);
+    await closeWindows(page, ['incomplete']);
     await selectRow(page, 'Chip · novo');
     await closeWindows(page, ['tree']);
     await frameSelection(page);
@@ -1002,11 +1023,7 @@ test.describe('fiel-tk: tokens and drawing mode', () => {
     await expectSize(page, 240, 176);
     const raw = await settled(page, TK);
     await page.locator('[data-window="details"] .tool-window-title').click();
-    await page.keyboard.press('Control+Shift+6');
-    const diagnostics = page.locator('[data-window="diagnostics"]');
-    await expect(diagnostics).toBeVisible();
-    await expect(diagnostics).not.toContainText(/\bCard\b/);
-    await closeWindows(page, ['diagnostics']);
+    expect(await report(page)).not.toMatch(COMPONENT_PROBLEM);
     // The library lists the Modes and the tokens.
     await page
       .locator('.main-bar')
@@ -1285,11 +1302,8 @@ test.describe('fiel-tk: tokens and drawing mode', () => {
     await enterEdit(page);
     await expect(page.getByRole('alert')).toHaveCount(0);
     await page.locator('main[data-canvas-area]').focus();
-    await page.keyboard.press('Control+Shift+6');
-    const diagnostics = page.locator('[data-window="diagnostics"]');
-    await expect(diagnostics).toBeVisible();
-    await expect(diagnostics.getByText(/mode solar not declared/)).toHaveCount(1);
-    await closeWindows(page, ['diagnostics']);
+    expect(await report(page)).toContain('- drawing-mode: 1 not declared');
+    await page.locator('main[data-canvas-area]').focus();
     const boxes = await twoCards();
     expect(boxes.purple, 'the Screens Card stays purple').not.toBeNull();
     // Rename the Screens Card: the `solar` mode stays saved.
@@ -1881,9 +1895,8 @@ test.describe('medido-tela: the measured import in the app', () => {
       .first()
       .click();
     const raw = await settled(page, MEASURED);
-    // Diagnostics with no error.
-    await page.keyboard.press('Control+Shift+6');
-    await expect(page.getByText('No errors recorded.')).toBeVisible();
+    // The report with no error.
+    expect(await report(page)).toMatch(/^errors: 0$/m);
     const disk = JSON.parse(raw) as G1Disk;
     expect(disk.containers.map((c) => [c.name, c.width, c.height, c.file])).toEqual([
       ['Page', 400, 300, null],
@@ -1932,7 +1945,7 @@ test.describe('medido-tela: the measured import in the app', () => {
     }
   });
   test('R25.64 — the canvas draws what came', async () => {
-    await closeWindows(page, ['review', 'diagnostics']);
+    await closeWindows(page, ['review']);
     await page
       .getByRole('button', { name: /^Fit all/ })
       .first()

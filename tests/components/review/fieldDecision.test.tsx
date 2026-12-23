@@ -114,6 +114,15 @@ describe('decision in the field panel', () => {
     );
   });
 
+  it('an agent proposal keeps the struck "Before" and "Show previous"', async () => {
+    const { proposal } = richScenario();
+    await showReviewPanel({ proposals: [proposal] }, { level: 'item', id: 'M1' });
+    expect(screen.getByRole('button', { name: 'Show previous' })).toBeTruthy();
+    const pop = rv3OpenField();
+    expect(pop.querySelector('.field-change-before del')).not.toBeNull();
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+  });
+
   it('in a conflict the buttons state the effect: Overwrite and Keep current', async () => {
     const { proposal, ids } = richScenario();
     const edited = renameMarking(sampleProject(), 'M1', 'Top');

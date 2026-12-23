@@ -1,4 +1,8 @@
 import { signal, type ReadonlySignal } from '@preact/signals';
+import { withoutNames } from './problemText';
+
+// "Diagnostics" in the comments of the code names the session's error log kept here; its text is
+// copied from Settings › About.
 
 /** How many errors are kept in memory (the most recent ones). */
 export const ERROR_LOG_LIMIT = 20;
@@ -17,6 +21,11 @@ const log = signal<readonly ReportedError[]>([]);
 
 /** Errors recorded in this session, from oldest to most recent. */
 export const reportedErrors: ReadonlySignal<readonly ReportedError[]> = log;
+
+const total = signal(0);
+
+/** Every error reported since the page loaded: repeats and the ones no longer kept included. */
+export const reportedErrorCount: ReadonlySignal<number> = total;
 
 function describe(error: unknown): string {
   if (error instanceof Error) {
@@ -38,6 +47,7 @@ export function reportError(
   console.error(`[${context}]`, error);
   const message = describe(error);
   const at = now();
+  total.value = total.peek() + 1;
   const last = log.value.at(-1);
   // The same error in sequence (e.g. a loop) becomes one line with a counter.
   if (last?.context === context && last.message === message) {
@@ -74,11 +84,17 @@ export function listenForUncaughtErrors(target: EventTarget): () => void {
   };
 }
 
-/** Text to paste into a conversation: one error per line, the most recent first. */
+/**
+ * Text to paste into a conversation: one error per line, the most recent first, without the names
+ * the messages carry (`withoutNames`).
+ */
 export function formatReportedErrors(errors: readonly ReportedError[]): string {
   return [...errors]
     .reverse()
-    .map((e) => `${e.at} [${e.context}] ${e.message}${e.count ? ` (×${e.count})` : ''}`)
+    .map((e) => {
+      const repeated = e.count ? ` (×${e.count})` : '';
+      return `${e.at} [${e.context}] ${withoutNames(e.message)}${repeated}`;
+    })
     .join('\n');
 }
 
@@ -124,8 +140,8 @@ export interface DiagnosticsInfo {
   readonly pendingSave: boolean | null;
 }
 
-/** Build, channel and schema, one per line (also the About "Copy"). */
-export function formatBuildInfo(
+/** Build, channel and schema, one per line. */
+function formatBuildInfo(
   info: Pick<DiagnosticsInfo, 'build' | 'channel' | 'schema' | 'remoteImageOrigins'>,
 ): string {
   const lines = [
@@ -139,20 +155,23 @@ export function formatBuildInfo(
   return lines.join('\n');
 }
 
-/**
- * Text of the Diagnostics "Copy": the header with the environment and then the errors. The
- * keys stay in English and fixed, like a log, for whoever reads the report in any language.
- */
-export function formatDiagnosticsReport(
-  info: DiagnosticsInfo,
-  errors: readonly ReportedError[],
-): string {
+/** `34 (oldest not listed)` when some of the errors counted are no longer kept. */
+function errorsValue(errors: readonly ReportedError[], counted: number): string {
+  const listed = errors.reduce((sum, e) => sum + (e.count ?? 1), 0);
+  const all = Math.max(listed, counted);
+  return all > listed ? `${all} (oldest not listed)` : `${all}`;
+}
+
+function countsLine(counts: DiagnosticsInfo['counts']): string {
+  const none = { containers: '-', markings: '-', annotations: '-' };
+  const c = counts ?? none;
+  return `containers: ${c.containers}, markings: ${c.markings}, annotations: ${c.annotations}`;
+}
+
+function headerLines(info: DiagnosticsInfo): string[] {
   const none = '-';
-  const counts = info.counts
-    ? `containers: ${info.counts.containers}, markings: ${info.counts.markings}, annotations: ${info.counts.annotations}`
-    : `containers: ${none}, markings: ${none}, annotations: ${none}`;
   const pending = info.pendingSave === null ? none : info.pendingSave ? 'yes' : 'no';
-  const header = [
+  return [
     formatBuildInfo(info),
     `storage: ${info.storage ?? none}`,
     ...(info.folder ? [formatFolderLine(info.folder)] : []),
@@ -160,13 +179,34 @@ export function formatDiagnosticsReport(
     `window: ${info.window.width}x${info.window.height}`,
     `language: ${info.language}`,
     `theme: ${info.theme}`,
-    counts,
+    countsLine(info.counts),
     `pendingSave: ${pending}`,
-    `errors: ${errors.length}`,
-  ].join('\n');
-  return errors.length === 0 ? header : `${header}\n\n${formatReportedErrors(errors)}`;
+  ];
 }
 
+/**
+ * Text of "Copy" (Settings › About): the header with the environment, then the problem lines and
+ * the errors. The keys stay in English and fixed, like a log, for whoever reads the report in any
+ * language. `counted` is the total of errors reported, repeats and the ones no longer kept included.
+ */
+export function formatDiagnosticsReport(
+  info: DiagnosticsInfo,
+  errors: readonly ReportedError[],
+  problems: readonly string[] = [],
+  counted = 0,
+): string {
+  const header = [
+    ...headerLines(info),
+    `problems: ${problems.length}`,
+    `errors: ${errorsValue(errors, counted)}`,
+  ].join('\n');
+  return [header, problems.join('\n'), formatReportedErrors(errors)]
+    .filter((block) => block !== '')
+    .join('\n\n');
+}
+
+/** Only for tests. */
 export function clearReportedErrors(): void {
   log.value = [];
+  total.value = 0;
 }

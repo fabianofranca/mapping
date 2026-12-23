@@ -414,7 +414,11 @@ test('restoring HEAD from a clean project says it is the same, with no restore r
   // The ended restore review closes by itself (stage #5290, E1) and the restored notice takes over (E2).
   await expect(page.locator('[data-restored-notice]')).toBeVisible();
 
-  await page.locator('[data-strip-window="history"]').click();
+  // The review closed the bottom panel and gives History back open (#5731, decision 41).
+  await expect(page.locator('[data-strip-window="history"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await row(page, 'Add banner').locator('[data-history-key]').click();
   const bar = page.locator('[data-history-bar]');
   await bar.getByRole('button', { name: 'Restore this version' }).click();
@@ -474,9 +478,8 @@ async function headHeight(page: Page): Promise<number> {
 test('the header stays on one line at 900×720 (Details open, wider tab font), as at 1280×720', async ({
   page,
 }) => {
-  // 900 px with Tree, Layers and Details open: the window is the narrowest (360 px). The tabs
-  // plus Refresh and Close fit with 8 px to spare, so a wider font on another machine (emulated
-  // by a wide font) used to push Close to a second line.
+  // 900 px with Tree, Layers and Details open: the window is the narrowest (360 px). A wider
+  // font on another machine (emulated by a wide font) must not push Close to a second line.
   await page.setViewportSize({ width: 900, height: 720 });
   await openHistory(page);
   await page.locator('[data-strip-window="details"]').click();
@@ -485,7 +488,7 @@ test('the header stays on one line at 900×720 (Details open, wider tab font), a
     page.evaluate(() => {
       const sheet = new CSSStyleSheet();
       sheet.replaceSync(
-        '.tool-window-tabs .tab { font-family: "DejaVu Sans", Verdana, sans-serif !important; letter-spacing: 0.4px !important; }',
+        '.tool-window-title { font-family: "DejaVu Sans", Verdana, sans-serif !important; letter-spacing: 0.4px !important; }',
       );
       document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
     });

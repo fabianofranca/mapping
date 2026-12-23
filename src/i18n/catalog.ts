@@ -231,7 +231,7 @@ export const catalogEnUS = {
   'catalog.drawWarning.backdrop-blur-unsupported':
     'Background blur is not supported by this browser: drawn without the blur.',
   'catalog.drawWarning.remote-image-failed':
-    'The remote image from {origin} did not load (server without CORS, unreachable, or image too large). Diagnostics › Remote images shows the reason.',
+    'The remote image from {origin} did not load (server without CORS, unreachable, or image too large). Settings › About › Copy carries the reason.',
   'catalog.drawWarning.remote-image-opaque':
     'The remote image from {origin} loaded without CORS: it only shows on the main canvas.',
 } as const;
@@ -468,7 +468,7 @@ export const catalogPtBR: Record<keyof typeof catalogEnUS, string> = {
   'catalog.drawWarning.backdrop-blur-unsupported':
     'Desfoque de fundo não é suportado por este navegador: desenhado sem o desfoque.',
   'catalog.drawWarning.remote-image-failed':
-    'A imagem remota de {origin} não carregou (servidor sem CORS, inacessível ou imagem grande demais). Diagnóstico › Imagens remotas mostra o motivo.',
+    'A imagem remota de {origin} não carregou (servidor sem CORS, inacessível ou imagem grande demais). Configurações › Sobre › Copiar leva o motivo.',
   'catalog.drawWarning.remote-image-opaque':
     'A imagem remota de {origin} carregou sem CORS: ela só aparece na tela principal.',
 };

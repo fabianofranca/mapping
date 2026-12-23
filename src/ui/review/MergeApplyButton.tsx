@@ -44,16 +44,18 @@ export function MergeApplyButton({
   );
 }
 
-/**
- * What the bar adds for the merge in progress: Discard merge for the app's own merge, and for a merge
- * started in the terminal the way to abort it there (the app never discards it).
- */
+/** Discard merge for the app's own merge in progress; the app never discards a terminal one. */
 export function MergeDiscard({ history }: { readonly history: GitHistory }) {
   const merge = history.mergeInProgress.value;
-  if (merge === null) return null;
-  if (merge.ownMerge) return <DiscardMergeButton history={history} />;
+  return merge?.ownMerge ? <DiscardMergeButton history={history} /> : null;
+}
+
+/** For a merge started in the terminal, the way to abort it there, on the bar's own line (it is long). */
+export function MergeTerminalHelp({ history }: { readonly history: GitHistory }) {
+  const merge = history.mergeInProgress.value;
+  if (merge === null || merge.ownMerge) return null;
   return (
-    <span class="review-bar-note" data-merge-terminal-help>
+    <span class="review-bar-note review-bar-help" data-merge-terminal-help>
       {t('history.mergeNotice.terminal')}
     </span>
   );

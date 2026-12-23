@@ -4,6 +4,7 @@ import {
   ENTRIES_FIELD_PREFIX,
   VALUES_FIELD_PREFIX,
   annotationsOf,
+  arrowLinksOf,
   changeLayerId,
   findTableRow,
   isRecord,
@@ -35,7 +36,15 @@ import type {
   TableRowsExtra,
 } from '../DetailsExtension';
 import { annotationDisplayName, annotationSummary } from '../typedText';
-import { FieldChangeBelow, FieldChangeFlag } from './FieldChange';
+import {
+  FieldChangeBelow,
+  FieldChangeFlag,
+  FieldChangeRow,
+  IncomingBelow,
+  IncomingFlag,
+  IncomingRow,
+} from './FieldChange';
+import { IncomingValue, MergeValue } from './MergeValue';
 import { ChangeMark } from './ChangeMark';
 import { useEditor } from '../EditorContext';
 import { Flag } from './Flag';
@@ -44,6 +53,7 @@ import { removalFlag } from './removalState';
 import { useReviewOrigin } from './useReview';
 import { OtherChangesSection } from './OtherChanges';
 import { WholeDecision } from './ReviewHeader';
+import { ChangedControls, changedFieldIds } from './ReviewSummary';
 
 // The review in the Details extension point (phase 9.5): builds, for the shown item, what the
 // normal panel asks field by field (markers, badges, ghosts, sections that open, hidden
@@ -117,6 +127,8 @@ export interface ReviewExtensionArgs {
   /** The current project (where the annotations and the outgoing pairs come from). */
   readonly current: Project;
   readonly index: FieldChangeIndex;
+  /** What a merge brought in with no conflict (decision 89); empty outside a merge. */
+  readonly incoming: FieldChangeIndex;
   readonly view: ReviewView;
   readonly onShowCurrent: () => void;
   /** The open proposal (the name is struck through only while the removal is not rejected). */
@@ -131,6 +143,8 @@ export interface ReviewExtensionArgs {
    * there is one.
    */
   readonly full: () => Project | null;
+  /** The conflicting changes of a merge review; empty in every other review. */
+  readonly mergeConflicts: ReadonlySignal<ReadonlySet<string>>;
 }
 
 /** Annotations of changes of this marking, by layer (in the shown project). */
@@ -268,7 +282,7 @@ function RemovedAnnotationCard({
           <Flag icon="minus">{t('review.panel.removedByProposal')}</Flag>
         )}
         {rejectedCreation && (
-          <Flag icon="close">{t('review.panel.creationRejected')}</Flag>
+          <Flag icon="close">{t(reviewKey(merge, 'panel.creationRejected'))}</Flag>
         )}
         {change.kind !== 'update' && <WholeDecision change={change} />}
       </div>
@@ -280,6 +294,104 @@ function RemovedAnnotationCard({
       )}
     </div>
   );
+}
+
+/**
+ * The change a merge brought in with no conflict for this field, when the proposal has none there (decisions 89 and
+ * 91: a new or removed entity has no field mark).
+ */
+function incomingChangeOf(
+  args: Pick<ReviewExtensionArgs, 'index' | 'incoming'>,
+  entityId: string,
+  field: string,
+): Change | null {
+  const own = args.index.entities.get(entityId);
+  if (own?.whole || own?.fields.has(field)) return null;
+  const e = args.incoming.entities.get(entityId);
+  return e && !e.whole ? (e.fields.get(field) ?? null) : null;
+}
+
+type Indexes = Pick<ReviewExtensionArgs, 'index' | 'incoming'>;
+
+/** The entity in each side of the review (proposal and what a merge brought in). */
+function sidesOf({ index, incoming }: Indexes, entityId: string) {
+  return [index, incoming].flatMap((i) => i.entities.get(entityId) ?? []);
+}
+
+/** The entity has a change: a field, or its creation or removal. */
+function isChanged(args: Indexes, entityId: string): boolean {
+  return sidesOf(args, entityId).some((e) => e.whole !== null || e.fields.size > 0);
+}
+
+/** A subfield of a changed object is unchanged when both sides hold the same value there. */
+function sameSubfield(e: EntityChanges, field: string): boolean {
+  const sub = subfieldOf(field);
+  const c = sub && e.fields.get(sub.top);
+  return !c || jsonEqual(getIn(c.from, sub.rest), getIn(c.to, sub.rest));
+}
+
+/** The field's own change: its own, or the type swap, which carries the values and the pairs. */
+function holdsChange(e: EntityChanges, field: string): boolean {
+  if (e.fields.has(field) || !sameSubfield(e, field)) return true;
+  return (
+    e.fields.has('type') &&
+    (field.startsWith(VALUES_FIELD_PREFIX) || field.startsWith(ENTRIES_FIELD_PREFIX))
+  );
+}
+
+/** The field has no change and its entity is neither new nor removed (decision 93). */
+function isUnchanged(args: Indexes, entityId: string, field: string): boolean {
+  return !sidesOf(args, entityId).some((e) => e.whole !== null || holdsChange(e, field));
+}
+
+/** The marking's fields each Details section shows; a section with none of them changed leaves. */
+const SECTION_FIELDS: Partial<Record<DetailsSection['kind'], readonly string[]>> = {
+  marking: ['name', 'floating', 'decorative', 'position', 'rect', 'space'],
+  materializedMarking: ['name', 'floating', 'decorative', 'position', 'rect', 'space'],
+  anchor: ['anchor'],
+  materializedAnchor: ['anchor'],
+  childLayout: ['align', 'justify', 'weight', 'weightFill', 'span'],
+  image: [
+    'name',
+    'file',
+    'size',
+    'background',
+    'drawingMode',
+    'direction',
+    'classes',
+    'density',
+    'markingColor',
+  ],
+  variants: ['variantGroup'],
+  // No change is ever shown in these: an arrow has no field changes, and the other two draw the project as it is.
+  arrow: [],
+  perspectives: [],
+  design: [],
+};
+
+/** An arrow of the item was created or removed. */
+function hasArrowChange(args: ReviewExtensionArgs): boolean {
+  return [args.project, args.current].some((p) =>
+    arrowLinksOf(p, args.id).some((l) => isChanged(args, l.arrow.id)),
+  );
+}
+
+/** An annotation of the item, or one that leaves it, has a change. */
+function hasAnnotationChange(args: ReviewExtensionArgs): boolean {
+  return [args.index, args.incoming].some(
+    (i) =>
+      (i.annotationsOf.get(args.id)?.length ?? 0) +
+        (i.leaving.get(args.id)?.length ?? 0) >
+      0,
+  );
+}
+
+function sectionChanged(args: ReviewExtensionArgs, section: DetailsSection): boolean {
+  if (section.kind === 'annotations') return hasAnnotationChange(args);
+  if (section.kind === 'annotation') return isChanged(args, section.id);
+  if (section.kind === 'arrowLinks') return hasArrowChange(args);
+  const fields = SECTION_FIELDS[section.kind];
+  return !fields || fields.some((f) => !isUnchanged(args, args.id, f));
 }
 
 /** The Details extension for the item shown in the review. */
@@ -299,12 +411,47 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
   );
 
   const below = (entityId: string, field: string) => {
+    const incoming = incomingChangeOf(args, entityId, field);
+    if (incoming) {
+      return flagIsInline(incoming.entity, field) ? null : (
+        <IncomingBelow change={incoming} field={field} />
+      );
+    }
     const e = index.entities.get(entityId);
     const c = e?.fields.get(field);
     return c && !e?.whole ? <FieldChangeBelow change={c} field={field} /> : null;
   };
 
+  /** The field's change when it is a conflict of a merge. */
+  const conflictOf = (entityId: string, field: string): Change | null => {
+    const e = index.entities.get(entityId);
+    const c = e && !e.whole ? e.fields.get(field) : undefined;
+    return c && args.mergeConflicts.value.has(c.id) ? c : null;
+  };
+
+  const value = (entityId: string, field: string) => {
+    const c = conflictOf(entityId, field);
+    if (c) return <MergeValue change={c} />;
+    const incoming = incomingChangeOf(args, entityId, field);
+    return incoming ? <IncomingValue change={incoming} /> : null;
+  };
+
+  const row = (entityId: string, field: string) => {
+    const incoming = incomingChangeOf(args, entityId, field);
+    if (incoming) {
+      return flagIsInline(incoming.entity, field) ? (
+        <IncomingRow change={incoming} field={field} />
+      ) : null;
+    }
+    const c = conflictOf(entityId, field);
+    return c && flagIsInline(c.entity, field) ? (
+      <FieldChangeRow change={c} field={field} />
+    ) : null;
+  };
+
   const mark = (entityId: string, field: string) => {
+    const incoming = incomingChangeOf(args, entityId, field);
+    if (incoming) return <IncomingFlag change={incoming} field={field} />;
     const e = index.entities.get(entityId);
     if (!e) return null;
     if (field === '') {
@@ -316,14 +463,16 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
     if (sub) return changedSubfieldMark(e, field, sub);
     const c = e.fields.get(field);
     return c ? (
-      <FieldChangeFlag change={c} field={field} inline={flagIsInline(e.entity, field)} />
+      <FieldChangeFlag
+        change={c}
+        field={field}
+        inline={flagIsInline(e.entity, field) && !conflictOf(entityId, field)}
+      />
     ) : null;
   };
 
-  const unchanged = (entityId: string, field: string): boolean => {
-    const e = index.entities.get(entityId);
-    return !!e && !e.whole && e.fields.size > 0 && !e.fields.has(field);
-  };
+  const unchanged = (entityId: string, field: string): boolean =>
+    isUnchanged(args, entityId, field);
 
   const sectionSummary = (section: DetailsSection): string | null => {
     let count = 0;
@@ -511,10 +660,16 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
 
   return {
     mark,
+    value,
+    row,
     below,
     unchanged,
-    // The decision card and the flags live in the summary above the form (`ReviewSummary`).
-    header: () => null,
+    changedSection: (section) => sectionChanged(args, section),
+    filterable: changedFieldIds([args.index, args.incoming], args.id).length > 0,
+    // The decision card and the flags live in the summary above the form (`ReviewSummary`); an item the proposal
+    // does not touch has no summary, so its "Only changed" and "Show values" for incoming fields go here.
+    header: (entityId) =>
+      entityId === args.id && !args.hasNode ? <ChangedControls id={entityId} /> : null,
     decision: (entityId) => {
       const whole = index.entities.get(entityId)?.whole;
       return whole && whole.entity === 'annotation' ? (
@@ -592,6 +747,8 @@ function flagIsInline(entity: string, field: string): boolean {
     entity === 'annotation' &&
     !field.startsWith(VALUES_FIELD_PREFIX) &&
     field !== 'parentAnnotationId' &&
-    field !== 'parentRole'
+    field !== 'parentRole' &&
+    // The style has its own row (`StyleField`), which draws `below`.
+    field !== 'style'
   );
 }

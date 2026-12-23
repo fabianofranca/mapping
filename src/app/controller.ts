@@ -2,6 +2,7 @@
 // projects (folder, local, zip), export and closing. The recents live in `recents.ts`,
 // saving on page exit in `pageLifecycle.ts` and the result types in `appResult.ts`
 // (phase 8.4); this module re-exports what `Home` and the tests use from them.
+import { quotedName } from '../model/quotedName';
 import { signal, type Signal } from '@preact/signals';
 import { NOTES_LIBRARY } from '../../libraries/notes';
 import { t } from '../i18n';
@@ -399,8 +400,8 @@ function reportDiscardedUrlTemplates(discarded: readonly DiscardedUrlTemplate[])
   reportError(
     'open.migration',
     t('migration.v11.discardedUrlTemplate', {
-      platforms: discarded.map((d) => d.platform).join(', '),
-      templates: discarded.map((d) => d.urlTemplate).join(', '),
+      platforms: discarded.map((d) => quotedName(d.platform)).join(', '),
+      templates: discarded.map((d) => quotedName(d.urlTemplate)).join(', '),
     }),
   );
 }
@@ -411,9 +412,8 @@ function reportDiscardedUrlTemplates(discarded: readonly DiscardedUrlTemplate[])
  */
 function reportDiscardedInherit(discarded: readonly DiscardedInherit[]): void {
   if (discarded.length === 0) return;
-  const markings = [...new Set(discarded.map((d) => d.markingName ?? d.markingId))].join(
-    ', ',
-  );
+  // By the 8-character code: the text is copied from Settings › About, which carries no names.
+  const markings = [...new Set(discarded.map((d) => d.markingId.slice(0, 8)))].join(', ');
   reportError(
     'open.migration',
     t('migration.v13.discardedInherit', { count: discarded.length, markings }),
@@ -425,7 +425,7 @@ function describeRepairs(records: readonly RepairRecord[]): string {
   return records
     .map(
       (r) =>
-        `${r.action} ${r.entity} ${r.id}${r.name === undefined ? '' : ` "${r.name}"`} (${r.code})`,
+        `${r.action} ${r.entity} ${r.id}${r.name === undefined ? '' : ` ${quotedName(r.name)}`} (${r.code})`,
     )
     .join('; ');
 }

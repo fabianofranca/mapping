@@ -30,8 +30,9 @@ import { entityName, partsText, type ReviewNames } from './changeText';
 import { REVIEW_KEYS } from './DecisionControl';
 import { DecisionMark } from './DecisionMark';
 import { belowReviewBar } from './reviewBarRef';
-import { proposalKey } from './mergeText';
+import { isMergeProposal, mergeStateKey, proposalKey } from './mergeText';
 import { useDecidable, useReviewNames } from './useReview';
+import { optionsHoldFocus } from './clickSource';
 
 // Marker of the changed field (HANDOFF-REVIEW-DETAILS 2.1 and 4, phase 9.5): an 18 px piece
 // with the kind on the left (the ChangeKind glyph) and the decision on the right (the shape of
@@ -90,7 +91,11 @@ function markLabel(
     return `${head}. ${side}: ${value}`;
   }
   const facts = [
-    t(`review.mark.state.${extra.state}`),
+    t(
+      isMergeProposal(names.proposal)
+        ? mergeStateKey(extra.state)
+        : `review.mark.state.${extra.state}`,
+    ),
     extra.conflict ? t('review.mark.conflict') : null,
     extra.together ? t('review.mark.together') : null,
     extra.applied ? t('review.mark.applied') : null,
@@ -142,9 +147,9 @@ export function ChangeMark(subject: MarkSubject) {
   const request = isTarget ? review.markRequest.value : null;
   const asked = request?.changeId === change.id ? request.seq : 0;
   useLayoutEffect(() => {
-    if (!isTarget) return;
+    if (!isTarget || optionsHoldFocus(change.id)) return;
     button.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [isTarget]);
+  }, [isTarget, change.id]);
   useLayoutEffect(() => {
     if (asked === 0) return;
     review.clearMarkRequest();
@@ -262,7 +267,11 @@ export function ChangeMark(subject: MarkSubject) {
           >
             <Icon name={glyph} />
             {!part && decidable && (
-              <DecisionMark state={decision ?? 'undecided'} decorative />
+              <DecisionMark
+                state={decision ?? 'undecided'}
+                tone={isMergeProposal(names.proposal) ? 'merge' : undefined}
+                decorative
+              />
             )}
           </button>
         )}

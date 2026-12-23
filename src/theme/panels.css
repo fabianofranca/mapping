@@ -357,9 +357,8 @@ button.tree-toggle:hover {
   flex: 1 1 100%;
 }
 
-/* Bottom window: List (P7), Incomplete (B5) and Diagnostics (B4) */
-.list-view,
-.diagnostics-view {
+/* Bottom window: Incomplete (B5) */
+.list-view {
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -376,14 +375,8 @@ button.tree-toggle:hover {
   margin: 0;
 }
 
-.list-message,
-.diagnostics-empty,
-.diagnostics-intro {
+.list-message {
   padding: var(--space-3);
-}
-
-.diagnostics-intro {
-  padding-bottom: 0;
 }
 
 .list-filters {
@@ -402,7 +395,7 @@ button.tree-toggle:hover {
   font: var(--t-text);
 }
 
-/* List and Incomplete: widths come from the header, so the table never goes past the window,
+/* Incomplete and Notices: widths come from the header, so the table never goes past the window,
    whatever the font. The last column (content/reasons) takes the rest. */
 .list-table-fixed {
   table-layout: fixed;
@@ -486,10 +479,6 @@ button.tree-toggle:hover {
   vertical-align: bottom;
 }
 
-.list-cell-content {
-  overflow-wrap: anywhere;
-}
-
 .list-marking {
   display: inline;
   min-height: var(--size-target-min);
@@ -511,20 +500,8 @@ button.tree-toggle:hover {
   gap: var(--space-1-5);
 }
 
-.list-none {
-  font-style: italic;
-}
-
 .list-annotation-name {
   display: block;
-}
-
-.list-entry {
-  display: block;
-}
-
-.list-key {
-  color: var(--color-text-muted);
 }
 
 .incomplete-reasons {
@@ -532,7 +509,7 @@ button.tree-toggle:hover {
   padding-left: var(--space-4);
 }
 
-/* Incomplete: the reasons are the long text, so they get more column than in the List; the layer
+/* Incomplete: the reasons are the long text, so they get more column; the layer
    (which already cuts with an ellipsis) and the marking give way. Without this, at 900×720 the word breaks mid-way. */
 .incomplete-table .list-col-marking {
   width: 20%;
@@ -589,27 +566,9 @@ button.tree-toggle:hover {
   }
 }
 
-/* Diagnostics */
-.diagnostics-status {
+/* Result of a Copy button */
+.copy-status {
   font: var(--t-text-small);
-}
-
-.diagnostics-table .list-row {
-  cursor: default;
-}
-
-.diagnostics-table .list-row:hover {
-  background: none;
-}
-
-.diagnostics-message {
-  width: 100%;
-}
-
-/* Time and Context on a single line ("22:33:36", "open.repair"); the Message wraps. */
-.diagnostics-nowrap {
-  white-space: nowrap;
-  overflow-wrap: normal;
 }
 
 /* Inheritance and links (phase 10) */
@@ -705,10 +664,6 @@ button.tree-toggle:hover {
   border-radius: var(--radius-lg);
 }
 
-.list-linked {
-  font: var(--t-text-small);
-}
-
 .issue-badge {
   display: inline-flex;
   align-items: center;
@@ -741,21 +696,6 @@ button.tree-toggle:hover {
 .value-alert {
   color: var(--color-warning);
   font-weight: 600;
-}
-
-/* Problems of the applied library (above the error table) */
-.diagnostics-library {
-  flex: none;
-  padding: var(--space-3);
-}
-
-.diagnostics-library h3 {
-  margin: 0;
-  font: var(--t-text-heading);
-}
-
-.diagnostics-library p {
-  margin: var(--space-1) 0;
 }
 
 /* Catalog window (Library stage, B5) and the B3 palette: types by specialization and layer. */
@@ -894,13 +834,6 @@ button.tree-toggle:hover {
   flex: 1;
 }
 
-/* Diagnostics › Components */
-.diagnostics-components ul {
-  margin: 0 0 var(--space-2);
-  padding-left: var(--space-4);
-  overflow-wrap: anywhere;
-}
-
 /* Container dialog without a file: width and height side by side. */
 .container-size {
   display: flex;
@@ -948,57 +881,6 @@ button.tree-toggle:hover {
 
 .container-form p {
   margin: 0;
-}
-
-/* Notices window (stage #486; #2085): header of the Accessibility section, with the place and the count */
-.notices-group-row th {
-  height: var(--size-row);
-  padding: var(--space-1) var(--space-3);
-  font: var(--t-text-small);
-  text-align: left;
-  background: var(--color-bg);
-}
-
-.notices-group-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
-  align-items: center;
-}
-
-.notices-count {
-  margin-left: auto;
-}
-
-/* Notices window, narrow (stage #1783, CL1): the headers end in an ellipsis and the annotation cell
-   breaks at spaces. */
-.notices-table thead th {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.notices-table .notices-cell {
-  overflow-wrap: break-word;
-}
-
-@container bottom-window (max-width: 470px) {
-  .notices-table .list-col-marking {
-    width: 30%;
-  }
-
-  .notices-table .list-col-layer {
-    width: 20%;
-  }
-
-  .notices-table .list-col-annotation {
-    width: 26%;
-  }
-
-  .notices-table thead th,
-  .notices-table .list-cell {
-    padding-inline: var(--space-2);
-  }
 }
 
 /* Comments window (Comments stage, CM3): thread table, filters and status badges */
@@ -1528,6 +1410,17 @@ button.tree-toggle:hover {
   border-radius: var(--radius-sm);
 }
 
+/* Narrow window: what does not fit goes to the next line instead of being cut (stage #5731, CL1). */
+.changes-row {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.changes-row:not(.changes-row-two) {
+  height: auto;
+  min-height: var(--row-height);
+}
+
 .changes-row:hover {
   background: var(--color-hover);
 }
@@ -1566,7 +1459,8 @@ button.tree-toggle:hover {
 }
 
 .changes-row-change .changes-row-label {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  min-width: var(--space-8);
 }
 
 .changes-row-count {
@@ -1842,7 +1736,7 @@ button.tree-toggle:hover {
   font-family: var(--font-mono);
 }
 
-/* A windowed table (the List, stage #4262): a spacer `tbody` holds the height of the rows the window leaves out. */
+/* A windowed table (stage #4262): a spacer `tbody` holds the height of the rows the window leaves out. */
 .list-spacer td {
   padding: 0;
   border: 0;

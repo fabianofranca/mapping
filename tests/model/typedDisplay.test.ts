@@ -3,8 +3,6 @@ import {
   annotationShortLabel,
   addTableRow,
   annotationTitle,
-  buildListing,
-  projectIssues,
   ownerTypesOf,
   removeTableRow,
   renameAnnotation,
@@ -109,24 +107,8 @@ describe('typed display', () => {
 });
 
 // pt-BR kept: shared fixture data asserted by tests/mcp, tests/components, tests/examples (cadastroProject/codeProject)
-describe('List: Incomplete filter', () => {
-  it('only the incomplete annotations, without inherited ones or empty markings', () => {
-    const p = cadastroProject();
-    const only = new Set(projectIssues(p).keys());
-    expect([...only]).toEqual(['AT']);
-    const listing = buildListing(p, p.layers, { showEmpty: true, onlyAnnotations: only });
-    expect(listing).toHaveLength(1);
-    const markings = listing[0]?.markings ?? [];
-    expect(markings.map((m) => m.marking.name)).toEqual(['Título']);
-    expect(markings[0]?.sections.flatMap((s) => s.annotations.map((a) => a.id))).toEqual([
-      'AT',
-    ]);
-  });
-});
-
-// pt-BR kept: shared fixture data asserted by tests/mcp, tests/components, tests/examples (cadastroProject/codeProject)
 describe('display without the removed code field (stage 9)', () => {
-  it('Details, List and semantic zoom show only the type fields', () => {
+  it('Details and semantic zoom show only the type fields', () => {
     const p = codeProject();
     expect(texts(p, 'AS')).toEqual(['nome: Cadastro', 'rota: /cadastro']);
     expect(texts(p, 'AS', 'full')).toEqual(['nome: Cadastro', 'rota: /cadastro']);

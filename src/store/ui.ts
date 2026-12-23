@@ -78,19 +78,6 @@ export interface EditorUi {
   readonly viewDrawingMode: Signal<ViewDrawingMode>;
   /** The "Show on canvas" panel is open (opened only by the eye trigger). */
   readonly viewPanel: Signal<boolean>;
-  /** List view: also show markings with no annotation. */
-  readonly listShowEmpty: Signal<boolean>;
-  /**
-   * List view: only incomplete annotations (docs/ARCHITECTURE.md, "Specializations in the project
-   * and typed annotations").
-   */
-  readonly listIncompleteOnly: Signal<boolean>;
-  /** List view: only the annotations that mention the current person (stage #4149, MN7); not stored. */
-  readonly listMentionsMe: Signal<boolean>;
-  /** List view: only the annotations that hold the current person in a `person` field (MN7); not stored. */
-  readonly listResponsible: Signal<boolean>;
-  /** List view: the tags chosen in the Tags menu (ids); the rows hold any of them (stage #5100, C3); not stored. */
-  readonly listTags: Signal<ReadonlySet<string>>;
   /**
    * "Configure tags…" of a Tags field: the type whose "Configure <spec>" window opens on the Tags tab, with the set
    * to show (stage #5100, C3; C4 draws the tab and clears the request); `null` when there is none.
@@ -133,9 +120,9 @@ export interface EditorUi {
   /** Review: before/after comparison of the replaced image open (image id). */
   readonly compareImage: Signal<string | null>;
   /**
-   * The Conversation window's target (stage #1881, decision 6): a chosen conversation or a new
+   * The Comment window's target (stage #1881, decision 6): a chosen comment or a new
    * one in draft. It does not follow the selection and is never saved; it changes when another
-   * conversation opens, on Cancel of a draft and when the conversation is deleted.
+   * comment opens, on Cancel of a draft and when the comment is deleted.
    */
   readonly conversation: Signal<ConversationTarget | null>;
   /**
@@ -178,7 +165,7 @@ export interface ArmedComment {
   readonly mode: EditorMode;
 }
 
-/** What the Conversation window shows: a conversation, or a new one in draft (not yet saved). */
+/** What the Comment window shows: a comment, or a new one in draft (not yet saved). */
 export type ConversationTarget =
   | { readonly kind: 'thread'; readonly id: string }
   | { readonly kind: 'new'; readonly anchor: ThreadAnchor };
@@ -243,11 +230,6 @@ function buildEditorUi(): EditorUi {
     canvasFilter: signal<CanvasFilter>(FILTER_START),
     viewDrawingMode: signal<ViewDrawingMode>(VIEW_DRAWING_START),
     viewPanel: signal<boolean>(false),
-    listShowEmpty: signal<boolean>(false),
-    listIncompleteOnly: signal<boolean>(false),
-    listMentionsMe: signal<boolean>(false),
-    listResponsible: signal<boolean>(false),
-    listTags: signal<ReadonlySet<string>>(new Set()),
     configureTags: signal<ConfigureTagsRequest | null>(null),
     focusAnnotation: signal<string | null>(null),
     refPreview: signal<RefPreviewTarget | null>(null),

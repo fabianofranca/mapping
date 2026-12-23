@@ -251,7 +251,7 @@ function LegendPanel() {
       <span class="legend-glyph legend-glyph-rejected">
         <Icon name="close" />
       </span>,
-      t('review.legend.rejected'),
+      t(reviewKey(merge, 'legend.rejected')),
     ],
     [
       <span class="legend-glyph legend-glyph-invalid">

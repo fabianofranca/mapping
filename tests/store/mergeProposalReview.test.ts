@@ -5,6 +5,7 @@ import {
   PROPOSAL_MERGE_EDIT_FORMAT_VERSION,
   PROPOSAL_MERGE_FORMAT_VERSION,
   renameMarking,
+  setMarkingRect,
   validateProject,
   type MergeResult,
   type Project,
@@ -130,6 +131,55 @@ describe('Editar: the edited value of a conflict (stage #5229, RV7, D12)', () =>
     expect((await diskProposal(h.root, 'MERGE')).formatVersion).toBe(
       PROPOSAL_MERGE_EDIT_FORMAT_VERSION,
     );
+  });
+});
+
+describe('the edited value is checked (stage #5731, D1)', () => {
+  it('answers invalid-value and writes nothing', async () => {
+    const { project, proposal } = mergeScenario();
+    const h = await openHarness({ project, proposals: [proposal] });
+    expect(h.review.open('MERGE').ok).toBe(true);
+    const id = proposal.changes.find((c) => c.entityId === 'M4')!.id;
+    expect(await h.review.decideEdited(id, '   ')).toEqual({
+      ok: false,
+      error: 'invalid-value',
+    });
+    const disk = await diskProposal(h.root, 'MERGE');
+    expect(disk.decisions[id]).toBeUndefined();
+    expect(disk.formatVersion).toBe(PROPOSAL_MERGE_FORMAT_VERSION);
+  });
+
+  it('saves a name without the spaces around it', async () => {
+    const { project, proposal } = mergeScenario();
+    const h = await openHarness({ project, proposals: [proposal] });
+    expect(h.review.open('MERGE').ok).toBe(true);
+    const id = proposal.changes.find((c) => c.entityId === 'M4')!.id;
+    expect((await h.review.decideEdited(id, '  Door '))?.ok).toBe(true);
+    const disk = await diskProposal(h.root, 'MERGE');
+    expect(disk.decisions[id]).toMatchObject({ value: 'Door' });
+  });
+
+  it('keeps unknown-target for a change that cannot be edited', async () => {
+    const base = sampleProject();
+    const move = (x: number) =>
+      setMarkingRect(base, 'M4', { x, y: 0, width: 100, height: 100 });
+    const result = mergeProjects(base, move(10), move(20));
+    if ('refused' in result) throw new Error('merge refused');
+    const proposal = {
+      ...buildMergeProposal(result, {
+        id: 'MERGE',
+        createdAt: '2026-11-29T12:00:00.000Z',
+      }),
+      baseRevision: 3,
+    };
+    const h = await openHarness({ project: result.project, proposals: [proposal] });
+    expect(h.review.open('MERGE').ok).toBe(true);
+    const change = proposal.changes.find((c) => c.entityId === 'M4')!;
+    expect(change.field).toBe('rect');
+    expect(await h.review.decideEdited(change.id, 'x')).toEqual({
+      ok: false,
+      error: 'unknown-target',
+    });
   });
 });
 

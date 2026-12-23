@@ -64,7 +64,7 @@ export function arrowText(
 }
 
 /**
- * Short text of the arrow under the origin marking (Tree and List): its name; with no name,
+ * Short text of the arrow under the origin marking (Tree): its name; with no name,
  * "→ Target".
  */
 export function arrowShort(
@@ -178,6 +178,7 @@ const PROPOSAL_ERRORS: Record<ProposalActionError, TranslationKey> = {
   'not-open': 'proposal.error.notOpen',
   'unknown-target': 'proposal.error.noTarget',
   'unknown-note': 'proposal.error.noTarget',
+  'invalid-value': 'review.merge.edit.invalid',
   'empty-note': 'proposal.error.emptyNote',
   'no-project': 'proposal.error.generic',
   'read-only': 'proposal.error.readOnly',

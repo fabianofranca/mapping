@@ -1,5 +1,12 @@
 import { signal } from '@preact/signals';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../../src/i18n';
 import { locale } from '../../../src/store/settings';
@@ -69,6 +76,9 @@ async function setup(options: { readOnly?: boolean; reviewing?: boolean } = {}) 
   return { view, Bar, RestoredReview };
 }
 
+/** Runs the pending effects: Preact defers them past a short sleep. */
+const flushEffects = () => act(async () => {});
+
 beforeEach(() => {
   locale.value = 'en-US';
 });
@@ -80,7 +90,9 @@ describe('Restore this version, from the button to the review', () => {
     restoreHistoryVersion.mockResolvedValue({ ok: true, proposalId: 'restore-aaaaaaa' });
     render(<Bar />);
     fireEvent.click(screen.getByRole('button', { name: t('history.restore.action') }));
-    await waitFor(() => expect(view.restoredProposal.value).toBe('restore-aaaaaaa'));
+    await waitFor(() =>
+      expect(view.restoredProposal.value).toEqual({ id: 'restore-aaaaaaa' }),
+    );
     expect(restoreHistoryVersion).toHaveBeenCalledWith(
       expect.anything(),
       expect.anything(),
@@ -140,17 +152,192 @@ describe('Restore this version, from the button to the review', () => {
 
   it('opens no review in a hidden editor, nor in a History view; the shown project editor takes it', async () => {
     const { view, RestoredReview } = await setup();
-    view.restoredProposal.value = 'restore-aaaaaaa';
+    view.restoredProposal.value = { id: 'restore-aaaaaaa' };
     render(<RestoredReview hidden />);
     cleanup();
     current = viewEditor;
     render(<RestoredReview />);
     cleanup();
     expect(openReviewIn).not.toHaveBeenCalled();
-    expect(view.restoredProposal.value).toBe('restore-aaaaaaa');
+    expect(view.restoredProposal.value).toEqual({ id: 'restore-aaaaaaa' });
     current = editor;
     render(<RestoredReview />);
     await waitFor(() => expect(openReviewIn).toHaveBeenCalledTimes(1));
     expect(view.restoredProposal.value).toBeNull();
+  });
+});
+
+describe('Review first waits for the merged project (#5294)', () => {
+  const preMerge = { revision: 4 };
+  const merged = { revision: 5 };
+  const proposal = { id: 'merge-incoming-review' };
+  const incomingReviewProposal = vi.fn<(...args: unknown[]) => typeof proposal>(
+    () => proposal,
+  );
+
+  async function setupMerge() {
+    incomingReviewProposal.mockClear();
+    const committed = signal<{ revision: number }>(preMerge);
+    const mergeInProgress = signal<{ branchLabel: string } | null>({
+      branchLabel: 'feature/x',
+    });
+    vi.doMock('../../../src/store/mergeIncoming', () => ({
+      INCOMING_REVIEW_ID: 'merge-incoming-review',
+      incomingReviewProposal,
+    }));
+    vi.doMock('../../../src/ui/history/useMergeInProgress', () => ({
+      useProjectHistory: () => ({ mergeInProgress }),
+    }));
+    const { view, RestoredReview } = await setup();
+    const own = { open: {}, store: { committed } };
+    current = own;
+    view.openMergeReview(null, 'merge-incoming-review', merged.revision);
+    return { view, RestoredReview, committed, mergeInProgress, own };
+  }
+
+  afterEach(() => {
+    vi.doUnmock('../../../src/store/mergeIncoming');
+    vi.doUnmock('../../../src/ui/history/useMergeInProgress');
+  });
+
+  it('opens nothing over the pre-merge project, then once over the merged one', async () => {
+    const { view, RestoredReview, committed, own } = await setupMerge();
+    render(<RestoredReview />);
+    await flushEffects();
+    expect(openReviewIn).not.toHaveBeenCalled();
+    expect(view.restoredProposal.value).not.toBeNull();
+
+    committed.value = merged;
+    await waitFor(() => expect(openReviewIn).toHaveBeenCalledTimes(1));
+    expect(incomingReviewProposal).toHaveBeenCalledWith(merged, expect.anything());
+    expect(openReviewIn).toHaveBeenCalledWith(
+      own,
+      'merge-incoming-review',
+      undefined,
+      proposal,
+    );
+    expect(view.restoredProposal.value).toBeNull();
+    committed.value = { revision: 6 };
+    await flushEffects();
+    expect(openReviewIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops the hand-off of a merge that ended meanwhile', async () => {
+    const { view, RestoredReview, committed, mergeInProgress } = await setupMerge();
+    render(<RestoredReview />);
+    mergeInProgress.value = null;
+    await waitFor(() => expect(view.restoredProposal.value).toBeNull());
+    committed.value = merged;
+    await flushEffects();
+    expect(openReviewIn).not.toHaveBeenCalled();
+  });
+
+  it('drops a waiting hand-off when the project editor unmounts', async () => {
+    const { view, RestoredReview } = await setupMerge();
+    const shown = render(<RestoredReview />);
+    await flushEffects();
+    shown.rerender(<></>);
+    await flushEffects();
+    expect(view.restoredProposal.value).toBeNull();
+  });
+});
+
+// Stage #5731, decisions 1, 4, 35 and 36: the restore review takes the window layout of a merge.
+describe('the review of a restored version', () => {
+  const RID = 'restore-abc1234';
+
+  async function setupReview() {
+    vi.resetModules();
+    vi.doUnmock('../../../src/ui/review/useReviewCommands');
+    vi.doUnmock('../../../src/ui/EditorContext');
+    vi.doUnmock('../../../src/store/historyRestore');
+    const windows = await import('../../../src/store/toolWindows');
+    const { openReviewHarness } = await import('../review/reviewHarness');
+    const { richScenario } = await import('../../store/proposalHarness');
+    const { openReviewIn: open } =
+      await import('../../../src/ui/review/useReviewCommands');
+    const { useReviewSync } = await import('../../../src/app/useReviewSync');
+    const { EditorPanel } = await import('../../../src/app/EditorPanel');
+    const { EditorContext } = await import('../../../src/ui/EditorContext');
+    const { ProposalsWindow, ProposalsHeaderActions } =
+      await import('../../../src/ui/review/ProposalsWindow');
+    const made = richScenario(RID);
+    const h = await openReviewHarness({
+      project: made.base,
+      proposals: [made.proposal, { ...made.proposal, id: 'P2', title: 'By an agent' }],
+    });
+    const { useShowProblem } = await import('../../../src/ui/review/useReview');
+    function Problem() {
+      const show = useShowProblem();
+      return <button onClick={show}>show problem</button>;
+    }
+    windows.setHistoryAvailable(true);
+    windows.showToolWindow('history');
+    function Sync() {
+      useReviewSync();
+      return null;
+    }
+    render(
+      <EditorContext.Provider value={h.context}>
+        <Sync />
+        <EditorPanel
+          busy={false}
+          dialogs={{} as never}
+          onReplace={() => undefined}
+          onGoToAnnotation={() => undefined}
+        />
+        <ProposalsHeaderActions />
+        <ProposalsWindow onHelp={() => undefined} />
+        <Problem />
+      </EditorContext.Provider>,
+    );
+    return { h, windows, open, title: made.proposal.title };
+  }
+
+  it('opens Details and Changes, closes the bottom, and leaving brings it back', async () => {
+    const { h, windows, open } = await setupReview();
+    act(() => {
+      expect(open(h.context, RID)).toBe(true);
+    });
+    expect(windows.openWindowsOf('left')).toEqual(['changes']);
+    expect(windows.openWindowsOf('right')).toContain('details');
+    expect(windows.openWindowsOf('bottom')).toEqual([]);
+    act(() => {
+      h.review.close();
+    });
+    expect(windows.openWindowsOf('bottom')).toEqual(['history']);
+    expect(windows.openWindowsOf('left')).not.toContain('changes');
+  });
+
+  it('Proposals never lists the restore nor its tree, and keeps the folder check', async () => {
+    const { h, open, title } = await setupReview();
+    act(() => {
+      open(h.context, RID);
+    });
+    expect(screen.queryByText(title)).toBeNull();
+    expect(screen.queryByRole('tree')).toBeNull();
+    expect(
+      screen.getAllByRole('button', { name: t('proposals.scan') }).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: t('review.nextPending') })).toBeNull();
+    // The agent proposal stays listed, with its Review off (decision 36).
+    expect(screen.getByText('By an agent')).toBeTruthy();
+    expect(document.body.textContent).toContain(t('proposals.finishReviewFirst'));
+  });
+
+  it('Go to the problem opens Changes', async () => {
+    const { h, windows, open } = await setupReview();
+    act(() => {
+      open(h.context, RID);
+    });
+    const first = h.review.derived.proposal.peek()?.changes[0]?.id ?? '';
+    vi.spyOn(h.review.derived.invalid, 'peek').mockReturnValue({
+      changeIds: new Set([first]),
+      related: new Set<string>(),
+    });
+    act(() => windows.hideToolWindow('changes'));
+    fireEvent.click(screen.getByRole('button', { name: 'show problem' }));
+    expect(windows.openWindowsOf('left')).toEqual(['changes']);
+    expect(windows.openWindowsOf('bottom')).toEqual([]);
   });
 });

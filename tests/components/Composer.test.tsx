@@ -120,7 +120,7 @@ describe('Composer › draft and sending', () => {
     await waitFor(() => expect(harness.ui.threadDrafts.value.size).toBe(0));
   });
 
-  it('sending a new conversation shows it in the Conversation window', async () => {
+  it('sending a new comment shows it in the Comment window', async () => {
     const harness = mount({ kind: 'new', anchor: { kind: 'marking', id: 'M1' } });
     hideToolWindow('conversation');
     const editor = screen.getByRole('textbox');
@@ -219,5 +219,55 @@ describe('Composer › people (stage #4146)', () => {
     expect(screen.getByText(t('thread.noIdentity'))).toBeTruthy();
     expect(screen.getByRole('button', { name: t('thread.openSettings') })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Who are you?' })).toBeNull();
+  });
+});
+
+describe('Composer › "Comment as" shows once, beside the circle (#5758, decision 60)', () => {
+  const anchor: ThreadAnchor = { kind: 'marking', id: 'M1' };
+  const circle = () => document.querySelector('.thread-composer-as .avatar');
+  const shown = (name: string) => {
+    const field = screen.getByRole('textbox', { name });
+    expect(screen.getAllByText(name)).toHaveLength(1);
+    expect(field.getAttribute('aria-label')).toBeNull();
+    const label = document.getElementById(field.getAttribute('aria-labelledby')!);
+    expect(label?.textContent).toBe(name);
+    expect(label?.closest('.thread-composer-as')).not.toBeNull();
+  };
+
+  it('no registered people, new comment: one text, the field name, the initials', () => {
+    mount({ kind: 'new', anchor });
+    shown(t('thread.composeAs', { name: 'Marina Alves' }));
+    expect(circle()?.textContent).toBe('MA');
+  });
+
+  it('no registered people, reply: the same with "Reply as"', () => {
+    mount({ kind: 'reply', threadId: 'r9' });
+    shown(t('thread.replyAs', { name: 'Marina Alves' }));
+    expect(circle()?.textContent).toBe('MA');
+  });
+
+  it('with people and the chosen profile: the circle of the profile, one text', async () => {
+    const harness = createHarness(sampleProject());
+    const created = await harness.context.session.people.create({
+      name: 'Ana Souza',
+      email: 'ana@example.com',
+    });
+    if (!created.ok) throw new Error('profile not created');
+    harness.context.session.who.choosePerson(created.person, false);
+    render(
+      <EditorContext.Provider value={harness.context}>
+        <Composer target={{ kind: 'new', anchor }} />
+      </EditorContext.Provider>,
+    );
+    shown(t('thread.composeAs', { name: 'Ana Souza' }));
+    expect(circle()).not.toBeNull();
+  });
+
+  it('with no identity only the notice shows', () => {
+    clearIdentity();
+    mount({ kind: 'new', anchor });
+    expect(screen.getByText(t('thread.noIdentity'))).toBeTruthy();
+    expect(circle()).toBeNull();
+    expect(screen.queryByText(/Comment as/)).toBeNull();
   });
 });

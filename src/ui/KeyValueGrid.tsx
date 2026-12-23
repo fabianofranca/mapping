@@ -13,7 +13,11 @@ import type { AnnotationLocation } from '../store/ui';
 import { ActionMenu } from './ActionMenu';
 import { useCiteMenuItems } from './CiteMenuItems';
 import { Button, IconButton, TextField } from './controls';
-import { useDetailsExtension } from './DetailsExtension';
+import {
+  useChangedOnly,
+  useDetailsExtension,
+  type DetailsExtension,
+} from './DetailsExtension';
 import { useEditor } from './EditorContext';
 import { useFocusRequest } from './focus';
 import { Icon } from './icons';
@@ -67,6 +71,8 @@ interface EntryRowProps {
    * `undefined`, the menu.
    */
   readonly aside?: ComponentChildren;
+  /** In place of the Value input (extension point: the value of a merge conflict). */
+  readonly drawn?: ComponentChildren;
   readonly children?: ComponentChildren;
 }
 
@@ -86,6 +92,7 @@ function EntryRow({
   onCreated,
   onRemove,
   aside,
+  drawn,
   children,
 }: EntryRowProps) {
   const { actions } = useEditor();
@@ -240,17 +247,19 @@ function EntryRow({
         />
       </span>
       <span class="grid-cell" role="cell">
-        <TextField
-          size="sm"
-          aria-label={t('annotation.value')}
-          data-kv-value=""
-          placeholder={t('annotation.value')}
-          disabled={readOnly}
-          value={current.value}
-          onInput={(e) => edit({ value: e.currentTarget.value })}
-          onChange={commit}
-          onKeyDown={onFieldKeyDown}
-        />
+        {drawn ?? (
+          <TextField
+            size="sm"
+            aria-label={t('annotation.value')}
+            data-kv-value=""
+            placeholder={t('annotation.value')}
+            disabled={readOnly}
+            value={current.value}
+            onInput={(e) => edit({ value: e.currentTarget.value })}
+            onChange={commit}
+            onKeyDown={onFieldKeyDown}
+          />
+        )}
       </span>
       <span class="grid-cell grid-cell-menu" role="cell">
         {aside !== undefined ? (
@@ -308,28 +317,60 @@ interface KeyValueGridProps {
   readonly onRemoveEntry: (entryId: string) => void;
 }
 
+/** The full-width row below a pair, for what the Details extension cannot fit beside it. */
+function EntryPanel({
+  annotationId,
+  entryId,
+}: {
+  readonly annotationId: string;
+  readonly entryId: string;
+}) {
+  const row = useDetailsExtension()?.row(annotationId, `entries.${entryId}`);
+  return row ? <div class="grid-row-note">{row}</div> : null;
+}
+
 /** A pair that left (extension point of the Details): struck through, where it used to be. */
 function RemovedEntryRow({
   entry,
   aside,
+  drawn,
+  annotationId,
 }: {
   readonly entry: Entry;
   readonly aside: ComponentChildren;
+  /** A merge conflict: the value that will be used, with no struck text. */
+  readonly drawn: ComponentChildren;
+  readonly annotationId: string;
 }) {
+  const Text = drawn ? 'span' : 'del';
   return (
     <div class="grid-row kv-row is-removed" role="row" data-removed-entry={entry.id}>
       <span class="grid-cell grid-cell-grip" role="cell" />
       <span class="grid-cell grid-cell-key" role="cell">
-        <del class="grid-cell-text">{entry.key}</del>
+        <Text class="grid-cell-text">{entry.key}</Text>
       </span>
       <span class="grid-cell" role="cell">
-        <del class="grid-cell-text">{entry.value}</del>
+        {drawn ?? <del class="grid-cell-text">{entry.value}</del>}
       </span>
       <span class="grid-cell grid-cell-menu" role="cell">
         {aside}
       </span>
+      <EntryPanel annotationId={annotationId} entryId={entry.id} />
     </div>
   );
+}
+
+/** What the Details extension draws on a pair: the mark in the menu cell and, in a merge conflict, the value. */
+function reviewParts(
+  ext: DetailsExtension | null,
+  annotationId: string,
+  entryId: string,
+) {
+  const field = `entries.${entryId}`;
+  return {
+    aside: ext?.mark(annotationId, field),
+    drawn: ext?.value(annotationId, field),
+  };
 }
 
 /** Received references, grouped by pair id (once per render, not once per pair). */
@@ -352,10 +393,10 @@ export function KeyValueGrid({
   onGoToAnnotation,
   onRemoveEntry,
 }: KeyValueGridProps) {
-  const { actions, ui } = useEditor();
+  const { actions } = useEditor();
   const ext = useDetailsExtension();
   // "Only changed" (stage #5229, RV4, D5): the pairs with no change leave the list.
-  const changedOnly = ext !== null && ui.reviewChangedOnly.value;
+  const only = useChangedOnly();
   const [adding, setAdding] = useState(false);
   const grid = useRef<HTMLDivElement>(null);
   const count = annotation.entries.length;
@@ -386,7 +427,7 @@ export function KeyValueGrid({
   // keeps the same key (and the focus) when the key is saved and focus moves on to the value.
   const receivedByEntry = backlinksByEntry(backlinks);
   const rows = annotation.entries.map((entry, index) => {
-    if (changedOnly && ext.unchanged(annotation.id, `entries.${entry.id}`)) return null;
+    if (!only.field(annotation.id, `entries.${entry.id}`)) return null;
     const received = receivedByEntry.get(entry.id) ?? [];
     return (
       <EntryRow
@@ -401,7 +442,7 @@ export function KeyValueGrid({
         onDiscard={() => undefined}
         onCreated={() => undefined}
         onRemove={() => onRemoveEntry(entry.id)}
-        aside={ext ? ext.mark(annotation.id, `entries.${entry.id}`) : undefined}
+        {...reviewParts(ext, annotation.id, entry.id)}
       >
         {received.length > 0 && (
           <div class="grid-row-note">
@@ -412,6 +453,7 @@ export function KeyValueGrid({
             />
           </div>
         )}
+        <EntryPanel annotationId={annotation.id} entryId={entry.id} />
       </EntryRow>
     );
   });
@@ -423,7 +465,8 @@ export function KeyValueGrid({
       <RemovedEntryRow
         key={`removed:${removed.entry.id}`}
         entry={removed.entry}
-        aside={ext?.mark(annotation.id, `entries.${removed.entry.id}`)}
+        {...reviewParts(ext, annotation.id, removed.entry.id)}
+        annotationId={annotation.id}
       />,
     );
   }
@@ -458,7 +501,7 @@ export function KeyValueGrid({
         startAdding();
       }}
     >
-      {rows.length > 0 && (
+      {rows.some((r) => r !== null) && (
         <div
           class="grid kv-grid"
           role="table"
@@ -484,7 +527,7 @@ export function KeyValueGrid({
           {rows}
         </div>
       )}
-      <div class="grid-foot">
+      <div class="grid-foot" hidden={only.on}>
         <Button
           size="sm"
           class="button-link"

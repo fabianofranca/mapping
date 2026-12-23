@@ -67,8 +67,8 @@ import {
   type StoredThreads,
 } from './threadStore';
 
-// Conversations anchored by the MCP (Comments stage, CM6). The agent reads the inbox, opens
-// a conversation where there is ambiguity and replies with the `after` guard; it never resolves, reopens or
+// Comments anchored by the MCP (Comments stage, CM6). The agent reads the inbox, opens
+// a comment where there is ambiguity and replies with the `after` guard; it never resolves, reopens or
 // deletes (there is no tool for that) and never signs as a person: the author is always `agent`, with
 // `email: null`. This is the server's ONLY author assembly (`tests/tooling/threadAuthors`).
 
@@ -85,7 +85,7 @@ const WAIT_PROGRESS_MS = 15_000;
 const THREAD_REF_ACCEPTED = [
   'mapping://project/c/3f2a9c1e',
   'c/3f2a9c1e (with the project given separately)',
-  'the full id of the conversation (with the project given separately)',
+  'the full id of the comment (with the project given separately)',
 ];
 const ANCHOR_ACCEPTED = [
   'mapping://project/m/3f2a9c1e (marking or arrow), …/i/… (container), …/a/… (annotation), …/l/… (layer)',
@@ -117,7 +117,7 @@ export function agentAuthor(name: string | undefined, clientName?: string): Thre
   return { kind: 'agent', name: shown, email: null };
 }
 
-/** The conversation model's errors become `invalid-thread` (the invalid message or file). */
+/** The comment model's errors become `invalid-thread` (the invalid message or file). */
 function translate<T>(run: () => T): T {
   try {
     return run();
@@ -130,7 +130,7 @@ function translate<T>(run: () => T): T {
 }
 
 // ---------------------------------------------------------------------------
-// Environment of a call: project, conversations, proposals and references
+// Environment of a call: project, comments, proposals and references
 
 interface Env {
   readonly location: ProjectLocation;
@@ -385,7 +385,7 @@ function annotationPage(env: Env, annotationId: string): Json | null {
   return owner === undefined ? null : pageOfItemView(env.project, owner.markingId);
 }
 
-/** The anchor of a conversation: the resolved target, the loose point or, if orphaned, what is saved. */
+/** The anchor of a comment: the resolved target, the loose point or, if orphaned, what is saved. */
 function anchorView(env: Env, anchor: ThreadAnchor): Json {
   const resolved = resolveAnchor(env.project, anchor);
   if (resolved.orphan) {
@@ -519,7 +519,7 @@ function brokenCites(env: Env, text: string): Json[] {
 // Input references
 
 function invalidRef(refText: string): ToolError {
-  return new ToolError('invalid-ref', `invalid conversation reference: ${refText}`, {
+  return new ToolError('invalid-ref', `invalid comment reference: ${refText}`, {
     accepted: THREAD_REF_ACCEPTED,
     hint: INVALID_REF_HINT,
   });
@@ -554,7 +554,7 @@ interface FoundThread {
   readonly id: string;
 }
 
-/** Finds the conversation by the reference, from the file names only (nothing is read). */
+/** Finds the comment by the reference, from the file names only (nothing is read). */
 export async function findThread(
   roots: Roots,
   refText: string,
@@ -571,15 +571,15 @@ export async function findThread(
   }
   if (found.length === 1) return found[0] as FoundThread;
   if (found.length === 0) {
-    throw new ToolError('thread-not-found', `no conversation matches ${refText}`, {
+    throw new ToolError('thread-not-found', `no comment matches ${refText}`, {
       ref: refText,
       searched: locations.map((l) => l.path),
-      hint: 'use list_threads(project) to see the conversations of the project',
+      hint: 'use list_threads(project) to see the comments of the project',
     });
   }
   throw new ToolError(
     'ambiguous-ref',
-    `${found.length} conversations start with that code: use the full reference of one of them`,
+    `${found.length} comments start with that code: use the full reference of one of them`,
     {
       ref: refText,
       candidates: found.slice(0, 20).map((c) => ({
@@ -609,10 +609,10 @@ function missingAnchor(given: unknown): ToolError {
   });
 }
 
-/** Target -> anchor; a conversation and a proposal are not anchors. */
+/** Target -> anchor; a comment and a proposal are not anchors. */
 function anchorOfTarget(target: CitationTarget, given: unknown): ThreadAnchor {
   if (target.kind === 'thread' || target.kind === 'proposal') {
-    throw invalidAnchor('a conversation or a proposal is not an anchor', given);
+    throw invalidAnchor('a comment or a proposal is not an anchor', given);
   }
   return target;
 }
@@ -630,7 +630,7 @@ function resolveRefAnchor(env: Env, refText: string, given: unknown): ThreadAnch
     parsed.ref.type === 'item' &&
     (parsed.ref.kind === 'p' || parsed.ref.kind === 'c')
   ) {
-    throw invalidAnchor('a conversation or a proposal is not an anchor', given);
+    throw invalidAnchor('a comment or a proposal is not an anchor', given);
   }
   const resolution = resolveCitation(env.ctx, parsed.ref);
   if (resolution.found) return anchorOfTarget(resolution.target, given);
@@ -717,7 +717,7 @@ function resolvePointAnchor(
 }
 
 interface AnchorOptions {
-  /** A canvas point needs its page (opening a conversation); a filter may leave it out. */
+  /** A canvas point needs its page (opening a comment); a filter may leave it out. */
   readonly needsPage: boolean;
 }
 
@@ -767,7 +767,7 @@ function effectiveFilters(args: ListThreadsArgs): {
   return { status: args.status ?? 'open', awaiting: args.awaiting ?? 'any' };
 }
 
-/** The conversation is anchored at the target or at a part of it. */
+/** The comment is anchored at the target or at a part of it. */
 function samePoint(env: Env, wanted: ThreadAnchor, own: ThreadAnchor): boolean {
   if (wanted.kind !== 'point' || own.kind !== 'point') return false;
   // A version 1 point is on the first page; a wanted point without a page matches any page.
@@ -865,7 +865,7 @@ export class Threads {
     const offset = Math.max(args.offset ?? 0, 0);
     const ids = await listThreadIds(location);
     if (ids.length === 0) {
-      // No conversation: nothing can match, so neither the project nor `proposals/` is read (decision 15).
+      // No comment: nothing can match, so neither the project nor `proposals/` is read (decision 15).
       return {
         project: { name: location.name, path: location.path },
         total: 0,
@@ -895,9 +895,9 @@ export class Threads {
     const env = await buildEnv(this.roots, location);
     const thread = env.threads.find((t) => t.id === id);
     if (!thread) {
-      // The conversation exists but the file is unreadable: `readStoredThread` explains.
+      // The comment exists but the file is unreadable: `readStoredThread` explains.
       await readStoredThread(this.roots, location, id);
-      throw new ToolError('thread-not-found', `conversation not found: ${refText}`);
+      throw new ToolError('thread-not-found', `comment not found: ${refText}`);
     }
     return this.threadView(env, thread);
   }
@@ -1021,7 +1021,7 @@ export class Threads {
   // -------------------------------------------------------------------------
   // propose_changes com `thread`
 
-  /** Checks that the conversation of `propose_changes` exists and is open; nothing is written. */
+  /** Checks that the comment of `propose_changes` exists and is open; nothing is written. */
   async checkOpen(refText: string, location: ProjectLocation): Promise<FoundThread> {
     const found = await findThread(this.roots, refText, location.path);
     const thread = await readStoredThread(this.roots, found.location, found.id);
@@ -1141,15 +1141,15 @@ function sleep(ms: number, signal: AbortSignal | undefined): Promise<void> {
 function resolvedError(refText: string): ToolError {
   return new ToolError(
     'thread-resolved',
-    'the conversation is resolved: no one adds more messages to it',
+    'the comment is resolved: no one adds more messages to it',
     {
       ref: refText,
-      hint: 'open another conversation with open_thread and cite this one in it: [subject](mapping://<project>/c/<code>)',
+      hint: 'open another comment with open_thread and cite this one in it: [subject](mapping://<project>/c/<code>)',
     },
   );
 }
 
-/** The `after` guard: only writes if the last message read is still the last of the conversation. */
+/** The `after` guard: only writes if the last message read is still the last of the comment. */
 function guardAfter(thread: Thread, after: string, directory: PeopleDirectory): void {
   const messages = thread.messages;
   const last = messages[messages.length - 1] as ThreadMessage;
@@ -1159,7 +1159,7 @@ function guardAfter(thread: Thread, after: string, directory: PeopleDirectory): 
   throw new ToolError(
     'stale-thread',
     index === -1
-      ? '`after` is not the id of any message of this conversation: read the conversation again'
+      ? '`after` is not the id of any message of this comment: read the comment again'
       : 'messages came in after the last one you read; nothing was written',
     {
       last: last.id,
@@ -1174,7 +1174,7 @@ function guardAfter(thread: Thread, after: string, directory: PeopleDirectory): 
   );
 }
 
-/** The new message: never before the last of the conversation (the order is by `at` and `id`). */
+/** The new message: never before the last of the comment (the order is by `at` and `id`). */
 function newMessage(
   thread: Thread,
   author: ThreadAuthor,
@@ -1304,7 +1304,7 @@ export function resolveSubView(item: ResolvedItem): Json {
     : rowView(item, annotation, base);
 }
 
-/** `resolve` of a layer (`l`) or conversation (`c`). */
+/** `resolve` of a layer (`l`) or comment (`c`). */
 export async function resolveLayerOrThread(
   roots: Roots,
   refText: string,
@@ -1384,7 +1384,7 @@ async function resolveThreadView(
   };
 }
 
-/** `resolve` of everything that is not a marking, container or annotation: layer, conversation, field, pair, row. */
+/** `resolve` of everything that is not a marking, container or annotation: layer, comment, field, pair, row. */
 export async function resolveExtended(
   roots: Roots,
   refText: string,

@@ -49,6 +49,7 @@ import {
   closeReviewLegendOnEscape,
   toggleReviewLegend,
 } from '../ui/review/ReviewCanvasControls';
+import { reviewOrigin } from '../ui/review/reviewOrigin';
 import { canWrapNow, currentWrapItems, wrapItemsNow } from './wrapSelection';
 import {
   canCopyItems,
@@ -419,7 +420,10 @@ export function useEditorShortcuts(
       if (e.defaultPrevented || !enabledRef.current) return;
       if (modalOpen.peek() > 0 && !historyKeyInPagesDialog(shortcut)) return;
       if (review.proposalId.peek() !== null && !isTextInput(e.target)) {
-        const reviewShortcut = reviewShortcutFor(e);
+        const reviewShortcut = reviewShortcutFor(
+          e,
+          reviewOrigin(review.derived.proposal.peek()),
+        );
         if (reviewShortcut) {
           e.preventDefault();
           runReview(reviewShortcut);

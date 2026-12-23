@@ -142,7 +142,7 @@ test('the eye filters the canvas: markings, a specialization and arrows, with th
   await expect(panel(page).getByRole('button')).toHaveCount(0);
   await expect(box(page, 'Markings')).toBeChecked();
   await expect(
-    page.locator('.canvas-bar').getByRole('button', { name: 'Conversations' }),
+    page.locator('.canvas-bar').getByRole('button', { name: 'Comments' }),
   ).toHaveCount(0);
 
   // Markings unchecked: the markings go away and the eye gets the accent dot.

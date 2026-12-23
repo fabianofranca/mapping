@@ -8,9 +8,9 @@ import {
 } from './review/virtualRows';
 import { useFocusedRow } from './useFocusedRow';
 
-// Window of the tables (stage #4262): above `ROWS_WINDOW_FROM` rows (group headers included) the List,
-// Incomplete and Notices draw only the rows in view plus an overscan, and spacers hold the height of
-// the rows left out. Their rows have different heights (the Content column wraps), so each drawn row is
+// Window of the tables (stage #4262): above `ROWS_WINDOW_FROM` rows (group headers included) Incomplete
+// and Notices draw only the rows in view plus an overscan, and spacers hold the height of
+// the rows left out. Their rows have different heights (cells wrap), so each drawn row is
 // measured and kept by key; a row never drawn takes the height of the first data row drawn. The
 // scroller is the table's `.list-scroll`, and the rows start below its sticky `thead`. The Tree has its
 // own window (`useTreeWindow.ts`: one height, no header) and so does the review (`ReviewLevels.tsx`).

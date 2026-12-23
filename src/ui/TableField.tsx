@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { t } from '../i18n';
 import {
   fieldLabel,
@@ -15,7 +16,11 @@ import { fieldLocation, tableLocation } from '../store/tableWindow';
 import { isToolWindowOpen } from '../store/toolWindows';
 import { Button, HelpTip } from './controls';
 import { classes } from './controls/classes';
-import { useDetailsExtension } from './DetailsExtension';
+import {
+  drawnValue,
+  useDetailsExtension,
+  type DetailsExtension,
+} from './DetailsExtension';
 import { useEditor } from './EditorContext';
 import type { FieldContext } from './FieldEditors';
 import { Icon } from './icons';
@@ -97,7 +102,7 @@ interface SummaryProps {
   readonly count?: string;
 }
 
-/** The label row: label, help, review mark, the count and **Edit table**. */
+/** The label row: label, help, review mark, the count and **Edit table** (**Open table** in a review). */
 function SummaryHead({
   field,
   rows,
@@ -106,6 +111,8 @@ function SummaryHead({
   annotationId,
 }: SummaryProps & { readonly annotationId: string }) {
   const ext = useDetailsExtension();
+  // In a review the window opens read only (decision 87).
+  const reviewing = useEditor().review.proposalId.value !== null;
   const label = fieldLabel(field);
   return (
     <div class="table-field-head">
@@ -123,9 +130,11 @@ function SummaryHead({
       </span>
       {field.description && <HelpTip name={label} text={field.description} />}
       {ext?.mark(annotationId, `values.${field.key}`)}
-      <span class="table-field-count">{count ?? countText(rows.length)}</span>
+      {!ext?.value(annotationId, `values.${field.key}`) && (
+        <span class="table-field-count">{count ?? countText(rows.length)}</span>
+      )}
       <Button size="sm" class="button-link" onClick={() => open(null)}>
-        {t('tableWindow.edit')}
+        {t(reviewing ? 'tableWindow.open' : 'tableWindow.edit')}
       </Button>
     </div>
   );
@@ -192,6 +201,21 @@ function MoreRow({
   );
 }
 
+/** The row names; in a merge conflict, the value that will be used takes their place (stage #5731, decision 67). */
+function ValueOrRows({
+  ext,
+  annotationId,
+  fieldKey,
+  children,
+}: {
+  readonly ext: DetailsExtension | null;
+  readonly annotationId: string;
+  readonly fieldKey: string;
+  readonly children: ComponentChildren;
+}) {
+  return <>{drawnValue(ext, annotationId, `values.${fieldKey}`, children)}</>;
+}
+
 /**
  * `table` field of the Details (decision 13 of #4118): a summary, no cell editing. The label row
  * (label, help, review mark), the row count and **Edit table**; the row names, each a button that
@@ -242,29 +266,31 @@ export function TableField({
         annotationId={annotation.id}
       />
       {ext?.below(annotation.id, `values.${field.key}`)}
-      {rows.length > 0 && (
-        <ul class="table-summary-rows">
-          {shown.map((row, index) => (
-            <SummaryRow
-              key={row._id}
-              name={rowName(named, row, index)}
-              rowId={row._id}
-              added={extra?.added.has(row._id) ? extra.addedLabel : null}
+      <ValueOrRows ext={ext} annotationId={annotation.id} fieldKey={field.key}>
+        {rows.length > 0 && (
+          <ul class="table-summary-rows">
+            {shown.map((row, index) => (
+              <SummaryRow
+                key={row._id}
+                name={rowName(named, row, index)}
+                rowId={row._id}
+                added={extra?.added.has(row._id) ? extra.addedLabel : null}
+                reasons={issues
+                  .filter((i) => topOf(i.rowId) === row._id)
+                  .map((i) => issueMessage(project, annotation, i))}
+                open={open}
+              />
+            ))}
+            <MoreRow
+              count={more}
               reasons={issues
-                .filter((i) => topOf(i.rowId) === row._id)
+                .filter((i) => hidden.has(topOf(i.rowId)))
                 .map((i) => issueMessage(project, annotation, i))}
               open={open}
             />
-          ))}
-          <MoreRow
-            count={more}
-            reasons={issues
-              .filter((i) => hidden.has(topOf(i.rowId)))
-              .map((i) => issueMessage(project, annotation, i))}
-            open={open}
-          />
-        </ul>
-      )}
+          </ul>
+        )}
+      </ValueOrRows>
       {resolvedType && (
         <FieldStyleNote
           project={project}

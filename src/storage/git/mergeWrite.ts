@@ -1,3 +1,4 @@
+import { messagePath } from '../../model/quotedName';
 import type { DirectoryHandleLike } from '../folder';
 import type { GitWriteRefusal, GitWriteResult } from './errors';
 import { GitFormatError } from './errors';
@@ -249,7 +250,8 @@ export const parseMode = (mode: string): number => parseInt(mode, 8);
 
 export async function readSmall(repo: GitRepo, hash: string, path: string) {
   const blob = await repo.readSmallBlob(hash, MAX_FILE_BYTES);
-  if (blob === null) throw new GitFormatError(`Missing blob ${hash} for ${path}`);
+  if (blob === null)
+    throw new GitFormatError(`Missing blob ${hash} for ${messagePath(path)}`);
   return blob;
 }
 
@@ -426,7 +428,7 @@ async function checkObjects(
 ): Promise<GitFormatError | null> {
   for (const t of taken) {
     if (t.hash !== null && !(await repo.hasObject(t.hash))) {
-      return new GitFormatError(`Missing blob ${t.hash} for ${t.path}`);
+      return new GitFormatError(`Missing blob ${t.hash} for ${messagePath(t.path)}`);
     }
   }
   return null;
@@ -518,7 +520,8 @@ async function writeWorktree(
   const entries: GitIndexEntry[] = [];
   for (const t of ready.writes) {
     const bytes = await readSmall(ready.state.repo, t.hash as string, t.path);
-    if (bytes === 'large') throw new GitFormatError(`File too large: ${t.path}`);
+    if (bytes === 'large')
+      throw new GitFormatError(`File too large: ${messagePath(t.path)}`);
     const stat = await putFile(request.root, t.path, bytes);
     entries.push(
       makeEntry({
@@ -817,7 +820,7 @@ async function restoreFile(
     return;
   }
   const bytes = await readSmall(repo, entry.hash, path);
-  if (bytes === 'large') throw new GitFormatError(`File too large: ${path}`);
+  if (bytes === 'large') throw new GitFormatError(`File too large: ${messagePath(path)}`);
   const file = await fileAt(request.root, path);
   if (file && sameBytes(new Uint8Array(await file.arrayBuffer()), bytes)) return;
   await putFile(request.root, path, bytes);

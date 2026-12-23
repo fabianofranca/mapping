@@ -2609,6 +2609,22 @@ export const ANNOTATED_FILES: readonly PathException[] = [
       'shared fixture data (sampleProject) asserted by tests/model, tests/components',
   },
   {
+    path: 'tests/components/history/changesWindow.test.tsx',
+    reason: 'locale test: the pt-BR decision badges of a restore row',
+  },
+  {
+    path: 'tests/components/review/shortcutFooter.test.tsx',
+    reason: 'locale test: the pt-BR words of the shortcut foot of a merge',
+  },
+  {
+    path: 'tests/components/review/mergeWords.test.tsx',
+    reason: 'locale test: the pt-BR words a merge review must never say',
+  },
+  {
+    path: 'tests/components/review/mergeWordsSweep.test.tsx',
+    reason: 'locale test: the pt-BR words a merge review must never say',
+  },
+  {
     path: 'tests/components/review/reviewLegend.test.tsx',
     annotated: true,
     reason:
@@ -2642,19 +2658,14 @@ export const ANNOTATED_FILES: readonly PathException[] = [
     reason: 'shared fixture data asserted by tests/model (sampleProject)',
   },
   {
+    path: 'tests/components/ConversationWindow.test.tsx',
+    annotated: true,
+    reason: 'locale test: the pt-BR title of the comment window',
+  },
+  {
     path: 'tests/components/Details.test.tsx',
     annotated: true,
     reason: 'shared fixture data asserted by tests/model (specFixtures)',
-  },
-  {
-    path: 'tests/components/DiagnosticsComponents.test.tsx',
-    annotated: true,
-    reason: 'asserts that the Portuguese strings are absent in en-US',
-  },
-  {
-    path: 'tests/components/DiagnosticsView.test.tsx',
-    annotated: true,
-    reason: 'raw pt-BR fallback message of the model issue, only input data',
   },
   {
     path: 'tests/components/Home.test.tsx',
