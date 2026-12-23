@@ -235,7 +235,7 @@ describe('Edit of a conflicting table', () => {
     expect(
       screen.getAllByRole('button', { name: t('tableWindow.open') }),
     ).not.toHaveLength(0);
-    expect(screen.queryByRole('button', { name: t('tableWindow.edit') })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Edit table$/ })).toBeNull();
     openEdit();
     expect(editor()!.textContent).toContain(t('typed.rowsMany', { count: 2 }));
     openTable();

@@ -334,11 +334,10 @@ describe('Detalhes — DataGrid', () => {
     expect(row?.textContent).toContain('email');
   });
 
-  it('the Details shows the table as a summary with the row name', () => {
+  it('the Details shows the table as one control with the row count', () => {
     renderAnnotation('AC');
-    expect(screen.getByText(t('typed.rowsOne'))).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: /^Open row / })).toHaveLength(1);
-    expect(screen.getByText('email')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /: 1 row\. Edit table$/ })).toBeTruthy();
+    expect(screen.queryByText('email')).toBeNull();
   });
 });
 

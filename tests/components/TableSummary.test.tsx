@@ -1,9 +1,8 @@
-// The Details summary of a `table` field (TW4, decision 13 of #4118): the count, the row names, the
-// "Edit table" button and the ways into the Table window. No cell is edited in Details.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/preact';
+// A `table` field of Details (decisions 12, 13, 37 and 38 of #5789): one control with the row count, the
+// pending warning and the table icon; a click opens the Table window. No cell is edited in Details.
+import { cleanup, screen, waitFor } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EditorPanelProps } from '../../src/app/EditorPanel';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { t } from '../../src/i18n';
 import { typeOfAnnotation, type Project, type SpecField } from '../../src/model';
 import { locale } from '../../src/store/settings';
@@ -17,9 +16,7 @@ import {
   DetailsExtensionContext,
   type DetailsExtension,
 } from '../../src/ui/DetailsExtension';
-import { EditorContext } from '../../src/ui/EditorContext';
 import { TableField } from '../../src/ui/TableField';
-import { TableWindow } from '../../src/ui/table/TableWindow';
 import { annotationOf, createHarness, renderLive, type Harness } from './harness';
 import { summaryProject, type SummaryRows } from './tableSummaryFixtures';
 
@@ -79,92 +76,74 @@ function setup(
 
 const names = (prefix: string, count: number) =>
   Array.from({ length: count }, (_, i) => `${prefix}${i + 1}`);
-const rowButtons = () =>
-  screen.getAllByRole('button', { name: /^Open row / }) as HTMLElement[];
+const control = () =>
+  screen.getByRole('button', { name: /^Items: .*(Edit|Open) table$/ });
+const described = (el: Element) =>
+  (el.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .map((id) => document.getElementById(id)?.textContent ?? '')
+    .join(' ');
+const warning = () => document.querySelector('.table-control .table-summary-warning');
 
-describe('the count and the names', () => {
+describe('the control', () => {
   it('counts the rows: "3 rows", "1 row", "No rows"', () => {
     setup({ items: ['a', 'b', 'c'] });
-    expect(screen.getByText(t('typed.rowsMany', { count: 3 }))).toBeTruthy();
+    expect(control().textContent).toContain(t('typed.rowsMany', { count: 3 }));
     cleanup();
     setup({ items: ['a'] });
-    expect(screen.getByText(t('typed.rowsOne'))).toBeTruthy();
+    expect(control().textContent).toContain(t('typed.rowsOne'));
     cleanup();
     setup({ items: [] });
-    expect(screen.getByText(t('typed.rowsNone'))).toBeTruthy();
-    expect(rowButtons).toThrow();
+    expect(control().textContent).toContain(t('typed.rowsNone'));
   });
 
-  it('names the rows by their rowLabel value, or "Row n" when it is empty', () => {
-    setup({ items: ['alpha', '', 'gamma'] });
-    const buttons = rowButtons();
-    expect(buttons.map((b) => b.textContent)).toEqual(['alpha', 'Row 2', 'gamma']);
-    expect(buttons[1]?.getAttribute('aria-label')).toBe(
-      t('tableWindow.openRow', { row: 'Row 2' }),
-    );
-  });
-
-  it('10 rows show 8 names and "and 2 more"', () => {
-    setup({ items: names('n', 10) });
-    expect(rowButtons().map((b) => b.textContent)).toEqual(names('n', 8));
-    expect(screen.getByRole('button', { name: t('tableWindow.moreRows', { count: 2 }) }));
-  });
-
-  it('exactly 8 rows have no "and N more"', () => {
-    setup({ items: names('n', 8) });
-    expect(rowButtons()).toHaveLength(8);
-    expect(screen.queryByRole('button', { name: /^and \d+ more$/ })).toBeNull();
-  });
-
-  it('a row with a pending item has the warning icon with its reason', () => {
-    setup({ items: ['alpha', ''] });
-    const items = screen.getAllByRole('listitem');
-    expect(within(items[0]!).queryByRole('img')).toBeNull();
-    const icon = within(items[1]!).getByRole('img');
-    expect(icon.getAttribute('aria-label')).toMatch(/Name/);
-  });
-
-  it('a pending item on a row past the 8 names shows on "and N more"', () => {
-    setup({ items: [...names('n', 9), ''] });
-    const more = screen
-      .getByRole('button', { name: t('tableWindow.moreRows', { count: 2 }) })
-      .closest('li') as HTMLElement;
-    expect(within(more).getByRole('img').getAttribute('aria-label')).toMatch(/Name/);
-  });
-
-  it('has no cell editor', () => {
+  it('is one button with the table icon, no row name and no section count', () => {
     setup({ items: ['alpha', 'beta'] });
-    expect(screen.queryAllByRole('textbox')).toHaveLength(0);
-    expect(document.querySelector('[data-cell-value]')).toBeNull();
-    expect(document.querySelector('[data-drag-row]')).toBeNull();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(control().querySelector('.icon')).not.toBeNull();
+    expect(screen.queryByText('alpha')).toBeNull();
+    expect(screen.queryByRole('list')).toBeNull();
+    expect(control().textContent).not.toContain(t('typed.sectionsOne'));
   });
 
-  it('keeps the field label, the data attributes and the row ids for Ctrl+C', () => {
+  it('is named "{field}: {count}. Edit table"', () => {
+    setup({ items: ['a', 'b'] });
+    expect(control().getAttribute('aria-label')).toBe('Items: 2 rows. Edit table');
+  });
+
+  it('is named "… Open table" when read-only', () => {
+    setup({ items: ['a'] }, { readOnly: true });
+    expect(control().getAttribute('aria-label')).toBe('Items: 1 row. Open table');
+  });
+
+  it('keeps the field label and the data attributes', () => {
     setup({ items: ['alpha'] });
     expect(screen.getByText('Items')).toBeTruthy();
     expect(document.querySelector('[data-field="items"]')).not.toBeNull();
     expect(document.querySelector('[data-focus="items"]')).not.toBeNull();
-    expect(document.querySelector('[data-row-id="r1"]')).not.toBeNull();
+  });
+
+  it('shows the warning inside the control, with its reasons in the description', () => {
+    setup({ items: ['alpha', ''] });
+    expect(warning()?.getAttribute('title')).toMatch(/Name/);
+    expect(described(control())).toMatch(/Name/);
+  });
+
+  it('has no warning with no pending item', () => {
+    setup({ items: ['alpha'] });
+    expect(warning()).toBeNull();
+  });
+
+  it('warns for a pending item in any row', () => {
+    setup({ items: [...names('n', 9), ''] });
+    expect(warning()?.getAttribute('title')).toMatch(/Name/);
   });
 });
 
 describe('the ways into the window', () => {
-  it('a name button opens the window at the row and selects the item', async () => {
+  it('a click opens the window at the field and selects the item', async () => {
     const { harness, user } = setup({ items: ['alpha', 'beta'] });
-    await user.click(rowButtons()[1]!);
-    expect(tableLocation.value).toEqual({
-      annotationId: 'A1',
-      fieldKey: 'items',
-      steps: [],
-      rowId: 'r2',
-    });
-    expect(isToolWindowOpen('table')).toBe(true);
-    expect(harness.ui.selection.value).toEqual({ kind: 'marking', id: 'M1' });
-  });
-
-  it('"Edit table" opens the window at the field, with no row', async () => {
-    const { user } = setup({ items: ['alpha', 'beta'] });
-    await user.click(screen.getByRole('button', { name: t('tableWindow.edit') }));
+    await user.click(control());
     expect(tableLocation.value).toEqual({
       annotationId: 'A1',
       fieldKey: 'items',
@@ -172,51 +151,14 @@ describe('the ways into the window', () => {
       rowId: null,
     });
     expect(isToolWindowOpen('table')).toBe(true);
-  });
-
-  it('"and N more" opens the window at the field', async () => {
-    const { user } = setup({ items: names('n', 10) });
-    await user.click(
-      screen.getByRole('button', { name: t('tableWindow.moreRows', { count: 2 }) }),
-    );
-    expect(tableLocation.value?.rowId).toBeNull();
-    expect(isToolWindowOpen('table')).toBe(true);
-  });
-
-  it('the first cell of the row takes the focus once the window draws it', async () => {
-    const harness: Harness = createHarness(summaryProject({ items: ['alpha', 'beta'] }));
-    const panel = {
-      busy: false,
-      onGoToAnnotation: vi.fn(),
-    } as unknown as EditorPanelProps;
-    const p = harness.project();
-    render(
-      <EditorContext.Provider value={harness.context}>
-        <TableField
-          field={fieldOf(p, 'items')}
-          project={p}
-          annotation={annotationOf(p, 'A1')}
-          readOnly={false}
-          onGoToAnnotation={gone('go to annotation')}
-        />
-        <div class="editor-center">
-          <TableWindow panel={panel} />
-        </div>
-      </EditorContext.Provider>,
-    );
-    await userEvent.setup().click(rowButtons()[1]!);
-    await waitFor(() => {
-      const cell = document.activeElement;
-      expect(cell?.closest('[data-window="table"] [data-row-id="r2"]')).not.toBeNull();
-      expect(cell?.closest('[data-cell-value]')).not.toBeNull();
-    });
+    expect(harness.ui.selection.value).toEqual({ kind: 'marking', id: 'M1' });
   });
 });
 
 describe('the shown mark', () => {
   it('is-shown while the window shows this field', () => {
     setup({ items: ['alpha'] });
-    const root = () => document.querySelector('.table-summary');
+    const root = () => document.querySelector('.table-control');
     expect(root()?.classList.contains('is-shown')).toBe(false);
     showToolWindow('table');
     setTableLocation({ annotationId: 'A1', fieldKey: 'items', steps: [], rowId: null });
@@ -225,7 +167,7 @@ describe('the shown mark', () => {
 
   it('is not shown while the window shows another field or is closed', async () => {
     setup({ items: ['alpha'], extras: ['x'] });
-    const root = () => document.querySelector('.table-summary');
+    const root = () => document.querySelector('.table-control');
     showToolWindow('table');
     setTableLocation({ annotationId: 'A1', fieldKey: 'extras', steps: [], rowId: null });
     await Promise.resolve();
@@ -238,7 +180,7 @@ describe('the shown mark', () => {
 });
 
 describe('the review extension', () => {
-  it('draws the field mark, the "New row" badge and the removed-rows note', () => {
+  it('draws the field mark and the line with the counts that are not zero', () => {
     setup(
       { items: ['alpha', 'beta'] },
       {
@@ -248,15 +190,13 @@ describe('the review extension', () => {
           tableRows: () => ({
             added: new Set(['r2']),
             addedLabel: 'New row',
-            note: 'One row goes away',
+            note: null,
+            counts: { added: 1, removed: 2, changed: 0 },
           }),
         },
       },
     );
     expect(screen.getByTestId('mark')).toBeTruthy();
-    const items = screen.getAllByRole('listitem');
-    expect(within(items[0]!).queryByRole('img', { name: 'New row' })).toBeNull();
-    expect(within(items[1]!).getByRole('img', { name: 'New row' })).toBeTruthy();
-    expect(screen.getByText('One row goes away')).toBeTruthy();
+    expect(screen.getByText('1 new · 2 leave')).toBeTruthy();
   });
 });
