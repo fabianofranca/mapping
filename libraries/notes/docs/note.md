@@ -64,7 +64,7 @@ When a note has rows, the table is its main part.
 
 - **The columns.** By default **Key** and **Value**. A note, or the style it uses, can choose its own columns (a name and a type: text, number or yes/no), in any number, and can detach from the style's columns to have its own. The **first column** is the row's name: drawn in the key style (mono-spaced on the cards). The other text and number columns follow the value coloring below. A **yes/no** column draws **●** for yes and **○** for no.
 - **The column header** shows whenever the columns are not just Key and Value (another name, another number of columns); with the default Key and Value there is none.
-- **The sections.** A section row is a title that groups the rows under it (`Request`, `Response`): drawn in bold over the full width, without cells. A row migrated from an older note whose key started with `## ` is a section too.
+- **The sections.** A section row is a title that groups the rows under it (`Request`, `Response`): drawn in bold upper case over the full width, without cells. A row migrated from an older note whose key started with `## ` is a section too.
 - **The highlighting.** A value is colored by what it looks like, from the card's palette: a `"quoted"` text, a number (`3`, `-1.5`), `true` or `false`, and a `{variable}` (or `{{variable}}`). Any other text stays in the ink of the card, as prose. On a sticky of a color outside the six pastel tones the values keep the readable ink of the note.
 - **The footer** (card): "4 rows", the number of data rows, without the sections ("1 row" for one).
 - **The footnote.** The **Details** under the table, smaller, with the info icon.

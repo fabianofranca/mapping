@@ -646,7 +646,7 @@
                         {
                           "type": "text",
                           "name": "section",
-                          "text": { "$section": true },
+                          "text": { "$upper": { "$section": true } },
                           "color": { "$var": "ink" },
                           "font": { "size": 12, "lineHeight": 16, "weight": 700 },
                           "width": "fill",
@@ -748,7 +748,7 @@
                         {
                           "type": "text",
                           "name": "section",
-                          "text": { "$section": true },
+                          "text": { "$upper": { "$section": true } },
                           "color": { "$var": "ink" },
                           "font": { "size": 12, "lineHeight": 16, "weight": 700 },
                           "width": "fill",

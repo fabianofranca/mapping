@@ -210,7 +210,7 @@ describe('the columns and the sections (board 4)', () => {
       '$columns:rows': columnRows(COLUMNS),
     });
     expect(textOf(drawn.root, 'head-key')).toEqual(['Name', 'Qty', 'Done']);
-    expect(textOf(drawn.root, 'section')).toEqual(['Request']);
+    expect(textOf(drawn.root, 'section')).toEqual(['REQUEST']);
     expect(textOf(drawn.root, 'key')).toEqual(['apples', 'pears']);
     expect(textOf(drawn.root, 'value')).toEqual(['3', '●', '5', '○']);
     expect(textOf(drawn.root, 'count')).toEqual(['2 rows']);
@@ -239,7 +239,7 @@ describe('the columns and the sections (board 4)', () => {
 
   it('a migrated section row (a `_section` title) draws as a title, not a "## " key', () => {
     const drawn = draw({ noteType: 'sticky', rows: [{ $section: 'Response' }] });
-    expect(textOf(drawn.root, 'section')).toEqual(['Response']);
+    expect(textOf(drawn.root, 'section')).toEqual(['RESPONSE']);
     expect(textOf(drawn.root, 'key')).toEqual([]);
   });
 });
@@ -410,7 +410,9 @@ describe('the old looks draw the same after the conversion', () => {
   ] as const)('%s is the same scene as %s / %s', (card, noteType, theme, modes) => {
     for (const mode of modes) {
       const now = scene(component, { noteType, theme }, mode);
-      const before = scene(oldComponent, { card }, mode);
+      // A section title is drawn in upper case now (decision 36 of #5100, board 4): give the old drawing its title so.
+      const rows = [{ $section: 'REQUEST' }, ...FILLED.rows.slice(1)];
+      const before = scene(oldComponent, { card, rows }, mode);
       if (noteType === 'compact card') {
         expect(withoutCompactLineFix(now)).toEqual(withoutCompactLineFix(before));
       } else {
