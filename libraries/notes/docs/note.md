@@ -40,7 +40,7 @@ The ink of every type and theme passes 4.5:1 on its fill, links, code and chip i
 
 ## The kind chip
 
-A small pill above the title (beside it, in the compact card) that shows only when the annotation has a **style** (type styles): the icon (or a dot) in the **Accent** color, then the style's name. The library ships no styles: the kind of a note is the name of its style. See "Styles".
+A small pill above the title (beside it, in the compact card) that shows only when the annotation has a **style** (type styles): the icon (or a dot) in the **Accent** color, then the style's name. In the compact card the chip takes at most half of the room left by the dots (all of it when there is no title), with its name cut by an ellipsis, and it is left out when there is room for less than 30 units. The library ships no styles: the kind of a note is the name of its style. See "Styles".
 
 ## The formatted text
 
@@ -75,7 +75,7 @@ The labels the drawing writes ("rows") are in English, the library's language; t
 
 ## Tags
 
-The chips sit under the title, in the order of the note's tags, filled with the tag's color with a readable text over it, and wrap onto more lines when they do not fit. The compact card has no room for chips: it draws an 8 px dot per tag, in the tag's color, at the end of its line (and still draws no footer).
+The chips sit under the title, in the order of the note's tags, filled with the tag's color with a readable text over it, and wrap onto more lines when they do not fit. The compact card has no room for chips: it draws an 8 px dot per tag, in the tag's color, at the end of its line, vertically centered with the title (and still draws no footer). The dots always show: the kind chip and the title share the room that is left.
 
 ## Styles
 
