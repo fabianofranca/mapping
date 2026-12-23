@@ -5,9 +5,6 @@ import { ptBR } from '../../src/i18n/pt-BR';
 
 // Stage #5758, D1, decision 56: the app and the guide say "comment", never "conversation".
 
-// B2 removes the Diagnostics window, and INT removes this exemption.
-const EXEMPT = new Set(['diagnostics.intro']);
-
 const WORD = /conversation|conversa/i;
 
 /** The strings of a value, each with its path. `{ui:key}` names a dictionary key, not a text. */
@@ -27,8 +24,7 @@ describe('the word for a comment', () => {
     ['en-US', enUS],
     ['pt-BR', ptBR],
   ])('has no "conversation" in the %s dictionary', (_, dictionary) => {
-    const entries = Object.entries(dictionary).filter(([key]) => !EXEMPT.has(key));
-    expect(offending(entries)).toEqual([]);
+    expect(offending(Object.entries(dictionary))).toEqual([]);
   });
 
   it('has no "conversation" in the guide\'s messages', () => {

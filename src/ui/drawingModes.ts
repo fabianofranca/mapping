@@ -1,10 +1,5 @@
 import { t } from '../i18n';
-import {
-  drawingAxesOf,
-  type DrawingModeMap,
-  type Project,
-  type UndeclaredDrawingMode,
-} from '../model';
+import { drawingAxesOf, type DrawingModeMap, type Project } from '../model';
 import { showToast, type EditorUi } from '../store/ui';
 import {
   cyclable,
@@ -43,11 +38,6 @@ export function listedAxes(
     for (const axis of Object.keys(map ?? {})) if (!out.has(axis)) out.set(axis, []);
   }
   return out;
-}
-
-/** An undeclared (axis, entry) as text: just the entry on the `mode` axis, `axis: entry` on another. */
-export function undeclaredModeText(u: UndeclaredDrawingMode): string {
-  return u.axis === MODE_AXIS ? drawingModeLabel(u.entry) : `${u.axis}: ${u.entry}`;
 }
 
 /** Label of a drawing mode: `light`/`dark` come from `t()`; another mode appears as declared. */

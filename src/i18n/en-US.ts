@@ -90,7 +90,7 @@ export const enUS = {
   'editor.migrationBackup':
     'Project upgraded from format v{version}; a copy of the original was saved.',
   'editor.repairNotice':
-    'Project repaired on opening ({count} fix(es); details in Diagnostics).',
+    'Project repaired on opening ({count} fix(es); details in Settings › About › Copy).',
   'editor.repairBackupPending':
     'A copy of the original goes to backups/ on the first save.',
   'editor.repairBackupSaved': 'A copy of the original was saved in backups/.',
@@ -724,22 +724,7 @@ export const enUS = {
   'spec.failed': 'Could not complete the operation ({code}).',
   'annotation.untitled': 'Annotation',
   'ref.broken': '(broken reference)',
-  'diagnostics.title': 'Diagnostics',
-  'diagnostics.intro':
-    'The latest errors the app handled in this session. Copy and paste them into a conversation to ask for help.',
-  'diagnostics.empty': 'No errors recorded.',
-  'diagnostics.copy': 'Copy',
   'diagnostics.copied': 'Copied.',
-  'diagnostics.clear': 'Clear',
-  'diagnostics.col.time': 'Time',
-  'diagnostics.col.context': 'Context',
-  'diagnostics.col.message': 'Message',
-  'diagnostics.unseen': 'new errors',
-  'diagnostics.repeated': '({count} times)',
-  'diagnostics.library': 'Library',
-  'diagnostics.libraryHint':
-    'Issues in the copy of the applied library, checked when the project opens.',
-  'diagnostics.libraryItem': '{name}: {errors} error(s) and {warnings} warning(s)',
   'help.open': 'Help',
   'help.about': 'About {name}',
   'dialog.close': 'Close dialog',
@@ -1058,8 +1043,6 @@ export const enUS = {
   'about.remoteImages': 'Remote images',
   'about.remoteImagesValue': '{count} allowed origins in this browser',
   'about.errors': 'Errors in this session: {count}',
-  'diagnostics.remoteImages': 'Remote images',
-  'diagnostics.remoteImagesHint': 'Images that were not shown in this session and why.',
   'diagnostics.imageReason.blocked-consent': 'origin not allowed',
   'diagnostics.imageReason.invalid': 'address not accepted',
   'diagnostics.imageReason.failed': 'failed to load',
@@ -1112,13 +1095,6 @@ export const enUS = {
   'notice.since': 'Since {date}',
   'notice.ref': 'Source:',
   'notice.column': 'Column {column}: {message}',
-  'notices.title': 'Notices',
-  'notices.empty': 'No accessibility warnings.',
-  'notices.col.warning': 'Warning',
-  'notices.accessibility.title': 'Accessibility',
-  'notices.accessibility.go':
-    'Go to the annotation with an accessibility warning in {name}',
-  'notices.accessibility.count': '{count} warning(s)',
   'audit.touchTargetSmall':
     '{width} × {height}; minimum {minWidth} × {minHeight} units ({pxWidth} × {pxHeight} px at {density}x)',
   'audit.touchTargetSmallSpacing':
@@ -1127,7 +1103,7 @@ export const enUS = {
     'Touch area overlaps {name} by {width} × {height} units ({pxWidth} × {pxHeight} px at {density}x)',
   'notices.status': 'Notices: {count}',
   'notices.statusTip':
-    'Open the Notices window ({count} annotation(s) with an accessibility warning)',
+    '{count} annotation(s) with an accessibility warning: select the item to read it in Details',
   'typed.chooseTypeTitle': 'New annotation in {layer}',
   'typed.chooseTypeHint':
     'Pick the type. The fields are predefined; just fill in the values.',
@@ -1779,10 +1755,6 @@ export const enUS = {
   'drawingMode.undeclared': '{mode} (not declared)',
   'drawingMode.containerHint':
     'Pins the mode of the components in this container; "Follow the project" uses the project mode.',
-  'diagnostics.drawingMode': 'Drawing mode',
-  'diagnostics.drawingModeHint':
-    'The mode stays saved; without a specialization that declares it, the drawing uses that specialization first mode.',
-  'diagnostics.modeUndeclared': 'mode {mode} not declared',
   'containerClass.none': 'None',
   'containerClass.chosenHint':
     'Chosen for this container; a type meant for other classes shows as incomplete. None checks nothing.',
@@ -1797,16 +1769,6 @@ export const enUS = {
   'variants.classEntry': '{set}: {class}',
   'variants.missing': 'Missing here',
   'variants.missingItem': '{type} (in {variant})',
-  'diagnostics.containerClasses': 'Container classes',
-  'diagnostics.containerClassesHint':
-    'The choice stays saved; without a specialization that declares the set and the class, the container has no class there.',
-  'diagnostics.containerClassUndeclared':
-    '{container}: class {class} of the set {set} is not declared',
-  'diagnostics.backgroundTokens': 'Background tokens',
-  'diagnostics.backgroundTokensHint':
-    'The token stays saved; without a specialization that declares it as a color, the background is drawn white.',
-  'diagnostics.backgroundTokenUndeclared':
-    '{container}: background token {token} is not declared',
   'direction.title': 'Reading direction',
   'direction.intro':
     'Picks which way reading runs when the components are drawn: left to right (the default) or right to left. No marking moves.',
@@ -1816,25 +1778,6 @@ export const enUS = {
   'direction.followProject': 'Follows the project',
   'direction.containerHint':
     'Pins the reading direction of the components in this container; "Follows the project" uses the project direction.',
-  'diagnostics.direction': 'Reading direction',
-  'diagnostics.directionHint':
-    'The components are drawn right to left in the project or in the containers listed.',
-  'diagnostics.directionProject': 'Project: {direction}',
-  'diagnostics.directionContainer': '{name} — {direction}',
-  'diagnostics.components': 'Components',
-  'diagnostics.componentsHint':
-    'Fonts that did not load, components that could not be read and drawing warnings.',
-  'diagnostics.fonts': 'Fonts',
-  'diagnostics.fontItem': '{family} · weight {weight} · {style}',
-  'diagnostics.fontStyle.normal': 'normal',
-  'diagnostics.fontStyle.italic': 'italic',
-  'diagnostics.fontMissing': 'missing ({path}): using the system font',
-  'diagnostics.fontNoFontFace': 'this browser has no FontFace',
-  'diagnostics.fontFailed': 'failed to load: {detail}',
-  'diagnostics.catalogProblems': 'Components that did not load',
-  'diagnostics.drawWarnings': 'Drawing warnings',
-  'diagnostics.overflowCount': '{count} marking(s) with a component that does not fit',
-  'diagnostics.selectMarking': 'Select {name}',
   'multi.title': '{count} items selected',
   'multi.containers': '{count} container(s)',
   'multi.markings': '{count} marking(s)',

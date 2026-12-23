@@ -133,10 +133,10 @@ test('F7: a label next to the help icon and the menu keeps whole words', async (
 
 test('F8: the bottom window tabs do not touch each other', async ({ page }) => {
   await open(page);
-  await page.keyboard.press('Control+Shift+6');
+  await page.keyboard.press('Control+Shift+7');
   const tablist = page
     .getByRole('tablist')
-    .filter({ has: page.getByRole('tab', { name: 'Diagnostics' }) });
+    .filter({ has: page.getByRole('tab', { name: 'Proposals' }) });
   const gaps = await tablist.evaluate((list) => {
     const range = document.createRange();
     const edges = [...list.querySelectorAll<HTMLElement>('[role=tab]')].map((tab) => {

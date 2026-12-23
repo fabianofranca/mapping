@@ -102,10 +102,9 @@ describe('opening and closing windows', () => {
     expect(toolWindowByNumber(4)).toBe('list');
     expect(toolWindowByNumber(2)).toBeNull();
     expect(toolWindowByNumber(5)).toBe('incomplete');
-    expect(toolWindowByNumber(6)).toBe('diagnostics');
-    // The 8 became vacant when the B3 palette became a tab of the Catalog (B5); stage #486 gave it to the
-    // Notices window.
-    expect(toolWindowByNumber(8)).toBe('notices');
+    // Stage #5758 (B2): the Diagnostics (6) and Notices (8) windows left.
+    expect(toolWindowByNumber(6)).toBeNull();
+    expect(toolWindowByNumber(8)).toBeNull();
     expect(toolWindowByNumber(9)).toBe('catalog');
     expect(toolWindowByNumber(10)).toBeNull();
   });
@@ -126,10 +125,10 @@ describe('opening and closing windows', () => {
     showToolWindow('incomplete');
     expect(openWindowOf('bottom')).toBe('incomplete');
     expect(isToolWindowOpen('list')).toBe(false);
-    showToolWindow('diagnostics');
-    expect(bottomToolWindow.value).toBe('diagnostics');
+    showToolWindow('proposals');
+    expect(bottomToolWindow.value).toBe('proposals');
     expect(isToolWindowOpen('incomplete')).toBe(false);
-    hideToolWindow('diagnostics');
+    hideToolWindow('proposals');
     expect(openWindowOf('bottom')).toBeNull();
   });
 });
@@ -220,6 +219,27 @@ describe('stored layout with the old Library id', () => {
       vi.resetModules();
     }
   });
+});
+
+describe('stored layout with a window that left (stage #5758, decision 2)', () => {
+  it.each(['notices', 'diagnostics'])(
+    'a stored %s opens with the bottom panel closed',
+    async (id) => {
+      localStorage.setItem(
+        'mapping.toolWindows',
+        JSON.stringify({ open: ['tree', 'details', id], bottomTab: id }),
+      );
+      vi.resetModules();
+      try {
+        const fresh = await import('../../src/store/toolWindows');
+        expect(fresh.openWindowOf('bottom')).toBeNull();
+        expect([...fresh.openToolWindows.value].sort()).toEqual(['details', 'tree']);
+      } finally {
+        localStorage.removeItem('mapping.toolWindows');
+        vi.resetModules();
+      }
+    },
+  );
 });
 
 describe('Details collapse in the compact window', () => {

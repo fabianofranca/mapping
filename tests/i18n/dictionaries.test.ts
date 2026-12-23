@@ -199,7 +199,6 @@ describe('dictionaries', () => {
       'library.container',
       'library.typeSize',
       'image.containerUntitled',
-      'diagnostics.fontStyle.normal',
       // "<text>: <target>" formats that are the same in both languages (accessible name, SA1).
       'review.decide.named',
       'library.addType',

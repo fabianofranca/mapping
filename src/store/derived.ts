@@ -5,7 +5,6 @@ import {
   type PeopleLookup,
   NO_DRAWINGS,
   accessibilityAudit,
-  buildAuditRows,
   markingComponent,
   typeSlots,
   acceptedPending,
@@ -55,7 +54,6 @@ import {
   type AuditFinding,
   type TouchTargetOverlapFinding,
   type TouchTargetSmallFinding,
-  type AuditRow,
   type Change,
   type ChangeEntity,
   type ChangeComparison,
@@ -171,8 +169,6 @@ export interface EditorDerived {
    * `accessible-label-missing` is not here: it is in `issues`.
    */
   readonly auditFindings: ReadonlySignal<ReadonlyMap<string, readonly AuditFinding[]>>;
-  /** The rows of the Notices window's Accessibility section . */
-  readonly auditList: ReadonlySignal<readonly AuditRow[]>;
   /** Anchored threads (Comments stage): window rows, counts and threads per item. */
   readonly threads: ThreadDerived;
   /**
@@ -481,19 +477,6 @@ function samePart(x: AnnotationIssue, y: AnnotationIssue): boolean {
   return x.part?.id === y.part?.id && x.part?.name === y.part?.name;
 }
 
-/** The row is the same one (same objects, and a finding that says the same). */
-function sameAuditRow(a: AuditRow, b: AuditRow | undefined): boolean {
-  return (
-    b !== undefined &&
-    a.annotation === b.annotation &&
-    a.marking === b.marking &&
-    a.layer === b.layer &&
-    a.arrow === b.arrow &&
-    sameItems(a.path, b.path) &&
-    sameFinding(a.finding, b.finding)
-  );
-}
-
 /** The slot, owner and max of `slot-not-accepted`, `slot-full`, `slot-hidden` and `slot-missing`. */
 function sameSlotIssue(x: AnnotationIssue, y: AnnotationIssue): boolean {
   return (
@@ -527,7 +510,6 @@ function sameIssues(
 
 const NO_AUDIT: AccessibilityAudit = new Map();
 const NO_FINDINGS: ReadonlyMap<string, readonly AuditFinding[]> = new Map();
-const NO_AUDIT_ROWS: readonly AuditRow[] = [];
 
 function sameSize(
   a: { readonly width: number; readonly height: number },
@@ -1003,22 +985,8 @@ export function createEditorDerived(
 
   const incompleteCount = computed(() => issues.value.size);
 
-  // The Notices window's count (stage #2085): the annotations with an accessibility warning.
+  // The status bar's count (stage #2085): the annotations with an accessibility warning.
   const auditedCountSignal = computed(() => auditedCount(audit.value));
-  let lastAuditRows = NO_AUDIT_ROWS;
-  const auditList = computed((): readonly AuditRow[] => {
-    const p = project.value;
-    if (!p || audit.value.size === 0) return NO_AUDIT_ROWS;
-    const next = buildAuditRows(p, audit.value);
-    if (next.length === 0) return NO_AUDIT_ROWS;
-    const same =
-      next.length === lastAuditRows.length &&
-      next.every((row, i) => sameAuditRow(row, lastAuditRows[i]));
-    if (same) return lastAuditRows;
-    lastAuditRows = next;
-    return next;
-  });
-
   let lastOrigins = NO_IMAGE_ORIGINS;
   const remoteImageOrigins = computed((): readonly RemoteImageOrigin[] => {
     const policy = {
@@ -1214,7 +1182,6 @@ export function createEditorDerived(
     incompleteCount,
     auditedCount: auditedCountSignal,
     auditFindings,
-    auditList,
     threads: createThreadDerived(project, ui, threadSources),
     densitySuggestions,
     catalog: components.catalog,

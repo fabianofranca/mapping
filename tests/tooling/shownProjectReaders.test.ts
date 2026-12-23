@@ -68,8 +68,6 @@ const ALLOWLIST = [
   'src/app/FormatImportDialog.tsx',
   // Image intake (drag, paste, choose): real project.
   'src/app/useImageIntake.tsx',
-  // Diagnostics of the real project.
-  'src/ui/DiagnosticsView.tsx',
   // The report copied from Settings › About (stage #5758): the problems of the real project.
   'src/ui/problemReport.ts',
   // The design audits (stage #3637, A3): the review's "before" side is the current project (`design.proposalDesign`).

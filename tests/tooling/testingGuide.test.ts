@@ -1351,7 +1351,7 @@ describe('GT2 — guide aligned with the app (stage #482)', () => {
         /:\s*(\d+),/g,
       ),
     ].map((m) => m[1]);
-    expect(numbers.length).toBeGreaterThanOrEqual(9);
+    expect(numbers.length).toBeGreaterThanOrEqual(7);
     const row = guide.split('\n').find((l) => /^\| R11\.9 \|/.test(l)) ?? '';
     expect(row).not.toBe('');
     for (const n of numbers) {

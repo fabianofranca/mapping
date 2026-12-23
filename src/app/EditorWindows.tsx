@@ -12,18 +12,12 @@ import type { Selection } from '../store/ui';
 import { runFormat } from './formatRunner';
 import { Breadcrumbs } from '../ui/Breadcrumbs';
 import { CatalogWindow } from '../ui/CatalogWindow';
-import {
-  DiagnosticsActions,
-  DiagnosticsView,
-  useCopyErrors,
-} from '../ui/DiagnosticsView';
 import { CommentsHeaderActions, CommentsWindow } from '../ui/comments/CommentsWindow';
 import {
   ConversationStateBadge,
   ConversationWindow,
 } from '../ui/comments/ConversationWindow';
 import { IncompleteView } from '../ui/IncompleteView';
-import { NoticesView } from '../ui/NoticesView';
 import { ListView } from '../ui/ListView';
 import { ToolStrip } from '../ui/ToolStrip';
 import { ToolWindow } from '../ui/ToolWindow';
@@ -110,7 +104,7 @@ function Window({
   }
 }
 
-/** Go to the annotation needs the Details panel in view (Incomplete and Warnings). */
+/** Go to the annotation needs the Details panel in view (Incomplete). */
 function goToAnnotationIn(panel: EditorPanelProps): EditorPanelProps['onGoToAnnotation'] {
   return (annotation) => {
     openToolWindow('details');
@@ -123,24 +117,10 @@ function MoreWindow({
   id,
   panel,
 }: {
-  readonly id: 'notices' | 'diagnostics' | 'proposals' | 'comments' | 'history' | 'table';
+  readonly id: 'proposals' | 'comments' | 'history' | 'table';
   readonly panel: EditorPanelProps;
 }) {
   switch (id) {
-    case 'notices': {
-      const goTo = goToAnnotationIn(panel);
-      return (
-        <ToolWindow id={id}>
-          <NoticesView onGoToAnnotation={goTo} />
-        </ToolWindow>
-      );
-    }
-    case 'diagnostics':
-      return (
-        <ToolWindow id={id} actions={<DiagnosticsHeaderActions />}>
-          <DiagnosticsView />
-        </ToolWindow>
-      );
     case 'comments':
       return (
         <ToolWindow id={id} actions={<CommentsHeaderActions />}>
@@ -164,11 +144,6 @@ function MoreWindow({
         </ToolWindow>
       );
   }
-}
-
-/** Copy and Clear stay in the Diagnostics window header (B4). */
-function DiagnosticsHeaderActions() {
-  return <DiagnosticsActions {...useCopyErrors()} />;
 }
 
 export function EditorWindows({ panel, onSelect, canvas }: EditorWindowsProps) {
