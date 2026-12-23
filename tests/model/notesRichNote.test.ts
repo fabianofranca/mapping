@@ -46,7 +46,7 @@ const EMPTY = {
   rows: null,
   details: null,
   links: null,
-  type: null,
+  noteType: null,
   theme: null,
   color: null,
   accent: null,
@@ -139,7 +139,7 @@ describe('notes library version 14', () => {
       'rows',
       'details',
       'links',
-      'type',
+      'noteType',
       'theme',
       'color',
       'accent',
@@ -149,7 +149,7 @@ describe('notes library version 14', () => {
       'height',
     ]);
     const field = (key: string) => noteType.fields.find((f) => f.key === key)!;
-    expect(field('type')).toMatchObject({
+    expect(field('noteType')).toMatchObject({
       type: 'enum',
       label: 'Type',
       options: ['sticky', 'card', 'compact card'],
@@ -167,7 +167,7 @@ describe('notes library version 14', () => {
       { key: 'address', type: 'string', required: true },
     ]);
     expect(noteType.fieldGroups?.map((g) => g.name)).toEqual(['Look']);
-    for (const key of ['type', 'theme', 'color', 'accent', 'icon']) {
+    for (const key of ['noteType', 'theme', 'color', 'accent', 'icon']) {
       expect(field(key).group, key).toBe('look');
     }
     expect(noteType.arrows).toEqual({ line: 'dashed', end: 'dot' });

@@ -1,7 +1,7 @@
 // Notes library v13 (stage #5100, D1; decisions 34 and 35): a notes 12 project updates on opening. `textAfter` becomes
 // `details`, each color name its hex, Type and Required become annotation columns of `rows` (`required` as booleans),
 // the "## " rows become section rows and the styles are rewritten the same way; nothing is lost. Notes 14 (stage #5789,
-// decisions 5 and 22) splits the `card` look into `type` and `theme`.
+// decisions 5 and 22) splits the `card` look into `noteType` (label Type) and `theme`.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -144,14 +144,14 @@ describe('the notes library v14', () => {
       default: '#FFF1A8',
       swatches: COLORS.map(([, hex]) => hex),
     });
-    expect(field('type')).toMatchObject({ default: 'sticky' });
+    expect(field('noteType')).toMatchObject({ default: 'sticky' });
     expect(field('theme')).toMatchObject({ default: 'system' });
-    expect(field('color').visibleWhen).toEqual({ type: 'sticky' });
+    expect(field('color').visibleWhen).toEqual({ noteType: 'sticky' });
     expect(field('accent').visibleWhen).toEqual({
-      $any: [{ type: ['card', 'compact card'] }, { $style: true }],
+      $any: [{ noteType: ['card', 'compact card'] }, { $style: true }],
     });
     expect(field('icon').visibleWhen).toEqual({ $style: true });
-    expect(field('author').visibleWhen).toEqual({ type: ['sticky', 'card'] });
+    expect(field('author').visibleWhen).toEqual({ noteType: ['sticky', 'card'] });
   });
 });
 
@@ -242,8 +242,8 @@ function lookProject(spec: Spec): Project {
 
 const update = (p: Project) => updateSpecialization(p, current, { newId: () => 'X' });
 const looks = (p: Project) => ({
-  annotations: p.annotations.map((a) => [a.id, a.values?.type, a.values?.theme]),
-  styles: (p.styles ?? []).map((s) => [s.id, s.values.type, s.values.theme]),
+  annotations: p.annotations.map((a) => [a.id, a.values?.noteType, a.values?.theme]),
+  styles: (p.styles ?? []).map((s) => [s.id, s.values.noteType, s.values.theme]),
 });
 
 describe('updating a notes 13 project to notes 14', () => {
@@ -259,16 +259,16 @@ describe('updating a notes 13 project to notes 14', () => {
     const after = update(before);
     LOOKS.forEach(([, type, theme], i) => {
       const values = after.annotations.find((a) => a.id === `A${i}`)!.values!;
-      expect([values.type, values.theme]).toEqual([type, theme]);
+      expect([values.noteType, values.theme]).toEqual([type, theme]);
       expect(values).not.toHaveProperty('card');
       const style = after.styles!.find((s) => s.id === `S${i}`)!;
-      expect(style.values).toEqual({ type, theme });
+      expect(style.values).toEqual({ noteType: type, theme });
     });
   });
 
   it('keeps an empty Card empty in both fields', () => {
     const values = update(before).annotations.find((a) => a.id === 'A4')!.values!;
-    expect(values.type ?? null).toBeNull();
+    expect(values.noteType ?? null).toBeNull();
     expect(values.theme ?? null).toBeNull();
   });
 

@@ -75,7 +75,7 @@ test('a link on the selected light note opens its address in a new tab', async (
   const { mapping } = await exportMapping(page);
   const note = mapping.annotations.find((a) => a.type?.typeId === 'note');
   expect(note?.values).toMatchObject({
-    type: 'card',
+    noteType: 'card',
     theme: 'light',
     links: [{ label: 'Docs', address: 'https://example.com/docs' }],
   });
@@ -137,7 +137,7 @@ test('a note with a "## " row and a variable value keeps them in the saved proje
   const { mapping } = await exportMapping(page);
   const note = mapping.annotations.find((a) => a.type?.typeId === 'note');
   expect(note?.values).toMatchObject({
-    type: 'card',
+    noteType: 'card',
     theme: 'light',
     rows: [{ key: '## Request' }, { key: 'userId', value: '{userId}' }],
   });

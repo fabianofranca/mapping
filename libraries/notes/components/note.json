@@ -9,7 +9,7 @@
   "sizing": {
     "width": { "$field": "width" },
     "height": {
-      "$if": { "$eq": ["type", "compact card"] },
+      "$if": { "$eq": ["noteType", "compact card"] },
       "then": 40,
       "else": { "$field": "height" }
     }
@@ -19,9 +19,9 @@
     "type": "frame",
     "name": "card",
     "let": {
-      "compact": { "$eq": ["type", "compact card"] },
+      "compact": { "$eq": ["noteType", "compact card"] },
       "isCard": {
-        "$or": [{ "$eq": ["type", "card"] }, { "$eq": ["type", "compact card"] }]
+        "$or": [{ "$eq": ["noteType", "card"] }, { "$eq": ["noteType", "compact card"] }]
       },
       "ink": {
         "$if": { "$var": "isCard" },

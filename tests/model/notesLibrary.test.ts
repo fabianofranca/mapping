@@ -137,7 +137,7 @@ describe('package libraries/notes', () => {
     });
   });
 
-  it('the note fields, in order: title, tags, text, rows, details, links, type, theme, color, accent, icon, author, width, height; none required', () => {
+  it('the note fields, in order: title, tags, text, rows, details, links, noteType, theme, color, accent, icon, author, width, height; none required', () => {
     const type = notesV2().layers[0]!.annotationTypes.find((t) => t.id === 'note')!;
     expect(type.fields.map((f) => f.key)).toEqual([
       'title',
@@ -146,7 +146,7 @@ describe('package libraries/notes', () => {
       'rows',
       'details',
       'links',
-      'type',
+      'noteType',
       'theme',
       'color',
       'accent',
@@ -332,7 +332,7 @@ describe('Note type', () => {
     rows: null,
     details: null,
     links: null,
-    type: null,
+    noteType: null,
     theme: null,
     color: null,
     accent: null,
@@ -1457,7 +1457,7 @@ describe('Size fields of the notes library', () => {
     expect(sizing('note')).toEqual({
       width: { $field: 'width' },
       height: {
-        $if: { $eq: ['type', 'compact card'] },
+        $if: { $eq: ['noteType', 'compact card'] },
         then: 40,
         else: { $field: 'height' },
       },

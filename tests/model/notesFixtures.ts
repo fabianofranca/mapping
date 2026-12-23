@@ -21,10 +21,10 @@ export const NOTES_SPEC_ID = 'notes';
 
 /** The values that pick each look of a note: its Type and, on the cards, its Theme. */
 export const NOTE_LOOKS = {
-  sticky: { type: 'sticky' },
-  light: { type: 'card', theme: 'light' },
-  dark: { type: 'card', theme: 'dark' },
-  compact: { type: 'compact card', theme: 'light' },
+  sticky: { noteType: 'sticky' },
+  light: { noteType: 'card', theme: 'light' },
+  dark: { noteType: 'card', theme: 'dark' },
+  compact: { noteType: 'compact card', theme: 'light' },
 } as const;
 
 /**

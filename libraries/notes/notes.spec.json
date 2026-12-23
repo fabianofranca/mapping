@@ -114,7 +114,7 @@
               ]
             },
             {
-              "key": "type",
+              "key": "noteType",
               "label": "Type",
               "type": "enum",
               "options": ["sticky", "card", "compact card"],
@@ -131,7 +131,7 @@
               "description": "The colors of a card or compact card: light, dark, or system, which follows the drawing mode of the project. Empty draws system.",
               "default": "system",
               "visibleWhen": {
-                "type": ["card", "compact card"]
+                "noteType": ["card", "compact card"]
               }
             },
             {
@@ -150,7 +150,7 @@
               ],
               "default": "#FFF1A8",
               "visibleWhen": {
-                "type": "sticky"
+                "noteType": "sticky"
               }
             },
             {
@@ -162,7 +162,7 @@
               "visibleWhen": {
                 "$any": [
                   {
-                    "type": ["card", "compact card"]
+                    "noteType": ["card", "compact card"]
                   },
                   {
                     "$style": true
@@ -188,7 +188,7 @@
               "group": "look",
               "description": "Whether the note shows its author footer: the creator's face, name and the creation date, plus \"edited by\" when someone else changed it last. The sticky and the card draw it; the compact card never does, and neither does a note shorter than 96 high. Empty draws show.",
               "visibleWhen": {
-                "type": ["sticky", "card"]
+                "noteType": ["sticky", "card"]
               }
             },
             {
@@ -230,7 +230,7 @@
                     "address": "https://example.com/events/sign_up"
                   }
                 ],
-                "type": "card",
+                "noteType": "card",
                 "theme": "light",
                 "width": 280,
                 "height": 220,
@@ -1249,11 +1249,11 @@
           "field": "theme",
           "values": { "sticky": "system", "compact": "light" }
         },
-        { "op": "rename-field", "type": "note", "from": "card", "to": "type" },
+        { "op": "rename-field", "type": "note", "from": "card", "to": "noteType" },
         {
           "op": "map-values",
           "type": "note",
-          "field": "type",
+          "field": "noteType",
           "values": { "light": "card", "dark": "card", "compact": "compact card" }
         }
       ]

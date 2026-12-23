@@ -48,7 +48,7 @@ const EMPTY = {
   rows: null,
   details: null,
   links: null,
-  type: null,
+  noteType: null,
   theme: null,
   color: null,
   accent: null,
@@ -149,7 +149,7 @@ describe("a dark sticky's ink (board 3)", () => {
       const { values: author } = authorshipDrawingValues(authorStamps);
       const drawn = draw(
         {
-          type: 'sticky',
+          noteType: 'sticky',
           color,
           title: 'Title',
           text: 'The body, with a [link](https://a.test).',
@@ -187,7 +187,7 @@ describe("a dark sticky's ink (board 3)", () => {
   );
 
   it('a color that is not a swatch no longer falls back to yellow', () => {
-    const drawn = draw({ type: 'sticky', color: '#20262E' });
+    const drawn = draw({ noteType: 'sticky', color: '#20262E' });
     const fill = drawn.root.fills[0];
     expect(fill).toMatchObject({ type: 'solid', color: '#20262E' });
   });
@@ -206,7 +206,7 @@ describe('the columns and the sections (board 4)', () => {
   ];
 
   it('the first column is the name, a boolean is ●/○, the header shows and the section is a title', () => {
-    const drawn = draw({ type: 'card', theme: 'light', rows: ROWS }, BOX, {
+    const drawn = draw({ noteType: 'card', theme: 'light', rows: ROWS }, BOX, {
       '$columns:rows': columnRows(COLUMNS),
     });
     expect(textOf(drawn.root, 'head-key')).toEqual(['Name', 'Qty', 'Done']);
@@ -218,7 +218,7 @@ describe('the columns and the sections (board 4)', () => {
   });
 
   it('the sticky draws the same cells, with the header', () => {
-    const drawn = draw({ type: 'sticky', rows: ROWS }, BOX, {
+    const drawn = draw({ noteType: 'sticky', rows: ROWS }, BOX, {
       '$columns:rows': columnRows(COLUMNS),
     });
     expect(textOf(drawn.root, 'head-key')).toEqual(['Name', 'Qty', 'Done']);
@@ -229,7 +229,7 @@ describe('the columns and the sections (board 4)', () => {
 
   it('the Key and Value columns draw no header, as before', () => {
     const drawn = draw({
-      type: 'card',
+      noteType: 'card',
       theme: 'light',
       rows: [{ key: 'a', value: '1' }],
     });
@@ -238,7 +238,7 @@ describe('the columns and the sections (board 4)', () => {
   });
 
   it('a migrated section row (a `_section` title) draws as a title, not a "## " key', () => {
-    const drawn = draw({ type: 'sticky', rows: [{ $section: 'Response' }] });
+    const drawn = draw({ noteType: 'sticky', rows: [{ $section: 'Response' }] });
     expect(textOf(drawn.root, 'section')).toEqual(['Response']);
     expect(textOf(drawn.root, 'key')).toEqual([]);
   });
@@ -251,7 +251,7 @@ describe('the tags (board 5)', () => {
   ]);
 
   it('draw as chips under the title, filled with the tag color and with readable ink', () => {
-    const drawn = draw({ type: 'card', theme: 'light', title: 'T' }, BOX, {
+    const drawn = draw({ noteType: 'card', theme: 'light', title: 'T' }, BOX, {
       '$tags:tags': TAGS,
     });
     const chips = nodes(drawn.root, 'tag');
@@ -281,7 +281,7 @@ describe('the tags (board 5)', () => {
         color: '#1D4ED8',
       })),
     );
-    const drawn = draw({ type: 'card', theme: 'light', title: 'T' }, BOX, {
+    const drawn = draw({ noteType: 'card', theme: 'light', title: 'T' }, BOX, {
       '$tags:tags': many,
     });
     const rows = new Set(placed(drawn.root, 'tag').map((c) => c.y));
@@ -291,7 +291,7 @@ describe('the tags (board 5)', () => {
   it('the compact card draws 8px dots at the end of its line and no footer', () => {
     const drawn = draw(
       {
-        type: 'compact card',
+        noteType: 'compact card',
         theme: 'light',
         title: 'T',
         rows: [{ key: 'a', value: '1' }],
@@ -318,11 +318,11 @@ describe('the box (decision 36)', () => {
     ['sticky', 'system'],
     ['card', 'light'],
     ['card', 'dark'],
-  ])('%s %s stays width × height with everything on', (type, theme) => {
+  ])('%s %s stays width × height with everything on', (noteType, theme) => {
     const box = { x: 0, y: 0, width: 280, height: 260 };
     const drawn = draw(
       {
-        type,
+        noteType,
         theme,
         title: 'checkout_started',
         text: 'Sent when the checkout opens.',
@@ -390,9 +390,9 @@ describe('the old looks draw the same after the conversion', () => {
     ['light', 'card', 'light', ['light', 'dark']],
     ['dark', 'card', 'dark', ['light', 'dark']],
     ['compact', 'compact card', 'light', ['light', 'dark']],
-  ] as const)('%s is the same scene as %s / %s', (card, type, theme, modes) => {
+  ] as const)('%s is the same scene as %s / %s', (card, noteType, theme, modes) => {
     for (const mode of modes) {
-      expect(scene(component, { type, theme }, mode)).toEqual(
+      expect(scene(component, { noteType, theme }, mode)).toEqual(
         scene(oldComponent, { card }, mode),
       );
     }
