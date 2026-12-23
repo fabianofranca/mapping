@@ -35,7 +35,7 @@ import {
   normalizeCatalogMode,
 } from './catalogMode';
 import { ExternalDoc } from './ExternalDoc';
-import { Playground } from './Playground';
+import { Playground, type PlaygroundHost } from './Playground';
 import { PreviewImage } from './PreviewImage';
 import { drawWarningText } from './drawWarnings';
 import { CatalogPageIndex } from './CatalogPageIndex';
@@ -63,6 +63,8 @@ export interface CatalogPageProps {
   readonly mode?: TokenSelection;
   readonly onModeChange?: (mode: TokenSelection) => void;
   readonly project?: Project | null;
+  /** The host session's data the Playground draws with (absent on the home screen). */
+  readonly playgroundHost?: PlaygroundHost;
   readonly onLink?: (href: string) => void;
   readonly onAddToScreen?: (typeId: string) => void;
   readonly addDisabledReason?: string;
@@ -704,6 +706,7 @@ export function CatalogPage({
   mode,
   onModeChange,
   project = null,
+  playgroundHost,
   onLink,
   onAddToScreen,
   addDisabledReason,
@@ -777,6 +780,8 @@ export function CatalogPage({
         renderer={renderer}
         fontsEpoch={fontsEpoch}
         specId={specId}
+        project={project}
+        {...playgroundHost}
         {...(activeMode === undefined ? {} : { mode: activeMode })}
         {...(images === undefined ? {} : { images })}
       />

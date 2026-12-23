@@ -13,7 +13,11 @@ import type {
   ResolvedComponentField,
 } from './components/componentFormat';
 import { attachResolvedComponents, resolvedFields } from './components/nesting';
-import { type TextMeasurer, instantiate } from './components/instantiate';
+import {
+  type InstantiateOptions,
+  type TextMeasurer,
+  instantiate,
+} from './components/instantiate';
 import {
   type Library,
   drawingResourcesOf,
@@ -667,8 +671,14 @@ export interface CatalogDrawing {
   readonly warnings: readonly ModelMessage[];
 }
 
-/** Playground range: from `minSize` (or 1×1) to twice the `size`. */
-export function playgroundSizeRange(component: ComponentFile): {
+/**
+ * Playground range: from `minSize` (or 1×1) to `maxScale` times the `size` (2 by default: the Gallery, the style
+ * previews and the library audit; the Playground passes 4, decision 52 of #5789).
+ */
+export function playgroundSizeRange(
+  component: ComponentFile,
+  maxScale = 2,
+): {
   min: Size;
   max: Size;
 } {
@@ -679,15 +689,19 @@ export function playgroundSizeRange(component: ComponentFile): {
   return {
     min,
     max: {
-      width: Math.max(min.width, component.size.width * 2),
-      height: Math.max(min.height, component.size.height * 2),
+      width: Math.max(min.width, component.size.width * maxScale),
+      height: Math.max(min.height, component.size.height * maxScale),
     },
   };
 }
 
 /** Clamps `size` (rounded) to the playground range. */
-export function clampPlaygroundSize(component: ComponentFile, size: Size): Size {
-  const { min, max } = playgroundSizeRange(component);
+export function clampPlaygroundSize(
+  component: ComponentFile,
+  size: Size,
+  maxScale?: number,
+): Size {
+  const { min, max } = playgroundSizeRange(component, maxScale);
   const clamp = (v: number, lo: number, hi: number): number =>
     Math.min(hi, Math.max(lo, Math.round(Number.isFinite(v) ? v : lo)));
   return {
@@ -695,6 +709,9 @@ export function clampPlaygroundSize(component: ComponentFile, size: Size): Size 
     height: clamp(size.height, min.height, max.height),
   };
 }
+
+/** The engine's inputs that come from a space, as `drawOptions` gives them. */
+export type InstanceOptions = Omit<InstantiateOptions, 'measure' | 'slotContent'>;
 
 export interface Axes {
   readonly width: boolean;
@@ -739,12 +756,17 @@ export function fittedSize(
     readonly auto?: Partial<Axes>;
     /** The library's drawing mode (absent = its default); the tokens can change the content's size. */
     readonly mode?: CatalogMode;
+    /** The top of the range, as a multiple of the component's size (`playgroundSizeRange`). */
+    readonly maxScale?: number;
+    /** What the space gives the engine besides the values (`drawOptions`). */
+    readonly instance?: InstanceOptions;
   } = {},
 ): Size {
   if (entry.component === null) return { width: 1, height: 1 };
   const component = componentInMode(entry.component, options.mode);
   const base = options.base ?? component.size;
   const all = { ...defaultValues(entry.type), ...values };
+  const clamp = (size: Size) => clampPlaygroundSize(component, size, options.maxScale);
   try {
     const fitOptions = {
       base,
@@ -761,12 +783,16 @@ export function fittedSize(
     const fit = fitComponentSize(
       component,
       all,
-      { measure, ...(content === undefined ? {} : { slotContent: content }) },
+      {
+        ...options.instance,
+        measure,
+        ...(content === undefined ? {} : { slotContent: content }),
+      },
       fitOptions,
     );
-    return clampPlaygroundSize(component, fit ?? base);
+    return clamp(fit ?? base);
   } catch {
-    return clampPlaygroundSize(component, base);
+    return clamp(base);
   }
 }
 
@@ -863,7 +889,10 @@ export function drawEntry(
   measure: TextMeasurer,
   size?: Size,
   mode?: CatalogMode,
-  options: { readonly structure?: boolean } = {},
+  options: {
+    readonly structure?: boolean;
+    readonly instance?: InstanceOptions;
+  } = {},
 ): CatalogDrawing | null {
   if (entry.component === null) return null;
   const component = componentInMode(entry.component, mode);
@@ -874,6 +903,7 @@ export function drawEntry(
       ? undefined
       : structureContent(component, all, box, measure);
   const drawn = instantiate(component, all, box, {
+    ...options.instance,
     measure,
     ...(content === undefined ? {} : { slotContent: content }),
   });

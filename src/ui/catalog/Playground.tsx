@@ -1,26 +1,31 @@
+import type { ReadonlySignal } from '@preact/signals';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { t } from '../../i18n';
 import {
   type Catalog,
   type CatalogEntry,
   type CatalogMode,
-  type FieldValues,
   type JsonValue,
+  type PeopleLookup,
+  type Project,
+  type Signer,
   catalogSurface,
   clampPlaygroundSize,
-  drawEntry,
   entryHugAxes,
   fittedSize,
   playgroundSizeRange,
+  projectIndex,
   rawMessage,
   type ModelMessage,
 } from '../../model';
+import { createScratchProject, type ScratchProject } from '../../store/scratchProject';
 import { drawnArea } from '../../model/components/drawnArea';
 import { messageText } from '../modelMessage';
 import { Button, TextField } from '../controls';
 import { TypedForm } from '../TypedForm';
 import { drawWarningText } from './drawWarnings';
 import { PreviewImage } from './PreviewImage';
+import { drawScene, playgroundScene } from './playgroundScene';
 import {
   type CatalogImages,
   type CatalogRenderer,
@@ -28,9 +33,22 @@ import {
 } from './renderer';
 
 // Catalog Playground: the type's fields (TypedForm) next to the drawing, which is redone at
-// every change, at most once per frame. The size goes from `minSize` to double the `size`.
+// every change, at most once per frame. It works on a scratch project (`store/scratchProject.ts`),
+// draws like the canvas and goes from `minSize` to four times the `size` (decisions 45 to 52 of #5789).
 
-interface PlaygroundProps {
+const MAX_SCALE = 4;
+/** Nobody is known: a mention and a `person` field draw the email. */
+const NO_PEOPLE: PeopleLookup = new Map();
+
+/** What the open session gives the Playground. */
+export interface PlaygroundHost {
+  /** The people's names for the drawing. */
+  readonly people?: ReadonlySignal<PeopleLookup>;
+  /** The session's person: the scratch marking's author. */
+  readonly author?: () => Signer | null;
+}
+
+interface PlaygroundProps extends PlaygroundHost {
   readonly catalog: Catalog;
   readonly entry: CatalogEntry;
   readonly renderer: CatalogRenderer;
@@ -41,6 +59,8 @@ interface PlaygroundProps {
   readonly images?: CatalogImages;
   /** The drawing mode, a token selection (absent = the default entry of every axis). */
   readonly mode?: CatalogMode;
+  /** The open project, copied into the scratch one (absent or `null` = the home screen). */
+  readonly project?: Project | null;
 }
 
 interface Drawn {
@@ -53,6 +73,27 @@ interface Drawn {
   readonly warnings: readonly ModelMessage[];
 }
 
+/** The scratch project of one Playground, remade when the open project changes. */
+function useScratch(
+  catalog: Catalog,
+  entry: CatalogEntry,
+  project: Project | null,
+  author: (() => Signer | null) | undefined,
+): ScratchProject | null {
+  const [scratch] = useState(() =>
+    catalog.spec === null
+      ? null
+      : createScratchProject({
+          spec: catalog.spec,
+          entry,
+          open: project,
+          ...(author === undefined ? {} : { author }),
+        }),
+  );
+  useEffect(() => scratch?.sync(project), [scratch, project]);
+  return scratch;
+}
+
 export function Playground({
   catalog,
   entry,
@@ -61,49 +102,63 @@ export function Playground({
   specId = '',
   images,
   mode,
+  project: open = null,
+  people: peopleSignal,
+  author,
 }: PlaygroundProps) {
   const surface = catalogSurface(catalog, mode);
   const component = entry.component;
   // A remote image that finishes loading (or the consent that changes) redraws the preview.
   const imagesEpoch = renderer.imagesEpoch.value + (images?.epoch ?? 0);
   const imageSource = images?.source;
-  const initial = entry.previewValues ?? {};
-  const [values, setValues] = useState<Readonly<Record<string, unknown>>>(initial);
+  const scratch = useScratch(catalog, entry, open, author);
+  const project = scratch?.project.value;
+  const people = peopleSignal?.value ?? NO_PEOPLE;
+  const scene = useMemo(
+    () =>
+      scratch === null || project === undefined
+        ? null
+        : playgroundScene(project, scratch.annotationId, entry, {
+            people,
+            ...(mode === undefined ? {} : { mode }),
+          }),
+    [scratch, project, entry, people, mode],
+  );
   // Axes the user pinned by typing; the `hug` ones outside this follow the content.
   const [manual, setManual] = useState<{ width?: number; height?: number }>({});
   const hug = useMemo(
-    () => entryHugAxes(entry, values as FieldValues, mode),
-    [entry, values, mode],
+    () =>
+      scene === null
+        ? { width: false, height: false }
+        : entryHugAxes(scene.entry, scene.values),
+    [scene],
   );
   const autoWidth = hug.width && manual.width === undefined;
   const autoHeight = hug.height && manual.height === undefined;
   const size = useMemo(
     () =>
-      fittedSize(entry, values as FieldValues, renderer.measure, {
-        ...(mode === undefined ? {} : { mode }),
-        base: {
-          width: manual.width ?? component?.size.width ?? 1,
-          height: manual.height ?? component?.size.height ?? 1,
-        },
-        auto: { width: autoWidth, height: autoHeight },
-      }),
+      scene === null
+        ? { width: 1, height: 1 }
+        : fittedSize(scene.entry, scene.values, renderer.measure, {
+            base: {
+              width: manual.width ?? component?.size.width ?? 1,
+              height: manual.height ?? component?.size.height ?? 1,
+            },
+            auto: { width: autoWidth, height: autoHeight },
+            maxScale: MAX_SCALE,
+            instance: scene.instance,
+          }),
     // `fontsEpoch`: the loaded fonts change the text measurement.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [entry, component, values, manual, autoWidth, autoHeight, renderer, fontsEpoch, mode],
+    [scene, component, manual, autoWidth, autoHeight, renderer, fontsEpoch],
   );
   const [drawn, setDrawn] = useState<Drawn>({ image: null, warnings: [] });
 
   useEffect(() => {
-    if (component === null) return;
+    if (scene === null) return;
     const frame = requestAnimationFrame(() => {
       try {
-        const drawing = drawEntry(
-          entry,
-          values as FieldValues,
-          renderer.measure,
-          size,
-          mode,
-        );
+        const drawing = drawScene(scene, renderer.measure, size);
         if (drawing === null) {
           setDrawn({ image: null, warnings: [] });
           return;
@@ -131,36 +186,29 @@ export function Playground({
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [
-    entry,
-    component,
-    values,
-    size,
-    renderer,
-    fontsEpoch,
-    imagesEpoch,
-    specId,
-    imageSource,
-    mode,
-  ]);
+  }, [scene, size, renderer, fontsEpoch, imagesEpoch, specId, imageSource]);
 
   const range = useMemo(
-    () => (component === null ? null : playgroundSizeRange(component)),
+    () => (component === null ? null : playgroundSizeRange(component, MAX_SCALE)),
     [component],
   );
 
   // The page mounts the Playground only for a type with a component (`catalogPageLayout`).
-  if (component === null || range === null) return null;
+  if (component === null || range === null || scratch === null) return null;
+  const values = projectIndex(scratch.project.value).annotations.get(
+    scratch.annotationId,
+  )?.values;
 
   const setDimension = (dimension: 'width' | 'height') => (text: string) => {
     const n = Number(text);
     if (text.trim() === '' || !Number.isFinite(n)) return false;
-    const fixed = clampPlaygroundSize(component, { ...size, [dimension]: n })[dimension];
+    const typed = { ...size, [dimension]: n };
+    const fixed = clampPlaygroundSize(component, typed, MAX_SCALE)[dimension];
     setManual((current) => ({ ...current, [dimension]: fixed }));
     return true;
   };
   const reset = () => {
-    setValues(entry.previewValues ?? {});
+    scratch.restore(entry);
     setManual({});
   };
 
@@ -171,10 +219,8 @@ export function Playground({
           fields={entry.type.fields}
           fieldGroups={entry.type.fieldGroups}
           widthKey={{ specId, typeId: entry.type.id }}
-          values={values}
-          onChange={(key: string, value: JsonValue) =>
-            setValues((current) => ({ ...current, [key]: value }))
-          }
+          values={values ?? {}}
+          onChange={(key: string, value: JsonValue) => scratch.write(key, value)}
         />
         <div class="catalog-playground-size">
           <TextField
