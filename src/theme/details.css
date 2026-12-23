@@ -1737,8 +1737,7 @@ button.layer-group-label:hover {
 
 /* Field groups (stage #2918, FG3): the subheading is a full-width row of the PropertyGrid; the
    group's rows sit in a wrapper that does not make a box, so the label/control columns hold. */
-.field-group-head,
-.hidden-fields-line {
+.field-group-head {
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
@@ -1782,11 +1781,6 @@ button.layer-group-label:hover {
 .field-group-pending .icon {
   width: var(--space-3);
   height: var(--space-3);
-}
-
-.hidden-fields-text {
-  font: var(--t-text-small);
-  color: var(--color-text-muted);
 }
 
 /* `icon` field: trigger button and the popover grid */

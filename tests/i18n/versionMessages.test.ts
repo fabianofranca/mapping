@@ -111,6 +111,18 @@ function warningSpecs(): { spec: Spec; ignored: Ignored }[] {
       },
     ]),
   );
+  const circle = parsed(
+    spec({ formatVersion: 26 }, [
+      {
+        id: 't',
+        name: 'T',
+        fields: [
+          { key: 'a', type: 'string', visibleWhen: { b: 'x' } },
+          { key: 'b', type: 'string', visibleWhen: { a: 'x' } },
+        ],
+      },
+    ]),
+  );
   const designed = parsed(
     spec(
       {
@@ -153,6 +165,7 @@ function warningSpecs(): { spec: Spec; ignored: Ignored }[] {
     grouped,
     labelled,
     labelledCase,
+    circle,
     designed,
     mentioned,
   ];
@@ -283,6 +296,7 @@ describe('specialization version messages (MB3)', () => {
       'versions.designUnknownRule',
       'versions.designUnknownParam',
       'versions.mentionsCompletion',
+      'versions.conditionCycle',
     ]) {
       expect(codes, code).toContain(code);
     }

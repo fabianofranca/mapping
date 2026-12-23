@@ -1,5 +1,4 @@
 import type { ComponentChildren } from 'preact';
-import { useState } from 'preact/hooks';
 import { t } from '../i18n';
 import {
   fieldLabel,
@@ -23,7 +22,7 @@ import {
 } from './DetailsExtension';
 import { useEditor } from './EditorContext';
 import type { FieldContext } from './FieldEditors';
-import { FieldGroup, HiddenFieldsLine } from './FieldGroups';
+import { FieldGroup } from './FieldGroups';
 import { Icon } from './icons';
 import { issueMessage } from './typedText';
 import type { useIssuesOf } from './useIssues';
@@ -73,7 +72,7 @@ function useVisibleInner(
   path: readonly string[],
   project: FieldContext['project'],
   annotation: FieldContext['annotation'],
-): { readonly visible: readonly SpecField[]; readonly hidden: number } {
+): readonly SpecField[] {
   const ext = useDetailsExtension();
   const issues = useFieldIssues(annotation.id);
   const resolved = typeOfAnnotation(project, annotation);
@@ -96,8 +95,7 @@ function useVisibleInner(
       hasContent(ext?.below(annotation.id, at))
     );
   };
-  const visible = field.fields.filter((inner) => shown(inner) || keep(inner));
-  return { visible, hidden: field.fields.length - visible.length };
+  return field.fields.filter((inner) => shown(inner) || keep(inner));
 }
 
 /** The ⋯ menu of the section (none in the review: its label column belongs to the change marker). */
@@ -120,7 +118,7 @@ function ObjectMenu({
   );
 }
 
-/** The inner fields of an object, with the line that shows the hidden ones: the section's body. */
+/** The inner fields of an object that show: the section's body. */
 export function ObjectBody({
   field,
   path,
@@ -128,29 +126,13 @@ export function ObjectBody({
   project,
   annotation,
 }: ObjectFieldProps) {
-  // "Show" lists every hidden subfield of the section until the selection changes (local state, per annotation).
-  const [showAllFor, setShowAllFor] = useState<string | null>(null);
-  const showAll = showAllFor === annotation.id;
-  const { visible, hidden } = useVisibleInner(field, path, project, annotation);
+  const visible = useVisibleInner(field, path, project, annotation);
   const only = useChangedOnly();
-  // "Only changed" keeps the subfields that differ, and drops the hidden-fields line.
-  const listed = (showAll ? field.fields : visible).filter((inner) =>
+  // "Only changed" keeps the subfields that differ.
+  const listed = visible.filter((inner) =>
     only.field(annotation.id, `values.${pathText([...path, inner.key])}`),
   );
-  return (
-    <>
-      {listed.map((inner) => renderInner(inner, [...path, inner.key]))}
-      {hidden > 0 && !only.on && (
-        <HiddenFieldsLine
-          count={hidden}
-          shown={showAll}
-          onToggle={() =>
-            setShowAllFor((id) => (id === annotation.id ? null : annotation.id))
-          }
-        />
-      )}
-    </>
-  );
+  return <>{listed.map((inner) => renderInner(inner, [...path, inner.key]))}</>;
 }
 
 export function ObjectField(props: ObjectFieldProps) {

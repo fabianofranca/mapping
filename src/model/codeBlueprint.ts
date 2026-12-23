@@ -19,7 +19,7 @@ import { projectIndex } from './projectIndex';
 import { isRecord } from './isRecord';
 import { instanceLabel, parseRefValue, refLabel, resolveRef, tableRows } from './refs';
 import type { SpecCode, SpecColumn, SpecField, SpecTableColumn } from './spec';
-import { conditionHolds } from './specFieldDisplay';
+import { fieldShows } from './specFieldDisplay';
 import { typeOfAnnotation, type ResolvedType } from './specLookup';
 import { resolvedPlain } from './styleResolve';
 import { siblingPositionOf, type SiblingPosition } from './siblingPosition';
@@ -196,7 +196,7 @@ function objectMapping(
   const record = isRecord(value) ? value : {};
   return Object.fromEntries(
     fields
-      .filter((inner) => conditionHolds(inner.visibleWhen, record, fields))
+      .filter((inner) => fieldShows(inner, record, fields))
       .map((inner) => [inner.key, mappingValue(p, inner, record[inner.key])]),
   );
 }
@@ -299,7 +299,7 @@ function collectSites(
   } else if (field.type === 'object') {
     const record = isRecord(value) ? value : {};
     for (const inner of field.fields) {
-      if (!conditionHolds(inner.visibleWhen, record, field.fields)) continue;
+      if (!fieldShows(inner, record, field.fields)) continue;
       collectSites(sites, inner, record[inner.key], innerAt(at, inner.key));
     }
   } else if (field.type === 'table' && at.row === null) {

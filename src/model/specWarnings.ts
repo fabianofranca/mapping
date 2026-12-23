@@ -5,8 +5,10 @@ import {
   type Spec,
   type SpecAnnotationType,
   type SpecCode,
+  type SpecColumn,
 } from './spec';
 import { isAudited } from './accessibility';
+import { conditionCircles, type SpecFieldGroup } from './specFieldDisplay';
 import { designRule } from './design/rules';
 import { designChangeEntries, ruleHasParam } from './specDesign';
 import {
@@ -48,7 +50,8 @@ export type SpecWarningCode =
   /** `design.rules[].params` names a parameter the rule does not have (a newer catalog). */
   | 'design-unknown-param'
   /** A `completion` rule of a `mentions` field whose `after` matches `@`: the people list takes the `@` (v39). */
-  | 'mentions-completion';
+  | 'mentions-completion'
+  | 'condition-cycle';
 
 export interface SpecWarning {
   readonly code: SpecWarningCode;
@@ -294,6 +297,48 @@ function labelWithoutRoleWarnings(spec: Spec): SpecWarning[] {
   return found;
 }
 
+/** The fields of one level (the type, an object or a table) and the fields inside them. */
+function levelCircles(
+  fields: readonly SpecColumn[],
+  groups: readonly SpecFieldGroup[] | undefined,
+  path: string,
+): SpecWarning[] {
+  const circles = conditionCircles(fields, groups);
+  const said = new Set<ReadonlySet<string>>();
+  return fields.flatMap((field, i) => {
+    const at = `${path}[${i}]`;
+    const own: SpecWarning[] = [];
+    const circle = circles.get(field.key);
+    if (circle && !said.has(circle)) {
+      said.add(circle);
+      own.push(
+        warning('condition-cycle', `${at}.visibleWhen`, 'versions.conditionCycle', {
+          keys: fields.flatMap((f) => (circle.has(f.key) ? [f.key] : [])).join(', '),
+        }),
+      );
+    }
+    if (field.type === 'object') {
+      own.push(...levelCircles(field.fields, undefined, `${at}.fields`));
+    } else if (field.type === 'table') {
+      own.push(...levelCircles(field.columns, undefined, `${at}.columns`));
+    }
+    return own;
+  });
+}
+
+/** `condition-cycle`: one per circle of conditions, at the first field of it (decision 43 of #5789). */
+function conditionCycleWarnings(spec: Spec): SpecWarning[] {
+  return spec.layers.flatMap((layer, li) =>
+    layer.annotationTypes.flatMap((type, ti) =>
+      levelCircles(
+        type.fields,
+        type.fieldGroups,
+        `layers[${li}].annotationTypes[${ti}].fields`,
+      ),
+    ),
+  );
+}
+
 /** An arrow-only type is not instantiated by code (the arrow has no component): it has no `code` to declare. */
 const needsCode = (type: SpecAnnotationType): boolean =>
   Object.keys(type.code ?? {}).length === 0 &&
@@ -368,6 +413,7 @@ export function specWarnings(
     ...designWarnings(spec),
     ...labelWithoutRoleWarnings(spec),
     ...mentionsCompletionWarnings(spec),
+    ...conditionCycleWarnings(spec),
   );
   return warnings;
 }

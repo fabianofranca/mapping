@@ -13,7 +13,7 @@ import { fieldDisplay, shownAt, type SpecFieldGroup } from '../model/specFieldDi
 import type { ActionResult } from '../store/history';
 import type { TableWidthScope } from '../store/tableColumns';
 import { SimpleEditor } from './FieldEditors';
-import { FieldDisplayItems, FieldGroup, HiddenFieldsLine } from './FieldGroups';
+import { FieldDisplayItems, FieldGroup } from './FieldGroups';
 import { Icon } from './icons';
 import { PersonField } from './PersonField';
 import { PropertyGrid, Property } from './PropertyGrid';
@@ -49,14 +49,9 @@ export function TypedForm({
   readOnly = false,
   widthKey,
 }: TypedFormProps) {
-  // The Playground has no editor: the collapsed groups and "Show" live here.
+  // The Playground has no editor: the collapsed groups live here.
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
-  const [showAll, setShowAll] = useState(false);
-  const none = new Set<string>();
-  const base = fieldDisplay({ fields, fieldGroups }, values, none);
-  const display = showAll
-    ? fieldDisplay({ fields, fieldGroups }, values, new Set(fields.map((f) => f.key)))
-    : base;
+  const display = fieldDisplay({ fields, fieldGroups }, values, new Set<string>());
   // An edit at a path: a top-level key goes out as is; below an object the whole top value goes out, rewritten.
   const write = (path: readonly string[], value: JsonValue) => {
     const [top, ...rest] = path;
@@ -93,13 +88,6 @@ export function TypedForm({
           />
         )}
       />
-      {base.hidden.length > 0 && (
-        <HiddenFieldsLine
-          count={base.hidden.length}
-          shown={showAll}
-          onToggle={() => setShowAll((on) => !on)}
-        />
-      )}
     </PropertyGrid>
   );
 }
@@ -241,12 +229,9 @@ function FormTable({
 function FormObject(props: FieldProps & { readonly field: ObjectFieldDef }) {
   const { field, path, values } = props;
   const [collapsed, setCollapsed] = useState(false);
-  const [showAll, setShowAll] = useState(false);
   const visible = field.fields.filter((inner) =>
     shownAt(props.schema, [...path, inner.key], values),
   );
-  const listed = showAll ? field.fields : visible;
-  const hidden = field.fields.length - visible.length;
   return (
     <FieldGroup
       name={fieldLabel(field)}
@@ -255,7 +240,7 @@ function FormObject(props: FieldProps & { readonly field: ObjectFieldDef }) {
       onToggle={() => setCollapsed((on) => !on)}
       object={{ nested: path.length > 1, fieldKey: pathText(path) }}
     >
-      {listed.map((inner) => (
+      {visible.map((inner) => (
         <TypedFormField
           {...props}
           key={inner.key}
@@ -263,13 +248,6 @@ function FormObject(props: FieldProps & { readonly field: ObjectFieldDef }) {
           path={[...path, inner.key]}
         />
       ))}
-      {hidden > 0 && (
-        <HiddenFieldsLine
-          count={hidden}
-          shown={showAll}
-          onToggle={() => setShowAll((on) => !on)}
-        />
-      )}
     </FieldGroup>
   );
 }

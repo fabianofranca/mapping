@@ -47,7 +47,7 @@ import { ReferencedByRow } from './ReferencedBy';
 import { OwnerRoleField } from './OwnerRoleField';
 import { useEditor } from './EditorContext';
 import { Button, HelpTip, IconButton, Select } from './controls';
-import { FieldDisplayItems, HiddenFieldsLine } from './FieldGroups';
+import { FieldDisplayItems } from './FieldGroups';
 import { KeyValueGrid } from './KeyValueGrid';
 import { annotationLabel } from './labels';
 import { Property, PropertyGrid } from './PropertyGrid';
@@ -110,20 +110,16 @@ function useExpandFocusedGroup(project: Project, annotation: Annotation): void {
   }, [ui, sectionsKey, focusedField]);
 }
 
-/** "Only changed" in a review keeps the changed fields and drops the hidden-fields line. */
+/** "Only changed" in a review keeps the changed fields. */
 function reviewFieldItems<F extends DisplayFieldLike>(
   items: readonly DisplayItem<F>[],
-  hiddenCount: number,
   only: ReturnType<typeof useChangedOnly>,
   annotationId: string,
 ) {
-  if (!only.on) return { items, hiddenCount };
-  return {
-    items: onlyFields(items, (f: F & { key: string }) =>
-      only.field(annotationId, `values.${f.key}`),
-    ),
-    hiddenCount: 0,
-  };
+  if (!only.on) return items;
+  return onlyFields(items, (f: F & { key: string }) =>
+    only.field(annotationId, `values.${f.key}`),
+  );
 }
 
 /** Fields of the typed annotation; nonexistent type: read-only values and "Convert". */
@@ -146,10 +142,6 @@ function TypedBody({
   const ext = useDetailsExtension();
   const only = useChangedOnly();
   const issues = useIssuesOf(annotation.id);
-  // "Show" lists every hidden field until the selection changes (local state, per annotation).
-  // The id it applies to is kept, so a new selection never renders one frame with it on.
-  const [showAllFor, setShowAllFor] = useState<string | null>(null);
-  const showAll = showAllFor === annotation.id;
   const resolved = typeOfAnnotation(project, annotation);
   useExpandFocusedGroup(project, annotation);
   // The fields resolve references on every page (stage #883, CL1): a target on another page is
@@ -203,23 +195,9 @@ function TypedBody({
   );
   const hasStyle = styleOf(project, annotation) !== undefined;
   const values = annotation.values ?? {};
-  const base = detailsFieldDisplay(type, values, keep, hasStyle, sizeFields);
-  const display = showAll
-    ? detailsFieldDisplay(
-        type,
-        values,
-        new Set(type.fields.map((f) => f.key)),
-        hasStyle,
-        sizeFields,
-      )
-    : base;
-  // "Only changed" (stage #5229, RV4, D5): in a review, only the fields with a change; the hidden line goes too.
-  const { items, hiddenCount } = reviewFieldItems(
-    display.items,
-    base.hidden.length,
-    only,
-    annotation.id,
-  );
+  const display = detailsFieldDisplay(type, values, keep, hasStyle, sizeFields);
+  // "Only changed" (stage #5229, RV4, D5): in a review, only the fields with a change.
+  const items = reviewFieldItems(display.items, only, annotation.id);
   const groupSection = (groupId: string) =>
     ({ kind: 'fieldGroup', id: `${resolved.spec.id}/${type.id}/${groupId}` }) as const;
   return (
@@ -239,15 +217,6 @@ function TypedBody({
           onToggle={(id) => toggleSection(ui, groupSection(id))}
           renderField={(field) => <TypedField key={field.key} field={field} {...ctx} />}
         />
-        {hiddenCount > 0 && (
-          <HiddenFieldsLine
-            count={hiddenCount}
-            shown={showAll}
-            onToggle={() =>
-              setShowAllFor((id) => (id === annotation.id ? null : annotation.id))
-            }
-          />
-        )}
         <OnlyChanged entityId={annotation.id} fields={['']}>
           <CodeDefinitions
             project={project}
