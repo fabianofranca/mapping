@@ -21,6 +21,7 @@
 
 ## Corrigido
 
+- An export that fails (for example, a container whose image file is missing) leaves no empty file with the chosen name.
 - A mention in a Note's Text draws as a chip again, not as "@Name".
 - **Mentions to you** and the **Last message** column of Comments show the person's current name, not the old name or the email.
 - At 900×720, the person chips of Details keep the whole names and the Details of a note no longer scrolls sideways.

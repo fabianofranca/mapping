@@ -1610,6 +1610,9 @@ export async function report(page) {
   const about = page.getByRole('region', { name: ABOUT_NAME });
   // By shortcut, not by button name: a marking may be named "Settings" too. Already open: keep it.
   if (!(await about.isVisible())) await page.keyboard.press('Control+,');
+  // The home screen has no such shortcut: Settings is the last button of its navigation.
+  if (!(await about.isVisible()))
+    await page.locator('nav.home-nav button.home-nav-item').last().click();
   let text;
   try {
     await page.evaluate(captureClipboard);

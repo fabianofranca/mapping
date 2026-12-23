@@ -3597,7 +3597,7 @@ describe('report (the text of Settings › About › Copy)', () => {
   const kept = (): unknown => Reflect.get(globalThis, '__cloudReport');
   afterEach(() => vi.unstubAllGlobals());
 
-  function fakeSettingsPage(text: string) {
+  function fakeSettingsPage(text: string, shortcutWorks = true) {
     const log: string[] = [];
     const clipboard: { writeText?: (value: string) => Promise<void> } = {};
     let open = false;
@@ -3609,6 +3609,7 @@ describe('report (the text of Settings › About › Copy)', () => {
       isVisible: async () => open,
       click: async () => {
         log.push(`click ${name}`);
+        if (name.includes('Settings')) open = true;
         if (name.includes('Copy')) await clipboard.writeText?.(text);
       },
       waitFor: async ({ state }: { state: string }) => {
@@ -3622,10 +3623,11 @@ describe('report (the text of Settings › About › Copy)', () => {
       waitForFunction: async (fn: () => unknown) => {
         if (!(await inPage(fn))) throw new Error('timeout');
       },
+      locator: (selector: string) => ({ last: () => locator(`Settings ${selector}`) }),
       keyboard: {
         press: async (key: string) => {
           log.push(`press ${key}`);
-          open = key === 'Control+,';
+          open = shortcutWorks && key === 'Control+,';
         },
       },
     };
@@ -3658,6 +3660,14 @@ describe('report (the text of Settings › About › Copy)', () => {
     a.log.length = 0;
     await expect(mod.report(a.page)).resolves.toBe('text');
     expect(a.log).not.toContain('press Control+,');
+    expect(a.isOpen()).toBe(false);
+  });
+
+  it('on the home screen, where the shortcut does nothing, clicks Settings', async () => {
+    const mod = await load();
+    const a = fakeSettingsPage('text', false);
+    await expect(mod.report(a.page)).resolves.toBe('text');
+    expect(a.log.filter((l) => l.includes('Settings'))).toHaveLength(1);
     expect(a.isOpen()).toBe(false);
   });
 
