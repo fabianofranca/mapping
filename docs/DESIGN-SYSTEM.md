@@ -150,7 +150,7 @@ Each DS component and its origin in the code. A DS name can cover several files,
 | `ReviewPreview` | `src/ui/review/ReviewPreview.tsx` | The Before and After thumbnails at one frame (`size-review-thumb`); also `RectSketch.tsx`. |
 | `ReplacementCard` | `src/ui/review/ReplacementCard.tsx` | The Replacement card of a pair; the confirmation is `ReplacementApplyDialog.tsx`. |
 | `UpdateImpact` | `src/ui/UpdateImpact.tsx` |  |
-| `CatalogPage` | `src/ui/catalog/CatalogPage.tsx` | Also `CatalogPageIndex.tsx` (the maximized "On this page" index), `CatalogView.tsx`, `Playground.tsx`, `renderer.ts` and `src/ui/markdown/Markdown.tsx`. |
+| `CatalogPage` | `src/ui/catalog/CatalogPage.tsx` | Also `CatalogPageIndex.tsx` (the maximized "On this page" index), `CatalogView.tsx`, `Playground.tsx`, `PlaygroundFields.tsx`, `renderer.ts` and `src/ui/markdown/Markdown.tsx`. |
 | `CatalogScreen` | `src/app/CatalogScreen.tsx` | Uses `src/store/libraryPreview.ts`. |
 | `CatalogWindow` | `src/ui/CatalogWindow.tsx` | Also `LibraryPalette.tsx` (with the Palette style entries, `.library-type-style`) and `useAddComponent.ts`. |
 | `CodeDefinitions` | `src/ui/CodeDefinitions.tsx` | Resolves the variant by `typeCodeDefinitions` (`src/model/codeVariants.ts`). |
@@ -261,7 +261,7 @@ Owner decision of 2026-11-08 (stage #954, item 38): the `<button>` of a **common
 | `src/ui/PerspectivePicker.tsx` | perspective trigger | select look (`.menu-trigger`) |
 | `src/ui/ZoomField.tsx` | zoom field | shows the value and goes back to 100% |
 | `src/ui/TypedFields.tsx`, `src/ui/RefCell.tsx` | `ref` field and cell | reference field with a select look (`.ref-control`) |
-| `src/ui/TypedForm.tsx`, `src/ui/table/TableGrid.tsx` | disabled `ref` field (type form and table column without a picker) | the same `.ref-control` |
+| `src/ui/TypedForm.tsx`, `src/ui/table/TableGrid.tsx` | disabled `ref` field (the style window's form and table column without a picker) | the same `.ref-control` |
 | `src/ui/table/TableGrid.tsx` | row handle | drag handle (`.grid-grip`) |
 | `src/ui/ManagePagesDialog.tsx` | row handle | drag handle (`.grid-grip`) |
 | `src/ui/catalog/CatalogView.tsx` | type, document or screen pattern in the list | list option (`.catalog-entry`) |

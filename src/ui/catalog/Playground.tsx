@@ -5,7 +5,6 @@ import {
   type Catalog,
   type CatalogEntry,
   type CatalogMode,
-  type JsonValue,
   type PeopleLookup,
   type Project,
   type Signer,
@@ -14,16 +13,17 @@ import {
   entryHugAxes,
   fittedSize,
   playgroundSizeRange,
-  projectIndex,
   rawMessage,
   type ModelMessage,
 } from '../../model';
+import { resolveSizingFields } from '../../model/components/sizing';
+import { sizingFieldKeys } from '../../model/sizeFields';
 import { createScratchProject, type ScratchProject } from '../../store/scratchProject';
 import { drawnArea } from '../../model/components/drawnArea';
 import { messageText } from '../modelMessage';
 import { Button, TextField } from '../controls';
-import { TypedForm } from '../TypedForm';
 import { drawWarningText } from './drawWarnings';
+import { PlaygroundFields, usePlaygroundPeople } from './PlaygroundFields';
 import { PreviewImage } from './PreviewImage';
 import { drawScene, playgroundScene } from './playgroundScene';
 import {
@@ -32,13 +32,11 @@ import {
   packageImageOptions,
 } from './renderer';
 
-// Catalog Playground: the type's fields (TypedForm) next to the drawing, which is redone at
+// Catalog Playground: the type's fields, with the controls of Details, next to the drawing, which is redone at
 // every change, at most once per frame. It works on a scratch project (`store/scratchProject.ts`),
 // draws like the canvas and goes from `minSize` to four times the `size` (decisions 45 to 52 of #5789).
 
 const MAX_SCALE = 4;
-/** Nobody is known: a mention and a `person` field draw the email. */
-const NO_PEOPLE: PeopleLookup = new Map();
 
 /** What the open session gives the Playground. */
 export interface PlaygroundHost {
@@ -78,7 +76,7 @@ function useScratch(
   catalog: Catalog,
   entry: CatalogEntry,
   project: Project | null,
-  author: (() => Signer | null) | undefined,
+  author: () => Signer | null,
 ): ScratchProject | null {
   const [scratch] = useState(() =>
     catalog.spec === null
@@ -87,7 +85,7 @@ function useScratch(
           spec: catalog.spec,
           entry,
           open: project,
-          ...(author === undefined ? {} : { author }),
+          author,
         }),
   );
   useEffect(() => scratch?.sync(project), [scratch, project]);
@@ -111,9 +109,15 @@ export function Playground({
   // A remote image that finishes loading (or the consent that changes) redraws the preview.
   const imagesEpoch = renderer.imagesEpoch.value + (images?.epoch ?? 0);
   const imageSource = images?.source;
-  const scratch = useScratch(catalog, entry, open, author);
+  const known = usePlaygroundPeople(peopleSignal);
+  // With nobody in the project, the first sample person also signs the scratch marking.
+  const signer = () => {
+    const person = known.sampled.peek() ? known.list.peek()[0] : undefined;
+    return author?.() ?? (person ? { name: person.name, email: person.email } : null);
+  };
+  const scratch = useScratch(catalog, entry, open, signer);
   const project = scratch?.project.value;
-  const people = peopleSignal?.value ?? NO_PEOPLE;
+  const people = known.names.value;
   const scene = useMemo(
     () =>
       scratch === null || project === undefined
@@ -193,18 +197,35 @@ export function Playground({
     [component],
   );
 
+  // The fields the component's size reads: Width and Height, below the list, are the one place for them.
+  const sizeFields = useMemo(
+    () =>
+      component === null ? new Set<string>() : sizingFieldKeys(component, entry.type),
+    [component, entry],
+  );
+
   // The page mounts the Playground only for a type with a component (`catalogPageLayout`).
   if (component === null || range === null || scratch === null) return null;
-  const values = projectIndex(scratch.project.value).annotations.get(
-    scratch.annotationId,
-  )?.values;
 
+  /** Writes the size into the number field the axis lands on with the values drawn, if it is one. */
+  const writeSizeField = (dimension: 'width' | 'height', value: number) => {
+    if (scene === null) return;
+    const { values: drawnValues, instance } = scene;
+    const key = resolveSizingFields(
+      scene.entry.component ?? component,
+      drawnValues,
+      instance.tokens,
+    )[dimension];
+    if (entry.type.fields.some((f) => f.key === key && f.type === 'number'))
+      scratch.write(key!, value);
+  };
   const setDimension = (dimension: 'width' | 'height') => (text: string) => {
     const n = Number(text);
     if (text.trim() === '' || !Number.isFinite(n)) return false;
     const typed = { ...size, [dimension]: n };
     const fixed = clampPlaygroundSize(component, typed, MAX_SCALE)[dimension];
     setManual((current) => ({ ...current, [dimension]: fixed }));
+    writeSizeField(dimension, fixed);
     return true;
   };
   const reset = () => {
@@ -215,12 +236,13 @@ export function Playground({
   return (
     <div class="catalog-playground">
       <div class="catalog-playground-form">
-        <TypedForm
-          fields={entry.type.fields}
-          fieldGroups={entry.type.fieldGroups}
-          widthKey={{ specId, typeId: entry.type.id }}
-          values={values ?? {}}
-          onChange={(key: string, value: JsonValue) => scratch.write(key, value)}
+        <PlaygroundFields
+          scratch={scratch}
+          catalog={catalog}
+          entry={entry}
+          people={known}
+          hasProject={open !== null}
+          sizeFields={sizeFields}
         />
         <div class="catalog-playground-size">
           <TextField

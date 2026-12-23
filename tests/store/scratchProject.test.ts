@@ -96,6 +96,22 @@ describe('createScratchProject', () => {
     expect(scratch.store.referencedImageFiles().size).toBe(0);
   });
 
+  it('adds the samples the project does not have, and drops them once it has its own', () => {
+    const scratch = scratchOf(null);
+    const p = scratch.project.value;
+    expect(p.styles).toHaveLength(1);
+    expect(p.tags).toHaveLength(3);
+    const id = scratch.annotationId;
+    expect(scratch.actions.applyStyle(id, p.styles![0]!.id).ok).toBe(true);
+    expect(scratch.actions.assignTag(id, 'tags', p.tags![0]!.id).ok).toBe(true);
+    const next = openProject();
+    scratch.sync(next);
+    expect(scratch.project.value.styles).toEqual(next.styles);
+    expect(scratch.project.value.tags).toEqual(next.tags);
+    expect(annotationOf(scratch).style).toBeUndefined();
+    expect(annotationOf(scratch).values?.tags).toEqual([]);
+  });
+
   it('a change of the open project remakes the copy and keeps what was tried', () => {
     const open = openProject();
     const scratch = scratchOf(open);

@@ -18,6 +18,7 @@ import {
 } from '../model';
 import { createProjectStore, type ProjectStore } from './history';
 import { createProjectActions, type ProjectActions } from './project';
+import { isSample, withoutGoneSamples, withSamples } from './scratchSamples';
 
 // The Catalog Playground's scratch project (stage #5789, decisions 45 to 47): a project store in memory, with no
 // session, file or app undo, holding a copy of the open project (or an empty one with the library applied) plus one
@@ -98,7 +99,8 @@ function baseOf(options: ScratchOptions, open: Project | null, pageId: string): 
   const applied = from.specializations.some((s) => s.id === spec.id)
     ? from
     : applySpecialization(from, spec);
-  return createPage(applied, { id: pageId, name: `scratch-${pageId}` });
+  const sampled = withSamples(applied, { specId: spec.id, typeId: entry.type.id }, open);
+  return createPage(sampled, { id: pageId, name: `scratch-${pageId}` });
 }
 
 /** The annotation's layer in this copy. */
@@ -107,12 +109,13 @@ function layerIdOf(p: Project, options: ScratchOptions): string {
   return projectLayerFor(p, spec.id, entry.layerId)?.id ?? entry.layerId;
 }
 
+/** What the person added: not the source's, and not a sample (the copy makes those again). */
 function addedSince<T extends { readonly id: string }>(
   now: readonly T[] | undefined,
   source: readonly T[] | undefined,
 ): readonly T[] {
   const known = new Set((source ?? []).map((item) => item.id));
-  return (now ?? []).filter((item) => !known.has(item.id));
+  return (now ?? []).filter((item) => !known.has(item.id) && !isSample(item.id));
 }
 
 /** The copy with what was tried back in it; an empty list is never written. */
@@ -120,12 +123,15 @@ function withTried(base: Project, tried: Tried, options: ScratchOptions): Projec
   const annotation = { ...tried.annotation, layerId: layerIdOf(base, options) };
   const styles = [...(base.styles ?? []), ...tried.styles];
   const tags = [...(base.tags ?? []), ...tried.tags];
-  return {
+  const made: Project = {
     ...base,
     ...(tried.styles.length > 0 ? { styles } : {}),
     ...(tried.tags.length > 0 ? { tags } : {}),
     markings: [...base.markings, tried.marking],
-    annotations: [...base.annotations, annotation],
+  };
+  return {
+    ...made,
+    annotations: [...base.annotations, withoutGoneSamples(annotation, made)],
   };
 }
 

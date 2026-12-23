@@ -1,5 +1,5 @@
 import { createContext, type ComponentChildren } from 'preact';
-import { effect, signal, type Signal } from '@preact/signals';
+import { effect, signal, type ReadonlySignal, type Signal } from '@preact/signals';
 import { useContext, useEffect, useMemo } from 'preact/hooks';
 import type { HistoryInfo, OpenProject } from '../app/controller';
 import {
@@ -13,7 +13,14 @@ import {
 } from '../app/historyCarry';
 import { isCommitView } from '../app/historyView';
 import type { CanvasController } from '../canvas/CanvasController';
-import type { AnnotationTypeRef, PageAnchorCrossing, PageArrowCrossing } from '../model';
+import type {
+  AnnotationTypeRef,
+  ComponentCatalog,
+  PageAnchorCrossing,
+  PageArrowCrossing,
+  SpecField,
+  Thread,
+} from '../model';
 import { createCanvasViewState, type CanvasViewState } from '../canvas/viewState';
 import { createEditorDerived, type EditorDerived } from '../store/derived';
 import { createDesignAudit, type DesignAuditStore } from '../store/designAudit';
@@ -30,7 +37,23 @@ import { createEditorUi, hideToast, showToast, type EditorUi } from '../store/ui
 import { t } from '../i18n';
 import { attachCanvasFilterPersistence } from '../store/canvasFilter';
 import { bindShownPeople } from '../store/peopleLookup';
+import type { PeopleStore } from '../store/people';
+import type { ScratchProject } from '../store/scratchProject';
 import { attachViewDrawingModePersistence } from '../store/viewDrawingMode';
+
+/**
+ * The Catalog Playground's scratch (decisions 17, 48 and 50 of #5789): the controls of Details work on a project in
+ * memory, with no menu, no "Configure…" and no pending item.
+ */
+export interface ScratchFlag {
+  /** A real project is behind the copy; without one a `ref` has nothing to point at. */
+  readonly hasProject: boolean;
+  /** A `table` field, or a table inside an object, edited in place. */
+  readonly renderTable: (
+    field: Extract<SpecField, { type: 'table' }>,
+    path: readonly string[],
+  ) => ComponentChildren;
+}
 
 /** Everything the editor components share, without going through props. */
 /**
@@ -87,6 +110,8 @@ export interface EditorContextValue {
    * the person changed since. `null` for a project's own editor and for a view with no carry.
    */
   readonly applied: HistoryViewState | null;
+  /** Set only in the Catalog Playground (`createScratchContextValue`). */
+  readonly scratch?: ScratchFlag;
 }
 
 /** One full sentence per piece the commit lacks (decision 8). */
@@ -265,6 +290,55 @@ export function createEditorContextValue(
   };
 }
 
+export interface ScratchContextInput extends ScratchFlag {
+  readonly scratch: ScratchProject;
+  readonly ui: EditorUi;
+  /** The library of the type: its icons. */
+  readonly catalog: ComponentCatalog;
+  /** The people the controls list: the project's own or the samples. */
+  readonly people: Pick<PeopleStore, 'list' | 'photoUrl'>;
+  readonly threads: ReadonlySignal<readonly Thread[]>;
+}
+
+/**
+ * The context the controls of Details read in the Catalog Playground: only what they use, over the scratch project.
+ * Anything else is absent, so a control that reaches further fails here and not on the real project.
+ */
+export function createScratchContextValue({
+  scratch,
+  ui,
+  catalog,
+  people,
+  threads,
+  hasProject,
+  renderTable,
+}: ScratchContextInput): EditorContextValue {
+  const { project, actions, store } = scratch;
+  const value = {
+    actions,
+    store,
+    ui,
+    review: {
+      proposalId: signal(null),
+      derived: { shownProject: project, shownAcrossPages: project },
+    },
+    derived: {
+      issues: signal(new Map()),
+      inactiveFields: signal(new Map()),
+      catalog: signal(catalog),
+    },
+    session: {
+      people,
+      threads: { list: threads },
+      proposals: { list: signal([]) },
+      storage: { folderName: undefined },
+      page: { openId: () => null },
+    },
+    scratch: { hasProject, renderTable },
+  };
+  return value as unknown as EditorContextValue;
+}
+
 export const EditorContext = createContext<EditorContextValue | null>(null);
 
 /** One context (and a new UI state) per open project. */
@@ -309,6 +383,11 @@ export function EditorProvider({
 /** The editor's context, or `null` outside the editor (the Catalog Playground has no project). */
 export function useOptionalEditor(): EditorContextValue | null {
   return useContext(EditorContext);
+}
+
+/** The scratch flag of the Catalog Playground; `undefined` in the editor. */
+export function useScratchFlag(): ScratchFlag | undefined {
+  return useContext(EditorContext)?.scratch;
 }
 
 export function useEditor(): EditorContextValue {
