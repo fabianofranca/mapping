@@ -1,4 +1,4 @@
-import { useId, useState } from 'preact/hooks';
+import { useId } from 'preact/hooks';
 import { t } from '../../i18n';
 import {
   fieldLabel,
@@ -11,14 +11,14 @@ import {
 } from '../../model';
 import { isRecord } from '../../model/isRecord';
 import { getIn, pathText } from '../../model/objectPath';
-import { conditionHolds } from '../../model/specFieldDisplay';
+import { fieldShows } from '../../model/specFieldDisplay';
 import { rowObjectSection } from '../../store/tableWindow';
 import { isSectionCollapsed, toggleSection } from '../../store/ui';
 import { Button } from '../controls';
 import { useEditor } from '../EditorContext';
 import { useFieldActions, useFieldIssues } from '../fieldActions';
 import { SimpleEditor, StringEditor, type FieldContext } from '../FieldEditors';
-import { FieldGroup, HiddenFieldsLine } from '../FieldGroups';
+import { FieldGroup } from '../FieldGroups';
 import { useIconSetOf } from '../IconPickerField';
 import { Icon } from '../icons';
 import { Property, PropertyGrid } from '../PropertyGrid';
@@ -154,11 +154,10 @@ function listedFields(
   field: ObjectColumn,
   record: Readonly<Record<string, unknown>>,
   hasIssue: (inner: SpecColumn) => boolean,
-): { readonly visible: readonly SpecColumn[]; readonly hidden: number } {
-  const visible = field.fields.filter(
-    (inner) => conditionHolds(inner.visibleWhen, record, field.fields) || hasIssue(inner),
+): readonly SpecColumn[] {
+  return field.fields.filter(
+    (inner) => fieldShows(inner, record, field.fields) || hasIssue(inner),
   );
-  return { visible, hidden: field.fields.length - visible.length };
 }
 
 function recordAt(
@@ -174,15 +173,13 @@ function ObjectSection(props: InnerProps & { readonly field: ObjectColumn }) {
   const { field, path, annotation, project, rootKey, row } = props;
   const { ui } = useEditor();
   const issues = useFieldIssues(annotation.id);
-  const [showAll, setShowAll] = useState(false);
   const resolved = typeOfAnnotation(project, annotation);
   const key = pathText(path);
   const mine = issues.filter((i) => i.rowId === row._id && i.key === rootKey);
   const pending = mine.some((i) => isInside(i.column, key) && i.code !== 'unknown-field');
-  const { visible, hidden } = listedFields(field, recordAt(row, path), (inner) =>
+  const listed = listedFields(field, recordAt(row, path), (inner) =>
     mine.some((i) => isInside(i.column, pathText([...path, inner.key]))),
   );
-  const listed = showAll ? field.fields : visible;
   const section = rowObjectSection(
     resolved?.spec.id ?? '',
     resolved?.type.id ?? '',
@@ -202,13 +199,6 @@ function ObjectSection(props: InnerProps & { readonly field: ObjectColumn }) {
       {listed.map((inner) => (
         <PaneField key={inner.key} {...props} field={inner} path={[...path, inner.key]} />
       ))}
-      {hidden > 0 && (
-        <HiddenFieldsLine
-          count={hidden}
-          shown={showAll}
-          onToggle={() => setShowAll((on) => !on)}
-        />
-      )}
     </FieldGroup>
   );
 }

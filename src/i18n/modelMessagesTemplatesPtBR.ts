@@ -717,6 +717,8 @@ export const templatePtBR: {
   'model.versions.designUnknownParam': 'a regra "{id}" não tem o parâmetro "{name}"',
   'model.versions.mentionsCompletion':
     'o @ deste campo abre a lista de pessoas; a regra de completion que casa com @ não é oferecida',
+  'model.versions.conditionCycle':
+    'as condições de {keys} dependem umas das outras: com todos ocultos, todos aparecem',
   'model.versions.fieldNew': 'o campo "{key}" do tipo "{typeId}" é novo',
   'model.versions.columnNew':
     'a coluna "{key}" do campo "{table}" do tipo "{typeId}" é nova',

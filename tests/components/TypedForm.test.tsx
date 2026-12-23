@@ -169,18 +169,15 @@ describe('TypedForm — field groups and conditional display (stage #2918, FG3)'
     { id: 'g', name: 'Group G', visibleWhen: { variant: 'html' } },
   ] as const;
 
-  it('hides the groups and conditional fields and counts them in the line', async () => {
+  it('hides the groups and conditional fields, with no hidden-fields line', async () => {
     const onChange = vi.fn();
     render(
       <TypedForm fields={grouped} fieldGroups={groups} values={{}} onChange={onChange} />,
     );
     expect(screen.queryByRole('button', { name: /Show or hide/ })).toBeNull();
     expect(screen.queryByLabelText('a')).toBeNull();
-    expect(screen.getByText('3 hidden fields')).toBeTruthy();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Show' }));
-    expect(screen.getByLabelText('a')).toBeTruthy();
-    expect(screen.getByLabelText('c')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Show or hide Group G' })).toBeTruthy();
+    expect(screen.queryByText(/hidden fields?/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(Show|Hide)$/ })).toBeNull();
   });
 
   it('shows the group with a collapsible subheading when the condition holds', async () => {
@@ -328,12 +325,13 @@ describe('TypedForm with an object field (decision 25 of #4557)', () => {
     });
   });
 
-  it('collapses the section and lists the hidden subfields with Show', async () => {
+  it('collapses the section, with no hidden-fields line in an object', async () => {
     const { user } = setupObject({ variant: { kind: 'initial' } });
     await user.click(screen.getByRole('button', { name: 'Show or hide variant' }));
     expect(screen.queryByLabelText('label')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Show or hide variant' }));
-    await user.click(screen.getByRole('button', { name: 'Show' }));
-    expect(screen.getByLabelText('url')).toBeTruthy();
+    expect(screen.queryByText(/hidden fields?/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(Show|Hide)$/ })).toBeNull();
+    expect(screen.queryByLabelText('url')).toBeNull();
   });
 });
