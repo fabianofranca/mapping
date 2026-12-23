@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/preact';
-import { act } from '@testing-library/preact';
+import { act, waitFor } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   PROPOSAL_MERGE_FORMAT_VERSION,
@@ -11,8 +11,21 @@ import {
   type Project,
   type Proposal,
 } from '../../../src/model';
+import {
+  hideToolWindow,
+  isToolWindowAvailable,
+  leaveBottomReview,
+  leaveChangesReviewLayout,
+  openToolWindows,
+  openWindowOf,
+  showToolWindow,
+} from '../../../src/store/toolWindows';
+import { openReviewIn } from '../../../src/ui/review/useReviewCommands';
 import { t } from '../../../src/i18n';
 import { locale } from '../../../src/store/settings';
+import { useReviewSync } from '../../../src/app/useReviewSync';
+import { EditorPanel } from '../../../src/app/EditorPanel';
+import type { EditorDialogs } from '../../../src/app/useEditorDialogs';
 import { EditorContext } from '../../../src/ui/EditorContext';
 import { ImageCompare } from '../../../src/ui/review/ImageCompare';
 import {
@@ -27,6 +40,7 @@ import {
   PanelWithShortcuts,
   firstImport,
   openReviewHarness,
+  renderInEditor,
   rv3OpenField,
   showReviewPanel,
 } from './reviewHarness';
@@ -35,6 +49,13 @@ import {
 // 25): the views, Take theirs / Keep ours, the value labels, the "Not in …" notices and the level
 // hint. An ordinary proposal keeps Before / After. pt-BR kept in the locale checks: the owner's
 // decision P3 words (Nosso / Deles, Usar o deles / Manter o nosso).
+
+const panelProps = () => ({
+  busy: false,
+  dialogs: {} as EditorDialogs,
+  onReplace: () => {},
+  onGoToAnnotation: () => {},
+});
 
 vi.mock('../../../src/canvas/PreviewHost', () => ({
   PreviewHost: () => <div class="preview-host-stub" />,
@@ -151,23 +172,23 @@ describe('the decision of a conflicting field', () => {
     return { h, pop: rv3OpenField() };
   }
 
-  // The per-field control of a merge is Ours | Theirs (stage #5229 RV6, `mergeSide.test.tsx`), not
-  // accept/reject: the panel shows the previous value and no Take theirs / Keep ours buttons.
-  it('a conflicting field of a merge shows its previous value and no accept/reject buttons', async () => {
+  // The per-field control of a merge is the list of options (stage #5731, decision 74, `mergeOptions.test.tsx`), not
+  // accept/reject and with no struck "Before".
+  it('a conflicting field of a merge lists the values and has no accept/reject buttons', async () => {
     const { pop } = await openName();
-    expect(pop.querySelector('.field-change-before del')?.textContent).not.toBe('');
+    expect(pop.querySelector('.field-change-before')).toBeNull();
+    expect(within(pop).getByRole('radiogroup', { name: 'Name' })).toBeTruthy();
     expect(within(pop).queryByRole('button', { name: /: Name$/ })).toBeNull();
     expect(pop.textContent).not.toContain('Overwrite');
     expect(pop.textContent).not.toContain('Keep current');
   });
 
-  it('pt-BR: the previous value of a merge field says "Antes"', async () => {
+  it('pt-BR: the list of a merge field says "Base" and no "Antes"', async () => {
     locale.value = 'pt-BR';
     const { pop } = await openName();
-    expect(pop.querySelector('.field-change-label')?.textContent).toBe(
-      t('review.fieldChange.before'),
-    );
-    expect(pop.querySelector('.field-change-before del')).not.toBeNull();
+    expect(pop.textContent).toContain('Base: ');
+    expect(pop.textContent).not.toContain(t('review.fieldChange.before'));
+    expect(pop.querySelector('del')).toBeNull();
   });
 });
 
@@ -219,9 +240,10 @@ describe('the item preview and the image comparison', () => {
       { form: false },
     );
     // One side at a time (D6): Ours / Theirs, Theirs by default (D25), no Before / After.
-    expect(screen.getByRole('button', { name: 'Ours' })).toBeTruthy();
+    const preview = within(document.querySelector<HTMLElement>('.review-preview')!);
+    expect(preview.getByRole('button', { name: 'Ours' })).toBeTruthy();
     expect(
-      screen.getByRole('button', { name: 'Theirs' }).getAttribute('aria-pressed'),
+      preview.getByRole('button', { name: 'Theirs' }).getAttribute('aria-pressed'),
     ).toBe('true');
     expect(screen.getByRole('img', { name: /^Theirs: / })).toBeTruthy();
     expect(document.body.textContent ?? '').not.toMatch(/\bBefore\b|\bAfter\b/);
@@ -263,5 +285,76 @@ describe('the level hint', () => {
     await showReviewPanel({ proposals: [ordinary] }, { level: 'proposal', id: null });
     const plain = document.querySelector('.review-header')?.textContent ?? '';
     expect(plain).toContain('accepting overwrites the current value');
+  });
+});
+
+describe('what a review opens (#5731, decision 35)', () => {
+  beforeEach(() => {
+    hideToolWindow('proposals');
+    hideToolWindow('details');
+  });
+
+  it('a merge review opens Details and Changes, and no Proposals', async () => {
+    const { project, proposal } = mergeScenario();
+    const h = await openReviewHarness({ project, proposals: [proposal] });
+    renderInEditor(h, <EditorPanel {...panelProps()} />);
+    act(() => {
+      expect(openReviewIn(h.context, 'P1')).toBe(true);
+    });
+    expect(openToolWindows.value.has('details')).toBe(true);
+    expect(openToolWindows.value.has('changes')).toBe(true);
+    expect(openToolWindows.value.has('proposals')).toBe(false);
+  });
+
+  it('an agent proposal still opens Proposals', async () => {
+    const h = await openReviewHarness({ proposals: [richScenario('P1').proposal] });
+    act(() => {
+      expect(openReviewIn(h.context, 'P1')).toBe(true);
+    });
+    expect(openToolWindows.value.has('proposals')).toBe(true);
+  });
+});
+
+describe('giving the bottom panel back with Details closed (#5731, decision 33)', () => {
+  // The memory is module state: the tests above unmount the panel with a merge still open.
+  beforeEach(() => {
+    leaveBottomReview();
+    leaveChangesReviewLayout();
+  });
+
+  function Sync() {
+    useReviewSync();
+    return null;
+  }
+
+  async function reviewing() {
+    const { project, proposal } = mergeScenario();
+    const h = await openReviewHarness({ project, proposals: [proposal] });
+    showToolWindow('list');
+    const sync = renderInEditor(h, <Sync />, { form: false });
+    const panel = renderInEditor(h, <EditorPanel {...panelProps()} />, { form: false });
+    act(() => {
+      expect(h.review.open('P1').ok).toBe(true);
+    });
+    await waitFor(() => expect(openWindowOf('bottom')).toBeNull());
+    // Details closed: its panel is no longer there to notice the end of the review.
+    panel.unmount();
+    return { h, sync };
+  }
+
+  it('the review closing restores it', async () => {
+    const { h } = await reviewing();
+    act(() => {
+      h.review.close();
+    });
+    expect(openWindowOf('bottom')).toBe('list');
+    expect(isToolWindowAvailable('changes')).toBe(false);
+  });
+
+  it('the project closing restores it', async () => {
+    const { sync } = await reviewing();
+    sync.unmount();
+    await waitFor(() => expect(openWindowOf('bottom')).toBe('list'));
+    expect(isToolWindowAvailable('changes')).toBe(false);
   });
 });

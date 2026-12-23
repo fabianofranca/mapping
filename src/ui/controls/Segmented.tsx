@@ -15,6 +15,8 @@ export interface SegmentedItem<T extends string> {
   readonly disabled?: boolean;
   /** Tooltip text when it differs from the label (e.g. why the item is disabled). */
   readonly tooltip?: string;
+  /** Id of the text that describes the item (e.g. why it is disabled). */
+  readonly describedBy?: string;
 }
 
 interface SegmentedProps<T extends string> {
@@ -98,6 +100,7 @@ function SegmentedButton<T extends string>({
       aria-pressed={pressed}
       aria-label={text ? undefined : item.label}
       aria-keyshortcuts={ariaKeys(item.shortcut)}
+      aria-describedby={item.describedBy}
       title={textTitle(text, item.label)}
       disabled={disabled}
       onClick={onSelect}

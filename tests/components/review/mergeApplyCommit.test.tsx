@@ -1,9 +1,16 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PROPOSAL_MERGE_FORMAT_VERSION, type Proposal } from '../../../src/model';
+import {
+  PROPOSAL_MERGE_FORMAT_VERSION,
+  buildMergeProposal,
+  mergeProjects,
+  renameMarking,
+  type Proposal,
+} from '../../../src/model';
 import { locale } from '../../../src/store/settings';
 import type { MergeInProgressState } from '../../../src/store/gitHistory';
 import { ReviewBar } from '../../../src/ui/review/ReviewBar';
+import { sampleProject } from '../../model/fixtures';
 import { decided } from '../../model/proposalFixtures';
 import { richScenario } from '../../store/proposalHarness';
 import { DEFAULT_PLAN, fakeHistory } from '../history/historyFake';
@@ -79,7 +86,8 @@ async function open(decision: 'accepted' | 'rejected' | null, asMerge = false) {
 
 const applyCommit = () =>
   document.querySelector<HTMLButtonElement>('[data-review-apply-commit]');
-const plainApply = () => screen.queryByRole('button', { name: /^Apply accepted/ });
+const plainApply = () =>
+  screen.queryByRole('button', { name: /^Apply (accepted|choices)/ });
 
 describe('Conclude merge… leaves no proposal behind (stage #5229, RV9, D32/D33)', () => {
   it('applies, then writes the line and removes the folder, then opens the commit dialog', async () => {
@@ -205,34 +213,34 @@ describe('Conclude merge… leaves no proposal behind (stage #5229, RV9, D32/D33
 });
 
 describe('Apply and commit…', () => {
-  it('a review with no merge in progress keeps Apply accepted', async () => {
+  it('a review with no merge in progress keeps the plain Apply', async () => {
     connect(null);
     await open('accepted');
     expect(applyCommit()).toBeNull();
     expect(plainApply()).not.toBeNull();
   });
 
-  it('a project without History keeps Apply accepted', async () => {
+  it('a project without History keeps the plain Apply', async () => {
     mocks.history = null;
     await open('accepted');
     expect(applyCommit()).toBeNull();
     expect(plainApply()).not.toBeNull();
   });
 
-  it('a merge that names another proposal keeps Apply accepted', async () => {
+  it('a merge that names another proposal keeps the plain Apply', async () => {
     connect({ ...MERGE, proposalId: 'other' });
     await open('accepted');
     expect(applyCommit()).toBeNull();
     expect(plainApply()).not.toBeNull();
   });
 
-  it('a merge from the terminal (no proposal) keeps Apply accepted', async () => {
+  it('a merge from the terminal (no proposal) keeps the plain Apply', async () => {
     connect({ ...MERGE, ownMerge: false, proposalId: null });
     await open('accepted');
     expect(applyCommit()).toBeNull();
   });
 
-  it('replaces Apply accepted for the merge proposal, disabled while a conflict is undecided', async () => {
+  it('replaces the plain Apply for the merge proposal, disabled while a conflict is undecided', async () => {
     connect(MERGE);
     await open(null);
     const button = applyCommit() as HTMLButtonElement;
@@ -277,13 +285,13 @@ describe('Apply and commit…', () => {
     expect(document.querySelector('[data-commit-merge]')).toBeNull();
   });
 
-  it('a merge proposal the app never saw a merge for (rebase, cherry-pick) keeps Apply accepted enabled', async () => {
+  it('a merge proposal the app never saw a merge for (rebase, cherry-pick) keeps the plain Apply enabled', async () => {
     connect(null);
     await open('accepted', true);
     expect((plainApply() as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it('G3: with the merge already concluded Apply accepted is disabled and the notice says why', async () => {
+  it('G3: with the merge already concluded Apply is disabled and the notice says why', async () => {
     connect(MERGE).set.mergeInProgress(null);
     await open('accepted', true);
     const button = plainApply() as HTMLButtonElement;
@@ -406,5 +414,54 @@ describe('an ended restore review concludes like a merge, with no line (stage #5
       expect(history.spies.addPendingConclusion).toHaveBeenCalledWith(RID, false),
     );
     expect(history.spies.concludeMerge).not.toHaveBeenCalled();
+  });
+});
+
+describe('Conclude merge… with an unsaved draft (stage #5731, decision 82)', () => {
+  async function openWithDraft() {
+    connect(MERGE);
+    const base = sampleProject();
+    const result = mergeProjects(
+      base,
+      renameMarking(base, 'M1', 'Ours M1'),
+      renameMarking(base, 'M1', 'Theirs M1'),
+    );
+    if ('refused' in result) throw new Error('merge refused');
+    const proposal = {
+      ...buildMergeProposal(result, { id: 'P1', createdAt: '2026-11-29T12:00:00.000Z' }),
+      baseRevision: 3,
+    };
+    const h = await openReviewHarness({
+      project: result.project,
+      proposals: [proposal],
+      files,
+    });
+    h.review.open('P1');
+    renderInEditor(h, <ReviewBar onExit={() => {}} />);
+    const id = [...h.review.derived.conflictIds.value][0] as string;
+    await act(async () => {
+      await h.review.decide({ level: 'change', id }, 'accepted');
+    });
+    act(() => h.review.openDraft(id));
+    act(() => h.review.select({ level: 'proposal', id: null }));
+    return { h, id };
+  }
+
+  it('the button goes to the draft, says so and concludes nothing', async () => {
+    const { h, id } = await openWithDraft();
+    fireEvent.click(applyCommit() as HTMLButtonElement);
+    await flush();
+    expect(h.review.selected.value).toEqual({ level: 'change', id });
+    expect(h.review.markRequest.value?.changeId).toBe(id);
+    expect(h.ui.toast.value).toBe('Save or cancel your edit first');
+    expect(h.review.derived.proposal.value?.status).toBe('open');
+    expect(h.review.drafts.value.has(id)).toBe(true);
+  });
+
+  it('once the draft is gone it concludes', async () => {
+    const { h, id } = await openWithDraft();
+    act(() => h.review.dropDraft(id));
+    fireEvent.click(applyCommit() as HTMLButtonElement);
+    await waitFor(() => expect(h.review.derived.proposal.value?.status).toBe('applied'));
   });
 });

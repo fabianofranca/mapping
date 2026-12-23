@@ -141,6 +141,14 @@
   color: var(--color-text);
 }
 
+.decision-mark[data-tone='merge'] {
+  color: var(--color-accent);
+}
+
+.decision-mark[data-tone='merge'][data-state='none'] {
+  color: var(--color-text-muted);
+}
+
 .decision-mark-dashed {
   stroke-dasharray: 2.1 2.1;
 }
@@ -582,22 +590,29 @@
   background: var(--color-danger);
 }
 
+.review-progress-chosen {
+  background: var(--color-accent);
+}
+
 /* ---------- ReviewBar (40px, below the main bar) ---------- */
+/* What does not fit (wider fonts, a longer language) goes to a second line instead of being cut. */
 .review-bar {
   flex: none;
   display: flex;
   align-items: center;
   gap: var(--space-3);
   min-width: 0;
-  height: var(--size-stripe);
-  padding: 0 var(--space-2) 0 var(--space-3);
+  flex-wrap: wrap;
+  min-height: var(--size-stripe);
+  padding: var(--space-0-5) var(--space-2) var(--space-0-5) var(--space-3);
   background: var(--color-selection);
   border-bottom: 1px solid var(--color-accent);
 }
 
+/* The minimum holds the REVIEW badge: the progress bar gives up its width first (stage #5731, CL1). */
 .review-bar-id {
   flex: 1;
-  min-width: 0;
+  min-width: calc(4 * var(--space-6));
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -622,11 +637,19 @@
   white-space: nowrap;
 }
 
+/* A grid, so that a narrow window takes the width from the progress bar alone. */
 .review-bar-stats {
-  flex: none;
-  display: flex;
+  flex: 0 1 auto;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: minmax(var(--space-6), calc(5 * var(--space-6)));
+  grid-auto-columns: max-content;
   align-items: center;
   gap: var(--space-3);
+}
+
+.review-bar-stats .review-progress {
+  width: auto;
 }
 
 .review-stat {
@@ -648,6 +671,7 @@
 .review-bar-actions {
   flex: none;
   display: flex;
+  margin-left: auto;
   align-items: center;
   gap: var(--space-1-5);
 }
@@ -658,6 +682,12 @@
   gap: var(--space-1);
   font: var(--t-text-small);
   white-space: nowrap;
+}
+
+/* A terminal merge's help takes its own line. */
+.review-bar-help {
+  flex-basis: 100%;
+  white-space: normal;
 }
 
 .review-bar-problem {
@@ -879,9 +909,13 @@
   flex-wrap: nowrap;
 }
 
+/* The list under Changes wraps a hint that does not fit the window (stage #5731, CL1). */
+.review-footer-compact span {
+  white-space: nowrap;
+}
+
 .review-footer span {
   display: inline-flex;
-  white-space: nowrap;
   align-items: center;
   gap: var(--space-1);
 }
@@ -1619,7 +1653,6 @@
 .review-panel .layer-group-head > .tooltip-anchor,
 .review-panel .annotation-header .tooltip-anchor:has(.icon-button-danger),
 .review-panel .grid-foot,
-.review-panel .table-field-head > .button,
 .review-panel .child-actions {
   display: none;
 }
@@ -2324,6 +2357,7 @@ del.identity-name {
 
 .change-inline-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-1-5);
@@ -2346,6 +2380,24 @@ del.identity-name {
   padding-left: var(--space-2);
   border-radius: var(--radius-sm);
   cursor: pointer;
+}
+
+/* A field a merge brought in with no conflict (stage #5731, decision 90): a thin blue bar, no background. A field
+   with no value cell (a pair, the annotation header, a table) draws the bar on the box of the value. */
+.props-value:has(> [data-incoming]) {
+  border-left: 2px solid var(--color-accent);
+  padding-left: var(--space-2);
+  cursor: pointer;
+}
+
+:not(.props-value) > .merge-value[data-incoming] {
+  border-left: 2px solid var(--color-accent);
+}
+
+.merge-options-title {
+  margin: 0;
+  font: var(--t-micro);
+  color: var(--color-text-muted);
 }
 
 /* A disabled control takes no click in the browser: the click goes through it to the cell. */
@@ -2428,7 +2480,8 @@ del.identity-name {
   font-weight: 600;
 }
 
-.changes-row-side {
+.changes-row-side,
+.changes-row-state {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -2441,15 +2494,62 @@ del.identity-name {
   border-radius: var(--radius-full);
 }
 
+/* The decision of a row of a restore review (stage #5731, decision 39): Undecided and Mixed stay muted. */
+.changes-row-state[data-decision='accepted'] {
+  color: var(--color-success);
+  background: var(--color-success-bg);
+}
+
+.changes-row-state[data-decision='rejected'] {
+  color: var(--color-danger);
+  background: var(--color-danger-bg);
+}
+
+/* A merge row has two lines (stage #5731, decision 44): the text, then its place and the side. */
+.changes-row.changes-row-two {
+  height: auto;
+  min-height: var(--row-height);
+  padding-block: var(--space-0-5);
+}
+
+.changes-row-state {
+  margin-left: auto;
+}
+
+.changes-row-line2 {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  padding-left: calc(var(--size-icon) + var(--space-1-5));
+}
+
+.changes-row-place {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font: var(--t-text-small);
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.changes-row-line2 .changes-row-side {
+  margin-left: auto;
+}
+
+/* Readable in both themes (stage #5731, decision 56); No choice and Mixed keep the muted pair. */
 .changes-row-side[data-merge-side='ours'],
-.changes-row-side[data-merge-side='theirs'] {
-  color: var(--color-accent-text);
+.changes-row-side[data-merge-side='theirs'],
+.changes-row-side[data-merge-side='edited'] {
+  color: var(--color-accent);
   background: var(--color-selection);
 }
 
-.changes-row-side[data-merge-side='mixed'] {
-  color: var(--color-warning);
-  background: var(--color-warning-bg);
+/* A selected row already has the selection background. */
+.changes-row.is-selected .changes-row-side {
+  background: var(--color-bg);
 }
 
 /* The merge-waiting notice sits in the top-left corner, clear of the proposal notices on the right. */
@@ -2466,37 +2566,185 @@ del.identity-name {
   margin-top: var(--space-2);
 }
 
-.merge-edit-sides {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: var(--space-0-5) var(--space-2);
-  margin: 0;
-  font: var(--t-micro);
-  color: var(--color-text-muted);
-}
-
-.merge-edit-sides dt {
-  font-weight: 600;
-}
-
-.merge-edit-sides dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
 .merge-edit-actions {
   display: flex;
   gap: var(--space-2);
 }
 
-.merge-edited-badge {
+/* ---------- Merge review: the look of a value by its field's type (stage #5731, decisions 70 to 72) ---------- */
+.value-look {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.value-look-row {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  height: calc(var(--size-icon) + var(--space-0-5));
-  padding: 0 var(--space-1-5);
-  font: var(--t-micro);
-  white-space: nowrap;
-  color: var(--color-accent-text);
-  background: var(--color-selection);
+  gap: var(--space-1);
+}
+
+.value-look-object {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+
+.value-look-key {
+  color: var(--color-text-muted);
+}
+
+.value-look-excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.value-look-dot {
+  flex: none;
+  width: var(--size-icon);
+  height: var(--size-icon);
+  border: 1px solid var(--color-border-control);
   border-radius: var(--radius-full);
+}
+
+/* A chip with no remove button keeps the same padding on both sides. */
+.value-look .tag-chip {
+  min-width: 0;
+  padding-inline-end: var(--space-2);
+}
+
+/* ---------- Merge review: the value that will be used and the list of options (decisions 15 to 19, 67, 68) ---------- */
+.merge-value {
+  display: flex;
+  /* The tag goes below before the value breaks inside a word (stage #5731, CL1). */
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex: 1;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-height);
+  padding: var(--space-0-5) var(--space-2);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.merge-value.is-stacked {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: var(--space-0-5);
+}
+
+.merge-value-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.merge-value-tag {
+  flex: none;
+  margin-inline-start: auto;
+  font: var(--t-micro);
+  color: var(--color-text-muted);
+}
+
+.merge-options {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.merge-options-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+
+/* A whole line is the target; the value wraps, or goes below the label when it is stacked. */
+.button.merge-option {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: var(--space-0-5) var(--space-2);
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: var(--control-height);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.merge-option.is-stacked > .value-look {
+  flex-basis: 100%;
+}
+
+.merge-option[aria-checked='true'] {
+  background: var(--color-selection);
+}
+
+.merge-option[aria-disabled='true'] {
+  cursor: default;
+}
+
+.merge-option-dot {
+  flex: none;
+  width: var(--space-3);
+  height: var(--space-3);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-full);
+}
+
+.merge-option[aria-checked='true'] > .merge-option-dot {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+.merge-option-label {
+  color: var(--color-text-muted);
+}
+
+.merge-options-base {
+  margin: 0;
+  min-width: 0;
+  font: var(--t-micro);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.annotation-header > .merge-value {
+  flex: 1 1 0;
+}
+
+/* The draft's control takes the width of the line; its message sits right under it (stage #5731, decision 78). */
+.merge-edit-control {
+  min-width: 0;
+}
+
+.merge-edit-control .input {
+  width: 100%;
+  min-width: 0;
+}
+
+/* The tag list takes its place in the line: floating, it would cover Save and Cancel. */
+.merge-edit-control .tag-input {
+  min-width: 0;
+}
+
+.merge-edit-control .tag-options {
+  position: static;
+}
+
+.tag-options-empty {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
 }

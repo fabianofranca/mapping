@@ -1,10 +1,13 @@
 import { t } from '../../i18n';
 import type { Change } from '../../model';
 import type { ReviewNames } from './changeText';
-import { DecisionControl } from './DecisionControl';
+import { DecisionControl, type DecisionValue } from './DecisionControl';
 import { DiffValue } from './DiffValue';
 import { changeTitle } from './changeText';
 import { diffRows } from './ChangePopover';
+import { MergeSide } from './MergeSide';
+import { isMergeProposal } from './mergeText';
+import { mergeDiffRows } from './MergeValue';
 import { useEditor } from '../EditorContext';
 import { useDecidable, useDecide, useReviewNames } from './useReview';
 
@@ -31,25 +34,35 @@ export function ChangeInline({
   const decide = useDecide();
   if (!names) return null;
   const open = names.proposal.status === 'open';
+  const merge = isMergeProposal(names.proposal);
+  const rowsOf = merge ? mergeDiffRows : diffRows;
   return (
     <div class="change-inline" data-change-inline>
       {changes.map((c) => {
         const title = changeTitle(names, c);
         const situation = review.derived.situation.value.get(c.id);
+        const decision = names.proposal.decisions[c.id];
+        const onDecide = (state: DecisionValue) =>
+          decide({ level: 'change', id: c.id }, state);
+        const control = {
+          value: decision?.state ?? null,
+          name: title,
+          onDecide,
+        };
         return (
           <section key={c.id} class="change-inline-change" aria-label={title}>
             <header class="change-inline-head">
               <strong class="change-inline-title">{title}</strong>
-              {decidable && open && (
-                <DecisionControl
-                  value={names.proposal.decisions[c.id]?.state ?? null}
-                  name={title}
-                  conflict={situation?.conflict === true}
-                  onDecide={(state) => decide({ level: 'change', id: c.id }, state)}
-                />
-              )}
+              {decidable &&
+                open &&
+                (merge ? (
+                  // An edited conflict has neither side chosen (decision 25).
+                  <MergeSide {...control} edited={decision?.value !== undefined} />
+                ) : (
+                  <DecisionControl {...control} conflict={situation?.conflict === true} />
+                ))}
             </header>
-            <DiffValue rows={diffRows(names, c, situation)} />
+            <DiffValue rows={rowsOf(names, c, situation)} />
           </section>
         );
       })}

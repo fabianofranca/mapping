@@ -30,6 +30,7 @@ import {
   createLayoutCache,
   layoutAfterOperation,
   previewProject,
+  withEditedValue,
   sizeFieldsOf,
   sizeDifferences,
   projectIndex,
@@ -99,6 +100,7 @@ import {
 import type { SceneNode } from '../model/components/scene';
 import { changesByPage, NO_PAGE_CHANGES, type PageChanges } from './changePages';
 import type { ProjectStore } from './history';
+import type { MergeIncoming } from './mergeIncoming';
 import * as imagePermissions from './imagePermissions';
 import type { PackageImages } from '../storage/packageImages';
 import { annotationsHoldingTags } from './tagActions';
@@ -1258,6 +1260,8 @@ export function reviewSide(view: ReviewView): 'current' | 'proposed' {
  * chose (open proposal, view, filters, proposals this device has already opened).
  */
 export interface ReviewSources {
+  /** What the open merge review brings in with no conflict (`review.incoming`). */
+  readonly incoming?: ReadonlySignal<MergeIncoming | null>;
   readonly proposals: ReadonlySignal<readonly Proposal[]>;
   readonly proposalId: ReadonlySignal<string | null>;
   readonly view: ReadonlySignal<ReviewView>;
@@ -1537,6 +1541,11 @@ export interface ReviewDerived {
   readonly changePages: ReadonlySignal<PageChanges>;
   /** Changes by entity and field (the Details markers); memoized by the changes. */
   readonly fieldIndex: ReadonlySignal<FieldChangeIndex>;
+  /**
+   * The same index over what a merge brought in with no conflict (stage #5731, decision 89); empty outside a merge
+   * review and with no History connected.
+   */
+  readonly incomingIndex: ReadonlySignal<FieldChangeIndex>;
   /**
    * The replacement pairs of the open proposal (stage #3206, RV7, decision 11): geometry only, computed once
    * per proposal and project version (a decision does not recompute them). Empty with no proposal open.
@@ -1976,6 +1985,19 @@ export function createReviewDerived(
     });
   };
 
+  // The merge review's edited values (decision 59): a text, so that the previews only recompute when one changes.
+  const editedValues = computed((): string =>
+    JSON.stringify(
+      Object.entries(proposal.value?.decisions ?? {}).flatMap(([id, d]) =>
+        // An applied edit is already in the project: the previews no longer patch it.
+        d.value === undefined || Object.hasOwn(proposal.value?.applied ?? {}, id)
+          ? []
+          : [[id, d.value]],
+      ),
+    ),
+  );
+  const NO_EDITS = '[]';
+
   const unlaidPreview = whileApplying(
     (): PatchResult | null => {
       const p = untracked(() => proposal.value);
@@ -1983,6 +2005,7 @@ export function createReviewDerived(
       const changes = changesOf.value;
       void appliedOf.value;
       void formatVersionOf.value;
+      void editedValues.value;
       const current = project.value;
       const catalog = sources.settleCatalog?.value;
       const people = settlePeopleOption(sources);
@@ -1994,13 +2017,13 @@ export function createReviewDerived(
         current,
         {
           ...p,
-          changes: changes.filter((c) => chosen.has(c.id)),
+          changes: changes.filter((c) => chosen.has(c.id)).map(withEditedValue(p)),
           decisions: NO_DECISIONS,
         },
         { catalog, ...people },
       );
     },
-    () => [previewIds.value],
+    () => [previewIds.value, editedValues.value],
   );
   // The previewed project laid out as the apply will leave it (decision 10 of #3136). The base is the
   // confirmed project, which is laid out where its inputs did not change.
@@ -2021,7 +2044,7 @@ export function createReviewDerived(
       ).project;
       return laid === raw.project ? raw : { ...raw, project: laid };
     },
-    () => [previewIds.value],
+    () => [previewIds.value, editedValues.value],
   );
 
   // The project in view: the confirmed one or the proposal's "as it would be", clipped by the open
@@ -2120,15 +2143,19 @@ export function createReviewDerived(
       const current = project.value;
       const p = untracked(() => proposal.value);
       if (!changes || !applied || !current || !p) return null;
-      // The preview's set is inside the full one: the same size is the same set.
-      if (previewIds.value.length === unappliedIds.value.length) {
+      // The preview's set is inside the full one: the same size is the same set. A preview with an edited value is
+      // not shared: the full one is theirs.
+      if (
+        editedValues.value === NO_EDITS &&
+        previewIds.value.length === unappliedIds.value.length
+      ) {
         const shared = preview.value?.project ?? null;
         sharedFull = { inputs: fullInputs.value, project: shared };
         return shared;
       }
       return ownFull.value;
     },
-    () => [previewIds.value, unappliedIds.value],
+    () => [previewIds.value, unappliedIds.value, editedValues.value],
   );
 
   const changePages = computed((): PageChanges => {
@@ -2140,6 +2167,11 @@ export function createReviewDerived(
 
   const fieldIndex = computed((): FieldChangeIndex => {
     const changes = changesOf.value;
+    return changes ? fieldChangeIndex(changes) : NO_FIELD_INDEX;
+  });
+
+  const incomingIndex = computed((): FieldChangeIndex => {
+    const changes = sources.incoming?.value?.changes;
     return changes ? fieldChangeIndex(changes) : NO_FIELD_INDEX;
   });
 
@@ -2236,6 +2268,7 @@ export function createReviewDerived(
     fullPreview,
     changePages,
     fieldIndex,
+    incomingIndex,
     replacements,
     replacementWarnings,
     visibleIds,

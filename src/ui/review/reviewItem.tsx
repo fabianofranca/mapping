@@ -1,5 +1,5 @@
-import { signal, type Signal } from '@preact/signals';
-import { useMemo } from 'preact/hooks';
+import { computed, signal, type Signal } from '@preact/signals';
+import { useLayoutEffect, useMemo } from 'preact/hooks';
 import { projectIndex, type Project, type ReviewTarget } from '../../model';
 import { reviewSide, type ReviewView } from '../../store/derived';
 import type { Selection } from '../../store/ui';
@@ -7,7 +7,8 @@ import type { DetailsExtension } from '../DetailsExtension';
 import { useEditor } from '../EditorContext';
 import { canvasSelectionOf } from './canvasSelection';
 import { createOpenMark } from './ChangeMark';
-import { createOpenFields } from './FieldChange';
+import { createOpenFields, previousIds } from './FieldChange';
+import { isMergeProposal } from './mergeText';
 import { reviewExtension } from './reviewExtension';
 
 // The item a review shows and the Details extension that goes with it (TW5, decision 16 of #4118):
@@ -123,11 +124,43 @@ export interface ReviewItemExtension {
   readonly hasNode: boolean;
 }
 
+const NO_CONFLICTS: ReadonlySet<string> = new Set();
+
+/**
+ * The fields of a merge with no choice start open when their item is shown, and choosing does not close them
+ * (stage #5731, decision 73).
+ */
+function useOpenUndecided(
+  id: string | undefined,
+  openFields: ReturnType<typeof createOpenFields>,
+): void {
+  const { review } = useEditor();
+  const proposalId = review.proposalId.value;
+  useLayoutEffect(() => {
+    const d = review.derived;
+    const proposal = d.proposal.peek();
+    if (id === undefined || !proposal || !isMergeProposal(proposal)) return;
+    const index = d.fieldIndex.peek();
+    const annotations = index.annotationsOf.get(id) ?? [];
+    const undecided = previousIds(index, [
+      id,
+      ...new Set(annotations.map((c) => c.entityId)),
+    ]).filter(
+      (x) =>
+        d.conflictIds.peek().has(x) &&
+        // A field with an unsaved edit reopens too, to show it (decision 81).
+        (!proposal.decisions[x] || review.drafts.peek().has(x)),
+    );
+    openFields.value = new Set([...openFields.peek(), ...undecided]);
+  }, [review, proposalId, id, openFields]);
+}
+
 /** `null` item (no review, nothing shown): no extension. */
 export function useReviewItemExtension(item: ShownItem | null): ReviewItemExtension {
   const { review, store } = useEditor();
   const d = review.derived;
   const index = d.fieldIndex.value;
+  const incoming = d.incomingIndex.value;
   const tree = d.tree.value;
   const current = store.committed.value;
   const view = review.view.value;
@@ -140,6 +173,14 @@ export function useReviewItemExtension(item: ShownItem | null): ReviewItemExtens
   const reveal = useMemo(() => signal<string | null>(null), []);
   const openMark = useMemo(createOpenMark, []);
   const openFields = useMemo(createOpenFields, []);
+  useOpenUndecided(id, openFields);
+  const mergeConflicts = useMemo(
+    () =>
+      computed(() =>
+        isMergeProposal(d.proposal.value) ? d.conflictIds.value : NO_CONFLICTS,
+      ),
+    [d],
+  );
   const ext = useMemo(
     () =>
       current && kind && id !== undefined && project
@@ -149,12 +190,14 @@ export function useReviewItemExtension(item: ShownItem | null): ReviewItemExtens
             project,
             current,
             index,
+            incoming,
             view,
             onShowCurrent: () => review.setView('before'),
             proposal: d.proposal,
             hasNode,
             reveal,
             full: () => d.fullPreview.value,
+            mergeConflicts,
           })
         : null,
     [
@@ -163,12 +206,14 @@ export function useReviewItemExtension(item: ShownItem | null): ReviewItemExtens
       project,
       current,
       index,
+      incoming,
       view,
       review,
       d.proposal,
       d.fullPreview,
       hasNode,
       reveal,
+      mergeConflicts,
     ],
   );
   return { ext, reveal, hasNode, openMark, openFields };

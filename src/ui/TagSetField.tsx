@@ -6,6 +6,7 @@ import { fold } from '../model/fold';
 import type { SpecTagSetField } from '../model/spec';
 import { tagsOfSet } from '../model/tags';
 import { useEditor } from './EditorContext';
+import { useDraft, useFieldActions, useFieldProject } from './fieldActions';
 import { Button, IconButton, TextField } from './controls';
 
 // The Details field of a `tagSet` (stage #5100, C3, decision 29; board 5): chips in the tag's color, each with an ✕,
@@ -57,8 +58,11 @@ export function TagSetField({
   id,
   invalid = false,
 }: TagSetFieldProps) {
-  const { actions, ui, review } = useEditor();
-  const project = review.derived.shownProject.value;
+  const { ui } = useEditor();
+  const actions = useFieldActions();
+  const project = useFieldProject();
+  // The merge review's Edit offers only the tags that exist: no create row and no tag settings.
+  const drafting = useDraft() !== null;
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
   if (!project) return null;
@@ -68,7 +72,8 @@ export function TagSetField({
     id: tagId,
     tag: setTags.find((tag) => tag.id === tagId),
   }));
-  const menu = tagMenu(setTags, ids, text);
+  const found = tagMenu(setTags, ids, text);
+  const menu = drafting ? { ...found, create: null } : found;
   const reset = () => {
     setText('');
     setOpen(false);
@@ -96,6 +101,11 @@ export function TagSetField({
       const last = ids.at(-1);
       if (last !== undefined) actions.unassignTag(annotationId, field.key, last);
     } else if (e.key === 'Escape') {
+      // In a draft, Esc closes the list only; the next one cancels the edit.
+      if (drafting && open) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
       setOpen(false);
     }
   };
@@ -132,7 +142,7 @@ export function TagSetField({
             aria-autocomplete="list"
             aria-label={label}
             invalid={invalid}
-            placeholder={t('tags.placeholder')}
+            placeholder={t(drafting ? 'tags.search' : 'tags.placeholder')}
             value={text}
             onInput={(e) => {
               setText(e.currentTarget.value);
@@ -176,21 +186,43 @@ export function TagSetField({
                   {t('tags.create', { name: menu.create })}
                 </Button>
               )}
-              <Button
-                variant="ghost"
-                size="sm"
-                role="option"
-                aria-selected="false"
-                class="tag-option tag-option-configure"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={configure}
-              >
-                {t('tags.configure')}
-              </Button>
+              <TagListFoot
+                drafting={drafting}
+                empty={menu.tags.length === 0}
+                onConfigure={configure}
+              />
             </div>
           )}
         </div>
       )}
     </div>
+  );
+}
+
+/** The last row of the list: the tag settings, or, in a draft, that nothing matches. */
+function TagListFoot({
+  drafting,
+  empty,
+  onConfigure,
+}: {
+  readonly drafting: boolean;
+  readonly empty: boolean;
+  readonly onConfigure: () => void;
+}) {
+  if (drafting) {
+    return empty ? <p class="muted tag-options-empty">{t('tags.noMatch')}</p> : null;
+  }
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      role="option"
+      aria-selected="false"
+      class="tag-option tag-option-configure"
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onConfigure}
+    >
+      {t('tags.configure')}
+    </Button>
   );
 }

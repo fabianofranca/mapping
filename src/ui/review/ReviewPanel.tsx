@@ -211,7 +211,7 @@ function ReviewItemPanel({
       </Notice>
     ) : item.away === 'rejected' ? (
       <Notice tone="info" size="sm">
-        <span>{t('review.panel.rejectedCreation')}</span>
+        <span>{t(reviewKey(merge, 'panel.rejectedCreation'))}</span>
       </Notice>
     ) : null;
 

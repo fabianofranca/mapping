@@ -134,6 +134,31 @@ describe('review of a large proposal', () => {
       expect(build).toBeLessThan(1000);
     },
   );
+
+  // The incoming index (stage #5731, decision 89): what a merge brought in with no conflict, read by the Details.
+  budgetIt(
+    'the incoming index of 2000 changes is built once and does not change on each decision',
+    BUDGET_OPTIONS,
+    async () => {
+      const { base, proposal } = bigScenario(1000);
+      const { review } = await openHarness({ project: base, proposals: [proposal] });
+      review.open('P1');
+      const d = review.derived;
+      expect(d.incomingIndex.value.entities.size).toBe(0);
+      review.incoming.value = { head: base, changes: proposal.changes };
+
+      const start = performance.now();
+      const index = d.incomingIndex.value;
+      const build = performance.now() - start;
+      expect(index.entities.size).toBe(2000);
+
+      for (let i = 0; i < 5; i++) {
+        await review.decide({ level: 'item', id: `M${i}` }, 'accepted');
+        expect(d.incomingIndex.value).toBe(index);
+      }
+      expect(build).toBeLessThan(1000);
+    },
+  );
 });
 
 // Pages (stage #883, PG2, decision 20): the project in view is cut by the open page, so what the

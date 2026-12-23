@@ -26,7 +26,12 @@ import {
 } from '../store/ui';
 import { AnnotationEditor } from './AnnotationEditor';
 import { AnnotationLayerMenu } from './AnnotationLayerMenu';
-import { useDetailsExtension, type DetailsExtension } from './DetailsExtension';
+import {
+  useChangedOnly,
+  useDetailsExtension,
+  type ChangedOnly,
+  type DetailsExtension,
+} from './DetailsExtension';
 import { Dialog } from './Dialog';
 import { DialogSlotContext, useDialogSlot } from './focus';
 import { Section } from './DetailsSection';
@@ -147,14 +152,21 @@ type CreateStep =
     };
 
 /**
- * The cards of an owner: only the layers it uses. A review keeps the card of a layer whose annotation the
+ * The cards of an owner: only the layers it uses, and with "Only changed" only the changed annotations. A review keeps the card of a layer whose annotation the
  * proposal removes, even when the layer leaves with it (decisions 8 and 32 of #3180).
  */
-function cardsOf(project: Project, markingId: string, ext: DetailsExtension | null) {
+function cardsOf(
+  project: Project,
+  markingId: string,
+  ext: DetailsExtension | null,
+  only: ChangedOnly,
+) {
   return [...project.layers, ...(ext?.removedLayers(markingId) ?? [])]
     .map((layer) => ({
       layer,
-      annotations: annotationsOf(project, markingId, layer.id),
+      annotations: annotationsOf(project, markingId, layer.id).filter((a) =>
+        only.section({ kind: 'annotation', id: a.id }),
+      ),
       removed: ext?.removedAnnotations(markingId, layer.id) ?? [],
     }))
     .filter((g) => g.annotations.length > 0 || g.removed.length > 0);
@@ -176,6 +188,7 @@ export function AnnotationsPanel({
   const editor = useEditor();
   const { actions, ui } = editor;
   const ext = useDetailsExtension();
+  const only = useChangedOnly();
   const { layers } = project;
   const root = useRef<HTMLDivElement>(null);
   // The creation steps (type › owner) are a slot: the swap keeps whoever opened the first.
@@ -188,7 +201,7 @@ export function AnnotationsPanel({
   const collapsed = ui.collapsed.value;
   // Only the layers this owner uses have a card; a review keeps the card of a layer whose annotation the
   // proposal removes (decisions 8 and 32 of #3180).
-  const byLayer = cardsOf(project, marking.id, ext);
+  const byLayer = cardsOf(project, marking.id, ext, only);
   const count = byLayer.reduce((n, g) => n + g.annotations.length, 0);
 
   // "Go to the annotation" (backlinks, pending items, creation, "pick and go" in the picker): the

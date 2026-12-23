@@ -16,7 +16,12 @@ import type { DisplayImage } from '../store/displayImages';
 import { useEditor } from './EditorContext';
 import { Button, HelpTip, IconButton, TextField } from './controls';
 import { CopyButtons } from './CopyActions';
-import { useDetailsExtension } from './DetailsExtension';
+import {
+  drawnValue,
+  OnlyChanged,
+  useChangedOnly,
+  useDetailsExtension,
+} from './DetailsExtension';
 import { DetailsIdentity } from './DetailsIdentity';
 import { ThreadsSection } from './comments/ThreadsSection';
 import { ArrivalNotice } from './ArrivalNotice';
@@ -152,37 +157,53 @@ export function SelectionPanel({
         summary={dimensions}
       >
         <PropertyGrid>
-          <Property
-            label={t('image.name')}
-            for={nameId}
-            mark={ext?.mark(image.id, 'name')}
-            below={ext?.below(image.id, 'name')}
-          >
-            <TextField
-              id={nameId}
-              size="sm"
-              value={image.name ?? ''}
-              placeholder={image.file ?? t('image.containerUntitled')}
-              disabled={nameDisabled}
-              onCommit={(text) => {
-                // Surrounding spaces do not count as a change.
-                if ((text.trim() || null) === image.name) return false;
-                return actions.renameContainer(image.id, text).ok;
-              }}
-            />
-          </Property>
-          <Property label={t('marking.parent')}>
-            <span class="props-text">{parentName ?? t('marking.noParent')}</span>
-          </Property>
-          {image.file !== null && (
+          <OnlyChanged entityId={image.id} fields={['name']}>
             <Property
-              label={t('image.file')}
-              mark={ext?.mark(image.id, 'file')}
-              below={ext?.below(image.id, 'file')}
+              label={t('image.name')}
+              for={nameId}
+              mark={ext?.mark(image.id, 'name')}
+              below={ext?.below(image.id, 'name')}
             >
-              <code class="props-text">{image.file}</code>
+              {drawnValue(
+                ext,
+                image.id,
+                'name',
+                <TextField
+                  id={nameId}
+                  size="sm"
+                  value={image.name ?? ''}
+                  placeholder={image.file ?? t('image.containerUntitled')}
+                  disabled={nameDisabled}
+                  onCommit={(text) => {
+                    // Surrounding spaces do not count as a change.
+                    if ((text.trim() || null) === image.name) return false;
+                    return actions.renameContainer(image.id, text).ok;
+                  }}
+                />,
+              )}
             </Property>
-          )}
+          </OnlyChanged>
+          <OnlyChanged entityId={image.id} fields={['']}>
+            <Property label={t('marking.parent')}>
+              <span class="props-text">{parentName ?? t('marking.noParent')}</span>
+            </Property>
+          </OnlyChanged>
+          <OnlyChanged entityId={image.id} fields={['file']}>
+            {image.file !== null && (
+              <Property
+                label={t('image.file')}
+                mark={ext?.mark(image.id, 'file')}
+                below={ext?.below(image.id, 'file')}
+              >
+                {drawnValue(
+                  ext,
+                  image.id,
+                  'file',
+                  <code class="props-text">{image.file}</code>,
+                )}
+              </Property>
+            )}
+          </OnlyChanged>
           {image.file === null && image.background !== null ? (
             <ContainerFields
               key={image.id}
@@ -191,27 +212,61 @@ export function SelectionPanel({
               disabled={disabled}
             />
           ) : (
-            <Property label={t('image.size')}>
-              <span class="props-text">{dimensions}</span>
-            </Property>
+            <OnlyChanged entityId={image.id} fields={['size']}>
+              <Property label={t('image.size')}>
+                <span class="props-text">{dimensions}</span>
+              </Property>
+            </OnlyChanged>
           )}
-          <ContainerDrawingModeField image={image} disabled={disabled} />
-          <ContainerDirectionField image={image} disabled={disabled} />
-          <ContainerClassField image={image} disabled={disabled} />
-          <ContainerDensityField
-            key={image.id}
-            image={image}
-            disabled={disabled}
-            mark={ext?.mark(image.id, 'density')}
-            below={ext?.below(image.id, 'density')}
-          />
+          <OnlyChanged entityId={image.id} fields={['drawingMode']}>
+            <ContainerDrawingModeField image={image} disabled={disabled} />
+          </OnlyChanged>
+          <OnlyChanged entityId={image.id} fields={['direction']}>
+            <ContainerDirectionField image={image} disabled={disabled} />
+          </OnlyChanged>
+          <OnlyChanged entityId={image.id} fields={['classes']}>
+            <ContainerClassField image={image} disabled={disabled} />
+          </OnlyChanged>
+          <OnlyChanged entityId={image.id} fields={['density']}>
+            {ext?.value(image.id, 'density') ? (
+              <Property
+                label={t('density.label')}
+                mark={ext.mark(image.id, 'density')}
+                below={ext.below(image.id, 'density')}
+              >
+                {ext.value(image.id, 'density')}
+              </Property>
+            ) : (
+              <ContainerDensityField
+                key={image.id}
+                image={image}
+                disabled={disabled}
+                mark={ext?.mark(image.id, 'density')}
+                below={ext?.below(image.id, 'density')}
+              />
+            )}
+          </OnlyChanged>
         </PropertyGrid>
-        <MarkingColorField
-          image={image}
-          disabled={disabled}
-          mark={ext?.mark(image.id, 'markingColor')}
-          below={ext?.below(image.id, 'markingColor')}
-        />
+        <OnlyChanged entityId={image.id} fields={['markingColor']}>
+          {ext?.value(image.id, 'markingColor') ? (
+            <PropertyGrid>
+              <Property
+                label={t('image.markingColor')}
+                mark={ext.mark(image.id, 'markingColor')}
+                below={ext.below(image.id, 'markingColor')}
+              >
+                {ext.value(image.id, 'markingColor')}
+              </Property>
+            </PropertyGrid>
+          ) : (
+            <MarkingColorField
+              image={image}
+              disabled={disabled}
+              mark={ext?.mark(image.id, 'markingColor')}
+              below={ext?.below(image.id, 'markingColor')}
+            />
+          )}
+        </OnlyChanged>
       </Section>
       <ThreadsSection
         itemId={image.id}
@@ -278,6 +333,7 @@ function ContainerFields({ image, ids, disabled }: ContainerFieldsProps) {
   const [errors, setErrors] = useState<Partial<Record<ContainerField, string | null>>>(
     {},
   );
+  const only = useChangedOnly();
   const setError = (field: ContainerField, message: string | null) =>
     setErrors((prev) => ({ ...prev, [field]: message }));
   const commit = (field: ContainerField, patch: BackgroundContainerChanges): boolean => {
@@ -314,40 +370,46 @@ function ContainerFields({ image, ids, disabled }: ContainerFieldsProps) {
   );
   return (
     <>
-      {side('width', ids.width)}
-      {side('height', ids.height)}
-      <Property
-        label={t('container.background')}
-        for={isBackgroundToken(image.background) ? undefined : ids.background}
-        error={errors.background}
-      >
-        {isBackgroundToken(image.background) ? (
-          <ContainerBackgroundToken
-            image={image}
-            token={image.background}
-            disabled={disabled}
-            onError={(code) =>
-              setError('background', code === null ? null : containerErrorMessage(code))
-            }
-          />
-        ) : (
-          <TextField
-            id={ids.background}
-            size="sm"
-            value={typeof image.background === 'string' ? image.background : ''}
-            disabled={disabled}
-            onCommit={(text) => {
-              const color = parseContainerColor(text);
-              if (color === image.background) return false;
-              if (color === null) {
-                setError('background', containerErrorMessage('invalid-color'));
-                return false;
+      {only.field(image.id, 'size') && (
+        <>
+          {side('width', ids.width)}
+          {side('height', ids.height)}
+        </>
+      )}
+      <OnlyChanged entityId={image.id} fields={['background']}>
+        <Property
+          label={t('container.background')}
+          for={isBackgroundToken(image.background) ? undefined : ids.background}
+          error={errors.background}
+        >
+          {isBackgroundToken(image.background) ? (
+            <ContainerBackgroundToken
+              image={image}
+              token={image.background}
+              disabled={disabled}
+              onError={(code) =>
+                setError('background', code === null ? null : containerErrorMessage(code))
               }
-              return commit('background', { background: color });
-            }}
-          />
-        )}
-      </Property>
+            />
+          ) : (
+            <TextField
+              id={ids.background}
+              size="sm"
+              value={typeof image.background === 'string' ? image.background : ''}
+              disabled={disabled}
+              onCommit={(text) => {
+                const color = parseContainerColor(text);
+                if (color === image.background) return false;
+                if (color === null) {
+                  setError('background', containerErrorMessage('invalid-color'));
+                  return false;
+                }
+                return commit('background', { background: color });
+              }}
+            />
+          )}
+        </Property>
+      </OnlyChanged>
     </>
   );
 }

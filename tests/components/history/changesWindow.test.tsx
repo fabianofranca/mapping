@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addLayer,
@@ -20,10 +20,11 @@ import { locale } from '../../../src/store/settings';
 import {
   isToolWindowAvailable,
   openWindowsOf,
-  leaveMergeReviewLayout,
+  leaveChangesReviewLayout,
 } from '../../../src/store/toolWindows';
 import { EditorContext } from '../../../src/ui/EditorContext';
 import { ChangesWindow } from '../../../src/ui/history/ChangesWindow';
+import { IncomingReader } from '../../../src/ui/history/IncomingReader';
 import { sampleProject } from '../../model/fixtures';
 import { propose } from '../../model/proposalFixtures';
 import { openReviewHarness } from '../review/reviewHarness';
@@ -432,15 +433,139 @@ describe('a merge review', () => {
     expect(document.querySelector('.changes-list [role="treeitem"]')).toBe(
       conflictsRow(),
     );
-    expect(changeRows().length).toBeGreaterThanOrEqual(4);
+    expect(changeRows()).toHaveLength(2);
+    expect(document.querySelector('[data-changes-page]')).toBeNull();
   });
 
-  it('shows only a state badge on each row: No side first, never a control', async () => {
+  // Stage #5731, CL1 (finding 3.3): the rows are memoized; the language is part of what they say.
+  it('a language change redraws the group label and the row texts', async () => {
+    await mountMerge();
+    expect(conflictsRow()?.textContent).toContain('Conflicts');
+    act(() => {
+      locale.value = 'pt-BR';
+    });
+    expect(conflictsRow()?.textContent).toContain('Conflitos');
+    expect(conflictsRow()?.textContent).not.toContain('Conflicts');
+  });
+
+  // Stage #5731, decisions 42 to 44: each change once, with its place on a second line.
+  it('draws two lines per entry, the side badge at the end of the second', async () => {
+    await mountMerge();
+    for (const row of changeRows()) {
+      const second = row.querySelector('.changes-row-line2');
+      const place = second?.querySelector<HTMLElement>('.changes-row-place');
+      expect(place?.textContent).toMatch(/^Page 1 › /);
+      expect(place?.getAttribute('title')).toBe(place?.textContent);
+      expect(second?.lastElementChild?.getAttribute('data-merge-side')).toBe('none');
+      expect(row.getAttribute('aria-label')).toContain(place?.textContent);
+      expect(row.classList.contains('changes-row-two')).toBe(true);
+    }
+  });
+
+  it('↑ ↓ Home End ← → work over the flat list', async () => {
+    const h = await mountMerge();
+    const [a, b] = changeRows().map((r) => r.dataset.change);
+    const selected = () => h.review.selected.value?.id;
+    const press = (key: string) => fireEvent.keyDown(tree(), { key });
+    // Opening the review selects the first conflict.
+    expect(selected()).toBe(a);
+    press('ArrowDown');
+    expect(selected()).toBe(b);
+    press('ArrowUp');
+    expect(selected()).toBe(a);
+    press('End');
+    expect(selected()).toBe(b);
+    press('Home');
+    expect(selected()).toBe(a);
+    press('ArrowLeft'); // up to the group
+    press('ArrowLeft'); // closes it
+    expect(changeRows()).toHaveLength(0);
+    press('ArrowRight');
+    expect(changeRows()).toHaveLength(2);
+  });
+
+  it('opens its group and keeps the row of a change selected elsewhere', async () => {
+    const h = await mountMerge();
+    const [, b] = changeRows().map((r) => r.dataset.change);
+    // From the first conflict: up to the group, then close it.
+    fireEvent.keyDown(tree(), { key: 'ArrowLeft' });
+    fireEvent.keyDown(tree(), { key: 'ArrowLeft' });
+    expect(changeRows()).toHaveLength(0);
+    act(() => {
+      h.review.select({ level: 'change', id: b ?? '' });
+    });
+    expect(rowOf(b ?? '').classList.contains('is-selected')).toBe(true);
+    expect(rowOf(b ?? '').classList.contains('is-cursor')).toBe(true);
+  });
+
+  it('measures the tall rows of a list above the virtual limit', async () => {
+    let base = sampleProject();
+    for (let i = 0; i < 200; i++) {
+      base = addLayer(base, { id: `LX${i}`, name: `L${i}`, color: '#FF0000' });
+    }
+    const rename = (p: Project, by: string) => ({
+      ...p,
+      layers: p.layers.map((l) => ({ ...l, name: `${by} ${l.name}` })),
+    });
+    const result = mergeProjects(base, rename(base, 'Ours'), rename(base, 'Theirs'));
+    if ('refused' in result) throw new Error('merge refused');
+    const proposal = {
+      ...buildMergeProposal(result, { id: 'P1', createdAt: '2026-11-29T12:00:00.000Z' }),
+      baseRevision: 3,
+    };
+    expect(proposal.changes.length).toBeGreaterThan(150);
+    // jsdom has no layout: a two-line row is 48 px, a group header 24 px, the list 240 px.
+    const size = (name: string, get: (el: HTMLElement) => number) =>
+      vi
+        .spyOn(HTMLElement.prototype, name as 'offsetHeight', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return get(this);
+        });
+    const heights = size('offsetHeight', (el) => {
+      if (!el.classList.contains('changes-row')) return 0;
+      return el.classList.contains('changes-row-two') ? 48 : 24;
+    });
+    const client = vi
+      .spyOn(Element.prototype, 'clientHeight', 'get')
+      .mockReturnValue(240);
+    try {
+      const h = await openReviewHarness({
+        project: result.project,
+        proposals: [proposal],
+      });
+      expect(h.review.open('P1').ok).toBe(true);
+      render(
+        <EditorContext.Provider value={h.context}>
+          <Sync />
+          <ChangesWindow />
+        </EditorContext.Provider>,
+      );
+      const list = tree();
+      Object.defineProperty(list, 'scrollTop', { value: 4800, writable: true });
+      act(() => {
+        fireEvent.scroll(list);
+      });
+      // Only tall rows are drawn there: the window still knows the ordinary height.
+      act(() => {
+        fireEvent.scroll(list);
+      });
+      const drawn = changeRows();
+      expect(drawn.length).toBeGreaterThan(0);
+      // The rows in view plus the overscan, out of more than 200.
+      expect(drawn.length).toBeLessThan(40);
+      expect(drawn.map((r) => r.getAttribute('aria-posinset'))).toContain('101');
+    } finally {
+      heights.mockRestore();
+      client.mockRestore();
+    }
+  });
+
+  it('shows only a state badge on each row: No choice first, never a control', async () => {
     const h = await mountMerge();
     const [id] = conflictIds(h);
     const row = rowOf(id ?? '');
-    expect(sideOfRow(row)).toBe('No side');
-    expect(sideOfRow(conflictsRow())).toBe('No side');
+    expect(sideOfRow(row)).toBe('No choice');
+    expect(sideOfRow(conflictsRow())).toBe('No choice');
     expect(row.querySelector('button')).toBeNull();
     expect(row.querySelector('[data-decision]')).toBeNull();
   });
@@ -453,14 +578,12 @@ describe('a merge review', () => {
     });
     expect(sideOfRow(rowOf(a ?? ''))).toBe('Theirs');
     // One conflict still without a side: the upper row has no side.
-    expect(sideOfRow(conflictsRow())).toBe('No side');
+    expect(sideOfRow(conflictsRow())).toBe('No choice');
     await act(async () => {
       await h.review.decide({ level: 'change', id: b ?? '' }, 'rejected');
     });
     expect(sideOfRow(rowOf(b ?? ''))).toBe('Ours');
     expect(sideOfRow(conflictsRow())).toBe('Mixed');
-    const pages = [...document.querySelectorAll<HTMLElement>('[data-changes-page]')];
-    expect(pages.some((p) => sideOfRow(p) === 'Mixed')).toBe(true);
     await act(async () => {
       await h.review.decide({ level: 'change', id: a ?? '' }, 'rejected');
     });
@@ -508,7 +631,7 @@ describe('a merge review', () => {
     });
     expect(isToolWindowAvailable('changes')).toBe(false);
     view.unmount();
-    leaveMergeReviewLayout();
+    leaveChangesReviewLayout();
   });
 
   it('a History view keeps its rows free of state badges', async () => {
@@ -554,6 +677,7 @@ describe('the merge filter: Only conflicts | All', () => {
     render(
       <EditorContext.Provider value={h.context}>
         <Sync />
+        <IncomingReader />
         <ChangesWindow />
       </EditorContext.Provider>,
     );
@@ -572,12 +696,13 @@ describe('the merge filter: Only conflicts | All', () => {
   ];
   const flush = () => act(() => new Promise<void>((r) => setTimeout(r, 0)));
 
-  it('starts on Only conflicts: no section, HEAD is not read', async () => {
+  it('starts on Only conflicts: no section, though HEAD is already read', async () => {
     const { history } = await mountIncoming();
+    await flush();
     expect(filterButton('conflicts').getAttribute('aria-pressed')).toBe('true');
     expect(filterButton('all').getAttribute('aria-pressed')).toBe('false');
     expect(incomingGroup()).toBeNull();
-    expect(history.spies.readHeadProject).not.toHaveBeenCalled();
+    expect(history.spies.readHeadProject).toHaveBeenCalledTimes(1);
   });
 
   it('All adds "Coming in directly (N)" with New rows, above nothing the conflicts lose', async () => {
@@ -597,6 +722,13 @@ describe('the merge filter: Only conflicts | All', () => {
     // The conflicts stay, with their state badges; the incoming rows have none.
     expect(document.querySelector('[data-changes-conflicts]')).not.toBeNull();
     expect(m9?.querySelector('[data-merge-side]')).toBeNull();
+    expect(m9?.querySelector('.changes-row-place')?.textContent).toMatch(/^Page 1 › /);
+    // Each change once, with its place, and no page tree on All either.
+    expect(document.querySelector('[data-changes-page]')).toBeNull();
+    for (const row of changeRows()) {
+      expect(row.querySelectorAll('.changes-row-place')).toHaveLength(1);
+    }
+    expect(changeRows()).toHaveLength(2);
     // The conflicting renames never come in twice.
     expect(rows.some((r) => r.textContent?.includes('Theirs M1'))).toBe(false);
   });
@@ -652,6 +784,7 @@ describe('the merge filter: Only conflicts | All', () => {
     render(
       <EditorContext.Provider value={h.context}>
         <Sync />
+        <IncomingReader />
         <ChangesWindow />
       </EditorContext.Provider>,
     );
@@ -675,8 +808,140 @@ describe('the merge filter: Only conflicts | All', () => {
     expect(incomingGroup()?.textContent).toContain('Entram direto');
   });
 
+  // #5295: the group stays while the merged project changes and HEAD is compared again.
+  it('a change applied during the merge does not remove the group between two reads', async () => {
+    const { h, history } = await mountIncoming();
+    fireEvent.click(filterButton('all'));
+    await flush();
+    const rows = incomingRows().length;
+    expect(rows).toBeGreaterThan(0);
+    // Whatever reads HEAD again from here on never answers.
+    history.spies.readHeadProject.mockReturnValue(new Promise<never>(() => undefined));
+    history.spies.readHeadId.mockReturnValue(new Promise<never>(() => undefined));
+    const before = h.session.store.committed.peek();
+    await act(async () => {
+      const all = { level: 'proposal', id: null } as const;
+      await h.review.decide(all, 'accepted');
+      expect(await h.review.apply()).toMatchObject({ ok: true });
+    });
+    await flush();
+    expect(h.session.store.committed.peek()).not.toBe(before);
+    expect(incomingGroup()).not.toBeNull();
+    expect(incomingRows()).toHaveLength(rows);
+  });
+
   it('a History view has no filter', async () => {
     await mount(scenario());
     expect(document.querySelector('[data-merge-filter]')).toBeNull();
+  });
+});
+
+// Stage #5731, decisions 4, 39 to 41: a restore is reviewed here, with the History page tree.
+describe('a restore review', () => {
+  const RID = 'restore-abc1234';
+
+  async function mountRestore(accept = true) {
+    const made = scenario();
+    const proposal = { ...made.proposal, id: RID };
+    const h = await openReviewHarness({ project: made.base, proposals: [proposal] });
+    if (accept) expect(h.review.open(RID).ok).toBe(true);
+    render(
+      <EditorContext.Provider value={h.context}>
+        <Sync />
+        <ChangesWindow />
+      </EditorContext.Provider>,
+    );
+    return { ...h, proposal };
+  }
+
+  const stateOfRow = (el: Element | null) =>
+    el?.querySelector<HTMLElement>('[data-decision]')?.textContent ?? null;
+  const layer = (p: { changes: readonly { id: string; entity: string }[] }) =>
+    p.changes.find((c) => c.entity === 'layer')?.id ?? '';
+  const otherRow = () =>
+    document.querySelector<HTMLElement>('[data-changes-page="other"]');
+
+  it('draws the page tree with no filter bar and no merge groups', async () => {
+    await mountRestore();
+    expect(document.querySelector('[data-merge-filter]')).toBeNull();
+    expect(document.querySelector('[data-changes-conflicts]')).toBeNull();
+    expect(document.querySelector('[data-changes-incoming]')).toBeNull();
+    expect(document.querySelectorAll('[data-changes-page]').length).toBeGreaterThan(1);
+  });
+
+  it('badges every row and follows each decision', async () => {
+    const h = await mountRestore();
+    const id = layer(h.proposal);
+    expect(stateOfRow(rowOf(id))).toBe('Undecided');
+    expect(stateOfRow(otherRow())).toBe('Undecided');
+    await act(async () => {
+      await h.review.decide({ level: 'change', id }, 'accepted');
+    });
+    expect(stateOfRow(rowOf(id))).toBe('Accepted');
+    expect(stateOfRow(otherRow())).toBe('Accepted');
+    await act(async () => {
+      await h.review.decide({ level: 'change', id }, 'rejected');
+    });
+    expect(stateOfRow(rowOf(id))).toBe('Rejected');
+  });
+
+  it('pt-BR: Sem decisão, Aceita, Rejeitada', async () => {
+    locale.value = 'pt-BR';
+    const h = await mountRestore();
+    const id = layer(h.proposal);
+    expect(stateOfRow(rowOf(id))).toBe('Sem decisão');
+    await act(async () => {
+      await h.review.decide({ level: 'change', id }, 'accepted');
+    });
+    expect(stateOfRow(rowOf(id))).toBe('Aceita');
+  });
+
+  it('a row that is not an item expands with Accept and Reject', async () => {
+    const h = await mountRestore();
+    const id = layer(h.proposal);
+    fireEvent.click(rowOf(id));
+    const panel = rowOf(id).querySelector('[data-change-inline]') as HTMLElement;
+    const control = panel.querySelector('[data-decision-control]') as HTMLElement;
+    await act(async () => {
+      fireEvent.click(within(control).getByRole('button', { name: /^Accept/ }));
+      await new Promise<void>((r) => setTimeout(r, 0));
+    });
+    // Deciding is not a click on the row: the panel stays open.
+    expect(rowOf(id).querySelector('[data-change-inline]')).not.toBeNull();
+    expect(h.proposal.id).toBe(RID);
+    expect(stateOfRow(rowOf(id))).toBe('Accepted');
+  });
+
+  it('Enter on Accept presses it and leaves the panel open', async () => {
+    const h = await mountRestore();
+    const id = layer(h.proposal);
+    fireEvent.click(rowOf(id));
+    const accept = within(rowOf(id)).getByRole('button', { name: /^Accept/ });
+    // Not prevented by the tree: the browser turns it into the button's click.
+    expect(fireEvent.keyDown(accept, { key: 'Enter' })).toBe(true);
+    expect(rowOf(id).querySelector('[data-change-inline]')).not.toBeNull();
+  });
+
+  it('a page row of its own expands too', async () => {
+    const h = await mountRestore();
+    const id = h.proposal.changes.find((c) => c.entity === 'page')?.id ?? '';
+    fireEvent.click(rowOf(id));
+    expect(rowOf(id).querySelector('[data-decision-control]')).not.toBeNull();
+  });
+
+  it('an item row selects the item, and does not expand', async () => {
+    const h = await mountRestore();
+    const id = h.proposal.changes.find((c) => c.entity === 'marking')?.id ?? '';
+    fireEvent.click(rowOf(id));
+    expect(h.review.selected.value?.level).toBe('item');
+    expect(rowOf(id).querySelector('[data-change-inline]')).toBeNull();
+  });
+
+  it('lists the accept and reject keys at the foot', async () => {
+    await mountRestore();
+    const foot = document.querySelector('.review-footer') as HTMLElement;
+    const keys = [...foot.querySelectorAll('kbd')].map((k) => k.textContent);
+    expect(keys).toContain('A');
+    expect(keys).toContain('R');
   });
 });

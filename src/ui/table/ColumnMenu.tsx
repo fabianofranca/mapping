@@ -23,6 +23,8 @@ type TableFieldDef = Extract<SpecField, { type: 'table' }>;
 export interface ColumnControls {
   /** The columns the table resolves to, in order (the grid draws these). */
   readonly columns: readonly ResolvedColumn[];
+  /** The columns cannot change (a conflict's draft, decision 88): no "+ Column" nor header menus. */
+  readonly locked?: boolean;
   /** Section rows are allowed (`sections: true`). */
   readonly sections: boolean;
   readonly onAdd: () => ActionResult;
@@ -185,6 +187,7 @@ export function ColumnMenu({
     onMove: () => setOpen('move'),
     onRemove: () => (valueCount > 0 ? setOpen('remove') : controls.onRemove(column.id)),
   });
+  if (controls.locked) return null;
   return (
     <>
       <ActionMenu

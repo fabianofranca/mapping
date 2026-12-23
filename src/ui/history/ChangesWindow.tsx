@@ -1,18 +1,29 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { isCommitView } from '../../app/historyView';
 import { t } from '../../i18n';
-import { projectIndex, reviewEntries, type Change, type ReviewEntry } from '../../model';
-import { readIncoming, type MergeIncoming } from '../../store/mergeIncoming';
+import { locale } from '../../store/settings';
+import {
+  projectIndex,
+  reviewEntries,
+  type Change,
+  type ReviewEntry,
+  type ReviewTarget,
+} from '../../model';
 import { isMergeProposal } from '../review/mergeText';
+import { reviewOrigin } from '../review/reviewOrigin';
+import { isChangesReview } from '../review/useReviewCommands';
 import type { MergeFilter, ReviewView } from '../../store/review';
 import { selectItems } from '../../store/ui';
 import { useEditor } from '../EditorContext';
 import { IconButton, Segmented } from '../controls';
+import { joinParts } from '../review/format';
 import { Icon } from '../icons';
 import { ChangeBadge } from '../review/ChangeBadge';
 import { ChangeInline } from '../review/ChangeInline';
 import { rowDomId } from '../review/levelRows';
 import { LARGE_PROPOSAL, useVirtualWindow } from '../review/ReviewLevels';
+import { ReviewShortcuts } from '../review/ReviewShortcuts';
+import { StaleConflicts } from '../review/StaleConflicts';
 import { useReviewNames, useReviewNavigate } from '../review/useReview';
 import { useProjectHistory } from './useMergeInProgress';
 import { scrollTopToShow } from '../review/virtualRows';
@@ -22,6 +33,7 @@ import {
   changesRows,
   comparedText,
   createdBadgeText,
+  decisionStateText,
   groupsOf,
   keyMove,
   kindCounts,
@@ -30,6 +42,7 @@ import {
   visibleKey,
   type ChangeRow,
   type ChangesRow,
+  type DecisionState,
   type IncomingSection,
   type MergeSide,
   type MergeStates,
@@ -39,10 +52,11 @@ import {
 // view. It lists the diff by page and container, each change on one line, and a row goes to its
 // change. Read only: it never decides and writes nothing.
 // It also serves a merge review of the live project (stage #5229, RV6, D13, D15, D37): the same rows
-// plus a Conflicts group, each with only a state badge (No side, Ours, Theirs, Mixed); deciding stays
-// in the review's own controls.
+// with no page tree (stage #5731): the groups Conflicts and Coming in directly, each change once on two
+// lines, with its place and a state badge (No side, Ours, Theirs, Mixed); deciding stays in the
+// review's own controls. A restore review (stage #5731, decisions 39 to 41) keeps the page tree, with a
+// decision badge on every row; a row that is not an item expands with Accept and Reject.
 
-const NO_TALL: ReadonlySet<string> = new Set();
 const NO_KEYS: ReadonlySet<string> = new Set();
 type Names = NonNullable<ReturnType<typeof useReviewNames>>;
 
@@ -56,6 +70,19 @@ function useSelectedChanges(): ReadonlySet<string> {
     if (!selected || !tree || whole) return NO_KEYS;
     return new Set(tree.changeIdsOf(selected));
   }, [selected, tree]);
+}
+
+/** In a restore an item row selects the item, decided in Details (decision 40); else the change. */
+function targetOf(
+  review: ReturnType<typeof useEditor>['review'],
+  row: ChangeRow,
+): ReviewTarget {
+  const id = row.isItem ? row.itemId : undefined;
+  const restore = reviewOrigin(review.derived.proposal.peek()) === 'restore';
+  if (restore && id && review.derived.tree.peek()?.nodes.has(`item:${id}`)) {
+    return { level: 'item', id };
+  }
+  return { level: 'change', id: row.changeId };
 }
 
 /**
@@ -80,35 +107,8 @@ function useGoTo(): (row: ChangeRow) => void {
       switched.current = null;
     } else if (commitView) review.setView('after');
     if (row.pageChange && row.pageId !== null) session.page.open(row.pageId);
-    navigate({ level: 'change', id: row.changeId });
+    navigate(targetOf(review, row));
   };
-}
-
-/**
- * What the merge brings in with no conflict (stage #5229, RV8, D9, D30), read when the filter is All: `HEAD`'s project
- * against the merged one in view, minus the conflicts. Never written. `null` while it loads, on Only conflicts and
- * without History (the filter is off then).
- */
-function useIncoming(): IncomingSection | null {
-  const { review, store } = useEditor();
-  const history = useProjectHistory();
-  const filter = review.mergeFilter.value;
-  const proposal = review.derived.proposal.value;
-  const merged = store.committed.value;
-  const [read, setRead] = useState<MergeIncoming | null>(null);
-  const changes = proposal?.changes;
-  const wanted = filter === 'all' && history !== null && merged !== null;
-  useEffect(() => {
-    setRead(null);
-    if (!wanted || !history || !merged || !changes) return;
-    let alive = true;
-    const done = (value: MergeIncoming | null) => alive && setRead(value);
-    readIncoming(history, merged, { changes }).then(done, () => done(null));
-    return () => {
-      alive = false;
-    };
-  }, [wanted, history, merged, changes]);
-  return wanted && read ? read : null;
 }
 
 /** Selects the item of an incoming marking row on the canvas (its page opens, the view centers); the review decides nothing. */
@@ -185,6 +185,29 @@ function SideBadge({ side }: { readonly side: MergeSide | undefined }) {
   );
 }
 
+/** The decision of a row of a restore review. Never a control. */
+function StateBadge({ state }: { readonly state: DecisionState | undefined }) {
+  if (state === undefined) return null;
+  return (
+    <span class="changes-row-state" data-decision={state}>
+      {decisionStateText(state)}
+    </span>
+  );
+}
+
+/** The second line of a merge row (decision 44): where the change is, then the side it took. */
+function PlaceLine({ row }: { readonly row: ChangeRow }) {
+  if (row.place === undefined) return null;
+  return (
+    <span class="changes-row-line2">
+      <span class="changes-row-place" title={row.place}>
+        {row.place}
+      </span>
+      <SideBadge side={row.side} />
+    </span>
+  );
+}
+
 interface Position {
   readonly setsize: number;
   readonly posinset: number;
@@ -204,9 +227,13 @@ interface RowProps {
 /** The attributes every row shares: the treeitem's role, level, position and state. */
 function rowAttrs({ row, selected, cursor, position }: RowProps) {
   const group = row.kind !== 'change';
-  const label = row.kind === 'change' ? row.text : row.name;
+  const state = row.state === undefined ? undefined : decisionStateText(row.state);
+  const label = joinParts(
+    row.kind === 'change' ? [row.text, row.place, state] : [row.name, state],
+  );
+  const two = row.kind === 'change' && row.place !== undefined ? ' changes-row-two' : '';
   return {
-    class: `changes-row changes-row-${row.kind}${selected ? ' is-selected' : ''}${cursor ? ' is-cursor' : ''}`,
+    class: `changes-row changes-row-${row.kind}${two}${selected ? ' is-selected' : ''}${cursor ? ' is-cursor' : ''}`,
     id: rowDomId(row.key),
     role: 'treeitem' as const,
     'aria-level': row.depth + 1,
@@ -250,6 +277,7 @@ function GroupRow(props: RowProps & { readonly row: Exclude<ChangesRow, ChangeRo
         <span class="changes-row-tag">{t('history.changes.deleted')}</span>
       )}
       <SideBadge side={row.side} />
+      <StateBadge state={row.state} />
       <span class="changes-row-count">{row.count}</span>
     </div>
   );
@@ -258,6 +286,22 @@ function GroupRow(props: RowProps & { readonly row: Exclude<ChangesRow, ChangeRo
 /** The click came from the row's open Before / After panel, which is part of the row (finding 1.2 of #5229, R132.3). */
 const inPanel = (e: MouseEvent): boolean =>
   e.target instanceof Element && e.target.closest('[data-changes-panel]') !== null;
+
+/** The key was pressed on a control of the panel. */
+const isControlKey = (e: KeyboardEvent): boolean =>
+  e.target instanceof Element && e.target.closest('[data-changes-panel] button') !== null;
+
+/** The click came from a control of the panel. */
+const onControl = (e: MouseEvent): boolean =>
+  e.target instanceof Element && e.target.closest('button, input, textarea, a') !== null;
+
+/** The badge of a created item says since when, in History. */
+function createdLabel(
+  row: ChangeRow,
+  target: Parameters<typeof createdBadgeText>[0] | undefined,
+): string | undefined {
+  return row.entryKind === 'new' && target ? createdBadgeText(target) : undefined;
+}
 
 /**
  * An entry row (D2, D3): the text badge of its kind, one line of text with the full text as the tooltip
@@ -269,8 +313,7 @@ function ChangeRowView(props: RowProps & { readonly row: ChangeRow }) {
   const { open, review } = useEditor();
   const history = open.history;
   const changes = review.derived.proposal.value?.changes;
-  const label =
-    row.entryKind === 'new' && history ? createdBadgeText(history.target) : undefined;
+  const label = createdLabel(row, history?.target);
   const inline = useMemo(
     () =>
       expanded
@@ -289,8 +332,9 @@ function ChangeRowView(props: RowProps & { readonly row: ChangeRow }) {
       data-entry-kind={row.entryKind}
       data-open={expanded ? 'true' : undefined}
       onClick={(e) => {
-        // Text selected in the open panel (a drag to copy a value) is not a click on the row.
-        if (inPanel(e) && window.getSelection()?.toString()) return;
+        // In the open panel, a control (Accept, Reject) or text selected (a drag to copy a value) is
+        // not a click on the row.
+        if (inPanel(e) && (onControl(e) || window.getSelection()?.toString())) return;
         onPick(row);
       }}
     >
@@ -299,10 +343,12 @@ function ChangeRowView(props: RowProps & { readonly row: ChangeRow }) {
       <span class="changes-row-label" title={row.text}>
         {row.text}
       </span>
-      <SideBadge side={row.side} />
+      {row.place === undefined && <SideBadge side={row.side} />}
+      <StateBadge state={row.state} />
       <span class="row-chevron" aria-hidden="true">
         <Icon name="chevronRight" />
       </span>
+      <PlaceLine row={row} />
       {expanded && (
         <div class="changes-row-inline" data-changes-panel>
           <ChangeInline
@@ -383,14 +429,21 @@ function useChangeRows(
   const pages = d.changePages.value;
   const proposed = d.fullPreview.value;
   const types = d.changeTypes.value;
-  // A merge review: the conflicts and the decisions give each row its state badge.
-  const conflictIds = d.conflictIds.value;
+  // A merge review: the conflicts and the decisions give each row its side badge; a restore
+  // review: the decisions give every row of the tree its badge.
   const decisions = names.proposal.decisions;
+  // Every change of a merge proposal waits for a side, also one that is no live conflict (a creation of what
+  // ours removed): the rows count them all, as the Details header does.
   const merge = useMemo(
     (): MergeStates | undefined =>
-      isMergeProposal(names.proposal) ? { conflictIds, decisions } : undefined,
-    [names.proposal, conflictIds, decisions],
+      isMergeProposal(names.proposal)
+        ? { conflictIds: new Set(names.proposal.changes.map((c) => c.id)), decisions }
+        : undefined,
+    [names.proposal, decisions],
   );
+  const restore = reviewOrigin(names.proposal) === 'restore' ? decisions : undefined;
+  // The rows hold translated text, so a language change rebuilds them.
+  const lang = locale.value;
   const all = useMemo(
     () =>
       changesRows({
@@ -400,9 +453,12 @@ function useChangeRows(
         types,
         collapsed: NO_KEYS,
         merge,
+        restore,
         ...(incoming ? { incoming } : {}),
       }),
-    [names, pages, proposed, types, merge, incoming],
+    // `lang`: what `t()` returns inside `changesRows`, which the rule does not see.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [names, pages, proposed, types, merge, restore, incoming, lang],
   );
   const rows = useMemo(
     () =>
@@ -415,9 +471,12 @@ function useChangeRows(
             types,
             collapsed,
             merge,
+            restore,
             ...(incoming ? { incoming } : {}),
           }),
-    [all, names, pages, proposed, types, collapsed, merge, incoming],
+    // `lang`: what `t()` returns inside `changesRows`, which the rule does not see.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [all, names, pages, proposed, types, collapsed, merge, restore, incoming, lang],
   );
   const positions = useMemo(() => positionsOf(rows), [rows]);
   return { all, rows, positions };
@@ -480,8 +539,18 @@ function ChangesList({
   const cursor = visibleKey(all, rows, picked);
 
   const keys = useMemo(() => rows.map((r) => r.key), [rows]);
+  // The two-line rows of a merge review are measured apart from the group headers.
+  const tall = useMemo(
+    () =>
+      new Set(
+        rows.flatMap((r) =>
+          r.kind === 'change' && r.place !== undefined ? [r.key] : [],
+        ),
+      ),
+    [rows],
+  );
   const large = rows.length > LARGE_PROPOSAL;
-  const win = useVirtualWindow(keys, NO_TALL, scroller);
+  const win = useVirtualWindow(keys, tall, scroller);
   const start = large ? win.start : 0;
   const end = large ? win.end : rows.length;
   const cursorAt = cursor === null ? -1 : keys.indexOf(cursor);
@@ -503,9 +572,11 @@ function ChangesList({
   };
   // A marking (or a page) row selects it; any other row opens Before / After in place (D2).
   const goRow = (row: ChangeRow) => (row.incoming ? goToIncoming(row) : goTo(row));
+  // A restore decides what is not an item, a page included, in its own row (decision 40).
+  const restore = reviewOrigin(names.proposal) === 'restore';
   const activate = (row: ChangeRow) => {
     goRow(row);
-    if (!row.isItem && !row.pageChange) toggleInline(row.key);
+    if (!row.isItem && (restore || !row.pageChange)) toggleInline(row.key);
   };
   const pick = (row: ChangesRow) => {
     setCursor(row.key);
@@ -513,7 +584,8 @@ function ChangesList({
     if (row.kind === 'change') activate(row);
   };
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    // The keys of a control in an open panel are its own (Enter and Space press it).
+    if (e.altKey || e.ctrlKey || e.metaKey || isControlKey(e)) return;
     const move = keyMove(rows, cursor, e.key);
     if (!move) return;
     e.preventDefault();
@@ -521,13 +593,15 @@ function ChangesList({
       toggle(move.key, move.open);
       return;
     }
-    setCursor(move.key);
-    const row = rows.find((r) => r.key === move.key);
-    if (row?.kind === 'change') {
-      // The arrows only move and select; Enter and Space also open a row that is not a marking.
-      if (e.key === 'Enter' || e.key === ' ') activate(row);
-      else goRow(row);
-    }
+    moveTo(move.key, e.key);
+  };
+  // The arrows only move and select; Enter and Space also open a row that is not a marking.
+  const moveTo = (rowKey: string, pressed: string) => {
+    setCursor(rowKey);
+    const row = rows.find((r) => r.key === rowKey);
+    if (row?.kind !== 'change') return;
+    if (pressed === 'Enter' || pressed === ' ') activate(row);
+    else goRow(row);
   };
   const described = cursor !== null && cursorAt >= start && cursorAt < end;
 
@@ -583,22 +657,43 @@ function emptyText(merge: boolean, onlyConflicts: boolean): string {
   );
 }
 
+/** The "new conflicts" notice of a merge review (decision 45): its button goes to the first of them. */
+function StaleChanges({ root }: { readonly root: { current: HTMLElement | null } }) {
+  const { review } = useEditor();
+  const navigate = useReviewNavigate();
+  return (
+    <StaleConflicts
+      onShow={() => {
+        const [first] = review.staleNotice.value;
+        if (first !== undefined) navigate({ level: 'change', id: first });
+      }}
+      // The X goes away with the notice: focus goes to the list, never to the body.
+      onDismiss={() => {
+        review.dismissStaleNotice();
+        root.current?.querySelector<HTMLElement>('[role="tree"]')?.focus();
+      }}
+    />
+  );
+}
+
 function ChangesContent({
   names,
   incoming,
-  merge,
 }: {
   readonly names: Names;
   readonly incoming: IncomingSection | null;
-  readonly merge: boolean;
 }) {
+  const merge = isMergeProposal(names.proposal);
+  const reviewing = isChangesReview(names.proposal);
   const { open, review } = useEditor();
   const projectHistory = useProjectHistory();
   const history = open.history;
+  const root = useRef<HTMLDivElement>(null);
   // The header counts entries (D21), not changes: a marking and its annotations are one.
   const entries = useHeaderEntries(names, incoming);
   return (
-    <div class="changes-window">
+    <div class="changes-window" ref={root}>
+      {reviewing && <StaleChanges root={root} />}
       {merge && <MergeFilterBar canAll={projectHistory !== null} />}
       <Header
         total={entries.length}
@@ -612,31 +707,32 @@ function ChangesContent({
       ) : (
         <ChangesList names={names} incoming={incoming} />
       )}
+      {reviewing && <ReviewShortcuts />}
     </div>
   );
 }
 
 function ChangesBody() {
-  const { open } = useEditor();
+  const { open, review } = useEditor();
   const names = useReviewNames();
-  const incoming = useIncoming();
+  // On All, what the incoming reader last compared (D9); it keeps it while it reads again.
+  const incoming = review.mergeFilter.value === 'all' ? review.incoming.value : null;
   const history = open.history;
-  const merge = isMergeProposal(names?.proposal);
   // A commit whose parent cannot be read is a plain snapshot: no diff, and the window says so.
   if (history?.proposalId === null) {
     return <p class="muted changes-empty">{t('history.changes.noParent')}</p>;
   }
-  if (!names || (!history && !merge)) return null;
-  return <ChangesContent names={names} incoming={incoming} merge={merge} />;
+  if (!names || (!history && !isChangesReview(names.proposal))) return null;
+  return <ChangesContent names={names} incoming={incoming} />;
 }
 
 /**
- * The left window of a History view or of a merge review of the live project. The open project's own
+ * The left window of a History view or of a merge or restore review of the live project. The open project's own
  * editor, behind a History view, draws nothing.
  */
 export function ChangesWindow() {
   const { open, review } = useEditor();
-  if (!open.history && !isMergeProposal(review.derived.proposal.value)) return null;
+  if (!open.history && !isChangesReview(review.derived.proposal.value)) return null;
   return (
     <ToolWindow id="changes">
       <ChangesBody />

@@ -6,8 +6,8 @@ import { Avatar } from '../people/Avatar';
 import { useAuthorFace, useAuthorFaces } from '../people/AuthorAvatar';
 
 // The faces of whoever decided in the review (stage #4168, decisions 13 to 19): a row of up to
-// three faces and "+N" (the Proposals row and "Reviewed by"), one face with its name (the change
-// popover) and one face named by what it did (What changes). The face of a `by` comes from the
+// three faces and "+N" (the Proposals row and "Reviewed by") and one face with its name (the note and the
+// change popover, where the face is also named by what it did). The face of a `by` comes from the
 // people directory by the email (`useAuthorFace`); without a profile, the stored name and initials.
 
 /** How many faces show before "+N". */
@@ -87,44 +87,35 @@ export function usePersonName(by: ProposalPerson | undefined): string | null {
   return by ? face.name : null;
 }
 
-/** A face and the person's name, side by side. */
-export function PersonTag({ by }: { readonly by: ProposalPerson }) {
-  const { face, photoUrl } = useAuthorFace(human(by));
-  return (
-    <span class="person-tag">
-      <Avatar
-        name={face.name}
-        initials={face.initials}
-        color={face.color}
-        photoUrl={photoUrl}
-        size="sm"
-      />
-      <b>{face.name}</b>
-    </span>
-  );
-}
-
-/** The face next to a decision, named by what it did: "Accepted by Ana Costa · <date>". */
-export function DecisionFace({
-  state,
+/** A face and the person's name, side by side. With `label`, the face carries it: "Accepted by Ana Costa · <date>". */
+export function PersonTag({
   by,
-  date,
+  label,
 }: {
-  readonly state: 'accepted' | 'rejected';
   readonly by: ProposalPerson;
-  readonly date: string;
+  readonly label?: (name: string) => string;
 }) {
   const { face, photoUrl } = useAuthorFace(human(by));
-  const label = t(`review.decidedBy.${state}`, { name: face.name, date });
+  const avatar = (
+    <Avatar
+      name={face.name}
+      initials={face.initials}
+      color={face.color}
+      photoUrl={photoUrl}
+      size="sm"
+    />
+  );
+  const named = label?.(face.name);
   return (
-    <span class="decider-face" role="img" aria-label={label} title={label}>
-      <Avatar
-        name={face.name}
-        initials={face.initials}
-        color={face.color}
-        photoUrl={photoUrl}
-        size="sm"
-      />
+    <span class="person-tag">
+      {named === undefined ? (
+        avatar
+      ) : (
+        <span class="decider-face" role="img" aria-label={named} title={named}>
+          {avatar}
+        </span>
+      )}
+      <b>{face.name}</b>
     </span>
   );
 }

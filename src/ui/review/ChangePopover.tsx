@@ -1,3 +1,4 @@
+import type { RefObject } from 'preact';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { ariaKeys } from '../../app/shortcuts';
 import { t } from '../../i18n';
@@ -37,7 +38,14 @@ import { formatFullDate, joinParts } from './format';
 import { NoteField, useHasNote, useNotesAllowed } from './NoteField';
 import { RevisedBefore } from './RevisedBefore';
 import { replaceChangeOf } from './ReviewCanvasControls';
-import { proposalKey, reviewKey } from './mergeText';
+import {
+  proposalKey,
+  reviewKey,
+  isMergeProposal,
+  mergeStateKey,
+  mergeAnnouncementKey,
+} from './mergeText';
+import { MergeSide } from './MergeSide';
 import { useDecidable, useDecide, useReviewOrigin, useReviewNames } from './useReview';
 
 // Content of a marker's popover (HANDOFF-REVIEW-DETAILS 2.1 and 5.3, phases 9.5 and 9.6):
@@ -275,22 +283,44 @@ export function popoverTitle(names: ReviewNames, subject: MarkSubject): string {
 export function PopoverState({
   state,
   by,
+  at,
   merge,
 }: {
   readonly state: DecisionState | 'undecided';
   readonly by: ProposalPerson | undefined;
+  /** When it was decided, for the face's name. */
+  readonly at: string | undefined;
   readonly merge: Proposal;
 }) {
   const decided = state !== 'undecided' && by !== undefined;
   return (
     <span class="change-popover-state">
-      <DecisionMark state={state} decorative />
+      <DecisionMark
+        state={state}
+        tone={isMergeProposal(merge) ? 'merge' : undefined}
+        decorative
+      />
       {decided ? (
         <>
-          {t(proposalKey(merge, `pop.decidedBy.${state}`))} <PersonTag by={by} />
+          {t(proposalKey(merge, `pop.decidedBy.${state}`))}{' '}
+          <PersonTag
+            by={by}
+            label={(name) =>
+              t(proposalKey(merge, `decidedBy.${state}`), {
+                name,
+                date: formatFullDate(at ?? '', locale.value),
+              })
+            }
+          />
         </>
       ) : (
-        t('review.pop.decision', { state: t(`review.details.state.${state}`) })
+        t('review.pop.decision', {
+          state: t(
+            isMergeProposal(merge)
+              ? mergeStateKey(state)
+              : `review.details.state.${state}`,
+          ),
+        })
       )}
     </span>
   );
@@ -306,12 +336,13 @@ export function ClosedLine({
   readonly applied: { readonly at: string; readonly by?: ProposalPerson };
   readonly when: (iso: string) => string;
 }) {
+  const origin = useReviewOrigin();
   const acceptedBy = usePersonName(decision.by);
   const appliedBy = usePersonName(applied.by);
   if (acceptedBy === null && appliedBy === null) {
     return (
       <p class="muted">
-        {t('review.pop.closed', {
+        {t(reviewKey(origin, 'pop.closed'), {
           accepted: when(decision.at),
           applied: when(applied.at),
         })}
@@ -320,8 +351,18 @@ export function ClosedLine({
   }
   const part = (kind: 'accepted' | 'applied', at: string, name: string | null) =>
     name === null
-      ? t(`review.pop.closedBy.${kind}`, { date: when(at) })
-      : t(`review.pop.closedBy.${kind}By`, { date: when(at), name });
+      ? t(
+          kind === 'accepted'
+            ? reviewKey(origin, 'pop.closedBy.accepted')
+            : 'review.pop.closedBy.applied',
+          { date: when(at) },
+        )
+      : t(
+          kind === 'accepted'
+            ? reviewKey(origin, 'pop.closedBy.acceptedBy')
+            : 'review.pop.closedBy.appliedBy',
+          { date: when(at), name },
+        );
   return (
     <p class="muted">
       {joinParts([
@@ -332,8 +373,70 @@ export function ClosedLine({
   );
 }
 
-/** Footer actions: the field's decision. In conflict, the labels state the effect. */
-export function PopoverDecision({
+type PopoverDecisionProps = Parameters<typeof PopoverButtons>[0];
+
+/** Footer actions: the field's decision. A merge picks a side (Ours | Theirs). */
+export function PopoverDecision(props: PopoverDecisionProps) {
+  const merge = useReviewOrigin() === 'merge';
+  const decide = useDecide();
+  const { review } = useEditor();
+  const { subject, names, decision, disabled, reasonId } = props;
+  if (!merge) return <PopoverButtons {...props} />;
+  const id = subject.change.id;
+  return (
+    <PopoverSide
+      changeId={id}
+      value={decision}
+      name={markFieldLabel(names, subject)}
+      disabled={disabled}
+      describedBy={reasonId}
+      edited={names.proposal.decisions[id]?.value !== undefined}
+      onDecide={(state) => decide({ level: 'change', id }, state)}
+      onDecidedByKeyboard={(side) =>
+        review.requestControlFocus(id, 'popover', side === 'ours' ? 'reject' : 'accept')
+      }
+    />
+  );
+}
+
+/**
+ * Deciding by keyboard can remount the popover (the created annotation's card is swapped) and
+ * take the focused button out of the DOM: the new pair regains focus on the equivalent, on mount.
+ */
+function usePopoverFocus(
+  changeId: string,
+  accept: RefObject<HTMLButtonElement | null>,
+  reject: RefObject<HTMLButtonElement | null>,
+) {
+  const { review } = useEditor();
+  useLayoutEffect(() => {
+    const which = review.takeControlFocus(changeId, 'popover');
+    if (!which) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active.isConnected) return;
+    (which === 'accept' ? accept : reject).current?.focus();
+    // Only on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+}
+
+/** The popover's footer in a merge: Ours stands where reject does and Theirs where accept does. */
+function PopoverSide({
+  changeId,
+  ...side
+}: Parameters<typeof MergeSide>[0] & { readonly changeId: string }) {
+  const ours = useRef<HTMLButtonElement>(null);
+  const theirs = useRef<HTMLButtonElement>(null);
+  usePopoverFocus(changeId, theirs, ours);
+  return (
+    <div class="change-popover-actions">
+      <MergeSide {...side} oursRef={ours} theirsRef={theirs} />
+    </div>
+  );
+}
+
+/** Accept and reject. In conflict, the labels state the effect. */
+function PopoverButtons({
   subject,
   names,
   situation,
@@ -357,17 +460,7 @@ export function PopoverDecision({
   const reject = useRef<HTMLButtonElement>(null);
   const acceptClick = useClickSource();
   const rejectClick = useClickSource();
-  // Deciding by keyboard can remount the popover (the created annotation's card is swapped) and
-  // take the focused button out of the DOM: the new pair regains focus on the equivalent, on mount.
-  useLayoutEffect(() => {
-    const which = review.takeControlFocus(subject.change.id, 'popover');
-    if (!which) return;
-    const active = document.activeElement;
-    if (active && active !== document.body && active.isConnected) return;
-    (which === 'accept' ? accept : reject).current?.focus();
-    // Only on mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  usePopoverFocus(subject.change.id, accept, reject);
   const c = subject.change;
   const field = markFieldLabel(names, subject);
   const conflict = situation?.conflict === true;
@@ -505,13 +598,19 @@ export function ChangePopover({
   const lastDecision = useRef(decisionNow);
   const [announce, setAnnounce] = useState('');
   const fieldName = names ? markFieldLabel(names, subject) : '';
+  const merge = isMergeProposal(names?.proposal);
   useEffect(() => {
     if (lastDecision.current === decisionNow) return;
     lastDecision.current = decisionNow;
     setAnnounce(
-      t(`review.pop.announce.${decisionNow ?? 'cleared'}`, { field: fieldName }),
+      t(
+        merge
+          ? mergeAnnouncementKey(decisionNow)
+          : `review.pop.announce.${decisionNow ?? 'cleared'}`,
+        { field: fieldName },
+      ),
     );
-  }, [decisionNow, fieldName]);
+  }, [decisionNow, fieldName, merge]);
   if (!names) return null;
   const c = subject.change;
   const p = names.proposal;
@@ -638,7 +737,9 @@ export function ChangePopover({
           <p class="muted">{partHint(c)}</p>
         ) : (
           <>
-            {decidable && <PopoverState state={state} by={decision?.by} merge={p} />}
+            {decidable && (
+              <PopoverState state={state} by={decision?.by} at={decision?.at} merge={p} />
+            )}
             {decision && appliedEntry && (
               <ClosedLine decision={decision} applied={appliedEntry} when={when} />
             )}

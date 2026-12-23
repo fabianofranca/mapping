@@ -6,9 +6,11 @@ import { REVIEW_KEYS } from './DecisionControl';
 import { ProposalList } from './ProposalList';
 import { ReviewLevels } from './ReviewLevels';
 import { useDecidable } from './useReview';
+import { isChangesReview } from './useReviewCommands';
 
 // Content of the Proposals window (bottom): the list of
-// proposals outside review and the levels of the open proposal in review mode.
+// proposals outside review (and during a merge or a restore, which never appear here) and the
+// levels of the open proposal in the other reviews.
 
 export interface ProposalsWindowProps {
   /** Opens Help at the proposals section. */
@@ -39,14 +41,15 @@ export function useScanProposals(): () => void {
 }
 
 /**
- * Header actions: outside review, "Check the folder now"; in review, "Next
- * pending" (N).
+ * Header actions: outside review and during a merge or a restore, "Check the folder now"; in the
+ * other reviews, "Next pending" (N).
  */
 export function ProposalsHeaderActions() {
   const { review, canvas } = useEditor();
   const scan = useScanProposals();
   const decidable = useDecidable();
-  if (review.proposalId.value !== null) {
+  const inChanges = isChangesReview(review.derived.proposal.value);
+  if (review.proposalId.value !== null && !inChanges) {
     // A history session has nothing pending to step to.
     if (!decidable) return null;
     return (
@@ -67,7 +70,8 @@ export function ProposalsHeaderActions() {
 export function ProposalsWindow({ onHelp }: ProposalsWindowProps) {
   const { review } = useEditor();
   const scan = useScanProposals();
+  const inChanges = isChangesReview(review.derived.proposal.value);
   const id = review.proposalId.value;
-  if (id !== null) return <ReviewLevels key={id} />;
+  if (id !== null && !inChanges) return <ReviewLevels key={id} />;
   return <ProposalList onHelp={onHelp} onScan={scan} />;
 }

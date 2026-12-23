@@ -4,8 +4,10 @@ import {
   buildRestoreProposal,
   concludeProposal as concludeProposalOf,
   decide,
+  type Change,
   type JsonValue,
   decideEdited as decideEditedModel,
+  mergeEditProblem,
   editNote as editProposalNote,
   isTextPackageFile,
   packageWithinLimits,
@@ -68,6 +70,7 @@ export type DecisionError =
   | 'revised'
   | 'not-open'
   | 'unknown-target'
+  | 'invalid-value'
   | 'no-project'
   /** A read-only session (a past version in the History view, stage #3219) decides nothing. */
   | 'read-only'
@@ -225,6 +228,7 @@ export interface ProposalActions {
    * The merge review's "Editar" (stage #5229, D12): accepts the change with the person's own `value`, applied in
    * place of its `to`; raises the file to formatVersion 21. Only an editable field of a merge proposal
    * (`unknown-target` otherwise).
+   * A value the field does not take (`mergeEditProblem`) answers `invalid-value` and writes nothing.
    */
   decideEdited(
     proposalId: string,
@@ -513,6 +517,10 @@ async function readImageSources(
   });
 }
 
+/** A name is stored as the rename actions store it: without the spaces around it. */
+const storedEdit = (change: Change | undefined, value: JsonValue): JsonValue =>
+  change?.field === 'name' && typeof value === 'string' ? value.trim() : value;
+
 export function createProposalActions(deps: ProposalActionsDeps): ProposalActions {
   const { store, proposals, storage, now } = deps;
   /** The catalog and the names every settle of a proposal reads, at the time of use. */
@@ -601,12 +609,19 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
           return { ok: false, error: 'revised' };
         }
         const by = signer();
-        const decided = decideEditedModel(p, changeId, value, now(), by);
+        const change = p.changes.find((c) => c.id === changeId);
+        const edited = storedEdit(change, value);
+        const decided = decideEditedModel(p, changeId, edited, now(), by);
         if (!decided.ok) {
           return {
             ok: false,
             error: decided.reason === 'not-open' ? 'not-open' : 'unknown-target',
           };
+        }
+        // After the decision, so that only an editable change has its value checked.
+        const committed = store.committed.peek();
+        if (change && committed && mergeEditProblem(committed, change, edited) !== null) {
+          return { ok: false, error: 'invalid-value' };
         }
         const written = withMergeEditFormat({ ...p, decisions: decided.decisions });
         return {

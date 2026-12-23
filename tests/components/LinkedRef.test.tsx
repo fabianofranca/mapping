@@ -5,6 +5,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { typeOfAnnotation, type JsonValue, type Project } from '../../src/model';
 import { locale } from '../../src/store/settings';
+import type { EditDraft } from '../../src/store/editDraft';
+import { DraftContext } from '../../src/ui/fieldActions';
 import { TypedField } from '../../src/ui/TypedFields';
 import { BoundTable } from '../../src/ui/table/BoundTable';
 import { TypedForm } from '../../src/ui/TypedForm';
@@ -36,7 +38,7 @@ function edit(raw: Raw) {
   note.linkedRef = 'alvo';
 }
 
-function setup(fieldKey: 'kind' | 'alvos') {
+function setup(fieldKey: 'kind' | 'alvos', inDraft = false) {
   const harness = createHarness(build(1, edit));
   renderLive(harness, (p) => {
     const annotation = annotationOf(p, 'AL');
@@ -55,7 +57,7 @@ function setup(fieldKey: 'kind' | 'alvos') {
           onGoToAnnotation={() => undefined}
         />
       );
-    return (
+    const control = (
       <TypedField
         field={field}
         project={p}
@@ -64,6 +66,13 @@ function setup(fieldKey: 'kind' | 'alvos') {
         onGoToAnnotation={() => undefined}
       />
     );
+    if (!inDraft) return control;
+    const draft = {
+      actions: harness.actions,
+      project: { value: p },
+      report: () => undefined,
+    } as unknown as EditDraft;
+    return <DraftContext.Provider value={draft}>{control}</DraftContext.Provider>;
   });
   return { harness, user: userEvent.setup() };
 }
@@ -79,6 +88,15 @@ const pick = async (user: ReturnType<typeof userEvent.setup>, label: string) => 
   if (!option) throw new Error(`no option ${label}`);
   await user.click(option);
 };
+
+describe('linkedRef in a merge draft', () => {
+  // The draft saves the text alone, so it offers no target whose `ref` would be dropped.
+  it('offers only the fixed suggestions', async () => {
+    const { user } = setup('kind', true);
+    await user.click(screen.getByLabelText('Kind'));
+    expect(options()).toEqual(FIXED);
+  });
+});
 
 describe.each([
   {

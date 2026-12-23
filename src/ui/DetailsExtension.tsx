@@ -1,6 +1,7 @@
 import type { ReadonlySignal } from '@preact/signals';
 import { createContext, type ComponentChildren } from 'preact';
 import { useContext } from 'preact/hooks';
+import { useEditor } from './EditorContext';
 import type { Entry, Layer, RowParent, TableRow } from '../model';
 import type { DetailsSection } from '../store/ui';
 
@@ -53,15 +54,30 @@ export interface DetailsExtension {
    */
   readonly mark: (entityId: string, field: string) => ComponentChildren;
   /**
+   * What the field draws in place of its control (stage #5731, decision 67): the value that will be used in a merge
+   * conflict, with its tag. `null` leaves the control; outside a merge it always does. Every site that calls `mark`
+   * asks it first.
+   */
+  readonly value: (entityId: string, field: string) => ComponentChildren;
+  /**
+   * The panel of a field whose `mark` sits in a narrow place (a pair, the annotation header), drawn by the site on a
+   * full-width row; `null` outside a merge conflict.
+   */
+  readonly row: (entityId: string, field: string) => ComponentChildren;
+  /**
    * Row below the field's control (the change note, the badge of the replaced proposal),
    * or `null`.
    */
   readonly below: (entityId: string, field: string) => ComponentChildren;
   /**
-   * "Only changed" (RV4, D5): the field has no change while its entity has others, so the filter hides it. `false`
-   * for a field with a change and for an entity with no field-level changes (a new or removed one).
+   * "Only changed" (RV4, D5; decision 93 of #5731): the field of this entity has no change, so the filter hides it.
+   * `false` for a field with a change (a conflict, a direct one or an agent's) and for a new or removed entity.
    */
   readonly unchanged: (entityId: string, field: string) => boolean;
+  /** Whether the section has a change (a section with none leaves under the filter). */
+  readonly changedSection: (section: DetailsSection) => boolean;
+  /** The shown item offers "Only changed": it has changed fields. Without it the filter does nothing. */
+  readonly filterable: boolean;
   /** Item header right below the identity (the decision and the warnings); `null` without it. */
   readonly header: (entityId: string) => ComponentChildren;
   /** Decision of the created or removed annotation (✓ ✕), in its header; `null` on the others. */
@@ -127,4 +143,48 @@ export function useDetailsExtension(): DetailsExtension | null {
 export function hasContent(c: unknown): boolean {
   if (c === undefined || c === null || c === false || c === '') return false;
   return !(Array.isArray(c) && c.length === 0);
+}
+
+/** The control of a field, or what the extension draws in its place. */
+export function drawnValue(
+  ext: DetailsExtension | null,
+  entityId: string,
+  field: string,
+  control: ComponentChildren,
+): ComponentChildren {
+  return ext?.value(entityId, field) ?? control;
+}
+
+/** What "Only changed" keeps on screen (decision 94 of #5731): the panels ask this, and only this. */
+export interface ChangedOnly {
+  /** The filter is hiding what did not change. */
+  readonly on: boolean;
+  /** Whether a row stays: any of its fields changed. `''` stands for what is no field, shown only on a new entity. */
+  readonly field: (entityId: string, ...fields: string[]) => boolean;
+  readonly section: (section: DetailsSection) => boolean;
+}
+
+export function useChangedOnly(): ChangedOnly {
+  const ext = useDetailsExtension();
+  const { ui } = useEditor();
+  const on = ext !== null && ext.filterable && ui.reviewChangedOnly.value;
+  return {
+    on,
+    field: (entityId, ...fields) =>
+      !on || fields.some((f) => !ext.unchanged(entityId, f)),
+    section: (section) => !on || ext.changedSection(section),
+  };
+}
+
+/** A row that leaves with "Only changed" when none of its fields changed. */
+export function OnlyChanged({
+  entityId,
+  fields,
+  children,
+}: {
+  readonly entityId: string;
+  readonly fields: readonly string[];
+  readonly children: ComponentChildren;
+}) {
+  return useChangedOnly().field(entityId, ...fields) ? <>{children}</> : null;
 }

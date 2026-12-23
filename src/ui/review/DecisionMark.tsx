@@ -1,10 +1,13 @@
 import { t } from '../../i18n';
 import type { LevelState } from '../../model';
+import { mergeMarkOf, type MergeMark } from './mergeText';
 
 // Decision state of a level (HANDOFF-PROPOSALS 2.1 and 4.2): the SHAPE tells the state and the
 // color reinforces it. Dashed circle = no decision; filled with ✓ = accepted; filled with ✕ =
 // rejected; left half filled = partial (always with the counts nearby). It is
-// read-only: whoever decides is the `DecisionControl`.
+// read-only: whoever decides is the `DecisionControl`. In a merge (`tone="merge"`) the mark says
+// only whether a side was chosen: dashed circle = no choice; filled with ✓ = chosen (either side or
+// edited); half = part chosen. No green or red (stage #5731).
 
 export interface DecisionCounts {
   readonly accepted: number;
@@ -31,7 +34,24 @@ interface DecisionMarkProps {
   readonly label?: string;
   /** Decorative (the state is already written alongside, e.g. in the counts). */
   readonly decorative?: boolean;
+  readonly tone?: 'merge';
 }
+
+/** A merge level: without counts, any decided state is a choice. */
+function mergeStateOf(state: LevelState, counts?: DecisionCounts): MergeMark {
+  if (!counts) {
+    if (state === 'partial') return 'partial';
+    return state === 'undecided' ? 'none' : 'chosen';
+  }
+  const total = counts.accepted + counts.rejected + counts.undecided;
+  return mergeMarkOf({ none: counts.undecided, total });
+}
+
+const MERGE_SHAPE: Readonly<Record<MergeMark, LevelState>> = {
+  none: 'undecided',
+  chosen: 'accepted',
+  partial: 'partial',
+};
 
 function Shape({ state }: { readonly state: LevelState }) {
   switch (state) {
@@ -61,16 +81,26 @@ function Shape({ state }: { readonly state: LevelState }) {
   }
 }
 
-export function DecisionMark({ state, counts, label, decorative }: DecisionMarkProps) {
-  const text = label ?? decisionLabel(state, counts);
+export function DecisionMark({
+  state,
+  counts,
+  label,
+  decorative,
+  tone,
+}: DecisionMarkProps) {
+  const merge = tone === 'merge' ? mergeStateOf(state, counts) : null;
+  const shown = merge ?? state;
+  const text =
+    label ?? (merge ? t(`review.merge.mark.${merge}`) : decisionLabel(state, counts));
   return (
     <span
-      class={`decision-mark decision-mark-${state}`}
+      class={`decision-mark decision-mark-${shown}`}
       role={decorative ? undefined : 'img'}
       aria-label={decorative ? undefined : text}
       aria-hidden={decorative ? 'true' : undefined}
       title={decorative ? undefined : text}
-      data-state={state}
+      data-state={shown}
+      data-tone={tone}
     >
       <svg
         class="icon"
@@ -84,7 +114,7 @@ export function DecisionMark({ state, counts, label, decorative }: DecisionMarkP
         stroke-linejoin="round"
         aria-hidden="true"
       >
-        <Shape state={state} />
+        <Shape state={merge ? MERGE_SHAPE[merge] : state} />
       </svg>
     </span>
   );

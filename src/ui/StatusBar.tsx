@@ -11,6 +11,7 @@ import { Icon, type IconName } from './icons';
 import { arrowText, imageLabel, markingLabel } from './labels';
 import { ZoomField } from './ZoomField';
 import { showAndFocusToolWindow } from './toolWindowLayout';
+import { isMergeProposal } from './review/mergeText';
 import { awaitingText } from './review/ProposalRow';
 import { statusBarText } from './comments/commentsText';
 import { stepNoticeText, usePageStepNotice } from './PageNotices';
@@ -121,7 +122,9 @@ const Separator = () => <span class="status-sep" aria-hidden="true" />;
 function ProposalsItem() {
   const { review } = useEditor();
   if (review.proposalId.value !== null) {
-    const pending = review.derived.counts.value.acceptedPending;
+    // A merge has nothing "awaiting": its choices are only the sides (stage #5731).
+    const merge = isMergeProposal(review.derived.proposal.value);
+    const pending = merge ? 0 : review.derived.counts.value.acceptedPending;
     return (
       <>
         <Item class="status-item" title={t('review.readOnlyTip')} icon="lock">

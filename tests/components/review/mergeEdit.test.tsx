@@ -19,9 +19,9 @@ import {
   showReviewPanel,
 } from './reviewHarness';
 
-// "Editar" of a merge conflict (stage #5229, RV7, D8): the field becomes its editor prefilled with Ours, Base,
-// Ours and Theirs stay visible above it, the edit is a decision with its own `value` (formatVersion 21), carries
-// an "Edited" badge and counts as resolved ("edited" in the bar).
+// "Edit" of a merge conflict (stage #5229, RV7, D8; stage #5731, decisions 17 to 19): the Edit line of the list opens
+// its editor prefilled with Ours, Ours, Theirs and Base stay visible around it, the edit is a decision with its own
+// `value` (formatVersion 21), reads "Edited" and counts as resolved ("edited" in the bar).
 
 vi.mock('../../../src/canvas/PreviewHost', () => ({
   PreviewHost: () => <div class="preview-host-stub" />,
@@ -52,7 +52,7 @@ const decisions = (h: Awaited<ReturnType<typeof openReviewHarness>>) =>
   Object.values(h.review.derived.proposal.value?.decisions ?? {});
 
 describe('Editar', () => {
-  it('opens the editor prefilled with Ours, with Base/Ours/Theirs above, and saves the value', async () => {
+  it('opens the editor prefilled with Ours, in the Edit line of the list, and saves the value', async () => {
     const { project, proposal } = mergeScenario();
     const h = await showReviewPanel(
       { project, proposals: [proposal] },
@@ -65,8 +65,9 @@ describe('Editar', () => {
     act(() => (buttons[2] as HTMLButtonElement).click());
     const editor = document.querySelector('[data-merge-edit]') as HTMLElement;
     expect(editor).not.toBeNull();
-    expect(editor.textContent).toContain('Ours M1');
-    expect(editor.textContent).toContain('Theirs M1');
+    expect(pop.textContent).toContain('Ours M1');
+    expect(pop.textContent).toContain('Theirs M1');
+    expect(pop.textContent).toContain('Base: Porta');
     const input = editor.querySelector('input') as HTMLInputElement;
     expect(input.value).toBe('Ours M1');
     fireEvent.input(input, { target: { value: 'Both M1' } });
@@ -137,6 +138,49 @@ describe('Editar', () => {
     await h.review.decide({ level: 'change', id }, 'accepted');
     await waitFor(() => expect(decisions(h)[0]?.value).toBeUndefined());
     expect(decisions(h)[0]?.state).toBe('accepted');
+  });
+});
+
+describe('an edit that could not be saved', () => {
+  const refused = { ok: false, error: 'unknown-proposal' } as const;
+
+  async function type(value: string) {
+    const { project, proposal } = mergeScenario();
+    const h = await showReviewPanel(
+      { project, proposals: [proposal] },
+      { level: 'item', id: 'M1' },
+    );
+    const pop = rv3OpenField();
+    const side = pop.querySelector<HTMLElement>('[data-merge-side]') as HTMLElement;
+    act(() => (side.querySelectorAll('button')[2] as HTMLButtonElement).click());
+    const editor = document.querySelector('[data-merge-edit]') as HTMLElement;
+    fireEvent.input(editor.querySelector('input') as HTMLInputElement, {
+      target: { value },
+    });
+    return { h, editor, side };
+  }
+
+  it('keeps the draft when Save is refused', async () => {
+    const { h, editor } = await type('Typed');
+    vi.spyOn(h.session.proposalActions, 'decideEdited').mockResolvedValue(refused);
+    await act(async () =>
+      (editor.querySelectorAll('button')[0] as HTMLButtonElement).click(),
+    );
+    await waitFor(() =>
+      expect(
+        document.querySelector<HTMLInputElement>('[data-merge-edit] input')?.value,
+      ).toBe('Typed'),
+    );
+  });
+
+  it('keeps the draft when choosing a side is refused', async () => {
+    const { h } = await type('Typed');
+    const id = [...h.review.derived.conflictIds.value][0] as string;
+    vi.spyOn(h.session.proposalActions, 'decide').mockResolvedValue(refused);
+    await act(async () => {
+      await h.review.decide({ level: 'change', id }, 'accepted');
+    });
+    expect(h.review.drafts.value.has(id)).toBe(true);
   });
 });
 

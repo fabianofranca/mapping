@@ -12,6 +12,7 @@ import { clearIdentity, setIdentity } from '../../../src/store/identity';
 import { locale } from '../../../src/store/settings';
 import { AT, decided } from '../../model/proposalFixtures';
 import { richScenario } from '../../store/proposalHarness';
+import { PopoverState } from '../../../src/ui/review/ChangePopover';
 import { ProposalsWindow } from '../../../src/ui/review/ProposalsWindow';
 import {
   openReviewHarness,
@@ -191,6 +192,29 @@ describe('the opened field panel (stage #5229, CL1: 3.3)', () => {
     expect(panel.textContent).toContain('Accepted by');
     expect(panel.textContent).toContain('Marina Alves');
     expect(panel.querySelector('.person-tag .avatar')).not.toBeNull();
+  });
+
+  // Finding 4.1 of stage #5731: the face alone says who did what and when.
+  it('names the face by the decision and its date, as tooltip and accessible name', async () => {
+    await openItem(acceptedBy());
+    const panel = rv3OpenField(0);
+    const face = within(panel).getByRole('img', {
+      name: /^Accepted by Marina Alves · .+/,
+    });
+    expect(face.classList.contains('decider-face')).toBe(true);
+    expect(face.getAttribute('title')).toBe(face.getAttribute('aria-label'));
+  });
+
+  it('uses the merge words for the face of a merge', async () => {
+    const h = await openReviewHarness({ proposals: [acceptedBy()] });
+    const merge = { ...acceptedBy(), origin: 'git merge', merge: { kept: [] } };
+    renderInEditor(
+      h,
+      <PopoverState state="rejected" by={MARINA} at={AT} merge={merge} />,
+    );
+    expect(
+      screen.getByRole('img', { name: /^Ours kept by Marina Alves · .+/ }),
+    ).toBeTruthy();
   });
 
   it('an applied change reads "Accepted on <date> by <name> · applied on <date> by <name>"', async () => {

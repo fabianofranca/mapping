@@ -1,4 +1,4 @@
-import type { ComponentChildren } from 'preact';
+import type { ComponentChildren, ComponentProps } from 'preact';
 import { t } from '../../i18n';
 import {
   canConcludeProposal,
@@ -9,7 +9,7 @@ import {
 import type { ProposalRow as ProposalRowData } from '../../store/derived';
 import { locale } from '../../store/settings';
 import { ActionMenu } from '../ActionMenu';
-import { Button } from '../controls';
+import { Button, Tooltip } from '../controls';
 import { Icon } from '../icons';
 import { DecisionMark } from './DecisionMark';
 import { DeciderFaces } from './DeciderFaces';
@@ -169,6 +169,36 @@ interface ProposalRowProps {
    * and only if the window passes the callback.
    */
   readonly onConclude?: (row: ProposalRowData) => void;
+  /**
+   * Another review is under way (a merge): the actions that open one are disabled, and this is
+   * the id of the text that says why.
+   */
+  readonly blockedId?: string;
+}
+
+/**
+ * A button that opens a review: disabled with its reason while another one is under way. The
+ * tooltip wrapper is always there, so the button keeps its focus when the review ends.
+ */
+function OpenButton({
+  blockedId,
+  onClick,
+  ...props
+}: ComponentProps<typeof Button> & { readonly blockedId?: string }) {
+  const blocked = blockedId !== undefined;
+  return (
+    <Tooltip
+      label={blocked ? t('proposals.finishReviewFirst') : ''}
+      suppressed={!blocked}
+    >
+      <Button
+        {...props}
+        disabled={blocked}
+        aria-describedby={blockedId}
+        onClick={blocked ? undefined : onClick}
+      />
+    </Tooltip>
+  );
 }
 
 export function ProposalRow({
@@ -179,6 +209,7 @@ export function ProposalRow({
   onRemove,
   removeDisabled = false,
   onConclude,
+  blockedId,
 }: ProposalRowProps) {
   const { proposal: p, progress } = row;
   const status = proposalStatus(row);
@@ -276,22 +307,24 @@ export function ProposalRow({
       </div>
       <div class="proposal-row-action">
         {newer && (
-          <Button
+          <OpenButton
+            blockedId={blockedId}
             variant="ghost"
             aria-label={t('review.superseded.openNewNamed', { title: newer.title })}
             onClick={() => onOpenNewer(newer.id)}
           >
             {t('review.superseded.openNew')}
-          </Button>
+          </OpenButton>
         )}
-        <Button
+        <OpenButton
+          blockedId={blockedId}
           variant={status.primary ? 'primary' : 'default'}
           aria-label={`${actionLabel}: ${p.title}`}
           data-proposal-action=""
           onClick={() => onAction(row, status.action)}
         >
           {actionLabel}
-        </Button>
+        </OpenButton>
         {menuItems.length > 0 && (
           <ActionMenu
             label={t('proposals.rowActions', { title: p.title })}

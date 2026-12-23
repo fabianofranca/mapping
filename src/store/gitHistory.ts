@@ -339,6 +339,8 @@ export interface GitHistory {
    * only; `null` when there is no repository, no commit or its project cannot be read.
    */
   readHeadProject(): Promise<Project | null>;
+  /** The id of the commit at `HEAD`, reading no tree; `null` with no repository or no commit. */
+  readHeadId(): Promise<string | null>;
   /** Discard merge (decision 31), only for the app's own merge; asks for the write permission first. */
   discardMerge(): Promise<DiscardMergeResult>;
   /**
@@ -743,6 +745,11 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     const source = await resolveHeadOf(repo, path);
     if (source === null) return null;
     return (await projectAt(source.id, source.tree)).project;
+  };
+
+  const readHeadId = async (): Promise<string | null> => {
+    const hash = (await repo?.readHead())?.hash ?? null;
+    return hash === null ? null : shortHash(hash);
   };
 
   /** The commit's environment, or `null` before the connection is ready. */
@@ -1674,6 +1681,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     commitMerge: commit,
     prepareMerge: prepare,
     readHeadProject,
+    readHeadId,
     discardMerge: discard,
     concludeMerge: concludeMergeAction,
     addPendingConclusion,

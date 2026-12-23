@@ -1,5 +1,6 @@
 import { locale } from '../../store/settings';
 import { formatFullDate } from './format';
+import { isMergeProposal, mergeAnnouncementKey } from './mergeText';
 import { computed, signal, type Signal } from '@preact/signals';
 import { createContext } from 'preact';
 import {
@@ -17,8 +18,7 @@ import { IconButton } from '../controls';
 import { useEditor } from '../EditorContext';
 import { ChangeBadge } from './ChangeBadge';
 import { ChangeBelow } from './ChangeBelow';
-import { EditedBadge, MergeEdit, editShape, type EditShape } from './MergeEdit';
-import { MergeSide } from './MergeSide';
+import { IncomingSides, MergeOptions } from './MergeOptions';
 import {
   ClosedLine,
   markFieldLabel,
@@ -31,13 +31,8 @@ import { NoteField, useHasNote, useNotesAllowed } from './NoteField';
 import { RectSketch, changeSketch } from './RectSketch';
 import { RevisedBefore } from './RevisedBefore';
 import type { FieldChangeIndex } from '../../store/derived';
-import {
-  useDecidable,
-  useDecide,
-  useDecideEdited,
-  useReviewNames,
-  useReviewOrigin,
-} from './useReview';
+import { useDecidable, useReviewNames, useReviewOrigin } from './useReview';
+import { optionsHoldFocus } from './clickSource';
 
 // A changed field of the Details in review (stage #5229, RV3, D5 and D14): the field has a warning
 // background and a left bar (CSS, on the cell that holds the `.field-change` element); a click on
@@ -133,15 +128,21 @@ function useNoteShown(changeId: string) {
 function useDecisionAnnouncement(changeId: string, fieldName: string): string {
   const names = useReviewNames();
   const decisionNow = names?.proposal.decisions[changeId]?.state ?? null;
+  const merge = isMergeProposal(names?.proposal);
   const last = useRef(decisionNow);
   const [announce, setAnnounce] = useState('');
   useEffect(() => {
     if (last.current === decisionNow) return;
     last.current = decisionNow;
     setAnnounce(
-      t(`review.pop.announce.${decisionNow ?? 'cleared'}`, { field: fieldName }),
+      t(
+        merge
+          ? mergeAnnouncementKey(decisionNow)
+          : `review.pop.announce.${decisionNow ?? 'cleared'}`,
+        { field: fieldName },
+      ),
     );
-  }, [decisionNow, fieldName]);
+  }, [decisionNow, fieldName, merge]);
   return announce;
 }
 
@@ -158,7 +159,12 @@ function DecidedLines({
   return (
     <>
       {decided?.by !== undefined && (
-        <PopoverState state={decided.state} by={decided.by} merge={names.proposal} />
+        <PopoverState
+          state={decided.state}
+          by={decided.by}
+          at={decided.at}
+          merge={names.proposal}
+        />
       )}
       {decided && applied && (
         <ClosedLine
@@ -255,136 +261,40 @@ function closedReason(
   return t('review.closedReason');
 }
 
-/** Ours | Theirs of a conflicting field of a merge: Ours keeps the current value, Theirs takes the other. */
-function MergeFieldDecision({
-  change,
-  field,
-  names,
-}: {
-  readonly change: Change;
-  readonly field: string;
-  readonly names: ReviewNames;
-}) {
-  const { review } = useEditor();
-  const situation = review.derived.situation.value.get(change.id);
-  if (situation?.conflict !== true) return null;
-  return (
-    <MergeFieldBody
-      change={change}
-      field={field}
-      names={names}
-      ours={situation.current}
-      locked={names.proposal.status !== 'open' || situation.applied}
-    />
-  );
-}
-
-function MergeFieldBody({
-  change,
-  field,
-  names,
-  ours,
-  locked,
-}: {
-  readonly change: Change;
-  readonly field: string;
-  readonly names: ReviewNames;
-  readonly ours: JsonValue | undefined;
-  readonly locked: boolean;
-}) {
-  const decide = useDecide();
-  const [editing, setEditing] = useState(false);
-  const decision = names.proposal.decisions[change.id];
-  const edited = decision?.value !== undefined;
-  const shape = editShape(change);
-  const onEdit = shape === null ? undefined : () => setEditing(true);
-  return (
-    <>
-      <MergeSide
-        value={decision?.state ?? null}
-        name={markFieldLabel(names, { change, field, part: false })}
-        disabled={locked}
-        edited={edited}
-        editing={editing}
-        {...(onEdit === undefined ? {} : { onEdit })}
-        onDecide={(state) => {
-          setEditing(false);
-          decide({ level: 'change', id: change.id }, state);
-        }}
-      />
-      <MergeEditArea
-        change={change}
-        shape={shape}
-        ours={ours}
-        saved={decision?.value}
-        editing={editing}
-        onClose={() => setEditing(false)}
-      />
-    </>
-  );
-}
-
-/** The edited badge, or the editor while "Editar" is open. */
-function MergeEditArea({
-  change,
-  shape,
-  ours,
-  saved,
-  editing,
-  onClose,
-}: {
-  readonly change: Change;
-  readonly shape: EditShape | null;
-  readonly ours: JsonValue | undefined;
-  readonly saved: JsonValue | undefined;
-  readonly editing: boolean;
-  readonly onClose: () => void;
-}) {
-  if (editing && shape !== null)
-    return (
-      <MergeFieldEditor
-        change={change}
-        shape={shape}
-        ours={ours}
-        saved={saved}
-        onClose={onClose}
-      />
-    );
-  return saved !== undefined && !editing ? <EditedBadge /> : null;
-}
-
-/** The editor of "Editar" with its save wired to the decision (formatVersion 21). */
-function MergeFieldEditor({
-  change,
-  shape,
-  ours,
-  saved,
-  onClose,
-}: {
-  readonly change: Change;
-  readonly shape: EditShape;
-  readonly ours: JsonValue | undefined;
-  readonly saved: JsonValue | undefined;
-  readonly onClose: () => void;
-}) {
-  const decideEdited = useDecideEdited();
-  return (
-    <MergeEdit
-      change={change}
-      shape={shape}
-      ours={ours}
-      {...(saved === undefined ? {} : { initial: shape.textOf(saved) })}
-      onSave={(value) => {
-        onClose();
-        decideEdited(change.id, value);
-      }}
-      onCancel={onClose}
-    />
-  );
-}
-
-/** The panel under the field: the previous value and, in an agent proposal, the decision. */
+/**
+ * The panel under the field: the previous value and, in an agent proposal, the decision. In a merge there is no struck
+ * "Before" (stage #5731, decision 16): a conflict shows its list of options (locked when nothing can be decided), and
+ * another change its values.
+ */
 function FieldChangePanel({
+  change,
+  field,
+}: {
+  readonly change: Change;
+  readonly field: string;
+}) {
+  const names = useReviewNames();
+  const origin = useReviewOrigin();
+  const decidable = useDecidable();
+  if (!names) return null;
+  const sketch = changeSketch(names, change);
+  return (
+    <div class="field-change-panel" data-field-change-panel="">
+      {origin !== 'merge' && <PreviousValue change={change} field={field} />}
+      {sketch && <RectSketch {...sketch} />}
+      {origin === 'agent' && decidable && (
+        <AgentDecision
+          change={change}
+          subject={{ change, field, part: false }}
+          names={names}
+        />
+      )}
+      {origin === 'merge' && <MergeOptions change={change} field={field} />}
+    </div>
+  );
+}
+
+function PreviousValue({
   change,
   field,
 }: {
@@ -393,28 +303,29 @@ function FieldChangePanel({
 }) {
   const { review } = useEditor();
   const names = useReviewNames();
-  const origin = useReviewOrigin();
-  const decidable = useDecidable();
   if (!names) return null;
   const subject = { change, field, part: false } as const;
   const situation = review.derived.situation.value.get(change.id);
-  const previous = partsText(markSides(names, subject, situation).current);
-  const sketch = changeSketch(names, change);
   return (
-    <div class="field-change-panel" data-field-change-panel="">
-      <p class="field-change-before">
-        <span class="field-change-label">{t('review.fieldChange.before')}</span>{' '}
-        <del>{previous}</del>
-      </p>
-      {sketch && <RectSketch {...sketch} />}
-      {origin === 'agent' && decidable && (
-        <AgentDecision change={change} subject={subject} names={names} />
-      )}
-      {origin === 'merge' && decidable && (
-        <MergeFieldDecision change={change} field={field} names={names} />
-      )}
-    </div>
+    <p class="field-change-before">
+      <span class="field-change-label">{t('review.fieldChange.before')}</span>{' '}
+      <del>{partsText(markSides(names, subject, situation).current)}</del>
+    </p>
   );
+}
+
+/** The panel of a field whose toggle sits in a narrow cell, on a row of its own. */
+export function FieldChangeRow({
+  change,
+  field,
+}: {
+  readonly change: Change;
+  readonly field: string;
+}) {
+  const open = useContext(OpenFieldsContext);
+  return open?.value.has(change.id) ? (
+    <FieldChangePanel change={change} field={field} />
+  ) : null;
 }
 
 /** What goes below a changed field: the (empty) marker the cell is styled by, the note and the panel. */
@@ -460,8 +371,10 @@ function useIsTarget(
   const request = isTarget ? review.markRequest.value : null;
   const asked = request?.changeId === changeId ? request.seq : 0;
   useLayoutEffect(() => {
-    if (isTarget) button.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [isTarget, button]);
+    if (isTarget && !optionsHoldFocus(changeId)) {
+      button.current?.scrollIntoView?.({ block: 'nearest' });
+    }
+  }, [isTarget, button, changeId]);
   useLayoutEffect(() => {
     if (asked === 0) return;
     review.clearMarkRequest();
@@ -499,9 +412,14 @@ export function FieldChangeFlag({
       icon={isOpen ? 'chevronDown' : 'chevronRight'}
       size="sm"
       buttonRef={button}
-      label={t('review.fieldChange.toggle', {
-        field: markFieldLabel(names, { change, field, part: false }),
-      })}
+      label={t(
+        isMergeProposal(names.proposal)
+          ? 'review.merge.toggle'
+          : 'review.fieldChange.toggle',
+        {
+          field: markFieldLabel(names, { change, field, part: false }),
+        },
+      )}
       aria-expanded={isOpen}
       aria-current={isTarget ? 'true' : undefined}
       data-change={change.id}
@@ -528,6 +446,70 @@ export function FieldChangeFlag({
     <>
       {flag}
       {isOpen && <FieldChangePanel change={change} field={field} />}
+    </>
+  );
+}
+
+// The fields a merge brought in with no conflict (stage #5731, decisions 28, 30 and 90): no warning background and
+// nothing to decide, so the arrow neither selects a change nor takes the keys.
+
+function IncomingPanel({ change }: { readonly change: Change }) {
+  return (
+    <div class="field-change-panel" data-field-change-panel="" data-incoming-panel="">
+      <IncomingSides change={change} />
+    </div>
+  );
+}
+
+/** The arrow of a field that came in directly. */
+export function IncomingFlag({
+  change,
+  field,
+}: {
+  readonly change: Change;
+  readonly field: string;
+}) {
+  const names = useReviewNames();
+  const open = useContext(OpenFieldsContext);
+  if (!names || !open) return null;
+  const isOpen = open.value.has(change.id);
+  return (
+    <IconButton
+      icon={isOpen ? 'chevronDown' : 'chevronRight'}
+      size="sm"
+      label={t('review.incoming.toggle', {
+        field: markFieldLabel(names, { change, field, part: false }),
+      })}
+      aria-expanded={isOpen}
+      data-change={change.id}
+      onClick={() => (open.value = toggled(open.peek(), change.id))}
+    />
+  );
+}
+
+/** The panel of a field that came in directly, where its arrow sits in a narrow cell. */
+export function IncomingRow({
+  change,
+}: {
+  readonly change: Change;
+  readonly field: string;
+}) {
+  const open = useContext(OpenFieldsContext);
+  return open?.value.has(change.id) ? <IncomingPanel change={change} /> : null;
+}
+
+/** What goes below a field that came in directly: the marker a click on its cell reads, and the panel. */
+export function IncomingBelow({
+  change,
+}: {
+  readonly change: Change;
+  readonly field: string;
+}) {
+  const open = useContext(OpenFieldsContext);
+  return (
+    <>
+      <div data-field-change="" data-change={change.id} />
+      {open?.value.has(change.id) && <IncomingPanel change={change} />}
     </>
   );
 }

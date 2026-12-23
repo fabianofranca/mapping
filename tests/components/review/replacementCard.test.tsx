@@ -1,19 +1,32 @@
 import { act, cleanup, screen, within } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../../src/i18n';
 import {
   addAnnotation,
+  bulkDecidable,
+  createArrow,
   createMarking,
+  createPage,
+  moveRootsToPage,
   removeMarking,
   setMarkingLocked,
   type Project,
 } from '../../../src/model';
 import { locale } from '../../../src/store/settings';
+import { IssueNotices } from '../../../src/ui/review/ReviewHeader';
 import { ReviewPanel } from '../../../src/ui/review/ReviewPanel';
 import { sampleProject } from '../../model/fixtures';
-import { propose } from '../../model/proposalFixtures';
+import { changeOf, propose } from '../../model/proposalFixtures';
+import { pagesProject } from '../../store/pageHarness';
 import { openReviewHarness, renderInEditor, type ReviewHarness } from './reviewHarness';
+
+// `bulkDecidable` is spied on: keeping a change out of it stands for an edited conflict, which only a
+// merge holds (#5296, item 2).
+vi.mock('../../../src/model', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../src/model')>();
+  return { ...actual, bulkDecidable: vi.fn(actual.bulkDecidable) };
+});
 
 // The Replacement card (stage #3206, RV7, decision 12): either side of a pair shows one card with
 // one decision; "Decide each side" goes to the side's own summary and back.
@@ -196,5 +209,56 @@ describe('the Replacement card', () => {
         t('review.replacement.warning', { new: 'Promo', old: 'Hero' }),
       ),
     ).toBeTruthy();
+  });
+});
+
+describe('the side buttons never overwrite an edited value', () => {
+  const keepFirst = () =>
+    vi.mocked(bulkDecidable).mockImplementationOnce((_p, ids) => [...ids].slice(1));
+
+  it.each([
+    ['review.replacement.accept', 'accepted'],
+    ['review.replacement.keep', 'rejected'],
+  ] as const)('the replacement card (%s) keeps it and says so', async (key, state) => {
+    const h = await showCard('Hero');
+    const [kept, ...others] = pairChangeIds(h);
+    keepFirst();
+    await userEvent.click(
+      within(card()).getByRole('button', { name: t(key, { name: 'Hero' }) }),
+    );
+    expect(stateOf(h, others[0]!)).toBe(state);
+    expect(h.ui.toast.value).toBe('1 edited conflict kept');
+    expect(kept).toBeDefined();
+  });
+
+  it('a problem notice keeps it and says so', async () => {
+    let base = createPage(pagesProject(), { id: 'PG4', name: 'Page 4' });
+    for (const [id, x] of [
+      ['A', 6000],
+      ['B', 6500],
+    ] as const) {
+      base = createMarking(base, {
+        id,
+        containerId: null,
+        rect: { x, y: 100, width: 300, height: 300 },
+      });
+    }
+    base = createArrow(base, { id: 'AR', from: 'A', to: 'B' });
+    const proposal = propose(base, moveRootsToPage(base, ['A', 'B'], 'PG4'));
+    const a = changeOf(proposal, 'marking', 'A', 'page');
+    const b = changeOf(proposal, 'marking', 'B', 'page');
+    const h = await openReviewHarness({ project: base, proposals: [proposal] });
+    h.review.open('P1');
+    await h.review.decide({ level: 'change', id: a.id }, 'accepted');
+    renderInEditor(
+      h,
+      <IssueNotices target={{ level: 'proposal', id: null }} ids={[]} open />,
+      { form: false },
+    );
+    vi.mocked(bulkDecidable).mockImplementationOnce(() => []);
+    const [accept] = screen.getAllByRole('button');
+    await userEvent.click(accept!);
+    expect(stateOf(h, b.id)).toBeNull();
+    expect(h.ui.toast.value).toBe('1 edited conflict kept');
   });
 });
