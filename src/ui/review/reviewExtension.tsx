@@ -192,6 +192,18 @@ function changedSubfieldMark(
   return <FieldChangeFlag change={c} field={field} />;
 }
 
+/**
+ * The marker a changed subfield's cell is styled and clicked by: the panel of the object's change shows once, under
+ * the object's heading, so this one draws none.
+ */
+function changedSubfieldMarker(e: EntityChanges, field: string) {
+  const sub = subfieldOf(field);
+  const c = sub && !e.whole ? e.fields.get(sub.top) : undefined;
+  if (!sub || !c || jsonEqual(getIn(c.from, sub.rest), getIn(c.to, sub.rest)))
+    return null;
+  return <div class="field-change" data-field-change="" data-change={c.id} />;
+}
+
 /** The rows that left, each with the id of the nearest row before it in the old list that is still here. */
 export function removedAfterSurvivor(
   fromRows: readonly TableRow[],
@@ -445,7 +457,8 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
     }
     const e = index.entities.get(entityId);
     const c = e?.fields.get(field);
-    return c && !e?.whole ? <FieldChangeBelow change={c} field={field} /> : null;
+    if (!c) return e ? changedSubfieldMarker(e, field) : null;
+    return e?.whole ? null : <FieldChangeBelow change={c} field={field} />;
   };
 
   /** The field's change when it is a conflict of a merge. */

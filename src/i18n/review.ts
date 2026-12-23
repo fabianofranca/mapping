@@ -672,8 +672,7 @@ export const reviewEnUS = {
   'review.panel.createdCount': '+ {count} annotation(s) created',
   'review.panel.createdMarkings': '+ {count} marking(s) created',
   'review.panel.createdArrows': '+ {count} arrow(s) created',
-  'review.panel.createHint':
-    'Creating is one change: the fields marked + come in together.',
+  'review.panel.createHint': 'Creating is one change: all its fields come in together.',
   'review.panel.removesWith': 'Accepting also removes:',
   'review.panel.more': 'and {count} more',
   'review.panel.together.accepted': '{count} change(s) accepted together: {names}',
@@ -1575,7 +1574,7 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.panel.createdMarkings': '+ {count} marcação(ões) criada(s)',
   'review.panel.createdArrows': '+ {count} seta(s) criada(s)',
   'review.panel.createHint':
-    'A criação é uma alteração só: os campos marcados com + entram juntos.',
+    'A criação é uma alteração só: todos os campos entram juntos.',
   'review.panel.removesWith': 'Aceitar remove junto:',
   'review.panel.more': 'e mais {count}',
   'review.panel.together.accepted': '{count} alteração(ões) aceita(s) junto: {names}',

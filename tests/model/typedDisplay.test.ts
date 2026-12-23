@@ -12,6 +12,7 @@ import {
   setTableCell,
   typedDisplayLines,
   updateEntry,
+  addColumn,
   type JsonValue,
   type Project,
 } from '../../src/model';
@@ -19,6 +20,7 @@ import { cadastroProject, codeProject } from './specFixtures';
 import { addChip, addStyle, chipProject, chipSpec } from './styleFixtures';
 import { nestedProject } from './nestedFixtures';
 import { objectProject } from './objectFixtures';
+import { colsProject, counter, FIELD, withItems } from './tableColumnsFixture';
 
 function annotation(p: Project, id: string) {
   const a = p.annotations.find((x) => x.id === id);
@@ -320,5 +322,29 @@ describe('objects in the display (stage #4557, OB2; decision 14)', () => {
     if (table.kind !== 'table') return;
     expect(table.alert).toBe(true);
     expect(table.rows[0]!.cells).toEqual(['', 'amount: — · currency: usd']);
+  });
+});
+
+describe('full table of a customColumns field (stage #5100)', () => {
+  it('shows the annotation own columns and the section titles', () => {
+    let p = addColumn(colsProject(), { annotationId: 'A1' }, FIELD, {
+      newId: counter('x'),
+    });
+    p = withItems(p, [
+      { _id: 's', _section: 'Request' },
+      { _id: 'r1', name: 'userId', qty: 3, cx1: 'string' },
+    ]);
+    const line = typedDisplayLines(p, annotation(p, 'A1'), { tables: 'full' }).find(
+      (l) => l.kind === 'table' && l.key === FIELD,
+    );
+    expect(line).toMatchObject({
+      columns: [{ key: 'name' }, { key: 'qty' }, { key: 'cx1', label: 'Column 3' }],
+      rows: [
+        { id: 's', section: 'Request', cells: [] },
+        { id: 'r1', cells: ['userId', '3', 'string'] },
+      ],
+      // A section row has no cells: the required column does not alert on it.
+      alert: false,
+    });
   });
 });

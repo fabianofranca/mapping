@@ -160,8 +160,8 @@ export function ObjectField(props: ObjectFieldProps) {
         )
       }
       mark={ext?.mark(annotation.id, `values.${key}`)}
+      below={ext?.below(annotation.id, `values.${key}`)}
     >
-      {ext?.below(annotation.id, `values.${key}`)}
       {drawnValue(ext, annotation.id, `values.${key}`, <ObjectBody {...props} />)}
     </FieldGroup>
   );
