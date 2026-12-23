@@ -1631,7 +1631,7 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.issue.doesNotFit': 'A alteração em {name} não cabe mais no projeto atual.',
   'review.renamed.field': 'O campo "{from}" agora se chama "{to}".',
   'review.renamed.type': 'O tipo "{from}" agora se chama "{to}".',
-  'review.renamed.redo': 'Rejeite esta mudança ou peça ao agente para refazê-la.',
+  'review.renamed.redo': 'Rejeite esta alteração ou peça ao agente para refazê-la.',
   'review.issue.gone':
     'O alvo desta alteração ({entity}) não existe mais no projeto atual.',
   'review.issue.closed':

@@ -23,7 +23,7 @@ const SENTENCES = {
   'en-US':
     'The field "card" is now "Type". Reject this change or ask the agent to redo it.',
   'pt-BR':
-    'O campo "card" agora se chama "Type". Rejeite esta mudança ou peça ao agente para refazê-la.',
+    'O campo "card" agora se chama "Type". Rejeite esta alteração ou peça ao agente para refazê-la.',
 } as const;
 
 async function review() {
