@@ -58,8 +58,16 @@ function NoIdentityNotice({
   );
 }
 
-/** The "Reply as" line of a project with people: the signer's Avatar next to the visible name. */
-function SigningAs({ me, label }: { readonly me: Identity; readonly label: string }) {
+/** The field's label, "Comment as …" / "Reply as …", beside the signer's circle. */
+function SigningAs({
+  me,
+  label,
+  labelId,
+}: {
+  readonly me: Identity;
+  readonly label: string;
+  readonly labelId: string;
+}) {
   const { session } = useEditor();
   const profile = personFor(
     peopleDirectory(session.people.list.value, session.threads.list.value),
@@ -77,7 +85,7 @@ function SigningAs({ me, label }: { readonly me: Identity; readonly label: strin
           size="sm"
         />
       )}
-      <span>{label}</span>
+      <span id={labelId}>{label}</span>
     </p>
   );
 }
@@ -122,6 +130,7 @@ export function Composer({ target, onOpenSettings, autoFocus, onCancel }: Compos
   const text = draftOf(ui, key);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const labelId = useId();
   const field = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   useRequestFocus(autoFocus, key, field, buttonRef);
@@ -164,20 +173,22 @@ export function Composer({ target, onOpenSettings, autoFocus, onCancel }: Compos
 
   return (
     <div class="thread-composer">
-      {hasPeople && <SigningAs me={me} label={asLabel} />}
-      <CitationEditor
-        label={asLabel}
-        editorRef={field}
-        composerField
-        value={text}
-        anchor={replyAnchor}
-        excludeThreadId={target.kind === 'reply' ? target.threadId : undefined}
-        onInput={(value) => {
-          setError(null);
-          setDraft(ui, key, value);
-        }}
-        onSubmit={() => void send()}
-      />
+      <div class="thread-composer-field">
+        <SigningAs me={me} label={asLabel} labelId={labelId} />
+        <CitationEditor
+          labelledBy={labelId}
+          editorRef={field}
+          composerField
+          value={text}
+          anchor={replyAnchor}
+          excludeThreadId={target.kind === 'reply' ? target.threadId : undefined}
+          onInput={(value) => {
+            setError(null);
+            setDraft(ui, key, value);
+          }}
+          onSubmit={() => void send()}
+        />
+      </div>
       {error !== null && (
         <p class="field-error" role="alert">
           {threadErrorText(error)}
