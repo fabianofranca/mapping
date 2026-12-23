@@ -25,7 +25,9 @@ async function withClient<T>(run: (client: Client) => Promise<T>): Promise<T> {
 function strings(value: unknown, path: string): [string, string][] {
   if (typeof value === 'string') return [[path, value]];
   if (value === null || typeof value !== 'object') return [];
-  return Object.entries(value).flatMap(([key, child]) => strings(child, `${path}.${key}`));
+  return Object.entries(value).flatMap(([key, child]) =>
+    strings(child, `${path}.${key}`),
+  );
 }
 
 function offenders(entries: [string, string][]): string[] {
