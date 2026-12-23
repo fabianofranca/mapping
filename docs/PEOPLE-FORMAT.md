@@ -116,7 +116,7 @@ Every write **rereads the person file** before writing:
 
 1. If the text differs from what the session last read or wrote (another machine, an editor, git), it adopts the disk version.
 2. **It redoes the operation on it** (`updatePerson` is a pure function of the person) and writes `revision + 1`.
-3. A file that became unreadable is **not overwritten**: the operation answers `unreadable`, and the file becomes a problem listed apart from the profiles, reported in Diagnostics as `people.invalid`.
+3. A file that became unreadable is **not overwritten**: the operation answers `unreadable`, and the file becomes a problem listed apart from the profiles, recorded in the error log as `people.invalid` (read it in **Settings** › **About** › **Copy**).
 
 The operations follow the same rules as the conversations:
 
