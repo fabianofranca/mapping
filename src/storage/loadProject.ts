@@ -12,6 +12,7 @@ import {
   type ProjectIconPack,
   type RepairedLoad,
 } from '../model';
+import { messagePath, quotedName } from '../model/quotedName';
 import { t } from '../i18n';
 import { mapLimit } from '../utils/mapLimit';
 import { reportError } from '../utils/report';
@@ -76,9 +77,10 @@ async function readIconPackTexts(
   return texts;
 }
 
-/** Without the pack's id or file: the text is copied from Settings › About, which carries no names. */
-function reportPackProblem(_pack: ProjectIconPack, reason: string): void {
-  reportError('open.readIconPack', new Error(`unreadable icon pack: ${reason}`));
+/** The id and file are marked as names: the console keeps them, the copy of Settings › About does not. */
+function reportPackProblem(pack: ProjectIconPack, reason: string): void {
+  const which = `${quotedName(pack.id)} (${messagePath(pack.file)})`;
+  reportError('open.readIconPack', new Error(`unreadable icon pack ${which}: ${reason}`));
 }
 
 /**

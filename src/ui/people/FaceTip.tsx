@@ -14,6 +14,8 @@ interface FaceTipProps {
 /** The face as a button: a tap or Enter pins the name; Esc, another tap or a tap outside close it. */
 function FaceButton({ name, children }: Omit<FaceTipProps, 'compact'>) {
   const [pinned, setPinned] = useState(false);
+  // A click closed the name: no tip is left for Esc to close, so Esc goes on to the editor.
+  const [closedByClick, setClosedByClick] = useState(false);
   const root = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (!pinned) return undefined;
@@ -26,15 +28,31 @@ function FaceButton({ name, children }: Omit<FaceTipProps, 'compact'>) {
     return () => document.removeEventListener('pointerdown', close);
   }, [pinned]);
   return (
-    <span ref={root} class="face-tip" onFocusOut={() => setPinned(false)}>
-      <Tooltip label={name} open={pinned} onDismiss={() => setPinned(false)}>
+    <span
+      ref={root}
+      class="face-tip"
+      onPointerEnter={() => setClosedByClick(false)}
+      onFocusOut={() => {
+        setPinned(false);
+        setClosedByClick(false);
+      }}
+    >
+      <Tooltip
+        label={name}
+        open={pinned}
+        onDismiss={closedByClick ? undefined : () => setPinned(false)}
+      >
         {/* Exception to Button: the face is the button (docs/DESIGN-SYSTEM.md, "Loose buttons") */}
         <button
           type="button"
           class="face-tip-button"
           aria-label={name}
           aria-expanded={pinned}
-          onClick={() => setPinned((open) => !open)}
+          onClick={(e) => {
+            // `detail` is 0 for Enter and Space: there the focus still shows the tip.
+            setClosedByClick(pinned && e.detail > 0);
+            setPinned(!pinned);
+          }}
         >
           {children}
         </button>

@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import type { RefObject } from 'preact';
 
 // The authorship line of Details (stage #5758, decision 67): when the two parts with the names do
 // not fit on one row of the panel, every signed part takes the compact form. The measurement is
@@ -17,27 +16,28 @@ function needsCompact(line: HTMLElement): boolean {
   return needed > room;
 }
 
-/** Line ref and whether it is compact. Re-measures on every render, resize and font load. */
+/**
+ * Line ref and whether it is compact. Re-measures on every render, resize and font load. The ref
+ * is a callback: the line may appear after mounting, and is observed from then on.
+ */
 export function useAuthorshipFit(): {
-  readonly ref: RefObject<HTMLDivElement | null>;
+  readonly ref: (line: HTMLDivElement | null) => void;
   readonly compact: boolean;
 } {
-  const ref = useRef<HTMLDivElement>(null);
+  const [line, ref] = useState<HTMLDivElement | null>(null);
   const [compact, setCompact] = useState(false);
   const measure = useRef(() => {});
   measure.current = () => {
-    const el = ref.current;
-    if (el) setCompact(needsCompact(el));
+    if (line) setCompact(needsCompact(line));
   };
   useLayoutEffect(() => measure.current());
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
+    if (!line) return;
     void document.fonts?.ready.then(() => measure.current());
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(() => measure.current());
-    observer.observe(el);
+    observer.observe(line);
     return () => observer.disconnect();
-  }, []);
+  }, [line]);
   return { ref, compact };
 }

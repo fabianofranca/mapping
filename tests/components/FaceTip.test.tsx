@@ -54,6 +54,17 @@ describe('FaceTip, compact', () => {
     expect(escapes).toBe(0);
   });
 
+  it('leaves Esc to the editor once a click has closed the name', async () => {
+    const user = userEvent.setup();
+    let escapes = 0;
+    render(<div onKeyDown={(e) => e.key === 'Escape' && escapes++}>{compact}</div>);
+    await user.click(button());
+    await user.click(button());
+    await user.unhover(button());
+    await user.keyboard('{Escape}');
+    expect(escapes).toBe(1);
+  });
+
   it('is closed by a press outside', async () => {
     const user = userEvent.setup();
     render(compact);

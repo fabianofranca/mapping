@@ -1,5 +1,5 @@
-import { cleanup, render, screen } from '@testing-library/preact';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { cleanup, render, screen, waitFor } from '@testing-library/preact';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Person } from '../../src/model/people';
 import { EditorContext, type EditorContextValue } from '../../src/ui/EditorContext';
 import { locale } from '../../src/store/settings';
@@ -173,6 +173,24 @@ describe('AuthorshipLine', () => {
     widths(400, 500);
     rerender(<AuthorshipLine created={{ by: bruno, at: AT }} />);
     expect(container.querySelector('.authorship.is-compact')).not.toBeNull();
+  });
+
+  it('keeps fitting a line that only appears after mounting', () => {
+    const observed: Element[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(el: Element) {
+          observed.push(el);
+        }
+        disconnect() {}
+      },
+    );
+    const { container, rerender } = render(<AuthorshipLine />);
+    rerender(<AuthorshipLine created={{ by: ana, at: AT }} />);
+    return waitFor(() =>
+      expect(observed).toContain(container.querySelector('.authorship')),
+    ).finally(() => vi.unstubAllGlobals());
   });
 
   it('keeps an anonymous part the same in both forms', () => {
