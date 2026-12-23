@@ -16,6 +16,7 @@ import {
 import { EditorWindows } from '../../src/app/EditorWindows';
 import { Breadcrumbs } from '../../src/ui/Breadcrumbs';
 import { EditorContext } from '../../src/ui/EditorContext';
+import { Icon } from '../../src/ui/icons';
 import { Minimap } from '../../src/ui/Minimap';
 import { StatusBar } from '../../src/ui/StatusBar';
 import { ToolStrip } from '../../src/ui/ToolStrip';
@@ -23,6 +24,7 @@ import { ToolWindow } from '../../src/ui/ToolWindow';
 import { ZoomField } from '../../src/ui/ZoomField';
 import { BUILD_ID } from '../../src/utils/build';
 import { sampleProject } from '../model/fixtures';
+import { sampleThread } from '../model/threadFixtures';
 import { createHarness, type Harness } from './harness';
 
 // Structure of the desktop editor (R4): strips, windows, breadcrumbs, status bar,
@@ -35,7 +37,7 @@ beforeEach(() => {
   locale.value = 'en-US';
   showToolWindow('tree');
   showToolWindow('details');
-  hideToolWindow('list');
+  hideToolWindow('incomplete');
   resetToolWindowSize('left', SPACE);
   resetToolWindowSize('right', SPACE);
 });
@@ -59,7 +61,7 @@ function fakeCanvas(harness: Harness) {
 }
 
 describe('strips and windows', () => {
-  it('the left strip opens and hides the Tree and the List', async () => {
+  it('the left strip opens and hides the Tree and Incomplete', async () => {
     const harness = createHarness(sampleProject());
     withContext(harness, <ToolStrip side="left" />);
     const user = userEvent.setup();
@@ -73,11 +75,11 @@ describe('strips and windows', () => {
     await user.click(treeButton());
     expect(isToolWindowOpen('tree')).toBe(true);
     expect(treeButton().getAttribute('aria-pressed')).toBe('true');
-    // The left strip also opens the bottom window (List).
-    const listButton = screen.getByRole('button', { name: t('list.title') });
+    // The left strip also opens the bottom window (Incomplete).
+    const listButton = screen.getByRole('button', { name: t('incomplete.title') });
     expect(listButton.getAttribute('aria-pressed')).toBe('false');
     await user.click(listButton);
-    expect(isToolWindowOpen('list')).toBe(true);
+    expect(isToolWindowOpen('incomplete')).toBe(true);
     expect(listButton.getAttribute('aria-pressed')).toBe('true');
     // There is no Layers window: the strip has no such button (#3180 L5).
     expect(screen.queryByRole('button', { name: t('layer.title') })).toBeNull();
@@ -124,6 +126,31 @@ describe('strips and windows', () => {
       screen.getByRole('button', { name: t('window.closeWindow', { name: title }) }),
     );
     expect(isToolWindowOpen('tree')).toBe(false);
+  });
+});
+
+describe('one icon for comments', () => {
+  it('draws the same glyph on both strips and on the status bar', async () => {
+    const glyph = render(<Icon name="chat" />).container.innerHTML;
+    cleanup();
+    const harness = createHarness(sampleProject());
+    await harness.context.session.threads.create(sampleThread({ id: 'oa' }));
+    const { container } = withContext(
+      harness,
+      <>
+        <ToolStrip side="left" />
+        <ToolStrip side="right" />
+        <StatusBar />
+      </>,
+    );
+    const drawn = [
+      container.querySelector('[data-strip-window="comments"] svg'),
+      container.querySelector('[data-strip-window="conversation"] svg'),
+      screen
+        .getByRole('button', { name: new RegExp(t('comments.statusBar.openOne')) })
+        .querySelector('svg'),
+    ];
+    expect(drawn.map((svg) => svg?.outerHTML)).toEqual([glyph, glyph, glyph]);
   });
 });
 
@@ -217,7 +244,7 @@ describe('zoom and minimap', () => {
   });
 });
 
-describe('Conversation window (CV1)', () => {
+describe('Comment window (CV1)', () => {
   function renderColumns() {
     const harness = createHarness(sampleProject());
     const panel = {
@@ -234,7 +261,7 @@ describe('Conversation window (CV1)', () => {
 
   afterEach(() => hideToolWindow('conversation'));
 
-  it('Details and Conversation share the right column, Conversation below with a splitter', () => {
+  it('Details and Comment share the right column, Comment below with a splitter', () => {
     showToolWindow('conversation');
     const { container } = renderColumns();
     const columns = container.querySelectorAll('[data-tool-column]');
@@ -253,7 +280,7 @@ describe('Conversation window (CV1)', () => {
     ).toBeTruthy();
   });
 
-  it('with only Conversation open it takes the column', () => {
+  it('with only Comment open it takes the column', () => {
     hideToolWindow('details');
     showToolWindow('conversation');
     const { container } = renderColumns();
@@ -301,7 +328,7 @@ describe('Table window (TW3)', () => {
   });
 
   it('the editor center is maximized only while the flag is on and Table is visible', () => {
-    showToolWindow('list');
+    showToolWindow('incomplete');
     toggleTableMaximized();
     const first = renderEditor();
     expect(

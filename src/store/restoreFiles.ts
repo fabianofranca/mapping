@@ -1,3 +1,4 @@
+import { messagePath } from '../model/quotedName';
 import { t } from '../i18n';
 import {
   fileNameKey,
@@ -110,7 +111,10 @@ export async function readRestoreCopies(
     else out.set(copy.to, blob);
   });
   if (missing !== null) {
-    reportError('restore.missingFile', new Error(`cannot read ${missing} at the commit`));
+    reportError(
+      'restore.missingFile',
+      new Error(`cannot read ${messagePath(missing)} at the commit`),
+    );
     return null;
   }
   return out;

@@ -303,6 +303,13 @@ describe('isUnread', () => {
 });
 
 describe('messagePlainText (Last message column)', () => {
+  it('reads a mention as @Name through the people lookup', () => {
+    const people = new Map([['ana@x.org', 'Ana Costa']]);
+    expect(messagePlainText('Can you look, @[ana@x.org]?', people)).toBe(
+      'Can you look, @Ana Costa?',
+    );
+  });
+
   it('strips the markdown markup and keeps the label of the citations', () => {
     const text =
       'Use **style** and `primary` in [Sign up](mapping://x/m/8f9464dd).\n\n- one item\n> quoted';

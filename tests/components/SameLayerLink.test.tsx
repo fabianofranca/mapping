@@ -1,12 +1,10 @@
-import { render, screen, cleanup, within } from '@testing-library/preact';
+import { screen, cleanup, within } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addAnnotation, addLayer, type Project } from '../../src/model';
 import { locale } from '../../src/store/settings';
 import { t } from '../../src/i18n';
 import { AnnotationEditor } from '../../src/ui/AnnotationEditor';
-import { EditorContext } from '../../src/ui/EditorContext';
-import { ListView } from '../../src/ui/ListView';
 import { add, sameLayerProject } from '../model/sameLayerFixtures';
 import { annotationOf, createHarness, renderLive } from './harness';
 
@@ -154,23 +152,5 @@ describe('Linked to — owner on the same layer', () => {
     expect(t('annotation.ownerEmpty')).toBe(
       'No options: create an annotation on this marking whose type accepts this one (for free ones, in another layer) so you can link this one to it.',
     );
-  });
-});
-
-describe('List — child of the same layer', () => {
-  it('shows "↳ of …" with the role, as it does for the other layer\'s', () => {
-    const harness = createHarness(chainProject());
-    render(
-      <EditorContext.Provider value={harness.context}>
-        <ListView onSelect={vi.fn()} />
-      </EditorContext.Provider>,
-    );
-    const owned = [...document.querySelectorAll('.list-linked')].map(
-      (e) => e.textContent,
-    );
-    expect(owned.some((x) => /^↳ of .*\(Sucesso\)$/.test(x ?? ''))).toBe(true);
-    expect(owned.some((x) => /^↳ of .*\(Falha\)$/.test(x ?? ''))).toBe(true);
-    // E1 is on another layer than A1 and appears the same, without a role.
-    expect(owned.filter((x) => /^↳ of [^(]*$/.test(x ?? '')).length).toBeGreaterThan(0);
   });
 });

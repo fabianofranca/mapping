@@ -7,6 +7,7 @@ import {
   formatReportedErrors,
   listenForUncaughtErrors,
   reportError,
+  reportedErrorCount,
   reportedErrors,
   type DiagnosticsInfo,
 } from '../../src/utils/report';
@@ -148,6 +149,7 @@ describe('text copied from Diagnostics', () => {
         'theme: dark',
         'containers: 2, markings: 4, annotations: 3',
         'pendingSave: yes',
+        'problems: 0',
         'errors: 1',
         '',
         'T1 [save] disk full',
@@ -212,5 +214,79 @@ describe('folder: line of the copied text', () => {
     expect(lines({ ...base, folder: null }).some((l) => l.startsWith('folder:'))).toBe(
       false,
     );
+  });
+});
+
+describe('problems, the total of errors and the names in the copied text', () => {
+  const info: DiagnosticsInfo = {
+    build: 'abc1234',
+    channel: 'main',
+    schema: 35,
+    storage: null,
+    userAgent: 'Test',
+    window: { width: 900, height: 720 },
+    language: 'en-US',
+    theme: 'dark',
+    counts: null,
+    pendingSave: null,
+  };
+  const problems = ['- drawing-mode: 1 not declared', '- remote-image: 1 failed'];
+  const tail = (text: string) => text.slice(text.indexOf('pendingSave: -'));
+
+  it('has problems: and errors: in the header, the problem lines before the errors', () => {
+    reportError('save', new Error('one'), () => 'T1');
+    reportError('save', new Error('two'), () => 'T2');
+    expect(tail(formatDiagnosticsReport(info, reportedErrors.value, problems))).toBe(
+      [
+        'pendingSave: -',
+        'problems: 2',
+        'errors: 2',
+        '',
+        ...problems,
+        '',
+        'T2 [save] two',
+        'T1 [save] one',
+      ].join('\n'),
+    );
+  });
+
+  it('with problems and no errors, ends at the problem lines', () => {
+    expect(tail(formatDiagnosticsReport(info, [], problems))).toBe(
+      ['pendingSave: -', 'problems: 2', 'errors: 0', '', ...problems].join('\n'),
+    );
+  });
+
+  it('counts the repeats in errors:', () => {
+    for (let i = 0; i < 3; i++) reportError('window', new Error('loop'), () => 'T');
+    expect(reportedErrorCount.value).toBe(3);
+    const text = formatDiagnosticsReport(
+      info,
+      reportedErrors.value,
+      [],
+      reportedErrorCount.value,
+    );
+    expect(text).toContain('\nerrors: 3\n');
+    expect(text).not.toContain('oldest');
+  });
+
+  it('counts more than the 20 kept and says the oldest are not listed', () => {
+    for (let i = 0; i < 34; i++) reportError('x', new Error(`e${i}`), () => 'T');
+    expect(reportedErrorCount.value).toBe(34);
+    const text = formatDiagnosticsReport(
+      info,
+      reportedErrors.value,
+      [],
+      reportedErrorCount.value,
+    );
+    expect(text).toContain('\nerrors: 34 (oldest not listed)\n');
+  });
+
+  it('takes the names out of the messages, and the console keeps them', () => {
+    const error = new Error('image file missing: Zebrafish Screen.png');
+    reportError('export', error, () => 'T1');
+    expect(formatDiagnosticsReport(info, reportedErrors.value)).toContain(
+      'T1 [export] image file missing: <name>.png',
+    );
+    expect(console.error).toHaveBeenCalledWith('[export]', error);
   });
 });

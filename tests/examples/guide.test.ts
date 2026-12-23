@@ -189,11 +189,8 @@ describe('interactive guide', () => {
     const titlesOf = (dict: Record<string, string>): Record<ToolWindowId, string> => ({
       tree: dict['panel.tree']!,
       details: dict['panel.details']!,
-      list: dict['view.list']!,
       incomplete: dict['incomplete.title']!,
-      notices: dict['notices.title']!,
       comments: dict['comments.title']!,
-      diagnostics: dict['diagnostics.title']!,
       proposals: dict['proposals.title']!,
       history: dict['history.title']!,
       catalog: dict['catalog.window.title']!,
@@ -201,8 +198,8 @@ describe('interactive guide', () => {
       changes: dict['history.changes.title']!,
       table: dict['tableWindow.title']!,
     });
-    // Ctrl+Shift+2 belonged to the removed Layers window and is unassigned.
-    const expected = [0, 1, 3, 4, 5, 6, 7, 8, 9].map((n) => `Ctrl+Shift+${n}`);
+    // Ctrl+Shift+2 (Layers), 4 (List), 6 (Diagnostics) and 8 (Notices) belonged to removed windows.
+    const expected = [0, 1, 3, 5, 7, 9].map((n) => `Ctrl+Shift+${n}`);
     for (const locale of LOCALES) {
       const dict = DICTIONARIES[locale] as Record<string, string>;
       const titles = titlesOf(dict);

@@ -376,7 +376,7 @@ export const SECOES_SOB_DEMANDA = [
     nivel: 2,
     fonte: 'guia',
     quando:
-      'before the first finding and before writing the report (severity and Diagnostic)',
+      'before the first finding and before writing the report (severity and what the problem report carries)',
   },
   {
     chave: 'A.seletores',

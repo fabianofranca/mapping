@@ -157,22 +157,19 @@ function ProposalsItem() {
   );
 }
 
-/** Accessibility warnings (stage #2085): how many annotations have one; opens the Notices window. */
+/** Accessibility warnings (stage #2085): how many annotations have one. Details shows each (stage #5758). */
 function NoticesItem() {
   const { derived } = useEditor();
   const count = derived.auditedCount.value;
   if (count === 0) return null;
   return (
-    /* Exception to Button: status bar segment (docs/DESIGN-SYSTEM.md, "Loose buttons") */
-    <button
-      type="button"
-      class="status-item status-item-button status-item-s"
+    <Item
+      class="status-item status-item-s"
       title={t('notices.statusTip', { count })}
-      onClick={() => showAndFocusToolWindow('notices')}
+      icon="warning"
     >
-      <Icon name="warning" />
-      <span class="status-item-text">{t('notices.status', { count })}</span>
-    </button>
+      {t('notices.status', { count })}
+    </Item>
   );
 }
 

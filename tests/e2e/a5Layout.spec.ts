@@ -89,8 +89,8 @@ async function zip(): Promise<Buffer> {
   return z.generateAsync({ type: 'nodebuffer', platform: 'UNIX' });
 }
 
-// Phase A5 (fix round of #1081), F7 and F8: a field label with the help icon and the menu breaks between
-// words, never inside one; the bottom window tabs have space between them.
+// Phase A5 (fix round of #1081), F7: a field label with the help icon and the menu breaks between
+// words, never inside one.
 
 async function open(page: import('@playwright/test').Page): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 860 });
@@ -129,23 +129,4 @@ test('F7: a label next to the help icon and the menu keeps whole words', async (
   );
   for (const row of rows)
     expect(row.width, row.text ?? '').toBeGreaterThanOrEqual(row.widest);
-});
-
-test('F8: the bottom window tabs do not touch each other', async ({ page }) => {
-  await open(page);
-  await page.keyboard.press('Control+Shift+6');
-  const tablist = page
-    .getByRole('tablist')
-    .filter({ has: page.getByRole('tab', { name: 'Diagnostics' }) });
-  const gaps = await tablist.evaluate((list) => {
-    const range = document.createRange();
-    const edges = [...list.querySelectorAll<HTMLElement>('[role=tab]')].map((tab) => {
-      // The content of a tab: its label text and counter, without the tab's own padding.
-      range.selectNodeContents(tab);
-      const r = range.getBoundingClientRect();
-      return { left: r.left, right: r.right };
-    });
-    return edges.slice(1).map((edge, i) => edge.left - edges[i]!.right);
-  });
-  for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(4);
 });

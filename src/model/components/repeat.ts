@@ -31,6 +31,7 @@
  */
 import type {
   ComponentFile,
+  Condition,
   Expr,
   FieldRow,
   FieldValue,
@@ -83,6 +84,7 @@ import {
   desugarRowPseudo,
   columnsOf,
   evaluate,
+  evaluateCondition,
   evaluateText,
   linesCitations,
   linesNodeName,
@@ -515,15 +517,15 @@ export interface ExpandedComponent {
 
 /**
  * The stored text and the faces of a mention chip (stage #4537, decisions 1 and 4): only a `markdown` item whose
- * text is exactly `{ "$field": <key> }` and a scope that holds `$mentionText.<key>` reads them; any other
- * expression around the field draws the `@Name` text, as before.
+ * text is exactly `{ "$field": <key> }`, or an `$if` whose taken branch is, and a scope that holds
+ * `$mentionText.<key>` reads them; any other expression around the field draws the `@Name` text, as before.
  */
 function mentionSource(
   expr: unknown,
   scope: Readonly<Record<string, FieldValue>>,
   row: Readonly<Record<string, FieldValue>>,
 ): { text: string; faces: MentionFaces } | undefined {
-  const key = onlyFieldKey(expr);
+  const key = onlyFieldKey(takenBranch(expr, scope));
   // A repeat row's column of the same name shadows the top-level field: it holds no mentions.
   const text =
     key === undefined || key in row ? undefined : scope[`${MENTION_TEXT_PREFIX}${key}`];
@@ -535,6 +537,17 @@ function mentionSource(
     if (typeof face?.email === 'string') faces.set(normalizeEmail(face.email), face);
   }
   return { text, faces };
+}
+
+/** `expr` itself or, through `$if`, the branch the scope takes (the note's text behind its placeholder). */
+function takenBranch(
+  expr: unknown,
+  scope: Readonly<Record<string, FieldValue>>,
+): unknown {
+  if (typeof expr !== 'object' || expr === null || !('$if' in expr)) return expr;
+  const branches = expr as { $if: Condition; then: unknown; else?: unknown };
+  const taken = evaluateCondition(branches.$if, scope) ? branches.then : branches.else;
+  return takenBranch(taken, scope);
 }
 
 /** The key of `{ "$field": <key> }` with nothing else in the object. */

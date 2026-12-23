@@ -21,7 +21,7 @@ my-project/
 │   └── 8c1f…/
 │       ├── proposal.json
 │       └── images/   # new or replaced images, until they are accepted
-├── comments/         # anchored conversations, one per file; the resolved ones in comments/resolved/ (see COMMENT-FORMAT.md)
+├── comments/         # anchored comments, one per file; the resolved ones in comments/resolved/ (see COMMENT-FORMAT.md)
 ├── people/           # project people, one file per person (and an optional photo), see PEOPLE-FORMAT.md
 ├── shared.json       # optional: the shared folder this project uses for its people (outside mapping.json), see SHARED-FORMAT.md
 └── backups/          # folder mode only: originals saved before migrating the schema
@@ -177,7 +177,7 @@ file on read.
   (`arrow-endpoint-missing`, `arrow-self`); its id does not repeat that of a marking or of another arrow
   (`duplicate-id`). Nothing else is an invariant: two identical arrows are allowed.
 - Perspective and arrival (v16): see "Fields of v16 (perspectives)" (`perspective-*`, `arrival-*` and the `duplicate-id` between perspectives).
-- Type styles (v30): style `id` unique; `name` trimmed, non-empty and unique per type ignoring case; `values` holds only fields of the style's type, never a `ref` field, and each `table` row carries a `_id`. An annotation's `style` names a style of its own type, otherwise the repair drops the link. A style whose type no applied specialization declares is kept and inert; a value its field now refuses is kept and ignored by the resolution (`get_project` and the configuration window flag them `orphan`/`invalidValues`; Diagnostics has no entry). See "Fields of v30".
+- Type styles (v30): style `id` unique; `name` trimmed, non-empty and unique per type ignoring case; `values` holds only fields of the style's type, never a `ref` field, and each `table` row carries a `_id`. An annotation's `style` names a style of its own type, otherwise the repair drops the link. A style whose type no applied specialization declares is kept and inert; a value its field now refuses is kept and ignored by the resolution (`get_project` and the configuration window flag them `orphan`/`invalidValues`; the problem report has no line for them). See "Fields of v30".
 - Icon packs (v30): `id` matches `^[a-z0-9][a-z0-9-]*$` and is unique; `name` is non-empty and unique ignoring case; `file` is exactly `icons/<id>.json`.
 - Pairs (`entries`): key non-empty (after `trim`) and unique within the annotation; pair ids unique in the project.
 - `table` rows: `_id` unique in the whole tree of the field (stage #4119): a row of a nested `table` column (`formatVersion` 34) is a row of the field's tree, so its `_id` differs from every other row's of the same field, at any level (`duplicate-row-id`, read by shape: a nested list is walked even when its type is gone). Two different fields may repeat an `_id`.
@@ -243,8 +243,8 @@ and open it again.
 Reading never writes. When repairing, the project opens repaired in memory; the original goes to
 `backups/mapping.v<version>.<YYYYMMDD-HHMMSS>.json` and the repaired one to `mapping.json` only on the **first
 write**, as in migration. The name is the same as the migration backup's (a repaired v11 becomes
-`mapping.v11.<date>.json`): to find out the reason, compare the date with the Diagnostics or the content
-with the current `mapping.json`. The repair summary appears in the editor's notice and in the Diagnostics. The MCP
+`mapping.v11.<date>.json`): to find out the reason, compare the date with the error log (**Settings** › **About** › **Copy**) or the content
+with the current `mapping.json`. The repair summary appears in the editor's notice and in the error log. The MCP
 server keeps rejecting the file (reading never writes), with the same list of problems in the response.
 
 Dates (`createdAt`, `updatedAt`) with a time zone (`2026-10-01T09:30:00-03:00`, from another tool) are accepted
@@ -284,7 +284,7 @@ the project becomes self-contained and whoever reads it understands the meaning 
   Updating the version rewrites the whole folder (what the new version lacks goes away); removing the
   specialization deletes the folder; undoing either one restores the files. An incomplete package
   (a cited file is missing) does not prevent opening the project: it appears as a library problem in the
-  Diagnostics. The `mapping.json` schema does not change: v1 to v3 remain `specs/<id>.json`.
+  problem report (**Settings** › **About** › **Copy**). The `mapping.json` schema does not change: v1 to v3 remain `specs/<id>.json`.
 - `layers[].spec`: `null` (free layer) or `{ "specId", "layerId" }`, the source layer in the
   specialization. Specialization layers only have **typed** annotations of it.
 - `annotations[].type`: `null` (**free** annotation) or `{ "specId", "typeId" }` (**typed** annotation).
@@ -664,7 +664,7 @@ with the `repo`s of the specializations that declare it).
 - A v10 without `platformRepos` migrates without changing anything else.
 - Like every migration, the original goes to `backups/mapping.v10.<YYYYMMDD-HHMMSS>.json` before the first
   save (in folder mode).
-- The **Diagnostics** records what was discarded (the platforms and the addresses) with the guidance:
+- The error log (**Settings** › **About** › **Copy**) records what was discarded (the platforms and the addresses) with the guidance:
   rewrite the specialization with `repo` (`formatVersion` 5) and update it in the project. Until then, the
   "Definition" row and the MCP do not build the link for that platform; the discarded address is in the log and in the
   backup, to copy to `repo.urlTemplate`.
@@ -714,7 +714,7 @@ marking's descendants") no longer exists. An annotation is valid **only for its 
   No annotation is lost; it just stops being valid for the child markings. Like every migration, the original goes
   to `backups/mapping.v12.<YYYYMMDD-HHMMSS>.json` before the first save (in folder mode) and the
   migration banner appears at the top.
-- The **Diagnostics** records which annotations had inheritance on (how many and on which markings), for whoever
+- The error log (**Settings** › **About** › **Copy**) records which annotations had inheritance on (how many and on which markings), for whoever
   wants to repeat the information by hand (for example, by copying the annotation to the children).
 - The same v13 also brings containment by geometry (the next section) and will be extended by the following
   phases of the stage.
@@ -1089,7 +1089,7 @@ depend on the interface's light/dark theme.
 - **`null` in the container** is read as absent and **is not written**; the field only appears in the file when it has a value.
 - **Name:** the same pattern as the specialization's modes (`^[a-z0-9][a-z0-9-]*$`).
 - **Undeclared mode:** a mode that no specialization of the project declares in `tokens.modes` is still
-  written, and the drawing falls back to that specialization's first mode; the **Diagnostics** warns. The file is not
+  written, and the drawing falls back to that specialization's first mode; the problem report counts it (`drawing-mode`). The file is not
   rejected.
 
 - **Minimum marking size:** a marking with an annotation of a type **with a component** is valid from **1 px** per side
@@ -1266,7 +1266,7 @@ v23 adds the container's **classes**, the choice that a specialization's **chose
 - **`containers[].classes`** (object, optional): `set id → class id`, e.g. `{ "platform": "android", "formFactor": "tablet" }`. Absent, `null` and `{}` mean no choice, and a read project never holds an empty map; the writer leaves the key out. It is written after `density`. The same key goes on a container of a proposal (see [`PROPOSAL-FORMAT.md`](PROPOSAL-FORMAT.md), `formatVersion` 11).
 - **Shape of the ids:** every set id and every class id must match `[a-z0-9-]+`; outside that, reading the file fails with a schema error, and the model's `setContainerClass` and the MCP refuse the write with the error code `container-class`. The model does **not** check the choice against the specializations: a set or a class that no applied specialization declares is **kept** (the specialization may be removed or updated later, and the choice comes back when it is declared again); `undeclaredContainerClasses` lists them, but no screen shows them yet. A choice stored in a **computed** set also counts as undeclared and is ignored. The MCP is stricter when writing (`invalid-arguments` with the chosen sets and their classes).
 - **Effective classes of a container:** the stored choice of the chosen sets plus the class each computed set gives for the container's size in units. The union of the sets is by set id (the first declaration gives the name and the kind; chosen sets merge their classes by id, in order of appearance; a computed set keeps the thresholds of its first declaration).
-- **A choice is declared when some specialization declares the set as chosen:** a stored choice in a set id that at least one applied specialization declares as chosen (with a class one of those declarations lists) is declared, even if an earlier specialization declares the same id as computed; Diagnostics lists the others as undeclared. The effective classes above stay the union (the first declaration wins), but a component reads the classes of its own specialization.
+- **A choice is declared when some specialization declares the set as chosen:** a stored choice in a set id that at least one applied specialization declares as chosen (with a class one of those declarations lists) is declared, even if an earlier specialization declares the same id as computed; the problem report lists the others as undeclared (`container-class`). The effective classes above stay the union (the first declaration wins), but a component reads the classes of its own specialization.
 - **Nothing else changes:** the marking, the layer and the annotation do not carry classes, and the specialization keeps its own format.
 
 An earlier app rejects the v23 file as a "newer version" (read-only), instead of discarding the classes when writing.
@@ -1283,10 +1283,10 @@ v24 turns the **drawing mode** into a map **axis → entry**, because a speciali
 - **`containers[].drawingMode`** (object, optional): the axes the container **pins**. It follows the project in the axes it does not list. `null` is read as absent, an empty map is not written. The canvas marking (`containerId` null) always follows the project.
 - **Effective entry per axis** (of each axis the applied specializations declare): the container's entry, else the project's, else the default entry of the axis. A marking in a container takes the container's; a canvas marking, the project's.
 - **Shape of the names:** every axis and every entry must match `[a-z0-9][a-z0-9-]*`; outside that, reading the file fails with a schema error, and the model and the MCP refuse the write with `invalid-name`.
-- **The model does not check the choice against the specializations:** an axis, or an entry of a declared axis, that no applied specialization declares is **kept** (the specialization may be removed or updated later, and the choice comes back when it is declared again) and drawn with the default entry; `undeclaredDrawingMode` lists them and the Diagnostics view warns. The MCP is stricter when writing (`invalid-arguments` with the declared axes in `details`).
+- **The model does not check the choice against the specializations:** an axis, or an entry of a declared axis, that no applied specialization declares is **kept** (the specialization may be removed or updated later, and the choice comes back when it is declared again) and drawn with the default entry; `undeclaredDrawingMode` lists them and the problem report counts them. The MCP is stricter when writing (`invalid-arguments` with the declared axes in `details`).
 - **Key order:** unchanged; the map's keys are written in the order the model holds them.
 - **Background token (`containers[].background`):** the `background` of a container **without a file** is either `"#RRGGBB"` (uppercase) or `{ "$token": "<name>" }`, the name of a **color** token of an applied specialization (`[a-z0-9][a-z0-9-]*`; the object is strict, any other key is a schema error). For example, `"background": "#FAFAFA"` stays valid as it is, and `"background": { "$token": "surface" }` follows the library. The token counts as a background in `container-content` (`file` is `null` if, and only if, `background` is not `null`); a container with a file still has `background: null`.
-- **How the token resolves:** in the container's **effective drawing mode** (the entry per axis above), the name is read in the **first applied specialization** (the order of the project's `specializations`) whose `tokens` declares it with a **color** value (a number of the same name in an earlier specialization is skipped). A color with alpha is composited over white, and `transparent`/`none` become white, so the board stays opaque, like a `#RRGGBB`. A token that no applied specialization declares as a color (the library was removed or updated) **stays stored**, draws `#FFFFFF` and the Diagnostics view lists the container and the token. Changing the project's or the container's drawing mode changes the color the same way it changes the components.
+- **How the token resolves:** in the container's **effective drawing mode** (the entry per axis above), the name is read in the **first applied specialization** (the order of the project's `specializations`) whose `tokens` declares it with a **color** value (a number of the same name in an earlier specialization is skipped). A color with alpha is composited over white, and `transparent`/`none` become white, so the board stays opaque, like a `#RRGGBB`. A token that no applied specialization declares as a color (the library was removed or updated) **stays stored**, draws `#FFFFFF` and the problem report (**Settings** › **About** › **Copy**) lists the container (`background-token`). Changing the project's or the container's drawing mode changes the color the same way it changes the components.
 - **Who writes it:** only an agent, through `add_container`/`update_container` (the MCP refuses a token no applied specialization declares as a color). The app never writes a token background: Details shows the token name and the resolved color, read-only, with a **Use a fixed color** button that replaces it with the resolved `#RRGGBB` (one undo entry).
 - **Proposal:** the map goes in the proposal's `formatVersion` 12 (see [`PROPOSAL-FORMAT.md`](PROPOSAL-FORMAT.md)); a proposal of 6 to 11 with a string is read as `{ "mode": s }`.
 
@@ -1393,14 +1393,14 @@ v29 takes layers out of the perspective: a perspective is only a **cut of contai
 
 ### Migration v28 → v29
 
-Each perspective loses `hiddenLayers`, and every layer with `spec: null` that no annotation cites by `layerId` is removed (the other layers keep their order). Nothing else changes: `comments/` is not read, so a conversation anchored on a removed layer becomes an orphan (it stays listed and nothing is deleted). As in every migration, the original goes to `backups/` before the first write and the migration banner appears at the top.
+Each perspective loses `hiddenLayers`, and every layer with `spec: null` that no annotation cites by `layerId` is removed (the other layers keep their order). Nothing else changes: `comments/` is not read, so a comment anchored on a removed layer becomes an orphan (it stays listed and nothing is deleted). As in every migration, the original goes to `backups/` before the first write and the migration banner appears at the top.
 
 ## Fields of v30 (type styles and icon packs)
 
 v30 adds two optional root lists and one optional annotation field. Each is absent when empty and never written empty; an older app opens a v30 project read-only.
 
 - **`styles`**: `[{ id, name, type: { specId, typeId }, values }]`. A style is a named set of values for one annotation type. `values` has the same shape as a typed annotation's, holds only fields of the type and never a `ref` field; `table` rows carry `_id`.
-- **`iconPacks`**: `[{ id, name, file }]`, with `file` exactly `icons/<id>.json`. The content is a `mapping-icons` file (formatVersion 1 to 4) that lives in memory (`ProjectIconPack.icons: IconSet | null`), not in `mapping.json`; a missing or invalid file loads as a pack with no icons and an `open.readIconPack` entry in Diagnostics. The session writes `icons/<id>.json` before `mapping.json` and removes a file no longer cited after it; the zip carries the `icons/` folder.
+- **`iconPacks`**: `[{ id, name, file }]`, with `file` exactly `icons/<id>.json`. The content is a `mapping-icons` file (formatVersion 1 to 4) that lives in memory (`ProjectIconPack.icons: IconSet | null`), not in `mapping.json`; a missing or invalid file loads as a pack with no icons and an `open.readIconPack` entry in the error log. The session writes `icons/<id>.json` before `mapping.json` and removes a file no longer cited after it; the zip carries the `icons/` folder.
 - **`annotations[].style`**: a style id of the annotation's own type; absent when none.
 
 **Resolution order, per field** (`resolvedValues` in `src/model/styleResolve.ts`, memoized by project version): the stored non-empty value of the annotation; else, with a style of the type, a linked field and a valid non-empty style value, the style's; else the stored empty value.
@@ -1437,7 +1437,7 @@ v31 adds two optional keys to each marking (`markings[]`) and to each arrow (`ar
 }
 ```
 
-- **Shape.** Each is `{ "by": { "name", "email" }, "at": "<ISO 8601>" }`. `by` follows the rule of a conversation's `resolved.by`: `name` and `email` are trimmed and not empty. `at` is read like every other date (a time zone becomes UTC). `by` is absent when nobody was identified (`{ "at": "…" }`); `at` is always there. An empty object, an empty name or email and a bad `at` make the file invalid, like any schema error. There is no other invariant and no repair.
+- **Shape.** Each is `{ "by": { "name", "email" }, "at": "<ISO 8601>" }`. `by` follows the rule of a comment's `resolved.by`: `name` and `email` are trimmed and not empty. `at` is read like every other date (a time zone becomes UTC). `by` is absent when nobody was identified (`{ "at": "…" }`); `at` is always there. An empty object, an empty name or email and a bad `at` make the file invalid, like any schema error. There is no other invariant and no repair.
 - **Absent means unknown.** Every marking and arrow from before v31 has neither key, and so has one nobody created or changed through the app. `created` and `edited` are never written empty or `null`.
 - **Order.** `created` then `edited` are the last keys of the marking and of the arrow, written only when present; `by` holds `name` then `email`, and the stamp holds `by` then `at`.
 - **What counts as a creation.** A marking or arrow that was not there before the change. A paste or a duplicate is a new marking: the copy gets its own `created` (the person who pasted) and no `edited`, whatever the original carried.

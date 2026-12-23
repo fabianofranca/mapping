@@ -239,7 +239,7 @@ export function chosenContainerClassSets(
 /**
  * The stored choices that no applied specialization declares as chosen (a set nobody declares, a
  * computed set or a class the set does not have): they are kept in the file, give no class and
- * Diagnostics lists them.
+ * the problem report (Settings › About › Copy) lists them.
  */
 export function undeclaredContainerClasses(p: Project): UndeclaredContainerClass[] {
   const chosen = new Map(

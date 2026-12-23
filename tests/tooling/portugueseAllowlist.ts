@@ -2658,19 +2658,14 @@ export const ANNOTATED_FILES: readonly PathException[] = [
     reason: 'shared fixture data asserted by tests/model (sampleProject)',
   },
   {
+    path: 'tests/components/ConversationWindow.test.tsx',
+    annotated: true,
+    reason: 'locale test: the pt-BR title of the comment window',
+  },
+  {
     path: 'tests/components/Details.test.tsx',
     annotated: true,
     reason: 'shared fixture data asserted by tests/model (specFixtures)',
-  },
-  {
-    path: 'tests/components/DiagnosticsComponents.test.tsx',
-    annotated: true,
-    reason: 'asserts that the Portuguese strings are absent in en-US',
-  },
-  {
-    path: 'tests/components/DiagnosticsView.test.tsx',
-    annotated: true,
-    reason: 'raw pt-BR fallback message of the model issue, only input data',
   },
   {
     path: 'tests/components/Home.test.tsx',

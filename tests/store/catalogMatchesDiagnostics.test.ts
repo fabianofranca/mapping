@@ -12,7 +12,7 @@ import { parseSpecText } from '../../src/model/spec';
 import { files, ROOT, SPEC_FILE, text } from '../support/material3Library';
 
 // Bug 1.5: the Catalog window said "Valid package, no errors or warnings." while the
-// Diagnostics counted the warnings of the same package. The Material 3 package has none now, so the
+// Diagnostics window of the time counted the warnings of the same package. The Material 3 package has none now, so the
 // copy used here carries one of its own: one extra field on a type (`scaffold`) that its drawing never reads
 // (the "unused field" warning).
 
@@ -76,7 +76,7 @@ async function open(project: Project, root: MemoryDirectory) {
 const warningsOf = (issues: readonly { severity: string }[]) =>
   issues.filter((i) => i.severity === 'warning').length;
 
-describe('Catalog and Diagnostics count the same package warnings', () => {
+describe('Catalog and the session library issues count the same package warnings', () => {
   it('freshly applied package (in-memory copy) and reopened from disk', async () => {
     const root = new MemoryDirectory('p');
     const base: Project = { ...sampleProject(), revision: 1 };
@@ -95,7 +95,7 @@ describe('Catalog and Diagnostics count the same package warnings', () => {
     expect(diag).toBeGreaterThan(0);
     expect(await fromMemory(first)).toBe(diag);
 
-    // Reopened: Diagnostics reads the disk; the Catalog too.
+    // Reopened: the session's library issues come from the disk; the Catalog's too.
     const saved = first.store.committed.peek();
     if (!saved) throw new Error('no project');
     await first.close();

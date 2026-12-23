@@ -5,7 +5,7 @@ Skeleton of a folder that centralizes Mapping projects and comes ready for any A
 ## How to use
 
 1. Copy this folder wherever you like (e.g. `~/mappings`) and start a Git repository in it.
-2. Run `./setup.sh` (needs Node ≥ 20 and `curl`). It downloads from the latest Mapping `mcp-v*` release the server (`tools/mapping-mcp.js`), the `spec-author`, `watch-conversations` and `screen-builder` skills, the `AGENTS.md` rules, and `watch-comments.mjs` (the conversation watcher, in the root), checks the `sha256` of all of them and only then updates the folder. For a specific version: `./setup.sh mcp-v0.5.0`; to test a release candidate or a PR build: `./setup.sh mcp-v0.5.0-rc.1` or `./setup.sh mcp-snapshot-pr172`.
+2. Run `./setup.sh` (needs Node ≥ 20 and `curl`). It downloads from the latest Mapping `mcp-v*` release the server (`tools/mapping-mcp.js`), the `spec-author`, `watch-conversations` and `screen-builder` skills, the `AGENTS.md` rules, and `watch-comments.mjs` (the comment watcher, in the root), checks the `sha256` of all of them and only then updates the folder. For a specific version: `./setup.sh mcp-v0.5.0`; to test a release candidate or a PR build: `./setup.sh mcp-v0.5.0-rc.1` or `./setup.sh mcp-snapshot-pr172`.
 3. Fill in the "What these mappings are for" section of `AGENTS.md`: it is what the agent cannot discover on its own.
 4. Open the folder in the agent and approve the `mapping` server. Open the projects in the Mapping app as a **folder**, inside `projects/`.
 5. Version `tools/mapping-mcp.js` and its `.sha256` together: whoever clones has the server working without installing anything.
@@ -99,39 +99,39 @@ Last resort, if not even the API responds: download the release with `gh release
 6. Download `watch-comments.mjs` and `watch-comments.mjs.sha256` into the workspace root and check the `sha256` (`certutil -hashfile watch-comments.mjs SHA256`).
 7. The release's `setup.sh` is not needed; download it only if you will run it later in WSL.
 
-## Conversations: waking the agent (`watch-comments.mjs`)
+## Comments: waking the agent (`watch-comments.mjs`)
 
-Anchored conversations live in `projects/<project>/comments/` (format in Mapping's `docs/COMMENT-FORMAT.md`). The MCP server **never triggers an agent**: it only reads and writes conversations when the agent is already up. For the agent to wake up on its own when someone asks something, leave `watch-comments.mjs` (in the workspace root; `setup.sh` installs and updates it) running (Node ≥ 20, no dependencies). **Never edit `watch-comments.mjs`**: `setup.sh` undoes the edit on the next update; use its options. There are two modes.
+Anchored comments live in `projects/<project>/comments/` (format in Mapping's `docs/COMMENT-FORMAT.md`). The MCP server **never triggers an agent**: it only reads and writes comments when the agent is already up. For the agent to wake up on its own when someone asks something, leave `watch-comments.mjs` (in the workspace root; `setup.sh` installs and updates it) running (Node ≥ 20, no dependencies). **Never edit `watch-comments.mjs`**: `setup.sh` undoes the edit on the next update; use its options. There are two modes.
 
 ### Mode 1: a new agent per wake
 
 Pass the command that opens your agent after the `--`, in a terminal:
 
 ```bash
-node watch-comments.mjs -- claude -p "There are conversations awaiting you in projects/. Follow the Conversations section of AGENTS.md."
+node watch-comments.mjs -- claude -p "There are comments awaiting you in projects/. Follow the Comments section of AGENTS.md."
 ```
 
-The command receives `MAPPING_AWAITING`, a JSON with `[{ "project", "thread", "path" }]` of the conversations that triggered the run. Each wake starts an agent without the context of the chat you are in.
+The command receives `MAPPING_AWAITING`, a JSON with `[{ "project", "thread", "path" }]` of the comments that triggered the run. Each wake starts an agent without the context of the chat you are in.
 
 ### Mode 2: the same chat, with the `watch-conversations` skill
 
 With `--emit` the watcher runs no command: it prints **one** `MAPPING_WAKE <json>` line (the same JSON) per batch to stdout, and the logs stay on stderr. A background process of the client turns that line into a wake of the **current chat** (Claude Code's `Monitor`; Cursor's shell tool with `notify_on_output`). Nothing is spent while waiting.
 
-You do not have to type the command: open the agent in the workspace and say **"watch the conversations"**. The `watch-conversations` skill (`.agents/skills/watch-conversations/SKILL.md`, installed by `setup.sh` like `spec-author`) checks the preparation, answers what is already waiting, starts the watcher with the projects root of the client configuration, answers each wake and, on "stop watching the conversations", stops it. The command it runs is:
+You do not have to type the command: open the agent in the workspace and say **"watch the comments"**. The `watch-conversations` skill (`.agents/skills/watch-conversations/SKILL.md`, installed by `setup.sh` like `spec-author`) checks the preparation, answers what is already waiting, starts the watcher with the projects root of the client configuration, answers each wake and, on "stop watching the comments", stops it. The command it runs is:
 
 ```bash
 node watch-comments.mjs --emit --state .mapping-watch/state.json --quiet 1 --root <root>
 ```
 
-- `--state <file>` keeps the handled conversation and message pairs between runs (temporary file + rename), so restarting the watcher does not repeat wakes, and a pair that arrived while it was stopped fires on the restart. A missing or invalid file starts empty.
+- `--state <file>` keeps the handled comment and message pairs between runs (temporary file + rename), so restarting the watcher does not repeat wakes, and a pair that arrived while it was stopped fires on the restart. A missing or invalid file starts empty.
 - `.mapping-watch/` (the state folder) is in this example's `.gitignore`. **Existing workspaces:** `setup.sh` never touches `.gitignore`; add the line `.mapping-watch/` yourself.
 - **Limits:** the client and the chat must stay open (Claude Code cloud sessions do not work: the container stops when idle). A long chat costs more with each answer: open a new chat and run the skill again. The latency is about 1 s from the watcher plus the time the agent takes to write. For a client without output notifications, the agent can loop on `wait_for_comment` (plan B, in the agent guide; it spends tokens on every round).
 
 ### What both modes do
 
 - Watches `projects/*/comments/` and waits **5 s with no change** (`--quiet <seconds>` adjusts it) before acting.
-- Only wakes the agent if there is an **open** conversation whose last message is from a person (it awaits the agent). A resolved conversation, or one that awaits a person, triggers nothing.
-- Each conversation and last-message pair is handled once, so a conversation the agent left unanswered does not become a loop. In the command mode it runs **one command at a time**: a change during the run waits for it to finish and is reevaluated.
+- Only wakes the agent if there is an **open** comment whose last message is from a person (it awaits the agent). A resolved comment, or one that awaits a person, triggers nothing.
+- Each comment and last-message pair is handled once, so a comment the agent left unanswered does not become a loop. In the command mode it runs **one command at a time**: a change during the run waits for it to finish and is reevaluated.
 - `--root <folder>` changes the watched folder (default: `projects/` next to the script, or `projetos/` if that is the only one). The start log names the root and how many project folders it found. Ctrl+C stops it.
 
 ## Merging branches
@@ -170,7 +170,7 @@ All of them point to the same command: `node tools/mapping-mcp.js --root project
 
 `projects/` is where the server looks for `mapping.json` (at any depth). `specializations/` holds the sources of the specializations, which must be inside a root for `validate_specialization({ path })` and `apply_specialization` to read them. `.git/` and `tools/` stay out.
 
-`shared/` is **not** a root: it holds the team's profiles (`people/`) and a project that uses it declares it in its `shared.json`. The server reads it, read only, when a project declares it (`list_people`, and the authors' name and role in the conversations): only `mapping-shared.json` and `people/*.json`, and only because the folder is inside the directory where the client was opened. It never writes it.
+`shared/` is **not** a root: it holds the team's profiles (`people/`) and a project that uses it declares it in its `shared.json`. The server reads it, read only, when a project declares it (`list_people`, and the authors' name and role in the comments): only `mapping-shared.json` and `people/*.json`, and only because the folder is inside the directory where the client was opened. It never writes it.
 
 `scratch/` is a third folder, **read-only** for the server: put there the temporary batches (`operationsFile`) and the images a batch reads (exported screens). The server never writes in it and never looks for projects or specializations in it (a `mapping.json` copied there is not a project, and a library package must be inside a root). It is ignored by git: delete what you no longer need. Create the folder when you write the first file.
 

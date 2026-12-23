@@ -40,9 +40,8 @@ interface ActionMenuProps {
   readonly className?: string;
   /** The button that opens the menu (e.g. focus target after a dialog opened by the item). */
   readonly triggerRef?: Ref<HTMLButtonElement>;
-  /** Badge and alert dot on the button (e.g. the thread count in an overflow menu). */
+  /** Badge on the button (e.g. the thread count in an overflow menu). */
   readonly badge?: string;
-  readonly alert?: boolean;
 }
 
 export function ActionMenu({
@@ -54,7 +53,6 @@ export function ActionMenu({
   className,
   triggerRef,
   badge,
-  alert,
 }: ActionMenuProps) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLSpanElement>(null);
@@ -108,7 +106,6 @@ export function ActionMenu({
         aria-expanded={open}
         disabled={disabled}
         {...(badge ? { badge } : {})}
-        alert={alert}
         buttonRef={(el) => {
           trigger.current = el;
           assignRef(triggerRef, el);

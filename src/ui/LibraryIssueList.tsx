@@ -38,7 +38,7 @@ function groupByFile(
 /**
  * Problems of a library (errors and warnings) in a compact list: one group per file, with
  * the path inside the file and the message. The list scrolls by itself, so 42 warnings do not
- * stretch the dialog nor Diagnostics.
+ * stretch the dialog.
  */
 export function LibraryIssueList({
   issues,
