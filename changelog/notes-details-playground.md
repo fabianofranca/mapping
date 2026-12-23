@@ -1,5 +1,9 @@
 # The note's Type and Theme, simpler fields in Details and a truer Playground — [Não lançado] (épico `epic/notes-details-playground`, PR #5837, MCP 0.140.0, schema v35)
 
+## Adicionado
+
+- Number fields accept `suggestions` in the specialization format (`formatVersion` 48): a `number` field, a `number` column of a table at any level and a `number` inner field of an object take a list of common numbers, which never restricts the value. It is checked by `validate_library` and `validate_specialization`.
+
 ## Alterado
 
 - In Details, a table field is now one control like the other fields: it shows the row count and opens the Table window. In a proposal review, the line under it says how many rows are new, leave or change.
