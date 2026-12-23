@@ -21,6 +21,8 @@ const before = fixture as unknown as Before;
  */
 const SLOT_WRAPPERS: Record<string, readonly string[]> = {
   card: ['texts', 'content slot'],
+  // C3 of #5493: the frames that lay the clock beside the display (`layoutType`).
+  'time-picker': ['body', 'display'],
   'alert-dialog': ['content'],
   'navigation-drawer': ['content'],
   // #5569: the box that clips the large title below the top row.
@@ -48,6 +50,12 @@ const withoutTypedText = (id: string, nodes: readonly string[]): string[] =>
     ? nodes.filter(
         (line) => !/^(value|bullets|bullet cell|bullet)$/.test(line.split('|')[1]!),
       )
+    : [...nodes];
+
+/** C3 of #5493: the date picker's grid always has 6 rows, so both sides are compared without the grid's own height. */
+const withoutGridHeight = (id: string, nodes: readonly string[]): string[] =>
+  id === 'date-picker'
+    ? nodes.map((line) => line.replace(/^(frame\|grid\|0,\d+,360),\d+/, '$1'))
     : [...nodes];
 
 /** The sizing words the labels of the recorded scenes carry: `fill` is `fillMaxWidth`/`fillMaxHeight` since the rename (#5493). */
@@ -233,22 +241,28 @@ describe('Material 3 named values — parity with the loose tokens', () => {
       const recorded = recordedOf(key);
       if (recorded === undefined || UNFOCUSED_HINT.test(key)) continue;
       compared++;
-      const drawn = withoutTypedText(
-        now[key]!.id,
-        withoutWeightCaption(
-          withoutSlotWrappers(
-            now[key]!.id,
-            undoTouchTarget(now[key]!.id, legacySizing(now[key]!.nodes)),
-          ),
-        ),
-      );
-      const wanted = hugCheckboxLabel(
+      const drawn = withoutGridHeight(
         now[key]!.id,
         withoutTypedText(
           now[key]!.id,
-          withoutTopBarActions(now[key]!.id, withoutWeightCaption(recorded.nodes)),
+          withoutWeightCaption(
+            withoutSlotWrappers(
+              now[key]!.id,
+              undoTouchTarget(now[key]!.id, legacySizing(now[key]!.nodes)),
+            ),
+          ),
         ),
-        drawn,
+      );
+      const wanted = withoutGridHeight(
+        now[key]!.id,
+        hugCheckboxLabel(
+          now[key]!.id,
+          withoutTypedText(
+            now[key]!.id,
+            withoutTopBarActions(now[key]!.id, withoutWeightCaption(recorded.nodes)),
+          ),
+          drawn,
+        ),
       );
       if (!PARENTS.has(now[key]!.id)) {
         expect(withoutTopBarActions(now[key]!.id, drawn), key).toEqual(wanted);

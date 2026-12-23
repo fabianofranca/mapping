@@ -1700,7 +1700,6 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     {
       type: 'date-picker',
       old: "compose: the calendar always reserves 6 rows (512 high); the drawing hugs the month's 4, 5 or 6 rows, so a box of 512 shows empty space below; crop to the real month",
-      neu: "compose: the calendar always reserves 6 rows (512 high in single); the drawing hugs the month's 4 to 6 rows (416, 464, 512 by `fit_marking`); mark 512 to match",
     },
     {
       type: 'time-picker',
@@ -2110,28 +2109,17 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     });
 
     it.each([
-      [2, 2026, 4],
-      [10, 2025, 5],
-      [11, 2025, 6],
-    ])(
-      'date-picker: month %i/%i has %i rows and the fitted height follows them',
-      (month, year, rows) => {
-        for (const mode of MODES) {
-          const values = {
-            month,
-            year,
-            composable: 'SingleChoiceSegmentedButtonRow',
-            selectedDay: 15,
-          };
-          expect(drawFitted('date-picker', values, mode).box.height).toBe(
-            416 + (rows - 4) * 48,
-          );
-          const d = drawFitted('date-picker', values, mode, { width: 360, height: 512 });
-          expect(first(d.drawing.root, 'grid').height).toBe(rows * 48);
-          expect(d.drawing.root.height).toBe(512);
-        }
-      },
-    );
+      [2, 2026],
+      [10, 2025],
+      [11, 2025],
+    ])('date-picker: month %i/%i always reserves 6 rows', (month, year) => {
+      for (const mode of MODES) {
+        const values = { month, year, composable: 'DatePicker', selectedDay: 15 };
+        expect(drawFitted('date-picker', values, mode).box.height).toBe(512);
+        const d = drawFitted('date-picker', values, mode, { width: 360, height: 512 });
+        expect(first(d.drawing.root, 'grid').height).toBe(288);
+      }
+    });
 
     it('time-picker: the default size keeps 72 the drawing does not paint; the fitted height is the content', () => {
       expect(entryOf('time-picker').component!.size).toEqual({ width: 328, height: 528 });

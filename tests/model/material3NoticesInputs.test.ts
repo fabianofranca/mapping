@@ -384,3 +384,141 @@ describe('search-bar', () => {
     ]);
   });
 });
+
+describe('#82: a date picker always reserves 6 rows', () => {
+  it.each([
+    [2, 2026],
+    [10, 2025],
+    [11, 2025],
+  ])('month %i/%i is 512 high (465 in range), with a 288 grid', (month, year) => {
+    const single = compose('date-picker', { month, year });
+    expect(rectOf(single).height).toBe(512);
+    expect(named(drawing(single), 'grid')[0]!.height).toBe(288);
+    const range = compose('date-picker', {
+      month,
+      year,
+      composable: 'DateRangePicker',
+    });
+    expect(rectOf(range).height).toBe(465);
+  });
+
+  it('has no notice left', () => {
+    expect(noticesOf('date-picker')).toEqual([]);
+    expect(noticesOf('time-picker')).toEqual([]);
+  });
+});
+
+describe('#83: the input mode of the date picker', () => {
+  const input = {
+    initialDisplayMode: 'Input',
+    displayedMonth: 'October 2025',
+    headline: '',
+  };
+
+  it('draws a date field in place of the calendar', () => {
+    const p = compose('date-picker', { ...input, selectedDay: 5 });
+    const root = drawing(p);
+    expect(rectOf(p).height).toBe(210);
+    for (const gone of ['month navigation', 'weekdays', 'grid']) {
+      expect(named(root, gone)).toEqual([]);
+    }
+    expect(textOf(root, 'date label')!.text).toBe('Date');
+    expect(textOf(root, 'date value')!.text).toBe('10/05/2025');
+    expect(textsNamed(root, 'headline')[0]!.text).toBe('Entered date');
+    expect(named(root, 'date_range')).toHaveLength(1);
+    expect(named(root, 'edit')).toEqual([]);
+  });
+
+  it('writes `month` and `year` in the value, and an empty field without a day', () => {
+    const set = alone('date-picker', {
+      ...input,
+      month: 2,
+      year: 2028,
+      selectedDay: 29,
+    });
+    expect(textOf(set, 'date value')!.text).toBe('02/29/2028');
+    const empty = alone('date-picker', input);
+    expect(named(empty, 'date value')).toEqual([]);
+    expect(textOf(empty, 'date label')!.style.fontSize).toBe(16);
+  });
+
+  it('draws the two fields of the range', () => {
+    const root = alone('date-picker', {
+      ...input,
+      composable: 'DateRangePicker',
+      rangeStartDay: 9,
+      rangeEndDay: 16,
+    });
+    expect(
+      named(root, 'date field')
+        .flatMap(visible)
+        .flatMap((n) => (n.type === 'text' ? [n.text] : [])),
+    ).toEqual(['Start date', '10/09/2025', 'End date', '10/16/2025']);
+    expect(textsNamed(root, 'title')[0]!.text).toBe('Enter dates');
+  });
+
+  it('draws `dateTextFieldColors`', () => {
+    const root = alone('date-picker', {
+      ...input,
+      selectedDay: 5,
+      unfocusedTextColor: 'primary',
+      unfocusedLabelColor: 'error',
+      unfocusedBorderColor: 'tertiary',
+      unfocusedContainerColor: 'secondary',
+    });
+    expect(solid(textOf(root, 'date value')!.fills)).toBe(role('primary'));
+    expect(solid(textOf(root, 'date label')!.fills)).toBe(role('error'));
+    expect(strokeOf(root, 'date box')).toBe(role('tertiary'));
+    expect(fillOf(root, 'date box')).toBe(role('secondary'));
+  });
+
+  it.each([
+    [undefined, 'rememberDatePickerState'],
+    ['DateRangePicker', 'rememberDateRangePickerState'],
+  ])('emits the state and the field colors (%s)', (composable, state) => {
+    const args = emitted('date-picker', {
+      composable,
+      initialDisplayMode: 'Input',
+      unfocusedTextColor: 'primary',
+    });
+    expect(args.state!.call).toBe(`androidx.compose.material3.${state}`);
+    expect(args.state!.args!.map((a) => [a.name, a.value])).toEqual([
+      ['initialDisplayMode', 'DisplayMode.Input'],
+    ]);
+    expect(args.colors!.args!.map((a) => a.name)).toEqual([
+      'dateTextFieldColors.unfocusedTextColor',
+    ]);
+  });
+});
+
+describe('#85 and decision 27: `layoutType` of the time picker', () => {
+  const horizontal = { layoutType: 'Horizontal', title: 'Select time' };
+
+  it('puts the clock beside the display, with the period below it', () => {
+    const p = compose('time-picker', { ...horizontal, is24Hour: 'false' });
+    const root = drawing(p);
+    expect(rectOf(p)).toMatchObject({ width: 556, height: 340 });
+    const boxes = absoluteBoxes(root);
+    const box = (name: string) => boxes.get(named(root, name)[0]!.id)!;
+    expect(box('clock').x).toBe(24 + 216 + 36);
+    expect(box('horizontal period')).toMatchObject({ width: 216, height: 38 });
+    expect(box('horizontal period').y).toBe(box('hour').y + 80 + 12);
+    expect(named(root, 'AM and PM')).toEqual([]);
+  });
+
+  it('has no period in 24 hours, and `TimeInput` ignores it', () => {
+    const day = alone('time-picker', { ...horizontal, is24Hour: 'true' });
+    expect(named(day, 'horizontal period')).toEqual([]);
+    const input = compose('time-picker', { ...horizontal, composable: 'TimeInput' });
+    expect(rectOf(input).width).toBe(328);
+    expect(named(drawing(input), 'horizontal period')).toEqual([]);
+  });
+
+  it('is a parameter of `TimePicker` only', () => {
+    expect(emitted('time-picker', horizontal).layoutType!.value).toBe(
+      'TimePickerLayoutType.Horizontal',
+    );
+    const input = { ...horizontal, composable: 'TimeInput' };
+    expect(emitted('time-picker', input).layoutType).toBeUndefined();
+  });
+});

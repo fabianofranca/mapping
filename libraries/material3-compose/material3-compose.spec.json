@@ -22526,7 +22526,7 @@
               "key": "month",
               "label": "month",
               "type": "number",
-              "description": "Month of the calendar, from 1 to 12. With year, the drawn grid is that of the month (the number of days, with leap years, the weekday of day 1 and 4, 5 or 6 rows). Without one of the two, the grid of today is used: 31 days starting on Wednesday. Outside 1 to 12 it is not checked (13 rolls over to January of the next year). Forms the code's initialDisplayedMonthMillis."
+              "description": "Month of the calendar, from 1 to 12. With year, the drawn grid is that of the month (the number of days, with leap years, the weekday of day 1; 6 rows are always reserved). Without one of the two, the grid of today is used: 31 days starting on Wednesday. Outside 1 to 12 it is not checked (13 rolls over to January of the next year). Forms the code's initialDisplayedMonthMillis."
             },
             {
               "key": "year",
@@ -22543,6 +22543,14 @@
               "description": "The composable that draws it: DatePicker, DateRangePicker."
             },
             {
+              "key": "initialDisplayMode",
+              "label": "initialDisplayMode",
+              "type": "enum",
+              "default": "Picker",
+              "options": ["Picker", "Input"],
+              "description": "Calendar (`Picker`) or typed date (`Input`)."
+            },
+            {
               "key": "selectedDay",
               "label": "selectedDay",
               "type": "number",
@@ -22552,14 +22560,7 @@
               "key": "today",
               "label": "today",
               "type": "number",
-              "description": "Day of the month (1 to 31) that marks \"today\": a 1 outline in primary and the number in primary (DateTodayContainerOutlineColor and DateTodayLabelTextColor). Empty = no today. The chosen day outranks today (no outline, with the filled circle). With month and year, a day the month does not have draws nothing. It is not a code parameter: Compose uses the device clock.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: `today` only drives the drawing; it is not a code parameter, because Compose uses the device clock",
-                  "ref": "docs/date-picker.md"
-                }
-              ]
+              "description": "Day of the month (1 to 31) that marks \"today\": a 1 outline in primary and the number in primary (DateTodayContainerOutlineColor and DateTodayLabelTextColor). Empty = no today. The chosen day outranks today (no outline, with the filled circle). With month and year, a day the month does not have draws nothing. It is not a code parameter: Compose uses the device clock."
             },
             {
               "key": "rangeStartDay",
@@ -23654,6 +23655,186 @@
                 "surfaceContainerHighest"
               ],
               "description": "Color used on the dividers of the date pickers."
+            },
+            {
+              "key": "unfocusedTextColor",
+              "label": "unfocusedTextColor",
+              "type": "enum",
+              "options": [
+                "primary",
+                "onPrimary",
+                "primaryContainer",
+                "onPrimaryContainer",
+                "secondary",
+                "onSecondary",
+                "secondaryContainer",
+                "onSecondaryContainer",
+                "tertiary",
+                "onTertiary",
+                "tertiaryContainer",
+                "onTertiaryContainer",
+                "error",
+                "onError",
+                "errorContainer",
+                "onErrorContainer",
+                "background",
+                "onBackground",
+                "surface",
+                "onSurface",
+                "surfaceVariant",
+                "onSurfaceVariant",
+                "surfaceTint",
+                "inverseSurface",
+                "inverseOnSurface",
+                "inversePrimary",
+                "outline",
+                "outlineVariant",
+                "scrim",
+                "surfaceBright",
+                "surfaceDim",
+                "surfaceContainerLowest",
+                "surfaceContainerLow",
+                "surfaceContainer",
+                "surfaceContainerHigh",
+                "surfaceContainerHighest"
+              ],
+              "visibleWhen": { "initialDisplayMode": "Input" },
+              "description": "Typed date color of the input mode's field."
+            },
+            {
+              "key": "unfocusedContainerColor",
+              "label": "unfocusedContainerColor",
+              "type": "enum",
+              "options": [
+                "primary",
+                "onPrimary",
+                "primaryContainer",
+                "onPrimaryContainer",
+                "secondary",
+                "onSecondary",
+                "secondaryContainer",
+                "onSecondaryContainer",
+                "tertiary",
+                "onTertiary",
+                "tertiaryContainer",
+                "onTertiaryContainer",
+                "error",
+                "onError",
+                "errorContainer",
+                "onErrorContainer",
+                "background",
+                "onBackground",
+                "surface",
+                "onSurface",
+                "surfaceVariant",
+                "onSurfaceVariant",
+                "surfaceTint",
+                "inverseSurface",
+                "inverseOnSurface",
+                "inversePrimary",
+                "outline",
+                "outlineVariant",
+                "scrim",
+                "surfaceBright",
+                "surfaceDim",
+                "surfaceContainerLowest",
+                "surfaceContainerLow",
+                "surfaceContainer",
+                "surfaceContainerHigh",
+                "surfaceContainerHighest"
+              ],
+              "visibleWhen": { "initialDisplayMode": "Input" },
+              "description": "Container color of the input mode's field."
+            },
+            {
+              "key": "unfocusedBorderColor",
+              "label": "unfocusedBorderColor",
+              "type": "enum",
+              "options": [
+                "primary",
+                "onPrimary",
+                "primaryContainer",
+                "onPrimaryContainer",
+                "secondary",
+                "onSecondary",
+                "secondaryContainer",
+                "onSecondaryContainer",
+                "tertiary",
+                "onTertiary",
+                "tertiaryContainer",
+                "onTertiaryContainer",
+                "error",
+                "onError",
+                "errorContainer",
+                "onErrorContainer",
+                "background",
+                "onBackground",
+                "surface",
+                "onSurface",
+                "surfaceVariant",
+                "onSurfaceVariant",
+                "surfaceTint",
+                "inverseSurface",
+                "inverseOnSurface",
+                "inversePrimary",
+                "outline",
+                "outlineVariant",
+                "scrim",
+                "surfaceBright",
+                "surfaceDim",
+                "surfaceContainerLowest",
+                "surfaceContainerLow",
+                "surfaceContainer",
+                "surfaceContainerHigh",
+                "surfaceContainerHighest"
+              ],
+              "visibleWhen": { "initialDisplayMode": "Input" },
+              "description": "Border color of the input mode's field."
+            },
+            {
+              "key": "unfocusedLabelColor",
+              "label": "unfocusedLabelColor",
+              "type": "enum",
+              "options": [
+                "primary",
+                "onPrimary",
+                "primaryContainer",
+                "onPrimaryContainer",
+                "secondary",
+                "onSecondary",
+                "secondaryContainer",
+                "onSecondaryContainer",
+                "tertiary",
+                "onTertiary",
+                "tertiaryContainer",
+                "onTertiaryContainer",
+                "error",
+                "onError",
+                "errorContainer",
+                "onErrorContainer",
+                "background",
+                "onBackground",
+                "surface",
+                "onSurface",
+                "surfaceVariant",
+                "onSurfaceVariant",
+                "surfaceTint",
+                "inverseSurface",
+                "inverseOnSurface",
+                "inversePrimary",
+                "outline",
+                "outlineVariant",
+                "scrim",
+                "surfaceBright",
+                "surfaceDim",
+                "surfaceContainerLowest",
+                "surfaceContainerLow",
+                "surfaceContainer",
+                "surfaceContainerHigh",
+                "surfaceContainerHighest"
+              ],
+              "visibleWhen": { "initialDisplayMode": "Input" },
+              "description": "Label color of the input mode's field."
             }
           ],
           "code": {
@@ -23687,23 +23868,188 @@
                 "dayInSelectionRangeContainerColor": "colors.dayInSelectionRangeContainerColor",
                 "dividerColor": "colors.dividerColor",
                 "title": "title",
-                "headline": "headline"
+                "headline": "headline",
+                "initialDisplayMode": "state.initialDisplayMode",
+                "unfocusedTextColor": "colors.dateTextFieldColors.unfocusedTextColor",
+                "unfocusedContainerColor": "colors.dateTextFieldColors.unfocusedContainerColor",
+                "unfocusedBorderColor": "colors.dateTextFieldColors.unfocusedBorderColor",
+                "unfocusedLabelColor": "colors.dateTextFieldColors.unfocusedLabelColor"
               },
-              "notes": "Does not require an opt-in: `DatePicker`, `DateRangePicker`, `DatePickerDialog` and `rememberDatePickerState` with milliseconds (`Long`) are stable; only the `java.time` overloads require @OptIn(ExperimentalMaterial3Api::class). The state comes from `val state = rememberDatePickerState(initialSelectedDateMillis = <selectedDay in the month of displayedMonth, in UTC milliseconds>, initialDisplayedMonthMillis = <first day of the month of month and year, in UTC milliseconds (without them, that of displayedMonth)>)` and the call is `DatePicker(state = state, showModeToggle = <showModeToggle>)`; `title = { Text(<title>) }` and `headline = { Text(<headline>) }` are emitted only when filled (without them the composable draws the defaults, and the headline comes by itself from the chosen date). `displayedMonth`, `month`, `year` and `selectedDay` are not parameters: they are the initial state. The result comes from `state.selectedDateMillis`. In a dialog, wrap it with `DatePickerDialog(onDismissRequest = …, confirmButton = { TextButton(onClick = …) { Text(\"OK\") } }, dismissButton = { … }) { DatePicker(state = state) }`. `today` is not a parameter: the `DatePicker` marks today by the device clock (`CalendarModel.today`, internal `todayMillis`); the field only serves the drawing.",
+              "notes": "Does not require an opt-in: `DatePicker`, `DateRangePicker`, `DatePickerDialog` and `rememberDatePickerState` with milliseconds (`Long`) are stable; only the `java.time` overloads require @OptIn(ExperimentalMaterial3Api::class). The state comes from `val state = rememberDatePickerState(initialSelectedDateMillis = <selectedDay in the month of displayedMonth, in UTC milliseconds>, initialDisplayedMonthMillis = <first day of the month of month and year, in UTC milliseconds (without them, that of displayedMonth)>)` and the call is `DatePicker(state = state, showModeToggle = <showModeToggle>)`; `title = { Text(<title>) }` and `headline = { Text(<headline>) }` are emitted only when filled (without them the composable draws the defaults, and the headline comes by itself from the chosen date). `displayedMonth`, `month`, `year` and `selectedDay` are not parameters: they are the initial state. The result comes from `state.selectedDateMillis`. In a dialog, wrap it with `DatePickerDialog(onDismissRequest = …, confirmButton = { TextButton(onClick = …) { Text(\"OK\") } }, dismissButton = { … }) { DatePicker(state = state) }`. `today` is not a parameter: the `DatePicker` marks today by the device clock (`CalendarModel.today`, internal `todayMillis`); the field only serves the drawing. `initialDisplayMode` goes in the state: `rememberDatePickerState(initialDisplayMode = DisplayMode.Input)`. The `unfocused*Color` fields are the colors of the input mode's text field: `colors = DatePickerDefaults.colors(dateTextFieldColors = OutlinedTextFieldDefaults.colors(unfocusedTextColor = …))`.",
               "variants": {
                 "field": "composable",
                 "cases": {
                   "DateRangePicker": {
                     "symbol": "androidx.compose.material3.DateRangePicker",
                     "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/DateRangePicker.kt",
+                    "calls": {
+                      "state": "androidx.compose.material3.rememberDateRangePickerState"
+                    },
                     "notes": "Does not require an opt-in. The state comes from `val state = rememberDateRangePickerState(initialSelectedStartDateMillis = <rangeStartDay in UTC milliseconds>, initialSelectedEndDateMillis = <rangeEndDay in UTC milliseconds>, initialDisplayedMonthMillis = <first day of the month of month and year, in UTC milliseconds (without them, that of displayedMonth)>)` and the call is `DateRangePicker(state = state, showModeToggle = <showModeToggle>)`, with `title` and `headline` as in the base one. The result comes from `state.selectedStartDateMillis` and `state.selectedEndDateMillis`. In a dialog, wrap it with `DatePickerDialog` (file `DatePickerDialog.kt`), like the `DatePicker`."
                   }
                 }
               },
               "calls": {
-                "colors": "androidx.compose.material3.DatePickerDefaults.colors"
+                "colors": "androidx.compose.material3.DatePickerDefaults.colors",
+                "state": "androidx.compose.material3.rememberDatePickerState"
               },
               "values": {
+                "initialDisplayMode": {
+                  "Picker": "DisplayMode.Picker",
+                  "Input": "DisplayMode.Input"
+                },
+                "unfocusedTextColor": {
+                  "primary": "MaterialTheme.colorScheme.primary",
+                  "onPrimary": "MaterialTheme.colorScheme.onPrimary",
+                  "primaryContainer": "MaterialTheme.colorScheme.primaryContainer",
+                  "onPrimaryContainer": "MaterialTheme.colorScheme.onPrimaryContainer",
+                  "secondary": "MaterialTheme.colorScheme.secondary",
+                  "onSecondary": "MaterialTheme.colorScheme.onSecondary",
+                  "secondaryContainer": "MaterialTheme.colorScheme.secondaryContainer",
+                  "onSecondaryContainer": "MaterialTheme.colorScheme.onSecondaryContainer",
+                  "tertiary": "MaterialTheme.colorScheme.tertiary",
+                  "onTertiary": "MaterialTheme.colorScheme.onTertiary",
+                  "tertiaryContainer": "MaterialTheme.colorScheme.tertiaryContainer",
+                  "onTertiaryContainer": "MaterialTheme.colorScheme.onTertiaryContainer",
+                  "error": "MaterialTheme.colorScheme.error",
+                  "onError": "MaterialTheme.colorScheme.onError",
+                  "errorContainer": "MaterialTheme.colorScheme.errorContainer",
+                  "onErrorContainer": "MaterialTheme.colorScheme.onErrorContainer",
+                  "background": "MaterialTheme.colorScheme.background",
+                  "onBackground": "MaterialTheme.colorScheme.onBackground",
+                  "surface": "MaterialTheme.colorScheme.surface",
+                  "onSurface": "MaterialTheme.colorScheme.onSurface",
+                  "surfaceVariant": "MaterialTheme.colorScheme.surfaceVariant",
+                  "onSurfaceVariant": "MaterialTheme.colorScheme.onSurfaceVariant",
+                  "surfaceTint": "MaterialTheme.colorScheme.surfaceTint",
+                  "inverseSurface": "MaterialTheme.colorScheme.inverseSurface",
+                  "inverseOnSurface": "MaterialTheme.colorScheme.inverseOnSurface",
+                  "inversePrimary": "MaterialTheme.colorScheme.inversePrimary",
+                  "outline": "MaterialTheme.colorScheme.outline",
+                  "outlineVariant": "MaterialTheme.colorScheme.outlineVariant",
+                  "scrim": "MaterialTheme.colorScheme.scrim",
+                  "surfaceBright": "MaterialTheme.colorScheme.surfaceBright",
+                  "surfaceDim": "MaterialTheme.colorScheme.surfaceDim",
+                  "surfaceContainerLowest": "MaterialTheme.colorScheme.surfaceContainerLowest",
+                  "surfaceContainerLow": "MaterialTheme.colorScheme.surfaceContainerLow",
+                  "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
+                  "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
+                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
+                },
+                "unfocusedContainerColor": {
+                  "primary": "MaterialTheme.colorScheme.primary",
+                  "onPrimary": "MaterialTheme.colorScheme.onPrimary",
+                  "primaryContainer": "MaterialTheme.colorScheme.primaryContainer",
+                  "onPrimaryContainer": "MaterialTheme.colorScheme.onPrimaryContainer",
+                  "secondary": "MaterialTheme.colorScheme.secondary",
+                  "onSecondary": "MaterialTheme.colorScheme.onSecondary",
+                  "secondaryContainer": "MaterialTheme.colorScheme.secondaryContainer",
+                  "onSecondaryContainer": "MaterialTheme.colorScheme.onSecondaryContainer",
+                  "tertiary": "MaterialTheme.colorScheme.tertiary",
+                  "onTertiary": "MaterialTheme.colorScheme.onTertiary",
+                  "tertiaryContainer": "MaterialTheme.colorScheme.tertiaryContainer",
+                  "onTertiaryContainer": "MaterialTheme.colorScheme.onTertiaryContainer",
+                  "error": "MaterialTheme.colorScheme.error",
+                  "onError": "MaterialTheme.colorScheme.onError",
+                  "errorContainer": "MaterialTheme.colorScheme.errorContainer",
+                  "onErrorContainer": "MaterialTheme.colorScheme.onErrorContainer",
+                  "background": "MaterialTheme.colorScheme.background",
+                  "onBackground": "MaterialTheme.colorScheme.onBackground",
+                  "surface": "MaterialTheme.colorScheme.surface",
+                  "onSurface": "MaterialTheme.colorScheme.onSurface",
+                  "surfaceVariant": "MaterialTheme.colorScheme.surfaceVariant",
+                  "onSurfaceVariant": "MaterialTheme.colorScheme.onSurfaceVariant",
+                  "surfaceTint": "MaterialTheme.colorScheme.surfaceTint",
+                  "inverseSurface": "MaterialTheme.colorScheme.inverseSurface",
+                  "inverseOnSurface": "MaterialTheme.colorScheme.inverseOnSurface",
+                  "inversePrimary": "MaterialTheme.colorScheme.inversePrimary",
+                  "outline": "MaterialTheme.colorScheme.outline",
+                  "outlineVariant": "MaterialTheme.colorScheme.outlineVariant",
+                  "scrim": "MaterialTheme.colorScheme.scrim",
+                  "surfaceBright": "MaterialTheme.colorScheme.surfaceBright",
+                  "surfaceDim": "MaterialTheme.colorScheme.surfaceDim",
+                  "surfaceContainerLowest": "MaterialTheme.colorScheme.surfaceContainerLowest",
+                  "surfaceContainerLow": "MaterialTheme.colorScheme.surfaceContainerLow",
+                  "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
+                  "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
+                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
+                },
+                "unfocusedBorderColor": {
+                  "primary": "MaterialTheme.colorScheme.primary",
+                  "onPrimary": "MaterialTheme.colorScheme.onPrimary",
+                  "primaryContainer": "MaterialTheme.colorScheme.primaryContainer",
+                  "onPrimaryContainer": "MaterialTheme.colorScheme.onPrimaryContainer",
+                  "secondary": "MaterialTheme.colorScheme.secondary",
+                  "onSecondary": "MaterialTheme.colorScheme.onSecondary",
+                  "secondaryContainer": "MaterialTheme.colorScheme.secondaryContainer",
+                  "onSecondaryContainer": "MaterialTheme.colorScheme.onSecondaryContainer",
+                  "tertiary": "MaterialTheme.colorScheme.tertiary",
+                  "onTertiary": "MaterialTheme.colorScheme.onTertiary",
+                  "tertiaryContainer": "MaterialTheme.colorScheme.tertiaryContainer",
+                  "onTertiaryContainer": "MaterialTheme.colorScheme.onTertiaryContainer",
+                  "error": "MaterialTheme.colorScheme.error",
+                  "onError": "MaterialTheme.colorScheme.onError",
+                  "errorContainer": "MaterialTheme.colorScheme.errorContainer",
+                  "onErrorContainer": "MaterialTheme.colorScheme.onErrorContainer",
+                  "background": "MaterialTheme.colorScheme.background",
+                  "onBackground": "MaterialTheme.colorScheme.onBackground",
+                  "surface": "MaterialTheme.colorScheme.surface",
+                  "onSurface": "MaterialTheme.colorScheme.onSurface",
+                  "surfaceVariant": "MaterialTheme.colorScheme.surfaceVariant",
+                  "onSurfaceVariant": "MaterialTheme.colorScheme.onSurfaceVariant",
+                  "surfaceTint": "MaterialTheme.colorScheme.surfaceTint",
+                  "inverseSurface": "MaterialTheme.colorScheme.inverseSurface",
+                  "inverseOnSurface": "MaterialTheme.colorScheme.inverseOnSurface",
+                  "inversePrimary": "MaterialTheme.colorScheme.inversePrimary",
+                  "outline": "MaterialTheme.colorScheme.outline",
+                  "outlineVariant": "MaterialTheme.colorScheme.outlineVariant",
+                  "scrim": "MaterialTheme.colorScheme.scrim",
+                  "surfaceBright": "MaterialTheme.colorScheme.surfaceBright",
+                  "surfaceDim": "MaterialTheme.colorScheme.surfaceDim",
+                  "surfaceContainerLowest": "MaterialTheme.colorScheme.surfaceContainerLowest",
+                  "surfaceContainerLow": "MaterialTheme.colorScheme.surfaceContainerLow",
+                  "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
+                  "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
+                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
+                },
+                "unfocusedLabelColor": {
+                  "primary": "MaterialTheme.colorScheme.primary",
+                  "onPrimary": "MaterialTheme.colorScheme.onPrimary",
+                  "primaryContainer": "MaterialTheme.colorScheme.primaryContainer",
+                  "onPrimaryContainer": "MaterialTheme.colorScheme.onPrimaryContainer",
+                  "secondary": "MaterialTheme.colorScheme.secondary",
+                  "onSecondary": "MaterialTheme.colorScheme.onSecondary",
+                  "secondaryContainer": "MaterialTheme.colorScheme.secondaryContainer",
+                  "onSecondaryContainer": "MaterialTheme.colorScheme.onSecondaryContainer",
+                  "tertiary": "MaterialTheme.colorScheme.tertiary",
+                  "onTertiary": "MaterialTheme.colorScheme.onTertiary",
+                  "tertiaryContainer": "MaterialTheme.colorScheme.tertiaryContainer",
+                  "onTertiaryContainer": "MaterialTheme.colorScheme.onTertiaryContainer",
+                  "error": "MaterialTheme.colorScheme.error",
+                  "onError": "MaterialTheme.colorScheme.onError",
+                  "errorContainer": "MaterialTheme.colorScheme.errorContainer",
+                  "onErrorContainer": "MaterialTheme.colorScheme.onErrorContainer",
+                  "background": "MaterialTheme.colorScheme.background",
+                  "onBackground": "MaterialTheme.colorScheme.onBackground",
+                  "surface": "MaterialTheme.colorScheme.surface",
+                  "onSurface": "MaterialTheme.colorScheme.onSurface",
+                  "surfaceVariant": "MaterialTheme.colorScheme.surfaceVariant",
+                  "onSurfaceVariant": "MaterialTheme.colorScheme.onSurfaceVariant",
+                  "surfaceTint": "MaterialTheme.colorScheme.surfaceTint",
+                  "inverseSurface": "MaterialTheme.colorScheme.inverseSurface",
+                  "inverseOnSurface": "MaterialTheme.colorScheme.inverseOnSurface",
+                  "inversePrimary": "MaterialTheme.colorScheme.inversePrimary",
+                  "outline": "MaterialTheme.colorScheme.outline",
+                  "outlineVariant": "MaterialTheme.colorScheme.outlineVariant",
+                  "scrim": "MaterialTheme.colorScheme.scrim",
+                  "surfaceBright": "MaterialTheme.colorScheme.surfaceBright",
+                  "surfaceDim": "MaterialTheme.colorScheme.surfaceDim",
+                  "surfaceContainerLowest": "MaterialTheme.colorScheme.surfaceContainerLowest",
+                  "surfaceContainerLow": "MaterialTheme.colorScheme.surfaceContainerLow",
+                  "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
+                  "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
+                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
+                },
                 "containerColor": {
                   "primary": "MaterialTheme.colorScheme.primary",
                   "onPrimary": "MaterialTheme.colorScheme.onPrimary",
@@ -24745,18 +25091,6 @@
                 "today": 22
               }
             }
-          ],
-          "notices": [
-            {
-              "kind": "diverges",
-              "message": "compose: the calendar always reserves 6 rows (512 high in single); the drawing hugs the month's 4 to 6 rows (416, 464, 512 by `fit_marking`); mark 512 to match",
-              "ref": "docs/date-picker.md"
-            },
-            {
-              "kind": "diverges",
-              "message": "compose: only one month panel is drawn: no year picker, text input, disabled days, OK/Cancel buttons or scrolling months; mark those separately",
-              "ref": "docs/date-picker.md"
-            }
           ]
         },
         {
@@ -24786,6 +25120,14 @@
               "default": "TimePicker",
               "options": ["TimePicker", "TimeInput"],
               "description": "The composable: TimePicker (the clock) or TimeInput (only the hour and minute fields)."
+            },
+            {
+              "key": "layoutType",
+              "label": "layoutType",
+              "type": "enum",
+              "options": ["Vertical", "Horizontal"],
+              "visibleWhen": { "composable": "TimePicker" },
+              "description": "Where the clock sits: below the display or beside it. Empty = `Vertical`."
             },
             {
               "key": "initialHour",
@@ -25461,14 +25803,16 @@
                 "timeSelectorUnselectedContentColor": "colors.timeSelectorUnselectedContentColor",
                 "initialHour": "state.initialHour",
                 "initialMinute": "state.initialMinute",
-                "is24Hour": "state.is24Hour"
+                "is24Hour": "state.is24Hour",
+                "layoutType": "layoutType"
               },
-              "notes": "Requires @OptIn(ExperimentalMaterial3Api::class): `TimePicker`, `TimeInput`, `rememberTimePickerState` and `TimePickerState` are experimental at the pinned commit. The `params` names are those of `rememberTimePickerState(initialHour = <initialHour>, initialMinute = <initialMinute>, is24Hour = <is24Hour>)`, which creates the state; the call is `TimePicker(state = state)`. The composable has no title or buttons: in a dialog use `TimePickerDialog(onDismissRequest = …, confirmButton = { … }, title = { Text(<title>) }) { TimePicker(state = state) }` (the `TimePickerDialog` is stable). The result comes from `state.hour` and `state.minute`; `selection` is the initial `state.selection` (`TimePickerSelectionMode.Hour` or `Minute`).",
+              "notes": "Requires @OptIn(ExperimentalMaterial3Api::class): `TimePicker`, `TimeInput`, `rememberTimePickerState` and `TimePickerState` are experimental at the pinned commit. The `params` names are those of `rememberTimePickerState(initialHour = <initialHour>, initialMinute = <initialMinute>, is24Hour = <is24Hour>)`, which creates the state; the call is `TimePicker(state = state)`. The composable has no title or buttons: in a dialog use `TimePickerDialog(onDismissRequest = …, confirmButton = { … }, title = { Text(<title>) }) { TimePicker(state = state) }` (the `TimePickerDialog` is stable). The result comes from `state.hour` and `state.minute`; `selection` is the initial `state.selection` (`TimePickerSelectionMode.Hour` or `Minute`). `layoutType` is a parameter of `TimePicker` only: `TimePicker(state = state, layoutType = TimePickerLayoutType.Horizontal)`.",
               "variants": {
                 "field": "composable",
                 "cases": {
                   "TimeInput": {
                     "symbol": "androidx.compose.material3.TimeInput",
+                    "params": { "layoutType": null },
                     "notes": "Requires the same @OptIn(ExperimentalMaterial3Api::class). `TimeInput(state = state)` uses the same `state` from `rememberTimePickerState(initialHour = <initialHour>, initialMinute = <initialMinute>, is24Hour = <is24Hour>)`, but draws only the hour and minute fields, without the clock; `selection` says which field starts focused. In a dialog, use the `TimePickerDialog` as in the base one."
                   }
                 }
@@ -25478,6 +25822,10 @@
                 "state": "androidx.compose.material3.rememberTimePickerState"
               },
               "values": {
+                "layoutType": {
+                  "Vertical": "TimePickerLayoutType.Vertical",
+                  "Horizontal": "TimePickerLayoutType.Horizontal"
+                },
                 "clockDialColor": {
                   "primary": "MaterialTheme.colorScheme.primary",
                   "onPrimary": "MaterialTheme.colorScheme.onPrimary",
@@ -26113,13 +26461,6 @@
                 "selection": "hour",
                 "interaction": "pressed"
               }
-            }
-          ],
-          "notices": [
-            {
-              "kind": "diverges",
-              "message": "compose: the TimePickerDialog adds a 48 actions row and 24 margin (72) the drawing omits, and is 328 wide (24 h: 304 clock, 264 fields); TimePicker has none",
-              "ref": "docs/time-picker.md"
             }
           ]
         },

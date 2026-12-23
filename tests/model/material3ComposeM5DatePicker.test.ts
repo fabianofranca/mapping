@@ -284,9 +284,9 @@ describe('M5 date-picker — day grid', () => {
     }
   });
 
-  it('the content measures 360 × 464 (header 120 + month 56 + week 48 + five rows of 48) and the background fills the 469 box', () => {
+  it('the content measures 360 × 512 (header 120 + month 56 + week 48 + six rows of 48)', () => {
     const d = draw(SINGLE);
-    expect(rect(d, NAMES.grid)).toEqual([0, 224, 360, 240]);
+    expect(rect(d, NAMES.grid)).toEqual([0, 224, 360, 288]);
     expect([d.root.width, d.root.height]).toEqual([360, 512]);
     expect(d.warnings.filter((w) => /content larger than the box/.test(w))).toEqual([]);
   });
@@ -361,8 +361,8 @@ describe('M5 date-picker — range (DateRangePicker)', () => {
       expect(solid(month.fills)).toBe(tok('on-surface-variant', mode));
       expect([absOf(d, month).x, absOf(d, month).y]).toEqual([24, 149]);
       expect(dayRect(d, 1)).toEqual([156, 177, 48, 48]);
-      // 81 + 48 + 48 + 240
-      expect(rect(d, NAMES.grid)).toEqual([0, 177, 360, 240]);
+      // 81 + 48 + 48 + 288
+      expect(rect(d, NAMES.grid)).toEqual([0, 177, 360, 288]);
     }
   });
 

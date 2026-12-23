@@ -593,6 +593,9 @@ const DROPPED: readonly {
   },
 ];
 
+/** C3 of #5493 (decision 27): a parameter added to the base that a case does not have is a `null` there too. */
+const ADDED_NULLS = ['time-picker/TimeInput/params/layoutType'];
+
 describe('Material 3 (Compose): the resolved code stays what the sheets gave (decision 36 of #5492)', () => {
   const withDrops = DROPPED.map((d) => `${d.type}/${d.kase}`);
   const keysOf = (m: Record<string, string | null> | undefined): string[] =>
@@ -620,7 +623,7 @@ describe('Material 3 (Compose): the resolved code stays what the sheets gave (de
       ...d.params.map((k) => `${d.type}/${d.kase}/params/${k}`),
       ...d.slots.map((k) => `${d.type}/${d.kase}/slots/${k}`),
     ]);
-    expect(nulls.sort()).toEqual(expected.sort());
+    expect(nulls.sort()).toEqual([...expected, ...ADDED_NULLS].sort());
   });
 
   it('every case resolves to the inherited entries minus the dropped ones, and the rest as the plain merge', () => {
@@ -637,7 +640,9 @@ describe('Material 3 (Compose): the resolved code stays what the sheets gave (de
           Object.entries(kase.params ?? {}).filter(([, v]) => v !== null),
         );
         const params = Object.keys({ ...base, ...own }).filter(
-          (k) => !(dropped?.params ?? []).includes(k),
+          (k) =>
+            !(dropped?.params ?? []).includes(k) &&
+            !ADDED_NULLS.includes(`${type.id}/${name}/params/${k}`),
         );
         expect(keysOf(resolved.params).sort(), `${type.id}/${name} params`).toEqual(
           params.sort(),

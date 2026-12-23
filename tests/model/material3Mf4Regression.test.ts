@@ -70,7 +70,8 @@ const EXCEPTIONS = {
     drop: ['leading', 'leading (default)', 'trailing', 'trailing (default)', 'frame'],
   },
   // Number under the handle: `valor selecionado` goes away and the copy of the numbers enters inside the `alça`.
-  'time-picker': { rename: {}, drop: ['valor selecionado'] },
+  // C3 of #5493: the `body` and `display` frames wrap the same boxes, to lay the clock beside the display.
+  'time-picker': { rename: {}, drop: ['valor selecionado', 'body', 'display'] },
   // MC5 (#1033): the rich tooltip moved from the Roboto 14/20 estimate (13, 9, 4 and 16 of padding) to the Compose
   // baseline distances (`baselinePadding`): the boxes of the title, the text and the action change place and the height
   // of the card with a title goes from 73 to 78 (`TooltipTest.kt` line 260: the text sits 24 below the END of the title

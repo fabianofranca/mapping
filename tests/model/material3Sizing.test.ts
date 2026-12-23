@@ -220,6 +220,20 @@ describe('the 28 other types keep their sizing (decision 20)', () => {
     tabs: { width: 'fill', height: 'hug' },
     // #5493: the generated Checkbox is the 48 touch target, not the container's width.
     checkbox: { width: 'hug', height: 48 },
+    // C3 of #5493: the horizontal time picker is wider.
+    'time-picker': {
+      width: {
+        $if: {
+          $and: [
+            { $eq: ['layoutType', 'Horizontal'] },
+            { $not: { $eq: ['composable', 'TimeInput'] } },
+          ],
+        },
+        then: 556,
+        else: 328,
+      },
+      height: 'hug',
+    },
   };
 
   it.each(Object.entries(otherSizing))('%s', (id, sizing) => {

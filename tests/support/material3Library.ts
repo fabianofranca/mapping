@@ -377,6 +377,11 @@ export const C3_FIELDS: Record<string, string[]> = {
     ['focused', 'unfocused'],
     ['Text', 'LeadingIcon', 'TrailingIcon', 'Placeholder'],
   ),
+  'date-picker': [
+    'initialDisplayMode',
+    ...stateColors(['unfocused'], ['Text', 'Container', 'Border', 'Label']),
+  ],
+  'time-picker': ['layoutType'],
 };
 
 /** C2 of #5493: the grid's `columns` follows `minSize`, so that the filled `minSize` wins the `columns` argument. */
