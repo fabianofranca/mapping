@@ -18,6 +18,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+// pt-BR kept: the test checks the pt-BR text of the old-name conflict sentence
 const SENTENCES = {
   'en-US':
     'The field "card" is now "Type". Reject this change or ask the agent to redo it.',
