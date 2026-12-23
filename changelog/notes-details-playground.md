@@ -4,6 +4,7 @@
 
 - Number fields accept `suggestions` in the specialization format (`formatVersion` 48): a `number` field, a `number` column of a table at any level and a `number` inner field of an object take a list of common numbers, which never restricts the value. It is checked by `validate_library` and `validate_specialization`.
 - A number field with `suggestions` has an arrow at its right end that opens the list of common values (also ↓, Alt+↓ and Ctrl+Space), marking the current value and the default; any other number can still be typed. The Text's Size of the notes library offers 10 to 64 and defaults to 14.
+- The Catalog Playground edits a type with the controls of Details: Style, tags, the icon list, tables with `+ Column` and `+ Section`, and ready examples for what the project does not have, also from the home screen.
 
 ## Alterado
 
