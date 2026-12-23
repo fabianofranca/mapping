@@ -540,7 +540,7 @@ const DROPPED: readonly {
       'title',
       'text',
     ],
-    slots: ['icon', 'title', 'text'],
+    slots: ['icon', 'title', 'content'],
   },
   {
     type: 'dropdown-menu',

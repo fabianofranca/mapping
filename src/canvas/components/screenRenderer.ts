@@ -23,7 +23,7 @@ import {
 } from './renderScene';
 import { DEFAULT_PALETTE, type RenderPalette } from './palette';
 import type { RenderWarning } from './renderWarnings';
-import { slotsOfScene } from '../../model/components/arrange';
+import { slotClipShapes, slotsOfScene } from '../../model/components/arrange';
 import { componentSlots, slotForPlacement, slotKey } from '../../model/components/slots';
 import { type Box, intersectClips } from '../../model/components/box';
 import type { Direction, FieldValues } from '../../model/components/componentFormat';
@@ -693,14 +693,24 @@ export class ScreenRenderer {
   }
 }
 
-/** The clip of each slot (by `slotKey`) of the instantiated component, on the screen (none: without `clip`). */
+/**
+ * The clip of each slot (by `slotKey`) of the instantiated component, on the screen (none: without `clip`):
+ * the slot box inside the boxes of the frames that also cut it (`slotClipShapes`; corners are not rounded).
+ */
 function slotClipsOf(root: FrameNode, origin: Box): ReadonlyMap<string, Box | undefined> {
   // One pass over the scene for all the slots (their boxes and `clip` flags).
   return new Map(
     [...slotsOfScene(root)].map(([key, slot]) => [
       key,
-      slot.clip ? offsetBox(slot.box, origin) : undefined,
+      slot.clip ? offsetBox(cutSlotBox(root, key, slot.box), origin) : undefined,
     ]),
+  );
+}
+
+function cutSlotBox(root: FrameNode, key: string, box: Box): Box | undefined {
+  return slotClipShapes(root, key).reduce<Box | undefined>(
+    (cut, shape) => intersectClips(cut, shape.box),
+    box,
   );
 }
 

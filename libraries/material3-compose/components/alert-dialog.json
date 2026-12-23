@@ -283,7 +283,7 @@
       },
       {
         "type": "slot",
-        "id": "text",
+        "id": "content",
         "name": "text slot",
         "width": "fill",
         "height": "hug",

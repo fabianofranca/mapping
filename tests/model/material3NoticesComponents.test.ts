@@ -178,8 +178,9 @@ describe('alert-dialog', () => {
   const values = { title: 'Title', text: 'Body', confirmButton: 'OK', icon: 'delete' };
   const dialog = (v: Values, kids: Kid[] = []) => compose('alert-dialog', v, kids, RECT);
 
-  it('has the `icon`, `title` and `text` slots and no notice', () => {
-    expect(slotIds('alert-dialog')).toEqual(['icon', 'title', 'text']);
+  it('has the `icon`, `title` and `content` slots and no notice', () => {
+    // The body slot keeps the id of version 22: stored children say `slot: "content"`.
+    expect(slotIds('alert-dialog')).toEqual(['icon', 'title', 'content']);
     expect(noticesOf('alert-dialog')).toEqual([]);
   });
 
@@ -202,12 +203,12 @@ describe('alert-dialog', () => {
   it.each([
     ['icon', 'delete', 'icon'],
     ['title', 'title', 'title'],
-    ['text', 'text', 'text'],
+    ['content', 'text', 'text'],
   ])('a child in the `%s` slot replaces the field', (slot, _node, argument) => {
     const p = dialog(values, [['button', { contentText: 'Go' }, slot]]);
     const root = drawing(p);
     if (slot === 'icon') expect(named(root, 'delete')).toEqual([]);
-    else expect(textOf(root, slot)).toBeUndefined();
+    else expect(textOf(root, _node)).toBeUndefined();
     const buttons = boxOf(root, 'buttons');
     const child = rectOf(p, 'K0');
     expect(child.y + child.height).toBeLessThanOrEqual(buttons.y);
@@ -233,6 +234,33 @@ describe('dropdown-menu', () => {
     expect([rectOf(p).width, rectOf(p, 'K0').width]).toEqual([280, 280]);
     expect(lineCount(textOf(drawing(p, 'K0'), 'text')!)).toBeGreaterThan(1);
     expect(rectOf(menu({}, { text: 'Edit' })).width).toBe(112);
+  });
+
+  it('in an exposed menu narrower than 280 the wrapped item keeps the anchor width', () => {
+    let p = put(base(600), {
+      markingId: 'B',
+      typeId: 'spacer',
+      rect: { x: 100, y: 100, width: 200, height: 56 },
+    });
+    p = put(p, {
+      markingId: 'C',
+      typeId: 'dropdown-menu',
+      rect: { x: 100, y: 156, width: 200, height: 64 },
+      values: { composable: 'ExposedDropdownMenu' } as never,
+    });
+    p = setMarkingAnchor(p, 'C', { to: 'B' });
+    p = put(p, {
+      markingId: 'K0',
+      typeId: 'dropdown-menu-item',
+      parentId: 'C',
+      rect: { x: 101, y: 165, width: 100, height: 48 },
+      values: { text: `${LONG} ${LONG}` } as never,
+    });
+    p = layoutAfterOperation(base(600), p, catalog, approximateMeasurer).project;
+    expect([rectOf(p).width, rectOf(p, 'K0').width]).toEqual([200, 200]);
+    // The item draws inside its box too: no floor of 280 past the menu.
+    expect((drawing(p, 'K0') as FrameNode).width).toBe(200);
+    expect(lineCount(textOf(drawing(p, 'K0'), 'text')!)).toBeGreaterThan(1);
   });
 
   it('keeps only the notice of the scroll, which cites #1078', () => {

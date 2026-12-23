@@ -20,7 +20,7 @@ Annotation type: `alert-dialog` (Components layer).
 
 - `icon` (Icon): the `icon` of the dialog. Empty draws the `icon` field. Accepts `icon`, `image`.
 - `title` (Title): the `title` of the dialog. Empty draws the `title` field. Accepts `text`, `row`.
-- `text` (Text): the `text` of the dialog, the body below the title. Empty draws the `text` field.
+- `content` (Text): the `text` of the dialog, the body below the title. Empty draws the `text` field.
 
 ## Compose
 
@@ -113,8 +113,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 **Slots (named, B1 of #5319)**
 
-- `icon`, `title` and `text` are the parameters of `AlertDialog` with the same names (`AlertDialog.kt`, cited above; the compose commit is `5113b82a4ed6416d6344efa50e41db8cb65928ff`). Each one draws its field while empty; a child marking replaces it and `get_code_hints` writes the child inside that lambda, with no argument from the field. `icon` accepts `icon` and `image` (one), `title` accepts `text` and `row` (one) and `text` accepts any type, as wide as the dialog and as high as its children (hug).
-- The fallback texts wrap at 264, the content width of the 312 wide dialog (the engine measures the default content of a hug slot without the width, #5357).
+- `icon`, `title` and `text` are the parameters of `AlertDialog` with the same names (`AlertDialog.kt`, cited above; the compose commit is `5113b82a4ed6416d6344efa50e41db8cb65928ff`). Each one draws its field while empty; a child marking replaces it and `get_code_hints` writes the child inside that lambda, with no argument from the field. `icon` accepts `icon` and `image` (one), `title` accepts `text` and `row` (one) and `content` (the `text` parameter) accepts any type, as wide as the dialog and as high as its children (hug).
 
 **What still differs from Compose**
 

@@ -28345,13 +28345,13 @@
             "compose": {
               "symbol": "androidx.compose.material3.PlainTooltip",
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Tooltip.kt",
-              "notes": "Requires @OptIn(ExperimentalMaterial3Api::class) (TooltipBox, PlainTooltip and RichTooltip are experimental at the pinned commit). The tooltip does not exist on its own: wrap the anchor element in `TooltipBox(positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above), tooltip = { PlainTooltip { Text(<text>) } }, state = rememberTooltipState()) { <anchor> }`; the argument-less `rememberTooltipPositionProvider()` overload is `@Deprecated` at the pinned commit, hence the position argument (`Above`, `Below`, `Start`, `End`, `Left`, `Right`). `PlainTooltip` and `RichTooltip` are extensions of the `TooltipScope` received by the `tooltip` lambda. The anchor is the marking under the tooltip; the text goes in the `content` lambda of the `PlainTooltip`. With the marking anchored (`anchor`), its side picks the position (`top` → `TooltipAnchorPosition.Above`, `bottom` → `Below`, `start` → `Start`, `end` → `End`, which follow the direction) and the spacing is Compose's `SpacingBetweenTooltipAndAnchor`, 4 dp (the default of `rememberTooltipPositionProvider`); the 16 × 8 dp arrow under the center of the anchor is `caretShape = TooltipDefaults.caretShape()` on the `PlainTooltip` (the `caretShape` field; leave it out for no arrow); without an anchor the marking has no arrow, like Compose's `caretShape = null`.",
+              "notes": "Requires @OptIn(ExperimentalMaterial3Api::class) (TooltipBox, PlainTooltip and RichTooltip are experimental at the pinned commit). The tooltip does not exist on its own: wrap the anchor element in `TooltipBox(positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above), tooltip = { PlainTooltip { Text(<text>) } }, state = rememberTooltipState()) { <anchor> }`; the argument-less `rememberTooltipPositionProvider()` overload is `@Deprecated` at the pinned commit, hence the position argument (`Above`, `Below`, `Start`, `End`, `Left`, `Right`). `PlainTooltip` and `RichTooltip` are extensions of the `TooltipScope` received by the `tooltip` lambda. The anchor is the marking under the tooltip; the text goes in the `content` lambda of the `PlainTooltip`. With the marking anchored (`anchor`), its side picks the position (`top` → `TooltipAnchorPosition.Above`, `bottom` → `Below`, `start` → `Start`, `end` → `End`, which follow the direction) and the spacing is Compose's `SpacingBetweenTooltipAndAnchor`, 4 dp (the default of `rememberTooltipPositionProvider`); the 16 × 8 dp arrow under the center of the anchor is `caretShape = TooltipDefaults.caretShape()` on the `PlainTooltip` (anchored with the `caretShape` field empty or `true`, as the drawing shows: pass it even when the field is empty; only `false` leaves it out, since Compose's default `null` draws no arrow); without an anchor the marking has no arrow, like Compose's `caretShape = null`.",
               "variants": {
                 "field": "composable",
                 "cases": {
                   "RichTooltip": {
                     "symbol": "androidx.compose.material3.RichTooltip",
-                    "notes": "Requires @OptIn(ExperimentalMaterial3Api::class). Same `TooltipBox`, with `tooltip = { RichTooltip(title = { Text(<title>) }, action = { TextButton(onClick = { /* ... */ }) { Text(<action>) } }) { Text(<text>) } }`, `state = rememberTooltipState(isPersistent = true)` when there is an `action` (so the tooltip does not disappear before the tap) and `TooltipBox(hasAction = true, …)`. `title` and `action` are emitted only when filled; the `text` goes in the trailing lambda (the `text` parameter). Anchored, it also takes `caretShape = TooltipDefaults.caretShape()` on the `RichTooltip`. A child marking in the `action` slot is written inside `action = { … }` instead.",
+                    "notes": "Requires @OptIn(ExperimentalMaterial3Api::class). Same `TooltipBox`, with `tooltip = { RichTooltip(title = { Text(<title>) }, action = { TextButton(onClick = { /* ... */ }) { Text(<action>) } }) { Text(<text>) } }`, `state = rememberTooltipState(isPersistent = true)` when there is an `action` (so the tooltip does not disappear before the tap) and `TooltipBox(hasAction = true, …)`. `title` and `action` are emitted only when filled; the `text` goes in the trailing lambda (the `text` parameter). Anchored, it also takes `caretShape = TooltipDefaults.caretShape()` on the `RichTooltip`, with the `caretShape` field empty too (only `false` leaves it out). A child marking in the `action` slot is written inside `action = { … }` instead.",
                     "params": {
                       "title": "title",
                       "action": "action",
@@ -33496,7 +33496,7 @@
             "compose": {
               "symbol": "androidx.compose.material3.AlertDialog",
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/AlertDialog.kt",
-              "notes": "Stable, no opt-in: use the overload with `confirmButton` (the `content` one is `@Deprecated` and experimental). `AlertDialog(onDismissRequest = { … }, confirmButton = { TextButton(onClick = { … }) { Text(<confirmButton>) } }, dismissButton = { TextButton(onClick = { … }) { Text(<dismissButton>) } }, icon = { … }, title = { Text(<title>) }, text = { Text(<text>) })`. `dismissButton`, `icon`, `title` and `text` are emitted only when the field is filled (the parameters are optional and `null` by default). `onDismissRequest` closes the dialog (clears the state that shows it) and is not called by the buttons. With `icon` filled: `icon = { Icon(Icons.Filled.<icon>, contentDescription = <iconContentDescription>) }` (without `iconContentDescription`, pass `null`); with an icon, the title is centered. The width goes from 280 to 560 dp by content and the dialog is a window over the screen, not part of the layout: declare it where the state that opens it lives (`if (showDialog) AlertDialog(…)`). The dialog's accessible name is `title` (or `text`); the `iconContentDescription` field is the one of the `icon` part. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\"). A child marking in the `icon`, `title` or `text` slot is written inside that lambda instead of the field's. The dialog has no scroll of its own: long `text` content takes `Modifier.verticalScroll(rememberScrollState())`.",
+              "notes": "Stable, no opt-in: use the overload with `confirmButton` (the `content` one is `@Deprecated` and experimental). `AlertDialog(onDismissRequest = { … }, confirmButton = { TextButton(onClick = { … }) { Text(<confirmButton>) } }, dismissButton = { TextButton(onClick = { … }) { Text(<dismissButton>) } }, icon = { … }, title = { Text(<title>) }, text = { Text(<text>) })`. `dismissButton`, `icon`, `title` and `text` are emitted only when the field is filled (the parameters are optional and `null` by default). `onDismissRequest` closes the dialog (clears the state that shows it) and is not called by the buttons. With `icon` filled: `icon = { Icon(Icons.Filled.<icon>, contentDescription = <iconContentDescription>) }` (without `iconContentDescription`, pass `null`); with an icon, the title is centered. The width goes from 280 to 560 dp by content and the dialog is a window over the screen, not part of the layout: declare it where the state that opens it lives (`if (showDialog) AlertDialog(…)`). The dialog's accessible name is `title` (or `text`); the `iconContentDescription` field is the one of the `icon` part. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\"). A child marking in the `icon`, `title` or `content` slot is written inside the `icon`, `title` or `text` lambda instead of the field's. The dialog has no scroll of its own: long `text` content takes `Modifier.verticalScroll(rememberScrollState())`.",
               "variants": {
                 "field": "composable",
                 "cases": {
@@ -33518,7 +33518,7 @@
                     "slots": {
                       "icon": null,
                       "title": null,
-                      "text": null
+                      "content": null
                     }
                   }
                 }
@@ -33707,7 +33707,7 @@
               "slots": {
                 "icon": "icon",
                 "title": "title",
-                "text": "text"
+                "content": "text"
               }
             }
           },
@@ -33787,7 +33787,7 @@
               "max": 1
             },
             {
-              "id": "text",
+              "id": "content",
               "name": "Text",
               "description": "The `text` of the dialog, the body below the title. Empty draws the `text` field.",
               "accepts": [

@@ -515,8 +515,8 @@ const CONTENT: Record<
   'alert-dialog': [
     { id: 'icon', parameter: 'icon', max: 1, fallback: true, accepts: ['icon', 'image'] },
     { id: 'title', parameter: 'title', max: 1, fallback: true, accepts: ['text', 'row'] },
-    // The `text` slot takes every type of the library's three layers.
-    { id: 'text', parameter: 'text', fallback: true, accepts: EVERY_TYPE },
+    // The body slot (`text`) takes every type of the library's three layers.
+    { id: 'content', parameter: 'text', fallback: true, accepts: EVERY_TYPE },
   ],
   'navigation-drawer': [
     {
@@ -584,7 +584,7 @@ describe('the four content-slot types declare their slots (decision 16 of #5319)
     for (const word of [
       'card.content',
       'list-item.leading',
-      'alert-dialog.text',
+      'alert-dialog.content',
       'drawerContent',
     ])
       expect(doc, word).toContain(word);

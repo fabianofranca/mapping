@@ -77,10 +77,10 @@ const TREES: Record<
   },
   'alert-dialog': {
     tree: node('alert-dialog', { title: 'Discard draft?' }, undefined, [
-      node('button', { contentText: 'Keep' }, 'text'),
-      node('button', { contentText: 'Discard' }, 'text'),
+      node('button', { contentText: 'Keep' }, 'content'),
+      node('button', { contentText: 'Discard' }, 'content'),
     ]),
-    slot: 'text',
+    slot: 'content',
     parameter: 'text',
     inside: ['button', 'button'],
   },
