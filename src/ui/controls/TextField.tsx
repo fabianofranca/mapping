@@ -54,6 +54,8 @@ type CommitProps = CommonProps &
     readonly completion?: SpecCompletion;
     /** The people of a `mentions` field: `@` and a term open their list (see `CommitInput`). */
     readonly mentions?: readonly SuggestionItem[];
+    /** Changing it drops what was typed and not saved (see `CommitInput`). */
+    readonly round?: number;
   };
 
 type TextFieldProps = PlainProps | CommitProps;
