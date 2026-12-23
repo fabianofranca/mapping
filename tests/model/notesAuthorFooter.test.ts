@@ -8,7 +8,7 @@ import { approximateMeasurer, instantiate } from '../../src/model/components/ins
 import { parseComponentText } from '../../src/model/components/parseComponent';
 import { walk, type SceneNode, type TextNode } from '../../src/model/components/scene';
 import { parseSpecText } from '../../src/model/spec';
-import { notesCatalog } from './notesFixtures';
+import { NOTE_LOOKS, notesCatalog } from './notesFixtures';
 
 const ANA = { name: 'Ana Souza', email: 'ana@x.org' };
 const BRUNO = { name: 'Bruno Lima', email: 'bruno@x.org' };
@@ -32,7 +32,10 @@ const EMPTY = {
   rows: null,
   textAfter: null,
   links: null,
+  // `card` is what the frozen version 11 component reads.
   card: null,
+  type: null,
+  theme: null,
   color: null,
   accent: null,
   icon: null,
@@ -90,11 +93,11 @@ describe('the note author footer', () => {
   const stamped: Stamps = { created: { by: ANA, at: CREATED } };
 
   it.each([
-    ['sticky', null],
-    ['light', 'light'],
-    ['dark', 'dark'],
-  ])('draws the creator chip and the date in the %s look', (_name, card) => {
-    const { root } = draw({ card }, stamped);
+    ['sticky', NOTE_LOOKS.sticky],
+    ['light', NOTE_LOOKS.light],
+    ['dark', NOTE_LOOKS.dark],
+  ])('draws the creator chip and the date in the %s look', (_name, look) => {
+    const { root } = draw({ ...look }, stamped);
     const node = footer(root);
     expect(node).toBeDefined();
     const runs = textsOf(node).flatMap((t) => t.runs ?? []);
@@ -131,12 +134,12 @@ describe('the note author footer', () => {
   });
 
   it('draws none in the compact look', () => {
-    expect(footer(draw({ card: 'compact' }, stamped).root)).toBeUndefined();
+    expect(footer(draw({ ...NOTE_LOOKS.compact }, stamped).root)).toBeUndefined();
   });
 
   it('draws a note without stamps exactly as version 11 did', () => {
-    for (const card of [null, 'light', 'dark', 'compact']) {
-      const now = draw({ card });
+    for (const card of [null, 'light', 'dark', 'compact'] as const) {
+      const now = draw(card === null ? {} : { ...NOTE_LOOKS[card] });
       const before = draw({ card }, {}, old);
       expect(footer(now.root)).toBeUndefined();
       expect(leaves(now.root)).toEqual(leaves(before.root));
@@ -144,7 +147,7 @@ describe('the note author footer', () => {
   });
 
   it('keeps the note box at width x height', () => {
-    const { root } = draw({ card: 'light' }, stamped);
+    const { root } = draw({ ...NOTE_LOOKS.light }, stamped);
     expect([root.width, root.height]).toEqual([BOX.width, BOX.height]);
     const f = footer(root)!;
     expect(f.transform[5] + f.height).toBeLessThanOrEqual(BOX.height);

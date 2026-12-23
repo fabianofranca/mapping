@@ -59,12 +59,13 @@ const HISTORY: readonly [number, Spec][] = [
   [7, v7],
 ];
 
-describe('the migrations of the notes library v13', () => {
-  it('is version 13, with one entry from each earlier version 1..7 (to 10) and 10..12 (to 13)', () => {
-    expect(current.version).toBe(13);
+describe('the migrations of the notes library v14', () => {
+  it('is version 14, with one entry from each earlier version 1..7 (to 10), 10..12 (to 13) and 13 (to 14)', () => {
+    expect(current.version).toBe(14);
     expect(current.migrations?.map((m) => [m.from, m.to])).toEqual([
       ...[1, 2, 3, 4, 5, 6, 7].map((from) => [from, 10]),
       ...[10, 11, 12].map((from) => [from, 13]),
+      [13, 14],
     ]);
   });
 
@@ -112,7 +113,7 @@ describe('the migrations of the notes library v13', () => {
       expect(ops, JSON.stringify(step)).toContain(JSON.stringify(step));
   });
 
-  it.each(HISTORY)('version %i: no missing migration to version 13', (version, spec) => {
+  it.each(HISTORY)('version %i: no missing migration to version 14', (version, spec) => {
     expect(spec.version).toBe(version);
     expect(missingMigrations(spec, current)).toEqual([]);
   });
@@ -321,7 +322,7 @@ const CASES: readonly [string, Spec, readonly Old[]][] = [
   ],
 ];
 
-describe.each(CASES)('updating a %s project to notes v13', (_name, spec, olds) => {
+describe.each(CASES)('updating a %s project to notes v14', (_name, spec, olds) => {
   const before = oldProject(spec, olds);
 
   it('is not additive, has no missing migration, no loss and no pending item', () => {
@@ -334,7 +335,7 @@ describe.each(CASES)('updating a %s project to notes v13', (_name, spec, olds) =
 
   it('moves every annotation to the English type and keeps every value under the new key and value', () => {
     const after = updateSpecialization(before, current, { newId: () => 'X' });
-    expect(after.specializations[0]).toMatchObject({ id: NOTES_ID, version: 13 });
+    expect(after.specializations[0]).toMatchObject({ id: NOTES_ID, version: 14 });
     for (const old of olds) {
       const annotation = after.annotations.find((a) => a.id === old.id)!;
       expect(annotation.type, old.id).toEqual({ specId: NOTES_ID, typeId: old.becomes });
