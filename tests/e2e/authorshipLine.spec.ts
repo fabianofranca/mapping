@@ -18,7 +18,7 @@ const NAMES = {
   short: { created: 'Marina', edited: 'Bruno' },
   long: {
     created: 'Maria Fernanda Albuquerque de Vasconcelos',
-    edited: 'João Guilherme Cavalcanti Figueiredo',
+    edited: 'Jonathan Guilherme Cavalcanti Figueiredo',
   },
 } as const;
 type Length = keyof typeof NAMES;
