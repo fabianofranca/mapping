@@ -11,3 +11,7 @@
 - Catalog Playground (`PlaygroundFields`, D2): the fields are the ones of Details (Style, tags, icon list, table with columns and sections), with in-place tables.
 - Hidden-fields line (`HiddenFieldsLine`, its styles and texts): component removed; the "N hidden fields · Show" line is gone everywhere (Details, the Playground, inside tables and objects).
 - Catalog Playground size range: from 2 to 4 times the component's size.
+- Review marks on an object field (`ObjectField`, CL1): the section heading carries the warning background and left bar, and each changed inner field its marker.
+- Mini table of a linked item (CL1): a new full-width bold section row (`.mini-section`).
+- Review row (CL1): the label has a minimum width and the conflict flag truncates.
+- Style summary in Details (`StyleField`, CL1): a full-width row under the Style select; a narrow label column grows to its longest word.

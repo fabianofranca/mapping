@@ -136,7 +136,13 @@ export function TagSetField({
         ))}
       </ul>
       {!readOnly && (
-        <div class="tag-input">
+        <div
+          class="tag-input"
+          onFocusOut={(e) => {
+            // Its own options keep the list; a focus anywhere else closes it, so it covers no other field.
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false);
+          }}
+        >
           <TextField
             id={id}
             size="sm"

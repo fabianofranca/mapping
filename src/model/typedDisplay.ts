@@ -22,7 +22,14 @@ import { tagSetText } from './tags';
 import { findSpecType, getSpec, ownerTypeIds, typeOfAnnotation } from './specLookup';
 import { resolvedPlain, styleOf } from './styleResolve';
 import { checkSimpleValue, isEmptyValue, valueText } from './typed';
-import type { Annotation, AnnotationTypeRef, JsonValue, Project } from './types';
+import { isSectionRow, SECTION_KEY, tableColumnsOf } from './tableColumns';
+import type {
+  Annotation,
+  AnnotationTypeRef,
+  JsonValue,
+  Project,
+  TableRow,
+} from './types';
 
 // How a typed annotation appears in the panel, in the list and in the semantic zoom
 // (docs/ARCHITECTURE.md, "Specializations in the project and typed annotations"). Pure functions: the interface passes the translated texts.
@@ -101,12 +108,20 @@ export interface DisplayValueLine {
   readonly alert: boolean;
 }
 
+export interface DisplayTableRow {
+  readonly id: string;
+  /** One per column; none on a section row. */
+  readonly cells: readonly string[];
+  /** The title of a section row. */
+  readonly section?: string;
+}
+
 export interface DisplayTableLine {
   readonly kind: 'table';
   readonly key: string;
   readonly label: string;
   readonly columns: readonly { readonly key: string; readonly label: string }[];
-  readonly rows: readonly { readonly id: string; readonly cells: readonly string[] }[];
+  readonly rows: readonly DisplayTableRow[];
   readonly alert: boolean;
 }
 
@@ -299,6 +314,74 @@ export function objectCellSummary(
   return objectSummary(p, field, value, texts, true);
 }
 
+/** The columns of a full table: a `customColumns` one shows the annotation's (or its style's) own. */
+function shownColumns(
+  p: Project,
+  a: Annotation,
+  field: Extract<SpecField, { type: 'table' }>,
+): readonly { key: string; label: string; declared: SpecColumn | undefined }[] {
+  if (field.customColumns !== true) {
+    return field.columns.map((c) => ({ key: c.key, label: fieldLabel(c), declared: c }));
+  }
+  return tableColumnsOf(p, a, field.key).columns.map((c) => ({
+    key: c.id,
+    label: c.name,
+    declared: field.columns.find((d) => d.key === c.id),
+  }));
+}
+
+/** A row of the full table; a section row is its title, with no cells. */
+function tableRowLine(
+  p: Project,
+  columns: ReturnType<typeof shownColumns>,
+  row: TableRow,
+  texts: DisplayTexts,
+): DisplayTableRow {
+  const title = row[SECTION_KEY];
+  if (typeof title === 'string') return { id: row._id, cells: [], section: title };
+  return {
+    id: row._id,
+    cells: columns.map((c) =>
+      c.declared ? cellDisplay(p, c.declared, row[c.key], texts) : cellText(row[c.key]),
+    ),
+  };
+}
+
+/** The line of a `table` field, or `null` when there is nothing to show. */
+function tableLine(
+  p: Project,
+  a: Annotation,
+  field: Extract<SpecField, { type: 'table' }>,
+  value: JsonValue | undefined,
+  tables: DisplayOptions['tables'],
+  texts: DisplayTexts,
+): DisplayLine | null {
+  const { key } = field;
+  const label = fieldLabel(field);
+  const rows = tableRows(value);
+  // A section row has no cells: its required columns are not missing.
+  const data = Array.isArray(value) ? value.filter((r) => !isSectionRow(r)) : value;
+  const alert = tableAlert(p, field.columns, data);
+  if (rows.length === 0) {
+    if (field.required) {
+      return { kind: 'value', key, label, text: texts.empty, alert: true };
+    }
+    return alert ? { kind: 'value', key, label, text: texts.rows(0), alert } : null;
+  }
+  if (tables === 'summary') {
+    return { kind: 'value', key, label, text: texts.rows(rows.length), alert };
+  }
+  const columns = shownColumns(p, a, field);
+  return {
+    kind: 'table',
+    key,
+    label,
+    columns: columns.map((c) => ({ key: c.key, label: c.label })),
+    rows: rows.map((row) => tableRowLine(p, columns, row, texts)),
+    alert,
+  };
+}
+
 /**
  * Values of the typed annotation in the order of the fields, with the `label`: empty
  * optional ones omitted; empty required ones as `id: —` (alert); `ref` as
@@ -321,31 +404,8 @@ export function typedDisplayLines(
     const label = fieldLabel(field);
     const value = values[key];
     if (field.type === 'table') {
-      const rows = tableRows(value);
-      const alert = tableAlert(p, field.columns, value);
-      if (rows.length === 0) {
-        if (field.required) {
-          lines.push({ kind: 'value', key, label, text: texts.empty, alert: true });
-        } else if (alert) {
-          lines.push({ kind: 'value', key, label, text: texts.rows(0), alert });
-        }
-        continue;
-      }
-      if (options.tables === 'summary') {
-        lines.push({ kind: 'value', key, label, text: texts.rows(rows.length), alert });
-        continue;
-      }
-      lines.push({
-        kind: 'table',
-        key,
-        label,
-        columns: field.columns.map((c) => ({ key: c.key, label: fieldLabel(c) })),
-        rows: rows.map((row) => ({
-          id: row._id,
-          cells: field.columns.map((c) => cellDisplay(p, c, row[c.key], texts)),
-        })),
-        alert,
-      });
+      const line = tableLine(p, a, field, value, options.tables, texts);
+      if (line) lines.push(line);
       continue;
     }
     if (field.type === 'object') {

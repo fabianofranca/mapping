@@ -95,11 +95,21 @@ export function AnnotationLines({
               </span>
               {line.rows.map((row) => (
                 <span key={row.id} class="mini-row" role="row">
-                  {row.cells.map((cell, i) => (
-                    <span key={i} class="mini-cell" role="cell">
-                      {cell}
+                  {row.section === undefined ? (
+                    row.cells.map((cell, i) => (
+                      <span key={i} class="mini-cell" role="cell">
+                        {cell}
+                      </span>
+                    ))
+                  ) : (
+                    <span
+                      class="mini-cell mini-section"
+                      role="cell"
+                      aria-colspan={line.columns.length}
+                    >
+                      {row.section}
                     </span>
-                  ))}
+                  )}
                 </span>
               ))}
             </span>

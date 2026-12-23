@@ -23,6 +23,7 @@ import {
   type ReviewTarget,
   tagSetLabel,
 } from '../../model';
+import { jsonEqual } from '../../model/proposalValues';
 import { formatDensity } from '../density';
 import { imageLabel, markingLabel } from '../labels';
 import { annotationTitleShown, labelTexts } from '../typedText';
@@ -779,11 +780,52 @@ export function tableLines(
   });
 }
 
-/** Value of `values.<field>`: table by its rows, `ref` by the target's label; otherwise `null`. */
-function typedValueParts(names: ReviewNames, value: JsonValue): ValuePart[] | null {
+/** The paths of the inner values that differ between two objects (all of `value` without an `other`). */
+function differingLeaves(
+  value: { readonly [key: string]: JsonValue },
+  other: JsonValue | undefined,
+  prefix: string,
+): { readonly path: string; readonly value: JsonValue }[] {
+  const keys = new Set(Object.keys(value));
+  if (isRecord(other)) for (const key of Object.keys(other)) keys.add(key);
+  return [...keys].flatMap((key) => {
+    const own = value[key] ?? null;
+    const theirs = isRecord(other) ? (other[key] ?? null) : undefined;
+    if (theirs !== undefined && jsonEqual(own, theirs)) return [];
+    const path = `${prefix}${key}`;
+    return isRecord(own) && !parseRefValue(own)
+      ? differingLeaves(own, theirs, `${path}.`)
+      : [{ path, value: own }];
+  });
+}
+
+/** An object value as "url: a.png · meta.note: b", only what differs from `other`. */
+function objectValueText(
+  names: ReviewNames,
+  value: { readonly [key: string]: JsonValue },
+  other: JsonValue | undefined,
+): string {
+  return differingLeaves(value, other, '')
+    .map((leaf) => {
+      const ref = parseRefValue(leaf.value);
+      const shown = ref ? cellText(names, leaf.value) : compact(leaf.value);
+      return `${leaf.path}: ${shown}`;
+    })
+    .join(' · ');
+}
+
+/** Value of `values.<field>`: table by its rows, `ref` by the target's label, an object by what differs; otherwise `null`. */
+function typedValueParts(
+  names: ReviewNames,
+  value: JsonValue,
+  other: JsonValue | undefined,
+): ValuePart[] | null {
   const lines = tableLines(names, value);
   if (lines) return [{ text: lines.map((l) => l.text).join('\n') || compact(value) }];
-  return parseRefValue(value) ? [{ text: cellText(names, value) }] : null;
+  if (parseRefValue(value)) return [{ text: cellText(names, value) }];
+  if (!isRecord(value)) return null;
+  const shown = objectValueText(names, value, other);
+  return shown === '' ? null : [{ text: shown }];
 }
 
 /** Compact text of any JSON value (what has no shape of its own). */
@@ -1059,7 +1101,7 @@ export function valueParts(
   if (field === 'parent') return [{ text: parentText(names, value) }];
   if (value === null) return [{ text: t('review.value.empty') }];
   if (field.startsWith(VALUES_FIELD_PREFIX)) {
-    const typedParts = typedValueParts(names, value);
+    const typedParts = typedValueParts(names, value, other);
     if (typedParts) return typedParts;
   }
   if (field === 'style' && c.entity === 'annotation') {

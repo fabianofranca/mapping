@@ -286,9 +286,7 @@ describe('Playground fields: the controls of Details', () => {
       .map((o) => o.textContent);
     expect(names).toEqual([t('style.none'), t('catalog.playground.sample.style')]);
     await redraws(() => user.selectOptions(picker, t('catalog.playground.sample.style')));
-    const detach = within(property(form, '$style')).getByRole('button', {
-      name: t('style.detach'),
-    });
+    const detach = within(form).getByRole('button', { name: t('style.detach') });
     await redraws(() => user.click(detach));
     expect((picker as HTMLSelectElement).value).toBe('');
   });

@@ -38,9 +38,12 @@ import { moveKeyDelta, useRowDrag } from '../rowDrag';
 import { ChangeBadge } from '../review/ChangeBadge';
 import { refButtonName } from '../typedText';
 import {
+  CELL_TEXT,
   canvasMeasure,
   columnTexts,
   fitWidth,
+  HEADER_MENU,
+  HEADER_TEXT,
   SELECT_ARROW,
   type TextMeasure,
 } from './columnFit';
@@ -191,15 +194,21 @@ function useColumnWidths(props: TableGridProps, grid: RefObject<HTMLDivElement |
       ? null
       : columnWidthKey({ ...widthKey, fieldKey: props.rootKey ?? field.key, column });
 
-  const fitColumn = (column: SpecColumn, measureText: TextMeasure): number =>
-    fitWidth(measureText, {
-      label: fieldLabel(column),
-      required: column.required === true,
-      requiredMark: t('typed.requiredMark'),
-      // A yes/no cell shows only its checkbox: the header alone decides its width.
-      cells: isBooleanColumn(props, column) ? [] : columnTexts(rows, column, cellText),
-      extra: column.type === 'enum' ? SELECT_ARROW : 0,
-    });
+  // The injected measure (tests) or the fonts the grid draws the cells and the header in.
+  const fitColumn = (column: SpecColumn): number =>
+    fitWidth(
+      measure ?? canvasMeasure(grid.current, CELL_TEXT),
+      {
+        label: fieldLabel(column),
+        required: column.required === true,
+        requiredMark: t('typed.requiredMark'),
+        headerExtra: hasColumnMenu(props, column.key) ? HEADER_MENU : 0,
+        // A yes/no cell shows only its checkbox: the header alone decides its width.
+        cells: isBooleanColumn(props, column) ? [] : columnTexts(rows, column, cellText),
+        extra: column.type === 'enum' ? SELECT_ARROW : 0,
+      },
+      measure ?? canvasMeasure(grid.current, HEADER_TEXT),
+    );
 
   // Measured when the grid shows a table (it mounts, another field or the first row), not on every
   // edit: a column does not jump while typing.
@@ -214,11 +223,8 @@ function useColumnWidths(props: TableGridProps, grid: RefObject<HTMLDivElement |
   ].join('|');
   // The fit runs only when `fitKey` changes: the rest it reads is the render's own.
   useLayoutEffect(() => {
-    const measureText = measure ?? canvasMeasure(grid.current);
     setFitted(
-      Object.fromEntries(
-        valueColumnsOf(props).map((c) => [c.key, fitColumn(c, measureText)]),
-      ),
+      Object.fromEntries(valueColumnsOf(props).map((c) => [c.key, fitColumn(c)])),
     );
     setLocal({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -240,8 +246,7 @@ function useColumnWidths(props: TableGridProps, grid: RefObject<HTMLDivElement |
     setLocal((current) => ({ ...current, [column]: next }));
     setLive(null);
   };
-  const fit = (column: SpecColumn) =>
-    commit(column.key, fitColumn(column, measure ?? canvasMeasure(grid.current)));
+  const fit = (column: SpecColumn) => commit(column.key, fitColumn(column));
 
   return {
     widthOf,
@@ -442,6 +447,13 @@ function GridHead({
 }
 
 /** The menu on a custom column's header (the Table window only). */
+/** Whether the column's header holds a menu (custom columns, in a grid that edits them). */
+function hasColumnMenu(props: TableGridProps, columnId: string): boolean {
+  const controls = props.columnControls;
+  if (!props.editColumns || !controls || controls.locked) return false;
+  return controls.columns.some((c) => c.id === columnId);
+}
+
 function HeadMenu({
   ctx,
   columnId,
@@ -449,9 +461,9 @@ function HeadMenu({
   readonly ctx: GridContext;
   readonly columnId: string;
 }) {
-  const { columnControls, editColumns, readOnly, rows } = ctx.props;
+  const { columnControls, readOnly, rows } = ctx.props;
   const column = columnControls?.columns.find((c) => c.id === columnId);
-  if (!columnControls || !editColumns || !column) return null;
+  if (!hasColumnMenu(ctx.props, columnId) || !columnControls || !column) return null;
   return (
     <ColumnMenu
       column={column}

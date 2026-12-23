@@ -33,6 +33,8 @@ interface FieldGroupProps {
   /** The field's ⋯ menu and, in the review, its change mark (the same ones the other fields carry). */
   readonly menu?: ComponentChildren;
   readonly mark?: ComponentChildren;
+  /** In the review, the change marker and panel of the object, on rows of their own under the heading. */
+  readonly below?: ComponentChildren;
 }
 
 type ObjectLook = NonNullable<FieldGroupProps['object']>;
@@ -92,6 +94,7 @@ export function FieldGroup({
   pending,
   menu,
   mark,
+  below,
 }: FieldGroupProps) {
   const bodyId = useId();
   return (
@@ -111,6 +114,7 @@ export function FieldGroup({
         {pending != null && <PendingMark reason={pending} />}
         {menu}
         {mark}
+        {below}
       </div>
       {!collapsed && (
         <div id={bodyId} class={bodyClass(object)}>

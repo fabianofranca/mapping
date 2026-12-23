@@ -20,6 +20,9 @@ export const CELL_PADDING = 2 * px('space-0-5') + 2 * px('space-2') + 2 * px('sp
 /** The header's own padding, plus the room of the resize handle. */
 export const HEADER_PADDING = 2 * px('space-1-5');
 
+/** What the column menu takes beside the header label, in a column that has one. */
+export const HEADER_MENU = px('size-control-lg') + px('space-0-5');
+
 /** What a select's arrow takes beside the text (an `enum` column). */
 export const SELECT_ARROW = px('size-icon') + px('space-2');
 
@@ -32,17 +35,25 @@ export interface ColumnFitInput {
   readonly extra?: number;
   /** The required mark's text, appended to the label. */
   readonly requiredMark?: string;
+  /** Extra room beside the label (the column menu). */
+  readonly headerExtra?: number;
 }
 
 /** The fitted width: the widest of the header and the cells, clamped. */
-export function fitWidth(measure: TextMeasure, input: ColumnFitInput): number {
+export function fitWidth(
+  measure: TextMeasure,
+  input: ColumnFitInput,
+  measureHeader: TextMeasure = measure,
+): number {
   const mark = input.required ? (input.requiredMark ?? ' *') : '';
-  const header = measure(`${input.label}${mark}`) + HEADER_PADDING;
+  const header =
+    measureHeader(`${input.label}${mark}`) + HEADER_PADDING + (input.headerExtra ?? 0);
   let widest = header;
   for (const text of input.cells) {
     widest = Math.max(widest, measure(text) + CELL_PADDING + (input.extra ?? 0));
   }
-  return clampColumnWidth(widest);
+  // Rounded up: a fraction of a pixel less already ends the text in an ellipsis.
+  return clampColumnWidth(Math.ceil(widest));
 }
 
 /** The text a cell of a simple column shows. */
@@ -76,11 +87,16 @@ export function columnTexts(
   );
 }
 
+/** The elements of a grid whose fonts the header label and the cell texts are drawn in. */
+export const HEADER_TEXT = '.grid-head-label';
+export const CELL_TEXT = '.grid-cell-value .input';
+
 /**
- * The measure of the app: an offscreen 2D context with the grid's computed font. Without one (a
- * test environment) a text is a fixed width per character.
+ * The measure of the app: an offscreen 2D context with the computed font of the grid's first
+ * element matching `selector` (the grid's own without one). Without a context (a test
+ * environment) a text is a fixed width per character.
  */
-export function canvasMeasure(grid: Element | null): TextMeasure {
+export function canvasMeasure(grid: Element | null, selector: string): TextMeasure {
   const FALLBACK_PER_CHAR = 7;
   let context: OffscreenCanvasRenderingContext2D | null = null;
   try {
@@ -91,7 +107,8 @@ export function canvasMeasure(grid: Element | null): TextMeasure {
     // No canvas: the fallback measure applies.
   }
   if (!context) return (text) => text.length * FALLBACK_PER_CHAR;
-  if (grid) context.font = getComputedStyle(grid).font;
+  const drawn = grid?.querySelector(selector) ?? grid;
+  if (drawn) context.font = getComputedStyle(drawn).font;
   const ctx = context;
   return (text) => ctx.measureText(text).width;
 }
