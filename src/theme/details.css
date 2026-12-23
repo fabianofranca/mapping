@@ -1941,6 +1941,20 @@ button.layer-group-label:hover {
   min-width: 0;
 }
 
+/* A person's name is never cut: it wraps inside the chip (an email has no space to break at). */
+.person-field .mention-chip-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Compact windows: the control column is too narrow for a chip, so the chips take the whole row, below
+   the label. */
+@media (max-width: 1199px) {
+  .props > .props-value:has(> .person-field) {
+    grid-column: 1 / -1;
+  }
+}
+
 .person-field.is-invalid {
   outline: 1px solid var(--color-danger);
   outline-offset: var(--space-0-5);

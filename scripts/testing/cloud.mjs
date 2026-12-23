@@ -1583,7 +1583,6 @@ export async function closeWindow(page, id) {
   await setWindowOpen(page, id, false);
 }
 
-const SETTINGS_NAME = /^(Settings|Configurações)$/;
 const ABOUT_NAME = /^(About|Sobre)$/;
 const COPY_NAME = /^(Copy|Copiar)$/;
 
@@ -1608,8 +1607,9 @@ function takeClipboard() {
  * the copied text and closes the dialog. The system clipboard is not touched.
  */
 export async function report(page) {
-  await page.getByRole('button', { name: SETTINGS_NAME }).click();
   const about = page.getByRole('region', { name: ABOUT_NAME });
+  // By shortcut, not by button name: a marking may be named "Settings" too. Already open: keep it.
+  if (!(await about.isVisible())) await page.keyboard.press('Control+,');
   let text;
   try {
     await page.evaluate(captureClipboard);

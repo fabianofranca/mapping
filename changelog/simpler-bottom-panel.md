@@ -18,3 +18,10 @@
 - The **Notices** and **Diagnostics** windows (Ctrl+Shift+8 and 6) and the red dot for new errors.
 - The text tabs of the bottom panel.
 - **New conversation** in the Comments window.
+
+## Corrigido
+
+- A mention in a Note's Text draws as a chip again, not as "@Name".
+- **Mentions to you** and the **Last message** column of Comments show the person's current name, not the old name or the email.
+- At 900×720, the person chips of Details keep the whole names and the Details of a note no longer scrolls sideways.
+- **Just read for now** leaves no identity even when someone was signed (Esc still keeps who signs).

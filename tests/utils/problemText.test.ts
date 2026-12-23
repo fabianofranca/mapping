@@ -1,6 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
+import { messagePath, quotedName } from '../../src/model/quotedName';
+import { readRestoreCopies } from '../../src/store/restoreFiles';
+import { reportPersonProblem } from '../../src/storage/loadPeople';
 import { withoutNames } from '../../src/utils/problemText';
+import { clearReportedErrors, reportedErrors } from '../../src/utils/report';
 
 describe('withoutNames: addresses', () => {
   it.each([
@@ -88,5 +92,54 @@ describe('withoutNames: texts it leaves alone', () => {
     'version 1.2.3 is newer',
   ])('%s', (text) => {
     expect(withoutNames(text)).toBe(text);
+  });
+});
+
+describe('names that the message source quotes', () => {
+  it('quotes a name, with its own double quotes turned single', () => {
+    expect(quotedName('a "b" “c”')).toBe(`"a 'b' 'c'"`);
+    expect(withoutNames(quotedName('The "Quokka" one'))).toBe('"<text>"');
+  });
+
+  it.each(['images/a.png', 'Login (old).png', "images/Ana's login.png", 'My Photo.png'])(
+    'leaves the path %s as it is',
+    (path) => {
+      expect(messagePath(path)).toBe(path);
+    },
+  );
+
+  it.each([
+    'Login, Acme.png',
+    'Login: Acme.png',
+    'a;Acme=1.png',
+    'Acme [v2].png',
+    'Acme) (x.png',
+    "Acme' x.png",
+    'images/Acme, Inc/front.png',
+  ])('the path %s leaves no part of it', (path) => {
+    expect(withoutNames(`File too large: ${messagePath(path)}`)).toBe(
+      'File too large: "<text>"',
+    );
+  });
+
+  it('CL1.25: a file missing at a commit', async () => {
+    clearReportedErrors();
+    const files = { readFile: () => Promise.resolve(null) };
+    await readRestoreCopies(
+      files,
+      [{ from: 'images/Login, Acme.png', to: 'a' }],
+      new Map(),
+    );
+    expect(withoutNames(reportedErrors.value.at(-1)?.message ?? '')).toBe(
+      'cannot read "<text>" at the commit',
+    );
+  });
+
+  it('CL1.25: a person problem under a shared folder with a comma in its path', () => {
+    clearReportedErrors();
+    reportPersonProblem({ id: 'ana', errors: ['id: required'] }, '../Acme, Inc');
+    expect(withoutNames(reportedErrors.value.at(-1)?.message ?? '')).not.toContain(
+      'Acme',
+    );
   });
 });

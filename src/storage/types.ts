@@ -2,6 +2,7 @@
 export const SPECS_DIR = 'specs';
 /** Folder of the icon pack files of the project (`icons/<id>.json`, v30). */
 export const ICONS_DIR = 'icons';
+import { messagePath } from '../model/quotedName';
 import {
   COMMENTS_DIR,
   PEOPLE_DIR,
@@ -303,7 +304,7 @@ export function isIconPackPath(path: string): boolean {
 
 /** Refuses (throws) a path that is not `icons/<id>.json`; used by all the implementations. */
 export function assertIconPackPath(path: string): void {
-  if (!isIconPackPath(path)) throw new Error(`invalid icons path: ${path}`);
+  if (!isIconPackPath(path)) throw new Error(`invalid icons path: ${messagePath(path)}`);
 }
 
 /** Refuses (throws) a path that is not under `specs/`; used by all the implementations. */
@@ -314,7 +315,7 @@ export function assertSpecPath(path: string, kind: 'file' | 'dir' | 'package'): 
       : kind === 'package'
         ? isSpecPackagePath(path)
         : isSpecPath(path);
-  if (!ok) throw new Error(`invalid specs path: ${path}`);
+  if (!ok) throw new Error(`invalid specs path: ${messagePath(path)}`);
 }
 
 const PROPOSAL_PATH_RE = new RegExp(`^${PROPOSALS_DIR}/([^/]+)/(.+)$`);
@@ -427,7 +428,7 @@ export function personPhotoIdOfFileName(name: string): string | null {
 /** Refuses (throws) a photo name that is not `<valid id>.(webp|jpg|png)`. */
 export function assertPersonPhotoName(name: string): void {
   if (personPhotoIdOfFileName(name) === null) {
-    throw new Error(`invalid person photo name: ${name}`);
+    throw new Error(`invalid person photo name: ${messagePath(name)}`);
   }
 }
 

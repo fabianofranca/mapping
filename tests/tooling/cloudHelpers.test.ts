@@ -3606,9 +3606,9 @@ describe('report (the text of Settings › About › Copy)', () => {
     const locator = (name: string) => ({
       getByRole: (_role: string, options: { name: RegExp }) =>
         locator(String(options.name)),
+      isVisible: async () => open,
       click: async () => {
         log.push(`click ${name}`);
-        if (name.includes('Settings')) open = true;
         if (name.includes('Copy')) await clipboard.writeText?.(text);
       },
       waitFor: async ({ state }: { state: string }) => {
@@ -3625,7 +3625,7 @@ describe('report (the text of Settings › About › Copy)', () => {
       keyboard: {
         press: async (key: string) => {
           log.push(`press ${key}`);
-          open = false;
+          open = key === 'Control+,';
         },
       },
     };
@@ -3642,12 +3642,23 @@ describe('report (the text of Settings › About › Copy)', () => {
     expect(kept()).toBeUndefined();
   });
 
-  it('matches Settings, About and Copy in both languages', async () => {
+  it('opens Settings by shortcut and matches Copy in both languages', async () => {
     const mod = await load();
     const a = fakeSettingsPage('text');
     await mod.report(a.page);
-    expect(a.log[0]).toContain('Configurações');
+    // By shortcut: a marking named "Settings" has a button with that name too.
+    expect(a.log[0]).toBe('press Control+,');
     expect(a.log[1]).toContain('Copiar');
+  });
+
+  it('keeps an open Settings dialog and closes it after copying', async () => {
+    const mod = await load();
+    const a = fakeSettingsPage('text');
+    await a.page.keyboard.press('Control+,');
+    a.log.length = 0;
+    await expect(mod.report(a.page)).resolves.toBe('text');
+    expect(a.log).not.toContain('press Control+,');
+    expect(a.isOpen()).toBe(false);
   });
 
   it('closes the dialog when nothing is copied', async () => {
