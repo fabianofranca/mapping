@@ -431,12 +431,12 @@ test('R93.11 — the row menu moves, copies, comments and removes a row', async 
     'Move row down',
     'Remove row',
     'Copy reference',
-    'Cite in the conversation',
+    'Cite in the comment',
     'Comment',
   ]);
-  const cite = menu.getByRole('menuitem', { name: 'Cite in the conversation' });
+  const cite = menu.getByRole('menuitem', { name: 'Cite in the comment' });
   await expect(cite).toBeDisabled();
-  await expect(cite).toHaveAttribute('title', 'Open a conversation to cite');
+  await expect(cite).toHaveAttribute('title', 'Open a comment to cite');
   await expect(menu.getByRole('menuitem', { name: 'Move row down' })).toBeDisabled();
   await menu.getByRole('menuitem', { name: 'Move row up' }).click();
   await expect.poll(windowLabels).toEqual(['Home', 'Search', 'Cart', 'Profile']);
@@ -468,7 +468,7 @@ test('R93.11 — the row menu moves, copies, comments and removes a row', async 
 
   await menuButton.click();
   await expect(
-    page.getByRole('menuitem', { name: 'Cite in the conversation' }),
+    page.getByRole('menuitem', { name: 'Cite in the comment' }),
   ).toBeDisabled();
   await page.getByRole('menuitem', { name: 'Comment' }).click();
   const conversation = page.locator('[data-window="conversation"]');
@@ -480,9 +480,7 @@ test('R93.11 — the row menu moves, copies, comments and removes a row', async 
   await expect(
     conversation.getByRole('textbox', { name: 'Comment as Cloud Test' }),
   ).toBeVisible();
-  await conversation
-    .getByRole('button', { name: 'Close the Conversation window' })
-    .click();
+  await conversation.getByRole('button', { name: 'Close the Comment window' }).click();
   await expect(conversation).toHaveCount(0);
 
   // Remove row: the Cart row leaves the table; a confirmation appears only when something refers

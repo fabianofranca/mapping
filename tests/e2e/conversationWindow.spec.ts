@@ -10,7 +10,7 @@ const NOW = '2026-11-18T12:00:00.000Z';
 
 async function zip(): Promise<Buffer> {
   let p = projectWithLayer({
-    name: 'Conversation',
+    name: 'Comment',
     now: NOW,
     firstLayer: { id: 'L1', name: 'Components', color: '#1e88e5' },
   });
@@ -52,7 +52,7 @@ for (const width of [900, 1280]) {
     const conversation = page.locator('[data-window="conversation"]');
     await expect(details).toBeVisible();
     await expect(conversation).toBeVisible();
-    await expect(conversation.getByRole('status')).toContainText('No conversation open');
+    await expect(conversation.getByRole('status')).toContainText('No comment open');
     const [d, c] = await Promise.all([details.boundingBox(), conversation.boundingBox()]);
     expect(c!.y).toBeGreaterThanOrEqual(d!.y + d!.height - 1);
     expect(d!.height).toBeGreaterThanOrEqual(160);
