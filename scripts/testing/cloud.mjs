@@ -1585,6 +1585,7 @@ export async function closeWindow(page, id) {
 
 const ABOUT_NAME = /^(About|Sobre)$/;
 const COPY_NAME = /^(Copy|Copiar)$/;
+const SETTINGS_NAME = /^(Settings|Configurações)$/;
 
 /** Runs in the page: keeps the next copied text instead of writing it to the clipboard. */
 function captureClipboard() {
@@ -1610,6 +1611,9 @@ export async function report(page) {
   const about = page.getByRole('region', { name: ABOUT_NAME });
   // By shortcut, not by button name: a marking may be named "Settings" too. Already open: keep it.
   if (!(await about.isVisible())) await page.keyboard.press('Control+,');
+  // The home screen has no shortcut and no marking: there the button name is safe.
+  if (!(await about.isVisible()))
+    await page.getByRole('button', { name: SETTINGS_NAME }).click();
   let text;
   try {
     await page.evaluate(captureClipboard);
