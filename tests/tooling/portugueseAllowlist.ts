@@ -3596,6 +3596,16 @@ export const PORTUGUESE_LINES: readonly LineException[] = [
   },
   {
     path: 'tests/tooling/cloudHelpers.test.ts',
+    pattern: /'Configurações'/,
+    reason: 'the pt-BR name of the Settings button that `report(page)` matches',
+  },
+  {
+    path: 'scripts/testing/cloud.mjs',
+    pattern: /SETTINGS_NAME = /,
+    reason: 'the pt-BR name of the Settings button that `report(page)` matches',
+  },
+  {
+    path: 'tests/tooling/cloudHelpers.test.ts',
     pattern: /Salvar alterações/,
     reason:
       "the button name of Chrome's pt-BR bubble that the test looks for in the helper",
