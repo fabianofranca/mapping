@@ -370,6 +370,15 @@ const withoutTypedText = (id: string, recs: Rec[]): Rec[] =>
     ? recs.filter((r) => !/^(value|bullets|bullet cell|bullet)$/.test(r[1]))
     : recs;
 
+/**
+ * C3 of #5493: the hint sits in the row of the typed text, between the prefix and the suffix, so a focused empty field
+ * draws that row around it; the hint keeps its box.
+ */
+const withoutHintRow = (id: string, example: string, recs: Rec[]): Rec[] =>
+  id === 'text-field' && currentExampleName(id, example) === 'Outlined with hint'
+    ? recs.filter((r) => r[1] !== 'value (clip)')
+    : recs;
+
 describe('MF4: scene regression of the touched types', () => {
   const catalog = buildCatalog(files);
   const before = JSON.parse(readFileSync(FIXTURE, 'utf8')) as Record<string, Rec[]>;
@@ -387,8 +396,12 @@ describe('MF4: scene regression of the touched types', () => {
         expect(now[nowKey], nowKey).toBeDefined();
         expect(
           diffScene(
-            withoutTypedText(id, normalize(id, translated(id, before[key]!))),
-            withoutTypedText(id, now[nowKey]!),
+            withoutHintRow(
+              id,
+              example,
+              withoutTypedText(id, normalize(id, translated(id, before[key]!))),
+            ),
+            withoutHintRow(id, example, withoutTypedText(id, now[nowKey]!)),
           ),
           key,
         ).toEqual([]);

@@ -197,15 +197,16 @@ describe('text fields: the parameters of decision 27', () => {
       expect(topOf(root, 'container')).toBe(20);
       expect(textOf(root, 'hint')!.text).toBe('Jane');
     });
+  });
 
-    it('writes TextFieldLabelPosition, and nothing when empty', () => {
-      const value = (v: Values) => emitted(id, v).labelPosition?.value ?? null;
-      expect(value({ labelPosition: 'Above' })).toBe('TextFieldLabelPosition.Above()');
-      expect(value({ labelPosition: 'Attached' })).toBe(
-        'TextFieldLabelPosition.Attached()',
-      );
-      expect(value({})).toBeNull();
-    });
+  it('secure-text-field writes TextFieldLabelPosition, and nothing when empty', () => {
+    const value = (v: Values) =>
+      emitted('secure-text-field', v).labelPosition?.value ?? null;
+    expect(value({ labelPosition: 'Above' })).toBe('TextFieldLabelPosition.Above()');
+    expect(value({ labelPosition: 'Attached' })).toBe(
+      'TextFieldLabelPosition.Attached()',
+    );
+    expect(value({})).toBeNull();
   });
 
   it('text-field: `visualTransformation` masks the value, not the prefix', () => {
@@ -520,5 +521,102 @@ describe('#85 and decision 27: `layoutType` of the time picker', () => {
     );
     const input = { ...horizontal, composable: 'TimeInput' };
     expect(emitted('time-picker', input).layoutType).toBeUndefined();
+  });
+});
+
+describe('review: placeholder, prefix, suffix and label follow Compose', () => {
+  const typed = (id: string, text: string) =>
+    id === 'text-field' ? { value: text } : { initialText: text };
+
+  it.each(FIELDS)('%s: without a label the hint shows unfocused', (id) => {
+    const values = { label: '', placeholder: 'Jane', ...typed(id, '') };
+    expect(textOf(alone(id, values), 'hint')!.text).toBe('Jane');
+    expect(named(alone(id, values), 'label')).toEqual([]);
+  });
+
+  it.each(FIELDS)('%s: prefix and suffix stay beside the hint', (id) => {
+    const values = {
+      label: 'L',
+      placeholder: 'Jane',
+      prefix: '$',
+      suffix: 'kg',
+      interaction: 'focused',
+      ...typed(id, ''),
+    };
+    const root = alone(id, values);
+    const boxes = absoluteBoxes(root);
+    const x = (name: string) => boxes.get(named(root, name)[0]!.id)!.x;
+    expect(x('prefix')).toBeLessThan(x('hint'));
+    expect(x('hint')).toBeLessThan(x('suffix'));
+  });
+
+  it.each(FIELDS)('%s: Above without a label reserves no strip', (id) => {
+    const values = { label: '', labelPosition: 'Above', ...typed(id, '') };
+    const p = compose(id, values);
+    expect(rectOf(p).height).toBe(56);
+    expect(topOf(drawing(p), 'container')).toBe(0);
+  });
+
+  it.each(FIELDS)('%s: outlined without a label does not cut the border', (id) => {
+    const composable =
+      id === 'text-field' ? 'OutlinedTextField' : 'OutlinedSecureTextField';
+    const root = alone(id, { label: '', composable, ...typed(id, 'abc') });
+    expect(named(root, 'top border')).toEqual([]);
+  });
+});
+
+describe('review: the code hints compile', () => {
+  it('`labelPosition` is not passed with the `value` overload of `TextField`', () => {
+    const params = emitted('text-field', {
+      labelPosition: 'Above',
+      value: 'abc',
+      singleLine: 'true',
+    });
+    expect(params.labelPosition).toBeUndefined();
+    expect(params.value!.value).toBe('abc');
+    const notes = typeOf('text-field').code!.compose!.notes!;
+    expect(notes).toContain('TextFieldState');
+    expect(notes).toContain('TextFieldLabelPosition.Above()');
+  });
+
+  it.each(FIELDS)('%s: each case passes only its own line color', (id) => {
+    const outlined =
+      id === 'text-field' ? 'OutlinedTextField' : 'OutlinedSecureTextField';
+    const stored = { focusedIndicatorColor: 'error', focusedBorderColor: 'primary' };
+    const args = (composable?: string) =>
+      emitted(id, { ...stored, composable }).colors!.args!.map((a) => a.name);
+    expect(args()).toEqual(['focusedIndicatorColor']);
+    expect(args(outlined)).toEqual(['focusedBorderColor']);
+  });
+
+  it('`textObfuscationCharacter` is one character that needs no escaping', () => {
+    const field = typeOf('secure-text-field').fields.find(
+      (f) => f.key === 'textObfuscationCharacter',
+    ) as { type: string; options?: string[] };
+    expect(field.type).toBe('enum');
+    for (const option of field.options!) {
+      expect(option).toMatch(/^[^'\\$]$/);
+    }
+    const values = { initialText: 'abc', textObfuscationCharacter: '**' };
+    expect(
+      textsNamed(alone('secure-text-field', values), 'bullet').map((n) => n.text),
+    ).toEqual(['*', '*', '*']);
+  });
+
+  it('the search bar notes keep the sentence about the children', () => {
+    const code = typeOf('search-bar').code!.compose!;
+    expect(code.notes).toContain(
+      'The child markings (results and suggestions) go in `content = { … }`',
+    );
+  });
+});
+
+describe('review: an expanded `SearchBar` fills the width', () => {
+  const fill = { width: 'fillMaxWidth', expanded: 'true' };
+
+  it('has no 720 limit while expanded', () => {
+    expect(rectOf(compose('search-bar', fill, 1000)).width).toBe(1000);
+    const docked = { ...fill, composable: 'DockedSearchBar' };
+    expect(rectOf(compose('search-bar', docked, 1000)).width).toBe(360);
   });
 });

@@ -376,7 +376,6 @@ const MISSING_TODAY: string[] = [
   // textOpsParse.test.ts, textUnits.test.ts and tests/model/libraryTextOps.test.ts), by the fixture
   // tests/fixtures/text-expressions/ (pinned by tests/model/textExpressionsFixture.test.ts) and, in the app and
   // the MCP, by script R68.
-  'component:expr.$charAt',
   'component:expr.$upper',
   'component:expr.$lower',
   'component:expr.$trim',

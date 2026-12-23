@@ -61,7 +61,7 @@
         "width": "fill",
         "height": "hug",
         "visible": {
-          "$eq": ["labelPosition", "Above"]
+          "$and": [{ "$eq": ["labelPosition", "Above"] }, { "$has": "label" }]
         },
         "layout": {
           "type": "row",
@@ -660,11 +660,8 @@
                         "width": "fill",
                         "visible": {
                           "$and": [
-                            {
-                              "$not": {
-                                "$eq": ["labelPosition", "Above"]
-                              }
-                            },
+                            { "$has": "label" },
+                            { "$not": { "$eq": ["labelPosition", "Above"] } },
                             {
                               "$or": [
                                 {
@@ -675,19 +672,11 @@
                                 {
                                   "$not": {
                                     "$or": [
-                                      {
-                                        "$has": "initialText"
-                                      },
+                                      { "$has": "initialText" },
                                       {
                                         "$and": [
-                                          {
-                                            "$not": {
-                                              "$eq": ["enabled", "false"]
-                                            }
-                                          },
-                                          {
-                                            "$eq": ["interaction", "focused"]
-                                          }
+                                          { "$not": { "$eq": ["enabled", "false"] } },
+                                          { "$eq": ["interaction", "focused"] }
                                         ]
                                       }
                                     ]
@@ -708,32 +697,21 @@
                           "type": "row"
                         },
                         "visible": {
-                          "$or": [
-                            {
-                              "$has": "initialText"
-                            },
-                            {
-                              "$and": [
-                                {
+                          "$not": {
+                            "$and": [
+                              { "$has": "label" },
+                              { "$not": { "$eq": ["labelPosition", "Above"] } },
+                              { "$not": { "$has": "initialText" } },
+                              {
+                                "$not": {
                                   "$and": [
-                                    {
-                                      "$not": {
-                                        "$eq": ["enabled", "false"]
-                                      }
-                                    },
-                                    {
-                                      "$eq": ["interaction", "focused"]
-                                    }
+                                    { "$not": { "$eq": ["enabled", "false"] } },
+                                    { "$eq": ["interaction", "focused"] }
                                   ]
-                                },
-                                {
-                                  "$not": {
-                                    "$has": "placeholder"
-                                  }
                                 }
-                              ]
-                            }
-                          ]
+                              }
+                            ]
+                          }
                         },
                         "children": [
                           {
@@ -1061,8 +1039,13 @@
                                   "type": "text",
                                   "name": "bullet",
                                   "text": {
-                                    "$field": "textObfuscationCharacter",
-                                    "default": "•"
+                                    "$charAt": [
+                                      {
+                                        "$field": "textObfuscationCharacter",
+                                        "default": "•"
+                                      },
+                                      0
+                                    ]
                                   },
                                   "font": {
                                     "size": {
@@ -1313,6 +1296,49 @@
                           },
                           {
                             "type": "text",
+                            "name": "hint",
+                            "text": {
+                              "$field": "placeholder"
+                            },
+                            "font": {
+                              "$token": "body-large",
+                              "verticalAlign": "cap-middle"
+                            },
+                            "color": {
+                              "$var": "placeholderColor"
+                            },
+                            "opacity": {
+                              "$if": {
+                                "$and": [
+                                  {
+                                    "$eq": ["enabled", "false"]
+                                  },
+                                  {
+                                    "$has": "disabledPlaceholderColor"
+                                  }
+                                ]
+                              },
+                              "then": 1,
+                              "else": {
+                                "$if": {
+                                  "$eq": ["enabled", "false"]
+                                },
+                                "then": {
+                                  "$token": "state-disabled-content"
+                                },
+                                "else": 1
+                              }
+                            },
+                            "width": "fill",
+                            "visible": {
+                              "$and": [
+                                { "$not": { "$has": "initialText" } },
+                                { "$has": "placeholder" }
+                              ]
+                            }
+                          },
+                          {
+                            "type": "text",
                             "name": "suffix",
                             "text": {
                               "$field": "suffix"
@@ -1354,74 +1380,6 @@
                             }
                           }
                         ]
-                      },
-                      {
-                        "type": "text",
-                        "name": "hint",
-                        "text": {
-                          "$field": "placeholder"
-                        },
-                        "font": {
-                          "$token": "body-large",
-                          "verticalAlign": "cap-middle"
-                        },
-                        "color": {
-                          "$var": "placeholderColor"
-                        },
-                        "opacity": {
-                          "$if": {
-                            "$and": [
-                              {
-                                "$eq": ["enabled", "false"]
-                              },
-                              {
-                                "$has": "disabledPlaceholderColor"
-                              }
-                            ]
-                          },
-                          "then": 1,
-                          "else": {
-                            "$if": {
-                              "$eq": ["enabled", "false"]
-                            },
-                            "then": {
-                              "$token": "state-disabled-content"
-                            },
-                            "else": 1
-                          }
-                        },
-                        "width": "fill",
-                        "visible": {
-                          "$and": [
-                            {
-                              "$not": {
-                                "$has": "initialText"
-                              }
-                            },
-                            {
-                              "$has": "placeholder"
-                            },
-                            {
-                              "$or": [
-                                {
-                                  "$and": [
-                                    {
-                                      "$not": {
-                                        "$eq": ["enabled", "false"]
-                                      }
-                                    },
-                                    {
-                                      "$eq": ["interaction", "focused"]
-                                    }
-                                  ]
-                                },
-                                {
-                                  "$eq": ["labelPosition", "Above"]
-                                }
-                              ]
-                            }
-                          ]
-                        }
                       }
                     ]
                   },
@@ -1483,33 +1441,20 @@
             },
             "visible": {
               "$and": [
+                { "$has": "label" },
                 {
                   "$and": [
-                    {
-                      "$eq": ["composable", "OutlinedSecureTextField"]
-                    },
-                    {
-                      "$not": {
-                        "$eq": ["labelPosition", "Above"]
-                      }
-                    }
+                    { "$eq": ["composable", "OutlinedSecureTextField"] },
+                    { "$not": { "$eq": ["labelPosition", "Above"] } }
                   ]
                 },
                 {
                   "$or": [
-                    {
-                      "$has": "initialText"
-                    },
+                    { "$has": "initialText" },
                     {
                       "$and": [
-                        {
-                          "$not": {
-                            "$eq": ["enabled", "false"]
-                          }
-                        },
-                        {
-                          "$eq": ["interaction", "focused"]
-                        }
+                        { "$not": { "$eq": ["enabled", "false"] } },
+                        { "$eq": ["interaction", "focused"] }
                       ]
                     }
                   ]

@@ -1943,11 +1943,19 @@
     ],
     "minWidth": 360,
     "maxWidth": {
-      "$if": {
-        "$eq": ["composable", "DockedSearchBar"]
-      },
+      "$if": { "$eq": ["composable", "DockedSearchBar"] },
       "then": 360,
-      "else": 720
+      "else": {
+        "$if": {
+          "$not": {
+            "$and": [
+              { "$eq": ["expanded", "true"] },
+              { "$eq": ["composable", "SearchBar"] }
+            ]
+          }
+        },
+        "then": 720
+      }
     },
     "let": {
       "radius": {

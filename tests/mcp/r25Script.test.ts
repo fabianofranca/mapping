@@ -164,7 +164,9 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
       // D1 (#5608): one `codeOnly` field less (`actionIconContentColor` is drawn now).
       // C3 (#5570): the new code of the input types (params, values and formats) adds 19 version errors.
       // The pickers (input mode, field colors, `layoutType`) add 7 more.
-      7 +
+      // Review: the outlined cases of the text fields `null` their 4 indicator params each, 8 more.
+      8 +
+        7 +
         19 +
         // C2 (#5569): net one version error more (the `false` code values of `autoSize` and `thumbContent`).
         1 +
@@ -354,7 +356,9 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
       // D1 (#5608): one `codeOnly` field less (`actionIconContentColor` is drawn now).
       // C3 (#5570): the new code of the input types (params, values and formats) adds 19 version errors.
       // The pickers (input mode, field colors, `layoutType`) add 7 more.
-      7 +
+      // Review: the outlined cases of the text fields `null` their 4 indicator params each, 8 more.
+      8 +
+        7 +
         19 +
         // C2 (#5569): net one version error more (the `false` code values of `autoSize` and `thumbContent`).
         1 +

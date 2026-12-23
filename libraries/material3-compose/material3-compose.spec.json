@@ -10354,7 +10354,6 @@
                 "suffix": "suffix",
                 "supportingText": "supportingText",
                 "textStyle": "textStyle",
-                "labelPosition": "labelPosition",
                 "visualTransformation": "visualTransformation",
                 "focusedTextColor": "colors.focusedTextColor",
                 "unfocusedTextColor": "colors.unfocusedTextColor",
@@ -10368,10 +10367,6 @@
                 "unfocusedIndicatorColor": "colors.unfocusedIndicatorColor",
                 "disabledIndicatorColor": "colors.disabledIndicatorColor",
                 "errorIndicatorColor": "colors.errorIndicatorColor",
-                "focusedBorderColor": "colors.focusedBorderColor",
-                "unfocusedBorderColor": "colors.unfocusedBorderColor",
-                "disabledBorderColor": "colors.disabledBorderColor",
-                "errorBorderColor": "colors.errorBorderColor",
                 "focusedLeadingIconColor": "colors.focusedLeadingIconColor",
                 "unfocusedLeadingIconColor": "colors.unfocusedLeadingIconColor",
                 "disabledLeadingIconColor": "colors.disabledLeadingIconColor",
@@ -10401,7 +10396,7 @@
                 "disabledSuffixColor": "colors.disabledSuffixColor",
                 "errorSuffixColor": "colors.errorSuffixColor"
               },
-              "notes": "`value` and `onValueChange` connect to a screen state. Filled `label`, `placeholder` and `supportingText` become `{ Text(<field>) }`; `leadingIcon` and `trailingIcon` become `{ Icon(Icons.Filled.<name>, contentDescription = <leadingIconContentDescription or trailingIconContentDescription>) }` (`null` when the description is empty). `maxLines` is emitted only when filled; `TextField` and `OutlinedTextField` do not require an opt-in. `labelPosition` exists only on the `TextFieldState` overload (`state = rememberTextFieldState()` in place of `value`/`onValueChange`), and `visualTransformation` only on the `value` one. The `*Color` fields go in `colors = TextFieldDefaults.colors(…)` (`OutlinedTextFieldDefaults.colors` for `OutlinedTextField`). Size: `fillMaxWidth` becomes `Modifier.fillMaxWidth()` and `fillMaxHeight` becomes `Modifier.fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and the marking's `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row or Column). The trailing icon is the action (clear, show the password): its description is required by the accessibility audit; the leading one is decorative when it has no description. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\"). As the anchor of an exposed dropdown menu (`dropdown-menu` with `composable` ExposedDropdownMenu): `readOnly = true`, `onValueChange = {}`, `trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) }` and `Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable)`, inside the `ExposedDropdownMenuBox`.",
+              "notes": "`value` and `onValueChange` connect to a screen state. Filled `label`, `placeholder` and `supportingText` become `{ Text(<field>) }`; `leadingIcon` and `trailingIcon` become `{ Icon(Icons.Filled.<name>, contentDescription = <leadingIconContentDescription or trailingIconContentDescription>) }` (`null` when the description is empty). `maxLines` is emitted only when filled; `TextField` and `OutlinedTextField` do not require an opt-in. `labelPosition` belongs to the `TextFieldState` overload only, so it is not in the parameters: for `Above`, use that overload with `state = rememberTextFieldState(<value>)` and `labelPosition = TextFieldLabelPosition.Above()`, `lineLimits` in place of `singleLine`, `maxLines` and `minLines`, and `outputTransformation` in place of `visualTransformation`. The `*Color` fields go in `colors = TextFieldDefaults.colors(…)` (`OutlinedTextFieldDefaults.colors` for `OutlinedTextField`). Size: `fillMaxWidth` becomes `Modifier.fillMaxWidth()` and `fillMaxHeight` becomes `Modifier.fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and the marking's `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row or Column). The trailing icon is the action (clear, show the password): its description is required by the accessibility audit; the leading one is decorative when it has no description. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\"). As the anchor of an exposed dropdown menu (`dropdown-menu` with `composable` ExposedDropdownMenu): `readOnly = true`, `onValueChange = {}`, `trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) }` and `Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable)`, inside the `ExposedDropdownMenuBox`.",
               "variants": {
                 "field": "composable",
                 "cases": {
@@ -10410,6 +10405,16 @@
                     "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/OutlinedTextField.kt",
                     "calls": {
                       "colors": "androidx.compose.material3.OutlinedTextFieldDefaults.colors"
+                    },
+                    "params": {
+                      "focusedBorderColor": "colors.focusedBorderColor",
+                      "unfocusedBorderColor": "colors.unfocusedBorderColor",
+                      "disabledBorderColor": "colors.disabledBorderColor",
+                      "errorBorderColor": "colors.errorBorderColor",
+                      "focusedIndicatorColor": null,
+                      "unfocusedIndicatorColor": null,
+                      "disabledIndicatorColor": null,
+                      "errorIndicatorColor": null
                     }
                   }
                 }
@@ -10439,10 +10444,6 @@
                   "labelLarge": "MaterialTheme.typography.labelLarge",
                   "labelMedium": "MaterialTheme.typography.labelMedium",
                   "labelSmall": "MaterialTheme.typography.labelSmall"
-                },
-                "labelPosition": {
-                  "Attached": "TextFieldLabelPosition.Attached()",
-                  "Above": "TextFieldLabelPosition.Above()"
                 },
                 "visualTransformation": {
                   "None": "VisualTransformation.None",
@@ -21981,7 +21982,7 @@
                 "focusedPlaceholderColor": "inputFieldColors.focusedPlaceholderColor",
                 "unfocusedPlaceholderColor": "inputFieldColors.unfocusedPlaceholderColor"
               },
-              "notes": "Requires @OptIn(ExperimentalMaterial3Api::class): the whole SearchBar family is experimental at the pinned commit. Use the `SearchBar(inputField, expanded, onExpandedChange, …, content)` overload; the overloads with `query` and `active` are `@Deprecated`. The field goes in `inputField = { SearchBarDefaults.InputField(query = <query>, onQueryChange = …, onSearch = …, expanded = <expanded>, onExpandedChange = …, placeholder = { Text(<placeholder>) }, leadingIcon = { Icon(Icons.Filled.<leadingIcon>, contentDescription = <leadingIconContentDescription>) }, trailingIcon = { Icon(Icons.Filled.<trailingIcon>, contentDescription = <trailingIconContentDescription>) }) }`, with `query` and `expanded` connected to screen states; `placeholder`, `leadingIcon` and `trailingIcon` are emitted only when filled. The `inputFieldColors` argument (the `*Color` fields of the input field) goes in `SearchBarDefaults.InputField(colors = SearchBarDefaults.inputFieldColors(…))`.  and suggestions) go in `content = { … }` (a Column), which only appears with `expanded = true`. Size: `fillMaxWidth` becomes `Modifier.fillMaxWidth()` and `fillMaxHeight` becomes `Modifier.fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and the marking's `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row or Column). An empty description is `contentDescription = null`; the trailing icon is the action (clear the query) and its description is required by the accessibility audit. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
+              "notes": "Requires @OptIn(ExperimentalMaterial3Api::class): the whole SearchBar family is experimental at the pinned commit. Use the `SearchBar(inputField, expanded, onExpandedChange, …, content)` overload; the overloads with `query` and `active` are `@Deprecated`. The field goes in `inputField = { SearchBarDefaults.InputField(query = <query>, onQueryChange = …, onSearch = …, expanded = <expanded>, onExpandedChange = …, placeholder = { Text(<placeholder>) }, leadingIcon = { Icon(Icons.Filled.<leadingIcon>, contentDescription = <leadingIconContentDescription>) }, trailingIcon = { Icon(Icons.Filled.<trailingIcon>, contentDescription = <trailingIconContentDescription>) }) }`, with `query` and `expanded` connected to screen states; `placeholder`, `leadingIcon` and `trailingIcon` are emitted only when filled. The `inputFieldColors` argument (the `*Color` fields of the input field) goes in `SearchBarDefaults.InputField(colors = SearchBarDefaults.inputFieldColors(…))`. The child markings (results and suggestions) go in `content = { … }` (a Column), which only appears with `expanded = true`. Size: `fillMaxWidth` becomes `Modifier.fillMaxWidth()` and `fillMaxHeight` becomes `Modifier.fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and the marking's `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row or Column). An empty description is `contentDescription = null`; the trailing icon is the action (clear the query) and its description is required by the accessibility audit. The icon fields hold the set's snake_case name: write it in PascalCase after `Icons.Filled.` (`shopping_cart` becomes `ShoppingCart`; `Icons.AutoMirrored.Filled.` for the names that mirror, see `docs/conventions.md`, \"Icons\").",
               "variants": {
                 "field": "composable",
                 "cases": {
@@ -28320,7 +28321,8 @@
             {
               "key": "textObfuscationCharacter",
               "label": "textObfuscationCharacter",
-              "type": "string",
+              "type": "enum",
+              "options": ["•", "●", "*", "·", "-", "x"],
               "description": "Character that hides each typed one. Empty = `•`."
             },
             {
@@ -30315,10 +30317,6 @@
                 "unfocusedIndicatorColor": "colors.unfocusedIndicatorColor",
                 "disabledIndicatorColor": "colors.disabledIndicatorColor",
                 "errorIndicatorColor": "colors.errorIndicatorColor",
-                "focusedBorderColor": "colors.focusedBorderColor",
-                "unfocusedBorderColor": "colors.unfocusedBorderColor",
-                "disabledBorderColor": "colors.disabledBorderColor",
-                "errorBorderColor": "colors.errorBorderColor",
                 "focusedLeadingIconColor": "colors.focusedLeadingIconColor",
                 "unfocusedLeadingIconColor": "colors.unfocusedLeadingIconColor",
                 "disabledLeadingIconColor": "colors.disabledLeadingIconColor",
@@ -30356,6 +30354,16 @@
                     "symbol": "androidx.compose.material3.OutlinedSecureTextField",
                     "calls": {
                       "colors": "androidx.compose.material3.OutlinedTextFieldDefaults.colors"
+                    },
+                    "params": {
+                      "focusedBorderColor": "colors.focusedBorderColor",
+                      "unfocusedBorderColor": "colors.unfocusedBorderColor",
+                      "disabledBorderColor": "colors.disabledBorderColor",
+                      "errorBorderColor": "colors.errorBorderColor",
+                      "focusedIndicatorColor": null,
+                      "unfocusedIndicatorColor": null,
+                      "disabledIndicatorColor": null,
+                      "errorIndicatorColor": null
                     }
                   }
                 }

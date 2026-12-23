@@ -62,7 +62,7 @@
         "width": "fill",
         "height": "hug",
         "visible": {
-          "$eq": ["labelPosition", "Above"]
+          "$and": [{ "$eq": ["labelPosition", "Above"] }, { "$has": "label" }]
         },
         "layout": {
           "type": "row",
@@ -606,34 +606,21 @@
                         "width": "fill",
                         "visible": {
                           "$and": [
-                            {
-                              "$not": {
-                                "$eq": ["labelPosition", "Above"]
-                              }
-                            },
+                            { "$has": "label" },
+                            { "$not": { "$eq": ["labelPosition", "Above"] } },
                             {
                               "$or": [
                                 {
-                                  "$not": {
-                                    "$eq": ["composable", "OutlinedTextField"]
-                                  }
+                                  "$not": { "$eq": ["composable", "OutlinedTextField"] }
                                 },
                                 {
                                   "$not": {
                                     "$or": [
-                                      {
-                                        "$has": "value"
-                                      },
+                                      { "$has": "value" },
                                       {
                                         "$and": [
-                                          {
-                                            "$not": {
-                                              "$eq": ["enabled", "false"]
-                                            }
-                                          },
-                                          {
-                                            "$eq": ["interaction", "focused"]
-                                          }
+                                          { "$not": { "$eq": ["enabled", "false"] } },
+                                          { "$eq": ["interaction", "focused"] }
                                         ]
                                       }
                                     ]
@@ -654,32 +641,21 @@
                           "type": "row"
                         },
                         "visible": {
-                          "$or": [
-                            {
-                              "$has": "value"
-                            },
-                            {
-                              "$and": [
-                                {
+                          "$not": {
+                            "$and": [
+                              { "$has": "label" },
+                              { "$not": { "$eq": ["labelPosition", "Above"] } },
+                              { "$not": { "$has": "value" } },
+                              {
+                                "$not": {
                                   "$and": [
-                                    {
-                                      "$not": {
-                                        "$eq": ["enabled", "false"]
-                                      }
-                                    },
-                                    {
-                                      "$eq": ["interaction", "focused"]
-                                    }
+                                    { "$not": { "$eq": ["enabled", "false"] } },
+                                    { "$eq": ["interaction", "focused"] }
                                   ]
-                                },
-                                {
-                                  "$not": {
-                                    "$has": "placeholder"
-                                  }
                                 }
-                              ]
-                            }
-                          ]
+                              }
+                            ]
+                          }
                         },
                         "children": [
                           {
@@ -1037,6 +1013,55 @@
                               },
                               "then": "hug",
                               "else": "fill"
+                            },
+                            "visible": {
+                              "$or": [
+                                { "$has": "value" },
+                                { "$not": { "$has": "placeholder" } }
+                              ]
+                            }
+                          },
+                          {
+                            "type": "text",
+                            "name": "hint",
+                            "text": {
+                              "$field": "placeholder"
+                            },
+                            "font": {
+                              "$token": "body-large",
+                              "verticalAlign": "cap-middle"
+                            },
+                            "color": {
+                              "$var": "placeholderColor"
+                            },
+                            "opacity": {
+                              "$if": {
+                                "$and": [
+                                  {
+                                    "$eq": ["enabled", "false"]
+                                  },
+                                  {
+                                    "$has": "disabledPlaceholderColor"
+                                  }
+                                ]
+                              },
+                              "then": 1,
+                              "else": {
+                                "$if": {
+                                  "$eq": ["enabled", "false"]
+                                },
+                                "then": {
+                                  "$token": "state-disabled-content"
+                                },
+                                "else": 1
+                              }
+                            },
+                            "width": "fill",
+                            "visible": {
+                              "$and": [
+                                { "$not": { "$has": "value" } },
+                                { "$has": "placeholder" }
+                              ]
                             }
                           },
                           {
@@ -1102,74 +1127,6 @@
                             }
                           }
                         ]
-                      },
-                      {
-                        "type": "text",
-                        "name": "hint",
-                        "text": {
-                          "$field": "placeholder"
-                        },
-                        "font": {
-                          "$token": "body-large",
-                          "verticalAlign": "cap-middle"
-                        },
-                        "color": {
-                          "$var": "placeholderColor"
-                        },
-                        "opacity": {
-                          "$if": {
-                            "$and": [
-                              {
-                                "$eq": ["enabled", "false"]
-                              },
-                              {
-                                "$has": "disabledPlaceholderColor"
-                              }
-                            ]
-                          },
-                          "then": 1,
-                          "else": {
-                            "$if": {
-                              "$eq": ["enabled", "false"]
-                            },
-                            "then": {
-                              "$token": "state-disabled-content"
-                            },
-                            "else": 1
-                          }
-                        },
-                        "width": "fill",
-                        "visible": {
-                          "$and": [
-                            {
-                              "$not": {
-                                "$has": "value"
-                              }
-                            },
-                            {
-                              "$has": "placeholder"
-                            },
-                            {
-                              "$or": [
-                                {
-                                  "$and": [
-                                    {
-                                      "$not": {
-                                        "$eq": ["enabled", "false"]
-                                      }
-                                    },
-                                    {
-                                      "$eq": ["interaction", "focused"]
-                                    }
-                                  ]
-                                },
-                                {
-                                  "$eq": ["labelPosition", "Above"]
-                                }
-                              ]
-                            }
-                          ]
-                        }
                       }
                     ]
                   },
@@ -1231,33 +1188,20 @@
             },
             "visible": {
               "$and": [
+                { "$has": "label" },
                 {
                   "$and": [
-                    {
-                      "$eq": ["composable", "OutlinedTextField"]
-                    },
-                    {
-                      "$not": {
-                        "$eq": ["labelPosition", "Above"]
-                      }
-                    }
+                    { "$eq": ["composable", "OutlinedTextField"] },
+                    { "$not": { "$eq": ["labelPosition", "Above"] } }
                   ]
                 },
                 {
                   "$or": [
-                    {
-                      "$has": "value"
-                    },
+                    { "$has": "value" },
                     {
                       "$and": [
-                        {
-                          "$not": {
-                            "$eq": ["enabled", "false"]
-                          }
-                        },
-                        {
-                          "$eq": ["interaction", "focused"]
-                        }
+                        { "$not": { "$eq": ["enabled", "false"] } },
+                        { "$eq": ["interaction", "focused"] }
                       ]
                     }
                   ]

@@ -594,7 +594,18 @@ const DROPPED: readonly {
 ];
 
 /** C3 of #5493 (decision 27): a parameter added to the base that a case does not have is a `null` there too. */
-const ADDED_NULLS = ['time-picker/TimeInput/params/layoutType'];
+const ADDED_NULLS = [
+  'time-picker/TimeInput/params/layoutType',
+  // The outlined fields have a border and no indicator.
+  ...[
+    'text-field/OutlinedTextField',
+    'secure-text-field/OutlinedSecureTextField',
+  ].flatMap((at) =>
+    ['focused', 'unfocused', 'disabled', 'error'].map(
+      (state) => `${at}/params/${state}IndicatorColor`,
+    ),
+  ),
+];
 
 describe('Material 3 (Compose): the resolved code stays what the sheets gave (decision 36 of #5492)', () => {
   const withDrops = DROPPED.map((d) => `${d.type}/${d.kase}`);
