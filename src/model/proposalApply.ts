@@ -60,6 +60,7 @@ import { expandTokenCompletion } from './specCompletion';
 import { expandTokenSuggestions } from './specSuggestions';
 import { fieldOf, findTypeInSpec } from './specLookup';
 import { projectIndex } from './projectIndex';
+import { renamedInChange, type RenamedName } from './renamedNames';
 import type {
   Annotation,
   AnnotationTypeRef,
@@ -1005,6 +1006,8 @@ export type ProposalIssueCode =
  * entities (accepting one of them may resolve it, e.g. the missing parent's position).
  */
 export interface ProposalIssue {
+  /** In a `field-mismatch`: the old name the change writes (stage #5789, decision 26). */
+  readonly renamed?: RenamedName;
   readonly code: ProposalIssueCode;
   /** Entity with the problem (in an invariant's, the `id` of the `InvariantIssue`). */
   readonly id: string;
@@ -1211,6 +1214,28 @@ function validateOutcome(
   return outcome;
 }
 
+/** The accepted changes that write an old name: applying them would lose what they ask, in silence. */
+function renamedIssues(
+  project: Project,
+  changes: readonly Change[],
+  pending: readonly Change[],
+): ProposalIssue[] {
+  return pending.flatMap((c): ProposalIssue[] => {
+    const renamed = renamedInChange(project, changes, c);
+    return renamed
+      ? [
+          {
+            code: 'field-mismatch',
+            id: c.entityId,
+            changeIds: [c.id],
+            related: [],
+            renamed,
+          },
+        ]
+      : [];
+  });
+}
+
 /**
  * Applies the pending accepted changes to a copy and validates it: model invariants, cited
  * specializations and changes that could not be applied. Only new problems count (the ones the
@@ -1285,9 +1310,11 @@ export function validateAccepted(
         : [],
     );
   };
-  const issues: ProposalIssue[] = [];
+  const issues: ProposalIssue[] = renamedIssues(project, p.changes, pending);
+  const reported = new Set(issues.flatMap((i) => i.changeIds));
   const changesById = proposalIndex(p).changes;
   for (const problem of problems) {
+    if (reported.has(problem.changeId)) continue;
     const change = changesById.get(problem.changeId);
     issues.push({
       code: problem.code,
