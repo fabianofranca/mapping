@@ -470,7 +470,7 @@ test('R93.11 — the row menu moves, copies, comments and removes a row', async 
   await expect(
     page.getByRole('menuitem', { name: 'Cite in the comment' }),
   ).toBeDisabled();
-  await page.getByRole('menuitem', { name: 'Comment' }).click();
+  await page.getByRole('menuitem', { name: 'Comment', exact: true }).click();
   const conversation = page.locator('[data-window="conversation"]');
   await expect(conversation).toBeVisible();
   // The window names the row (`on <container> › <field> › <row>`; the Cart row is the 4th, so `#4`).

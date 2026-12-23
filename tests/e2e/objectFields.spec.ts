@@ -65,5 +65,7 @@ test('a subfield has its own actions menu (cite, comment)', async ({ page }) => 
   // "Copy reference" is only offered in a folder (a zip has no project name); the address is covered by the model tests.
   await page.getByRole('button', { name: 'Actions for field label' }).click();
   await expect(page.getByRole('menuitem', { name: 'Cite in the comment' })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'Comment' })).toBeVisible();
+  await expect(
+    page.getByRole('menuitem', { name: 'Comment', exact: true }),
+  ).toBeVisible();
 });
