@@ -421,3 +421,51 @@ describe('TableGrid: an object column (stage #4557, OB7)', () => {
     expect(screen.queryByText('3')).toBeNull();
   });
 });
+
+// Stage #5789, decisions 20 and 55: a yes/no cell shows only its checkbox.
+describe('TableGrid: a yes/no cell', () => {
+  const columns: TableFieldDef['columns'] = [
+    { key: 'name', type: 'string' },
+    { key: 'on', type: 'string' },
+  ];
+  const booleanField: TableFieldDef = { ...field, columns };
+  const booleanRows: TableRow[] = [{ _id: 'r1', name: 'alpha', on: false }];
+  const columnControls: TableGridProps['columnControls'] = {
+    columns: [
+      { id: 'name', name: 'name', type: 'string', fixed: false, required: false },
+      { id: 'on', name: 'on', type: 'boolean', fixed: false, required: false },
+    ],
+    sections: false,
+    onAdd: () => OK,
+    onRename: () => OK,
+    onType: () => OK,
+    onMove: () => OK,
+    onRemove: () => OK,
+    onSectionTitle: () => OK,
+  };
+
+  const setupBoolean = (over: Partial<TableGridProps> = {}) =>
+    setup({ field: booleanField, rows: booleanRows, columnControls, ...over });
+
+  it('keeps its name (column and row) for screen readers only', () => {
+    setupBoolean();
+    const box = screen.getByRole<HTMLInputElement>('checkbox', { name: 'on (alpha)' });
+    expect(box.checked).toBe(false);
+    expect(screen.getByText('on (alpha)').closest('.visually-hidden')).not.toBeNull();
+  });
+
+  it('toggles by a click on the label that fills the cell', async () => {
+    const onSetCell = vi.fn(() => OK);
+    setupBoolean({ onSetCell });
+    const box = screen.getByRole('checkbox', { name: 'on (alpha)' });
+    await userEvent.setup().click(box.closest('label')!);
+    expect(onSetCell).toHaveBeenCalledWith('r1', 'on', true);
+  });
+
+  it('is as narrow as its header: the value text does not widen the column', () => {
+    setupBoolean();
+    expect(width('on')).toBe(
+      fitWidth(measure, { label: 'on', required: false, cells: [] }),
+    );
+  });
+});
