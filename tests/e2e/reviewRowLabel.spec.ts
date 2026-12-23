@@ -101,11 +101,11 @@ test('a deep row keeps its badge whole', async ({ page }) => {
     };
     add('review-row-toggle', '');
     add('decision-mark', '').style.cssText = 'flex:none;width:16px';
-    const badge = add('change-badge', 'Novo');
+    const badge = add('change-badge', 'Changed');
     badge.dataset.kind = 'new';
-    const label = add('review-row-label', 'Anotação Note · Proposed compact and more');
+    const label = add('review-row-label', 'Annotation Note · Proposed compact and more');
     add('review-row-page', 'Page 1');
-    add('flag flag-warn', 'Conflito');
+    add('flag flag-warn', 'Conflict');
     document.body.append(name);
     return {
       cut: badge.scrollWidth - badge.clientWidth,
