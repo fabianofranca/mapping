@@ -214,7 +214,7 @@ describe('text fields: the parameters of decision 27', () => {
       label: 'P',
       value: 'abcde',
       prefix: '$',
-      visualTransformation: 'PasswordVisualTransformation',
+      visualTransformation: 'Password',
     };
     const root = alone('text-field', values);
     expect(textOf(root, 'value')!.text).toBe('\u2022'.repeat(5));

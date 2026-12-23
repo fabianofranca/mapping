@@ -8371,8 +8371,8 @@
               "key": "visualTransformation",
               "label": "visualTransformation",
               "type": "enum",
-              "options": ["None", "PasswordVisualTransformation"],
-              "description": "`PasswordVisualTransformation` hides the value. Empty = `None`."
+              "options": ["None", "Password"],
+              "description": "`Password` hides the value. Empty = `None`."
             },
             {
               "key": "focusedTextColor",
@@ -10447,7 +10447,7 @@
                 },
                 "visualTransformation": {
                   "None": "VisualTransformation.None",
-                  "PasswordVisualTransformation": "PasswordVisualTransformation()"
+                  "Password": "PasswordVisualTransformation()"
                 },
                 "focusedTextColor": {
                   "primary": "MaterialTheme.colorScheme.primary",
@@ -21507,7 +21507,7 @@
               "label": "shape",
               "type": "enum",
               "options": ["none", "extraSmall", "small", "medium", "large", "extraLarge"],
-              "description": "Shape of the search bar when not expanded. When expanded, the shape is always `SearchBarDefaults.fullScreenShape`."
+              "description": "Shape of the search bar when not expanded. When expanded, the shape is always the full-screen default."
             },
             {
               "key": "containerColor",
@@ -21601,7 +21601,7 @@
               "key": "tonalElevation",
               "label": "tonalElevation",
               "type": "number",
-              "description": "When `SearchBarColors.containerColor` is the `surface` color, applies a translucent overlay of the primary color over the container. The higher the elevation (in dp), the darker the color in the light theme and the lighter in the dark theme."
+              "description": "When the container color is `surface`, applies a translucent overlay of the primary color over the container. The higher the elevation (in dp), the darker the color in the light theme and the lighter in the dark theme."
             },
             {
               "key": "shadowElevation",

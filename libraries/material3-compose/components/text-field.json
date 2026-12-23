@@ -727,7 +727,7 @@
                               "$if": {
                                 "$eq": [
                                   "visualTransformation",
-                                  "PasswordVisualTransformation"
+                                  "Password"
                                 ]
                               },
                               "then": {
