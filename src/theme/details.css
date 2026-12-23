@@ -246,9 +246,11 @@
   max-width: 100%;
 }
 
+/* The narrow value column keeps little side padding: a long option ("compact card") fits whole before the ellipsis. */
 .props-value > .segmented .segmented-item:not(.segmented-item-icon) {
   width: 100%;
   min-width: 0;
+  padding: 0 var(--space-0-5);
 }
 
 .props-value > .segmented-invalid .segmented-item {

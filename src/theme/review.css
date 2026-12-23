@@ -2389,13 +2389,10 @@ del.identity-name {
   gap: var(--space-1-5);
 }
 
-/* In the review row the badge is compact: the name column is narrow (the Summary column needs the rest). */
+/* In the review row the badge is compact: the name column is narrow (the Summary column needs the rest). It is never
+   cut; the label gives way. */
 .review-row-name .change-badge {
-  flex: 0 1 auto;
-  min-width: 0;
   padding: 0 var(--space-1);
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* A changed field of the Details in review (stage #5229, RV3, D5): warning background and a left
