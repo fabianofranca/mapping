@@ -3623,6 +3623,7 @@ describe('report (the text of Settings › About › Copy)', () => {
       waitForFunction: async (fn: () => unknown) => {
         if (!(await inPage(fn))) throw new Error('timeout');
       },
+      locator: (selector: string) => ({ last: () => locator(`Settings ${selector}`) }),
       keyboard: {
         press: async (key: string) => {
           log.push(`press ${key}`);
