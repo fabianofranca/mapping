@@ -2,12 +2,17 @@ import { useContext, useId, useState } from 'preact/hooks';
 import { t, type TranslationKey } from '../../i18n';
 import {
   changeLayerId,
+  fieldLabel,
+  fieldOf,
   projectIndex,
+  renamedInChange,
+  renamedType,
   reviewKey,
   summarizeDecisions,
   type Change,
   type Proposal,
   type ProposalIssue,
+  type RenamedName,
   type ReviewTarget,
 } from '../../model';
 import { locale } from '../../store/settings';
@@ -132,10 +137,25 @@ const kindText = (kind: Parameters<typeof entityLabel>[0]) =>
   entityLabel(kind).toLocaleLowerCase();
 
 /**
+ * What a change that writes an old name says (stage #5789, decision 25): the current label of the field
+ * or type and, outside a merge review (which speaks of Ours and Theirs), what to do.
+ */
+export function renamedText(names: ReviewNames, renamed: RenamedName): string {
+  const type = renamedType(names.current, renamed);
+  const field = type && renamed.kind === 'field' ? fieldOf(type, renamed.to) : undefined;
+  const to = field ? fieldLabel(field) : (type?.name ?? renamed.to);
+  const sentence = t(`review.renamed.${renamed.kind}`, { from: renamed.from, to });
+  return isMergeProposal(names.proposal)
+    ? sentence
+    : `${sentence} ${t('review.renamed.redo')}`;
+}
+
+/**
  * Text of a problem in the accepted set. It cites the entity by name (marking, image,
  * layer, annotation, specialization), never by id; with no name anywhere, by kind.
  */
 export function issueText(names: ReviewNames, issue: ProposalIssue): string {
+  if (issue.renamed) return renamedText(names, issue.renamed);
   const name = (id: string | undefined) => {
     if (id === undefined) return '';
     const found = entityName(names, id);
@@ -258,7 +278,7 @@ export function IssueNotices({
     <>
       {issues.map((issue) => (
         <Notice
-          key={`${issue.code}:${issue.id}:${issue.otherId ?? ''}`}
+          key={`${issue.code}:${issue.id}:${issue.otherId ?? ''}:${issue.changeIds.join()}`}
           tone="error"
           size="sm"
           title={t('review.issue.title')}
@@ -290,6 +310,53 @@ export function IssueNotices({
           }
         >
           <span>{issueText(names, issue)}</span>
+        </Notice>
+      ))}
+    </>
+  );
+}
+
+/** The levels whose header lists the old names of its changes: the ones that hold annotations and styles. */
+const RENAMED_LEVELS: ReadonlySet<ReviewTarget['level']> = new Set([
+  'project',
+  'item',
+  'change',
+]);
+
+/**
+ * The old names the changes of the level write, while not accepted: once accepted, the problem of the
+ * accepted set (`IssueNotices`) says the same sentence.
+ */
+function RenamedNotices({
+  target,
+  ids,
+}: {
+  readonly target: ReviewTarget;
+  readonly ids: readonly string[];
+}) {
+  const { review } = useEditor();
+  const names = useReviewNames();
+  const situation = review.derived.situation.value;
+  if (!names || !RENAMED_LEVELS.has(target.level)) return null;
+  const reported = new Set(
+    (review.derived.validation.value?.issues ?? []).flatMap((issue) =>
+      issue.renamed ? issue.changeIds : [],
+    ),
+  );
+  const inLevel = new Set(ids);
+  const { changes } = names.proposal;
+  const sentences = changes.flatMap((c) => {
+    if (!inLevel.has(c.id) || reported.has(c.id) || !situation.get(c.id)?.conflict) {
+      return [];
+    }
+    const renamed = renamedInChange(names.current, changes, c);
+    return renamed ? [renamedText(names, renamed)] : [];
+  });
+  return (
+    <>
+      {[...new Set(sentences)].map((text) => (
+        <Notice key={text} tone="warning" size="sm" title={t('review.flag.conflict')}>
+          <span>{text}</span>
         </Notice>
       ))}
     </>
@@ -845,6 +912,7 @@ function DecisionHeader({ target, whole = null }: ReviewHeaderProps) {
           {t(proposalKey(names.proposal, 'details.decideHint'), { count: ids.length })}
         </p>
       )}
+      <RenamedNotices target={target} ids={ids} />
       <IssueNotices target={target} ids={ids} open={open} />
       {locked && (
         <Notice tone="warning" size="sm" icon="lock" title={t('review.locked.title')}>

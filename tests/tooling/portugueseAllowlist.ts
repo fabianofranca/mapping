@@ -2771,6 +2771,11 @@ export const ANNOTATED_FILES: readonly PathException[] = [
       'shared fixture data asserted by tests/components and tests/model (spec id, names and notice messages)',
   },
   {
+    path: 'tests/components/review/renamedConflict.test.tsx',
+    annotated: true,
+    reason: 'the test checks the pt-BR text of the old-name conflict sentence',
+  },
+  {
     path: 'tests/components/review/concludeReview.test.tsx',
     annotated: true,
     reason:

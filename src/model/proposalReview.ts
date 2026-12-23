@@ -28,6 +28,7 @@ import {
 } from './proposalValues';
 import { perspectiveMoveLocked } from './proposalPerspectives';
 import { projectIndex } from './projectIndex';
+import { renamedInChange, type RenamedName } from './renamedNames';
 import { isRecord } from './refs';
 import type { JsonValue, Project } from './types';
 
@@ -553,6 +554,8 @@ export interface ChangeStatus {
    * overwrites the current value; rejecting keeps it.
    */
   readonly conflict: boolean;
+  /** The old name the change writes (a migration renamed it): a conflict, and it is not applied. */
+  readonly renamed?: RenamedName;
   /** Current value in the shape of `from`/`to`; `undefined` if the entity does not exist. */
   readonly current: JsonValue | undefined;
   /** Geometry or removal of a locked item: accepting is allowed and the lock stays. */
@@ -643,10 +646,12 @@ export function changeStatus(p: Proposal, c: Change, project: Project): ChangeSt
       conflict = !jsonEqual(current, c.from);
     }
   }
+  const renamed = applied ? undefined : renamedInChange(project, p.changes, c);
   return {
     decision,
     applied,
-    conflict,
+    conflict: conflict || renamed !== undefined,
+    ...(renamed ? { renamed } : {}),
     current,
     locked: !applied && lockWarning(c, project),
   };

@@ -726,6 +726,9 @@ export const reviewEnUS = {
   'review.issue.missingSpecialization':
     '{name} uses a specialization that would not be applied.',
   'review.issue.doesNotFit': 'The change to {name} no longer fits the current project.',
+  'review.renamed.field': 'The field "{from}" is now "{to}".',
+  'review.renamed.type': 'The type "{from}" is now "{to}".',
+  'review.renamed.redo': 'Reject this change or ask the agent to redo it.',
   'review.issue.gone':
     'The target of this change ({entity}) no longer exists in the current project.',
   'review.issue.closed':
@@ -1626,6 +1629,9 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.issue.missingSpecialization':
     '{name} usa uma especialização que não ficaria aplicada.',
   'review.issue.doesNotFit': 'A alteração em {name} não cabe mais no projeto atual.',
+  'review.renamed.field': 'O campo "{from}" agora se chama "{to}".',
+  'review.renamed.type': 'O tipo "{from}" agora se chama "{to}".',
+  'review.renamed.redo': 'Rejeite esta alteração ou peça ao agente para refazê-la.',
   'review.issue.gone':
     'O alvo desta alteração ({entity}) não existe mais no projeto atual.',
   'review.issue.closed':

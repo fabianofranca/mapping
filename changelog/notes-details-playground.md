@@ -11,6 +11,7 @@
 
 ## Corrigido
 
+- A pending proposal that uses a type id or a field name that an update of the specialization renamed now shows the change in conflict and says the new name, instead of applying the old one without a word.
 - The "no images yet" message no longer covers a canvas that has notes, markings or arrows; it shows only on an empty one.
 - A yes/no column of a custom table shows only its checkbox, so it is as narrow as its header; screen readers still hear the column and row.
 - The tag field no longer passes the right edge of the Details panel.
