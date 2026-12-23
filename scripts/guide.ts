@@ -245,7 +245,7 @@ function guideTexts(): unknown {
 function shortcutRows(): string {
   const order = (id: ToolWindowId) =>
     WINDOW_NUMBER[id] === 0 ? 10 : (WINDOW_NUMBER[id] ?? 11);
-  // The windows without a number (Conversation) have no shortcut: they stay out of the table.
+  // The windows without a number (Comment) have no shortcut: they stay out of the table.
   const windows = TOOL_WINDOWS.filter((id) => WINDOW_NUMBER[id] !== null).sort(
     (a, b) => order(a) - order(b),
   );

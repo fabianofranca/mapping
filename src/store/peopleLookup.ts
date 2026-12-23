@@ -12,14 +12,14 @@ import {
 // people directory (#4146). The canvas, the layout hook, the Proposed view and the previews read it, so a mention
 // draws `@Name` and a `person` field draws its names, measured as drawn. The drawing cache compares the lookup by
 // identity: it changes only when a name does (a profile renamed or added, an author's name changed), never on an
-// unrelated change of a profile or a conversation.
+// unrelated change of a profile or a comment.
 
 /** The lookup of a project with no people (and of no project): nobody is known, so the email shows. */
 export const NO_PEOPLE_LOOKUP: PeopleLookup = new Map();
 
 const NO_LOOKUP: ReadonlySignal<PeopleLookup> = signal(NO_PEOPLE_LOOKUP);
 
-/** Where the people come from: the session's people (`session.people.list`) and conversations (`session.threads.list`). */
+/** Where the people come from: the session's people (`session.people.list`) and comments (`session.threads.list`). */
 export interface PeopleLookupSources {
   readonly people: ReadonlySignal<readonly Person[]>;
   readonly threads: ReadonlySignal<readonly Thread[]>;

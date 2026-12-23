@@ -272,7 +272,7 @@
   background: var(--color-accent);
 }
 
-/* Right column: Details on top and Conversation below share the same width (stage #1881). */
+/* Right column: Details on top and Comment below share the same width (stage #1881). */
 .conversation-empty {
   margin: 0;
   padding: var(--space-3);

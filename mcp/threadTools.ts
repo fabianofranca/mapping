@@ -4,8 +4,8 @@ import { z } from 'zod';
 import type { Threads } from './threads';
 import { WAIT_DEFAULT_SECONDS, WAIT_MAX_SECONDS } from './threads';
 
-// The conversation tools (Comments stage, CM6). The server reads the inbox, opens
-// conversations and replies with the `after` guard; it never resolves, reopens or deletes.
+// The comment tools (Comments stage, CM6). The server reads the inbox, opens
+// comments and replies with the `after` guard; it never resolves, reopens or deletes.
 
 type Json = Record<string, unknown>;
 

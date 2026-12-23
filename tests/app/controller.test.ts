@@ -891,7 +891,7 @@ describe('change proposals (stage 4)', () => {
   });
 });
 
-describe('anchored conversations (stage Comments)', () => {
+describe('anchored comments (stage Comments)', () => {
   const ME = { name: 'Mary Allen', email: 'mary@example.com' };
   const open = sampleThread({ id: 'T1' });
   const resolved = sampleThread({ id: 'T2', resolved: { by: ME, at: T3 } });
@@ -956,7 +956,7 @@ describe('anchored conversations (stage Comments)', () => {
     expect(second.session.threads.problems.value.map((p) => p.id)).toEqual(['broken']);
   });
 
-  it('a folder project opens with the folder conversations and writes where the file is', async () => {
+  it('a folder project opens with the folder comments and writes where the file is', async () => {
     await withIdentity();
     const root = folderWith({ 'mapping.json': serialize(sampleProject()) });
     root.put('comments/T1.json', serializeThread(open));

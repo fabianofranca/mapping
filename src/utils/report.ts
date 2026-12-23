@@ -140,8 +140,8 @@ export interface DiagnosticsInfo {
   readonly pendingSave: boolean | null;
 }
 
-/** Build, channel and schema, one per line (also the About "Copy"). */
-export function formatBuildInfo(
+/** Build, channel and schema, one per line. */
+function formatBuildInfo(
   info: Pick<DiagnosticsInfo, 'build' | 'channel' | 'schema' | 'remoteImageOrigins'>,
 ): string {
   const lines = [
@@ -205,6 +205,7 @@ export function formatDiagnosticsReport(
     .join('\n\n');
 }
 
+/** Only for tests. */
 export function clearReportedErrors(): void {
   log.value = [];
   total.value = 0;

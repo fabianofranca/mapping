@@ -120,7 +120,7 @@ describe('Composer › draft and sending', () => {
     await waitFor(() => expect(harness.ui.threadDrafts.value.size).toBe(0));
   });
 
-  it('sending a new conversation shows it in the Conversation window', async () => {
+  it('sending a new comment shows it in the Comment window', async () => {
     const harness = mount({ kind: 'new', anchor: { kind: 'marking', id: 'M1' } });
     hideToolWindow('conversation');
     const editor = screen.getByRole('textbox');

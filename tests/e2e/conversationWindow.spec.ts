@@ -4,7 +4,7 @@ import { addContainer, createMarking, serialize } from '../../src/model';
 import { blocksPng } from './png';
 import { projectWithLayer } from '../support/projectWithLayer';
 
-// Stage #1881, phase CV1: the Conversation window stacked under Details in the right column.
+// Stage #1881, phase CV1: the Comment window stacked under Details in the right column.
 
 const NOW = '2026-11-18T12:00:00.000Z';
 
@@ -44,7 +44,7 @@ async function open(page: Page, width: number): Promise<void> {
 }
 
 for (const width of [900, 1280]) {
-  test(`Details and Conversation stack, no horizontal scroll, at ${width}x720`, async ({
+  test(`Details and Comment stack, no horizontal scroll, at ${width}x720`, async ({
     page,
   }) => {
     await open(page, width);

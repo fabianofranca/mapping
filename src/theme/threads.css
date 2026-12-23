@@ -325,7 +325,7 @@
   font: var(--t-text-small);
 }
 
-/* Conversation window (stage #1881, CV2): anchor line, thread and composer share the body. */
+/* Comment window (stage #1881, CV2): anchor line, thread and composer share the body. */
 .conversation-view {
   display: flex;
   flex-direction: column;

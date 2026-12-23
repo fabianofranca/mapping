@@ -73,7 +73,7 @@ export interface ProposeArgs {
   readonly origin?: string | undefined;
   readonly author?: string | undefined;
   readonly supersedes?: string | undefined;
-  /** Conversation the proposal links to (reference `c/…`): becomes an agent message with `proposal`. */
+  /** Comment the proposal links to (reference `c/…`): becomes an agent message with `proposal`. */
   readonly thread?: string | undefined;
   readonly operations: readonly Operation[];
 }
@@ -99,7 +99,7 @@ export class Proposals {
       throw new ToolError('invalid-title', 'the proposal needs a title');
     }
     const location = await findProject(this.roots, args.project);
-    // The conversation is checked BEFORE any write: if it does not exist or is resolved, the
+    // The comment is checked BEFORE any write: if it does not exist or is resolved, the
     // refusal leaves nothing on disk.
     const linked =
       args.thread === undefined

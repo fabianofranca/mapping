@@ -362,7 +362,7 @@ export function CommentsWindow() {
   const { ui, review, derived } = editor;
   const access = useAccess();
   const del = useDeleteThread();
-  // The rows resolve against every page (a conversation on another page is not an orphan); the
+  // The rows resolve against every page (a comment on another page is not an orphan); the
   // click opens the page of the item first.
   const project = review.derived.shownAcrossPages.value;
   if (!project) return null;
@@ -370,7 +370,7 @@ export function CommentsWindow() {
   const unread = derived.threads.unreadIds.value;
   const chosen = selectedThreadId(ui);
   const choose = (thread: Thread) => {
-    // In the review a row only opens the conversation in the window: the selection stays (decision 14).
+    // In the review a row only opens the comment in the window: the selection stays (decision 14).
     if (access.reviewing) {
       showConversation(ui, thread.id);
       showAndFocusToolWindow('conversation');

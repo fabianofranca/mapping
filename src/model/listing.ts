@@ -46,9 +46,7 @@ export function layerSections(
 }
 
 /** The markings without a parent per container (`null` = the canvas), in project order: one pass, not one per container. */
-export function groupRootsByContainer(
-  roots: readonly Marking[],
-): Map<string | null, Marking[]> {
+function groupRootsByContainer(roots: readonly Marking[]): Map<string | null, Marking[]> {
   const byContainer = new Map<string | null, Marking[]>();
   for (const root of roots) {
     const group = byContainer.get(root.containerId);

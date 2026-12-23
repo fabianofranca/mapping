@@ -158,12 +158,12 @@ export function showAndFocusToolWindow(
 
 /**
  * Focus target when leaving the review (stage #515, FN1): leaving removes the clicked button from the screen
- * (the review strip), so focus goes to the composer field of the open conversation in the Conversation
+ * (the review strip), so focus goes to the composer field of the open comment in the Comment
  * window (stage #1881); without one, to the proposal button (Review or Continue) in the
  * Proposals window, if it is open; otherwise, to the canvas.
  */
 export function reviewExitTarget(proposalId: string | null): HTMLElement | null {
-  // The Conversation window open on a conversation the person can answer: its composer field
+  // The Comment window open on a comment the person can answer: its composer field
   // (stage #1881, decision 19). The field only exists in that case.
   const composer = document.querySelector<HTMLElement>(
     '[data-window="conversation"] [data-composer-field]',
@@ -181,7 +181,7 @@ export function reviewExitTarget(proposalId: string | null): HTMLElement | null 
 
 /**
  * Where focus goes after Reject on the canvas (stage #1932, decision 18): the composer of the open
- * conversation, or the Conversation window itself when the person cannot reply.
+ * comment, or the Comment window itself when the person cannot reply.
  */
 export function conversationFocusTarget(): HTMLElement | null {
   const win = document.querySelector<HTMLElement>('[data-window="conversation"]');

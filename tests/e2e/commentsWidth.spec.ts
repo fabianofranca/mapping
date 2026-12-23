@@ -9,7 +9,7 @@ import JSZip from 'jszip';
 const EXAMPLE_ZIP = 'examples/full-example.zip';
 const FIRST_THREAD = 'comments/5d0e8a41-2c7b-4f1e-9a63-b8c1d4e7f902.json';
 
-/** The example with a 4th open conversation (copy of the first, long anchor and unread). */
+/** The example with a 4th open comment (copy of the first, long anchor and unread). */
 async function exampleWithFourThreads(): Promise<Buffer> {
   const zip = await JSZip.loadAsync(readFileSync(EXAMPLE_ZIP));
   const first = JSON.parse(await zip.file(FIRST_THREAD)!.async('string')) as {
@@ -134,7 +134,7 @@ test.describe('initial height of the bottom window (900 × 720, no saved height)
   });
 });
 
-test.describe('anchor of the resolved conversation (900 × 720)', () => {
+test.describe('anchor of the resolved comment (900 × 720)', () => {
   test.use({ viewport: { width: 900, height: 720 } });
 
   for (const status of ['Resolved', 'All'] as const) {

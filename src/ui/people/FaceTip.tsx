@@ -28,6 +28,7 @@ function FaceButton({ name, children }: Omit<FaceTipProps, 'compact'>) {
   return (
     <span ref={root} class="face-tip" onFocusOut={() => setPinned(false)}>
       <Tooltip label={name} open={pinned} onDismiss={() => setPinned(false)}>
+        {/* Exception to Button: the face is the button (docs/DESIGN-SYSTEM.md, "Loose buttons") */}
         <button
           type="button"
           class="face-tip-button"

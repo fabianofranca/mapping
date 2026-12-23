@@ -245,7 +245,7 @@ describe.each(['pt-BR', 'en-US'] as const)('Comments window (%s)', (lang) => {
     ).toBeTruthy();
   });
 
-  it('choosing the row selects the thread and the item, and opens the Conversation window', async () => {
+  it('choosing the row selects the thread and the item, and opens the Comment window', async () => {
     const { user, harness } = await mount();
     const label = anchorLabel(harness.project(), WAITING_HUMAN.anchor);
     await user.click(
@@ -494,7 +494,7 @@ describe('delete threads in bulk', () => {
 });
 
 describe('proposal review (decisions 14 and 26)', () => {
-  it('no notice, no Delete conversations, no row menu', async () => {
+  it('no notice, no Delete comments, no row menu', async () => {
     const { harness } = await mount([WAITING_HUMAN]);
     act(() => {
       harness.store.setReviewing('R');
@@ -510,7 +510,7 @@ describe('proposal review (decisions 14 and 26)', () => {
     expect(ids()).toEqual(['ta']);
   });
 
-  it('a row opens the conversation in the window without changing the selection', async () => {
+  it('a row opens the comment in the window without changing the selection', async () => {
     const { harness, user } = await mount([WAITING_HUMAN]);
     act(() => {
       harness.store.setReviewing('R');
