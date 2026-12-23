@@ -853,8 +853,6 @@ export const ptBR: Dictionary = {
   'comments.statusBar.openOne': '1 comentário aberto',
   'comments.statusBar.awaiting': '{open} · {count} aguardando agente',
   'comments.statusBar.tip': 'Abrir a janela Comentários',
-  'comments.new': 'Novo comentário',
-  'comments.newNoSelection': 'Selecione um item ou use Comentar aqui no canvas',
   'comments.empty': 'Nenhum comentário ainda.',
   'comments.emptyFiltered': 'Nenhum comentário com esses filtros.',
   'comments.row.open': 'Abrir o comentário em {anchor}',

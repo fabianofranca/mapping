@@ -10,6 +10,7 @@ import { composingAnchor } from '../../src/store/threadUi';
 import { selectItems, setEditing } from '../../src/store/ui';
 import { CanvasContextMenu } from '../../src/ui/CanvasContextMenu';
 import { EditorContext } from '../../src/ui/EditorContext';
+import { Icon } from '../../src/ui/icons';
 import { sampleProject } from '../model/fixtures';
 import { pagesProject } from '../store/pageHarness';
 import { createHarness, type Harness } from './harness';
@@ -43,6 +44,15 @@ describe('Canvas bar', () => {
 });
 
 describe('Comment button', () => {
+  it('draws the same glyph as the comment windows (chat)', async () => {
+    const glyph = render(<Icon name="chat" />).container.innerHTML;
+    cleanup();
+    const h = await setup();
+    mount(h, <CommentButton />);
+    const button = screen.getByRole('button', { name: t('comments.add') });
+    expect(button.querySelector('svg')?.outerHTML).toBe(glyph);
+  });
+
   it('checks Comments and arms the click; again, disarms', async () => {
     const h = await setup();
     mount(h, <CommentButton />);

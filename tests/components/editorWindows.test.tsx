@@ -16,6 +16,7 @@ import {
 import { EditorWindows } from '../../src/app/EditorWindows';
 import { Breadcrumbs } from '../../src/ui/Breadcrumbs';
 import { EditorContext } from '../../src/ui/EditorContext';
+import { Icon } from '../../src/ui/icons';
 import { Minimap } from '../../src/ui/Minimap';
 import { StatusBar } from '../../src/ui/StatusBar';
 import { ToolStrip } from '../../src/ui/ToolStrip';
@@ -23,6 +24,7 @@ import { ToolWindow } from '../../src/ui/ToolWindow';
 import { ZoomField } from '../../src/ui/ZoomField';
 import { BUILD_ID } from '../../src/utils/build';
 import { sampleProject } from '../model/fixtures';
+import { sampleThread } from '../model/threadFixtures';
 import { createHarness, type Harness } from './harness';
 
 // Structure of the desktop editor (R4): strips, windows, breadcrumbs, status bar,
@@ -124,6 +126,31 @@ describe('strips and windows', () => {
       screen.getByRole('button', { name: t('window.closeWindow', { name: title }) }),
     );
     expect(isToolWindowOpen('tree')).toBe(false);
+  });
+});
+
+describe('one icon for comments', () => {
+  it('draws the same glyph on both strips and on the status bar', async () => {
+    const glyph = render(<Icon name="chat" />).container.innerHTML;
+    cleanup();
+    const harness = createHarness(sampleProject());
+    await harness.context.session.threads.create(sampleThread({ id: 'oa' }));
+    const { container } = withContext(
+      harness,
+      <>
+        <ToolStrip side="left" />
+        <ToolStrip side="right" />
+        <StatusBar />
+      </>,
+    );
+    const drawn = [
+      container.querySelector('[data-strip-window="comments"] svg'),
+      container.querySelector('[data-strip-window="conversation"] svg'),
+      screen
+        .getByRole('button', { name: new RegExp(t('comments.statusBar.openOne')) })
+        .querySelector('svg'),
+    ];
+    expect(drawn.map((svg) => svg?.outerHTML)).toEqual([glyph, glyph, glyph]);
   });
 });
 
