@@ -193,6 +193,23 @@ describe('a number field with suggestions', () => {
     expect(selected()).toEqual([]);
   });
 
+  it('a typed number outside the list opens with no active item: Enter keeps it', async () => {
+    const { input, onSet, user } = setup({ initial: 14 });
+    await user.clear(input);
+    await user.type(input, '18{Enter}');
+    onSet.mockClear();
+    await user.click(input);
+    await user.keyboard('{ArrowDown}');
+    expect(activeLabel(input)).toBeNull();
+    await user.keyboard('{Enter}');
+    expect(input.value).toBe('18');
+    expect(onSet).not.toHaveBeenCalledWith(14);
+    await user.click(input);
+    // ↓ opens with none, and the next ↓ gives the first number.
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    expect(activeLabel(input)).toBe('10');
+  });
+
   it('read-only, the arrow is disabled and no key opens', () => {
     const { input } = setup({ readOnly: true });
     expect(arrow().disabled).toBe(true);
