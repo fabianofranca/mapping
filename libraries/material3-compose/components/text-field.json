@@ -725,10 +725,7 @@
                             "name": "value",
                             "text": {
                               "$if": {
-                                "$eq": [
-                                  "visualTransformation",
-                                  "Password"
-                                ]
+                                "$eq": ["visualTransformation", "Password"]
                               },
                               "then": {
                                 "$slice": [
