@@ -1258,8 +1258,15 @@ function followedCopy(
   return { ...followed, placement: snapPlacement({ ...copy.placement, scale }) };
 }
 
+/** The copied mirror as its original in the target is now; anything else as it was copied. */
+function asFollowed(p: Project, c: ProjectContainer): ProjectContainer {
+  if (!isMirror(c)) return c;
+  const original = projectIndex(p).containers.get(c.mirrorOf as string);
+  return original && !isMirror(original) ? followedCopy(c, original) : c;
+}
+
 /**
- * The link of a pasted mirror (decision 15): to the original in the target, following it; else to the copy of
+ * The link of a pasted mirror (decision 15): to the original in the target (`asFollowed` sized it); else to the copy of
  * the original that comes in the same paste; else it becomes a plain container without a file.
  */
 function relinkedMirror(
@@ -1270,7 +1277,7 @@ function relinkedMirror(
   if (!isMirror(copy)) return copy;
   const originalId = copy.mirrorOf as string;
   const original = projectIndex(p).containers.get(originalId);
-  if (original && !isMirror(original)) return followedCopy(copy, original);
+  if (original && !isMirror(original)) return copy;
   const pasted = newContainers.get(originalId);
   return pasted === undefined ? unmirrored(copy) : { ...copy, mirrorOf: pasted };
 }
@@ -1283,17 +1290,19 @@ function inMirrorUnits(
   newContainers: ReadonlyMap<string, string>,
 ): Marking[] {
   const after = new Map(pasted.filter(isMirror).map((c) => [c.id, c] as const));
+  // Only what was copied inside the mirror is in its old pixels; what lands in it now is already converted.
+  const held = new Map(snapshot.markings.map((m) => [m.id, m.containerId] as const));
   const resized = new Map(
     snapshot.containers.flatMap((before) => {
       const id = newContainers.get(before.id) as string;
       const now = after.get(id);
       const same = !now || (now.width === before.width && now.height === before.height);
-      return same ? [] : [[id, { before, now }] as const];
+      return same ? [] : [[before.id, { before, now }] as const];
     }),
   );
   if (resized.size === 0) return markings;
   return markings.map((m) => {
-    const size = resized.get(m.containerId ?? '');
+    const size = resized.get(held.get(m.id) ?? '');
     return size ? { ...m, rect: scaleRect(m.rect, size.before, size.now) } : m;
   });
 }
@@ -1307,13 +1316,18 @@ function pastedGroup(
   files: ReadonlyMap<string, string>,
   options: PasteOptions,
 ): PasteResult {
-  const src = snapshotProject(p, snapshot);
+  // The mirrors take their original's size before the block is cleared off the page's containers.
+  const sized = {
+    ...snapshot,
+    containers: snapshot.containers.map((c) => asFollowed(p, c)),
+  };
+  const src = snapshotProject(p, sized);
   const box = boundingBox(snapshot.roots.map((r) => footprintOf(src, r))) as Rect;
-  const shift = blockShift(p, snapshot, where.pageId, box, where.corner(box));
+  const shift = blockShift(p, sized, where.pageId, box, where.corner(box));
   const newContainers = new Map(
     snapshot.containers.map((c) => [c.id, ids.newId()] as const),
   );
-  const pasted = snapshot.containers.map((c) =>
+  const pasted = sized.containers.map((c) =>
     relinkedMirror(
       p,
       copiedContainer(c, {

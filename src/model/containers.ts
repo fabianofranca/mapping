@@ -641,13 +641,16 @@ function requireResizable(
 ): void {
   const ids = withMirrorIds(p, new Set([containerId]));
   const bounds = imagePixelRect(size);
-  for (const id of ids) {
-    requireUnlocked(canEditImagePlacement(p, id));
-    const outside = p.markings.find(
-      (m) =>
-        m.containerId === id && !containsRect(bounds, m.rect) && !mayLieOutside(p, m),
-    );
-    if (outside) fail('rect-out-of-image', outside.id, { containerId: id });
+  for (const id of ids) requireUnlocked(canEditImagePlacement(p, id));
+  // One pass for the container and all its mirrors.
+  const outside = p.markings.find(
+    (m) =>
+      ids.has(m.containerId ?? '') &&
+      !containsRect(bounds, m.rect) &&
+      !mayLieOutside(p, m),
+  );
+  if (outside) {
+    fail('rect-out-of-image', outside.id, { containerId: outside.containerId as string });
   }
   const resized = {
     ...p,
@@ -1097,7 +1100,7 @@ function rescaledOne(
 function rescaleMarkings(
   markings: readonly Marking[],
   image: ProjectContainer,
-  next: ImageFile,
+  next: Pick<ImageFile, 'width' | 'height'>,
   needsReview: boolean,
   minSizeOf?: (markingId: string) => Size | null,
   /** A laid-out child (the edge rule, D1): scaled with the rest, but not pulled back inside the new image. */
@@ -1176,7 +1179,7 @@ interface Resize {
 function replacedPlacement(
   p: Project,
   image: ProjectContainer,
-  next: ImageFile,
+  next: Pick<ImageFile, 'width' | 'height'>,
 ): Placement {
   const scale = (image.placement.scale * image.width) / next.width;
   const placement: Placement = snapPlacement({ ...image.placement, scale });
@@ -1216,6 +1219,43 @@ function rescaledRoutes(
   return {
     arrows,
     perspectives: withMovedPerspectivePoints(p.perspectives, scaledIds, move),
+  };
+}
+
+/**
+ * A mirror that a proposal resizes through its original, with no change of its own (a mirror created after the
+ * proposal): the markings `markingIds`, still in its old pixels, are converted as `replaceContainer` converts
+ * them. Locks are not asked, as nowhere else in a proposal; `followOriginals` copies the settings afterwards.
+ */
+export function rescaledMirrorSpace(
+  p: Project,
+  mirrorId: string,
+  next: Pick<ImageFile, 'width' | 'height'>,
+  markingIds: ReadonlySet<string>,
+  minSizeOf?: (markingId: string) => Size | null,
+): Project {
+  const mirror = findById(p.containers, mirrorId);
+  const own = p.markings.filter((m) => markingIds.has(m.id));
+  const rescaled = rescaleMarkings(
+    own,
+    mirror,
+    next,
+    !isSameAspect(mirror, next),
+    minSizeOf,
+    (m) => mayLieOutside(p, m),
+  );
+  const placement = replacedPlacement(p, mirror, next);
+  const { width, height } = next;
+  return {
+    ...p,
+    containers: updateById(p.containers, mirrorId, (c) => ({
+      ...c,
+      width,
+      height,
+      placement,
+    })),
+    markings: p.markings.map((m) => rescaled.get(m.id) ?? m),
+    ...rescaledRoutes(p, markingIds, width / mirror.width, height / mirror.height),
   };
 }
 

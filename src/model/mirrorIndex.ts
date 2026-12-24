@@ -3,6 +3,7 @@
 // without mirrors pays one pass over its containers per version. A leaf module: `containers.ts` imports it.
 import { fail } from './errors';
 import { isMirror, sameSettings, withSettings } from './mirrorInvariants';
+import { projectIndex } from './projectIndex';
 import type { Project, ProjectContainer } from './types';
 
 type Index = ReadonlyMap<string, readonly ProjectContainer[]>;
@@ -39,14 +40,12 @@ export function mirrorsOf(
 }
 
 /** The original of a mirror; `null` when the container is not a mirror (or does not exist). */
-export function mirrorSource(
-  p: Pick<Project, 'containers'>,
-  containerId: string,
-): ProjectContainer | null {
+export function mirrorSource(p: Project, containerId: string): ProjectContainer | null {
   if (!hasMirrors(p)) return null;
-  const originalId = p.containers.find((c) => c.id === containerId)?.mirrorOf;
+  const { containers } = projectIndex(p);
+  const originalId = containers.get(containerId)?.mirrorOf;
   if (originalId == null) return null;
-  return p.containers.find((c) => c.id === originalId) ?? null;
+  return containers.get(originalId) ?? null;
 }
 
 /** The ids with those of their mirrors: what goes away when they are deleted (decision 6). */
@@ -66,12 +65,9 @@ export function requireNotMirror(c: ProjectContainer): void {
 }
 
 /** The mirrors of `originalId` with its size and settings; `p` itself when nothing changes. */
-export function followOriginal<P extends Pick<Project, 'containers'>>(
-  p: P,
-  originalId: string,
-): P {
+export function followOriginal<P extends Project>(p: P, originalId: string): P {
   if (mirrorsOf(p, originalId).length === 0) return p;
-  const original = p.containers.find((c) => c.id === originalId);
+  const original = projectIndex(p).containers.get(originalId);
   if (!original) return p;
   return {
     ...p,
@@ -84,7 +80,7 @@ export function followOriginal<P extends Pick<Project, 'containers'>>(
 }
 
 /** `followOriginal` for every original: after a path that rebuilds containers (a proposal, a restore). */
-export function followOriginals<P extends Pick<Project, 'containers'>>(p: P): P {
+export function followOriginals<P extends Project>(p: P): P {
   let next = p;
   for (const id of indexOf(p.containers).keys()) next = followOriginal(next, id);
   return next;

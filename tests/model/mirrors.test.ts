@@ -417,6 +417,98 @@ describe('copies (decision 15)', () => {
   });
 });
 
+describe('review fixes: a resized original', () => {
+  const wide = { file: 'images/wide.jpg', width: 4000, height: 6000 };
+  const reshaped = (p: Project) =>
+    replaceContainer(p, 'I1', wide, { confirmAspectChange: true });
+  const flags = (p: Project) => [marking(p, 'D').rect, marking(p, 'D').needsReview];
+
+  it('a proposal that changes the aspect flags the markings of the mirrors', () => {
+    const base = mirrored();
+    const after = reshaped(base);
+    const applied = patchProject(base, computeChanges(base, after));
+    expect(applied.problems).toEqual([]);
+    expect(flags(applied.project)).toEqual(flags(after));
+  });
+
+  it('a proposal rescales the markings of a mirror created after it', () => {
+    const changes = computeChanges(sampleProject(), reshaped(sampleProject()));
+    const applied = patchProject(mirrored(), changes);
+    expect(applied.problems).toEqual([]);
+    expect(flags(expectValid(applied.project))).toEqual(flags(reshaped(mirrored())));
+  });
+
+  const paste = (
+    into: Project,
+    snapshot: ReturnType<typeof copySnapshot>,
+    point: { x: number; y: number },
+  ) =>
+    pasteItems(
+      into,
+      snapshot,
+      { kind: 'canvas', pageId: into.pages[0]!.id, point },
+      ids(),
+      FILES,
+    );
+
+  it('a pasted mirror clears the containers with the size it follows', () => {
+    const snapshot = copySnapshot(mirrored(), [{ kind: 'i', id: 'R' }]);
+    const into = reshaped(mirrored());
+    const point = { x: 100000, y: 100000 };
+    const first = paste(into, snapshot, point);
+    const { placement } = image(first.project, first.roots[0]!.id);
+    const before = image(mirrored(), 'R');
+    const below = addContainer(into, {
+      id: 'N',
+      file: 'images/n.jpg',
+      width: 100,
+      height: 100,
+    });
+    const y = placement.y + before.height * before.placement.scale + 10;
+    const crowded = {
+      ...below,
+      containers: below.containers.map((c) =>
+        c.id === 'N' ? { ...c, placement: { x: placement.x, y, scale: 1 } } : c,
+      ),
+    };
+    expectValid(expectValid(crowded) && paste(crowded, snapshot, point).project);
+  });
+
+  it('a marking pasted into a resized mirror copy is scaled once', () => {
+    const base = mirrored();
+    const host = image(base, 'I2');
+    let from = createPage(base, { id: 'G2', name: 'Two' });
+    from = createMirror(from, 'I1', {
+      id: 'R2',
+      pageId: 'G2',
+      placement: { ...host.placement },
+    });
+    from = createMarking(from, {
+      id: 'X',
+      containerId: 'I2',
+      rect: { x: 100, y: 100, width: 200, height: 100 },
+    });
+    const snapshot = copySnapshot(from, [
+      { kind: 'i', id: 'R2' },
+      { kind: 'm', id: 'X' },
+    ]);
+    const bigger = { file: 'images/big.jpg', width: 8000, height: 6000 };
+    const run = (into: Project) => {
+      const result = paste(into, snapshot, { x: 100000, y: 100000 });
+      const [mirror, x] = result.roots.map((r) => r.id);
+      const landed = marking(result.project, x!);
+      expect(landed.containerId).toBe(mirror);
+      const { placement } = image(result.project, mirror!);
+      return { rect: landed.rect, scale: placement.scale };
+    };
+    const same = run(from);
+    const resized = run(replaceContainer(from, 'I1', bigger));
+    expect(resized.scale).toBeCloseTo(same.scale / 2);
+    expect(resized.rect.width).toBe(same.rect.width * 2);
+    expect(resized.rect.height).toBe(same.rect.height * 2);
+  });
+});
+
 describe('variants, lock, background and suggestions', () => {
   it('a mirror never joins a variant group (decision 16)', () => {
     for (const [a, b] of [
