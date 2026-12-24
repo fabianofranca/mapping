@@ -3,10 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import {
-  parseSpec,
-  SPEC_NUMBER_SUGGESTIONS_FORMAT_VERSION,
-} from '../../src/model/spec';
+import { parseSpec, SPEC_NUMBER_SUGGESTIONS_FORMAT_VERSION } from '../../src/model/spec';
 import { writtenSpec } from '../../src/model/serialization';
 import { diffSpecs } from '../../src/model/specVersions';
 import { checkSimpleValue } from '../../src/model/fieldValues';
