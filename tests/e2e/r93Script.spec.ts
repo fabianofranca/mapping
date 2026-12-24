@@ -345,7 +345,7 @@ test('R93.9 — the control opens the window at the field', async () => {
 });
 
 test('R93.10 — Alt+Enter adds a row and dragging a row is one undo entry', async () => {
-  await win().getByLabel('Label (Row 2)').click();
+  await win().getByLabel('name (Row 1)').click();
   await page.keyboard.press('Alt+Enter');
   await expect(win().locator('[data-row-id]')).toHaveCount(2);
   await expect(win().getByLabel('name (Row 2)')).toBeFocused();
