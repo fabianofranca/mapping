@@ -720,7 +720,7 @@
       "rect": {
         "x": 16,
         "y": 480,
-        "width": 122,
+        "width": 128,
         "height": 48
       },
       "needsReview": false,
@@ -1701,7 +1701,9 @@
       "values": {
         "enabled": "true",
         "contentText": "Order again",
-        "composable": "FilledTonalButton"
+        "composable": "FilledTonalButton",
+        "width": "fixed",
+        "fixedWidth": 128
       },
       "entries": []
     },

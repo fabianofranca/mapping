@@ -702,7 +702,7 @@
       "rect": {
         "x": 16,
         "y": 480,
-        "width": 122,
+        "width": 128,
         "height": 48
       },
       "needsReview": false,
@@ -1622,7 +1622,9 @@
       "values": {
         "label": "Order again",
         "style": "tonal",
-        "enabled": "true"
+        "enabled": "true",
+        "width": "fixed",
+        "fixedWidth": 128
       },
       "entries": []
     },
