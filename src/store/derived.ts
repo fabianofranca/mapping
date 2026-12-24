@@ -212,6 +212,16 @@ export interface EditorDerived {
    */
   paintDrawingsOf(p: Project | null): ComponentDrawings;
   /**
+   * The mirror containers of `p` (mirror id → original id, stage #5513): the same map while the
+   * `containers` array does not change, and one shared empty map without mirrors.
+   */
+  mirrorsOf(p: Project | null): ReadonlyMap<string, string>;
+  /**
+   * The markings of `drawings` whose drawing may appear over their containers in `p` (the rules of
+   * `drawnMarkings`, without the structural ones): for what is painted beyond the project in view.
+   */
+  drawnAmong(drawings: ComponentDrawings, p: Project): ReadonlySet<string>;
+  /**
    * Markings whose drawing is visible: they have a drawing, the image is a container without a file
    * or the person
    * turned on "draw over photos", and their visibility is not `hidden`.
@@ -411,6 +421,25 @@ export function drawnIds(
   }
   return result;
 }
+const NO_MIRRORS: ReadonlyMap<string, string> = new Map();
+const mirrorMaps = new WeakMap<
+  readonly ProjectContainer[],
+  ReadonlyMap<string, string>
+>();
+
+function mirrorMapOf(p: Project | null): ReadonlyMap<string, string> {
+  if (p === null) return NO_MIRRORS;
+  let found = mirrorMaps.get(p.containers);
+  if (found === undefined) {
+    const pairs = p.containers.flatMap((c): [string, string][] =>
+      c.mirrorOf == null ? [] : [[c.id, c.mirrorOf]],
+    );
+    found = pairs.length === 0 ? NO_MIRRORS : new Map(pairs);
+    mirrorMaps.set(p.containers, found);
+  }
+  return found;
+}
+
 const NO_LAYERS: readonly Layer[] = [];
 const NO_SPECS: readonly DrawingSpec[] = [];
 const NO_MARKINGS: ReadonlySet<string> = new Set();
@@ -1146,6 +1175,14 @@ export function createEditorDerived(
     stockDrawingsOf,
     viewDrawingsOf,
     paintDrawingsOf,
+    mirrorsOf: mirrorMapOf,
+    drawnAmong: (all, p) =>
+      drawnIds(
+        all,
+        projectIndex(p).containers,
+        showComponentsOnPhotos.value,
+        hiddenDrawingLayers.value,
+      ),
     drawnMarkings,
     drawingLayers,
     drawingSpecs,

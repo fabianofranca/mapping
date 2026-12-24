@@ -348,6 +348,7 @@ export const enUS = {
   'incomplete.col.reasons': 'Reasons',
 
   'canvas.imageMissing': 'Missing image',
+  'canvas.mirrorTitle': 'Mirror of {name}',
   'canvas.imageError': 'Cannot display',
 
   'export.title': 'Export project',

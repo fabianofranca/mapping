@@ -90,6 +90,7 @@ import {
 } from './arrowGeometry';
 import { EMPTY_DRAG, dragSetOf, mergeDrag, type DragSet } from './dragSet';
 import { ComponentLayerRenderer } from './components/componentLayer';
+import { mirrorPaintOf } from './mirrorPaint';
 import { konvaMeasurer } from './components/konvaMeasurer';
 import {
   type RemoteImageSource,
@@ -107,7 +108,7 @@ import { hitChain, type RemovedHit } from './input/intents';
 import type { LayerMarkerTarget } from './input/layerMarkerPointer';
 import { canvasToImagePixel, markingCanvasRect } from './markingGeometry';
 import { ArrowRenderer, type ArrowChanges } from './renderers/arrows';
-import { ImageRenderer } from './renderers/images';
+import { ImageRenderer, shownFileOf } from './renderers/images';
 import { MarkingRenderer } from './renderers/markings';
 import { OverlayRenderer } from './renderers/overlay';
 import { CommentPinRenderer } from './renderers/commentPins';
@@ -302,6 +303,8 @@ const MARKER_KEYS = [
   'hoverMarking',
 ] as const;
 
+const NO_MIRRORS: ReadonlyMap<string, string> = new Map();
+
 /** Puts in `into` the containers' files (the background one, without a file, has no bitmap). */
 function addFiles(
   into: Set<string>,
@@ -462,6 +465,35 @@ export class CanvasController {
       return projectInPerspective(this.store.project.value, null, this.page?.id.value);
     }
     return proposedDisplay(shown, proposal);
+  });
+
+  /**
+   * `drawnProject` before the page and perspective cut: where a mirror's original is read from (it may
+   * sit on another page or outside the perspective).
+   */
+  private readonly uncutProject = computed((): Project | null => {
+    const review = this.review;
+    if (!review || review.proposalId.value === null) {
+      const peek = this.peekView();
+      return peek
+        ? proposedDisplay(peek.preview, peek.proposal)
+        : this.store.project.value;
+    }
+    const shown = review.derived.shownAcrossPages.value;
+    const proposal = review.derived.proposal.value;
+    if (shown === null || !proposal || !this.previewShown(review)) {
+      return this.store.project.value;
+    }
+    return proposedDisplay(shown, proposal);
+  });
+
+  /** The mirrors of the drawn project, with what they are painted from; `null` without mirrors. */
+  private readonly mirrorView = computed(() => {
+    const drawn = this.drawnProject.value;
+    const mirrors = this.derived.mirrorsOf(drawn);
+    if (!drawn || mirrors.size === 0) return null;
+    const uncut = this.uncutProject.value ?? drawn;
+    return { mirrors, uncut, ...mirrorPaintOf(drawn, uncut, mirrors) };
   });
 
   /** The store's project (with the gesture preview), cut by the open perspective and page. */
@@ -655,8 +687,35 @@ export class CanvasController {
    * one it is its second cache.
    */
   private readonly drawings = computed(() =>
-    this.derived.paintDrawingsOf(this.drawnProject.value),
+    this.derived.paintDrawingsOf(
+      this.mirrorView.value?.project ?? this.drawnProject.value,
+    ),
   );
+
+  /** `drawnSet` plus the drawings of the mirrored originals the drawn project does not hold. */
+  private readonly paintedSet = computed((): ReadonlySet<string> => {
+    const base = this.drawnSet.value;
+    const view = this.mirrorView.value;
+    if (!view || view.added.size === 0) return base;
+    const drawings = this.drawings.value;
+    const added = new Map(
+      [...view.added].flatMap((id) => {
+        const drawing = drawings.get(id);
+        return drawing ? [[id, drawing] as const] : [];
+      }),
+    );
+    const extra = this.derived.drawnAmong(added, view.project);
+    return extra.size === 0 ? base : new Set([...base, ...extra]);
+  });
+
+  /** The floating markings, with those of the mirrored originals the drawn project does not hold. */
+  private readonly paintedFloating = computed((): ReadonlySet<string> => {
+    const base = this.derived.floatingMarkings.value;
+    const view = this.mirrorView.value;
+    if (!view || view.added.size === 0) return base;
+    const extra = view.project.markings.filter((m) => m.floating && view.added.has(m.id));
+    return extra.length === 0 ? base : new Set([...base, ...extra.map((m) => m.id)]);
+  });
 
   /**
    * Selected items (the primary last). A `computed` keeps the array until the selection changes:
@@ -879,9 +938,14 @@ export class CanvasController {
   /** Frame inputs: project, UI, derived data and viewport. */
   private readonly frame = computed((): Frame => {
     const over = this.overlays.value;
+    const mirrored = this.mirrorView.value;
     return {
       project: this.drawnProject.value,
       viewProject: this.viewProject.value,
+      mirrors: mirrored?.mirrors,
+      originals: mirrored
+        ? withViewDrawingMode(mirrored.uncut, this.ui.viewDrawingMode.value)
+        : undefined,
       // The store is locked, or the person is in View (stage #3181, decision 12): no handle, no gesture.
       readOnly: editBlocked(this.store, this.ui),
       bitmaps: this.display.images.value,
@@ -907,8 +971,8 @@ export class CanvasController {
       visibility: this.derived.markingVisibility.value,
       resizeAxes: this.derived.resizableAxes.value,
       drawings: this.drawings.value,
-      drawn: this.drawnSet.value,
-      floating: this.derived.floatingMarkings.value,
+      drawn: this.paintedSet.value,
+      floating: this.paintedFloating.value,
       review: over.review,
       arrows: this.arrowShapes.value,
       arrowDraft: over.arrowDraft,
@@ -1571,9 +1635,10 @@ export class CanvasController {
       placementsChanged ||= !samePlacements(this.placements, next);
       this.placements = next;
       this.readyImages =
-        frame.project?.containers.filter(
-          (i) => i.file === null || frame.bitmaps.get(i.file)?.status === 'ready',
-        ).length ?? 0;
+        frame.project?.containers.filter((i) => {
+          const file = shownFileOf(i, frame);
+          return file === null || frame.bitmaps.get(file)?.status === 'ready';
+        }).length ?? 0;
     }
     // The component drawings are only redone when they, the visible set, the image positions
     // or the theme change.
@@ -1757,8 +1822,10 @@ export class CanvasController {
     const on = set !== EMPTY_DRAG;
     const groups = this.dragGroups;
     this.images.setDragged(on ? set.containers : null, groups.images);
-    this.componentLayer.setDragged(on ? set.markings : null, groups.components);
-    this.floatingLayer.setDragged(on ? set.markings : null, groups.floatingComponents);
+    const containers = on ? set.containers : null;
+    const markings = on ? set.markings : null;
+    this.componentLayer.setDragged(markings, groups.components, containers);
+    this.floatingLayer.setDragged(markings, groups.floatingComponents, containers);
     this.markings.setDragged(on ? set.markings : null, {
       main: groups.markings,
       floating: groups.floating,
@@ -1930,7 +1997,9 @@ export class CanvasController {
       this.floatingLayer = this.newComponentLayer(this.floatingDrawings);
       this.applyDrag(this.drag);
     }
-    const { drawn, floating } = frame;
+    const { drawn, floating, mirrors = NO_MIRRORS } = frame;
+    this.componentLayer.setMirrors(mirrors);
+    this.floatingLayer.setMirrors(mirrors);
     const zoom = frame.viewport.scale;
     const area = visibleArea(frame.size, frame.viewport);
     this.mark(

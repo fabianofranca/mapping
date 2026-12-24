@@ -15,6 +15,7 @@ import {
   containerExportTarget,
   exportImageName,
   imageExportTarget,
+  mirrorSource,
   projectIndex,
   shortCode,
   type ImageExportRefusal,
@@ -175,6 +176,7 @@ async function backgroundOf(
   container: ProjectContainer | null,
 ): Promise<DrawnBackground> {
   if (container === null) return null;
+  // A mirror has neither file nor background: it shows its original's (stage #5513).
   if (container.file !== null) {
     return { kind: 'file', data: await readContainerFile(editor, container.file) };
   }
@@ -217,6 +219,7 @@ async function renderPng(
   onLeftOut: () => void,
 ): Promise<Blob> {
   const { container, target } = plan;
+  const original = container && mirrorSource(project, container.id);
   const drawings = pageDrawings(project, plan, editor.derived.viewDrawingsOf(project));
   if (!needsDrawing(project, plan, drawings)) {
     const file = container?.file;
@@ -228,10 +231,11 @@ async function renderPng(
     background: await backgroundOf(
       editor,
       withViewDrawingMode(project, editor.ui.viewDrawingMode.value),
-      container,
+      original ?? container,
     ),
     drawings,
     spaceId: container?.id ?? null,
+    ...(original ? { mirrorOf: original.id } : {}),
     floating: new Set(project.markings.filter((m) => m.floating).map((m) => m.id)),
     remoteImage: (url) => remote.resolve(url),
     subscribeRemote: (listener) => remote.subscribe(listener),

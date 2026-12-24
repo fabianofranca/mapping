@@ -3,6 +3,7 @@
 // images. Bundled by esbuild into `scripts/perf/canvas.mjs`.
 import {
   createArrow,
+  createMirror,
   createPage,
   moveRootsToPage,
   serialize,
@@ -18,6 +19,8 @@ export interface PerfOptions {
   readonly components?: boolean;
   /** How many screens are duplicated beside their originals (default 0; `--copias`). */
   readonly copies?: number;
+  /** How many screens get a mirror container beside them (default 0; `--espelhos`). */
+  readonly mirrors?: number;
 }
 
 /**
@@ -39,9 +42,17 @@ function withCopies(project: Project, copies: number): Project {
   return next;
 }
 
+/** The first `mirrors` containers, each mirrored beside it: what `withCopies` is compared with (decision 21). */
+function withMirrors(project: Project, mirrors: number): Project {
+  return project.containers
+    .slice(0, mirrors)
+    .reduce((next, c, i) => createMirror(next, c.id, { id: `mirror-${i}` }), project);
+}
+
 export function perfProject(size: number, options: PerfOptions = {}): Project {
-  const { copies = 0, ...scenario } = options;
-  return withCopies(scenarioProject({ size, backgrounds: true, ...scenario }), copies);
+  const { copies = 0, mirrors = 0, ...scenario } = options;
+  const base = scenarioProject({ size, backgrounds: true, ...scenario });
+  return withMirrors(withCopies(base, copies), mirrors);
 }
 
 /** The project's `mapping.json`, with the revision 1 that the app expects from an already saved file. */
@@ -66,7 +77,7 @@ const APP_ARROWS_PER_CONTAINER = 20;
  * containers (backgrounds, no files), the Material 3 screen in each, 5 pages of 20 containers and 20 arrows inside each
  * container (2,000 in all, none crossing containers, so none crossing pages).
  */
-export function perfAppProject(copies = 0): Project {
+export function perfAppProject(copies = 0, mirrors = 0): Project {
   let project = scenarioProject({
     size: 10000,
     backgrounds: true,
@@ -95,10 +106,10 @@ export function perfAppProject(copies = 0): Project {
       }
     }
   }
-  return withCopies(project, copies);
+  return withMirrors(withCopies(project, copies), mirrors);
 }
 
 /** `perfAppProject`'s `mapping.json`, with the revision 1 of an already saved file. */
-export function perfAppMappingJson(copies = 0): string {
-  return serialize({ ...perfAppProject(copies), revision: 1 });
+export function perfAppMappingJson(copies = 0, mirrors = 0): string {
+  return serialize({ ...perfAppProject(copies, mirrors), revision: 1 });
 }
