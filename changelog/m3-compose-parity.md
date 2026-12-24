@@ -19,3 +19,6 @@
 
 - The Material 3 top app bar's navigation icon draws `on-surface` and its actions draw `on-surface-variant`, also inside a colored `Scaffold` (#5587).
 - A project at Material 3 (Compose) library versions 23 to 26 can be updated: the five required fields that the renames bring (button `contentText`, fab `content`, icon-button and icon-toggle-button `content`, swipe-to-dismiss `headlineContent`) are filled when they are empty; an icon that a type style sets is not empty and keeps following the style.
+- The Material 3 list item keeps the 16 between its leading and trailing content and the texts in right-to-left too.
+- The "Your account" card of the full example fits in the app.
+- In the Catalog, the "Design rules" entry is no longer inside the "File formats" accessibility region.
