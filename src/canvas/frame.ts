@@ -178,7 +178,7 @@ export interface Frame {
   readonly viewProject?: Project | null;
   /**
    * The mirror containers of `project` (mirror id → original id, stage #5513), and the project their
-   * originals are read from, not cut to the open page, as the person sees it. Absent without mirrors.
+   * originals are read from (the drawn one plus the originals outside it), as the person sees it. Absent without mirrors.
    */
   readonly mirrors?: ReadonlyMap<string, string> | undefined;
   readonly originals?: Project | undefined;

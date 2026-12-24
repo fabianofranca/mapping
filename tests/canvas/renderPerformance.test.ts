@@ -38,6 +38,7 @@ import {
   renameMarking,
   removeMarking,
   createDrawingCache,
+  createMirror,
   imageCanvasRect,
   setContainerPlacement,
   loadSpecComponents,
@@ -1827,9 +1828,9 @@ describe('a preview frame that moves one screen of a page of 120 screens and 150
 });
 
 // Stage #5513, decision 21: ten mirrors of a screen against ten copies of it (the states of a screen, as
-// they are made today), on the 2,000-marking project with the components screen. At renderer level, since
-// mirrors are not wired into the controller yet; the copies' outlines and names are left out, so the copies
-// cost less here than in the app.
+// they are made today), on the 2,000-marking project with the components screen. At renderer level: the
+// copies' outlines and names are left out, so the copies cost less here than in the app (the controller's
+// own budget is the next block).
 describe('mirror drawing (2,000 markings, 10 mirrors against 10 copies of a screen)', () => {
   const WIDTH = 1280;
   const HEIGHT = 800;
@@ -2061,6 +2062,73 @@ describe('mirror drawing (2,000 markings, 10 mirrors against 10 copies of a scre
         measureRunner(),
         'edit frame',
       );
+    },
+  );
+});
+
+// Stage #5513, decision 21, the confirmation: the same comparison through the `CanvasController`, where the
+// copies also pay for their outlines and names and a mirror does not.
+describe('mirrors in the canvas controller (2,000 markings, 10 mirrors against 10 copies of a screen)', () => {
+  budgetIt(
+    'the edit and the drag preview of the original cost at most 1.1× the copies',
+    { ...BUDGET_OPTIONS, timeout: 300_000 },
+    () => {
+      const base = scenarioProject({ size: 2000, backgrounds: true, components: true });
+      const original = base.containers[0];
+      const target = base.markings.find(
+        (m) => m.containerId === original?.id && m.parentId === null,
+      );
+      if (!original || !target) throw new Error('fixture');
+      let id = 0;
+      const ids = { newId: () => `copy-${id++}` };
+      let copied = base;
+      let mirrored = base;
+      for (let i = 0; i < 10; i++) {
+        copied = duplicateItems(
+          copied,
+          [{ kind: 'i', id: original.id }],
+          ids,
+          new Map(),
+        ).project;
+        mirrored = createMirror(mirrored, original.id, { id: `MIRROR${i}` });
+      }
+      const open = (project: Project) =>
+        openWholeProject(2000, 'fit', { project, components: true });
+      const scenes = [
+        ['mirrors', open(mirrored)],
+        ['copies', open(copied)],
+      ] as const;
+      let step = 0;
+      const measured = measureRounds(
+        () => {
+          step++;
+          const times: Record<string, number> = {};
+          for (const [kind, s] of step % 2 ? scenes : [...scenes].reverse()) {
+            s.actions.renameMarking(target.id, `Nome ${step}`);
+            times[`${kind} edit`] = s.flush();
+            expect(s.store.beginGesture().ok).toBe(true);
+            s.store.updateGesture((p) => ({
+              ...p,
+              markings: p.markings.map((m) =>
+                m.id === target.id
+                  ? { ...m, rect: { ...m.rect, x: m.rect.x + 1 + (step % 2) } }
+                  : m,
+              ),
+            }));
+            times[`${kind} drag`] = s.flush();
+            s.store.cancelGesture();
+            s.flush();
+          }
+          return times;
+        },
+        { warmup: 3, samples: 21 },
+      );
+      for (const [, s] of scenes) s.destroy();
+      for (const metric of ['edit', 'drag']) {
+        const copies = measured[`copies ${metric}`] ?? Number.NaN;
+        console.info(`[perf] mirror controller ${metric}: copies ${copies.toFixed(3)} ms`);
+        expectBelow(measured[`mirrors ${metric}`] ?? Number.NaN, copies * 1.1, metric);
+      }
     },
   );
 });

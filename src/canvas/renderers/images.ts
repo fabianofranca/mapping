@@ -67,8 +67,8 @@ export type ImageFrame = Pick<
   /** Mirror containers (mirror id → original id): each shows its original's image or background. */
   readonly mirrors?: Mirrors;
   /**
-   * The project the originals are read from, not cut to the open page, as the person sees it; absent:
-   * the frame's own project.
+   * The project the originals are read from (it holds those off the open page too), as the person
+   * sees it; absent: the frame's own project.
    */
   readonly originals?: Project | null;
 };

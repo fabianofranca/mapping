@@ -493,7 +493,7 @@ export class CanvasController {
     const mirrors = this.derived.mirrorsOf(drawn);
     if (!drawn || mirrors.size === 0) return null;
     const uncut = this.uncutProject.value ?? drawn;
-    return { mirrors, uncut, ...mirrorPaintOf(drawn, uncut, mirrors) };
+    return { mirrors, ...mirrorPaintOf(drawn, uncut, mirrors) };
   });
 
   /** The store's project (with the gesture preview), cut by the open perspective and page. */
@@ -943,8 +943,9 @@ export class CanvasController {
       project: this.drawnProject.value,
       viewProject: this.viewProject.value,
       mirrors: mirrored?.mirrors,
+      // The painted project, not the uncut one: in a gesture preview it is the drawn one, so no second index.
       originals: mirrored
-        ? withViewDrawingMode(mirrored.uncut, this.ui.viewDrawingMode.value)
+        ? withViewDrawingMode(mirrored.project, this.ui.viewDrawingMode.value)
         : undefined,
       // The store is locked, or the person is in View (stage #3181, decision 12): no handle, no gesture.
       readOnly: editBlocked(this.store, this.ui),
