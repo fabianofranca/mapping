@@ -8,6 +8,14 @@ import type { ClipShape } from '../../model/componentDrawings';
 import type { CornerRadius, FrameNode } from '../../model/components/scene';
 import { personPhotoKey, type PersonPhotoResolver } from './mentionAvatar';
 import {
+  MirrorDrawing,
+  type Mirrors,
+  placeNode,
+  type ScreenBox,
+  showNode,
+  type SpaceViews,
+} from './mirrorDrawing';
+import {
   type PackageImageResult,
   type RemoteImageResult,
   type RenderPalette,
@@ -102,7 +110,10 @@ type Parent = Konva.Group | Konva.Layer;
 
 /** Which group `place` touched: the image's (the usual layer) or the drag one. */
 const TOUCHED_GROUP = 1;
-const TOUCHED_MIRROR = 2;
+const TOUCHED_DRAG = 2;
+
+/** A drawing that a gesture moves: in view, and not in its space's group. */
+const DRAGGED = { own: false, on: true } as const;
 
 /**
  * Draws the component drawings inside a Konva group (or layer). Each space has its own
@@ -121,7 +132,7 @@ export class ComponentLayerRenderer {
    * drawing that moves stays in it, and the image's group (which the drawing from outside keeps using) is
    * not touched.
    */
-  private readonly mirrors = new Map<string | null, Konva.Group>();
+  private readonly dragGroups = new Map<string | null, Konva.Group>();
   private dragChanged = false;
   /** Stage zoom: the screen-pixel drawing shrinks by it (and by the image scale). */
   private zoom = 1;
@@ -131,11 +142,30 @@ export class ComponentLayerRenderer {
     string | null,
     { list: readonly LayerDrawing[]; placement: Placement }
   >();
+  /** The view of the last `render` or `reveal`, for what the mirrors show. */
+  private view: { area: Rect | null; zoom: number } = { area: null, zoom: 1 };
+  private readonly mirrorDrawing: MirrorDrawing;
 
   constructor(
     private readonly parent: Parent,
     private readonly options: ComponentLayerOptions = {},
-  ) {}
+  ) {
+    this.mirrorDrawing = new MirrorDrawing(parent, {
+      space: (containerId) => this.spaces.get(containerId),
+      nodes: (markingId) => this.mounted.get(markingId),
+      shows: (drawing, placement) =>
+        onScreen(drawing, placement, this.view.zoom, this.view.area),
+      screenBox: (drawing, imageScale) => screenBox(drawing, imageScale, this.zoom),
+    });
+  }
+
+  /**
+   * The mirror containers (mirror id → original id), from the next `render` on: each repaints its
+   * original's drawings (`mirrorDrawing.ts`).
+   */
+  setMirrors(mirrors: Mirrors): void {
+    this.mirrorDrawing.set(mirrors);
+  }
 
   /**
    * How many drawings appear in the last frame, mounted or not (published on the container for the
@@ -204,18 +234,21 @@ export class ComponentLayerRenderer {
     area: Rect | null = null,
   ): boolean {
     this.zoom = zoom;
-    this.placements = placements;
+    this.view = { area, zoom };
+    const resolved = this.mirrorDrawing.resolve(placements);
+    this.placements = resolved;
     this.spaces.clear();
-    const wanted = wantedBySpace(drawings, visible, placements);
+    const wanted = wantedBySpace(drawings, visible, resolved);
     let changed = this.prune(wanted);
-    const usedMirrors = new Set<string | null>();
+    const usedDragGroups = new Set<string | null>();
     for (const [containerId, list] of wanted) {
-      const placement = placementOf(placements, containerId);
+      const placement = placementOf(resolved, containerId);
       if (!placement) continue;
-      if (this.renderSpace(containerId, list, placement, area, usedMirrors))
+      if (this.renderSpace(containerId, list, placement, area, usedDragGroups))
         changed = true;
     }
-    if (this.dropMirrors(usedMirrors)) this.dragChanged = true;
+    if (this.dropDragGroups(usedDragGroups)) this.dragChanged = true;
+    if (this.mirrorDrawing.sync()) changed = true;
     return changed;
   }
 
@@ -242,37 +275,53 @@ export class ComponentLayerRenderer {
   /**
    * A space (container or canvas): puts the drawings of `list` in its group. On demand (decision 3
    * of the canvas-performance stage): a drawing not yet mounted is only born when its box crosses
-   * `area` (the visible part of the canvas; `null` = everything); once mounted, it stays, and only hides outside the area.
+   * `area` (the visible part of the canvas; `null` = everything), in the space or in a mirror of it; once
+   * mounted, it stays, and only hides outside the area.
    */
   private renderSpace(
     containerId: string | null,
     list: readonly LayerDrawing[],
     placement: Placement,
     area: Rect | null,
-    usedMirrors: Set<string | null>,
+    usedDragGroups: Set<string | null>,
   ): boolean {
     const { group, created } = this.groupOf(containerId);
     let changed = created;
-    if (placeGroup(group, placement)) changed = true;
+    if (placeNode(group, placement)) changed = true;
     this.spaces.set(containerId, { list, placement });
     const moving = this.movingOf(list);
-    const mirror = moving.length > 0 ? this.mirrorOf(containerId, placement) : null;
-    if (mirror) usedMirrors.add(containerId);
+    const dragGroup = moving.length > 0 ? this.dragGroupOf(containerId, placement) : null;
+    if (dragGroup) usedDragGroups.add(containerId);
+    const views = this.mirrorDrawing.viewsOf(containerId);
+    // A space with mirrors is only painted in its own place while something of it is on screen there.
+    let here = views.mirrors.length === 0;
     const present: LayerDrawing[] = [];
     for (const drawing of list) {
-      const dragged = mirror !== null && this.isDragged(drawing);
-      const on = dragged || onScreen(drawing, placement, this.zoom, area);
+      const held = this.isDragged(drawing) ? dragGroup : null;
+      const { own, on } = held ? DRAGGED : presence(drawing, placement, views, this.view);
       if (!on && !this.mounted.has(drawing.markingId)) continue;
       present.push(drawing);
-      const home = dragged && mirror ? mirror : group;
-      if (this.mountOne(drawing, home, group, placement, on)) changed = true;
+      if (own) here = true;
+      if (this.mountOne(drawing, held ?? group, group, placement, on)) changed = true;
     }
+    if (showNode(group, here)) changed = true;
+    if (this.sortSpace(group, dragGroup, present, moving)) changed = true;
+    return changed;
+  }
+
+  /** Orders the space's group and its drag group; `true` if it touched the space's. */
+  private sortSpace(
+    group: Konva.Group,
+    dragGroup: Konva.Group | null,
+    present: readonly LayerDrawing[],
+    moving: readonly LayerDrawing[],
+  ): boolean {
     const rest = present.filter((d) => !moving.includes(d));
-    if (sortChildren(group, rest, this.mounted)) changed = true;
+    const changed = sortChildren(group, rest, this.mounted);
     if (
-      mirror &&
+      dragGroup &&
       sortChildren(
-        mirror,
+        dragGroup,
         present.filter((d) => moving.includes(d)),
         this.mounted,
       )
@@ -302,7 +351,7 @@ export class ComponentLayerRenderer {
     on: boolean,
   ): boolean {
     const touched = this.place(drawing, home, group);
-    if ((touched & TOUCHED_MIRROR) !== 0) this.dragChanged = true;
+    if ((touched & TOUCHED_DRAG) !== 0) this.dragChanged = true;
     let changed = (touched & TOUCHED_GROUP) !== 0;
     const entry = this.mounted.get(drawing.markingId);
     if (!entry) return changed;
@@ -312,7 +361,7 @@ export class ComponentLayerRenderer {
       const shown = showNode(node, on);
       return placed || shown || any;
     }, false);
-    if (moved && this.inMirror(entry.node)) this.dragChanged = true;
+    if (moved && this.inDragGroup(entry.node)) this.dragChanged = true;
     else if (moved) changed = true;
     return changed;
   }
@@ -323,41 +372,55 @@ export class ComponentLayerRenderer {
    * scale. Returns `true` if any node changed.
    */
   reveal(area: Rect | null, zoom: number): boolean {
+    this.view = { area, zoom };
     let changed = false;
     for (const [containerId, space] of this.spaces) {
-      if (this.revealSpace(containerId, space, area, zoom)) changed = true;
+      if (this.revealSpace(containerId, space)) changed = true;
     }
+    if (this.mirrorDrawing.sync()) changed = true;
     return changed;
   }
 
   private revealSpace(
     containerId: string | null,
     { list, placement }: { list: readonly LayerDrawing[]; placement: Placement },
-    area: Rect | null,
-    zoom: number,
   ): boolean {
     const group = this.imageGroups.get(containerId);
     if (!group) return false;
+    const views = this.mirrorDrawing.viewsOf(containerId);
+    let here = views.mirrors.length === 0;
+    const before = this.mounted.size;
     let changed = false;
-    let mountedNow = false;
     for (const drawing of list) {
       if (this.isDragged(drawing)) continue;
-      const on = onScreen(drawing, placement, zoom, area);
-      const entry = this.mounted.get(drawing.markingId);
-      if (entry) {
-        for (const node of nodesOf(entry)) if (showNode(node, on)) changed = true;
-      } else if (on) {
-        this.mountOne(drawing, group, group, placement, true);
-        mountedNow = true;
-        changed = true;
-      }
+      const { own, on } = presence(drawing, placement, views, this.view);
+      if (own) here = true;
+      if (this.revealOne(drawing, group, placement, on)) changed = true;
     }
-    if (mountedNow) {
+    if (this.mounted.size > before) {
       const present = list.filter(
         (d) => !this.isDragged(d) && this.mounted.has(d.markingId),
       );
       sortChildren(group, present, this.mounted);
     }
+    if (showNode(group, here)) changed = true;
+    return changed;
+  }
+
+  /** Shows or hides a mounted drawing, or mounts one that came into view; `true` if anything changed. */
+  private revealOne(
+    drawing: LayerDrawing,
+    group: Konva.Group,
+    placement: Placement,
+    on: boolean,
+  ): boolean {
+    const entry = this.mounted.get(drawing.markingId);
+    if (!entry) {
+      if (on) this.mountOne(drawing, group, group, placement, true);
+      return on;
+    }
+    let changed = false;
+    for (const node of nodesOf(entry)) if (showNode(node, on)) changed = true;
     return changed;
   }
 
@@ -374,7 +437,7 @@ export class ComponentLayerRenderer {
       if (!placement) continue;
       for (const node of nodesOf(entry)) {
         if (!placeScreen(node, entry.drawing, placement.scale, zoom)) continue;
-        if (this.inMirror(node)) this.dragChanged = true;
+        if (this.inDragGroup(node)) this.dragChanged = true;
         else changed = true;
       }
     }
@@ -412,7 +475,7 @@ export class ComponentLayerRenderer {
     for (const entry of this.mounted.values()) {
       if (!wanted(entry)) continue;
       const parent = this.redo(entry);
-      if (parent && this.isMirror(parent)) this.dragChanged = true;
+      if (parent && this.isDragGroup(parent)) this.dragChanged = true;
       else changed = true;
     }
     return changed;
@@ -446,10 +509,11 @@ export class ComponentLayerRenderer {
 
   /** Destroys everything the renderer created (the received group is left to whoever created it). */
   destroy(): void {
+    this.mirrorDrawing.destroy();
     for (const group of this.imageGroups.values()) group.destroy();
-    for (const mirror of this.mirrors.values()) mirror.destroy();
+    for (const dragGroup of this.dragGroups.values()) dragGroup.destroy();
     this.imageGroups.clear();
-    this.mirrors.clear();
+    this.dragGroups.clear();
     this.mounted.clear();
   }
 
@@ -464,38 +528,39 @@ export class ComponentLayerRenderer {
   }
 
   /** The container's group inside the drag group, with the position and scale of the image's group. */
-  private mirrorOf(containerId: string | null, placement: Placement): Konva.Group {
-    let mirror = this.mirrors.get(containerId);
-    if (!mirror) {
-      mirror = new Konva.Group({ listening: false, name: 'component-layer-drag' });
-      this.dragTarget?.add(mirror);
-      this.mirrors.set(containerId, mirror);
+  private dragGroupOf(containerId: string | null, placement: Placement): Konva.Group {
+    let dragGroup = this.dragGroups.get(containerId);
+    if (!dragGroup) {
+      dragGroup = new Konva.Group({ listening: false, name: 'component-layer-drag' });
+      this.dragTarget?.add(dragGroup);
+      this.dragGroups.set(containerId, dragGroup);
       this.dragChanged = true;
     }
-    if (placeGroup(mirror, placement)) this.dragChanged = true;
-    return mirror;
+    if (placeNode(dragGroup, placement)) this.dragChanged = true;
+    return dragGroup;
   }
 
   /** Destroys the drag groups of the containers that no longer have a drawing moving. */
-  private dropMirrors(used: ReadonlySet<string | null>): boolean {
+  private dropDragGroups(used: ReadonlySet<string | null>): boolean {
     let dropped = false;
-    for (const [containerId, mirror] of this.mirrors) {
+    for (const [containerId, dragGroup] of this.dragGroups) {
       if (used.has(containerId)) continue;
-      mirror.destroy();
-      this.mirrors.delete(containerId);
+      dragGroup.destroy();
+      this.dragGroups.delete(containerId);
       dropped = true;
     }
     return dropped;
   }
 
-  private isMirror(parent: Konva.Container): boolean {
-    for (const mirror of this.mirrors.values()) if (mirror === parent) return true;
+  private isDragGroup(parent: Konva.Container): boolean {
+    for (const dragGroup of this.dragGroups.values())
+      if (dragGroup === parent) return true;
     return false;
   }
 
-  private inMirror(node: Konva.Node): boolean {
+  private inDragGroup(node: Konva.Node): boolean {
     const parent = node.getParent();
-    return parent !== null && this.isMirror(parent);
+    return parent !== null && this.isDragGroup(parent);
   }
 
   /**
@@ -529,13 +594,13 @@ export class ComponentLayerRenderer {
     const parent = current.node.getParent();
     if (current.drawing !== drawing || parent === null) return null;
     if (parent === home) return 0;
-    if (parent !== group && !this.isMirror(parent)) return null;
+    if (parent !== group && !this.isDragGroup(parent)) return null;
     for (const node of nodesOf(current)) node.moveTo(home);
     return this.touchedBy(parent, group) | this.touchedBy(home, group);
   }
 
   private touchedBy(parent: Konva.Container, group: Konva.Group): number {
-    return parent === group ? TOUCHED_GROUP : TOUCHED_MIRROR;
+    return parent === group ? TOUCHED_GROUP : TOUCHED_DRAG;
   }
 
   /** The package image and person photo resolvers the host gave, for `renderScene`. */
@@ -684,21 +749,32 @@ function placementOf(
 }
 
 /**
- * Screen-pixel drawing: shrinks the node by the image scale and the zoom (fixed size on
- * screen) and places it so the drawing's anchor point lands on the same point of the marking's
- * rectangle. Returns `true` if anything changed; a drawing without `screen` is not touched.
+ * Where a screen-pixel drawing goes: shrunk by the image scale and the zoom (fixed size on screen), with
+ * the drawing's anchor point on the same point of the marking's rectangle. `null` without `screen`.
  */
-function placeScreen(
-  node: Konva.Group,
+function screenBox(
   { screen, root }: LayerDrawing,
   imageScale: number,
   zoom: number,
-): boolean {
-  if (!screen) return false;
+): ScreenBox | null {
+  if (!screen) return null;
   const k = 1 / (zoom * imageScale);
   const [fx, fy] = ANCHOR_FRACTION[screen.anchor];
   const x = screen.rect.x + fx * (screen.rect.width - root.width * k);
   const y = screen.rect.y + fy * (screen.rect.height - root.height * k);
+  return { x, y, k };
+}
+
+/** Puts a screen-pixel drawing's node in its `screenBox`; `true` if anything changed. */
+function placeScreen(
+  node: Konva.Group,
+  drawing: LayerDrawing,
+  imageScale: number,
+  zoom: number,
+): boolean {
+  const box = screenBox(drawing, imageScale, zoom);
+  if (!box) return false;
+  const { x, y, k } = box;
   if (node.x() === x && node.y() === y && node.scaleX() === k && node.scaleY() === k) {
     return false;
   }
@@ -721,19 +797,11 @@ function onScreen(
   area: Rect | null,
 ): boolean {
   if (area === null) return true;
-  const { root, screen } = drawing;
+  const fixed = screenBox(drawing, placement.scale, zoom);
   let box: Rect;
-  if (screen) {
-    const k = 1 / (zoom * placement.scale);
-    const [fx, fy] = ANCHOR_FRACTION[screen.anchor];
-    const width = root.width * k;
-    const height = root.height * k;
-    box = {
-      x: screen.rect.x + fx * (screen.rect.width - width),
-      y: screen.rect.y + fy * (screen.rect.height - height),
-      width,
-      height,
-    };
+  if (fixed) {
+    const { x, y, k } = fixed;
+    box = { x, y, width: drawing.root.width * k, height: drawing.root.height * k };
   } else {
     const visible = cachedVisibleBox(drawing);
     // Child entirely outside the slot's box: there is nothing to show.
@@ -749,6 +817,18 @@ function onScreen(
     y + box.height * placement.scale + margin > area.y &&
     y - margin < area.y + area.height
   );
+}
+
+/** Where a drawing is on screen: in its own space (`own`) and anywhere, mirrors included (`on`). */
+function presence(
+  drawing: LayerDrawing,
+  placement: Placement,
+  { own: placed, mirrors }: SpaceViews,
+  { area, zoom }: { area: Rect | null; zoom: number },
+): { own: boolean; on: boolean } {
+  const own = placed && onScreen(drawing, placement, zoom, area);
+  const on = own || mirrors.some((at) => onScreen(drawing, at, zoom, area));
+  return { own, on };
 }
 
 /** Visible box of the drawing: the scene's, reduced by the child's slot `clip` (if it has one). */
@@ -795,21 +875,6 @@ function sceneBox({ transform, width, height }: FrameNode): Rect {
   const x = Math.min(...xs);
   const y = Math.min(...ys);
   return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
-}
-
-/** Hides or shows the node; `true` if it changed. */
-function showNode(node: Konva.Group, show: boolean): boolean {
-  if (node.visible() === show) return false;
-  node.visible(show);
-  return true;
-}
-
-/** Positions the image group; `true` if anything changed. */
-function placeGroup(group: Konva.Group, { x, y, scale }: Placement): boolean {
-  if (group.x() === x && group.y() === y && group.scaleX() === scale) return false;
-  group.position({ x, y });
-  group.scale({ x: scale, y: scale });
-  return true;
 }
 
 /** Leaves the group's children in the order of `list` (the bases, then the overlays); `true` if it had to touch anything. */

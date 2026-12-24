@@ -12,6 +12,7 @@ import {
   type Placement,
   type Project,
   type Rect,
+  setContainerPlacement,
 } from '../../../src/model';
 import { type FrameNode, baseNode, translate } from '../../../src/model/components/scene';
 import { canvasProject, editorFor, fakeContext, frameOf } from '../harness';
@@ -24,10 +25,7 @@ interface Fill {
 
 type Matrix = [number, number, number, number, number, number];
 
-function multiply(
-  [a, b, c, d, e, f]: Matrix,
-  [g, h, i, j, k, l]: Matrix,
-): Matrix {
+function multiply([a, b, c, d, e, f]: Matrix, [g, h, i, j, k, l]: Matrix): Matrix {
   return [
     a * g + c * h,
     b * g + d * h,
@@ -296,6 +294,21 @@ describe('ComponentLayerRenderer with mirrors', () => {
     expect(paint(RED)).toEqual([IN_ORIGINAL]);
   });
 
+  it('paints in the mirror an original that is not on the canvas (another page), only there', () => {
+    const { layer, paint } = setup();
+    layer.setMirrors(MIRRORS);
+    const onlyMirror = new Map([['mirror', { x: 400, y: 0, scale: 0.5 }]]);
+    const drawings = toMap(drawing('a', 'original', RED));
+    expect(layer.render(drawings, all, onlyMirror)).toBe(true);
+    expect(paint(RED)).toEqual([IN_MIRROR]);
+    expect(layer.reveal(AT_MIRROR, 1)).toBe(false);
+    expect(paint(RED)).toEqual([IN_MIRROR]);
+    layer.setMirrors(new Map());
+    expect(layer.render(drawings, all, onlyMirror)).toBe(true);
+    expect(layer.mountedCount).toBe(0);
+    expect(paint(RED)).toEqual([]);
+  });
+
   it('creates no shape for a mirror whose original has no drawing', () => {
     const { layer, nodeCount } = setup();
     const drawings = toMap(drawing('own', 'mirror', BLUE));
@@ -311,23 +324,19 @@ describe('ComponentLayerRenderer with mirrors', () => {
 function twoBackgrounds(): Project {
   let project = addBackgroundContainer(canvasProject(), {
     id: 'RED',
-    pageId: 'PG1',
-    name: null,
     width: 100,
     height: 100,
     background: '#FF0000',
-    placement: { x: 0, y: 2000, scale: 1 },
   });
   project = addBackgroundContainer(project, {
     id: 'MIRROR',
-    pageId: 'PG1',
-    name: null,
     width: 100,
     height: 100,
     background: '#0000FF',
-    placement: { x: 200, y: 2000, scale: 1 },
   });
-  return project;
+  // At scale 1, so each box is 100 × 100 canvas units.
+  project = setContainerPlacement(project, 'RED', { x: 0, y: 2000, scale: 1 });
+  return setContainerPlacement(project, 'MIRROR', { x: 200, y: 2000, scale: 1 });
 }
 
 describe('ImageRenderer with mirrors', () => {

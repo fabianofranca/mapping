@@ -9,9 +9,11 @@ import {
   imageCanvasRect,
   isBackgroundContainer,
   type Placement,
+  projectIndex,
   type ProjectContainer,
   type Rect,
 } from '../../model';
+import type { Mirrors } from '../components/mirrorDrawing';
 import type { DisplayImage } from '../../store/displayImages';
 import type { CanvasFilterFrame, Frame } from '../frame';
 import type { CanvasTokens } from '../theme';
@@ -55,7 +57,10 @@ export type ImageFrame = Pick<
   | 'viewport'
   | 'filter'
   | 'locale'
->;
+> & {
+  /** Mirror containers (mirror id → original id): each shows its original's image or background. */
+  readonly mirrors?: Mirrors;
+};
 
 /** Image nodes, reused between frames (one group per image). */
 export class ImageRenderer {
@@ -211,17 +216,19 @@ function refreshNode(
   frame: ImageFrame,
 ): boolean {
   const zoom = frame.viewport.scale;
-  const state = image.file === null ? undefined : frame.bitmaps.get(image.file);
+  const source = sourceOf(image, frame);
+  const state = source.file === null ? undefined : frame.bitmaps.get(source.file);
   // The resolved background is an input: a token follows the drawing mode and the specializations, which
   // change without the container object changing.
   // It reads the person's view of the mode (`viewProject`), not the project the geometry comes from.
   const painted = frame.viewProject ?? frame.project;
   const background =
-    painted === null || image.file !== null
+    painted === null || source.file !== null
       ? null
-      : containerBackgroundColor(painted, image.id);
+      : containerBackgroundColor(painted, source.id);
   const inputs = [
     image,
+    source,
     placement,
     state,
     frame.tokens,
@@ -232,8 +239,25 @@ function refreshNode(
   ];
   if (sameInputs(node.drawn, inputs)) return false;
   node.drawn = inputs;
-  updateNode(node, image, placement, state, frame.tokens, zoom, frame.filter, background);
+  updateNode(
+    node,
+    image,
+    source,
+    placement,
+    state,
+    frame.tokens,
+    zoom,
+    frame.filter,
+    background,
+  );
   return true;
+}
+
+/** The container whose image or background the node shows: the original, for a mirror. */
+function sourceOf(image: ProjectContainer, frame: ImageFrame): ProjectContainer {
+  const originalId = frame.mirrors?.get(image.id);
+  if (originalId === undefined || frame.project === null) return image;
+  return projectIndex(frame.project).containers.get(originalId) ?? image;
 }
 
 /** Which group moved: the layer (new, swapped, rebuilt or reordered node) and/or the drag one. */
@@ -274,9 +298,11 @@ function isClosed(bitmap: ImageBitmap): boolean {
   return bitmap.width === 0 && bitmap.height === 0;
 }
 
+/** `image` gives the box and the name; `source`, what is inside (they differ on a mirror). */
 function updateNode(
   node: ImageNode,
   image: ProjectContainer,
+  source: ProjectContainer,
   placement: Placement,
   state: DisplayImage<ImageBitmap> | undefined,
   tokens: CanvasTokens,
@@ -289,10 +315,10 @@ function updateNode(
   const box = { width: rect.width, height: rect.height };
   // Canvas filter: Containers turns on the whole container (bitmap or background, name and outline).
   const { containers } = filter;
-  if (isBackgroundContainer(image)) {
+  if (isBackgroundContainer(source)) {
     updateBackground(node, background, box, tokens, zoom, containers);
   } else {
-    updatePhoto(node, image, box, state, tokens, zoom, containers);
+    updatePhoto(node, source, box, state, tokens, zoom, containers);
   }
   updateTitle(node, image, rect.width, tokens, zoom, containers);
 }
