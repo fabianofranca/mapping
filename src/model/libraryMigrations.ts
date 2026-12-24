@@ -628,17 +628,44 @@ function followsStyle(
   return !!style && !!field && styleLinkedValue(style, field) !== undefined;
 }
 
+/**
+ * Where a step's field ends in the version the project goes to: the later steps of the chain can rename the type or
+ * the field (or a table or object above it), and only that place has the final type to check a value against.
+ */
+function finalPlace(
+  later: readonly SpecMigrationStep[],
+  type: string,
+  field: string,
+): { type: string; field: string } {
+  let place = { type, field };
+  for (const s of later) {
+    if (s.op === 'rename-type' && s.from === place.type) place = { ...place, type: s.to };
+    if (s.op === 'rename-field' && s.type === place.type) {
+      place = { ...place, field: renamedRef(place.field, s.from, s.to) };
+    }
+  }
+  return place;
+}
+
+/** `ref` after `from` became `to`: itself, or a path below it. */
+const renamedRef = (ref: string, from: string, to: string): string =>
+  ref === from || ref.startsWith(`${from}.`) ? to + ref.slice(from.length) : ref;
+
 function fillField(
   p: Project,
   specId: string,
   next: Spec,
   step: Extract<SpecMigrationStep, { op: 'fill-field' }>,
+  later: readonly SpecMigrationStep[],
 ): StepResult {
   const target = parseTarget(step.field);
-  const field = simpleFieldIn(next, step.type, target);
+  const place = finalPlace(later, step.type, step.field);
+  const field = simpleFieldIn(next, place.type, parseTarget(place.field));
   const losses: MigrationLoss[] = [];
   // A style sets top-level fields only: a row's or an object's cell never follows one.
-  const linked = target.parents.length === 0 ? field : null;
+  // The values and the styles still use this step's key, not the final one.
+  const linked =
+    field && target.parents.length === 0 ? { ...field, key: target.key } : null;
   return mapAnnotations(p, specId, step.type, losses, (a) =>
     editCells(a.values ?? {}, target, (value, rowId) => {
       if (isEmptyValue(value))
@@ -1140,6 +1167,7 @@ function runAnnotationStep(
   next: Spec,
   step: SpecMigrationStep,
   options: ConvertOptions,
+  later: readonly SpecMigrationStep[] = [],
 ): StepResult {
   if (isRoleStep(step)) return runRoleStep(p, next.id, step);
   switch (step.op) {
@@ -1154,7 +1182,7 @@ function runAnnotationStep(
     case 'map-values':
       return mapValues(p, next.id, step);
     case 'fill-field':
-      return fillField(p, next.id, next, step);
+      return fillField(p, next.id, next, step, later);
     case 'copy-field':
       return copyField(p, next.id, step);
     default:
@@ -1297,9 +1325,10 @@ function runStep(
   next: Spec,
   step: SpecMigrationStep,
   options: ConvertOptions,
+  later: readonly SpecMigrationStep[],
 ): StepResult {
   if (!isChildStep(step)) {
-    const result = runAnnotationStep(p, next, step, options);
+    const result = runAnnotationStep(p, next, step, options, later);
     return { ...result, project: runStyleStep(result.project, next, step, options) };
   }
   const result = runChildStep(
@@ -1333,9 +1362,12 @@ export function runLibraryMigrations(
   const reports: MigrationStepReport[] = [];
   const created: CreatedMarking[] = [];
   let project = p;
-  for (const migration of migrationChain(next, from) ?? []) {
+  const chain = migrationChain(next, from) ?? [];
+  const all = chain.flatMap((migration) => migration.steps);
+  let at = 0;
+  for (const migration of chain) {
     migration.steps.forEach((step, index) => {
-      const result = runStep(project, next, step, options);
+      const result = runStep(project, next, step, options, all.slice(++at));
       project = result.project;
       created.push(...(result.created ?? []));
       reports.push({
