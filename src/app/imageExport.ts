@@ -82,6 +82,13 @@ interface ExportPlan {
   readonly name: string;
 }
 
+/** A mirror with no name of its own has no file either: its export name comes from its original. */
+function namedFor(project: Project, container: ProjectContainer): ProjectContainer {
+  return container.name === null
+    ? (mirrorSource(project, container.id) ?? container)
+    : container;
+}
+
 function planExport(
   project: Project,
   target: ImageExportTarget,
@@ -96,10 +103,11 @@ function planExport(
     space.kind === 'canvas'
       ? project.pages.find((p) => p.id === space.pageId)
       : undefined;
-  // A mirror with no name of its own has no file either: the file name comes from its original.
-  const original =
-    container && container.name === null ? mirrorSource(project, container.id) : null;
-  const named = original ?? container ?? (page ? { name: page.name, file: null } : null);
+  const named = container
+    ? namedFor(project, container)
+    : page
+      ? { name: page.name, file: null }
+      : null;
   if (!named) return null;
   return {
     target,
