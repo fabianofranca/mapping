@@ -7,6 +7,7 @@ import {
   changeType,
   createArrow,
   createMarking,
+  createMirror,
   approximateMeasurer,
   linkVariant,
   renameMarking,
@@ -1163,5 +1164,36 @@ describe('changeSummary: an object value', () => {
     expect(changeSummary(names, change)).toBe(
       'url: images/avatar.png · meta.note: a → url: images/other.png · meta.note: b',
     );
+  });
+});
+
+describe('changeSummary: a created mirror (decision 20 of #5513)', () => {
+  const original = addBackgroundContainer(emptyProject(), {
+    id: 'c1',
+    name: 'Home',
+    width: 400,
+    height: 300,
+    background: '#FFFFFF',
+  });
+  const after = createMirror(original, 'c1', { id: 'm1' });
+  const proposal = propose(original, after);
+  const created = () => proposal.changes.find((c) => c.entityId === 'm1')!;
+
+  it.each([
+    ['en-US', 'Mirror of: Home'],
+    ['pt-BR', 'Espelho de: Home'],
+  ] as const)('names the original in %s, with or without the preview', (lang, line) => {
+    locale.value = lang;
+    for (const preview of [after, null]) {
+      const names = { current: original, preview, proposal };
+      expect(changeSummary(names, created())).toContain(line);
+      expect(changeTitle(names, created())).not.toContain('m1');
+    }
+  });
+
+  it('names an unnamed mirror that is in neither project', () => {
+    locale.value = 'en-US';
+    const names = { current: original, preview: null, proposal };
+    expect(entityName(names, 'm1')).toBe(t('image.containerUntitled'));
   });
 });
