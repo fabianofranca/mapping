@@ -13,6 +13,7 @@ import {
   COMPONENT_FORMAT_VERSIONS,
   COMPONENT_FORMAT_VERSION_FIDELITY,
   COMPONENT_FORMAT_VERSION_LAYOUT,
+  COMPONENT_FORMAT_VERSION_SCROLL_CONDITION,
   COMPONENT_FORMAT_VERSION_SLOT_VALUES,
   COMPONENT_FORMAT_VERSION_WEIGHT_FILL,
   DIRECTIONS,
@@ -1528,8 +1529,9 @@ function checkItemSize(value: Rec, path: string, out: Ctx, onSlot: boolean): voi
 }
 
 /**
- * `layout.scroll` (v4, decision 23 of #5441): a literal boolean, only on a `row`/`column`/`grid` slot; elsewhere it is
- * refused at its own path with the reason.
+ * `layout.scroll` (v4, decision 23 of #5441): a literal boolean or a boolean expression (v8, checked by
+ * `scrollConditionVersionIssues`), only on a `row`/`column`/`grid` slot; elsewhere it is refused at its own path with
+ * the reason.
  */
 function checkScroll(value: Rec, path: string, out: Ctx, onSlot: boolean): void {
   if (!('scroll' in value)) return;
@@ -1539,6 +1541,7 @@ function checkScroll(value: Rec, path: string, out: Ctx, onSlot: boolean): void 
     return value.scroll === false
       ? undefined
       : add(out, at, 'scroll needs a row, column or grid layout');
+  if (isExprObject(value.scroll)) return checkBoolExpr(value.scroll, at, out);
   if (typeof value.scroll !== 'boolean') add(out, at, 'expected true or false');
 }
 
@@ -2712,6 +2715,7 @@ const V4_ONLY_MESSAGE = 'only allowed with formatVersion 4';
 
 const V6_ONLY_MESSAGE = `only allowed with formatVersion ${COMPONENT_FORMAT_VERSION_WEIGHT_FILL}`;
 const V7_ONLY_MESSAGE = `only allowed with formatVersion ${COMPONENT_FORMAT_VERSION_SLOT_VALUES}`;
+const SCROLL_CONDITION_ONLY_MESSAGE = `only allowed with formatVersion ${COMPONENT_FORMAT_VERSION_SCROLL_CONDITION}`;
 
 /** `weightFill` (v6, WF2 of #5622) on any template node or at the root in a version before 6, at the key's path. */
 function weightFillVersionIssues(
@@ -2746,6 +2750,26 @@ function provideToVersionIssues(version: unknown, template: unknown): ComponentI
       addIssue(out, join(at, 'provideTo'), V7_ONLY_MESSAGE);
     if (Array.isArray(node.children))
       node.children.forEach((c: unknown, i) => walk(c, `${join(at, 'children')}[${i}]`));
+  };
+  walk(template, 'template');
+  return out;
+}
+
+/** A slot's `layout.scroll` by expression (v8, SC1 of #5674) in a version before 8, at the key's path. */
+function scrollConditionVersionIssues(
+  version: unknown,
+  template: unknown,
+): ComponentIssue[] {
+  const out: ComponentIssue[] = [];
+  if (typeof version === 'number' && version >= COMPONENT_FORMAT_VERSION_SCROLL_CONDITION)
+    return out;
+  const walk = (node: unknown, at: string): void => {
+    if (!isRecord(node)) return;
+    if (node.type === 'slot' && isRecord(node.layout) && isExprObject(node.layout.scroll))
+      addIssue(out, join(join(at, 'layout'), 'scroll'), SCROLL_CONDITION_ONLY_MESSAGE);
+    if (Array.isArray(node.children))
+      node.children.forEach((c: unknown, i) => walk(c, `${join(at, 'children')}[${i}]`));
+    if (node.type === 'repeat') walk(node.template, join(at, 'template'));
   };
   walk(template, 'template');
   return out;
@@ -4260,6 +4284,7 @@ function collectIssues(
     issues.push(...fillMaxVersionIssues(version, template, input.sizing));
     issues.push(...weightFillVersionIssues(version, template, input));
     issues.push(...provideToVersionIssues(version, template));
+    issues.push(...scrollConditionVersionIssues(version, template));
     issues.push(...layoutV5KeyIssues(version, template));
     issues.push(...shadowListVersionIssues(version, template));
     issues.push(...innerShadowVersionIssues(version, template));

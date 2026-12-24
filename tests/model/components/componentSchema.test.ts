@@ -592,7 +592,7 @@ describe('component.schema.json', () => {
           checkSchema(schema, v4(stroke)).length,
           JSON.stringify(stroke),
         ).toBeGreaterThan(0);
-      expect(checkSchema(schema, { ...v4({}), formatVersion: 8 }).length).toBeGreaterThan(
+      expect(checkSchema(schema, { ...v4({}), formatVersion: 9 }).length).toBeGreaterThan(
         0,
       );
     });

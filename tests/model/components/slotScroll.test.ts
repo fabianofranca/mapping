@@ -1,6 +1,9 @@
 // B2 (#5444, delivery #5441, decisions 21 and 23): `layout.scroll` on a `row`/`column`/`grid` slot: parse and its four errors.
 import { describe, expect, it } from 'vitest';
-import { COMPONENT_FORMAT } from '../../../src/model/components/componentFormat';
+import {
+  COMPONENT_FORMAT,
+  COMPONENT_FORMAT_VERSION_SCROLL_CONDITION,
+} from '../../../src/model/components/componentFormat';
 import { validateComponent } from '../../../src/model/components/parseComponent';
 import { resolveSlotLayout } from '../../../src/model/components/arrange';
 import type { SlotTemplate } from '../../../src/model/components/componentFormat';
@@ -53,7 +56,12 @@ describe('scroll: validation', () => {
   it('refuses a value that is not a literal boolean', () => {
     const at = `${PATH}: expected true or false`;
     expect(issues({ type: 'row', scroll: 'yes' })).toContain(at);
-    expect(issues({ type: 'row', scroll: { $field: 'x' } })).toContain(at);
+  });
+
+  it('refuses an expression before the version that reads one (SC1 of #5674)', () => {
+    expect(issues({ type: 'row', scroll: { $field: 'x' } })).toContain(
+      `${PATH}: only allowed with formatVersion ${COMPONENT_FORMAT_VERSION_SCROLL_CONDITION}`,
+    );
   });
 
   it('is only allowed with formatVersion 4', () => {
