@@ -129,6 +129,8 @@ export interface MigrationLoss {
   readonly value?: JsonValue;
   /** The role the child had, in `cleared-role` and `unlinked`. */
   readonly role?: string;
+  /** The type style that loses the value (`annotationId` and `markingId` are `''`: a style has neither). */
+  readonly styleId?: string;
 }
 
 export interface MigrationStepReport {
@@ -1186,14 +1188,11 @@ function runAnnotationStep(
     case 'copy-field':
       return copyField(p, next.id, step);
     default:
-      return runRestStep(p, next, step, options);
+      return runRestStep(p, next, step);
   }
 }
 
 /** `add-field`, `field-to-marking` and the column steps. */
-const newIdOf = (options: ConvertOptions): (() => string) =>
-  options.newId ?? (() => crypto.randomUUID());
-
 function runRestStep(
   p: Project,
   next: Spec,
@@ -1210,9 +1209,8 @@ function runRestStep(
         | 'fields-to-anchor';
     }
   >,
-  options: ConvertOptions,
 ): StepResult {
-  if (isChildStep(step)) return runChildStep(p, next, step, newIdOf(options));
+  if (isChildStep(step)) return runChildStep(p, next, step);
   if (step.op === 'field-to-marking') return fieldToMarking(p, next.id, step);
   // `add-field`: the field enters, or comes back; no value moves (an earlier `remove-field` already cleared the old ones).
   if (step.op === 'add-field') return { project: p, counts: NO_COUNTS };
@@ -1303,8 +1301,9 @@ function runChildStyleStep(
         : [
             {
               reason: 'removed-field',
-              annotationId: style.id,
+              annotationId: '',
               markingId: '',
+              styleId: style.id,
               typeId: step.type,
               field: key,
               value,
@@ -1331,12 +1330,7 @@ function runStep(
     const result = runAnnotationStep(p, next, step, options, later);
     return { ...result, project: runStyleStep(result.project, next, step, options) };
   }
-  const result = runChildStep(
-    p,
-    next,
-    step,
-    options.newId ?? (() => crypto.randomUUID()),
-  );
+  const result = runChildStep(p, next, step, later);
   const styles = runChildStyleStep(result.project, next, step, options);
   return {
     ...result,

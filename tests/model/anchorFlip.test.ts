@@ -13,7 +13,7 @@ import {
   type Rect,
 } from '../../src/model';
 import { instanceAnchorOf, measuringAnchor } from '../../src/model/drawingMode';
-import { usedAnchorSide } from '../../src/model/anchorPlacement';
+import { placedAnchorSide, usedAnchorSide } from '../../src/model/anchorPlacement';
 import {
   COMPONENT_FORMAT,
   type ComponentFile,
@@ -167,5 +167,15 @@ describe('the format', () => {
     const parsed = parseComponent(root(7, { side: 'bottom' }));
     expect(parsed.ok).toBe(true);
     if (parsed.ok) expect(fileAnchorDefaults(parsed.component)?.flip).toBeUndefined();
+  });
+});
+
+describe('$anchor.side when neither side has room', () => {
+  it('a rectangle clamped over its anchor keeps the declared side', () => {
+    // Bottom does not fit and top does not either: the snap stays on `bottom` and is pushed up over the field.
+    const rect: Rect = { x: 100, y: 50, ...MENU };
+    expect(placedAnchorSide(rect, field(150), { side: 'bottom', flip: true })).toBe(
+      'bottom',
+    );
   });
 });

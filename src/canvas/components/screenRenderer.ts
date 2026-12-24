@@ -48,6 +48,7 @@ import {
   sameProvided,
   type ProvidedValues,
 } from '../../model/components/provided';
+import { screenSlotValues } from '../../model/components/screenSlots';
 import { type Instance, type Screen, renderOrder } from '../../model/components/screen';
 import { konvaMeasurer } from './konvaMeasurer';
 
@@ -132,6 +133,8 @@ interface Mounted {
   packageKeys: readonly string[];
   /** Inherited color: the values offered by the ancestors that the last drawing read. */
   provided: ProvidedValues;
+  /** The `$slot.*` values of the last drawing. */
+  slots: FieldValues;
   /** The part of the screen's container the last drawing read (`readContainer`); `undefined` = it read none. */
   read: InstanceContainer | undefined;
   /** What the instance's slot offers its children in the last drawing (`provide`). */
@@ -152,6 +155,13 @@ interface Mounted {
 }
 
 const NO_SLOTS: ReadonlySet<string> = new Set();
+const NO_SLOT_VALUES: FieldValues = Object.freeze({});
+
+/** The same `$slot.*` names with the same values. */
+function sameSlotValues(a: FieldValues, b: FieldValues): boolean {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
+}
 const NO_LINKS: readonly LinkBox[] = [];
 
 /** The instance's link boxes (its own space) on the screen: the instance's position added. */
@@ -241,11 +251,17 @@ export class ScreenRenderer {
     // offers on top), top to bottom in drawing order; one that offers nothing is passed through.
     const scopes = new Map<string, ProvidedValues>();
     const filled = this.filledSlots(screen);
+    const slotted = screenSlotValues(screen.instances, {
+      componentOf: (typeId) => this.typesById.get(typeId)?.component,
+      slotOfChild: (child, parent) => this.slotOfChild(child, parent),
+    });
     renderOrder(screen).forEach((instance, index) => {
       seen.add(instance.id);
       order.push(instance.id);
       const own = filled.get(instance.id) ?? NO_SLOTS;
-      if (this.syncInstance(instance, zBase + index, force, scopes, own)) changed = true;
+      const slots = slotted.get(instance.id) ?? NO_SLOT_VALUES;
+      if (this.syncInstance(instance, zBase + index, force, scopes, own, slots))
+        changed = true;
     });
     if (this.dropGone(seen)) changed = true;
     this.order = order;
@@ -318,17 +334,20 @@ export class ScreenRenderer {
     force: boolean,
     scopes: Map<string, ProvidedValues>,
     filled: ReadonlySet<string>,
+    slots: FieldValues,
   ): boolean {
     const current = this.mounted.get(instance.id);
     const inherited = this.inheritedBy(instance, scopes);
     const provided = this.readProvided(instance, inherited);
-    if (current && !force && this.isFresh(current, instance, provided, filled)) {
+    const fresh = current && sameSlotValues(current.slots, slots);
+    if (current && !force && fresh && this.isFresh(current, instance, provided, filled)) {
       scopes.set(instance.id, extendProvided(inherited, current.offers));
       const clipped = this.clipByParent(current);
       return this.setZ(current.node, z) || clipped;
     }
     const entry = current ?? this.mount(instance);
     entry.filled = filled;
+    entry.slots = slots;
     this.renderInto(entry, instance, provided);
     if (!current) this.options.onInstanceCreated?.(instance.id, entry.node);
     scopes.set(instance.id, extendProvided(inherited, entry.offers));
@@ -406,6 +425,7 @@ export class ScreenRenderer {
       imageUrls: [],
       packageKeys: [],
       provided: NO_PROVIDED,
+      slots: NO_SLOT_VALUES,
       read: undefined,
       offers: undefined,
       slotOffers: undefined,
@@ -652,7 +672,8 @@ export class ScreenRenderer {
       return;
     }
     entry.read = readContainer(type.component, this.container);
-    const result = instantiate(type.component, instance.values as FieldValues, local, {
+    const values = { ...(instance.values as FieldValues), ...entry.slots };
+    const result = instantiate(type.component, values, local, {
       measure: this.measure,
       idPrefix: instance.id,
       container: this.container,

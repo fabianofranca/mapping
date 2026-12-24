@@ -1,4 +1,5 @@
 import { MIN_STORED_MARKING_SIZE } from './geometry';
+import { derivedId } from './derivedId';
 import {
   isNothingToLose,
   isOfType,
@@ -10,8 +11,10 @@ import {
 import { consumedKeys, type ChildStep } from './specMigrationChecks';
 import { projectIndex } from './projectIndex';
 import { isRecord, parseRefValue } from './refs';
-import type { Spec, SpecAnnotationType } from './spec';
-import { projectLayerFor } from './specLookup';
+import type { Spec, SpecAnnotationType, SpecMigrationStep } from './spec';
+import { findSpecType, projectLayerFor } from './specLookup';
+import { isLinkedField } from './specStyles';
+import { isEmptyStored, styleOf } from './styleResolve';
 import type {
   Annotation,
   JsonValue,
@@ -38,6 +41,9 @@ import type {
 // more than one, or none: a single slot is never stored), the space and page are the parent's, the rectangle is a
 // provisional one at the parent's corner (the layout places it, `layoutAfterOperation`) and `needsReview` is false.
 // Its annotation holds only the mapped values: what the new type still needs becomes a pending item.
+// A value that a type style gives a linked field counts as the annotation's (`effectiveValues`). The ids of what a
+// step creates come from what they are made of (`derivedId`): the same upgrade of the same project (a restore of an
+// older commit raises it again) gives the same markings.
 // Pure and free of browser APIs (reused by the MCP).
 
 export type { ChildStep };
@@ -66,10 +72,23 @@ function typeOf(next: Spec, typeId: string): SpecAnnotationType | undefined {
   return undefined;
 }
 
+/** The name `typeId` has in the version the project goes to: the later steps of the chain can rename it. */
+export function finalTypeId(later: readonly SpecMigrationStep[], typeId: string): string {
+  return later.reduce(
+    (id, s) => (s.op === 'rename-type' && s.from === id ? s.to : id),
+    typeId,
+  );
+}
+
 /** The slot to store: the step's, unless the parent's type declares exactly one slot (a single slot is never stored). */
-function slotToStore(next: Spec, step: ChildStep): string | undefined {
+function slotToStore(
+  next: Spec,
+  step: ChildStep,
+  later: readonly SpecMigrationStep[],
+): string | undefined {
   if (step.op === 'fields-to-anchor') return undefined;
-  return typeOf(next, step.type)?.slots?.length === 1 ? undefined : step.slot;
+  const parent = typeOf(next, finalTypeId(later, step.type));
+  return parent?.slots?.length === 1 ? undefined : step.slot;
 }
 
 /** The project layer that holds `typeId`, made when the new version brings its layer (it is added after the steps). */
@@ -77,7 +96,6 @@ function layerForType(
   p: Project,
   next: Spec,
   typeId: string,
-  newId: () => string,
 ): { project: Project; layer: Layer } | null {
   const specLayer = next.layers.find((l) =>
     l.annotationTypes.some((t) => t.id === typeId),
@@ -86,12 +104,31 @@ function layerForType(
   const found = projectLayerFor(p, next.id, specLayer.id);
   if (found) return { project: p, layer: found };
   const layer: Layer = {
-    id: newId(),
+    id: derivedId(next.id, 'layer', specLayer.id),
     name: specLayer.name,
     color: specLayer.color.toUpperCase(),
     spec: { specId: next.id, layerId: specLayer.id },
   };
   return { project: { ...p, layers: [...p.layers, layer] }, layer };
+}
+
+/**
+ * What the annotation's fields mean to a step: its stored values and, for an empty linked field, the value of the
+ * style it uses. A key the applied type no longer declares under that name (an earlier step renamed it) follows the
+ * style too.
+ */
+function effectiveValues(p: Project, a: Annotation): TypedValues {
+  const style = styleOf(p, a);
+  const stored = a.values ?? {};
+  if (style === undefined || a.type === null) return stored;
+  const fields = findSpecType(p, a.type)?.type.fields ?? [];
+  const values: { [key: string]: JsonValue } = { ...stored };
+  const copied = new Set(fields.filter((f) => !isLinkedField(f)).map((f) => f.key));
+  for (const [key, value] of Object.entries(style.values)) {
+    if (copied.has(key) || !isEmptyStored(stored[key])) continue;
+    if (!isEmptyStored(value)) values[key] = value;
+  }
+  return values;
 }
 
 /** The values of a child: each non-empty source value under its target key. */
@@ -202,15 +239,31 @@ interface Context {
   readonly next: Spec;
   readonly step: ChildStep;
   readonly layerId: string;
-  readonly newId: () => string;
   readonly slot: string | undefined;
   readonly build: Build;
 }
 
+/** The ids of a new marking and of its annotation, from what they are made of. */
+function childIds(
+  step: ChildStep,
+  annotationId: string,
+  part: string,
+): { marking: string; annotation: string } {
+  const seed = [annotationId, step.type, step.childType, part] as const;
+  return {
+    marking: derivedId('marking', ...seed),
+    annotation: derivedId('annotation', ...seed),
+  };
+}
+
 /** Adds a child of `parent` carrying `values`; the id of its annotation. */
-function addChild(ctx: Context, parent: Marking, values: TypedValues): string {
+function addChild(
+  ctx: Context,
+  parent: Marking,
+  values: TypedValues,
+  ids: { readonly marking: string; readonly annotation: string },
+): string {
   const { build, step, next } = ctx;
-  const ids = { marking: ctx.newId(), annotation: ctx.newId() };
   build.appended.push(newChildMarking(parent, ids.marking, ctx.slot));
   build.annotations.push(childAnnotation(step, next, ctx.layerId, ids, values));
   build.created.push({
@@ -260,7 +313,7 @@ function rowsToChildren(
   step: Extract<ChildStep, { op: 'rows-to-children' }>,
 ): void {
   const { build } = ctx;
-  const values = a.values ?? {};
+  const values = effectiveValues(build.project, a);
   const rows = dataRows(values[step.field]);
   const parentFields = step.parentFields ?? {};
   for (const row of sectionRows(values[step.field])) {
@@ -268,11 +321,17 @@ function rowsToChildren(
       ...lossOf(a, step.type, `${step.field}._section`, row._section, row._id as string),
     );
   }
-  rows.forEach((row) => {
+  rows.forEach((row, at) => {
     const cells = mappedValues(row, step.columns);
     const inherited = mappedValues(values, parentFields);
     build.moved += cells.moved;
-    const id = addChild(ctx, parent, { ...inherited.values, ...cells.values });
+    const part = `${step.field}/${typeof row._id === 'string' ? row._id : at}`;
+    const id = addChild(
+      ctx,
+      parent,
+      { ...inherited.values, ...cells.values },
+      childIds(step, a.id, part),
+    );
     if (typeof row._id === 'string')
       build.rows.set(rowKey(a.id, step.field, row._id), id);
     build.losses.push(...unmappedCells(a, ctx, row, step));
@@ -282,7 +341,7 @@ function rowsToChildren(
       build.losses.push(...lossOf(a, step.type, key, values[key]));
     }
   }
-  build.kept.set(a.id, without(values, consumedKeys(step)));
+  build.kept.set(a.id, without(a.values ?? {}, consumedKeys(step)));
 }
 
 function fieldsToChildren(
@@ -291,14 +350,15 @@ function fieldsToChildren(
   ctx: Context,
   step: Extract<ChildStep, { op: 'fields-to-children' }>,
 ): void {
-  const values = a.values ?? {};
-  for (const group of step.groups) {
+  const values = effectiveValues(ctx.build.project, a);
+  step.groups.forEach((group, at) => {
     const { values: carried, moved } = mappedValues(values, group);
-    if (moved === 0) continue;
+    if (moved === 0) return;
     ctx.build.moved += moved;
-    addChild(ctx, parent, carried);
-  }
-  ctx.build.kept.set(a.id, without(values, consumedKeys(step)));
+    const part = `${Object.keys(group).join('+')}/${at}`;
+    addChild(ctx, parent, carried, childIds(step, a.id, part));
+  });
+  ctx.build.kept.set(a.id, without(a.values ?? {}, consumedKeys(step)));
 }
 
 // ---------------------------------------------------------------------------
@@ -309,14 +369,15 @@ function sources(
   p: Project,
   next: Spec,
   step: ChildStep,
+  later: readonly SpecMigrationStep[],
 ): { annotation: Annotation; marking: Marking }[] {
   const index = projectIndex(p);
-  if (typeOf(next, step.type)?.component === undefined) return [];
+  if (typeOf(next, finalTypeId(later, step.type))?.component === undefined) return [];
   const when = step.op === 'fields-to-children' ? undefined : step.when;
   return p.annotations.flatMap((a) => {
     const marking = index.markings.get(a.markingId);
     if (!a.values || !marking || !isOfType(a, next.id, step.type)) return [];
-    return matchesWhen(a.values, when) ? [{ annotation: a, marking }] : [];
+    return matchesWhen(effectiveValues(p, a), when) ? [{ annotation: a, marking }] : [];
   });
 }
 
@@ -357,7 +418,7 @@ function finishAnnotations(
   build: Build,
 ): { annotations: Annotation[]; refs: number } {
   let refs = 0;
-  const annotations = p.annotations.map((a) => {
+  const annotations = [...p.annotations, ...build.annotations].map((a) => {
     let current = a;
     const kept = build.kept.get(a.id);
     if (kept !== undefined) current = { ...current, values: kept };
@@ -370,7 +431,7 @@ function finishAnnotations(
     }
     return current;
   });
-  return { annotations: [...annotations, ...build.annotations], refs };
+  return { annotations, refs };
 }
 
 function emptyBuild(project: Project): Build {
@@ -405,19 +466,18 @@ function toChildren(
   p: Project,
   next: Spec,
   step: Extract<ChildStep, { op: 'rows-to-children' | 'fields-to-children' }>,
-  newId: () => string,
+  later: readonly SpecMigrationStep[],
 ): ChildStepResult {
-  const found = sources(p, next, step);
+  const found = sources(p, next, step, later);
   if (found.length === 0) return { project: p, counts: NOTHING, created: [] };
-  const target = layerForType(p, next, step.childType, newId);
+  const target = layerForType(p, next, finalTypeId(later, step.childType));
   if (!target) return { project: p, counts: NOTHING, created: [] };
   const build = emptyBuild(target.project);
   const ctx: Context = {
     next,
     step,
     layerId: target.layer.id,
-    newId,
-    slot: slotToStore(next, step),
+    slot: slotToStore(next, step, later),
     build,
   };
   for (const { annotation, marking } of found) {
@@ -445,8 +505,8 @@ function toChildren(
 
 /** The new marking of `fields-to-anchor`: the source's space, parent, slot, place and layout, with an identity of its own. */
 function placeholderFor(source: Marking, id: string): Marking {
-  const { source: _source, ...rest } = source;
-  void _source;
+  const { source: _source, created: _created, edited: _edited, ...rest } = source;
+  void [_source, _created, _edited];
   return { ...rest, id, name: null, needsReview: false, source: null };
 }
 
@@ -474,11 +534,11 @@ function fieldsToAnchor(
   p: Project,
   next: Spec,
   step: Extract<ChildStep, { op: 'fields-to-anchor' }>,
-  newId: () => string,
+  later: readonly SpecMigrationStep[],
 ): ChildStepResult {
-  const found = sources(p, next, step);
+  const found = sources(p, next, step, later);
   if (found.length === 0) return { project: p, counts: NOTHING, created: [] };
-  const target = layerForType(p, next, step.childType, newId);
+  const target = layerForType(p, next, finalTypeId(later, step.childType));
   if (!target) return { project: p, counts: NOTHING, created: [] };
   const created: CreatedMarking[] = [];
   const annotations: Annotation[] = [];
@@ -487,8 +547,8 @@ function fieldsToAnchor(
   let moved = 0;
   for (const { annotation: a, marking } of found) {
     if (replaced.has(marking.id)) continue; // one source marking is split once, whatever it holds
-    const ids = { marking: newId(), annotation: newId() };
-    const carried = mappedValues(a.values ?? {}, step.fields);
+    const ids = childIds(step, a.id, marking.id);
+    const carried = mappedValues(effectiveValues(target.project, a), step.fields);
     moved += carried.moved;
     replaced.set(marking.id, [
       placeholderFor(marking, ids.marking),
@@ -525,9 +585,9 @@ export function runChildStep(
   p: Project,
   next: Spec,
   step: ChildStep,
-  newId: () => string,
+  later: readonly SpecMigrationStep[] = [],
 ): ChildStepResult {
   return step.op === 'fields-to-anchor'
-    ? fieldsToAnchor(p, next, step, newId)
-    : toChildren(p, next, step, newId);
+    ? fieldsToAnchor(p, next, step, later)
+    : toChildren(p, next, step, later);
 }

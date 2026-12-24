@@ -665,6 +665,7 @@ export const enUS = {
   'spec.impact.lossTotalLinks':
     'This update deletes {values} value(s) and {annotations} annotation(s) and {links} link(s).',
   'spec.impact.lossTarget': '{marking} › {name}',
+  'spec.impact.lossStyle': 'Type style “{name}”',
   'spec.impact.lossDeleted': '{target}: annotation deleted',
   'spec.impact.lossRemovedField': '{target}: field {field} removed (value "{value}")',
   'spec.impact.lossReplaced': '{target}: value of {field} replaced (was "{value}")',

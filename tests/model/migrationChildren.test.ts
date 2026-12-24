@@ -515,9 +515,7 @@ describe('rows-to-children: what it does', () => {
     };
     const out = run(withStyle, ROWS);
     expect(out.project.styles?.[0]?.values).toEqual({ title: 'T' });
-    expect(out.losses.some((l) => l.annotationId === 'S1' && l.field === 'accent')).toBe(
-      true,
-    );
+    expect(out.losses.some((l) => l.styleId === 'S1' && l.field === 'accent')).toBe(true);
   });
 });
 
@@ -687,5 +685,153 @@ describe('review fixes', () => {
     const made = updated.markings.find((m) => !['M1', 'M2'].includes(m.id));
     expect(made?.parentId).toBeNull();
     expect(made?.containerId).toBe('I1');
+  });
+});
+
+describe('closing review fixes', () => {
+  const styled = (style: TypedValues, base: Project, id = 'A1'): Project => ({
+    ...base,
+    styles: [
+      { id: 'S1', name: 'Dense', type: { specId: 'lib', typeId: 'list' }, values: style },
+    ],
+    annotations: base.annotations.map((a) => (a.id === id ? { ...a, style: 'S1' } : a)),
+  });
+
+  it('a style value of a linked field the annotation follows makes the child and is carried', () => {
+    const seed: Seed = {
+      id: 'A1',
+      marking: 'M1',
+      type: 'list',
+      values: { title: 'Bar' },
+    };
+    const old = libSpec(
+      1,
+      {
+        c: [
+          {
+            ...oldList(),
+            fields: oldList().fields.map((f) =>
+              f.key === 'action1' ? { ...f, appearance: true } : f,
+            ),
+          },
+          oldMenu(),
+        ],
+      },
+      { formatVersion: V },
+    );
+    const base = styled({ action1: 'search' }, libProject(old, [seed]));
+    const out = run(base, GROUPS);
+    const [made] = out.project.annotations.filter((a) => a.type?.typeId === 'item');
+    expect(made?.values).toEqual({ text: 'search' });
+  });
+
+  it('a style loss names the style, not an annotation or marking', () => {
+    const out = run(styled({ accent: 'red' }, project([LIST])), ROWS);
+    expect(out.losses.find((l) => l.styleId !== undefined)).toMatchObject({
+      styleId: 'S1',
+      annotationId: '',
+      markingId: '',
+      field: 'accent',
+    });
+  });
+
+  it('rewrites a row reference that is copied into a new child', () => {
+    const seed: Seed = {
+      ...LIST,
+      values: {
+        ...LIST.values,
+        accent: { annotationId: 'A1', key: 'items', rowId: 'r2' } as never,
+      },
+    };
+    const base = project([LIST]);
+    const withRef: Project = {
+      ...base,
+      annotations: base.annotations.map((a) =>
+        a.id === 'A1' ? { ...a, values: { ...a.values, ...seed.values } } : a,
+      ),
+    };
+    const out = run(withRef, ROWS);
+    const items = out.project.annotations.filter((a) => a.type?.typeId === 'item');
+    expect(items[0]?.values?.accent).toEqual({ annotationId: items[1]?.id });
+  });
+
+  it('gives the same child ids to the same upgrade of the same project', () => {
+    const base = project([
+      LIST,
+      { id: 'A7', marking: 'M2', type: 'menu', values: { label: 'x' } },
+    ]);
+    const ids = (p: Project): string[] =>
+      updateSpecialization(p, next(ROWS, GROUPS, ANCHOR), {
+        newId: () => crypto.randomUUID(),
+      }).markings.map((m) => m.id);
+    expect(ids(base)).toEqual(ids(base));
+    expect(new Set(ids(base)).size).toBe(ids(base).length);
+  });
+
+  it('the new marking of fields-to-anchor carries no authorship of the source', () => {
+    const stamp = { by: 'ana@example.com', at: '2026-01-01T00:00:00.000Z' };
+    const base = project([
+      { id: 'A7', marking: 'M2', type: 'menu', values: { label: 'x' } },
+    ]);
+    const stamped: Project = {
+      ...base,
+      markings: base.markings.map((m) => ({
+        ...m,
+        created: stamp as never,
+        edited: stamp as never,
+      })),
+    };
+    const out = run(stamped, ANCHOR);
+    const made = out.project.markings.find((m) => !['M1', 'M2'].includes(m.id));
+    expect(made).toBeDefined();
+    expect(made).not.toHaveProperty('created');
+    expect(made).not.toHaveProperty('edited');
+  });
+
+  it('keeps an old step valid and working after a later version renames the types', () => {
+    const renamed = libSpec(
+      3,
+      {
+        c: [
+          { ...newList(), id: 'list2' },
+          itemType({ id: 'item2' }),
+          oldMenu(),
+          fieldType(),
+        ],
+      },
+      {
+        formatVersion: V,
+        migrations: [
+          { from: 1, to: 2, steps: [ROWS] },
+          {
+            from: 2,
+            to: 3,
+            steps: [
+              { op: 'rename-type', from: 'list', to: 'list2' },
+              { op: 'rename-type', from: 'item', to: 'item2' },
+            ],
+          },
+        ],
+      },
+    );
+    const updated = updateSpecialization(project([LIST]), renamed, { newId: idGen('U') });
+    expect(updated.annotations.filter((a) => a.type?.typeId === 'item2')).toHaveLength(3);
+  });
+
+  it('accepts a field moved to markings and declared again by add-field', () => {
+    const spec = file(
+      V,
+      [ROWS as Json, { op: 'add-field', type: 'list', field: 'items' }],
+      [
+        newList({ fields: [...newList().fields, { key: 'items', type: 'string' }] }),
+        itemType(),
+        newMenu(),
+        fieldType(),
+      ],
+    );
+    const parsed = parseSpec(spec);
+    expect(parsed.ok ? [] : parsed.issues.map((i) => i.path)).not.toContain(
+      `${M0}.steps[0].field`,
+    );
   });
 });

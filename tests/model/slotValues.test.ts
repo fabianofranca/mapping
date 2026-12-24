@@ -15,6 +15,11 @@ import {
   type Project,
 } from '../../src/model';
 import {
+  markingComponent,
+  type MarkingComponent,
+} from '../../src/model/componentCatalog';
+import { slotOffersFor } from '../../src/model/componentValues';
+import {
   COMPONENT_FORMAT_VERSION_SLOT_VALUES,
   COMPONENT_FORMAT_VERSIONS,
 } from '../../src/model/components/componentFormat';
@@ -241,5 +246,40 @@ describe('$slot.*: arrange and the measure read it too', () => {
     expect(widthAfterArrange(p)).toBe(60);
     p = setFieldValue(p, 'A_P', 'w', 90);
     expect(widthAfterArrange(p)).toBe(90);
+  });
+});
+
+describe('$slot.*: a `$token` in `provide`', () => {
+  it('reaches the child resolved, as the drawing resolves it', () => {
+    let p = add(base(), 'P', 'box');
+    p = add(p, 'K', 'kid', 'P');
+    const box = markingComponent(p, cat, 'P') as MarkingComponent;
+    const kid = markingComponent(p, cat, 'K') as MarkingComponent;
+    const parsed = parseComponentText(
+      JSON.stringify(component('box', [slot({ ink: { $token: 'primary' } })])),
+    );
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed));
+    const tinted: MarkingComponent = {
+      ...box,
+      component: { ...parsed.component, resolvedTokens: { primary: '#112233' } },
+    };
+    const reading = {
+      ...kid,
+      component: {
+        ...kid.component,
+        template: {
+          ...kid.component.template,
+          fill: { $field: '$slot.ink' },
+        },
+      } as typeof kid.component,
+    };
+    const offers = slotOffersFor(
+      p,
+      (id) => (id === 'P' ? tinted : reading),
+      'K',
+      reading.component,
+      () => undefined,
+    );
+    expect(offers.ink).toBe('#112233');
   });
 });

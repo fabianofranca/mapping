@@ -280,16 +280,21 @@ const LOSS_TEXT: Record<MigrationLossReason, (field: string) => string> = {
  * The refs that know the item: the current project's, or else those of the project after the update,
  * for what a migration step creates (`plan_changes` refers to the items a batch creates the same way).
  */
-type RefsFor = (kind: 'a' | 'm', id: string) => Refs;
+type RefsFor = ((kind: 'a' | 'm', id: string) => Refs) & {
+  /** The name of a type style of the current project (its id when it is not there). */
+  readonly styleName: (id: string) => string;
+};
 
 function refsFor(loaded: LoadedProject, after: Project): RefsFor {
   const current = new Refs(loaded);
   const updated = new Refs({ ...loaded, project: after });
   const index = projectIndex(current.project);
-  return (kind, id) => {
+  const refs = (kind: 'a' | 'm', id: string): Refs => {
     const known = kind === 'a' ? index.annotations.has(id) : index.markings.has(id);
     return known ? current : updated;
   };
+  const styleName = (id: string): string => index.styles.get(id)?.name ?? id;
+  return Object.assign(refs, { styleName });
 }
 
 function previewValue(value: JsonValue): JsonValue {
@@ -299,7 +304,21 @@ function previewValue(value: JsonValue): JsonValue {
     : `${text.slice(0, MAX_VALUE_PREVIEW)}…`;
 }
 
+/** A type style that loses a value: it has a name and a type, no annotation and no marking. */
+function styleLossView(styleName: string, loss: MigrationLoss): Json {
+  return {
+    reason: loss.reason,
+    message: `the type style "${styleName}" loses the value of field "${loss.field ?? ''}"`,
+    style: styleName,
+    typeId: loss.typeId,
+    ...(loss.field === undefined ? {} : { field: loss.field }),
+    ...(loss.value === undefined ? {} : { value: previewValue(loss.value) }),
+  };
+}
+
 function lossView(refsOf: RefsFor, loss: MigrationLoss): Json {
+  if (loss.styleId !== undefined)
+    return styleLossView(refsOf.styleName(loss.styleId), loss);
   const field = loss.field ?? '';
   const marking = refsOf('m', loss.markingId);
   return {

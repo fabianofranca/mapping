@@ -228,6 +228,10 @@ function stepCounts(report: MigrationStepReport): string {
 /** "Marking › Annotation" of the loss's annotation, with the labels the rest of the UI uses. */
 function lossTarget(project: Project, loss: MigrationLoss): string {
   const index = projectIndex(project);
+  if (loss.styleId !== undefined) {
+    const name = index.styles.get(loss.styleId)?.name ?? loss.styleId;
+    return t('spec.impact.lossStyle', { name });
+  }
   const annotation = index.annotations.get(loss.annotationId);
   const marking = index.markings.get(loss.markingId);
   const name = annotation

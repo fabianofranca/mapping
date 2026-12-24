@@ -670,6 +670,7 @@ export const ptBR: Dictionary = {
   'spec.impact.lossTotalLinks':
     'Esta atualização apaga {values} valor(es) e {annotations} anotação(ões) e {links} vínculo(s).',
   'spec.impact.lossTarget': '{marking} › {name}',
+  'spec.impact.lossStyle': 'Estilo de tipo “{name}”',
   'spec.impact.lossDeleted': '{target}: anotação apagada',
   'spec.impact.lossRemovedField': '{target}: campo {field} removido (valor "{value}")',
   'spec.impact.lossReplaced': '{target}: valor de {field} trocado (era "{value}")',

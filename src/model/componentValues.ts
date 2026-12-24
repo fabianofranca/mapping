@@ -2,6 +2,8 @@ import type { InstanceAnchor } from './components/anchor';
 import type { InstanceContainer } from './components/container';
 import { specContainerClasses, unitsOf } from './containerClasses';
 import { effectiveDensity } from './density';
+import { effectiveDrawingMode } from './drawingMode';
+import { applyTokens } from './components/tokens';
 import { projectIndex } from './projectIndex';
 import { authorshipDrawingValues } from './components/authorship';
 import {
@@ -677,7 +679,8 @@ export function slotOffersFor(
   if (slotReads(component).length === 0) return NO_PROVIDED;
   const chain = ancestorComponents(p, componentOf, markingId);
   let scope: ProvidedValues = NO_PROVIDED;
-  for (const { mc, childId } of chain) {
+  for (const { mc: ancestor, childId } of chain) {
+    const mc = { ...ancestor, component: tokenized(p, ancestor) };
     const { values } = drawingValues(p, mc.annotation, mc.type, texts, people, {
       component: mc.component,
       slotOffers: scope,
@@ -700,6 +703,17 @@ export function slotOffersFor(
     scope = extendProvided(scope, scopedOffers(mc, sized, childId, slotOfChild));
   }
   return scope;
+}
+
+/** The ancestor's component with the space's tokens in place, as its drawing reads it (a `$token` in `provide`). */
+function tokenized(p: Project, mc: MarkingComponent): ComponentFile {
+  const { containerId = null } =
+    projectIndex(p).markings.get(mc.annotation.markingId) ?? {};
+  const mode = effectiveDrawingMode(p, containerId);
+  const tokens =
+    (mode === undefined ? undefined : mc.component.tokenTables?.get(mode)) ??
+    mc.component.resolvedTokens;
+  return tokens === undefined ? mc.component : applyTokens(mc.component, tokens);
 }
 
 /** What the slot the child is in offers only to it (`provideTo`); nothing without such a slot. */

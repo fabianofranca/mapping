@@ -160,7 +160,7 @@ export function usedAnchorSide(
 /**
  * The side of the anchor a marking sits on, read from its rectangle: the declared side, or its opposite
  * when the marking's center lies past the anchor's center on the other side (what `usedAnchorSide` chose when the
- * snap placed it). A tie, or an anchor without `flip`, keeps the declared side. It is what `$anchor.side` reads.
+ * snap placed it). A tie, an anchor without `flip` or a rectangle the clamp pushed over its anchor keeps the declared side. It is what `$anchor.side` reads.
  */
 export function placedAnchorSide(
   rect: Rect,
@@ -179,7 +179,18 @@ export function placedAnchorSide(
     ? declared === 'bottom'
     : (declared === 'start') === (direction === 'rtl');
   const onDeclared = towardsEnd ? delta >= 0 : delta <= 0;
-  return onDeclared ? declared : OPPOSITE[declared];
+  if (onDeclared || covers(rect, anchorRect, vertical)) return declared;
+  return OPPOSITE[declared];
+}
+
+/**
+ * Whether `rect` reaches past both edges of the anchor on the side's axis: a flip never does that, so the clamp
+ * pushed it over the anchor, on the declared side (neither side had room).
+ */
+function covers(rect: Rect, anchorRect: Rect, vertical: boolean): boolean {
+  return vertical
+    ? rect.y < anchorRect.y && bottom(rect) >= bottom(anchorRect)
+    : rect.x < anchorRect.x && right(rect) >= right(anchorRect);
 }
 
 function placedRect(

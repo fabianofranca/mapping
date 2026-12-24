@@ -484,6 +484,12 @@ interface StepEnv {
   readonly spec: MigrationSpec;
   /** A `remove-field` that a later `add-field` of the same field, in the same migration, brings back. */
   readonly readded: boolean;
+  /** The keys the step consumes that a later `add-field` of the same migration brings back. */
+  readonly readdedKeys: ReadonlySet<string>;
+  /** The steps of the chain's later migrations and the rest of this one: they can rename or remove a type. */
+  readonly later: readonly SpecMigrationStep[];
+  /** The migration goes to the file's version, whose slots are the ones it declares. */
+  readonly toCurrent: boolean;
   /** The `type`.`field` keys that a later `remove-field` of the same migration deletes (a `when` may read them). */
   readonly removedLater: ReadonlySet<string>;
 }
@@ -1145,10 +1151,18 @@ interface ChildStepShape {
   readonly when?: CopyFieldWhen | undefined;
 }
 
+/** The name `id` has in the file, after the later steps of the chain; `null` when one of them removes the type. */
+function nameInFile(env: StepEnv, id: string): string | null {
+  return env.later.reduce<string | null>((name, s) => {
+    if (s.op === 'remove-type' && s.type === name) return null;
+    return s.op === 'rename-type' && s.from === name ? s.to : name;
+  }, id);
+}
+
 /** The type as the file declares it (for its `component` and `slots`). */
 function declaredType(
   env: StepEnv,
-  id: string,
+  id: string | null,
 ): MigrationSpec['layers'][number]['annotationTypes'][number] | undefined {
   return env.spec.layers.flatMap((l) => l.annotationTypes).find((t) => t.id === id);
 }
@@ -1160,7 +1174,8 @@ function childTypeHere(step: ChildStepShape, env: StepEnv): TypeState | undefine
     env.add('childType', specMsg('spec.typeNotInVersion', { typeId: step.childType }));
     return undefined;
   }
-  if (declaredType(env, step.childType)?.component === undefined) {
+  const name = nameInFile(env, step.childType);
+  if (name !== null && declaredType(env, name)?.component === undefined) {
     env.add(
       'childType',
       specMsg('spec.childTypeNoComponent', { typeId: step.childType }),
@@ -1171,8 +1186,9 @@ function childTypeHere(step: ChildStepShape, env: StepEnv): TypeState | undefine
 
 /** The `slot` is a slot of `type` that accepts `childType` (checked only when the type declares its slots). */
 function checkChildSlot(step: ChildStepShape, env: StepEnv): void {
-  if (step.slot === undefined) return;
-  const slots = declaredType(env, step.type)?.slots;
+  // A slot has no rename step: an older migration's slot cannot be traced in the file's types.
+  if (step.slot === undefined || !env.toCurrent) return;
+  const slots = declaredType(env, nameInFile(env, step.type))?.slots;
   if (slots === undefined) return;
   const slot = slots.find((s) => s.id === step.slot);
   if (!slot) {
@@ -1212,10 +1228,12 @@ function checkFieldMap(
   env: StepEnv,
 ): void {
   for (const [from, to] of Object.entries(map)) {
-    fieldGone(parent, step.type, from, 'field', {
-      ...env,
-      add: (_key, message) => env.add([...at, from], message),
-    });
+    if (!env.readdedKeys.has(from)) {
+      fieldGone(parent, step.type, from, 'field', {
+        ...env,
+        add: (_key, message) => env.add([...at, from], message),
+      });
+    }
     if (child && !child.placeholder && !child.fields.has(to)) {
       env.add(
         [...at, from],
@@ -1266,7 +1284,7 @@ function checkRowsToChildrenStep(step: StepOf<'rows-to-children'>, env: StepEnv)
   const { parent, child } = states;
   if (parseFieldRef(step.field).kind !== 'field') {
     env.add('field', specMsg('spec.migrationFieldTopLevel', { key: step.field }));
-  } else if (!env.readded) {
+  } else if (!env.readdedKeys.has(step.field)) {
     fieldGone(parent, step.type, step.field, 'field', env);
   }
   for (const [column, to] of Object.entries(step.columns)) {
@@ -1402,6 +1420,30 @@ function isReadded(steps: readonly SpecMigrationStep[], index: number): boolean 
     .some((s) => s.op === 'add-field' && s.type === step.type && s.field === field);
 }
 
+/** The keys a step that creates markings consumes and a later `add-field` of the migration declares again. */
+function readdedKeys(
+  steps: readonly SpecMigrationStep[],
+  index: number,
+): ReadonlySet<string> {
+  const step = steps[index];
+  if (step === undefined || !isChildStep(step)) return new Set();
+  const added = new Set(
+    steps
+      .slice(index + 1)
+      .flatMap((s) => (s.op === 'add-field' && s.type === step.type ? [s.field] : [])),
+  );
+  return new Set(consumedKeys(step).filter((key) => added.has(key)));
+}
+
+/** The steps of the migrations that follow version `to` in the chain. */
+function stepsAfter(
+  migrations: readonly MigrationLike[],
+  to: number,
+): SpecMigrationStep[] {
+  const next = migrations.find((m) => m.from === to && m.to > m.from);
+  return next === undefined ? [] : [...next.steps, ...stepsAfter(migrations, next.to)];
+}
+
 /** The `type.field` keys that the `remove-field` steps after `index` delete. */
 function removedAfter(
   steps: readonly SpecMigrationStep[],
@@ -1445,6 +1487,12 @@ export function checkMigrations(
         add: stepAdd,
         spec,
         readded: isReadded(migration.steps, si),
+        readdedKeys: readdedKeys(migration.steps, si),
+        later: [
+          ...migration.steps.slice(si + 1),
+          ...stepsAfter(migrations, migration.to),
+        ],
+        toCurrent: migration.to >= spec.version,
         removedLater: removedAfter(migration.steps, si),
       });
     });
