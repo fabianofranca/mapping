@@ -36,6 +36,8 @@ export interface MirrorHost {
   shows(drawing: LayerDrawing, placement: Placement): boolean;
   /** `null` for a drawing that is not in screen pixels. */
   screenBox(drawing: LayerDrawing, imageScale: number): ScreenBox | null;
+  /** A shape in the drag group changed. */
+  markDrag(): void;
 }
 
 const NO_MIRRORS: Mirrors = new Map();
@@ -62,6 +64,8 @@ export class MirrorDrawing {
   private placements: ReadonlyMap<string, Placement> = new Map();
   private views = new Map<string, SpaceViews>();
   private readonly shapes = new Map<string, Konva.Shape>();
+  private dragIds: ReadonlySet<string> | null = null;
+  private dragTarget: Konva.Container | null = null;
 
   constructor(
     private readonly parent: Konva.Group | Konva.Layer,
@@ -73,6 +77,17 @@ export class MirrorDrawing {
     if (mirrors === this.mirrors) return;
     this.mirrors = mirrors;
     this.originals = byOriginal(mirrors);
+  }
+
+  /** Whether there is any mirror. */
+  get active(): boolean {
+    return this.mirrors.size > 0;
+  }
+
+  /** The mirrors whose shape stays in the drag group `target` from the next frame on. */
+  setDragged(ids: ReadonlySet<string> | null, target: Konva.Container): void {
+    this.dragIds = ids;
+    this.dragTarget = target;
   }
 
   /**
@@ -99,7 +114,10 @@ export class MirrorDrawing {
     return (containerId === null ? undefined : this.views.get(containerId)) ?? PLAIN;
   }
 
-  /** Creates, places, shows and destroys the shapes after the spaces; `true` if any changed. */
+  /**
+   * Creates, places, shows and destroys the shapes after the spaces; `true` if the parent's layer
+   * changed (what changes in the drag group goes to `markDrag`).
+   */
   sync(): boolean {
     if (this.mirrors.size === 0 && this.shapes.size === 0) return false;
     let changed = false;
@@ -109,13 +127,13 @@ export class MirrorDrawing {
       const placement = this.placements.get(mirrorId);
       if (!source || !placement) continue;
       used.add(mirrorId);
-      if (this.syncShape(mirrorId, source.list, placement)) changed = true;
+      if (this.syncShape(mirrorId, originalId, source.list, placement)) changed = true;
     }
     for (const [mirrorId, shape] of this.shapes) {
       if (used.has(mirrorId)) continue;
+      if (this.report(shape)) changed = true;
       shape.destroy();
       this.shapes.delete(mirrorId);
-      changed = true;
     }
     return changed;
   }
@@ -127,29 +145,57 @@ export class MirrorDrawing {
 
   private syncShape(
     mirrorId: string,
+    originalId: string,
     list: readonly LayerDrawing[],
     placement: Placement,
   ): boolean {
-    let shape = this.shapes.get(mirrorId);
-    const created = shape === undefined;
-    shape ??= this.createShape(mirrorId);
-    const placed = placeNode(shape, placement);
-    const shown = showNode(
-      shape,
-      list.some((drawing) => this.host.shows(drawing, placement)),
-    );
-    return created || placed || shown;
+    const home = this.homeOf(mirrorId);
+    const existing = this.shapes.get(mirrorId);
+    const shape = existing ?? this.createShape(mirrorId, home);
+    // Leaves one layer and enters the other: both are redrawn.
+    const moved = shape.getParent() !== home;
+    if (moved) enter(shape, home);
+    const repointed = shape.getAttr('originalId') !== originalId;
+    if (repointed) shape.setAttr('originalId', originalId);
+    const placed = this.put(shape, list, placement);
+    if (moved) {
+      this.host.markDrag();
+      return true;
+    }
+    const touched = existing === undefined || repointed || placed;
+    return touched && this.report(shape);
   }
 
-  private createShape(mirrorId: string): Konva.Shape {
+  /** The drag group for a dragged mirror, otherwise the layer. */
+  private homeOf(mirrorId: string): Konva.Container {
+    return this.dragTarget && this.dragIds?.has(mirrorId) ? this.dragTarget : this.parent;
+  }
+
+  /** Places and shows the shape; `true` if either changed. */
+  private put(
+    shape: Konva.Shape,
+    list: readonly LayerDrawing[],
+    placement: Placement,
+  ): boolean {
+    const placed = placeNode(shape, placement);
+    const on = list.some((drawing) => this.host.shows(drawing, placement));
+    return showNode(shape, on) || placed;
+  }
+
+  /** Reports a change of the shape; `true` if it is one of the parent's layer. */
+  private report(shape: Konva.Shape): boolean {
+    if (shape.getParent() === this.parent) return true;
+    this.host.markDrag();
+    return false;
+  }
+
+  private createShape(mirrorId: string, home: Konva.Container): Konva.Shape {
     const shape = new Shape({
       listening: false,
       name: 'component-layer-mirror',
       sceneFunc: (context) => this.paint(mirrorId, context),
     });
-    this.parent.add(shape);
-    // Below every space group: the mirror's own drawings are above what it mirrors.
-    shape.moveToBottom();
+    enter(shape, home);
     this.shapes.set(mirrorId, shape);
     return shape;
   }
@@ -202,6 +248,13 @@ export class MirrorDrawing {
     node.drawScene(canvas, parent);
     context.restore();
   }
+}
+
+/** Puts the shape below every space group of `home`: the mirror's own drawings stay above it. */
+function enter(shape: Konva.Shape, home: Konva.Container): void {
+  if (shape.getParent()) shape.moveTo(home);
+  else home.add(shape);
+  shape.moveToBottom();
 }
 
 /** The mirrors of each original. */

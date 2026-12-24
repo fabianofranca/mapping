@@ -156,6 +156,7 @@ export class ComponentLayerRenderer {
       shows: (drawing, placement) =>
         onScreen(drawing, placement, this.view.zoom, this.view.area),
       screenBox: (drawing, imageScale) => screenBox(drawing, imageScale, this.zoom),
+      markDrag: () => (this.dragChanged = true),
     });
   }
 
@@ -206,8 +207,14 @@ export class ComponentLayerRenderer {
   /**
    * Takes the drawings of the markings in `ids` to the drag group on the next `render` (the nodes are
    * the same, moved with `moveTo`, never redone), or returns them to the image group with `null`.
+   * The shapes of the dragged mirrors (`containerIds`) go to the drag group too.
    */
-  setDragged(ids: ReadonlySet<string> | null, target: Konva.Container): void {
+  setDragged(
+    ids: ReadonlySet<string> | null,
+    target: Konva.Container,
+    containerIds: ReadonlySet<string> | null = null,
+  ): void {
+    this.mirrorDrawing.setDragged(containerIds, target);
     this.dragIds = ids && ids.size > 0 ? ids : null;
     this.dragTarget = target;
   }
@@ -286,15 +293,20 @@ export class ComponentLayerRenderer {
     usedDragGroups: Set<string | null>,
   ): boolean {
     const { group, created } = this.groupOf(containerId);
+    const views = this.mirrorDrawing.viewsOf(containerId);
+    const mirrored = views.mirrors.length > 0;
     let changed = created;
-    if (placeNode(group, placement)) changed = true;
+    // With mirrors, moving an emptied group (a drag) repaints nothing: not a change of this layer.
+    const inert = this.mirrorDrawing.active && !group.hasChildren();
+    if (placeNode(group, placement) && !inert) changed = true;
     this.spaces.set(containerId, { list, placement });
     const moving = this.movingOf(list);
     const dragGroup = moving.length > 0 ? this.dragGroupOf(containerId, placement) : null;
     if (dragGroup) usedDragGroups.add(containerId);
-    const views = this.mirrorDrawing.viewsOf(containerId);
     // A space with mirrors is only painted in its own place while something of it is on screen there.
-    let here = views.mirrors.length === 0;
+    let here = !mirrored;
+    // Set apart to know whether a node of this space changed in the drag group.
+    const dragChangedBefore = this.takeDragChanged();
     const present: LayerDrawing[] = [];
     for (const drawing of list) {
       const held = this.isDragged(drawing) ? dragGroup : null;
@@ -306,6 +318,9 @@ export class ComponentLayerRenderer {
     }
     if (showNode(group, here)) changed = true;
     if (this.sortSpace(group, dragGroup, present, moving)) changed = true;
+    // The mirrors repaint the nodes of the drag group in this layer.
+    if (mirrored && this.dragChanged) changed = true;
+    this.dragChanged ||= dragChangedBefore;
     return changed;
   }
 
@@ -475,10 +490,15 @@ export class ComponentLayerRenderer {
     for (const entry of this.mounted.values()) {
       if (!wanted(entry)) continue;
       const parent = this.redo(entry);
-      if (parent && this.isDragGroup(parent)) this.dragChanged = true;
-      else changed = true;
+      const dragged = parent !== null && this.isDragGroup(parent);
+      if (dragged) this.dragChanged = true;
+      if (!dragged || this.isMirrored(entry.drawing)) changed = true;
     }
     return changed;
+  }
+
+  private isMirrored({ containerId }: LayerDrawing): boolean {
+    return this.mirrorDrawing.viewsOf(containerId).mirrors.length > 0;
   }
 
   /** Draws the entry again, its nodes taking the old ones' places in the order; returns their parent. */

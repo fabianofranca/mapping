@@ -148,7 +148,12 @@ function setup() {
       .map((f) => f.matrix);
   };
   const nodeCount = (): number => konvaLayer.find(() => true).length;
-  return { konvaLayer, layer, paint, nodeCount };
+  /** A drag group in another layer, above, as in the app. */
+  const overlay = new Konva.Layer();
+  stage.add(overlay);
+  const target = new Konva.Group();
+  overlay.add(target);
+  return { konvaLayer, layer, paint, nodeCount, overlay, target };
 }
 
 describe('ComponentLayerRenderer with mirrors', () => {
@@ -318,6 +323,73 @@ describe('ComponentLayerRenderer with mirrors', () => {
     expect(layer.render(drawings, all, PLACEMENTS)).toBe(false);
     expect(nodeCount()).toBe(nodes);
   });
+
+  it('reports a change for a mirrored space when a node in the drag group changes, not when it only moves', () => {
+    const { layer, target } = setup();
+    layer.setMirrors(MIRRORS);
+    const drawings = toMap(drawing('a', 'original', RED));
+    layer.render(drawings, all, PLACEMENTS);
+    layer.setDragged(new Set(['a']), target);
+    expect(layer.render(drawings, all, PLACEMENTS)).toBe(true);
+    const preview = toMap(drawing('a', 'original', RED, 5));
+    expect(layer.render(preview, all, PLACEMENTS)).toBe(true);
+    layer.takeDragChanged();
+    const moved = new Map(PLACEMENTS).set('original', { x: 60, y: 30, scale: 0.5 });
+    expect(layer.render(preview, all, moved)).toBe(false);
+    expect(layer.takeDragChanged()).toBe(true);
+  });
+
+  it('reports a change for a mirrored space when a dragged drawing is redone', () => {
+    const { layer, target } = setup();
+    layer.setMirrors(MIRRORS);
+    const base = drawing('a', 'original', RED);
+    const image: FrameNode = {
+      ...base.root,
+      id: 'img',
+      name: 'img',
+      fills: [{ type: 'image', url: 'https://cdn.example.com/a.png' }],
+    };
+    const drawings = toMap({ ...base, root: { ...base.root, children: [image] } });
+    layer.render(drawings, all, PLACEMENTS);
+    layer.setDragged(new Set(['a']), target);
+    layer.render(drawings, all, PLACEMENTS);
+    expect(layer.refreshImages(null)).toBe(true);
+  });
+
+  it('takes the shape of a dragged mirror to the drag group, below the space groups, and back', () => {
+    const { layer, konvaLayer, target } = setup();
+    layer.setMirrors(MIRRORS);
+    const drawings = toMap(drawing('a', 'original', RED), drawing('own', 'mirror', BLUE));
+    layer.render(drawings, all, PLACEMENTS);
+    const names = (of: Konva.Container): string[] =>
+      of.getChildren().map((n: Konva.Node) => n.name());
+    const inLayer = names(konvaLayer);
+    layer.takeDragChanged();
+    layer.setDragged(new Set(['own']), target, new Set(['mirror']));
+    expect(layer.render(drawings, all, PLACEMENTS)).toBe(true);
+    expect(layer.takeDragChanged()).toBe(true);
+    expect(names(target)).toEqual(['component-layer-mirror', 'component-layer-drag']);
+    expect(names(konvaLayer)).not.toContain('component-layer-mirror');
+    const moved = new Map(PLACEMENTS).set('mirror', { x: 420, y: 10, scale: 0.5 });
+    expect(layer.render(drawings, all, moved)).toBe(false);
+    expect(layer.takeDragChanged()).toBe(true);
+    layer.setDragged(null, target, null);
+    expect(layer.render(drawings, all, moved)).toBe(true);
+    expect(layer.takeDragChanged()).toBe(true);
+    expect(names(target)).toEqual([]);
+    expect(names(konvaLayer)).toEqual(inLayer);
+  });
+
+  it('repaints when a mirror is pointed at another original, at the same place', () => {
+    const { layer, paint } = setup();
+    const placements = new Map(PLACEMENTS).set('other', { x: 50, y: 200, scale: 0.5 });
+    const drawings = toMap(drawing('a', 'original', RED), drawing('b', 'other', BLUE));
+    layer.setMirrors(MIRRORS);
+    layer.render(drawings, all, placements);
+    layer.setMirrors(new Map([['mirror', 'other']]));
+    expect(layer.render(drawings, all, placements)).toBe(true);
+    expect(paint(BLUE)[0]).toEqual(IN_MIRROR);
+  });
 });
 
 /** Two containers without a file, the first one red and the second one blue. */
@@ -370,5 +442,17 @@ describe('ImageRenderer with mirrors', () => {
     expect(node?.bitmap.width()).toBe(100);
     expect(node?.group.position()).toEqual({ x: 200, y: 2000 });
     expect(node?.group.getChildren()).toHaveLength(4);
+  });
+
+  it('reads the original and its background from `originals`, the project not cut to the page', () => {
+    const renderer = new ImageRenderer(new Konva.Layer());
+    const full = twoBackgrounds();
+    const cut = { ...full, containers: full.containers.filter((c) => c.id !== 'RED') };
+    renderer.render({
+      ...frameOf(editorFor(cut)),
+      mirrors: mirrorsOf('RED'),
+      originals: full,
+    });
+    expect(renderer.node('MIRROR')?.placeholder.fill()).toBe('#FF0000');
   });
 });

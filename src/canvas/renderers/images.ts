@@ -9,6 +9,7 @@ import {
   imageCanvasRect,
   isBackgroundContainer,
   type Placement,
+  type Project,
   projectIndex,
   type ProjectContainer,
   type Rect,
@@ -60,6 +61,11 @@ export type ImageFrame = Pick<
 > & {
   /** Mirror containers (mirror id → original id): each shows its original's image or background. */
   readonly mirrors?: Mirrors;
+  /**
+   * The project the originals are read from, not cut to the open page, as the person sees it; absent:
+   * the frame's own project.
+   */
+  readonly originals?: Project | null;
 };
 
 /** Image nodes, reused between frames (one group per image). */
@@ -221,7 +227,9 @@ function refreshNode(
   // The resolved background is an input: a token follows the drawing mode and the specializations, which
   // change without the container object changing.
   // It reads the person's view of the mode (`viewProject`), not the project the geometry comes from.
-  const painted = frame.viewProject ?? frame.project;
+  // A mirrored original may be off the open page: its background comes from `originals`.
+  const painted =
+    (source === image ? null : frame.originals) ?? frame.viewProject ?? frame.project;
   const background =
     painted === null || source.file !== null
       ? null
@@ -256,8 +264,9 @@ function refreshNode(
 /** The container whose image or background the node shows: the original, for a mirror. */
 function sourceOf(image: ProjectContainer, frame: ImageFrame): ProjectContainer {
   const originalId = frame.mirrors?.get(image.id);
-  if (originalId === undefined || frame.project === null) return image;
-  return projectIndex(frame.project).containers.get(originalId) ?? image;
+  const from = frame.originals ?? frame.project;
+  if (originalId === undefined || from === null) return image;
+  return projectIndex(from).containers.get(originalId) ?? image;
 }
 
 /** Which group moved: the layer (new, swapped, rebuilt or reordered node) and/or the drag one. */

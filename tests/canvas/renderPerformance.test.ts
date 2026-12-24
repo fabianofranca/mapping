@@ -2022,20 +2022,25 @@ describe('mirror drawing (2,000 markings, 10 mirrors against 10 copies of a scre
       );
       for (const [, , view] of open) view.first();
       let step = 0;
-      const rest = measureRounds(() => {
-        step++;
-        const odd = step % 2;
-        const times: Record<string, number> = {};
-        for (const [kind, scene, view] of open) {
-          times[`${kind} pan`] = timed(() => view.move(odd * -200, odd * -100, 1));
-          times[`${kind} zoom`] = timed(() => view.move(0, 0, odd ? 1.5 : 1));
-          view.move(0, 0, 1);
-          times[`${kind} edit`] = timed(() =>
-            view.edit(odd ? scene.edited : scene.drawings),
-          );
-        }
-        return times;
-      });
+      // Who goes first changes every two samples (each order sees both directions of the gesture): the
+      // first one after the collection pays for it, and the two must share that.
+      const rest = measureRounds(
+        () => {
+          step++;
+          const odd = step % 2;
+          const times: Record<string, number> = {};
+          for (const [kind, scene, view] of step % 4 < 2 ? open : [...open].reverse()) {
+            times[`${kind} pan`] = timed(() => view.move(odd * -200, odd * -100, 1));
+            times[`${kind} zoom`] = timed(() => view.move(0, 0, odd ? 1.5 : 1));
+            view.move(0, 0, 1);
+            times[`${kind} edit`] = timed(() =>
+              view.edit(odd ? scene.edited : scene.drawings),
+            );
+          }
+          return times;
+        },
+        { samples: 41 },
+      );
       for (const [, , view] of open) view.destroy();
 
       const measured: Record<string, number> = {
