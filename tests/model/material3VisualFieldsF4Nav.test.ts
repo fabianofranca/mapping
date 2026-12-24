@@ -360,16 +360,12 @@ describe('tabs', () => {
         visibleOnly(drawn({ style })),
       );
     });
-    // Conflict between #5491 (the floors yield to the cut: a hug child takes at most the space left in its row) and
-    // #5492 F4 (every tab at least `minTabWidth`): the test follows the child-layout engine, so only the tabs that
-    // still have space keep the floor; the conflict goes to the owner's decision (a `bug` issue).
     it.each(scrollable)('%s: minTabWidth sets the smallest tab width', (style) => {
       const widths = (v: Values) =>
         visibleTabs(drawn({ style, ...v })).map((t) => t.width);
       expect(Math.min(...widths({}))).toBeGreaterThanOrEqual(90);
       for (const w of [60, 140, 200])
-        expect(widths({ minTabWidth: w })[0]).toBeGreaterThanOrEqual(w);
-      expect(Math.min(...widths({ minTabWidth: 60 }))).toBeLessThan(90);
+        expect(Math.min(...widths({ minTabWidth: w }))).toBeGreaterThanOrEqual(w);
     });
   });
 });

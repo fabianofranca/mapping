@@ -439,7 +439,7 @@ describe('Material 3 (Compose) library', () => {
     expect(spec).toMatchObject({
       formatVersion: 49,
       id: 'material3-compose',
-      version: 27,
+      version: 28,
       icons: 'icons/material-icons.json',
     });
     expect(spec.tokens?.modes).toEqual(['light', 'dark']);
@@ -1046,11 +1046,11 @@ describe('Material 3 (Compose) library v2 icon set', () => {
 
 describe('components migrated in M1 (text, icon, divider, surface)', () => {
   it.each(MIGRATED)(
-    '%s is format 4 to 7, with no literal color and no literal family',
+    '%s is format 4 to 8, with no literal color and no literal family',
     (id) => {
       const raw = text(`components/${id}.json`);
       const component = JSON.parse(raw) as Rec;
-      expect([4, 5, 6, 7]).toContain(component.formatVersion);
+      expect([4, 5, 6, 7, 8]).toContain(component.formatVersion);
       expect(raw).not.toMatch(/"family":\s*"/);
       // no #hex or rgb()/rgba() in the file (color only through `$token` or `none`; pure layout has no color)
       expect(raw).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
@@ -1135,10 +1135,10 @@ describe('Material 3 (Compose) library update with the numeric slider', () => {
       [4, 22],
       [5, 22],
       [22, 23], // versions 24 (the Scaffold column) and 25 (#5511) have no migration step of their own
-      [23, 27], // version 27 (B1 of #5493): weights move to the marking, `fill` → `fillMax*`, keys renamed
-      [24, 27],
-      [25, 27],
-      [26, 27], // version 26 (C1 of #5619) has no migration step of its own
+      [23, 28], // version 27 (B1 of #5493): weights move to the marking, `fill` → `fillMax*`, keys renamed
+      [24, 28],
+      [25, 28],
+      [26, 28], // version 26 (C1 of #5619) has no migration step of its own
     ]);
     const report = validateLibrary({ files, specPath: SPEC_FILE, previous });
     expect(report.errors).toEqual([]);
