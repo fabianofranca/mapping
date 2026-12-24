@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
   parseSpec,
-  SPEC_FORMAT_VERSION,
   SPEC_NUMBER_SUGGESTIONS_FORMAT_VERSION,
 } from '../../src/model/spec';
 import { writtenSpec } from '../../src/model/serialization';
