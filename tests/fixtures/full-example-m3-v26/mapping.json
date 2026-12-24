@@ -566,7 +566,7 @@
       "rect": {
         "x": 16,
         "y": 392,
-        "width": 321,
+        "width": 328,
         "height": 104
       },
       "needsReview": false,
@@ -702,7 +702,7 @@
       "rect": {
         "x": 16,
         "y": 480,
-        "width": 122,
+        "width": 128,
         "height": 48
       },
       "needsReview": false,
@@ -1452,7 +1452,9 @@
         "title": "Pro plan",
         "subtitle": "Renews on Nov 12",
         "supportingText": "You have access to all screens and to export.",
-        "style": "outlined"
+        "style": "outlined",
+        "width": "fixed",
+        "fixedWidth": 328
       },
       "entries": []
     },
@@ -1620,7 +1622,9 @@
       "values": {
         "label": "Order again",
         "style": "tonal",
-        "enabled": "true"
+        "enabled": "true",
+        "width": "fixed",
+        "fixedWidth": 128
       },
       "entries": []
     },

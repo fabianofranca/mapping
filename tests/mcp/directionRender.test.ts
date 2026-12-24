@@ -34,6 +34,8 @@ const SPEC = {
       color: '#6750A4',
       annotationTypes: [
         { id: 'pair', name: 'Par', component: 'components/pair.json', fields: [] },
+        { id: 'bar', name: 'Bar', component: 'components/bar.json', fields: [] },
+        { id: 'dot', name: 'Dot', component: 'components/dot.json', fields: [] },
       ],
     },
   ],
@@ -60,6 +62,32 @@ const PAIR = {
   },
 };
 
+// M8 of #5896: the bar draws its own swatch at the start and hugs a child marking at the end.
+const BAR = {
+  format: 'mapping-component',
+  formatVersion: 4,
+  id: 'bar',
+  name: 'Bar',
+  size: { width: 100, height: 40 },
+  template: {
+    type: 'frame',
+    layout: { type: 'row', align: 'center' },
+    children: [
+      swatch('#DC1414'),
+      { type: 'frame', width: 'fill', height: 20 },
+      { type: 'slot', id: 'end', width: 'hug', height: 40, layout: { type: 'row' } },
+    ],
+  },
+};
+const DOT = {
+  format: 'mapping-component',
+  formatVersion: 4,
+  id: 'dot',
+  name: 'Dot',
+  size: { width: 20, height: 20 },
+  template: swatch('#1414DC'),
+};
+
 let base: string;
 let roots: Roots;
 let loaded: LoadedProject;
@@ -71,6 +99,8 @@ beforeAll(async () => {
   mkdirSync(join(lib, 'components'), { recursive: true });
   writeFileSync(join(lib, 'lib.spec.json'), JSON.stringify(SPEC));
   writeFileSync(join(lib, 'components', 'pair.json'), JSON.stringify(PAIR));
+  writeFileSync(join(lib, 'components', 'bar.json'), JSON.stringify(BAR));
+  writeFileSync(join(lib, 'components', 'dot.json'), JSON.stringify(DOT));
   const parsed = parseSpecText(readFileSync(join(lib, 'lib.spec.json'), 'utf8'));
   if (!parsed.ok) throw new Error(`invalid spec: ${JSON.stringify(parsed)}`);
   let p = projectWithLayer({
@@ -198,5 +228,50 @@ describe('render_marking with direction', () => {
     expect(pixel(raster, 90, 20)).toEqual(RED);
     expect(pixel(raster, 70, 20)).toEqual(BLUE);
     expect(raster.data[(20 * 100 + 10) * 4 + 3]).toBe(0);
+  });
+});
+
+describe('direction and the child markings of a slot', () => {
+  // Only the bar and its child are on the container (the pair of `screen()` is left out).
+  const only: Operation[] = [
+    screen()[0]!,
+    {
+      op: 'create_marking',
+      as: '$bar',
+      container: '$screen',
+      rect: PAIR_RECT,
+      annotation: { type: 'lib/bar', values: {} },
+    },
+    {
+      op: 'create_marking',
+      inside: '$bar',
+      rect: { x: 0, y: 0, width: 20, height: 20 },
+      annotation: { type: 'lib/dot', values: {} },
+    },
+  ] as Operation[];
+
+  it('render_container: the child mirrors with the slot, apart from the start of the bar', async () => {
+    const result = await runBatch(loaded, only, io);
+    expect(result.errors).toEqual([]);
+    const refs = new Refs({ ...loaded, project: result.project });
+    const container = result.project.containers[0]!;
+    const out = await renderContainer(roots, refs, container, { direction: 'rtl' });
+    const { raster } = await decodeImage(out.image.bytes);
+    // Red (the bar's own start) at 90..110 (y 20..40), blue (the child at the end) at 10..30 (y 10..30).
+    expect(pixel(raster, 100, 30)).toEqual(RED);
+    expect(pixel(raster, 20, 20)).toEqual(BLUE);
+    expect(pixel(raster, 100, 15)).toEqual([255, 255, 255]);
+  });
+
+  it('render_marking of the child: the region follows where the child is drawn', async () => {
+    const result = await runBatch(loaded, only, io);
+    const refs = new Refs({ ...loaded, project: result.project });
+    const dot = result.project.markings.find((m) => m.parentId !== null)!;
+    const out = await renderMarking(roots, refs, dot, {
+      direction: 'rtl',
+      background: 'none',
+    });
+    const { raster } = await decodeImage(out.image.bytes);
+    expect(pixel(raster, 10, 10)).toEqual(BLUE);
   });
 });

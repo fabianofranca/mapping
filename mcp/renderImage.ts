@@ -1,6 +1,7 @@
 import {
   containerBackgroundColor,
   isBackgroundContainer,
+  layoutAfterOperation,
   paletteFor,
   projectIndex,
   type ReadingDirection,
@@ -9,6 +10,7 @@ import {
 } from '../src/model';
 import {
   builtinFontBook,
+  measurerFor,
   missingGlyphText,
   takeMissingGlyphs,
 } from './image/textMeasurer';
@@ -17,7 +19,10 @@ import { ToolError } from './errors';
 import { checkpoint } from './cancel';
 import { encodeImage } from './image/codecs';
 import { hexToRgb } from './image/compose';
-import { paintContainerDrawingsWithImages } from './image/containerDrawing';
+import {
+  paintContainerDrawingsWithImages,
+  withDirection,
+} from './image/containerDrawing';
 import { drawingModeToPin, type DrawingModeInput } from './drawingModeInput';
 import { MAX_PIXELS, MIME, type ImageFormat } from './image/formats';
 import {
@@ -31,7 +36,7 @@ import {
 import { loadImage, rectJson, scaleRect, sizeWarning, urlFields } from './imageTools';
 import type { ImageResult, ImageSource, ImagesResult } from './imageTools';
 import type { ImageServer } from './imageServer';
-import type { Refs } from './items';
+import { Refs } from './items';
 import type { Roots } from './paths';
 import { drawingImageResolver, drawingPhotoResolver } from './projects';
 
@@ -262,6 +267,25 @@ async function drawRegion(
   };
 }
 
+/**
+ * `refs` with the project laid out in the `direction` the image pins, as the app lays it: the child markings of a
+ * slot move with the slot they are drawn in.
+ */
+function inDirection(refs: Refs, direction: ReadingDirection | undefined): Refs {
+  if (direction === undefined) return refs;
+  const { catalog, fonts, people } = refs.loaded;
+  const { project } = layoutAfterOperation(
+    refs.project,
+    withDirection(refs.project, direction),
+    catalog,
+    measurerFor(fonts ?? builtinFontBook()),
+    true,
+    undefined,
+    people,
+  );
+  return new Refs({ ...refs.loaded, project });
+}
+
 async function renderRegion(
   roots: Roots,
   refs: Refs,
@@ -292,12 +316,14 @@ async function renderRegion(
 /** `render_marking`: the drawing of the marking and its subtree. */
 export async function renderMarking(
   roots: Roots,
-  refs: Refs,
-  marking: Marking,
+  asked: Refs,
+  stored: Marking,
   options: RenderOptions,
   images: ImageServer | null = null,
   source?: ImageSource,
 ): Promise<ImageResult> {
+  const refs = inDirection(asked, options.direction);
+  const marking = projectIndex(refs.project).markings.get(stored.id) ?? stored;
   const container =
     marking.containerId === null
       ? undefined
@@ -404,7 +430,7 @@ export async function drawContainer(
   const { region, warning } = containerRegion(container, options.region);
   const drawn = await drawRegion(
     roots,
-    refs,
+    inDirection(refs, options.direction),
     container,
     region,
     options,

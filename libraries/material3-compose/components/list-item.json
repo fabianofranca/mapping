@@ -398,7 +398,11 @@
             "layout": {
               "type": "row",
               "align": "center",
-              "padding": [0, 16, 0, 0]
+              "padding": {
+                "$if": { "$direction": "rtl" },
+                "then": [0, 0, 0, 16],
+                "else": [0, 16, 0, 0]
+              }
             },
             "fallback": {
               "type": "frame",
@@ -409,7 +413,11 @@
                 "type": "row",
                 "gap": 16,
                 "align": "center",
-                "padding": [0, 16, 0, 0]
+                "padding": {
+                  "$if": { "$direction": "rtl" },
+                  "then": [0, 0, 0, 16],
+                  "else": [0, 16, 0, 0]
+                }
               },
               "children": [
                 {
@@ -537,7 +545,11 @@
             "layout": {
               "type": "row",
               "align": "center",
-              "padding": [0, 0, 0, 16]
+              "padding": {
+                "$if": { "$direction": "rtl" },
+                "then": [0, 16, 0, 0],
+                "else": [0, 0, 0, 16]
+              }
             },
             "fallback": {
               "type": "frame",
@@ -548,7 +560,11 @@
                 "type": "row",
                 "gap": 16,
                 "align": "center",
-                "padding": [0, 0, 0, 16]
+                "padding": {
+                  "$if": { "$direction": "rtl" },
+                  "then": [0, 16, 0, 0],
+                  "else": [0, 0, 0, 16]
+                }
               },
               "children": [
                 {

@@ -315,3 +315,16 @@ export async function openMarkingSection(page: Page): Promise<void> {
     .filter({ has: page.locator('.details-section-title', { hasText: /^Marking$/ }) });
   if ((await collapsed.count()) > 0) await collapsed.first().click();
 }
+
+/** The full example with the "Order again" button too narrow for its text, so Incomplete lists it. */
+export async function exampleWithAnIncomplete(): Promise<Buffer> {
+  const zip = await JSZip.loadAsync(await readFile('examples/full-example.zip'));
+  const file = zip.file(/(^|\/)mapping\.json$/)[0]!;
+  const project = (await file.async('string')).replace(
+    '"fixedWidth": 128',
+    '"fixedWidth": 60',
+  );
+  expect(project).toContain('"fixedWidth": 60');
+  zip.file(file.name, project);
+  return zip.generateAsync({ type: 'nodebuffer' });
+}

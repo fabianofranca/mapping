@@ -756,37 +756,39 @@ export function CatalogView({
                 </section>
               ))
             )}
-            {(catalog.spec !== null || catalog.formats.length > 0) && needle === '' && (
+            {catalog.spec !== null && needle === '' && (
+              <section class="catalog-layer" aria-label={t('catalog.design')}>
+                <ul class="catalog-entries">
+                  <li>
+                    {/* Exception to Button: list option of the design rules page (docs/DESIGN-SYSTEM.md, "Loose buttons") */}
+                    <button
+                      type="button"
+                      class="catalog-entry"
+                      data-type-id={DESIGN_ID}
+                      aria-current={designOpen ? 'true' : undefined}
+                      onClick={selectDesign}
+                    >
+                      <span class="catalog-entry-name">{t('catalog.design')}</span>
+                    </button>
+                  </li>
+                </ul>
+              </section>
+            )}
+            {catalog.formats.length > 0 && needle === '' && (
               <section class="catalog-layer" aria-label={t('catalog.formats')}>
                 <ul class="catalog-entries">
-                  {catalog.spec !== null && (
-                    <li>
-                      {/* Exception to Button: list option of the design rules page (docs/DESIGN-SYSTEM.md, "Loose buttons") */}
-                      <button
-                        type="button"
-                        class="catalog-entry"
-                        data-type-id={DESIGN_ID}
-                        aria-current={designOpen ? 'true' : undefined}
-                        onClick={selectDesign}
-                      >
-                        <span class="catalog-entry-name">{t('catalog.design')}</span>
-                      </button>
-                    </li>
-                  )}
-                  {catalog.formats.length > 0 && (
-                    <li>
-                      {/* Exception to Button: list option of the formats page (docs/DESIGN-SYSTEM.md, "Loose buttons") */}
-                      <button
-                        type="button"
-                        class="catalog-entry"
-                        data-type-id={FORMATS_ID}
-                        aria-current={formatsOpen ? 'true' : undefined}
-                        onClick={selectFormats}
-                      >
-                        <span class="catalog-entry-name">{t('catalog.formats')}</span>
-                      </button>
-                    </li>
-                  )}
+                  <li>
+                    {/* Exception to Button: list option of the formats page (docs/DESIGN-SYSTEM.md, "Loose buttons") */}
+                    <button
+                      type="button"
+                      class="catalog-entry"
+                      data-type-id={FORMATS_ID}
+                      aria-current={formatsOpen ? 'true' : undefined}
+                      onClick={selectFormats}
+                    >
+                      <span class="catalog-entry-name">{t('catalog.formats')}</span>
+                    </button>
+                  </li>
                 </ul>
               </section>
             )}

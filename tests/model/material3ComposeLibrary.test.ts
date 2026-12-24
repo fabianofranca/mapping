@@ -1588,6 +1588,22 @@ describe('reading direction and anchor in the Material 3 (Compose) library (R5, 
       expect(rtl.warnings).toEqual([]);
     });
 
+    it('the rtl list-item mirrors the 16 between the slots and the texts (R17.54)', () => {
+      const values = {
+        headlineContent: 'Meeting',
+        leadingContentIcon: 'date_range',
+        trailingContentIcon: 'keyboard_arrow_right',
+      };
+      const ltr = drawWith('list-item', values);
+      const rtl = drawWith('list-item', values, { direction: 'rtl' });
+      const boxOf = (d: typeof ltr, name: string) =>
+        d.boxes.get(d.nodes.find((n) => n.name === name)!.id)!;
+      for (const name of ['date_range', 'keyboard_arrow_right']) {
+        const { x, width } = boxOf(ltr, name);
+        expect(boxOf(rtl, name).x, name).toBe(ltr.box.width - x - width);
+      }
+    });
+
     it('the "Back" example of the icon and the top-app-bar one exist and cover the back arrow', () => {
       const icon = typeOf('icon').examples?.find((e) => e.name === 'Back');
       expect(icon?.values).toMatchObject({ imageVector: 'arrow_back' });

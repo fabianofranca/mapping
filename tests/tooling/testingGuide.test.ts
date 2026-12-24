@@ -1479,11 +1479,12 @@ describe('D2 — density script (R9.29 to R9.31, stage #1085)', () => {
     expect(row('R9.31')).toContain(enUS['density.custom']);
   });
 
-  it('the R9.30 button measures 174 × 120 (the minSize 58 × 40 × 3) and is born 237 × 120 (79 × 40 × 3)', () => {
+  it('the R9.30 button measures 174 × 144 (the minSize 58 × 48 × 3) and is born 237 × 144 (79 × 48 × 3)', () => {
     const r = row('R9.30');
     expect(r).toContain('`174`');
-    expect(r).toContain('`120`');
+    expect(r).toContain('`144`');
     expect(r).toContain('`237`');
+    expect(48 * 3).toBe(144);
     expect(58 * 3).toBe(174);
     expect(79 * 3).toBe(237);
   });
@@ -1515,13 +1516,13 @@ describe('A4 — anchor script in the app (R9.32 to R9.36, stage #1096, R4)', ()
     expect(row('R9.34')).toContain(enUS['anchor.snapNothing']);
   });
 
-  it('the snap arithmetic: button 79 × 40, above (Y 400 − 40 = 360) and below with 10 (Y 400 + 40 + 10 = 450)', () => {
+  it('the snap arithmetic: button 79 × 48, above (Y 400 − 48 = 352) and below with 10 (Y 400 + 48 + 10 = 458)', () => {
     const r = row('R9.34');
-    expect(r).toContain('79 × 40');
-    expect(r).toContain('`360`');
-    expect(r).toContain('`450`');
-    expect(400 - 40).toBe(360);
-    expect(400 + 40 + 10).toBe(450);
+    expect(r).toContain('79 × 48');
+    expect(r).toContain('`352`');
+    expect(r).toContain('`458`');
+    expect(400 - 48).toBe(352);
+    expect(400 + 48 + 10).toBe(458);
   });
 });
 

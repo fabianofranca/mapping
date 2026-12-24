@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { exampleWithAnIncomplete } from './helpers';
 
 // Findings 4.11 and 4.12 of round #812 (stage #294): at 900×720 with a 180 px Tree, the name and the
 // layer dots of a Tree row ran under the padlock and ⋯ buttons, and the table "Annotation" header was
@@ -20,7 +20,7 @@ async function openExample(page: Page): Promise<void> {
     .setInputFiles({
       name: 'full-example.zip',
       mimeType: 'application/zip',
-      buffer: readFileSync('examples/full-example.zip'),
+      buffer: await exampleWithAnIncomplete(),
     });
   await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
 }

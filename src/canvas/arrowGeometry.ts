@@ -220,6 +220,29 @@ export function visibleArrowShapes(
   return result;
 }
 
+const recolored = new WeakMap<ArrowShape, ArrowShape>();
+
+/**
+ * `shapes` with the looks of `view`, the project as the person sees it: a token color follows their drawing
+ * mode. The routes stay; a shape whose look is the same is the same object, and so is the array.
+ */
+export function withViewLooks(
+  shapes: readonly ArrowShape[],
+  view: Project | null,
+): readonly ArrowShape[] {
+  if (!view) return shapes;
+  const seen = shapes.map((shape) => {
+    const look = arrowLook(view, shape.arrow);
+    if (look === shape.look) return shape;
+    const kept = recolored.get(shape);
+    if (kept?.look === look) return kept;
+    const next = { ...shape, look };
+    recolored.set(shape, next);
+    return next;
+  });
+  return sameShapes(shapes, seen) ? shapes : seen;
+}
+
 const lengthCache = new WeakMap<ArrowShape, number>();
 
 /**

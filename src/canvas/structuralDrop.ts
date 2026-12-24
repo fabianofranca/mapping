@@ -5,6 +5,7 @@ import {
   IDENTITY_PLACEMENT,
   containsRect,
   descendantIds,
+  effectiveDensity,
   materializedIds,
   markingCanvasRectOf,
   projectIndex,
@@ -397,6 +398,32 @@ function canTakeDrop(
   );
 }
 
+/** The side, in component units, a drop takes for a slot its `hug` left with no width or no height. */
+const EMPTY_SLOT_SIDE = 48;
+
+/** One axis of an empty slot's drop box: `side` wide around where it is, kept inside the owner. */
+function openSpan(at: number, side: number, from: number, length: number) {
+  const size = Math.min(side, length);
+  const start = Math.max(from, Math.min(at - side / 2, from + length - size));
+  return { start, size };
+}
+
+/**
+ * The box a drop sees, in image pixels. An empty `hug` slot has no width or no height (the top app bar's
+ * `actions`), so no pointer position would be over it: that axis gets a size, inside the owner.
+ */
+function dropBoxOf(box: Rect, owner: Rect, side: number): Rect {
+  const x =
+    box.width > 0
+      ? { start: box.x, size: box.width }
+      : openSpan(box.x, side, owner.x, owner.width);
+  const y =
+    box.height > 0
+      ? { start: box.y, size: box.height }
+      : openSpan(box.y, side, owner.y, owner.height);
+  return { x: x.start, y: y.start, width: x.size, height: y.size };
+}
+
 /**
  * The slots the drawings show, in canvas units: the boxes the drawn scene gives (a hidden slot is no target)
  * and the children each one holds. A marking that draws in screen pixels has no slot to drop on.
@@ -419,12 +446,13 @@ export function dropSlotsOf(
     const placement = placementOfSpace(project, owner.containerId);
     const flows = flowsOf(project, catalog, drawing);
     const depth = depthOf(markings, owner);
+    const side = EMPTY_SLOT_SIDE * effectiveDensity(project, owner.containerId);
     for (const slot of drawing.slots) {
       if (slot.hidden) continue;
       out.push({
         parentId: owner.id,
         slot: slot.id,
-        box: markingCanvasRect(placement, slot.box),
+        box: markingCanvasRect(placement, dropBoxOf(slot.box, owner.rect, side)),
         flow: flows.get(slot.id) ?? PLAIN_FLOW,
         depth,
         children: slot.children.flatMap((id) => {
