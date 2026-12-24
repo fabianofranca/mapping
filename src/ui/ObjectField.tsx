@@ -1,5 +1,4 @@
 import type { ComponentChildren } from 'preact';
-import { useState } from 'preact/hooks';
 import { t } from '../i18n';
 import {
   fieldLabel,
@@ -21,9 +20,9 @@ import {
   useChangedOnly,
   useDetailsExtension,
 } from './DetailsExtension';
-import { useEditor } from './EditorContext';
+import { useEditor, useScratchFlag } from './EditorContext';
 import type { FieldContext } from './FieldEditors';
-import { FieldGroup, HiddenFieldsLine } from './FieldGroups';
+import { FieldGroup } from './FieldGroups';
 import { Icon } from './icons';
 import { issueMessage } from './typedText';
 import type { useIssuesOf } from './useIssues';
@@ -36,8 +35,7 @@ type TableFieldDef = Extract<SpecField, { type: 'table' }>;
 // The object section of Details (stage #4557, OB6, decision 25): a collapsible section with the field-group look,
 // titled by the field's label, its inner fields edited in place through `renderInner` (the Details' `TypedField` at
 // the inner path), a nested object as a nested section, an inner table as a summary, the inner `visibleWhen` hiding
-// fields with a "<n> hidden fields · Show" line per section, and a pending mark on the header. The collapse state lasts
-// the session, with no undo (as the groups).
+// fields, and a pending mark on the header. The collapse state lasts the session, with no undo (as the groups).
 
 interface ObjectFieldProps extends FieldContext {
   readonly field: ObjectFieldDef;
@@ -73,7 +71,7 @@ function useVisibleInner(
   path: readonly string[],
   project: FieldContext['project'],
   annotation: FieldContext['annotation'],
-): { readonly visible: readonly SpecField[]; readonly hidden: number } {
+): readonly SpecField[] {
   const ext = useDetailsExtension();
   const issues = useFieldIssues(annotation.id);
   const resolved = typeOfAnnotation(project, annotation);
@@ -96,8 +94,7 @@ function useVisibleInner(
       hasContent(ext?.below(annotation.id, at))
     );
   };
-  const visible = field.fields.filter((inner) => shown(inner) || keep(inner));
-  return { visible, hidden: field.fields.length - visible.length };
+  return field.fields.filter((inner) => shown(inner) || keep(inner));
 }
 
 /** The ⋯ menu of the section (none in the review: its label column belongs to the change marker). */
@@ -120,7 +117,7 @@ function ObjectMenu({
   );
 }
 
-/** The inner fields of an object, with the line that shows the hidden ones: the section's body. */
+/** The inner fields of an object that show: the section's body. */
 export function ObjectBody({
   field,
   path,
@@ -128,29 +125,13 @@ export function ObjectBody({
   project,
   annotation,
 }: ObjectFieldProps) {
-  // "Show" lists every hidden subfield of the section until the selection changes (local state, per annotation).
-  const [showAllFor, setShowAllFor] = useState<string | null>(null);
-  const showAll = showAllFor === annotation.id;
-  const { visible, hidden } = useVisibleInner(field, path, project, annotation);
+  const visible = useVisibleInner(field, path, project, annotation);
   const only = useChangedOnly();
-  // "Only changed" keeps the subfields that differ, and drops the hidden-fields line.
-  const listed = (showAll ? field.fields : visible).filter((inner) =>
+  // "Only changed" keeps the subfields that differ.
+  const listed = visible.filter((inner) =>
     only.field(annotation.id, `values.${pathText([...path, inner.key])}`),
   );
-  return (
-    <>
-      {listed.map((inner) => renderInner(inner, [...path, inner.key]))}
-      {hidden > 0 && !only.on && (
-        <HiddenFieldsLine
-          count={hidden}
-          shown={showAll}
-          onToggle={() =>
-            setShowAllFor((id) => (id === annotation.id ? null : annotation.id))
-          }
-        />
-      )}
-    </>
-  );
+  return <>{listed.map((inner) => renderInner(inner, [...path, inner.key]))}</>;
 }
 
 export function ObjectField(props: ObjectFieldProps) {
@@ -158,6 +139,7 @@ export function ObjectField(props: ObjectFieldProps) {
   const { ui } = useEditor();
   const ext = useDetailsExtension();
   const draft = useDraft();
+  const scratch = useScratchFlag();
   const issues = useFieldIssues(annotation.id);
   const resolved = typeOfAnnotation(project, annotation);
   const key = pathText(path);
@@ -173,13 +155,13 @@ export function ObjectField(props: ObjectFieldProps) {
       object={{ nested: path.length > 1, fieldKey: key }}
       pending={pending ? t('typed.object.pending') : null}
       menu={
-        (ext ?? draft) ? undefined : (
+        (ext ?? draft ?? scratch) ? undefined : (
           <ObjectMenu annotationId={annotation.id} fieldKey={key} label={label} />
         )
       }
       mark={ext?.mark(annotation.id, `values.${key}`)}
+      below={ext?.below(annotation.id, `values.${key}`)}
     >
-      {ext?.below(annotation.id, `values.${key}`)}
       {drawnValue(ext, annotation.id, `values.${key}`, <ObjectBody {...props} />)}
     </FieldGroup>
   );
@@ -220,7 +202,7 @@ export function InnerTableSummary({ field, path, project, annotation }: InnerTab
     .map((i) => issueMessage(project, annotation, i));
   const label = fieldLabel(field);
   return (
-    <div class="props-wide table-field table-summary" data-focus={key} data-field={key}>
+    <div class="props-wide table-field" data-focus={key} data-field={key}>
       <div class="table-field-head">
         <span class="props-label">{label}</span>
         <span class="table-field-count">{countText(rows.length)}</span>

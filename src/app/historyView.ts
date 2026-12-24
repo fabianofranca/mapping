@@ -207,15 +207,20 @@ export function isCommitView(info: HistoryInfo | undefined): boolean {
 
 /** Identifies what a target shows: the same key means the open view is still the right one. */
 function targetKey(target: HistoryTarget, repo: GitRepo): string {
+  const repoId = repoIds.get(repo) ?? repoIds.set(repo, ++repoCount).get(repo);
+  return `${repoId}|${selectionKey(target)}`;
+}
+
+/** What the person selected, whatever repository object reads it. */
+function selectionKey(target: HistoryTarget): string {
   const side = (source: HistorySource | 'empty'): string =>
     source === 'empty' ? 'empty' : `${source.id}/${source.tree ?? ''}/${source.at}`;
-  const repoId = repoIds.get(repo) ?? repoIds.set(repo, ++repoCount).get(repo);
   // A commit's parent is part of what it shows: a diff against it, against nothing, or no diff.
   const parent =
     target.kind === 'snapshot' && target.parent ? `|${side(target.parent)}` : '';
   return target.kind === 'snapshot'
-    ? `${repoId}|s|${side(target.source)}${parent}`
-    : `${repoId}|c|${side(target.before)}|${side(target.after)}`;
+    ? `s|${side(target.source)}${parent}`
+    : `c|${side(target.before)}|${side(target.after)}`;
 }
 
 const repoIds = new WeakMap<GitRepo, number>();
@@ -275,8 +280,7 @@ export function openHistoryView(
       return ok({});
     }
     const previous = historyView.peek();
-    // Another selection: what the last restore said (no change, an error) is about the old one.
-    clearRestoreStatus();
+    clearRestoreStatusFor(previous?.history?.target, target);
     // The view's state is read right before it is replaced, so the person's last change counts.
     const wanted = wantedFor(base, previous);
     const shown: OpenProject =
@@ -351,6 +355,17 @@ export function openMergeReview(
 ): void {
   restoredProposal.value = { id: proposalId, revision };
   if (base) leaveHistoryView(base);
+}
+
+/**
+ * Another selection: what the last restore said (no change, an error) is about the old one. The same
+ * one opening again (the History connection came back) keeps it.
+ */
+function clearRestoreStatusFor(
+  before: HistoryTarget | undefined,
+  after: HistoryTarget,
+): void {
+  if (!before || selectionKey(before) !== selectionKey(after)) clearRestoreStatus();
 }
 
 /** Forgets the last result; a restore still running keeps saying so. */

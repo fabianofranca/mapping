@@ -56,11 +56,11 @@ const str = (extra: Json = {}): Json => ({ key: 'kind', type: 'string', ...extra
 
 describe('formatVersion 8: suggestions', () => {
   it('the current version is 32 and the earlier ones are still accepted', () => {
-    expect(SPEC_FORMAT_VERSION).toBe(48);
+    expect(SPEC_FORMAT_VERSION).toBe(49);
     expect(SPEC_FORMAT_VERSIONS).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
       24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44,
-      45, 46, 47, 48,
+      45, 46, 47, 48, 49,
     ]);
     for (const v of SPEC_FORMAT_VERSIONS) expect(parseSpec(spec(v, str())).ok).toBe(true);
   });
@@ -95,9 +95,8 @@ describe('formatVersion 8: suggestions', () => {
     }
   });
 
-  it('on a field or column that is not a string it is an error, pointing at the key', () => {
+  it('on a field or column that is not a string or a number it is an error, pointing at the key', () => {
     const cases: Json[] = [
-      { key: 'n', type: 'number' },
       { key: 'd', type: 'date' },
       { key: 'e', type: 'enum', options: ['a'] },
       { key: 'r', type: 'ref', accepts: { free: true } },
@@ -105,11 +104,11 @@ describe('formatVersion 8: suggestions', () => {
     for (const base of cases) {
       expect(issuesOf(spec(8, { ...base, suggestions: ['A'] }))).toContainEqual({
         path: `${fieldPath}.suggestions`,
-        message: 'only allowed in a string field or column',
+        message: 'only allowed in a string or number field or column',
       });
       expect(issuesOf(spec(8, { ...base, suggestions: ['A'] }, true))).toContainEqual({
         path: `${columnPath}.suggestions`,
-        message: 'only allowed in a string field or column',
+        message: 'only allowed in a string or number field or column',
       });
     }
     const table = spec(8, {
@@ -120,7 +119,7 @@ describe('formatVersion 8: suggestions', () => {
     });
     expect(issuesOf(table)).toContainEqual({
       path: `${fieldPath}.suggestions`,
-      message: 'only allowed in a string field or column',
+      message: 'only allowed in a string or number field or column',
     });
   });
 

@@ -16,7 +16,7 @@ export function childMarkingsSpec(version: 1 | 2): Json {
   const spec = JSON.parse(
     readFileSync(join(CHILD_LAYOUT_DIR, CHILD_SPEC_NAME), 'utf8'),
   ) as Json;
-  spec.formatVersion = 48;
+  spec.formatVersion = 49;
   spec.version = version;
   for (const layer of spec.layers as Json[]) {
     for (const type of layer.annotationTypes as Json[]) {

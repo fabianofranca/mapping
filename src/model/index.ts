@@ -154,6 +154,7 @@ export * from './proposal';
 export * from './proposalChanges';
 export * from './proposalRemoved';
 export * from './proposalReplacements';
+export * from './renamedNames';
 export * from './proposalReview';
 export * from './proposalApply';
 export * from './proposalPerspectives';

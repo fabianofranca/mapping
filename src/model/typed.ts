@@ -5,7 +5,7 @@ import { findById, moveItem, normalizeOptionalName, updateById } from './project
 import { annotationOf, projectIndex } from './projectIndex';
 import { applyNatureChanges, type NatureOptions } from './structure';
 import { sameFieldValue } from './specStyles';
-import { conditionHolds } from './specFieldDisplay';
+import { fieldShows } from './specFieldDisplay';
 import {
   DEFAULT_LABEL_TEXTS,
   isRecord,
@@ -818,7 +818,7 @@ function objectPairs(
     const inner = value[key];
     const field = declared.get(key);
     if (inner === undefined || isEmptyValue(inner, field)) continue;
-    if (field && !conditionHolds(field.visibleWhen, value, object.fields)) continue;
+    if (field && !fieldShows(field, value, object.fields)) continue;
     pairs.push(...cellPairs(p, `${at}.${key}`, inner, field, field === undefined, texts));
   }
   return pairs;

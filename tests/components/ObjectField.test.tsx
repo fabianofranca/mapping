@@ -45,7 +45,8 @@ describe('object section in Details', () => {
     // The polymorphic fields of `initial` show, the one of `photo` does not.
     expect(screen.getByLabelText('label')).toBeTruthy();
     expect(screen.queryByLabelText('url')).toBeNull();
-    expect(screen.getByText('1 hidden field')).toBeTruthy();
+    expect(screen.queryByText(/hidden fields?/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(Show|Hide)$/ })).toBeNull();
   });
 
   it('a nested object is a nested section', () => {
@@ -161,11 +162,17 @@ describe('object section in Details', () => {
     expect(screen.getByLabelText('label')).toBeTruthy();
   });
 
-  it('Show lists the hidden subfields of the section', async () => {
-    const { user } = setup();
-    expect(screen.queryByLabelText('url')).toBeNull();
-    await user.click(screen.getAllByRole('button', { name: 'Show' })[0]!);
-    expect(screen.getByLabelText('url')).toBeTruthy();
+  it('no line offers the hidden subfields; a hidden value comes back with its field', async () => {
+    const { harness } = setup();
+    expect(screen.queryByText(/hidden fields?/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(Show|Hide)$/ })).toBeNull();
+    const set = (kind: string) =>
+      act(() => void harness.actions.setFieldValue('A', ['variant', 'kind'], kind));
+    act(() => void harness.actions.setFieldValue('A', ['variant', 'label'], 'AB'));
+    set('photo');
+    expect(screen.queryByLabelText('label')).toBeNull();
+    set('initial');
+    expect(screen.getByLabelText('label')).toHaveProperty('value', 'AB');
   });
 
   it('going to a subfield inside a collapsed section expands the section', async () => {

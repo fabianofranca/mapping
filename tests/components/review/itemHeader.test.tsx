@@ -111,7 +111,7 @@ describe('item header', () => {
     expect(within(header()).getByText('+ 1 annotation(s) created')).toBeTruthy();
     expect(
       within(header()).getByText(
-        'Creating is one change: the fields marked + come in together.',
+        'Creating is one change: all its fields come in together.',
       ),
     ).toBeTruthy();
     expect(screen.getAllByText('New').length).toBeGreaterThan(0);

@@ -1043,7 +1043,7 @@ test.describe('fiel-tk: tokens and drawing mode', () => {
         'specs/material3-compose/material3-compose.spec.json',
       ),
     ) as { formatVersion: number; tokens: unknown };
-    expect(spec.formatVersion).toBe(48);
+    expect(spec.formatVersion).toBe(49);
     expect(spec.tokens).toBeTruthy();
     const card = await readFolderText(
       page,
@@ -1696,7 +1696,7 @@ test.describe('fiel-img: the button', () => {
         'specs/material3-compose/material3-compose.spec.json',
       ),
     ) as { formatVersion: number };
-    expect(spec.formatVersion).toBe(48);
+    expect(spec.formatVersion).toBe(49);
     const card = JSON.parse(
       await readFolderText(page, IMG, 'specs/material3-compose/components/card.json'),
     ) as { formatVersion: number };

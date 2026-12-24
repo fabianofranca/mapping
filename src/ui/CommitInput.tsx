@@ -47,6 +47,8 @@ interface CommitInputProps extends InputProps {
    * field is as without mentions.
    */
   readonly mentions?: readonly SuggestionItem[];
+  /** Changing it drops what was typed and not saved (a value picked elsewhere replaces it). */
+  readonly round?: number;
 }
 
 /**
@@ -103,18 +105,27 @@ function listKey(e: KeyEvent, plain: boolean): ListKey | null {
 // Keys that move the caret out of the word: the list closes.
 export const CLOSING_KEYS = new Set(['Tab', 'ArrowLeft', 'ArrowRight', 'Home', 'End']);
 
+/** The draft only holds while the external value is the same as when it was typed, and in the same round. */
+function useTypedDraft(value: string, round = 0) {
+  const [draft, setDraft] = useState({ base: value, text: value, round });
+  return {
+    text: draft.base === value && draft.round === round ? draft.text : value,
+    setText: (text: string) => setDraft({ base: value, text, round }),
+    /** The saved text becomes the base. */
+    saved: (text: string) => setDraft({ base: text, text, round }),
+  };
+}
+
 function CommitInputBody({
   value,
   onCommit,
   suggestions,
   completion,
   mentions,
+  round,
   ...rest
 }: CommitInputProps) {
-  // The draft only holds while the external value is the same as when it was typed.
-  const [draft, setDraft] = useState({ base: value, text: value });
-  const text = draft.base === value ? draft.text : value;
-  const setText = (next: string) => setDraft({ base: value, text: next });
+  const { text, setText, saved } = useTypedDraft(value, round);
   const combo = [suggestions, completion, mentions].some((list) => list !== undefined);
   const inputEl = useRef<HTMLInputElement>(null);
   const pendingCursor = useRef<number | null>(null);
@@ -174,7 +185,7 @@ function CommitInputBody({
     // before (undo, clearing through another button) would reuse the old draft.
     if (picked === undefined ? onCommit(typed) : onCommit(typed, picked)) {
       committed.current = { base: value, text: typed };
-      setDraft({ base: typed, text: typed });
+      saved(typed);
     } else {
       setText(value);
     }

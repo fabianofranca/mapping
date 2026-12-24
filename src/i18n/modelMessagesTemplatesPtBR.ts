@@ -253,6 +253,9 @@ export const templatePtBR: {
   'model.spec.suggestionsBlank': 'sugestões não podem ser vazias',
   'model.spec.suggestionsTrim': 'sugestões não podem ter espaço no começo nem no fim',
   'model.spec.suggestionsRepeated': 'sugestões repetidas',
+  'model.spec.suggestionsNotText': 'as sugestões de um campo string são textos',
+  'model.spec.suggestionsNotNumber':
+    'as sugestões de um campo number são números finitos',
   'model.spec.suggestionsGroupEmpty': 'nenhum token no grupo "{group}"',
   'model.spec.suggestionsTokenNotText':
     'o token "{name}" do grupo "{group}" não é texto fixo',
@@ -281,6 +284,8 @@ export const templatePtBR: {
   'model.spec.optionsBlank': 'opções não podem ser vazias',
   'model.spec.optionsRepeated': 'opções repetidas',
   'model.spec.onlyStringField': 'só é permitido em campo ou coluna string',
+  'model.spec.onlyStringOrNumberField':
+    'só é permitido em campo ou coluna string ou number',
   'model.spec.onlyPersonField': 'só é permitido em campo person',
   'model.spec.notTypeField': '"{key}" não é um campo do tipo',
   'model.spec.linkedRefNotColumn': '"{key}" não é uma coluna da tabela',
@@ -723,6 +728,8 @@ export const templatePtBR: {
   'model.versions.designUnknownParam': 'a regra "{id}" não tem o parâmetro "{name}"',
   'model.versions.mentionsCompletion':
     'o @ deste campo abre a lista de pessoas; a regra de completion que casa com @ não é oferecida',
+  'model.versions.conditionCycle':
+    'as condições de {keys} dependem umas das outras: com todos ocultos, todos aparecem',
   'model.versions.fieldNew': 'o campo "{key}" do tipo "{typeId}" é novo',
   'model.versions.columnNew':
     'a coluna "{key}" do campo "{table}" do tipo "{typeId}" é nova',

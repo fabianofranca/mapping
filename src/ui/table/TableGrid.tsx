@@ -29,6 +29,7 @@ import {
   type TableRowsExtra,
 } from '../DetailsExtension';
 import { Dialog } from '../Dialog';
+import { useScratchFlag } from '../EditorContext';
 import { SimpleEditor, type SimpleEditorProps } from '../FieldEditors';
 import { useFocusRequest } from '../focus';
 import { Icon } from '../icons';
@@ -37,10 +38,13 @@ import { moveKeyDelta, useRowDrag } from '../rowDrag';
 import { ChangeBadge } from '../review/ChangeBadge';
 import { refButtonName } from '../typedText';
 import {
+  CELL_TEXT,
   canvasMeasure,
   columnTexts,
   fitWidth,
-  SELECT_ARROW,
+  HEADER_MENU,
+  HEADER_TEXT,
+  arrowRoom,
   type TextMeasure,
 } from './columnFit';
 import { ColumnMenu, type ColumnControls } from './ColumnMenu';
@@ -190,14 +194,21 @@ function useColumnWidths(props: TableGridProps, grid: RefObject<HTMLDivElement |
       ? null
       : columnWidthKey({ ...widthKey, fieldKey: props.rootKey ?? field.key, column });
 
-  const fitColumn = (column: SpecColumn, measureText: TextMeasure): number =>
-    fitWidth(measureText, {
-      label: fieldLabel(column),
-      required: column.required === true,
-      requiredMark: t('typed.requiredMark'),
-      cells: columnTexts(rows, column, cellText),
-      extra: column.type === 'enum' ? SELECT_ARROW : 0,
-    });
+  // The injected measure (tests) or the fonts the grid draws the cells and the header in.
+  const fitColumn = (column: SpecColumn): number =>
+    fitWidth(
+      measure ?? canvasMeasure(grid.current, CELL_TEXT),
+      {
+        label: fieldLabel(column),
+        required: column.required === true,
+        requiredMark: t('typed.requiredMark'),
+        headerExtra: hasColumnMenu(props, column.key) ? HEADER_MENU : 0,
+        // A yes/no cell shows only its checkbox: the header alone decides its width.
+        cells: isBooleanColumn(props, column) ? [] : columnTexts(rows, column, cellText),
+        extra: arrowRoom(column),
+      },
+      measure ?? canvasMeasure(grid.current, HEADER_TEXT),
+    );
 
   // Measured when the grid shows a table (it mounts, another field or the first row), not on every
   // edit: a column does not jump while typing.
@@ -212,11 +223,8 @@ function useColumnWidths(props: TableGridProps, grid: RefObject<HTMLDivElement |
   ].join('|');
   // The fit runs only when `fitKey` changes: the rest it reads is the render's own.
   useLayoutEffect(() => {
-    const measureText = measure ?? canvasMeasure(grid.current);
     setFitted(
-      Object.fromEntries(
-        valueColumnsOf(props).map((c) => [c.key, fitColumn(c, measureText)]),
-      ),
+      Object.fromEntries(valueColumnsOf(props).map((c) => [c.key, fitColumn(c)])),
     );
     setLocal({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -238,8 +246,7 @@ function useColumnWidths(props: TableGridProps, grid: RefObject<HTMLDivElement |
     setLocal((current) => ({ ...current, [column]: next }));
     setLive(null);
   };
-  const fit = (column: SpecColumn) =>
-    commit(column.key, fitColumn(column, measure ?? canvasMeasure(grid.current)));
+  const fit = (column: SpecColumn) => commit(column.key, fitColumn(column));
 
   return {
     widthOf,
@@ -440,6 +447,13 @@ function GridHead({
 }
 
 /** The menu on a custom column's header (the Table window only). */
+/** Whether the column's header holds a menu (custom columns, in a grid that edits them). */
+function hasColumnMenu(props: TableGridProps, columnId: string): boolean {
+  const controls = props.columnControls;
+  if (!props.editColumns || !controls || controls.locked) return false;
+  return controls.columns.some((c) => c.id === columnId);
+}
+
 function HeadMenu({
   ctx,
   columnId,
@@ -447,9 +461,9 @@ function HeadMenu({
   readonly ctx: GridContext;
   readonly columnId: string;
 }) {
-  const { columnControls, editColumns, readOnly, rows } = ctx.props;
+  const { columnControls, readOnly, rows } = ctx.props;
   const column = columnControls?.columns.find((c) => c.id === columnId);
-  if (!columnControls || !editColumns || !column) return null;
+  if (!hasColumnMenu(ctx.props, columnId) || !columnControls || !column) return null;
   return (
     <ColumnMenu
       column={column}
@@ -805,7 +819,7 @@ function ValueEditor({
     return <RefValue ctx={ctx} row={row} column={column} label={label} issue={issue} />;
   if (column.type === 'object')
     return ctx.props.renderObjectCell?.({ row, column, label });
-  if (customType(ctx, column) === 'boolean')
+  if (isBooleanColumn(ctx.props, column))
     return <BooleanCell ctx={ctx} row={row} column={column} label={label} />;
   return (
     <SimpleEditor
@@ -839,6 +853,7 @@ function BooleanCell({
   return (
     <Choice
       label={label}
+      hideLabel
       checked={row[column.key] === true}
       disabled={ctx.props.readOnly}
       onChange={(e) => ctx.props.onSetCell(row._id, column.key, e.currentTarget.checked)}
@@ -846,9 +861,11 @@ function BooleanCell({
   );
 }
 
-/** The type a custom column really has (a `boolean` is drawn from a text column). */
-function customType(ctx: GridContext, column: SpecColumn): string | undefined {
-  return ctx.props.columnControls?.columns.find((c) => c.id === column.key)?.type;
+/** A custom column of type `boolean` (it is drawn from a text column). */
+function isBooleanColumn(props: TableGridProps, column: SpecColumn): boolean {
+  return (
+    props.columnControls?.columns.find((c) => c.id === column.key)?.type === 'boolean'
+  );
 }
 
 function RefValue({
@@ -906,6 +923,8 @@ function RowMenu({
 }) {
   const { rows, readOnly, rowMenuItems } = ctx.props;
   const { menuButtons, move, remove } = ctx;
+  // The Catalog Playground has no row menu (decision 17 of #5789).
+  if (useScratchFlag()) return null;
   return (
     <ActionMenu
       label={t('typed.rowActions', { row: name })}

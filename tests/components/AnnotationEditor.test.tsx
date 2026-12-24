@@ -562,6 +562,8 @@ describe('AnnotationEditor — a hidden table field (#3086, decision 15 of #4118
   it('without a pending row the field stays hidden', () => {
     setupHidden({ items: ['a'], extras: ['x'] });
     expect(screen.queryByText('Extras')).toBeNull();
+    expect(screen.queryByText(/hidden fields?/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(Show|Hide)$/ })).toBeNull();
   });
 
   it('with a pending row (an empty required cell) the field stays visible', () => {

@@ -1,6 +1,6 @@
 {
   "format": "mapping-spec",
-  "formatVersion": 48,
+  "formatVersion": 49,
   "id": "material3-compose",
   "name": "Material 3 (Compose)",
   "version": 27,

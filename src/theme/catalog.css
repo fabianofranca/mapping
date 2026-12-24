@@ -535,6 +535,35 @@
   min-width: 0;
 }
 
+/* A table in place: the Table window's parts, stacked in the column of the form. */
+.catalog-playground-table {
+  min-width: 0;
+}
+
+.catalog-playground-table .table-panes,
+.catalog-playground-table .table-pane-split {
+  flex-direction: column;
+}
+
+.catalog-playground-table .table-pane {
+  flex: none;
+  border-right: none;
+}
+
+.catalog-playground-table .table-panes-two > .table-pane:not(:last-child) {
+  max-width: none;
+}
+
+.catalog-playground-table .table-pane-body {
+  flex: none;
+}
+
+.catalog-playground-table .table-aside {
+  flex: none;
+  border-top: 1px solid var(--color-border);
+  border-left: none;
+}
+
 /* Container marker (icon without a pill); the word comes in the hint and the accessible name. */
 .container-mark {
   display: inline-flex;

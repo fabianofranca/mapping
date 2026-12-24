@@ -30,6 +30,8 @@ export const versionMessages = {
   // `formatVersion` 39
   'versions.mentionsCompletion':
     'the @ of this field opens the people list; the completion rule that matches @ is not offered',
+  'versions.conditionCycle':
+    'the conditions of {keys} depend on each other: with all of them hidden, they all show',
   // New field
   'versions.fieldNew': 'the field "{key}" of the type "{typeId}" is new',
   'versions.columnNew':

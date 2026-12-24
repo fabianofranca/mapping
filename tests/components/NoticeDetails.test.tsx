@@ -1,6 +1,5 @@
 import { cleanup, screen, within } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { t } from '../../src/i18n';
 import { setFieldValue, type Project } from '../../src/model';
 import { locale } from '../../src/store/settings';
 import { AnnotationEditor } from '../../src/ui/AnnotationEditor';
@@ -51,7 +50,7 @@ describe('Details — no specialization notices (stage #2085)', () => {
     ).toBeNull();
     expect(screen.getByLabelText('legacyStyle')).toBeTruthy();
     // The table field is a summary in the Details; its edit button is the control.
-    expect(screen.getByRole('button', { name: t('tableWindow.edit') })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Edit table$/ })).toBeTruthy();
   });
 
   it('read-only mode and the empty field show no notice either', () => {

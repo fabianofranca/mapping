@@ -57,7 +57,7 @@ const MSG_41 = 'only allowed with formatVersion 41';
 const MSG_43 = 'only allowed with formatVersion 43';
 const MSG_45 = 'only allowed with formatVersion 45';
 const MSG_46 = 'only allowed with formatVersion 46';
-const MSG_47 = 'only allowed with formatVersion 48';
+const MSG_47 = 'only allowed with formatVersion 47';
 const MSG_32 = 'only allowed with formatVersion 32';
 
 /**
@@ -122,8 +122,8 @@ function onlyVersionErrors(
       (e.message === MSG_46 &&
         (/^platforms\[\d+\]\.layout$/.test(e.path) ||
           /^migrations\[\d+\]\.steps\[\d+\]\.op$/.test(e.path))) ||
-      // B2 (#5564): the migrations that turn fields into child markings (`fields-to-children`, `formatVersion` 48).
-      (e.message === 'only allowed with formatVersion 48' &&
+      // B2 (#5564): the migrations that turn fields into child markings (`fields-to-children`, `formatVersion` 49).
+      (e.message === 'only allowed with formatVersion 49' &&
         /^migrations\[\d+\]\.steps\[\d+\]\.op$/.test(e.path)) ||
       // B2 (#5564): below 43 the `map-values` steps (A3) are not understood, so the field they name before its rename (`icon`, `leadingIcon`...) is not found.
       (/^".+" is not a field of the type ".+"$/.test(e.message) &&

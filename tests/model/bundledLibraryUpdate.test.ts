@@ -28,22 +28,22 @@ function v4Project(): Project {
 }
 
 describe('bundledLibraryUpdate', () => {
-  it('update: notes at version 4 move to 13 with the spec and the package files', () => {
+  it('update: notes at version 4 move to 14 with the spec and the package files', () => {
     const result = bundledLibraryUpdate(v4Project(), NOTES_LIBRARY);
     if (result.decision !== 'update') throw new Error(result.decision);
     expect(result.from).toBe(4);
-    expect(result.to).toBe(13);
+    expect(result.to).toBe(14);
     expect(result.renameFrom).toBe('notas');
-    expect(result.spec.version).toBe(13);
+    expect(result.spec.version).toBe(14);
     expect(result.packageFiles.has(NOTES_SPEC_FILE)).toBe(false);
     expect(result.packageFiles.has('components/text.json')).toBe(true);
   });
 
-  it('not-newer: the library applied at version 13 changes nothing', () => {
+  it('not-newer: the library applied at version 14 changes nothing', () => {
     const { project } = applyBundledLibrary(emptyProject(), NOTES_LIBRARY);
     expect(bundledLibraryUpdate(project, NOTES_LIBRARY)).toEqual({
       decision: 'not-newer',
-      from: 13,
+      from: 14,
     });
   });
 
@@ -74,7 +74,7 @@ describe('bundledLibraryUpdate', () => {
     const updated = result.project;
     expect(getSpecialization(updated, 'notas')).toBeNull();
     const entry = getSpecialization(updated, NOTES_ID);
-    expect(entry?.version).toBe(13);
+    expect(entry?.version).toBe(14);
     const types = entry?.spec?.layers.flatMap((l) => l.annotationTypes.map((t) => t.id));
     expect(types).toContain('text');
     expect(updated.annotations).toHaveLength(p.annotations.length);

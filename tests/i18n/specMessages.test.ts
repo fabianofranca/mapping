@@ -662,7 +662,19 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
   ],
   [
     'spec.onlyStringField',
-    (s) => (type(s).fields = [{ key: 'n', type: 'number', suggestions: ['a'] }]),
+    (s) => (type(s).fields = [{ key: 'n', type: 'number', mentions: true }]),
+  ],
+  [
+    'spec.onlyStringOrNumberField',
+    (s) => (type(s).fields = [{ key: 'd', type: 'date', suggestions: ['a'] }]),
+  ],
+  ['spec.suggestionsNotText', (s) => (field(s).suggestions = ['a', 1])],
+  [
+    'spec.suggestionsNotNumber',
+    (s) => (
+      (s.formatVersion = 48),
+      (type(s).fields = [{ key: 'n', type: 'number', suggestions: ['a'] }])
+    ),
   ],
   ['spec.notTypeField', (s) => (field(s).linkedRef = 'zz')],
   [
@@ -1602,11 +1614,11 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
       })(s)
     ),
   ],
-  // Steps that create markings (formatVersion 48, delivery #5493, A1)
+  // Steps that create markings (formatVersion 49, delivery #5493, A1)
   [
     'spec.childTypeNoComponent',
     (s) => (
-      (s.formatVersion = 48),
+      (s.formatVersion = 49),
       steps({
         op: 'rows-to-children',
         type: 't',
@@ -1620,7 +1632,7 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
   [
     'spec.slotNotOfType',
     (s) => (
-      (s.formatVersion = 48),
+      (s.formatVersion = 49),
       (type(s).slots = [{ id: 'a' }]),
       (type(s, 1).component = 'components/u.json'),
       steps({
@@ -1636,7 +1648,7 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
   [
     'spec.slotNotAccepting',
     (s) => (
-      (s.formatVersion = 48),
+      (s.formatVersion = 49),
       (type(s).slots = [{ id: 'a', accepts: ['t'] }]),
       (type(s, 1).component = 'components/u.json'),
       steps({
@@ -1652,7 +1664,7 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
   [
     'spec.fieldToMarkingBoolean',
     (s) => (
-      (s.formatVersion = 48),
+      (s.formatVersion = 49),
       steps({
         op: 'field-to-marking',
         type: 't',
@@ -1665,7 +1677,7 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
   [
     'spec.layoutWeightFillValue',
     (s) => (
-      (s.formatVersion = 48),
+      (s.formatVersion = 49),
       (s.platforms = [
         {
           id: 'a',

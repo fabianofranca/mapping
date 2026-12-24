@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { effectiveContainerClasses, type FormatRunner, type Project } from '../model';
 import type { LibraryReport } from '../model/library';
@@ -76,6 +76,13 @@ function CatalogComponents({ onOpenSpecs, formatRunner }: CatalogWindowProps) {
   const view = ui.viewDrawingMode.peek();
   const classes = useContainerClasses(editor, project);
   const newScreen = useNewScreen(editor);
+  const playgroundHost = useMemo(
+    () => ({
+      people: session.peopleLookup,
+      author: () => session.who.effective.peek(),
+    }),
+    [session],
+  );
   if (key === '' || (entries !== null && entries.length === 0)) {
     return (
       <div class="library-empty">
@@ -106,6 +113,7 @@ function CatalogComponents({ onOpenSpecs, formatRunner }: CatalogWindowProps) {
           epoch: session.components.imagesEpoch.value,
         }}
         project={project}
+        playgroundHost={playgroundHost}
         initialMode={initialCatalogMode(catalogModeAxes(current.catalog), project, view)}
         layout="list"
         {...(classes === undefined ? {} : { containerClasses: classes })}

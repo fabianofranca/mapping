@@ -131,6 +131,8 @@ function usePopoverKeys(
   return (e) => {
     if (isMenu) return menuKeys(e);
     if (e.key !== 'Escape' || !open) return;
+    // A native dialog around the popover would close with it.
+    e.preventDefault();
     e.stopPropagation();
     close();
   };

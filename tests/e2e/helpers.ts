@@ -181,7 +181,10 @@ export async function projectAction(page: Page, name: string): Promise<void> {
 /** Opens the Export dialog (the zip is already ready in it). */
 export async function openExport(page: Page): Promise<void> {
   await projectAction(page, 'Export');
-  await expect(page.getByRole('button', { name: 'Download' })).toBeVisible();
+  // The zip of a project with a whole library takes more than the default 5 s on a loaded runner ("Building zip…").
+  await expect(page.getByRole('button', { name: 'Download' })).toBeVisible({
+    timeout: PACKAGE_CHECK_TIMEOUT,
+  });
 }
 
 /**

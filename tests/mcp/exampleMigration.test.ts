@@ -41,6 +41,18 @@ function proposalOf(path: string): Proposal {
   return parsed.proposal;
 }
 
+/**
+ * `applyAccepted` on the old project. The fixture is read with the new library copies, so their migrations are left
+ * out here: the old proposal writes the old names, which a project with the new library refuses (#5789).
+ */
+function acceptedBeforeUpdate(project: Project, proposal: Proposal): Project {
+  const specializations = project.specializations.map((s) =>
+    s.spec ? { ...s, spec: { ...s.spec, migrations: [] } } : s,
+  );
+  const done = accepted({ ...project, specializations }, proposal);
+  return { ...done, specializations: project.specializations };
+}
+
 function accepted(project: Project, proposal: Proposal): Project {
   const decisions = Object.fromEntries(
     proposal.changes.map((c) => [c.id, { state: 'accepted' as const, at: 'x' }]),
@@ -127,7 +139,7 @@ describe('full-example is the run of the migration chain', () => {
     const before = proposalOf(`${FIXTURE}/proposal.json`);
     const path = `${EXAMPLE_DIR}/${PROPOSAL}`;
     if (process.env.UPDATE_EXAMPLES === '1') {
-      const done = run(accepted(oldProject, before));
+      const done = run(acceptedBeforeUpdate(oldProject, before));
       const current = proposalOf(path);
       const changes = current.changes.map((c) => {
         const to = c.to as Record<string, unknown> | null;
@@ -143,7 +155,7 @@ describe('full-example is the run of the migration chain', () => {
     const created = new Set(
       before.changes.filter((c) => c.kind === 'create').map((c) => c.entityId),
     );
-    const migrated = run(accepted(oldProject, before));
+    const migrated = run(acceptedBeforeUpdate(oldProject, before));
     const given = accepted(stored.project, after);
     const pick = (p: Project) => ({
       markings: p.markings
