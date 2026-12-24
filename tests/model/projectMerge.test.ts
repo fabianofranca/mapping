@@ -1178,3 +1178,72 @@ describe('mergeProjects: the layer icon (stage #5127, LM1)', () => {
     expect(parseProposal(JSON.parse(JSON.stringify(proposal))).ok).toBe(true);
   });
 });
+
+describe('mergeProjects: mirrors (stage #5513, schema v36)', () => {
+  /** `base()` with `I4`, another 4000 x 3000 original, and `I3`, a mirror of `I1`. */
+  const withMirror = (p: Project, mirrorOf = 'I1'): Project => ({
+    ...p,
+    containers: [
+      ...p.containers,
+      {
+        ...p.containers[0]!,
+        id: 'I3',
+        name: null,
+        file: null,
+        background: null,
+        parentId: null,
+        placement: { x: 20000, y: 0, scale: 1 },
+        mirrorOf,
+      },
+    ],
+  });
+  const twoOriginals = (): Project => {
+    const p = base();
+    return expectValid({
+      ...p,
+      containers: [
+        ...p.containers,
+        {
+          ...p.containers[0]!,
+          id: 'I4',
+          file: 'images/other.jpg',
+          placement: { x: 40000, y: 0, scale: 1 },
+        },
+      ],
+    });
+  };
+  const mirrorOfI3 = (p: Project) => p.containers.find((c) => c.id === 'I3')?.mirrorOf;
+
+  it('a mirror theirs created comes in with its `mirrorOf`', () => {
+    const b = base();
+    const r = merge(b, renameMarking(b, 'M4', 'Ours'), expectValid(withMirror(b)));
+    expect(r.conflicts).toEqual([]);
+    expect(r.fallback).toBe(false);
+    expect(mirrorOfI3(r.project)).toBe('I1');
+  });
+
+  it('`mirrorOf` only theirs changed: theirs', () => {
+    const b = expectValid(withMirror(twoOriginals()));
+    const theirs = expectValid(withMirror(twoOriginals(), 'I4'));
+    const r = merge(b, b, theirs);
+    expect(r.kept).toEqual([]);
+    expect(mirrorOfI3(r.project)).toBe('I4');
+  });
+
+  it('`mirrorOf` both changed differently: ours, listed in kept', () => {
+    const b = expectValid(withMirror(twoOriginals()));
+    const ours = expectValid(withMirror(twoOriginals(), 'I4'));
+    const theirs: Project = {
+      ...b,
+      containers: b.containers.map((c) => {
+        if (c.id !== 'I3') return c;
+        const { mirrorOf: _mirrorOf, ...rest } = c;
+        void _mirrorOf;
+        return { ...rest, background: '#FFFFFF' };
+      }),
+    };
+    const r = merge(b, ours, expectValid(theirs));
+    expect(mirrorOfI3(r.project)).toBe('I4');
+    expect(r.kept).toContainEqual({ entity: 'image', id: 'I3', field: 'mirrorOf' });
+  });
+});

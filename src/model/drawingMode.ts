@@ -1,3 +1,4 @@
+import { followOriginal, requireNotMirror } from './mirrorIndex';
 import { anchorValues, containerValues, drawingValues } from './componentValues';
 import {
   readContainer,
@@ -100,15 +101,14 @@ export function setContainerDrawingMode(
 ): Project {
   const container = p.containers.find((c) => c.id === containerId);
   if (container === undefined) return fail('not-found', containerId);
+  requireNotMirror(container);
   const next = checkedSelection(selection);
   if (sameDrawingMode(container.drawingMode, next)) return p;
-  return {
-    ...p,
-    containers: updateById(p.containers, containerId, (c) => ({
-      ...c,
-      drawingMode: next,
-    })),
-  };
+  const containers = updateById(p.containers, containerId, (c) => ({
+    ...c,
+    drawingMode: next,
+  }));
+  return followOriginal({ ...p, containers }, containerId);
 }
 
 /** `selection` with `axis` set to `entry`, or removed when `entry` is `null`; `null` when no axis is left. */

@@ -9,19 +9,34 @@ import {
 } from './geometry';
 import { isValidDensity } from './density';
 import { mayLieOutside } from './edgeRule';
+import { isMirror, validateMirrors } from './mirrorInvariants';
 import { materializedIds } from './nature';
 import { sameSpace } from './spaces';
 import { visitTableTree } from './tableTree';
 import { validateStyles } from './styleInvariants';
 import { validateTableColumns } from './tableColumnInvariants';
 import { validateTags } from './tags';
-import type { Arrow, Entry, Marking, Perspective, Project, Rect } from './types';
+import type {
+  Arrow,
+  Entry,
+  Marking,
+  Perspective,
+  Project,
+  Rect,
+  ProjectContainer,
+} from './types';
 
 export type InvariantCode =
   | 'duplicate-id'
   | 'duplicate-file'
   | 'container-content'
   | 'container-density'
+  | 'mirror-missing'
+  | 'mirror-self'
+  | 'mirror-of-mirror'
+  | 'mirror-content'
+  | 'mirror-settings'
+  | 'mirror-variant'
   | 'images-overlap'
   | 'missing-image'
   | 'missing-parent'
@@ -461,6 +476,25 @@ function validateContainerPages(
   }
 }
 
+/**
+ * File and background of a container. A container without a file does not compete for a name; color and file
+ * are mutually exclusive. A mirror has neither: `validateMirrors` checks it.
+ */
+function validateContent(
+  image: ProjectContainer,
+  files: Set<string>,
+  imageIssue: Report,
+): void {
+  if (isMirror(image)) return;
+  if (image.file !== null) {
+    if (files.has(image.file)) imageIssue('duplicate-file', image);
+    files.add(image.file);
+  }
+  if ((image.file === null) !== (image.background !== null)) {
+    imageIssue('container-content', image);
+  }
+}
+
 /** Does the marking with a `slot` have what a slot needs: to be materialized, inside a materialized parent? */
 function slotHasParent(
   m: Marking,
@@ -564,15 +598,9 @@ export function validateProject(p: Project): InvariantIssue[] {
   const overlaps = overlappingContainers(p.containers);
   const pageIds = new Set(p.pages.map((g) => g.id));
   validateContainerPages(p, pageIds, imageIssue);
+  validateMirrors(p, imageIssue);
   p.containers.forEach((image, i) => {
-    // A container without a file does not compete for a name; color and file are mutually exclusive.
-    if (image.file !== null) {
-      if (files.has(image.file)) imageIssue('duplicate-file', image);
-      files.add(image.file);
-    }
-    if ((image.file === null) !== (image.background !== null)) {
-      imageIssue('container-content', image);
-    }
+    validateContent(image, files, imageIssue);
     if (image.density != null && !isValidDensity(image.density)) {
       imageIssue('container-density', image);
     }

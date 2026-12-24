@@ -32,8 +32,8 @@ const open = (text: string, p: Project) => deserialize(text, migrations, specFil
 const marking = (p: Project) => p.markings.find((m) => m.id === 'M1')!;
 
 describe('schema v35: weightFill', () => {
-  it('the version is 35 and the registry has the 34 → 35 migration', () => {
-    expect(SCHEMA_VERSION).toBe(35);
+  it('the version is at least 35 and the registry has the 34 → 35 migration', () => {
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(35);
     expect(migrations.get(34)).toBe(migrateFrom34To35);
     const data = { project: { id: 'fixed' }, extra: 1 };
     expect(migrateFrom34To35(data)).toEqual(data);

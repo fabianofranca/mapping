@@ -487,6 +487,12 @@ export const enUS = {
   'invariant.duplicate-id': 'duplicate id',
   'invariant.duplicate-file': 'duplicate file',
   'invariant.container-content': 'background color and file together (or neither)',
+  'invariant.mirror-missing': 'the original of the mirror does not exist',
+  'invariant.mirror-self': 'a mirror of itself',
+  'invariant.mirror-of-mirror': 'a mirror of another mirror',
+  'invariant.mirror-content': 'a mirror with its own file or background',
+  'invariant.mirror-settings': 'size or settings different from the original',
+  'invariant.mirror-variant': 'a mirror in a variant group',
   'invariant.container-density': 'density outside 0.5 to 8',
   'invariant.images-overlap': 'overlaps another image',
   'invariant.missing-image': 'image does not exist',
@@ -1626,6 +1632,9 @@ export const enUS = {
   'density.error': 'Use a number from 0.5 to 8.',
   'container.error.color': 'Use a color in the #RRGGBB format.',
   'container.error.generic': 'Could not change the container.',
+  'container.error.mirror-follows-original':
+    'A mirror follows its original. Change the original.',
+  'container.error.mirror-variant': 'A mirror cannot be a variant.',
   'container.error.locked': 'The container is locked.',
   'container.error.rect-out-of-image':
     'Some marking would no longer fit in the container.',

@@ -504,6 +504,13 @@ export const migrateFrom33To34: Migration = (data) => data;
  */
 export const migrateFrom34To35: Migration = (data) => data;
 
+/**
+ * v35 → v36 (stage #5513, mirror containers): a container may carry `mirrorOf`. A v35 file has none and the key is only
+ * written on a mirror; the new version exists so that an earlier app opens a file with a mirror read-only, instead of
+ * dropping the key when writing. It adds nothing.
+ */
+export const migrateFrom35To36: Migration = (data) => data;
+
 /** Migration registry: the key is the source version. */
 export const migrations: ReadonlyMap<number, Migration> = new Map([
   [1, migrateFrom1To2],
@@ -540,6 +547,7 @@ export const migrations: ReadonlyMap<number, Migration> = new Map([
   [32, migrateFrom32To33],
   [33, migrateFrom33To34],
   [34, migrateFrom34To35],
+  [35, migrateFrom35To36],
 ]);
 
 export type MigrationResult =

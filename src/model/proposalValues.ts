@@ -96,6 +96,8 @@ export function imageValue(i: ProjectContainer, withPage = false): JsonValue {
       : { classes: toJson(i.classes) }),
     // Only when the container is in a variant group (formatVersion 14).
     ...(i.variantGroup == null ? {} : { variantGroup: i.variantGroup }),
+    // Only on a mirror (schema v36), so that a creation keeps the link.
+    ...(i.mirrorOf == null ? {} : { mirrorOf: i.mirrorOf }),
     // Only when the proposal carries pages (formatVersion 10).
     ...(withPage ? { pageId: i.pageId } : {}),
   });

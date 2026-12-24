@@ -3,10 +3,10 @@ import type { IconSet } from './components/icons';
 import type { Spec } from './spec';
 import type { AuthorStamp } from './authorship';
 
-// Types of the `mapping.json` (schema v32). See docs/FORMAT.md. Everything is `readonly`: the model is immutable and
+// Types of the `mapping.json` (schema v36). See docs/FORMAT.md. Everything is `readonly`: the model is immutable and
 // the operations always return a new project.
 
-export const SCHEMA_VERSION = 35;
+export const SCHEMA_VERSION = 36;
 /** Drawing mode (v24): axis → entry of the specializations' `tokens` (the same shape as a token selection). */
 export type DrawingModeMap = TokenSelection;
 
@@ -152,6 +152,12 @@ export interface ProjectContainer {
    * one: it is kept, gives no variant and is not an error.
    */
   readonly variantGroup?: string | null;
+  /**
+   * Mirror (v36): the id of the original container; only on a mirror. A mirror stores `file` and `background`
+   * `null` (it shows the original's) and copies of the original's size and settings. `null` and `""` read as
+   * absent and are never written.
+   */
+  readonly mirrorOf?: string;
 }
 
 import {

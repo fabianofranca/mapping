@@ -1,3 +1,5 @@
+import { followOriginal, requireNotMirror } from './mirrorIndex';
+import { isMirror } from './mirrorInvariants';
 import { fail } from './errors';
 import { updateById } from './project';
 import { projectIndex } from './projectIndex';
@@ -51,13 +53,12 @@ export function setContainerDensity(
     return fail('container-density', String(density), { density });
   }
   const next = density === 1 ? null : density;
+  requireNotMirror(container);
   if ((container.density ?? null) === next) return p;
-  return {
-    ...p,
-    containers: updateById(p.containers, containerId, (c) =>
-      next === null ? withoutDensity(c) : { ...c, density: next },
-    ),
-  };
+  const containers = updateById(p.containers, containerId, (c) =>
+    next === null ? withoutDensity(c) : { ...c, density: next },
+  );
+  return followOriginal({ ...p, containers }, containerId);
 }
 
 /**
@@ -205,6 +206,8 @@ export function suggestDensities(
   const found = new Map<string, DensitySuggestion>();
   if (!p.specializations.some((s) => (s.spec?.containers?.length ?? 0) > 0)) return found;
   for (const container of p.containers) {
+    // A mirror follows its original's density: nothing to suggest for it.
+    if (isMirror(container)) continue;
     const suggestion = suggestDensity(container, p.specializations);
     if (suggestion !== null) found.set(container.id, suggestion);
   }

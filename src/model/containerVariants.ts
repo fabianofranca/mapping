@@ -1,5 +1,6 @@
 import { fail } from './errors';
 import { containerClassIn } from './containerClasses';
+import { isMirror } from './mirrorInvariants';
 import { findById } from './project';
 import { projectIndex, typeKey } from './projectIndex';
 import { type AnnotationTypeRef, type Project, type ProjectContainer } from './types';
@@ -73,6 +74,8 @@ export function linkVariant(p: Project, containerId: string, otherId: string): P
   const container = findById(p.containers, containerId);
   const other = findById(p.containers, otherId);
   if (containerId === otherId) return fail('variant-self', containerId);
+  const mirror = [container, other].find(isMirror);
+  if (mirror) return fail('mirror-variant', mirror.id);
   const mine = container.variantGroup ?? null;
   const theirs = other.variantGroup ?? null;
   if (mine !== null && mine === theirs) {

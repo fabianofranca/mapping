@@ -1,3 +1,9 @@
+import {
+  followOriginal,
+  mirrorsOf,
+  requireNotMirror,
+  withMirrorIds,
+} from './mirrorIndex';
 import { arrowIdsAttachedTo, withoutArrows } from './arrows';
 import { withMovedPerspectivePoints } from './perspectiveArrows';
 import { normalizedContainerClasses } from './containerClasses';
@@ -115,12 +121,12 @@ export function isBackgroundContainer(image: Pick<ProjectContainer, 'file'>): bo
   return image.file === null;
 }
 
-function checkPlacement({ x, y, scale }: Placement): void {
+export function checkPlacement({ x, y, scale }: Placement): void {
   if (![x, y, scale].every(Number.isFinite) || scale <= 0) fail('invalid-placement');
 }
 
 /** Free position to the right of all images (except `excludeId`). */
-function placementAtRight(
+export function placementAtRight(
   p: Project,
   scale: number,
   excludeId?: string,
@@ -449,7 +455,7 @@ export function uniqueImageFile(
  * `IMAGE_GAP`), with the top aligned and the same `scale`; if occupied, it goes to the nearest free
  * space, keeping the scale. A nonexistent `besideId` fails with `not-found`.
  */
-function placementBeside(
+export function placementBeside(
   p: Project,
   size: { readonly width: number; readonly height: number },
   besideId: string,
@@ -625,10 +631,41 @@ export interface BackgroundContainerChanges {
 }
 
 /**
+ * The new size fits the container and its mirrors: each one is unlocked, keeps its markings inside
+ * (`rect-out-of-image`, naming the container) and overlaps no other one (`image-overlap`).
+ */
+function requireResizable(
+  p: Project,
+  containerId: string,
+  size: { readonly width: number; readonly height: number },
+): void {
+  const ids = withMirrorIds(p, new Set([containerId]));
+  const bounds = imagePixelRect(size);
+  for (const id of ids) {
+    requireUnlocked(canEditImagePlacement(p, id));
+    const outside = p.markings.find(
+      (m) =>
+        m.containerId === id && !containsRect(bounds, m.rect) && !mayLieOutside(p, m),
+    );
+    if (outside) fail('rect-out-of-image', outside.id, { containerId: id });
+  }
+  const resized = {
+    ...p,
+    containers: p.containers.map((c) => (ids.has(c.id) ? { ...c, ...size } : c)),
+  };
+  for (const c of resized.containers) {
+    if (!ids.has(c.id)) continue;
+    const overlap = overlappingContainer(resized, c.id, c.placement);
+    if (overlap) failOverlap(overlap);
+  }
+}
+
+/**
  * Edits the container without a file: size and/or background color. Changing the size is geometry
  * (a locked image refuses with `locked`), keeps the `placement` scale and refuses if some
  * marking stops fitting (`rect-out-of-image`) or if the image starts overlapping another
- * (`image-overlap`). Only valid for a container without a file (`container-has-file`).
+ * (`image-overlap`). Only valid for a container without a file (`container-has-file`). The mirrors
+ * follow the size, under the same rules; a mirror refuses (`mirror-follows-original`).
  */
 export function setBackgroundContainer(
   p: Project,
@@ -637,6 +674,7 @@ export function setBackgroundContainer(
   options?: SettleOptions,
 ): Project {
   const image = findById(p.containers, containerId);
+  requireNotMirror(image);
   if (!isBackgroundContainer(image)) fail('container-has-file');
   const background =
     changes.background === undefined
@@ -647,43 +685,23 @@ export function setBackgroundContainer(
   const resized = width !== image.width || height !== image.height;
   if (resized) {
     checkBackgroundDimensions({ width, height });
-    requireUnlocked(canEditImagePlacement(p, containerId));
-    const bounds = imagePixelRect({ width, height });
-    for (const m of p.markings) {
-      if (
-        m.containerId === containerId &&
-        !containsRect(bounds, m.rect) &&
-        !mayLieOutside(p, m)
-      ) {
-        fail('rect-out-of-image', m.id);
-      }
-    }
-    const overlap = overlappingContainer(
+    requireResizable(p, containerId, { width, height });
+  }
+  if (!resized && sameBackground(background, image.background)) return p;
+  return settleFrom(
+    p,
+    followOriginal(
       {
         ...p,
         containers: updateById(p.containers, containerId, (i) => ({
           ...i,
           width,
           height,
+          background,
         })),
       },
       containerId,
-      image.placement,
-    );
-    if (overlap) failOverlap(overlap);
-  }
-  if (!resized && sameBackground(background, image.background)) return p;
-  return settleFrom(
-    p,
-    {
-      ...p,
-      containers: updateById(p.containers, containerId, (i) => ({
-        ...i,
-        width,
-        height,
-        background,
-      })),
-    },
+    ),
     options,
   );
 }
@@ -922,33 +940,43 @@ export function containerDeletionImpact(
   containerId: string,
 ): {
   markings: number;
-  /** How many of the markings are locked (they will be deleted along with it). */
+  /** How many of the markings that go away are locked (they will be deleted along with it). */
   lockedMarkings: number;
-  /** Annotations that go away: those of the container's markings and those of the arrows attached to them. */
+  /** Annotations that go away: those of the markings and those of the arrows attached to them. */
   annotations: number;
-  /** Arrows attached to some marking of the container (as source or target): they go along. */
+  /** Arrows attached to some marking that goes away (as source or target): they go along. */
   arrows: number;
   brokenRefs: number;
+  /** Mirrors of the container, which go away with it. */
+  mirrors: number;
+  /** The mirrors' own markings. */
+  mirrorMarkings: number;
 } {
   findById(p.containers, containerId);
-  const own = p.markings.filter((m) => m.containerId === containerId);
-  const ids = new Set(own.map((m) => m.id));
+  const removed = withMirrorIds(p, new Set([containerId]));
+  const gone = p.markings.filter(
+    (m) => m.containerId !== null && removed.has(m.containerId),
+  );
+  const ids = new Set(gone.map((m) => m.id));
   const arrowIds = arrowIdsAttachedTo(p, ids);
+  const own = gone.filter((m) => m.containerId === containerId).length;
   return {
-    markings: ids.size,
-    lockedMarkings: own.filter((m) => m.locked).length,
+    markings: own,
+    lockedMarkings: gone.filter((m) => m.locked).length,
     annotations: p.annotations.filter(
       (a) => ids.has(a.markingId) || arrowIds.has(a.markingId),
     ).length,
     arrows: arrowIds.size,
     brokenRefs: countBrokenRefs(p, cascadeRemoveImage(p, containerId)),
+    mirrors: removed.size - 1,
+    mirrorMarkings: gone.length - own,
   };
 }
 
 /**
  * Deletes the image with its markings (locked or not), the arrows attached to them and the annotations of
- * all of that. Fails only if the image itself is locked. The canvas markings stay and the
- * settle redoes membership.
+ * all of that, and its mirrors with theirs (locked or not). Fails only if the image itself is locked. The
+ * canvas markings stay and the settle redoes membership.
  */
 export function removeContainer(
   p: Project,
@@ -967,13 +995,16 @@ export function removeContainer(
 
 /** The deletion itself, without the lock: also serves to count the impact. */
 function cascadeRemoveImage(p: Project, containerId: string): Project {
+  const removed = withMirrorIds(p, new Set([containerId]));
   const ids = new Set(
-    p.markings.filter((m) => m.containerId === containerId).map((m) => m.id),
+    p.markings
+      .filter((m) => m.containerId !== null && removed.has(m.containerId))
+      .map((m) => m.id),
   );
   return withoutArrows(
     {
       ...p,
-      containers: p.containers.filter((i) => i.id !== containerId),
+      containers: p.containers.filter((i) => !removed.has(i.id)),
       markings: p.markings.filter((m) => !ids.has(m.id)),
       annotations: p.annotations.filter((a) => !ids.has(a.markingId)),
     },
@@ -1132,31 +1163,67 @@ function withReplacedFile(
   };
 }
 
-/**
- * Replaces the image's file keeping the markings (rescaled). With a different
- * aspect ratio, requires confirmation and marks all markings with `needsReview`.
- * Keeps `x`/`y` and the displayed width; if it starts overlapping another image,
- * it goes to a free space to the right.
- */
-export function replaceContainer(
-  p: Project,
-  containerId: string,
-  next: ImageFile,
-  options: ReplaceContainerOptions = {},
-): Project {
-  checkDimensions(next);
-  const image = findById(p.containers, containerId);
-  if (isBackgroundContainer(image)) fail('container-without-file');
-  requireUnlocked(canReplaceImage(p, containerId, next));
-  if (
-    p.containers.some(
-      (i) => i.id !== containerId && i.file !== null && sameFile(i.file, next.file),
-    )
-  )
-    fail('duplicate-file');
-  const sameAspect = isSameAspect(image, next);
-  if (!sameAspect && !options.confirmAspectChange) fail('aspect-change-not-confirmed');
+/** What a replacement does to one container (the one replaced, then each of its mirrors). */
+interface Resize {
+  readonly next: ImageFile;
+  readonly sameAspect: boolean;
+  readonly options: ReplaceContainerOptions;
+  /** `null` on a mirror: it has no file of its own. */
+  readonly file: string | null;
+}
 
+/** Scale and place that keep the displayed width; free space to the right if that overlaps. */
+function replacedPlacement(
+  p: Project,
+  image: ProjectContainer,
+  next: ImageFile,
+): Placement {
+  const scale = (image.placement.scale * image.width) / next.width;
+  const placement: Placement = snapPlacement({ ...image.placement, scale });
+  const candidate = imageCanvasRect(next, placement);
+  const overlaps = p.containers.some(
+    (o) =>
+      o.id !== image.id &&
+      o.pageId === image.pageId &&
+      rectsOverlap(candidate, imageCanvasRect(o, o.placement)),
+  );
+  return overlaps ? placementAtRight(p, scale, image.id, image.pageId) : placement;
+}
+
+/** The waypoints of the arrows with both ends among `ids` follow the new pixels. */
+function rescaledRoutes(
+  p: Project,
+  ids: ReadonlySet<string>,
+  sx: number,
+  sy: number,
+): Pick<Project, 'arrows' | 'perspectives'> {
+  const scaled =
+    sx === 1 && sy === 1 ? [] : p.arrows.filter((a) => ids.has(a.from) && ids.has(a.to));
+  const scaledIds = new Set(scaled.map((a) => a.id));
+  const move = (pt: { readonly x: number; readonly y: number }) => ({
+    x: pt.x * sx,
+    y: pt.y * sy,
+  });
+  const arrows =
+    scaledIds.size === 0
+      ? p.arrows
+      : p.arrows.map((a) =>
+          a.points.length > 0 && scaledIds.has(a.id)
+            ? { ...a, points: a.points.map(move) }
+            : a,
+        );
+  // The perspectives' own layouts of those arrows are in the same pixels (v28).
+  return {
+    arrows,
+    perspectives: withMovedPerspectivePoints(p.perspectives, scaledIds, move),
+  };
+}
+
+/** One container with its markings and arrows in the pixels of the new file. */
+function resizedSpace(p: Project, containerId: string, to: Resize): Project {
+  const { next, sameAspect, options } = to;
+  const image = findById(p.containers, containerId);
+  requireUnlocked(canReplaceImage(p, containerId, next));
   const own = p.markings.filter((m) => m.containerId === containerId);
   if (
     own.length > 0 &&
@@ -1174,60 +1241,55 @@ export function replaceContainer(
     minSizeAt === undefined ? options.minSizeOf : (id) => minSizeAt(id, density),
     (m) => mayLieOutside(p, m),
   );
-
-  const scale = (image.placement.scale * image.width) / next.width;
-  let placement: Placement = snapPlacement({ ...image.placement, scale });
-  const candidate = imageCanvasRect(next, placement);
-  const overlaps = p.containers.some(
-    (o) =>
-      o.id !== containerId &&
-      o.pageId === image.pageId &&
-      rectsOverlap(candidate, imageCanvasRect(o, o.placement)),
-  );
-  if (overlaps) {
-    placement = placementAtRight(p, scale, containerId, image.pageId);
-  }
-
+  const placement = replacedPlacement(p, image, next);
   // The replacement may move the image on the canvas (scale and place): a lock above also prevents it.
   requireUnlocked(canReplaceImage(p, containerId, { ...next, placement }));
+  const updated = { ...withReplacedFile(image, next, placement), file: to.file };
+  return {
+    ...p,
+    containers: p.containers.map((i) => (i.id === containerId ? updated : i)),
+    markings: p.markings.map((m) => rescaled.get(m.id) ?? m),
+    ...rescaledRoutes(
+      p,
+      new Set(own.map((m) => m.id)),
+      next.width / image.width,
+      next.height / image.height,
+    ),
+  };
+}
 
-  const ownIds = new Set(own.map((m) => m.id));
-  const sx = next.width / image.width;
-  const sy = next.height / image.height;
-  // Arrow with both ends in this container: the waypoints are in its pixels and
-  // follow the new image (the route survives the replacement; with the same resolution nothing changes).
-  const scaled =
-    sx === 1 && sy === 1
-      ? []
-      : p.arrows.filter((a) => ownIds.has(a.from) && ownIds.has(a.to));
-  const scaledIds = new Set(scaled.map((a) => a.id));
-  const arrows =
-    scaledIds.size === 0
-      ? p.arrows
-      : p.arrows.map((a) =>
-          a.points.length > 0 && scaledIds.has(a.id)
-            ? {
-                ...a,
-                points: a.points.map((pt) => ({ x: pt.x * sx, y: pt.y * sy })),
-              }
-            : a,
-        );
-  // The perspectives' own layouts of those arrows are in the same pixels (v28).
-  const perspectives = withMovedPerspectivePoints(p.perspectives, scaledIds, (pt) => ({
-    x: pt.x * sx,
-    y: pt.y * sy,
-  }));
+/**
+ * Replaces the image's file keeping the markings (rescaled). With a different
+ * aspect ratio, requires confirmation and marks all markings with `needsReview`.
+ * Keeps `x`/`y` and the displayed width; if it starts overlapping another image,
+ * it goes to a free space to the right. The mirrors follow the new size, each one
+ * with its own markings rescaled by the same rules; a mirror refuses
+ * (`mirror-follows-original`).
+ */
+export function replaceContainer(
+  p: Project,
+  containerId: string,
+  next: ImageFile,
+  options: ReplaceContainerOptions = {},
+): Project {
+  checkDimensions(next);
+  const image = findById(p.containers, containerId);
+  requireNotMirror(image);
+  if (isBackgroundContainer(image)) fail('container-without-file');
+  requireUnlocked(canReplaceImage(p, containerId, next));
+  if (
+    p.containers.some(
+      (i) => i.id !== containerId && i.file !== null && sameFile(i.file, next.file),
+    )
+  )
+    fail('duplicate-file');
+  const sameAspect = isSameAspect(image, next);
+  if (!sameAspect && !options.confirmAspectChange) fail('aspect-change-not-confirmed');
 
-  const updated = withReplacedFile(image, next, placement);
-  return settleFrom(
-    p,
-    {
-      ...p,
-      containers: p.containers.map((i) => (i.id === containerId ? updated : i)),
-      markings: p.markings.map((m) => rescaled.get(m.id) ?? m),
-      arrows,
-      perspectives,
-    },
-    options,
-  );
+  const to = { next, sameAspect, options };
+  let result = resizedSpace(p, containerId, { ...to, file: next.file });
+  for (const mirror of mirrorsOf(p, containerId)) {
+    result = resizedSpace(result, mirror.id, { ...to, file: null });
+  }
+  return settleFrom(p, followOriginal(result, containerId), options);
 }

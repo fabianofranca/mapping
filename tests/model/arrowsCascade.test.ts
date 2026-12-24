@@ -103,6 +103,8 @@ describe('deleting a container', () => {
       annotations: 4,
       arrows: 3,
       brokenRefs: 0,
+      mirrors: 0,
+      mirrorMarkings: 0,
     });
     const next = expectValid(removeContainer(p, 'A'));
     expect(ids(next.arrows)).toEqual(['r4']);
@@ -127,6 +129,8 @@ describe('multiple selection with arrows', () => {
       lockedMarkings: 0,
       containersStay: 0,
       brokenRefs: 0,
+      mirrors: 0,
+      mirrorMarkings: 0,
     });
     const next = expectValid(removeItems(p, [arr('r4')]));
     expect(ids(next.arrows)).toEqual(['r1', 'r2', 'r3']);

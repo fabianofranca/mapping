@@ -1,3 +1,4 @@
+import { followOriginals } from './mirrorIndex';
 import {
   invalidChildLayoutKey,
   type ChildLayoutKey,
@@ -895,7 +896,10 @@ export function patchProject(
     [...maps.marking.values()] as Marking[],
     anchorsOfChanges(ordered, new Set(p.markings.map((m) => m.id))),
   );
-  let containers = [...maps.image.values()] as ProjectContainer[];
+  // A mirror follows its original as the proposal leaves it (v36): there are no extra changes for it.
+  let containers = followOriginals({
+    containers: [...maps.image.values()] as ProjectContainer[],
+  }).containers as ProjectContainer[];
   let arrows = [...maps.arrow.values()] as Arrow[];
   const annotations = [...maps.annotation.values()] as Annotation[];
   const specializations = [...maps.specialization.values()] as ProjectSpecialization[];

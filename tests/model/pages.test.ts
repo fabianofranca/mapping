@@ -165,6 +165,8 @@ describe('what a page holds', () => {
       markings: 4,
       arrows: 0,
       annotations: 4,
+      mirrors: 0,
+      mirrorMarkings: 0,
     });
     expect(pageContent(p, 'PG2')).toMatchObject({ roots: 2, containers: 1, markings: 1 });
     p = createArrow(p, { id: 'AR', from: 'M1', to: 'M4' });
