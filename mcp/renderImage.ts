@@ -39,6 +39,7 @@ import type { ImageServer } from './imageServer';
 import { Refs } from './items';
 import type { Roots } from './paths';
 import { drawingImageResolver, drawingPhotoResolver } from './projects';
+import { shownContainer } from './mirrorViews';
 
 // `render_marking` and `render_container` (decision 32): the components' drawing as PNG, with real
 // text, at the requested zoom and mode. It is the server's drawing, not a capture of the app.
@@ -93,7 +94,8 @@ async function backdrop(
 ) {
   const out = createRaster(size.width, size.height);
   if (background === 'none') return { raster: out, warning: undefined };
-  if (isBackgroundContainer(container)) {
+  const shown = shownContainer(refs.project, container);
+  if (isBackgroundContainer(shown)) {
     const [r, g, b] = hexToRgb(
       containerBackgroundColor(refs.project, container.id, pinned) ?? '#FFFFFF',
     );
@@ -105,8 +107,8 @@ async function backdrop(
     }
     return { raster: out, warning: undefined };
   }
-  const loaded = await loadImage(roots, refs, container, imageSource, pinned);
-  const warning = sizeWarning(loaded, container).warning;
+  const loaded = await loadImage(roots, refs, shown, imageSource, pinned);
+  const warning = sizeWarning(loaded, shown).warning;
   const scaled = scaleRect(region, loaded);
   const source = clampRect(scaled, loaded.raster);
   if (source === null) return { raster: out, warning };
@@ -159,7 +161,8 @@ export function arrowPaletteOf(
   pinned: TokenSelection | undefined,
 ) {
   const color =
-    background === 'none' || !isBackgroundContainer(container)
+    background === 'none' ||
+    !isBackgroundContainer(shownContainer(refs.project, container))
       ? null
       : containerBackgroundColor(refs.project, container.id, pinned);
   return paletteFor(color);

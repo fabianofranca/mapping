@@ -281,6 +281,8 @@ export async function selecting(
 /** The top-level keys of each read tool's answer that `select` may name (stage #5441, phase D2, decision 31). */
 export const CONTAINER_KEYS: readonly string[] = [
   'ref',
+  'mirrorOf',
+  'mirrors',
   'name',
   'file',
   'background',
@@ -385,6 +387,7 @@ export const ANNOTATION_KEYS: readonly string[] = [
 ];
 
 export const TREE_KEYS: readonly string[] = [
+  'mirrorOf',
   'container',
   'trees',
   'alias',
@@ -396,6 +399,7 @@ export const TREE_KEYS: readonly string[] = [
 /** `list_markings`: `truncated` and `nextOffset` stay whatever is selected. */
 export const MARKING_LIST_KEYS: readonly string[] = [
   'project',
+  'mirrorOf',
   'total',
   'offset',
   'returned',
