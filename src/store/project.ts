@@ -31,6 +31,7 @@ import type { ActionResult, Operation, ProjectStore, StoreErrorCode } from './hi
 import * as view from './perspectiveGestures';
 import { openPerspectiveIn, type ArrivalInfo } from './perspectives';
 import { createIconPackActions } from './iconPackActions';
+import { sameProject } from './sameProject';
 import { createColumnActions } from './columnActions';
 import { createdFromStyle, createStyleActions } from './styleActions';
 import { createTagActions } from './tagActions';
@@ -490,7 +491,9 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
       ).project;
     }
     // `base` is settled (the committed project or the gesture's start): the settle is clipped to what changed.
-    return model.settleFrom(base, laid, settleOptions(base));
+    const settled = model.settleFrom(base, laid, settleOptions(base));
+    // A nudge the layout put back is no change: the same project makes no undo entry.
+    return sameProject(base, settled) ? base : settled;
   };
   /** Is `r` (a marking's rectangle) fully inside `b`? */
   const inside = (r: Rect, b: Rect): boolean =>

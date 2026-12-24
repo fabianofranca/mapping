@@ -7,6 +7,7 @@ import {
   type Rect,
 } from '../../src/model';
 import { createProjectStore, type ProjectStore } from '../../src/store/history';
+import { createLayoutHook } from '../../src/store/layoutHook';
 import { createProjectActions } from '../../src/store/project';
 import {
   SPEC_ID,
@@ -52,8 +53,15 @@ function scene(): Project {
   return addStructured(p, 'T', 'tile', { rect: box(100, 500, 80, 40) });
 }
 
-function setup(initial: Project = scene()) {
-  const store = createProjectStore({ now: () => '2026-10-01T00:00:00.000Z' });
+function setup(initial: Project = scene(), laysOut = false) {
+  const layout = createLayoutHook({
+    catalog: () => structureCatalog,
+    measure: () => approximateMeasurer,
+  });
+  const store = createProjectStore({
+    now: () => '2026-10-01T00:00:00.000Z',
+    ...(laysOut ? { layout } : {}),
+  });
   let n = 0;
   const actions = createProjectActions(store, {
     newId: () => `N${++n}`,
@@ -92,6 +100,25 @@ function drop(
   actions.commitGesture();
   return current(store);
 }
+
+// M2 of #5896 (R9.9): the app's store lays the tree out, so a nudge that stays in the own slot puts it back.
+describe('finishMarkingMove of a nudge in the own slot', () => {
+  it('changes nothing and makes no undo entry', () => {
+    const ctx = setup(scene(), true);
+    // A first operation lays the tree out, as in the app.
+    ctx.actions.setMarkingParent('L2', { parentId: 'P', slot: 'left', index: 0 });
+    const before = current(ctx.store);
+    const depth = undoDepth(ctx.store);
+    const at = order(before).filter((id) => id === 'L1' || id === 'L2');
+    const after = drop(ctx, 'L1', 3, 2, {
+      parentId: 'P',
+      slot: 'left',
+      index: at.indexOf('L1'),
+    });
+    expect(after.markings).toEqual(before.markings);
+    expect(undoDepth(ctx.store)).toBe(depth);
+  });
+});
 
 describe('finishMarkingMove with a structural target', () => {
   let ctx: ReturnType<typeof setup>;
