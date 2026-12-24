@@ -2126,7 +2126,9 @@ describe('mirrors in the canvas controller (2,000 markings, 10 mirrors against 1
       for (const [, s] of scenes) s.destroy();
       for (const metric of ['edit', 'drag']) {
         const copies = measured[`copies ${metric}`] ?? Number.NaN;
-        console.info(`[perf] mirror controller ${metric}: copies ${copies.toFixed(3)} ms`);
+        console.info(
+          `[perf] mirror controller ${metric}: copies ${copies.toFixed(3)} ms`,
+        );
         expectBelow(measured[`mirrors ${metric}`] ?? Number.NaN, copies * 1.1, metric);
       }
     },

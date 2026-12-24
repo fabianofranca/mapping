@@ -100,6 +100,13 @@ describe('exportContainerImage: mirrors (stage #5513)', () => {
       }),
     );
   });
+
+  it("names an unnamed mirror's file after its original", async () => {
+    const harness = createHarness(createMirror(sampleProject(), 'I1', { id: 'MR' }));
+    vi.spyOn(harness.context.session, 'readImage').mockResolvedValue(source);
+    await exportContainerImage(harness.context, 'MR');
+    expect(share.saveBlobWithPicker.mock.calls[0]?.[0]).toBe('lateral.png');
+  });
 });
 
 describe('exportMarkingsImage', () => {

@@ -17,6 +17,7 @@ import type { MarkingRenderer } from '../../src/canvas/renderers/markings';
 import {
   addBackgroundContainer,
   addComponentMarking,
+  addContainer,
   approximateMeasurer,
   createMirror,
   createPage,
@@ -25,6 +26,7 @@ import {
   setContainerPlacement,
   type Project,
 } from '../../src/model';
+import { createCanvasViewState } from '../../src/canvas/viewState';
 import { createDisplayImages } from '../../src/store/displayImages';
 import { setShowComponentsOnPhotos } from '../../src/store/settings';
 import { textMeasurer } from '../../src/store/textMeasure';
@@ -36,6 +38,10 @@ import {
   viewProject,
   withText as withViewText,
 } from '../support/viewDrawingFixtures';
+import { createEditorDerived } from '../../src/store/derived';
+import { createEditorUi } from '../../src/store/ui';
+import { propose } from '../model/proposalFixtures';
+import { openHarness } from '../store/proposalHarness';
 import { componentSources, editorFor, installFakeCanvas } from './harness';
 
 // Mirror containers on the canvas (stage #5513): a mirror shows its original's image or background and
@@ -355,6 +361,52 @@ describe('CanvasController: mirrors', () => {
     expect(internals.images.node('MR')?.placeholder.fill()).toBe(DARK.toUpperCase());
     expect(node('T1')).toBeDefined();
     expect(painted('T1')).toEqual([2]);
+    controller.destroy();
+  });
+
+  it('loads the file of a proposed original that sits on another page (Proposed view)', async () => {
+    const base = createPage(screen(), { id: 'P2', name: 'Second' });
+    let after = addContainer(base, {
+      id: 'PHOTO',
+      file: 'images/new.png',
+      width: 100,
+      height: 100,
+    });
+    after = createMirror(after, 'PHOTO', { id: 'FAR', pageId: 'P2' });
+    const { session, review } = await openHarness({
+      project: base,
+      proposals: [propose(base, after)],
+      files: {},
+    });
+    expect(review.open('P1').ok).toBe(true);
+    review.setView('after');
+    const ui = createEditorUi();
+    const derived = createEditorDerived(
+      session.store,
+      ui,
+      review.derived.shownProject,
+      componentSources(catalog),
+    );
+    const container = document.createElement('div');
+    document.body.append(container);
+    const display = createDisplayImages<ImageBitmap>(() => new Promise(() => undefined));
+    const ensure = vi.spyOn(display, 'ensure');
+    const page = { id: signal('P2') };
+    const controller = new CanvasController({
+      container,
+      store: session.store,
+      actions: session.actions,
+      display,
+      ui,
+      derived,
+      view: createCanvasViewState(),
+      review,
+      page: page as unknown as NonNullable<
+        ConstructorParameters<typeof CanvasController>[0]['page']
+      >,
+    });
+    flush();
+    expect(ensure.mock.calls.map(([file]) => file).join()).toContain('new.png');
     controller.destroy();
   });
 
