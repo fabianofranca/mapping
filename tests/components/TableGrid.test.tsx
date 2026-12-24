@@ -11,7 +11,12 @@ import {
   COLUMN_MIN,
   setColumnWidth,
 } from '../../src/store/tableColumns';
-import { CELL_PADDING, fitWidth, SELECT_ARROW } from '../../src/ui/table/columnFit';
+import {
+  CELL_PADDING,
+  fitWidth,
+  NUMBER_ARROW,
+  SELECT_ARROW,
+} from '../../src/ui/table/columnFit';
 import { TableGrid, type TableGridProps } from '../../src/ui/table/TableGrid';
 
 // TW2 (#4128): the table grid with resizable columns, content widths and `enum` as a select.
@@ -309,6 +314,17 @@ describe('TableGrid: content widths', () => {
     };
     setup({ field: withEnum, rows: [{ _id: 'r1', kind: 'c' }] });
     expect(width('kind')).toBe(clampColumnWidth(60 + padding + SELECT_ARROW));
+  });
+
+  it('a number column with suggestions adds the room of its arrow', () => {
+    const withNumbers: TableFieldDef = {
+      key: 'items',
+      type: 'table',
+      columns: [{ key: 'size', type: 'number', suggestions: [12, 14] }],
+    };
+    setup({ field: withNumbers, rows: [{ _id: 'r1', size: 123456 }] });
+    expect(NUMBER_ARROW).toBeGreaterThan(0);
+    expect(width('size')).toBe(clampColumnWidth(60 + padding + NUMBER_ARROW));
   });
 
   it('the template of the columns comes from the widths, in pixels', () => {

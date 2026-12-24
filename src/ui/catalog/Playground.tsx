@@ -17,7 +17,6 @@ import {
   type ModelMessage,
 } from '../../model';
 import { resolveSizingFields } from '../../model/components/sizing';
-import { sizingFieldKeys } from '../../model/sizeFields';
 import { createScratchProject, type ScratchProject } from '../../store/scratchProject';
 import { drawnArea } from '../../model/components/drawnArea';
 import { messageText } from '../modelMessage';
@@ -25,7 +24,7 @@ import { Button, TextField } from '../controls';
 import { drawWarningText } from './drawWarnings';
 import { PlaygroundFields, usePlaygroundPeople } from './PlaygroundFields';
 import { PreviewImage } from './PreviewImage';
-import { drawScene, playgroundScene } from './playgroundScene';
+import { drawScene, playgroundScene, type PlaygroundScene } from './playgroundScene';
 import {
   type CatalogImages,
   type CatalogRenderer,
@@ -69,6 +68,23 @@ interface Drawn {
     readonly height: number;
   } | null;
   readonly warnings: readonly ModelMessage[];
+}
+
+/** The `number` field each size axis of the scene lands on (none = fixed, computed, `hug`, `fill`…). */
+function sizeTargets({
+  entry,
+  values,
+  instance,
+}: PlaygroundScene): Partial<Record<'width' | 'height', string>> {
+  const found =
+    entry.component === null
+      ? {}
+      : resolveSizingFields(entry.component, values, instance.tokens);
+  return Object.fromEntries(
+    Object.entries(found).filter(([, key]) =>
+      entry.type.fields.some((f) => f.key === key && f.type === 'number'),
+    ),
+  );
 }
 
 /** The scratch project of one Playground, remade when the open project changes. */
@@ -197,27 +213,18 @@ export function Playground({
     [component],
   );
 
-  // The fields the component's size reads: Width and Height, below the list, are the one place for them.
-  const sizeFields = useMemo(
-    () =>
-      component === null ? new Set<string>() : sizingFieldKeys(component, entry.type),
-    [component, entry],
-  );
+  // The number field each axis lands on with the values drawn: Width and Height, below the list, are the
+  // one place for it. A field the size only computes with, or reads in another branch, stays listed.
+  const targets = useMemo(() => (scene === null ? {} : sizeTargets(scene)), [scene]);
+  const sizeFields = useMemo(() => new Set(Object.values(targets)), [targets]);
 
   // The page mounts the Playground only for a type with a component (`catalogPageLayout`).
   if (component === null || range === null || scratch === null) return null;
 
   /** Writes the size into the number field the axis lands on with the values drawn, if it is one. */
   const writeSizeField = (dimension: 'width' | 'height', value: number) => {
-    if (scene === null) return;
-    const { values: drawnValues, instance } = scene;
-    const key = resolveSizingFields(
-      scene.entry.component ?? component,
-      drawnValues,
-      instance.tokens,
-    )[dimension];
-    if (entry.type.fields.some((f) => f.key === key && f.type === 'number'))
-      scratch.write(key!, value);
+    const key = targets[dimension];
+    if (key !== undefined) scratch.write(key, value);
   };
   const setDimension = (dimension: 'width' | 'height') => (text: string) => {
     const n = Number(text);

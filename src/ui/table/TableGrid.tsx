@@ -44,7 +44,7 @@ import {
   fitWidth,
   HEADER_MENU,
   HEADER_TEXT,
-  SELECT_ARROW,
+  arrowRoom,
   type TextMeasure,
 } from './columnFit';
 import { ColumnMenu, type ColumnControls } from './ColumnMenu';
@@ -205,7 +205,7 @@ function useColumnWidths(props: TableGridProps, grid: RefObject<HTMLDivElement |
         headerExtra: hasColumnMenu(props, column.key) ? HEADER_MENU : 0,
         // A yes/no cell shows only its checkbox: the header alone decides its width.
         cells: isBooleanColumn(props, column) ? [] : columnTexts(rows, column, cellText),
-        extra: column.type === 'enum' ? SELECT_ARROW : 0,
+        extra: arrowRoom(column),
       },
       measure ?? canvasMeasure(grid.current, HEADER_TEXT),
     );

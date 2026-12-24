@@ -455,6 +455,25 @@ describe('Playground: review findings', () => {
     expect(written).toEqual(['width']);
   });
 
+  it('lists a size field neither Width nor Height can write with the values drawn', async () => {
+    const library = catalogOf(SPEC, {
+      ...COMPONENT,
+      sizing: {
+        width: {
+          $switch: 'level',
+          cases: { high: { $field: 'count' } },
+          default: { $field: 'width' },
+        },
+        height: { $mul: [{ $field: 'height' }, 2] },
+      },
+    });
+    const { form } = mount(null, library);
+    // `width` is what Width writes now; the `height` computation and the branch not taken have no input.
+    expect(property(form, 'width')).toBeNull();
+    expect(property(form, 'height')).not.toBeNull();
+    expect(property(form, 'count')).not.toBeNull();
+  });
+
   it('Esc that closes an open list is consumed, so the Catalog stays open', async () => {
     const { user, form } = mount();
     const tags = within(property(form, 'topics')).getByRole('combobox');

@@ -3,6 +3,7 @@ import { useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { IconButton } from './controls/IconButton';
 import { CLOSING_KEYS, SuggestionPanel } from './CommitInput';
+import { parseNumberInput } from './parseNumberInput';
 import type { SuggestionItem } from './suggestions';
 import { useSuggestionList } from './useSuggestionList';
 
@@ -24,8 +25,6 @@ interface NumberSuggestionsProps {
   readonly numbers: readonly number[];
   /** The field's `default`, marked in the list. */
   readonly fallback: number | undefined;
-  /** The number in the field; `null` when empty or not a number. */
-  readonly current: number | null;
   readonly disabled: boolean;
   readonly onPick: (value: number) => void;
   readonly children: (aria: NumberInputAria) => ComponentChildren;
@@ -63,7 +62,6 @@ function listKey(
 export function NumberSuggestions({
   numbers,
   fallback,
-  current,
   disabled,
   onPick,
   children,
@@ -75,17 +73,20 @@ export function NumberSuggestions({
   }));
   const sl = useSuggestionList(host, items);
   const { listId, visible } = sl;
-  // Until ↑/↓, the highlight is the current value's (none when empty); the active item may be the default.
+  // Until ↑/↓, the highlight is the field's number (none when empty); the active item may be the default.
   const [moved, setMoved] = useState(false);
+  const [currentAt, setCurrentAt] = useState(-1);
   const active = visible ? (sl.list?.active ?? -1) : -1;
-  const currentAt = current === null ? -1 : numbers.indexOf(current);
 
   const setActive = (next: number) => sl.setList({ word: '', active: next, exact: true });
+  // Opens, or follows what is typed in an open list: read from the field, not the stored value.
   const open = () => {
-    // The default is active only in an empty field: over a typed number outside the list, Enter must keep it.
-    const start = current === null ? numbers.indexOf(fallback ?? NaN) : currentAt;
+    const text = host.current?.querySelector('input')?.value.trim() ?? '';
+    const typed = numbers.indexOf(parseNumberInput(text) ?? NaN);
     setMoved(false);
-    setActive(start);
+    setCurrentAt(typed);
+    // The default is active only in an empty field: over a typed number outside the list, Enter must keep it.
+    setActive(text === '' ? numbers.indexOf(fallback ?? NaN) : typed);
   };
   const pick = (index: number) => {
     const value = numbers[index];
@@ -123,6 +124,9 @@ export function NumberSuggestions({
       class="number-suggestions"
       ref={host}
       onKeyDownCapture={onKeyDown}
+      onInput={() => {
+        if (visible) open();
+      }}
       onFocusOut={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) sl.close();
       }}

@@ -210,6 +210,37 @@ describe('a number field with suggestions', () => {
     expect(activeLabel(input)).toBe('10');
   });
 
+  it.each([undefined, 14])(
+    'a number typed and not saved stays on ↓ then Enter (stored %s)',
+    async (initial) => {
+      const { input, onSet, user } = setup({ initial });
+      await user.clear(input);
+      await user.type(input, '18');
+      await user.keyboard('{ArrowDown}');
+      expect(activeLabel(input)).toBeNull();
+      expect(selected()).toEqual([]);
+      await user.keyboard('{Enter}');
+      expect(input.value).toBe('18');
+      expect(onSet.mock.calls).toEqual([[18]]);
+    },
+  );
+
+  it('typing while the list is open moves the active item to the typed number', async () => {
+    const { input, onSet, user } = setup();
+    await user.click(input);
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    await user.keyboard('18');
+    expect(activeLabel(input)).toBeNull();
+    expect(selected()).toEqual([]);
+    await user.keyboard('{Enter}');
+    expect(onSet.mock.calls).toEqual([[18]]);
+    await user.clear(input);
+    await user.click(arrow());
+    await user.type(input, '24');
+    expect(activeLabel(input)).toBe('24');
+    expect(selected()).toEqual(['24']);
+  });
+
   it('read-only, the arrow is disabled and no key opens', () => {
     const { input } = setup({ readOnly: true });
     expect(arrow().disabled).toBe(true);

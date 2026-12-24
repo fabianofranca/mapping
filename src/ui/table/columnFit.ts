@@ -26,6 +26,18 @@ export const HEADER_MENU = px('size-control-lg') + px('space-0-5');
 /** What a select's arrow takes beside the text (an `enum` column). */
 export const SELECT_ARROW = px('size-icon') + px('space-2');
 
+/**
+ * What the arrow of a `number` column with `suggestions` takes beside the text: the input's right padding
+ * (`.number-suggestions > .input`) less the one `CELL_PADDING` already counts.
+ */
+export const NUMBER_ARROW = px('size-control') + px('space-0-5') - px('space-2');
+
+/** The room a column's cell control takes beside its text. */
+export function arrowRoom(column: SpecColumn): number {
+  if (column.type === 'enum') return SELECT_ARROW;
+  return column.type === 'number' && column.suggestions !== undefined ? NUMBER_ARROW : 0;
+}
+
 export interface ColumnFitInput {
   readonly label: string;
   readonly required: boolean;

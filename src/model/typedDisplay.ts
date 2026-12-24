@@ -39,12 +39,15 @@ export interface DisplayTexts extends LabelTexts {
   readonly empty: string;
   /** Summary of a table in the semantic zoom, e.g. "3 rows". */
   readonly rows: (count: number) => string;
+  /** A boolean cell of a `customColumns` table, in words. */
+  readonly yesNo: (value: boolean) => string;
 }
 
 export const DEFAULT_DISPLAY_TEXTS: DisplayTexts = {
   ...DEFAULT_LABEL_TEXTS,
   empty: '—',
   rows: (count) => (count === 1 ? '1 row' : `${count} rows`),
+  yesNo: (value) => (value ? 'yes' : 'no'),
 };
 
 /** Label of a field or column: `label`, otherwise `key`. */
@@ -319,7 +322,13 @@ function shownColumns(
   p: Project,
   a: Annotation,
   field: Extract<SpecField, { type: 'table' }>,
-): readonly { key: string; label: string; declared: SpecColumn | undefined }[] {
+): readonly {
+  key: string;
+  label: string;
+  declared: SpecColumn | undefined;
+  /** A column the user made yes/no: its booleans are written in words. */
+  yesNo?: boolean;
+}[] {
   if (field.customColumns !== true) {
     return field.columns.map((c) => ({ key: c.key, label: fieldLabel(c), declared: c }));
   }
@@ -327,7 +336,21 @@ function shownColumns(
     key: c.id,
     label: c.name,
     declared: field.columns.find((d) => d.key === c.id),
+    yesNo: c.type === 'boolean',
   }));
+}
+
+/** One cell of a full table. */
+function tableCell(
+  p: Project,
+  column: ReturnType<typeof shownColumns>[number],
+  value: JsonValue | undefined,
+  texts: DisplayTexts,
+): string {
+  if (column.yesNo && typeof value === 'boolean') return texts.yesNo(value);
+  return column.declared
+    ? cellDisplay(p, column.declared, value, texts)
+    : cellText(value);
 }
 
 /** A row of the full table; a section row is its title, with no cells. */
@@ -341,9 +364,7 @@ function tableRowLine(
   if (typeof title === 'string') return { id: row._id, cells: [], section: title };
   return {
     id: row._id,
-    cells: columns.map((c) =>
-      c.declared ? cellDisplay(p, c.declared, row[c.key], texts) : cellText(row[c.key]),
-    ),
+    cells: columns.map((c) => tableCell(p, c, row[c.key], texts)),
   };
 }
 

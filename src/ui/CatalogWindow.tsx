@@ -1,3 +1,4 @@
+import { computed, type ReadonlySignal } from '@preact/signals';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { effectiveContainerClasses, type FormatRunner, type Project } from '../model';
@@ -57,6 +58,25 @@ export function CatalogWindow({ onOpenSpecs, formatRunner }: CatalogWindowProps)
   );
 }
 
+/**
+ * The project in view, held while a canvas gesture is active: the catalog reads no geometry, and each
+ * preview frame would otherwise remake the Playground's copy of the project and redraw it.
+ */
+function useBetweenGestures<T>(
+  shown: ReadonlySignal<T>,
+  gestureActive: ReadonlySignal<boolean>,
+): T {
+  const held = useMemo(() => {
+    let last: { readonly value: T } | null = null;
+    return computed(() => {
+      if (gestureActive.value && last !== null) return last.value;
+      last = { value: shown.value };
+      return last.value;
+    });
+  }, [shown, gestureActive]);
+  return held.value;
+}
+
 function CatalogComponents({ onOpenSpecs, formatRunner }: CatalogWindowProps) {
   const editor = useEditor();
   const { session, review, ui } = editor;
@@ -72,7 +92,10 @@ function CatalogComponents({ onOpenSpecs, formatRunner }: CatalogWindowProps) {
   const entries = session.catalogs.entries.value;
   const current = shownEntry(entries, specId);
   useProveShown(current);
-  const project = review.derived.shownProject.value;
+  const project = useBetweenGestures(
+    review.derived.shownProject,
+    editor.store.gestureActive,
+  );
   const view = ui.viewDrawingMode.peek();
   const classes = useContainerClasses(editor, project);
   const newScreen = useNewScreen(editor);
