@@ -1,5 +1,4 @@
-import { enterEdit } from './helpers';
-import { readFileSync } from 'node:fs';
+import { enterEdit, exampleWithAnIncomplete } from './helpers';
 import { expect, test, type Page } from '@playwright/test';
 
 // Incomplete in the bottom window: narrow (up to 470 px) it has no Layer column and shows the
@@ -13,7 +12,7 @@ async function open(page: Page, width: number): Promise<void> {
     .setInputFiles({
       name: 'full-example.zip',
       mimeType: 'application/zip',
-      buffer: readFileSync('examples/full-example.zip'),
+      buffer: await exampleWithAnIncomplete(),
     });
   await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
   await enterEdit(page);
