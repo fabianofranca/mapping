@@ -22,3 +22,8 @@
 - The Material 3 list item keeps the 16 between its leading and trailing content and the texts in right-to-left too.
 - The "Your account" card of the full example fits in the app.
 - In the Catalog, the "Design rules" entry is no longer inside the "File formats" accessibility region.
+- An empty slot of a container, such as a top app bar's actions, can take a dropped component.
+- Rendering with a text direction mirrors the child markings of the slots along with the drawings.
+- A nudge that leaves a component in its own slot no longer records an undo step.
+- Token-colored arrows follow the person's drawing mode on the canvas.
+- A library update that fills a field a later step renames stores the value with the field's final type (the Slider's `valueEndInclusive`).
