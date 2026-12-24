@@ -3,7 +3,7 @@
 ## Alterado
 
 - A component slot's `layout.scroll` also takes a condition on the instance's fields, so one slot can scroll in some styles and not in others (component `formatVersion` 8).
-- Material 3 (Compose) library `version` 28: `Row` with `horizontalScroll` and `Column` with `verticalScroll` set to `true` scroll, so their children are no longer cut.
+- Material 3 (Compose) library `version` 29: `Row` with `horizontalScroll` and `Column` with `verticalScroll` set to `true` scroll, so their children are no longer cut.
 
 ## Corrigido
 
