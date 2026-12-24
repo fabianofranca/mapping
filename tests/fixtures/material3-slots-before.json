@@ -23,8 +23,6 @@
   "top-app-bar/medium-full/dark": "412x112:7d501b7348b9abde6347315c66d7790d7994fe19",
   "top-app-bar/large-full/light": "412x152:170c44b33798d7c29d878298e00ae58bdb5ecd84",
   "top-app-bar/large-full/dark": "412x152:41e4fc44e8ee674be31f6a9ac78e8b88f5fe0a49",
-  "top-app-bar/subtitle/light": "412x64:4e22314b817ef19fdcbe747d889ad50b5a88f32f",
-  "top-app-bar/subtitle/dark": "412x64:9b897143c61084c1ba173ca10a5866e0d800375b",
   "scaffold/end/light": "360x800:da79b1bbcf499cff00cb20da79182815da5bccc4",
   "scaffold/end/dark": "360x800:1ae5df19c60b7b253ca09afa5c885bfcde963cf5",
   "scaffold/center/light": "360x800:da79b1bbcf499cff00cb20da79182815da5bccc4",
@@ -115,8 +113,6 @@
   "navigation-drawer/default/dark": "360x400:8c01823b30a287e182a200e186248a2bf29df471",
   "navigation-drawer/headline/light": "360x400:4f5624e1e9afd76990fbc4c50ac7ceb353982daf",
   "navigation-drawer/headline/dark": "360x400:3ac96e11b6fbf06537199503d8f765973fe4cd1f",
-  "navigation-drawer/items/light": "360x400:039946aa27ce5ec81e1483dec6ea6304bc7673f8",
-  "navigation-drawer/items/dark": "360x400:7832369d5deac596f1a9c9b1ff138ea329965661",
   "navigation-drawer/focused/light": "360x400:4f5624e1e9afd76990fbc4c50ac7ceb353982daf",
   "navigation-drawer/focused/dark": "360x400:3ac96e11b6fbf06537199503d8f765973fe4cd1f"
 }

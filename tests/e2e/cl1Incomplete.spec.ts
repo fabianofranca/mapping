@@ -1,5 +1,4 @@
-import { enterEdit } from './helpers';
-import { readFileSync } from 'node:fs';
+import { enterEdit, exampleWithAnIncomplete } from './helpers';
 import { expect, test } from '@playwright/test';
 
 // CL1 (#2482), G1-4: at the minimum window (900 × 720) with the Details open, the Incomplete reasons
@@ -16,7 +15,7 @@ test('Incomplete reasons wrap between words with the Details open at 900 × 720'
     .setInputFiles({
       name: 'full-example.zip',
       mimeType: 'application/zip',
-      buffer: readFileSync('examples/full-example.zip'),
+      buffer: await exampleWithAnIncomplete(),
     });
   await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
   await enterEdit(page);

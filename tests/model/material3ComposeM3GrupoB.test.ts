@@ -122,7 +122,12 @@ describe('M3 group B — text-field', () => {
     expect(textColor(texts(normal.light, 'support'))).toBe('#49454F');
     expect(iconOf(normal.light, 'email').color).toBe('#49454F');
     expect(iconOf(normal.dark, 'lock').color).toBe('#CAC4D0');
-    const hint = both('text-field', { label: 'Name', placeholder: 'Hint' });
+    // C3 of #5493: Compose shows the hint only while the field is focused (or with the label above).
+    const hint = both('text-field', {
+      label: 'Name',
+      placeholder: 'Hint',
+      interaction: 'focused',
+    });
     expect(textColor(texts(hint.light, 'hint'))).toBe('#49454F');
     expect(textColor(texts(hint.dark, 'hint'))).toBe('#CAC4D0');
 
@@ -140,6 +145,7 @@ describe('M3 group B — text-field', () => {
       label: 'Name',
       placeholder: 'Hint',
       isError: 'true',
+      interaction: 'focused',
     });
     expect(textColor(texts(errorHint.light, 'hint'))).toBe('#49454F');
   });
@@ -150,7 +156,12 @@ describe('M3 group B — text-field', () => {
     const filled = both('text-field', { label: 'Name', value: 'Maria' });
     expect(fontOf(texts(filled.light, 'label'))).toEqual(BODY_SMALL);
     expect(fontOf(texts(filled.light, 'value'))).toEqual(BODY_LARGE);
-    const hint = both('text-field', { label: 'Name', placeholder: 'Hint' });
+    // C3 of #5493: Compose shows the hint only while the field is focused (or with the label above).
+    const hint = both('text-field', {
+      label: 'Name',
+      placeholder: 'Hint',
+      interaction: 'focused',
+    });
     expect(fontOf(texts(hint.light, 'label'))).toEqual(BODY_SMALL);
     expect(fontOf(texts(hint.light, 'hint'))).toEqual(BODY_LARGE);
     const support = both('text-field', { label: 'Name', supportingText: 'Help' });
@@ -212,7 +223,7 @@ describe('M3 group B — text-field', () => {
   it('outlined: 1 outline with radius 4 by token, no fill, and 56 of field under the label on the border', () => {
     const { light, dark } = both(
       'text-field',
-      { label: 'Name', style: 'outlined', supportingText: 'Help' },
+      { label: 'Name', composable: 'OutlinedTextField', supportingText: 'Help' },
       { width: 280, height: 84 },
     );
     // OutlinedTextField: padding(top = half the minimized label = 8) + MinHeight 56
@@ -230,7 +241,7 @@ describe('M3 group B — text-field', () => {
     // error: OutlinedTextFieldTokens.ErrorOutlineColor = error
     const errored = both('text-field', {
       label: 'Name',
-      style: 'outlined',
+      composable: 'OutlinedTextField',
       isError: 'true',
     });
     expect(strokeColor(named(errored.light.root, 'outline'))).toBe('#B3261E');
@@ -238,7 +249,7 @@ describe('M3 group B — text-field', () => {
     // disabled: DisabledOutlineColor = onSurface at 0.12 (state-disabled-container)
     const off = draw('text-field', {
       label: 'Name',
-      style: 'outlined',
+      composable: 'OutlinedTextField',
       enabled: 'false',
     });
     expect(strokeColor(named(off.root, 'outline'))).toBe('#1D1B20');
@@ -246,7 +257,11 @@ describe('M3 group B — text-field', () => {
   });
 
   it('outlined with text: the minimized label opens a gap in the outline (no color patch), with no 1 px height', () => {
-    const d = draw('text-field', { label: 'Name', value: 'Maria', style: 'outlined' });
+    const d = draw('text-field', {
+      label: 'Name',
+      value: 'Maria',
+      composable: 'OutlinedTextField',
+    });
     // a single outline (rect of radius 4, corner-extra-small) with the gap (stroke.gap) over the label; no `sides` or segments
     const outline = named(d.root, 'outline');
     expect(outline).toMatchObject({ type: 'rect', cornerRadius: 4 });
@@ -274,7 +289,7 @@ describe('M3 group B — text-field', () => {
     );
     expect(patch).toEqual([]);
     // without text, the label stays inside the field (no gap) in body-large
-    const empty = draw('text-field', { label: 'Name', style: 'outlined' });
+    const empty = draw('text-field', { label: 'Name', composable: 'OutlinedTextField' });
     expect(named(empty.root, 'outline')).toBeDefined();
     expect(named(empty.root, 'outline')?.stroke?.gaps ?? []).toEqual([]);
     expect(named(empty.root, 'contorno (lados)')).toBeUndefined();
@@ -342,7 +357,7 @@ describe('M3 group B — secure-text-field', () => {
   it('filled: 1 indicator only at the bottom, background and colors by token in light and dark', () => {
     const { light, dark } = both('secure-text-field', {
       label: 'Password',
-      hasText: 'true',
+      initialText: 'secret12',
       supportingText: 'Help',
       leadingIcon: 'lock',
       trailingIcon: 'visibility',
@@ -357,26 +372,27 @@ describe('M3 group B — secure-text-field', () => {
     expect(strokeColor(named(dark.root, 'indicator'))).toBe('#CAC4D0');
     expect(textColor(texts(light, 'label'))).toBe('#49454F');
     expect(fontOf(texts(light, 'label'))).toEqual(BODY_SMALL);
-    expect(texts(light, 'value')?.text).toBe('••••••••');
-    expect(textColor(texts(light, 'value'))).toBe('#1D1B20');
-    expect(textColor(texts(dark, 'value'))).toBe('#E6E0E9');
-    expect(fontOf(texts(light, 'value'))).toEqual(BODY_LARGE);
+    // One bullet per character of `initialText`.
+    expect(texts(light, 'bullet')?.text).toBe('•');
+    expect(textColor(texts(light, 'bullet'))).toBe('#1D1B20');
+    expect(textColor(texts(dark, 'bullet'))).toBe('#E6E0E9');
+    expect(fontOf(texts(light, 'bullet'))).toEqual(BODY_LARGE);
     // single line: does not wrap and gets no ellipsis
-    expect(texts(light, 'value')?.style.wrap).toBe('none');
-    expect(texts(light, 'value')?.style.maxLines).toBe(1);
+    expect(texts(light, 'bullet')?.style.wrap).toBe('none');
+    expect(texts(light, 'bullet')?.style.maxLines).toBe(1);
     expect(iconOf(light, 'lock').color).toBe('#49454F');
     expect(iconOf(dark, 'visibility').color).toBe('#CAC4D0');
     expect(iconOf(light, 'lock').node?.width).toBe(24);
     // with no typed text, the label stays expanded in body-large and there is no value
     const empty = draw('secure-text-field', { label: 'Password' });
     expect(fontOf(texts(empty, 'label'))).toEqual(BODY_LARGE);
-    expect(texts(empty, 'value')).toBeUndefined();
+    expect(texts(empty, 'bullet')).toBeUndefined();
   });
 
   it('error and disabled follow the text-field', () => {
     const base = {
       label: 'Password',
-      hasText: 'true',
+      initialText: 'secret12',
       supportingText: 'Incorrect',
       trailingIcon: 'visibility',
     };
@@ -385,11 +401,11 @@ describe('M3 group B — secure-text-field', () => {
     expect(strokeColor(named(errored.dark.root, 'indicator'))).toBe('#F2B8B5');
     expect(textColor(texts(errored.light, 'support'))).toBe('#B3261E');
     expect(iconOf(errored.light, 'visibility').color).toBe('#B3261E');
-    expect(textColor(texts(errored.light, 'value'))).toBe('#1D1B20');
+    expect(textColor(texts(errored.light, 'bullet'))).toBe('#1D1B20');
     const off = draw('secure-text-field', { ...base, enabled: 'false' }, 'dark');
     expect(named(off.root, 'indicator')?.opacity).toBe(0.38);
     expect(strokeColor(named(off.root, 'indicator'))).toBe('#E6E0E9');
-    for (const name of ['label', 'value', 'support']) {
+    for (const name of ['label', 'bullet', 'support']) {
       expect(texts(off, name)?.opacity).toBe(0.38);
       expect(textColor(texts(off, name))).toBe('#E6E0E9');
     }
@@ -399,8 +415,8 @@ describe('M3 group B — secure-text-field', () => {
   it('outlined: 1 outline by token with radius 4, gap in the label and disabled at 0.12', () => {
     const d = draw('secure-text-field', {
       label: 'Password',
-      hasText: 'true',
-      style: 'outlined',
+      initialText: 'secret12',
+      composable: 'OutlinedSecureTextField',
     });
     // a single outline, with the gap (stroke.gap) over the minimized label
     const outline = named(d.root, 'outline');
@@ -414,7 +430,11 @@ describe('M3 group B — secure-text-field', () => {
     expect(texts(d, 'minimized label')).toBeDefined();
     const empty = both(
       'secure-text-field',
-      { label: 'Password', style: 'outlined', supportingText: 'Help' },
+      {
+        label: 'Password',
+        composable: 'OutlinedSecureTextField',
+        supportingText: 'Help',
+      },
       { width: 280, height: 84 },
     );
     const emptyOutline = named(empty.light.root, 'outline');
@@ -424,13 +444,13 @@ describe('M3 group B — secure-text-field', () => {
     expect(strokeColor(named(empty.dark.root, 'outline'))).toBe('#938F99');
     const off = draw('secure-text-field', {
       label: 'Password',
-      style: 'outlined',
+      composable: 'OutlinedSecureTextField',
       enabled: 'false',
     });
     expect(named(off.root, 'outline')?.opacity).toBe(0.12);
     const errored = draw('secure-text-field', {
       label: 'Password',
-      style: 'outlined',
+      composable: 'OutlinedSecureTextField',
       isError: 'true',
     });
     expect(strokeColor(named(errored.root, 'outline'))).toBe('#B3261E');
@@ -499,7 +519,7 @@ describe('M3 group B — search-bar', () => {
   it('expanded: docked gets radius 28 and the divider right below the 56; bar becomes full screen with 8 of breathing room', () => {
     const docked = draw(
       'search-bar',
-      { query: 'jaz', expanded: 'true', style: 'docked' },
+      { query: 'jaz', expanded: 'true', composable: 'DockedSearchBar' },
       'light',
       { width: 360, height: 240 },
     );
@@ -512,10 +532,15 @@ describe('M3 group B — search-bar', () => {
     expect(
       color(
         named(
-          draw('search-bar', { expanded: 'true', style: 'docked' }, 'dark', {
-            width: 360,
-            height: 240,
-          }).root,
+          draw(
+            'search-bar',
+            { expanded: 'true', composable: 'DockedSearchBar' },
+            'dark',
+            {
+              width: 360,
+              height: 240,
+            },
+          ).root,
           'divider',
         ),
       ),
@@ -523,7 +548,7 @@ describe('M3 group B — search-bar', () => {
     // expanded bar: CornerNone, field 8 from the top (SearchBarVerticalPadding), divider at 8 + 56 + 8
     const bar = draw(
       'search-bar',
-      { query: 'jaz', expanded: 'true', style: 'bar' },
+      { query: 'jaz', expanded: 'true', composable: 'SearchBar' },
       'light',
       {
         width: 360,
@@ -610,7 +635,7 @@ describe('M3 group B — icons and combinations', () => {
               { leadingIcon: 'email', trailingIcon: 'lock' },
             ]) {
               for (const extra of [
-                { value: 'Maria', hasText: 'true' },
+                { value: 'Maria', initialText: 'secret12' },
                 { placeholder: 'Hint', supportingText: 'Help' },
                 {},
               ]) {

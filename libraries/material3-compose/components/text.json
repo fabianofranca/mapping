@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 4,
+  "formatVersion": 5,
   "id": "text",
   "name": "Text",
   "description": "Material 3 text with one of the 15 typography roles, color and alignment (theme tokens, light and dark, in Roboto); when empty, shows the measurements.",
@@ -13,7 +13,7 @@
       "$switch": "width",
       "cases": {
         "wrap": "hug",
-        "fill": "fill",
+        "fillMaxWidth": "fill-max",
         "fixed": {
           "$field": "fixedWidth"
         }
@@ -24,7 +24,7 @@
       "$switch": "height",
       "cases": {
         "wrap": "hug",
-        "fill": "fill",
+        "fillMaxHeight": "fill-max",
         "fixed": {
           "$field": "fixedHeight"
         }
@@ -32,7 +32,6 @@
       "default": "hug"
     }
   },
-  "weight": { "$field": "weight" },
   "preview": {
     "text": "Section title",
     "style": "bodyLarge",
@@ -40,8 +39,7 @@
     "textAlign": "Start",
     "maxLines": null,
     "width": "wrap",
-    "height": "wrap",
-    "weight": null
+    "height": "wrap"
   },
   "template": {
     "type": "frame",
@@ -370,56 +368,70 @@
             }
           },
           "weight": {
-            "$switch": "style",
+            "$switch": "fontWeight",
             "cases": {
-              "displayLarge": {
-                "$token": "display-large.weight"
-              },
-              "displayMedium": {
-                "$token": "display-medium.weight"
-              },
-              "displaySmall": {
-                "$token": "display-small.weight"
-              },
-              "headlineLarge": {
-                "$token": "headline-large.weight"
-              },
-              "headlineMedium": {
-                "$token": "headline-medium.weight"
-              },
-              "headlineSmall": {
-                "$token": "headline-small.weight"
-              },
-              "titleLarge": {
-                "$token": "title-large.weight"
-              },
-              "titleMedium": {
-                "$token": "title-medium.weight"
-              },
-              "titleSmall": {
-                "$token": "title-small.weight"
-              },
-              "bodyLarge": {
-                "$token": "body-large.weight"
-              },
-              "bodyMedium": {
-                "$token": "body-medium.weight"
-              },
-              "bodySmall": {
-                "$token": "body-small.weight"
-              },
-              "labelLarge": {
-                "$token": "label-large.weight"
-              },
-              "labelMedium": {
-                "$token": "label-medium.weight"
-              },
-              "labelSmall": {
-                "$token": "label-small.weight"
-              }
+              "Thin": 100,
+              "ExtraLight": 200,
+              "Light": 300,
+              "Normal": 400,
+              "Medium": 500,
+              "SemiBold": 600,
+              "Bold": 700,
+              "ExtraBold": 800,
+              "Black": 900
             },
             "default": {
-              "$token": "body-large.weight"
+              "$switch": "style",
+              "cases": {
+                "displayLarge": {
+                  "$token": "display-large.weight"
+                },
+                "displayMedium": {
+                  "$token": "display-medium.weight"
+                },
+                "displaySmall": {
+                  "$token": "display-small.weight"
+                },
+                "headlineLarge": {
+                  "$token": "headline-large.weight"
+                },
+                "headlineMedium": {
+                  "$token": "headline-medium.weight"
+                },
+                "headlineSmall": {
+                  "$token": "headline-small.weight"
+                },
+                "titleLarge": {
+                  "$token": "title-large.weight"
+                },
+                "titleMedium": {
+                  "$token": "title-medium.weight"
+                },
+                "titleSmall": {
+                  "$token": "title-small.weight"
+                },
+                "bodyLarge": {
+                  "$token": "body-large.weight"
+                },
+                "bodyMedium": {
+                  "$token": "body-medium.weight"
+                },
+                "bodySmall": {
+                  "$token": "body-small.weight"
+                },
+                "labelLarge": {
+                  "$token": "label-large.weight"
+                },
+                "labelMedium": {
+                  "$token": "label-medium.weight"
+                },
+                "labelSmall": {
+                  "$token": "label-small.weight"
+                }
+              },
+              "default": {
+                "$token": "body-large.weight"
+              }
             }
           },
           "lineHeight": {
@@ -513,7 +525,211 @@
           },
           "maxLines": {
             "$field": "maxLines"
-          }
+          },
+          "family": {
+            "$switch": "fontFamily",
+            "cases": {
+              "SansSerif": { "$token": "font-sans" },
+              "Serif": { "$token": "font-serif" },
+              "Monospace": { "$token": "font-mono" },
+              "Cursive": { "$token": "font-cursive" }
+            }
+          },
+          "italic": {
+            "$eq": ["fontStyle", "Italic"]
+          },
+          "decoration": {
+            "$switch": "textDecoration",
+            "cases": {
+              "Underline": "underline",
+              "LineThrough": "line-through"
+            },
+            "default": "none"
+          },
+          "ellipsis": {
+            "$eq": ["overflow", "Ellipsis"]
+          },
+          "fit": {
+            "$if": {
+              "$and": [
+                {
+                  "$eq": ["autoSize", "true"]
+                },
+                {
+                  "$gt": [
+                    {
+                      "$var": "fontSize"
+                    },
+                    12
+                  ]
+                }
+              ]
+            },
+            "then": "shrink",
+            "else": "none"
+          },
+          "fitSizes": [
+            {
+              "$sub": [
+                {
+                  "$var": "fontSize"
+                },
+                {
+                  "$mul": [
+                    {
+                      "$sub": [
+                        {
+                          "$var": "fontSize"
+                        },
+                        12
+                      ]
+                    },
+                    0.125
+                  ]
+                }
+              ]
+            },
+            {
+              "$sub": [
+                {
+                  "$var": "fontSize"
+                },
+                {
+                  "$mul": [
+                    {
+                      "$sub": [
+                        {
+                          "$var": "fontSize"
+                        },
+                        12
+                      ]
+                    },
+                    0.25
+                  ]
+                }
+              ]
+            },
+            {
+              "$sub": [
+                {
+                  "$var": "fontSize"
+                },
+                {
+                  "$mul": [
+                    {
+                      "$sub": [
+                        {
+                          "$var": "fontSize"
+                        },
+                        12
+                      ]
+                    },
+                    0.375
+                  ]
+                }
+              ]
+            },
+            {
+              "$sub": [
+                {
+                  "$var": "fontSize"
+                },
+                {
+                  "$mul": [
+                    {
+                      "$sub": [
+                        {
+                          "$var": "fontSize"
+                        },
+                        12
+                      ]
+                    },
+                    0.5
+                  ]
+                }
+              ]
+            },
+            {
+              "$sub": [
+                {
+                  "$var": "fontSize"
+                },
+                {
+                  "$mul": [
+                    {
+                      "$sub": [
+                        {
+                          "$var": "fontSize"
+                        },
+                        12
+                      ]
+                    },
+                    0.625
+                  ]
+                }
+              ]
+            },
+            {
+              "$sub": [
+                {
+                  "$var": "fontSize"
+                },
+                {
+                  "$mul": [
+                    {
+                      "$sub": [
+                        {
+                          "$var": "fontSize"
+                        },
+                        12
+                      ]
+                    },
+                    0.75
+                  ]
+                }
+              ]
+            },
+            {
+              "$sub": [
+                {
+                  "$var": "fontSize"
+                },
+                {
+                  "$mul": [
+                    {
+                      "$sub": [
+                        {
+                          "$var": "fontSize"
+                        },
+                        12
+                      ]
+                    },
+                    0.875
+                  ]
+                }
+              ]
+            },
+            {
+              "$sub": [
+                {
+                  "$var": "fontSize"
+                },
+                {
+                  "$mul": [
+                    {
+                      "$sub": [
+                        {
+                          "$var": "fontSize"
+                        },
+                        12
+                      ]
+                    },
+                    1.0
+                  ]
+                }
+              ]
+            }
+          ]
         }
       },
       {
@@ -542,20 +758,6 @@
             {
               "$field": "height",
               "default": "wrap"
-            },
-            {
-              "$if": {
-                "$has": "weight"
-              },
-              "then": {
-                "$concat": [
-                  " · weight ",
-                  {
-                    "$field": "weight"
-                  }
-                ]
-              },
-              "else": ""
             },
             {
               "$if": {

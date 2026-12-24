@@ -212,7 +212,7 @@ describe('M3 group A — switch', () => {
     // minBound = (SwitchHeight - size) / 2
     const off = both('switch', { checked: 'false' }).light;
     expect(geometry(off, 'handle')).toEqual({ x: 8, y: 8, w: 16, h: 16 });
-    const icon = both('switch', { checked: 'false', thumbIcon: 'true' }).light;
+    const icon = both('switch', { checked: 'false', thumbContent: 'true' }).light;
     expect(geometry(icon, 'handle')).toEqual({ x: 4, y: 4, w: 24, h: 24 });
     // the thumb is an ellipse (HandleShape = CornerFull)
     expect(named(on, 'handle')?.type).toBe('ellipse');
@@ -236,8 +236,8 @@ describe('M3 group A — switch', () => {
   });
 
   it('thumb icon: 16, on-primary-container check when on and surface-container-highest close when off', () => {
-    const on = both('switch', { checked: 'true', thumbIcon: 'true' });
-    const off = both('switch', { checked: 'false', thumbIcon: 'true' });
+    const on = both('switch', { checked: 'true', thumbContent: 'true' });
+    const off = both('switch', { checked: 'false', thumbContent: 'true' });
     for (const mode of ['light', 'dark'] as const) {
       expect(iconOf(on[mode], 'check').color).toBe(tok('on-primary-container', mode));
       expect(iconOf(on[mode], 'check').node?.width).toBe(16);
@@ -257,8 +257,16 @@ describe('M3 group A — switch', () => {
   });
 
   it('disabled: colors composited over surface (compositeOver) with 0.12 on the track and outline and 0.38 on the off thumb and the icons', () => {
-    const on = both('switch', { checked: 'true', thumbIcon: 'true', enabled: 'false' });
-    const off = both('switch', { checked: 'false', thumbIcon: 'true', enabled: 'false' });
+    const on = both('switch', {
+      checked: 'true',
+      thumbContent: 'true',
+      enabled: 'false',
+    });
+    const off = both('switch', {
+      checked: 'false',
+      thumbContent: 'true',
+      enabled: 'false',
+    });
     for (const mode of ['light', 'dark'] as const) {
       const over = (top: string, alpha: number) =>
         compositeOver(tok(top, mode), alpha, tok('surface', mode));
@@ -346,7 +354,10 @@ describe('M3 group A — progress-indicator', () => {
   };
 
   it("circular determinate: 40 x 40, stroke 4 with round cap, primary indicator from 12 o'clock and secondary-container track", () => {
-    const p = both('progress-indicator', { shape: 'circular', progress: 0.6 });
+    const p = both('progress-indicator', {
+      composable: 'CircularProgressIndicator',
+      progress: 0.6,
+    });
     for (const mode of ['light', 'dark'] as const) {
       const d = p[mode];
       const circular = box(d, 'circular');
@@ -370,7 +381,7 @@ describe('M3 group A — progress-indicator', () => {
       const d = drawIn(
         catalog,
         entryOf('progress-indicator'),
-        { shape: 'circular', progress },
+        { composable: 'CircularProgressIndicator', progress },
         'light',
       );
       const sweep = progress * 360;
@@ -398,8 +409,14 @@ describe('M3 group A — progress-indicator', () => {
   );
 
   it('circular at 0 and at 1: only the whole track, or only the indicator ring', () => {
-    const zero = both('progress-indicator', { shape: 'circular', progress: 0 });
-    const full = both('progress-indicator', { shape: 'circular', progress: 1 });
+    const zero = both('progress-indicator', {
+      composable: 'CircularProgressIndicator',
+      progress: 0,
+    });
+    const full = both('progress-indicator', {
+      composable: 'CircularProgressIndicator',
+      progress: 1,
+    });
     for (const mode of ['light', 'dark'] as const) {
       const ring = named(zero[mode], 'full track')!;
       expect(ring.type).toBe('ellipse');
@@ -416,7 +433,7 @@ describe('M3 group A — progress-indicator', () => {
   });
 
   it('circular indeterminate: only the primary arc, no track (circularIndeterminateTrackColor is transparent)', () => {
-    const p = both('progress-indicator', { shape: 'circular' });
+    const p = both('progress-indicator', { composable: 'CircularProgressIndicator' });
     for (const mode of ['light', 'dark'] as const) {
       const arc = named(p[mode], 'indeterminate indicator') as PathNode;
       expect(solid(arc.stroke?.paints ?? [])).toBe(tok('primary', mode));
@@ -434,7 +451,9 @@ describe('M3 group A — progress-indicator', () => {
     drawIn(
       catalog,
       entryOf('progress-indicator'),
-      progress === undefined ? { shape: 'linear' } : { shape: 'linear', progress },
+      progress === undefined
+        ? { composable: 'LinearProgressIndicator' }
+        : { composable: 'LinearProgressIndicator', progress },
       mode,
     );
   const W = 240;
@@ -495,7 +514,7 @@ describe('M3 group A — progress-indicator', () => {
     const d = drawIn(
       catalog,
       entryOf('progress-indicator'),
-      { shape: 'circular', progress: 0.655 },
+      { composable: 'CircularProgressIndicator', progress: 0.655 },
       'light',
     );
     expect(d.warnings).toEqual([]);
@@ -552,7 +571,7 @@ describe('M3 group A — all states draw without warnings', () => {
           const d = drawIn(
             catalog,
             entryOf('switch'),
-            { label: 'Chave', checked, enabled, thumbIcon },
+            { label: 'Chave', checked, enabled, thumbContent: thumbIcon },
             mode,
           );
           expect(d.warnings, `switch ${checked} ${enabled} ${thumbIcon}`).toEqual([]);

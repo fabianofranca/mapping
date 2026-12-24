@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 4,
+  "formatVersion": 7,
   "id": "tooltip",
   "name": "Tooltip",
   "description": "Plain tooltip (pill in inverse surface, text only) or rich (card in surface container with optional title, text and action), as it appears beside the anchor element.",
@@ -22,10 +22,11 @@
     "offset": {
       "main": 4,
       "cross": 0
-    }
+    },
+    "flip": true
   },
   "preview": {
-    "style": "plain",
+    "composable": "PlainTooltip",
     "text": "Adicionar aos favoritos",
     "title": "",
     "action": ""
@@ -37,7 +38,7 @@
     "let": {
       "corDaSeta": {
         "$if": {
-          "$eq": ["style", "rich"]
+          "$eq": ["composable", "RichTooltip"]
         },
         "then": {
           "$var": "richContainer"
@@ -857,7 +858,7 @@
         },
         "visible": {
           "$not": {
-            "$eq": ["style", "rich"]
+            "$eq": ["composable", "RichTooltip"]
           }
         },
         "layout": {
@@ -1267,7 +1268,7 @@
           }
         ],
         "visible": {
-          "$eq": ["style", "rich"]
+          "$eq": ["composable", "RichTooltip"]
         },
         "layout": {
           "type": "column",
@@ -1423,47 +1424,81 @@
             ]
           },
           {
-            "type": "frame",
-            "name": "action",
+            "type": "slot",
+            "id": "action",
+            "name": "action slot",
             "width": "hug",
             "height": "hug",
             "layout": {
               "type": "column",
               "padding": [0, 0, 8, 0]
             },
-            "visible": {
-              "$has": "action"
-            },
-            "children": [
-              {
-                "type": "frame",
-                "name": "action button",
-                "width": "hug",
-                "height": 40,
-                "layout": {
-                  "type": "row",
-                  "align": "center",
-                  "padding": [0, 12]
-                },
-                "children": [
-                  {
-                    "type": "text",
-                    "name": "action label",
-                    "text": {
-                      "$field": "action"
-                    },
-                    "font": {
-                      "$token": "label-large",
-                      "verticalAlign": "cap-middle"
-                    },
-                    "color": {
-                      "$var": "richAction"
-                    },
-                    "height": "fill"
-                  }
-                ]
-              }
-            ]
+            "fallback": {
+              "type": "frame",
+              "name": "action (default)",
+              "width": "hug",
+              "height": "hug",
+              "layout": {
+                "type": "column"
+              },
+              "children": [
+                {
+                  "type": "frame",
+                  "name": "action",
+                  "width": "hug",
+                  "height": "hug",
+                  "layout": {
+                    "type": "column",
+                    "padding": [0, 0, 8, 0]
+                  },
+                  "visible": {
+                    "$has": "action"
+                  },
+                  "children": [
+                    {
+                      "type": "frame",
+                      "name": "touch target (action)",
+                      "width": "hug",
+                      "height": 48,
+                      "layout": {
+                        "type": "row",
+                        "align": "center"
+                      },
+                      "children": [
+                        {
+                          "type": "frame",
+                          "name": "action button",
+                          "width": "hug",
+                          "height": 40,
+                          "layout": {
+                            "type": "row",
+                            "align": "center",
+                            "padding": [0, 12]
+                          },
+                          "children": [
+                            {
+                              "type": "text",
+                              "name": "action label",
+                              "text": {
+                                "$field": "action"
+                              },
+                              "font": {
+                                "$token": "label-large",
+                                "verticalAlign": "cap-middle"
+                              },
+                              "color": {
+                                "$var": "richAction"
+                              },
+                              "height": "fill"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
           }
         ]
       },
@@ -1475,7 +1510,16 @@
         "width": 16,
         "height": 8,
         "visible": {
-          "$eq": ["$anchor.side", "top"]
+          "$and": [
+            {
+              "$eq": ["$anchor.side", "top"]
+            },
+            {
+              "$not": {
+                "$eq": ["caretShape", "false"]
+              }
+            }
+          ]
         },
         "anchors": {
           "left": {
@@ -1495,7 +1539,16 @@
         "width": 16,
         "height": 8,
         "visible": {
-          "$eq": ["$anchor.side", "bottom"]
+          "$and": [
+            {
+              "$eq": ["$anchor.side", "bottom"]
+            },
+            {
+              "$not": {
+                "$eq": ["caretShape", "false"]
+              }
+            }
+          ]
         },
         "anchors": {
           "left": {
@@ -1515,7 +1568,16 @@
         "width": 8,
         "height": 16,
         "visible": {
-          "$eq": ["$anchor.side", "start"]
+          "$and": [
+            {
+              "$eq": ["$anchor.side", "start"]
+            },
+            {
+              "$not": {
+                "$eq": ["caretShape", "false"]
+              }
+            }
+          ]
         },
         "anchors": {
           "end": -8,
@@ -1536,7 +1598,16 @@
         "width": 8,
         "height": 16,
         "visible": {
-          "$eq": ["$anchor.side", "end"]
+          "$and": [
+            {
+              "$eq": ["$anchor.side", "end"]
+            },
+            {
+              "$not": {
+                "$eq": ["caretShape", "false"]
+              }
+            }
+          ]
         },
         "anchors": {
           "start": -8,

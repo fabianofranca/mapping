@@ -1,75 +1,50 @@
 # Tabs
 
-Row of tabs to switch between views of the same level. Primary sits under the top bar; Secondary separates content within an area; the scrollable ones accept more tabs than fit. Each row of Tabs is a tab.
+Row of tabs to switch between views at the same level. Primary sits under the top bar; Secondary separates content inside an area; the scrollable ones accept more tabs than fit. Each tab is a `tab` or `leading-icon-tab` child marking.
 
-Annotation type: `tabs` (layer Components).
+Annotation type: `tabs` (Components layer). Each tab is a child marking (`tab`, `leading-icon-tab`).
 
 ## Fields
 
-| Key            | Label         | Type  | Required | Options                                                              | Default   | Description                                                                                                                                                                                                                                                                                      |
-| -------------- | ------------- | ----- | -------- | -------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `items`        | Tabs          | table | yes      | see Columns below                                                    |           | One tab per row, in the order they appear; only one with Selected = true.                                                                                                                                                                                                                        |
-| `style`        | Style         | enum  | no       | `primary`, `secondary`, `primary-scrollable`, `secondary-scrollable` | `primary` | primary (3 indicator at the label size), secondary (3 indicator at the tab width) or the scrollable version of each (tabs with the content width, at least 90, and an initial inset of 52).                                                                                                      |
-| `iconPosition` | Icon position | enum  | no       | `top`, `leading`                                                     | `top`     | top (Tab) puts the icon above the text, and the row goes from 48 to 72; leading (LeadingIconTab) puts the icon to the left of the text, at 48. Only applies to tabs with icon and text.                                                                                                          |
-| `interaction`  | Interaction   | enum  | no       | `none`, `hovered`, `focused`, `pressed`                              | `none`    | Resting appearance of the interaction state of the selected item: hovered, focused or pressed; none = no state layer. It only changes the drawing and does not go into the code. The type has no disabled state (no enabled): the state is always drawn. With no selected item, nothing changes. |
+| Key                | Label            | Type   | Required | Options                                                                                    | Default         | Description                                                                                                                                                                                                                                                                           |
+| ------------------ | ---------------- | ------ | -------- | ------------------------------------------------------------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `composable`       | composable       | enum   | no       | `PrimaryTabRow`, `SecondaryTabRow`, `PrimaryScrollableTabRow`, `SecondaryScrollableTabRow` | `PrimaryTabRow` | primary (3 indicator the size of the content), secondary (2 indicator the width of the tab) or the scrollable version of each (tabs with the width of the content, at least 90, and a start inset of 52).                                                                             |
+| `interaction`      | interaction      | enum   | no       | `none`, `hovered`, `focused`, `pressed`                                                    | `none`          | Resting look of the interaction state of the selected tab: hovered, focused or pressed; none = no state layer. It only changes the drawing and does not go into the code. The type has no disabled state (no enabled): the state always draws. With no selected tab, nothing changes. |
+| `selectedTabIndex` | selectedTabIndex | number | no       |                                                                                            |                 | Index of the currently selected tab.                                                                                                                                                                                                                                                  |
+| `containerColor`   | containerColor   | enum   | no       | a theme color role                                                                         |                 | Color used as the background of the tab row. Use `Color.Transparent` for no color.                                                                                                                                                                                                    |
+| `contentColor`     | contentColor     | enum   | no       | a theme color role                                                                         |                 | Preferred color for the content inside the tab row. Empty = the Material 3 default (the content color matching `containerColor`).                                                                                                                                                     |
+| `edgePadding`      | edgePadding      | number | no       |                                                                                            |                 | Space, in dp, between the start and end edges of the scrollable tab row and the tabs inside it. It tells the user the row can be scrolled, unlike `TabRow`.                                                                                                                           |
+| `minTabWidth`      | minTabWidth      | number | no       |                                                                                            |                 | Minimum width of a `Tab` in this tab row, in dp, regardless of the content size.                                                                                                                                                                                                      |
 
-Columns of `items` (one row per tab):
+## Slots
 
-| Key               | Label            | Type   | Required | Options                                                  | Default |
-| ----------------- | ---------------- | ------ | -------- | -------------------------------------------------------- | ------- |
-| `label`           | Label            | string | yes      |                                                          |         |
-| `icon`            | Icon             | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |         |
-| `iconDescription` | Icon description | string | no       | free text                                                |         |
-| `selected`        | Selected         | enum   | no       | `true`, `false`                                          | `false` |
+- `tabs` (Tabs): The tabs (the `tabs` lambda of the tab rows). Accepts `tab`, `leading-icon-tab`.
 
 ## Compose
 
 - Symbol: `androidx.compose.material3.PrimaryTabRow`
 - File (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/TabRow.kt`
-- The `style` field chooses the symbol; values without their own case use the base one.
 
-| `style`                | Symbol                      |
-| ---------------------- | --------------------------- |
-| `primary` (base)       | `PrimaryTabRow`             |
-| `secondary`            | `SecondaryTabRow`           |
-| `primary-scrollable`   | `PrimaryScrollableTabRow`   |
-| `secondary-scrollable` | `SecondaryScrollableTabRow` |
-
-The tab itself does not depend on the style, but on `iconPosition`: `top` (or a tab without an icon) is `Tab`, and `leading` is `LeadingIconTab`, both in `Tab.kt`.
-
-How the annotation becomes the call (the values below are examples; the parameter names and expressions are those of `params` and `values` in `code`):
+How the annotation becomes the call (the values below are examples; the parameter names and the expressions are those of `params` and `values` in `code`):
 
 ```kotlin
-PrimaryTabRow(selectedTabIndex = 0) {    // style secondary: SecondaryTabRow, primary-scrollable: PrimaryScrollableTabRow…
-    // a row of items becomes a Tab (iconPosition top)
-    Tab(
-        selected = true,
-        onClick = { /* screen logic */ },
-        text = { Text("Home") },
-        icon = { Icon(Icons.Filled.Home, contentDescription = null) },
-    )
-    Tab(
-        selected = false,
-        onClick = { /* ... */ },
-        text = { Text("Search") },
-        icon = { Icon(Icons.Filled.Search, contentDescription = null) },
-    )
-    // iconPosition leading: LeadingIconTab(selected, onClick, text = { … }, icon = { … })
+PrimaryTabRow(selectedTabIndex = 0) {    // SecondaryTabRow, PrimaryScrollableTabRow
+    Tab(selected = true, onClick = { /* screen logic */ }, text = { Text("Home") }) // one child, one call
 }
 ```
 
-`code` notes (what the tool hands to the agent):
+Notes from `code` (what the tool hands to the agent):
 
-> The row is `PrimaryTabRow(selectedTabIndex = <index of the row of items with selected = true>) { … }` (`style` chooses the row). Inside, one tab per row of `items`: with `iconPosition = top` (or no icon), `Tab(selected = <selected>, onClick = …, text = { Text(<label>) }, icon = { Icon(Icons.Filled.<icon>, contentDescription = null) })` (omit `icon` when the column is empty); with `iconPosition = leading`, `LeadingIconTab(selected, onClick, text = { Text(<label>) }, icon = { Icon(…) })`, which requires `text` and `icon`. `Tab` and `LeadingIconTab` are in `Tab.kt`, in the same package, and come from `androidx.compose.material3`. `TabRow` and `ScrollableTabRow` are `@Deprecated` (replaced by the four rows): do not use them. The four rows and the two tabs are stable, no opt-in. The fixed row splits the width equally; the scrollable ones (`edgePadding` 52, `minTabWidth` 90, `scrollState`) leave each tab at the content width. Width and position come from the `Modifier` (the row has no size of its own; it usually goes under the `TopAppBar` or above the page content). Since material3 1.4.0 the icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) are in `Icons.AutoMirrored.Filled`.
+> The tabs are the child markings (`tab` or `leading-icon-tab`), each one written inside `PrimaryTabRow(selectedTabIndex = <selectedTabIndex, or the position of the tab with selected = true>) { … }` as its own call (`composable` chooses the row). `TabRow` and `ScrollableTabRow` are `@Deprecated` (replaced by the four rows): do not use them. The four rows are stable, with no opt-in. The fixed row splits the width equally; the scrollable ones (`edgePadding` 52, `minTabWidth` 90, `scrollState`) give each tab the width of its content. Width and position come from the `Modifier` (the row has no size of its own; it usually goes under the `TopAppBar` or above the page content).
 
 ## Examples
 
-- **Primary with icon above**: style=primary, iconPosition=top
-- **Secondary with icon on the left**: style=secondary, iconPosition=leading
-- **Scrollable primary**: style=primary-scrollable, iconPosition=leading
-- **Hovered**: style=primary, iconPosition=top, interaction=hovered
-- **Focused**: style=primary, iconPosition=top, interaction=focused
-- **Pressed**: style=primary, iconPosition=top, interaction=pressed
+- **Primary**: composable=PrimaryTabRow
+- **Secondary**: composable=SecondaryTabRow
+- **Scrollable primary**: composable=PrimaryScrollableTabRow
+- **Hovered**: composable=PrimaryTabRow, interaction=hovered
+- **Focused**: composable=PrimaryTabRow, interaction=focused
+- **Pressed**: composable=PrimaryTabRow, interaction=pressed
 
 ## Fidelity
 
@@ -87,36 +62,25 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 **How the drawing follows Compose**
 
-- Fixed row: the tabs split the width equally (`repeat.distribute: "fill"`, the `tabWidth = tabRowWidth / tabCount` of `TabRowImpl`), over the `surface` background. The height is the marking's: 48 (`SmallTabHeight`) and 72 with stacked icon and text (`LargeTabHeight`); a tab with only text or only an icon is centered in the height (`placeTextOrIcon`).
-- 1 divider in `outline-variant` at the bottom (`HorizontalDivider`), a frame with `stroke.sides: ["bottom"]` drawn below the tabs and the indicators. The default `HorizontalDivider` uses `DividerTokens.Color` (`OutlineVariant`), not the `DividerColor` of the secondary token.
-- Label in `title-small` from the tokens (14, line 20, weight 500, spacing 0.1), without `family`. 24 icon from the library set (`icon` node), in the same color as the label.
-- Colors: the selected tab in `primary` on the primary rows and in `on-surface` on the secondary ones (`ActiveLabelTextColor` and `ActiveIconColor` of each token); the others in `on-surface-variant` (`InactiveLabelTextColor`). Light and dark follow the same tokens.
-- Icon above the text (`Tab`), by baseline like `placeTextAndIcon`: the `stacked label` node (`scrollable stacked label` in the scrollable ones) carries `baselinePadding` with `top` 20 and `bottom` 9. The `top` is the distance from the icon to the first baseline (`IconDistanceFromBaseline`, `Tab.kt` lines 435 and 407 to 409: the icon ends 20 above it). The `bottom` is that from the bottom of the tab to the last baseline: `DoubleLineTextBaselineWithIcon` 6 (line 432) plus the 3 indicator (`ActiveIndicatorHeight`, lines 398 to 400), 9 with two lines; with one line it is `SingleLineTextBaselineWithIcon` 14 plus 3, 17, and the difference of 8 is the bottom padding of the `stack`, which disappears when the label's `$lines` exceeds 1 (the lines measured, at the tab width). In the 72 tab with one line the icon sits 11 from the top and the baseline 17 from the bottom, in any font, not only Roboto 14/20. Icon on the left (`LeadingIconTab`): icon, 8 and text, centered together.
-- Two-line label in the fixed row: the stacked label wraps by word at the tab width minus the 2 × 16 of the `HorizontalTextPadding` (`width: "fill"`, `font.maxLines: 2`, lines centered like the `TextAlign.Center` on line 107) and moves up, with the last baseline 9 from the bottom and the icon 20 above the first. Each tab uses its own lines: a short tab in the same row stays at 17. The primary indicator follows the widest line of the label and stays inside the tab, like `matchContentSize`.
-- Primary indicator: 3 high in `primary`, corner 3 (the token's `RoundedCornerShape(3)`, which at a height of 3 becomes 1.5), the size of the content (`matchContentSize`: the text, or the icon, the space and the text in the `LeadingIconTab`) and at least 24 (`minWidth`), centered on the tab. Secondary indicator: 3 high (`SecondaryIndicator` uses `ActiveIndicatorHeight`, not 2) in `primary`, across the whole tab width, no corner, drawn by `stroke.sides: ["bottom"]` of 3. Only the selected tab carries an indicator.
-- Scrollable: initial inset of 52 (`ScrollableTabRowEdgeStartPadding`), tabs with the content width plus 2 times 16 (`HorizontalTextPadding`) and at least 90 (`minWidth`, in place of the rectangle with no height that did this in `formatVersion` 2). With the icon on the left the tab measures 16 + icon + 8 + text + 16.
-- Label centered by the cap height (`cap-middle`): the `label` node uses `font.verticalAlign: "cap-middle"`; with the icon above, the label is the `stacked label` node, `hug` and positioned by baseline (as described above), and in the other cases, a single line with or without an icon beside it, the `label` node takes the tab height (`height: "fill"`). The Compose `Text` centers by the font line box (ascent and descent); the drawing centers the cap height in the box, and with Roboto the two coincide to within 1 px.
-- **Fields that change the drawing (an empty field draws exactly what the row drew before):**
-  - `containerColor` (a role of the 36) paints the row's background, in light and dark; empty is `surface`.
-  - `contentColor` (a role) paints the icon and label of every tab, selected or not, and the state layer, like the row content color that `Tab` takes when `selectedContentColor` and `unselectedContentColor` are not passed; empty keeps the token colors of the tabs (`primary` or `on-surface` on the selected one, `on-surface-variant` on the others). The indicator keeps its own color.
-  - `selectedTabIndex` (0 is the first tab) chooses the selected tab, the one that carries the indicator, the state layer and the selected colors, whatever the `Selected` column says; an index with no tab selects none. Empty follows the `Selected` column.
-  - `edgePadding` (dp) is the inset at the start of the `primary-scrollable` and `secondary-scrollable` rows (52 by default); `minTabWidth` (dp) is the smallest width of each of their tabs (90 by default). The fixed rows ignore both.
+- The row hugs the height of its tabs (at least 48) over the `surface` background (`containerColor` replaces it), with the 1 divider in `outline-variant` at the bottom; every tab is stretched to the tallest one, as in `TabRowImpl`.
+- Fixed rows split the width equally. Scrollable rows start 52 in (`edgePadding`) and give each tab the width of its content, at least 90 (`minTabWidth`).
+- The row offers to its tabs the indicator (`primary` or `secondary`), the content color (`primary` on primary rows, `on-surface` on secondary ones, or `contentColor`), `selectedTabIndex` and `interaction`. Every tab, selected or not, takes the content color, as `Tab` does without `unselectedContentColor`.
+- `selectedTabIndex` (0 is the first tab) chooses the selected tab whatever the `selected` field of the tabs says; empty follows the fields.
 
 **Interaction state (`interaction` field)**
 
 The field chooses the resting appearance of a state; it does not go into the `code` or the `variants`. The options are `none` and the three states that the tab tokens name: `hovered`, `focused` and `pressed` (there is no `Dragged*`). **This type has no `enabled`**, so there is no disabled state that wins: the state is always drawn.
 
-- **State layer:** the `state` node is a `rect` the size of the tab (the whole tab, the `ripple(bounded = true)` of the `Tab`), behind the content, in the ripple color: `selectedContentColor`, which in the drawing is the color of the selected tab (`primary` on the primary rows, `on-surface` on the secondary ones). The opacity comes from the `state-hover` (0.08), `state-focus` (0.10) and `state-pressed` (0.10) tokens. The tab tokens **do not name** the layer or the opacity: it is the resting `Tab` ripple.
+- **State layer:** the `state` node is a `rect` the size of the tab (the whole tab, the `ripple(bounded = true)` of the `Tab`), behind the content, in the ripple color: `selectedContentColor`, which in the drawing is the row content color (`primary` on the primary rows, `on-surface` on the secondary ones). The opacity comes from the `state-hover` (0.08), `state-focus` (0.10) and `state-pressed` (0.10) tokens. The tab tokens **do not name** the layer or the opacity: it is the resting `Tab` ripple.
 - **Content colors:** `ActiveHover*`, `ActiveFocus*` and `ActivePressed*` (icon and label) repeat `primary`, and the `Inactive*` ones `on-surface`: they are the usual colors, so the icon and label do not change.
-- **Item of the state:** it applies to the selected item (decision 6 of the stage); with no selected item nothing changes. Compose draws the state on the item that the mouse, focus or touch reaches; choosing "the first one" would need the item index in the `repeat` (#897), and an item index field is out of scope. The state examples carry the `items` of the `preview`: in the Catalog the example draws the destinations, with the state layer on the selected item.
+- **Tab of the state:** the row provides its `interaction` to the tabs and it applies to the selected one (decision 6 of the stage); with no selected tab nothing changes. Compose draws the state on the tab that the mouse, focus or touch reaches.
 
 **What still differs from Compose**
 
-- **No named slot.** The tabs are the `items` table (one `Tab` per row), the indicator and the width of each tab follow `selectedTabIndex` and the `style`, and the row's `minTabWidth` and `edgePadding` measure the rows: a `tabs` slot would duplicate the table and the selected tab would not have a row to follow. A free-content `Tab` stays out (see below).
-- Color of the unselected tabs: in Compose, without `unselectedContentColor`, the `Tab` paints all tabs with the row content color (`selectedContentColor` defaults to it and `unselectedContentColor` to `selectedContentColor`), and the inactive ones are only `OnSurfaceVariant` when the screen passes `unselectedContentColor`. The drawing follows the tokens (`InactiveLabelTextColor`) and the type's `code` does not pass the colors; with `contentColor` filled, every tab takes that color, as in Compose.
-- No animated ripple or focus ring (Compose does not define `FocusIndicatorColor` for it at the pinned commit), no indicator and color animation, no scrolling (`scrollState`) and no shift that centers the selected tab: in the scrollable ones, what goes past the width is cut off.
-- The row height depends on the content in Compose: `max(72, icon + text + 20)` (`Tab.kt` lines 327 to 340), 72 with one line and 84 with a two-line label under the icon. Here it is the marking's (48 without a rectangle, the literal of `sizing.height`: `$lines` and `$rows` do not see the single-line text of the table, so the height does not follow the items). On a 72 marking, a two-line label raises the icon 1 above the top of the tab, because the position follows Compose (the last baseline 9 from the bottom) and the height does not grow; to see the whole tab, the marking needs 84.
-- Long label: the drawing wraps into up to two lines (`maxLines` 2) only on the label under the icon of the fixed row; what goes past two lines is cut off, and Compose, without `maxLines`, would grow the tab. In the scrollable ones the tab has the content width, so the label under the icon only wraps with a line break written in the text. With the icon on the left and in text-only tabs the label stays on one line, without wrapping, and the indicator follows the full text width even when it goes past the tab (Compose limits it to the `tabWidth`).
-- No `badge` over the icon (`Modifier.badgeBounds`) and no free-content `Tab`.
+- No scrolling (`scrollState`), no animated indicator and no shift that centers the selected tab: in the scrollable rows, what goes past the width is cut off.
+- No `badge` over the icon and no free-content `Tab`.
+- The interaction states are still frames: no animated ripple and no focus ring.
 
-**Accessibility** (stage #1081; the unit is the dp, 1 dp = 1 component unit): the type has no `accessibility.role` of its own and one `tab` part per row of `items`, with role `tab`, named by the `label` and the `iconDescription` columns of the row (the second one is optional). Compose gives each tab `Role.Tab` (`compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Tab.kt` (lines 180 and 252)).
+## Accessibility
+
+The row has no role of its own; each tab has its own role `tab` (see `docs/tab.md`).

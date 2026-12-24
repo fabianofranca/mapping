@@ -15,6 +15,7 @@ import type {
   TextNode,
 } from '../../src/model/components/scene';
 import { drawIn, files, solid, text, plainTokens } from '../support/material3Library';
+import { drawWithItems } from './material3Children';
 
 const NAMES = {
   title: 'title',
@@ -134,11 +135,17 @@ const numbers = (d: string): number[] =>
 
 describe('M5 group B — tooltip', () => {
   const rich = (extra: Record<string, unknown> = {}): Values =>
-    ({ style: 'rich', text: 'Turns off Wi-Fi.', ...extra }) as unknown as Values;
+    ({
+      composable: 'RichTooltip',
+      text: 'Turns off Wi-Fi.',
+      ...extra,
+    }) as unknown as Values;
 
   it('plain: 24 pill in inverse-surface with extra-small shape, 8 × 4 padding and body-small text in inverse-on-surface', () => {
     for (const mode of MODES) {
-      const d = both('tooltip', { style: 'plain', text: 'Add to favorites' })[mode];
+      const d = both('tooltip', { composable: 'PlainTooltip', text: 'Add to favorites' })[
+        mode
+      ];
       const plain = box(d, 'plain');
       expect([plain.x, plain.y, plain.height]).toEqual([0, 0, 24]);
       expect(radiusOf(plain.node)).toBe(num('corner-extra-small'));
@@ -154,13 +161,18 @@ describe('M5 group B — tooltip', () => {
   });
 
   it('plain: minimum width 40 (TooltipMinWidth) and maximum 200 (plainTooltipMaxWidth), with the text wrapping in lines of 16', () => {
-    const short = drawBox('tooltip', { style: 'plain', text: 'Ok' }, 400, 100);
+    const short = drawBox(
+      'tooltip',
+      { composable: 'PlainTooltip', text: 'Ok' },
+      400,
+      100,
+    );
     expect(box(short, 'plain').width).toBe(40);
     expect(box(short, 'plain').height).toBe(24);
     const long = drawBox(
       'tooltip',
       {
-        style: 'plain',
+        composable: 'PlainTooltip',
         text: 'A very long hint text that needs to wrap onto more than one line inside the tooltip',
       },
       400,
@@ -226,14 +238,15 @@ describe('M5 group B — tooltip', () => {
         mode,
       );
       const button = box(d, NAMES.actionButton);
-      expect([button.x, button.y, button.height]).toEqual([16, 78, 40]);
+      // The 40 button is centered in its 48 touch target (C4 of #5493).
+      expect([button.x, button.y, button.height]).toEqual([16, 82, 40]);
       const label = textIn(d, NAMES.actionButton)!;
       expect(fontOf(label)).toEqual(scale('label-large'));
       expect(solid(label.fills)).toBe(tok('primary', mode));
       expect(absOf(d, label).x).toBe(16 + 12);
       expect(button.width).toBe(12 + absOf(d, label).width + 12);
-      // 78 + 40 + ActionLabelBottomPadding (8)
-      expect(box(d, 'rich').height).toBe(126);
+      // 78 + 48 + ActionLabelBottomPadding (8)
+      expect(box(d, 'rich').height).toBe(134);
     }
   });
 
@@ -242,8 +255,8 @@ describe('M5 group B — tooltip', () => {
     // MC5 (#1033): the text box carries baselinePadding 24 and 21 (16 plus the 5 from the baseline to the end)
     const body = textIn(d, NAMES.text)!;
     expect([absOf(d, body).y, body.style.baselineTop]).toEqual([0, 24]);
-    expect(box(d, NAMES.actionButton).y).toBe(9 + 20 + 16);
-    expect(box(d, 'rich').height).toBe(9 + 20 + 16 + 40 + 8);
+    expect(box(d, NAMES.actionButton).y).toBe(9 + 20 + 16 + 4);
+    expect(box(d, 'rich').height).toBe(9 + 20 + 16 + 48 + 8);
   });
 
   it('the default and the examples keep the minSize 40 × 24 and draw without a clipping warning', () => {
@@ -378,15 +391,15 @@ describe('M5 group B — swipe-to-dismiss', () => {
   };
   const item = (extra: Record<string, unknown> = {}): Values =>
     ({
-      title: 'Team meeting',
-      supportingText: 'Today, 2:00 PM',
-      icon: 'delete',
+      headlineContent: 'Team meeting',
+      supportingContent: 'Today, 2:00 PM',
+      backgroundContent: 'delete',
       ...extra,
     }) as unknown as Values;
 
   it('at rest: ListItem item in surface, body-large title in on-surface and body-medium supporting text in on-surface-variant, with 16 of room', () => {
     for (const mode of MODES) {
-      const d = both('swipe-to-dismiss', item({ direction: 'Settled' }))[mode];
+      const d = both('swipe-to-dismiss', item({ initialValue: 'Settled' }))[mode];
       const row = box(d, NAMES.item);
       expect([row.x, row.y, row.width, row.height]).toEqual([0, 0, 360, 72]);
       expect(fillOf(d, NAMES.item)).toBe(tok('surface', mode));
@@ -407,7 +420,7 @@ describe('M5 group B — swipe-to-dismiss', () => {
 
   it('EndToStart: the item moves out 56 (positionalThreshold) toward the start and reveals error-container with the 24 icon 24 from the end in on-error-container', () => {
     for (const mode of MODES) {
-      const d = both('swipe-to-dismiss', item({ direction: 'EndToStart' }))[mode];
+      const d = both('swipe-to-dismiss', item({ initialValue: 'EndToStart' }))[mode];
       expect(d.root.fills[0]).toMatchObject({ color: tok('error-container', mode) });
       const moved = box(d, NAMES.item);
       expect([moved.x, moved.width]).toEqual([-56, 360]);
@@ -421,9 +434,10 @@ describe('M5 group B — swipe-to-dismiss', () => {
 
   it('StartToEnd: the item moves out 56 toward the end and reveals primary-container with the icon 24 from the start in on-primary-container', () => {
     for (const mode of MODES) {
-      const d = both('swipe-to-dismiss', item({ direction: 'StartToEnd', icon: 'done' }))[
-        mode
-      ];
+      const d = both(
+        'swipe-to-dismiss',
+        item({ initialValue: 'StartToEnd', backgroundContent: 'done' }),
+      )[mode];
       expect(d.root.fills[0]).toMatchObject({ color: tok('primary-container', mode) });
       const moved = box(d, NAMES.item);
       expect([moved.x, moved.width]).toEqual([56, 360]);
@@ -437,7 +451,7 @@ describe('M5 group B — swipe-to-dismiss', () => {
     for (const mode of MODES) {
       const d = both(
         'swipe-to-dismiss',
-        item({ direction: 'EndToStart', enableDismissFromEndToStart: 'false' }),
+        item({ initialValue: 'EndToStart', enableDismissFromEndToStart: 'false' }),
       )[mode];
       expect(box(d, NAMES.item).x).toBe(0);
       expect(d.root.fills[0]).toMatchObject({ color: tok('surface', mode) });
@@ -445,22 +459,22 @@ describe('M5 group B — swipe-to-dismiss', () => {
   });
 
   it('icon from the set: Delete is the default of the empty field, each name draws its own and an unknown one warns', () => {
-    const base = item({ direction: 'EndToStart' });
+    const base = item({ initialValue: 'EndToStart' });
     const del = backdropIcon(both('swipe-to-dismiss', base).light)!.path.d;
     const empty = both(
       'swipe-to-dismiss',
-      item({ direction: 'EndToStart', icon: '' }),
+      item({ initialValue: 'EndToStart', backgroundContent: '' }),
     ).light;
     expect(backdropIcon(empty)!.path.d).toBe(del);
     expect(empty.warnings.filter((w) => /unknown icon/.test(w))).toEqual([]);
     const star = both(
       'swipe-to-dismiss',
-      item({ direction: 'EndToStart', icon: 'star' }),
+      item({ initialValue: 'EndToStart', backgroundContent: 'star' }),
     ).light;
     expect(backdropIcon(star)!.path.d).not.toBe(del);
     const bad = both(
       'swipe-to-dismiss',
-      item({ direction: 'EndToStart', icon: 'Does-not-exist' }),
+      item({ initialValue: 'EndToStart', backgroundContent: 'Does-not-exist' }),
     ).light;
     expect(bad.warnings.some((w) => /unknown icon/.test(w))).toBe(true);
   });
@@ -468,7 +482,7 @@ describe('M5 group B — swipe-to-dismiss', () => {
   it('the box clip hides what leaves it', () => {
     expect(
       (
-        both('swipe-to-dismiss', item({ direction: 'EndToStart' })).light.root as {
+        both('swipe-to-dismiss', item({ initialValue: 'EndToStart' })).light.root as {
           clip: boolean;
         }
       ).clip,
@@ -484,12 +498,19 @@ describe('M5 group B — carousel', () => {
     }));
   const withItems = (extra: Record<string, unknown>, n = 3): Values =>
     ({ items: items(n), ...extra }) as unknown as Values;
+  // The items are `carousel-item` children (A6 of #5493); this draws the carousel 360 × 205 with them.
+  const draw = (values: Values, mode: Mode) =>
+    drawWithItems('carousel', values, mode, { width: 360, height: 205 });
+  const both = (values: Values) => ({
+    light: draw(values, 'light'),
+    dark: draw(values, 'dark'),
+  });
   const itemsOf = (d: Drawing): SceneNode[] =>
     [...walk(d.root)].filter((n) => n.name === 'item' && n.visible);
 
   it('items with a 28 corner (MaterialTheme.shapes.extraLarge, maskClip), clipped, with the image placeholder in surface-container-highest', () => {
     for (const mode of MODES) {
-      const d = both('carousel', withItems({ style: 'multi-browse' }))[mode];
+      const d = both(withItems({ composable: 'HorizontalMultiBrowseCarousel' }))[mode];
       const [first] = itemsOf(d);
       expect(radiusOf(first)).toBe(num('corner-extra-large'));
       expect((first as { clip: boolean }).clip).toBe(true);
@@ -501,8 +522,11 @@ describe('M5 group B — carousel', () => {
   it('multi-browse: the item width comes from the Compose strategy (EX6: two large ones of 148 and the small one of 40 in 360, with 150 preferred), with itemSpacing between them', () => {
     for (const mode of MODES) {
       const d = both(
-        'carousel',
-        withItems({ style: 'multi-browse', preferredItemWidth: 150, itemSpacing: 12 }),
+        withItems({
+          composable: 'HorizontalMultiBrowseCarousel',
+          preferredItemWidth: 150,
+          itemSpacing: 12,
+        }),
       )[mode];
       const boxes = itemsOf(d).map((n) => absOf(d, n));
       expect(boxes.map((b) => b.width)).toEqual([148, 148, 40]);
@@ -513,29 +537,31 @@ describe('M5 group B — carousel', () => {
 
   it('uncontained: the item width is the itemWidth, from the edge', () => {
     const d = both(
-      'carousel',
-      withItems({ style: 'uncontained', itemWidth: 140, itemSpacing: 12 }),
+      withItems({
+        composable: 'HorizontalUncontainedCarousel',
+        itemWidth: 140,
+        itemSpacing: 12,
+      }),
     ).light;
     expect(itemsOf(d).map((n) => absOf(d, n).x)).toEqual([0, 152, 304]);
-    // L2 (#1078): the third item crosses the right edge (304 + 140 > 360) and gets only the width that is left
-    expect(itemsOf(d).map((n) => absOf(d, n).width)).toEqual([140, 140, 360 - 304]);
+    // C4 (#5571): the third item crosses the right edge (304 + 140 > 360), has its Compose size (1.5 times the 56
+    // left) and the slot cuts it
+    expect(itemsOf(d).map((n) => absOf(d, n).width)).toEqual([140, 140, 84]);
   });
 
-  it('centered-hero: 264 large item (360 - 2 x 40 of small items - 2 x 8) with the small item space before the first (40 + 8), like Compose without maxItemWidth', () => {
+  it('centered-hero: 264 large item (360 - 2 x 40 of small items - 2 x 8) at the start, the two small ones after it, like Compose without maxItemWidth', () => {
     // #1504: the Arrangement fit (Arrangement.kt, 198 to 206) shrinks the small ones down to the minimum of 40
     const d = both(
-      'carousel',
-      withItems({ style: 'centered-hero', itemSpacing: 8 }),
+      withItems({ composable: 'HorizontalCenteredHeroCarousel', itemSpacing: 8 }),
     ).light;
     const boxes = itemsOf(d).map((n) => absOf(d, n));
     expect(boxes[0]!.width).toBe(360 - 2 * 40 - 2 * 8);
-    expect(boxes[0]!.x).toBe(40 + 8);
-    expect(boxes[1]!.x).toBe(40 + 8 + 264 + 8);
+    expect(boxes.map((b) => b.x)).toEqual([0, 264 + 8, 264 + 8 + 40 + 8]);
   });
 
   it('label over the item: label-large in a fixed color in both modes, over the veil in a bottom-to-top gradient, from scrim with alpha 0.55 (solid up to 75%) to 0 at the top (library choice for the 4.5:1 contrast, see material3CarouselRotulo.test.ts)', () => {
-    const light = both('carousel', withItems({ style: 'multi-browse' })).light;
-    const dark = both('carousel', withItems({ style: 'multi-browse' })).dark;
+    const light = both(withItems({ composable: 'HorizontalMultiBrowseCarousel' })).light;
+    const dark = both(withItems({ composable: 'HorizontalMultiBrowseCarousel' })).dark;
     for (const [mode, d] of [
       ['light', light],
       ['dark', dark],
@@ -562,9 +588,9 @@ describe('M5 group B — carousel', () => {
       expect(veil.opacity).toBe(1);
     }
     expect(tok('secondary-fixed', 'light')).toBe(tok('secondary-fixed', 'dark'));
-    const bare = both('carousel', {
+    const bare = both({
       items: items(2, false),
-      style: 'multi-browse',
+      composable: 'HorizontalMultiBrowseCarousel',
     } as Values).light;
     expect(named(bare, NAMES.veil)).toBeUndefined();
   });

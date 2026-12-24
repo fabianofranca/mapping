@@ -6,6 +6,7 @@ import type { SceneNode } from '../../src/model/components/scene';
 import { resolveSizing } from '../../src/model/components/sizing';
 import { gitShowAtHead } from '../support/gitBaseline';
 import { drawIn, files } from '../support/material3Library';
+import { drawWithItems } from './material3Children';
 
 const catalog = buildCatalog(files);
 type Values = Record<string, unknown>;
@@ -29,13 +30,17 @@ const ITEMS = [
   { image: 'c', label: 'C' },
 ];
 
+// The items are `carousel-item` children (A6 of #5493).
+const drawCarousel = (values: Values) =>
+  drawWithItems('carousel', values, 'light', { width: 360, height: 205 });
+
 describe('carousel (CL1.2, CL1.5)', () => {
   it('CL1.2: a maxItemWidth of 0 or -8, with and without spacing, lays out finite, positive items', () => {
     for (const maxItemWidth of [0, -8])
       for (const itemSpacing of [0, 8]) {
-        const d = draw('carousel', {
+        const d = drawCarousel({
           items: ITEMS,
-          style: 'centered-hero',
+          composable: 'HorizontalCenteredHeroCarousel',
           maxItemWidth,
           itemSpacing,
         });
@@ -47,15 +52,19 @@ describe('carousel (CL1.2, CL1.5)', () => {
   });
 
   it('CL1.2: a preferred width and a spacing of 0 lay out finite items', () => {
-    const d = draw('carousel', { items: ITEMS, preferredItemWidth: 0, itemSpacing: 0 });
+    const d = drawCarousel({ items: ITEMS, preferredItemWidth: 0, itemSpacing: 0 });
     for (const n of all(d.root)) expect(finite(n), n.name).toBe(true);
     expect(named(d.root, 'item')[0]!.width).toBeGreaterThan(0);
   });
 
-  it('CL1.5: the strip is inset by `horizontal` on both sides, not only on the left', () => {
-    for (const style of ['multi-browse', 'uncontained', 'centered-hero']) {
+  it('CL1.5: the strip is inset by `contentPaddingHorizontal` on both sides, not only on the left', () => {
+    for (const composable of [
+      'HorizontalMultiBrowseCarousel',
+      'HorizontalUncontainedCarousel',
+      'HorizontalCenteredHeroCarousel',
+    ]) {
       const strip = named(
-        draw('carousel', { items: ITEMS, style, horizontal: 10 }).root,
+        draw('carousel', { items: ITEMS, composable, contentPaddingHorizontal: 10 }).root,
         'strip',
       )[0]!;
       expect(x(strip)).toBe(10);
@@ -83,7 +92,7 @@ describe('top-app-bar heights (CL1.3)', () => {
     for (const collapsedHeight of [0, -8]) {
       const d = draw(
         'top-app-bar',
-        { title: 'T', style: 'large', collapsedHeight },
+        { title: 'T', composable: 'LargeTopAppBar', collapsedHeight },
         { width: 412, height: 152 },
       );
       for (const n of all(d.root)) expect(finite(n)).toBe(true);
@@ -94,24 +103,28 @@ describe('top-app-bar heights (CL1.3)', () => {
   });
 });
 
-describe('bottom-app-bar vertical (CL1.6)', () => {
-  it('a vertical of 4 draws exactly what an empty vertical draws', () => {
+describe('bottom-app-bar contentPaddingVertical (CL1.6)', () => {
+  it('a contentPaddingVertical of 4 draws exactly what an empty one draws', () => {
     const ys = (v: Values) =>
-      named(draw('bottom-app-bar', { actionIcon1: 'search', ...v }).root, 'actions').map(
-        y,
-      );
-    const empty = draw('bottom-app-bar', { actionIcon1: 'search' });
-    const four = draw('bottom-app-bar', { actionIcon1: 'search', vertical: 4 });
+      named(
+        draw('bottom-app-bar', { floatingActionButton: 'add', ...v }).root,
+        'actions',
+      ).map(y);
+    const empty = draw('bottom-app-bar', { floatingActionButton: 'add' });
+    const four = draw('bottom-app-bar', {
+      floatingActionButton: 'add',
+      contentPaddingVertical: 4,
+    });
     const pos = (d: typeof empty) => all(d.root).map((n) => [n.name, y(n), n.height]);
     expect(pos(four)).toEqual(pos(empty));
-    expect(ys({ vertical: 4 })).toEqual(ys({}));
+    expect(ys({ contentPaddingVertical: 4 })).toEqual(ys({}));
   });
 });
 
 describe('search-bar elevation nodes (CL1.8)', () => {
   it('the shadow and the tonal overlay of the collapsed bar stay 56 high in a taller marker', () => {
     const values = {
-      style: 'bar',
+      composable: 'SearchBar',
       height: 'fill',
       shadowElevation: 3,
       tonalElevation: 3,
@@ -133,7 +146,8 @@ describe('search-bar elevation nodes (CL1.8)', () => {
 
 describe('navigation bars descriptions (CL1.10)', () => {
   it('write the multiplication sign itself, not the \\u00d7 escape', () => {
-    for (const id of ['short-navigation-bar', 'navigation-bar']) {
+    // A4 (#5493): the destinations moved to the item types, so the sign lives in their descriptions now.
+    for (const id of ['short-navigation-bar-item', 'navigation-bar-item']) {
       const text = readFileSync(
         `libraries/material3-compose/components/${id}.json`,
         'utf8',

@@ -31,7 +31,7 @@ export async function drawnExportZip(): Promise<Buffer> {
       specId: 'material3-compose',
       typeId: 'button',
       center: { x: 180, y: 100 },
-      values: { label: 'Pay' },
+      values: { contentText: 'Pay' },
     },
     approximateMeasurer,
   );

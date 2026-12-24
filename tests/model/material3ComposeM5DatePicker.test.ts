@@ -41,13 +41,13 @@ const draw = (values: Values, mode: Mode = 'light'): Drawing =>
 const SINGLE: Values = {
   headline: 'Wed, Oct 15',
   displayedMonth: 'October 2025',
-  selection: 'single',
+  composable: 'DatePicker',
   selectedDay: 15,
 };
 const RANGE: Values = {
   headline: 'Oct 9 – Oct 16',
   displayedMonth: 'October 2025',
-  selection: 'range',
+  composable: 'DateRangePicker',
   rangeStartDay: 9,
   rangeEndDay: 16,
 };
@@ -184,7 +184,7 @@ describe('M5 date-picker — container and header (single mode)', () => {
   });
 
   it('default M3 title and headline when empty', () => {
-    const d = draw({ selection: 'single', displayedMonth: 'October 2025' });
+    const d = draw({ composable: 'DatePicker', displayedMonth: 'October 2025' });
     expect(textOf(d, NAMES.title)!.text).toBe('Select date');
     expect(textOf(d, NAMES.headline)!.text).toBe('Selected date');
   });
@@ -284,9 +284,9 @@ describe('M5 date-picker — day grid', () => {
     }
   });
 
-  it('the content measures 360 × 464 (header 120 + month 56 + week 48 + five rows of 48) and the background fills the 469 box', () => {
+  it('the content measures 360 × 512 (header 120 + month 56 + week 48 + six rows of 48)', () => {
     const d = draw(SINGLE);
-    expect(rect(d, NAMES.grid)).toEqual([0, 224, 360, 240]);
+    expect(rect(d, NAMES.grid)).toEqual([0, 224, 360, 288]);
     expect([d.root.width, d.root.height]).toEqual([360, 512]);
     expect(d.warnings.filter((w) => /content larger than the box/.test(w))).toEqual([]);
   });
@@ -319,7 +319,7 @@ describe('M5 date-picker — day grid', () => {
     expect(markedOf(draw({ ...SINGLE, selectedDay: 31 }), '31')!.rect).toEqual([
       256, 420, 40, 40,
     ]);
-    const none = draw({ selection: 'single', displayedMonth: 'October 2025' });
+    const none = draw({ composable: 'DatePicker', displayedMonth: 'October 2025' });
     expect(markedAll(none)).toEqual([]);
     expect(bands(none)).toEqual([]);
   });
@@ -361,8 +361,8 @@ describe('M5 date-picker — range (DateRangePicker)', () => {
       expect(solid(month.fills)).toBe(tok('on-surface-variant', mode));
       expect([absOf(d, month).x, absOf(d, month).y]).toEqual([24, 149]);
       expect(dayRect(d, 1)).toEqual([156, 177, 48, 48]);
-      // 81 + 48 + 48 + 240
-      expect(rect(d, NAMES.grid)).toEqual([0, 177, 360, 240]);
+      // 81 + 48 + 48 + 288
+      expect(rect(d, NAMES.grid)).toEqual([0, 177, 360, 288]);
     }
   });
 

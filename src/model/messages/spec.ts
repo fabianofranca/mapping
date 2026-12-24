@@ -257,8 +257,10 @@ export const specMessages = {
   'spec.mustBeTextOrNumber': 'must be text or a number',
   'spec.migrationModeRemoveType': 'use "convert" or "delete"',
   'spec.migrationModeRemoveRole': 'use "clear" or "unlink"',
+  'spec.migrationPropertyInvalid':
+    'use "weight", "align", "justify", "span" or "weightFill"',
   'spec.migrationOpInvalid':
-    'invalid "op"; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field", "add-field", "custom-columns", "section-rows" or "field-to-marking"',
+    'invalid "op"; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field", "add-field", "custom-columns", "section-rows", "field-to-marking", "rows-to-children", "fields-to-children" or "fields-to-anchor"',
   'spec.notEmptyList': 'cannot be an empty list',
   'spec.copyFieldWhenValue': 'must be text, a number or a non-empty list of them',
   'spec.copyFieldWhenKind':
@@ -275,6 +277,12 @@ export const specMessages = {
   // Platform layout (`platforms[].layout`, `formatVersion` 46; `weightFill` from 47)
   'spec.fieldToMarkingValues':
     '"values" only applies to the "align", "justify" and "weightFill" properties',
+  // Steps that create markings (`formatVersion` 49)
+  'spec.childTypeNoComponent':
+    '"{typeId}" does not draw a component, so it cannot be a child marking',
+  'spec.slotNotOfType': '"{slot}" is not a slot of the type "{typeId}"',
+  'spec.slotNotAccepting':
+    'the slot "{slot}" of "{typeId}" does not accept "{childType}"',
   'spec.fieldToMarkingTarget': '"{value}" is not one of start, center, end or stretch',
   'spec.fieldToMarkingBoolean': '"{value}" is not "true" or "false"',
   'spec.layoutWeightFillValue': 'must be "true" or "false"',

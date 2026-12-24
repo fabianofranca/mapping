@@ -19,6 +19,7 @@ import {
 } from '../support/material3V1Text';
 import v1 from '../fixtures/material3-m4-v1.json';
 import { withoutFieldOnlyInCode } from '../support/fieldOnlyInCode';
+import { renameV1Values } from '../support/material3Renames';
 
 const M4 = [
   'top-app-bar',
@@ -31,6 +32,20 @@ const M4 = [
   'list-item',
   'dropdown-menu',
 ];
+// A4 of #5493: the destinations of these four are child markings now; `items`, `alwaysShowLabel` and `iconPosition`
+// moved to the item types (`material3NavigationItems.test.ts`), and the examples no longer repeat them.
+const NAV_PARENTS = [
+  'navigation-bar',
+  'short-navigation-bar',
+  'navigation-rail',
+  'navigation-drawer',
+];
+const MOVED_TO_ITEMS = ['items', 'alwaysShowLabel', 'iconPosition'];
+const withoutMoved = (values: Rec | undefined): Rec =>
+  Object.fromEntries(
+    Object.entries(values ?? {}).filter(([k]) => !MOVED_TO_ITEMS.includes(k)),
+  );
+const REDRAWN = ['tabs', 'dropdown-menu', 'top-app-bar'];
 const BAD_WARNING =
   // pt-BR kept: 'não cabe' is the pt-BR text of the warning emitted by src/model
   /não cabe|text larger than the box|unknown icon|stretched icon|does not exist in the specialization tokens/i;
@@ -48,7 +63,7 @@ const shared = buildCatalog(files);
 describe('M4 — navigation and lists in format 4', () => {
   it.each(M4)('%s is format 4, with no literal color and no literal family', (id) => {
     const raw = text(`components/${id}.json`);
-    expect(component(id).formatVersion).toBe(4);
+    expect(component(id).formatVersion).toBe(REDRAWN.includes(id) ? 7 : 4);
     expect(raw).not.toMatch(/"family"/);
     expect(raw).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(raw).not.toMatch(/rgba?\(/);
@@ -58,30 +73,59 @@ describe('M4 — navigation and lists in format 4', () => {
     expect(text(`components/${id}.json`)).not.toMatch(/"M\d[^"]{40,}"/);
   });
 
-  // ME4 gave the `dropdown-menu` items a `selected` column: the preview carries it (otherwise the drawing warns "field not provided").
-  const withoutAddedPreview = (id: string, preview: unknown): unknown => {
-    const p = preview as { items?: Rec[] } | undefined;
-    if (id !== 'dropdown-menu' || p?.items === undefined) return preview;
-    return {
-      ...p,
-      items: p.items.map((row) =>
-        Object.fromEntries(Object.entries(row).filter(([k]) => k !== 'selected')),
-      ),
-    };
-  };
-
-  it.each(M4)(
+  // A5 of #5493 redrew the tabs and the dropdown menu (their items are child markings): no v1 to compare.
+  it.each(M4.filter((id) => !REDRAWN.includes(id)))(
     '%s: fields, examples, preview, minSize and size equal to those of v1',
     (id) => {
       const before = (v1.components as Record<string, Rec>)[id]!;
       const type = rawTypes[id]!;
       const now = component(id);
-      const { actual, expected } = v1WithEstados(id, type, before);
+      const nav = NAV_PARENTS.includes(id);
+      const v1Before = nav
+        ? {
+            ...before,
+            fields: (before.fields as Rec[]).filter(
+              (f) => !MOVED_TO_ITEMS.includes(f.key as string),
+            ),
+            examples: [],
+          }
+        : before;
+      const v1Type = nav ? { ...type, examples: [] } : type;
+      const { actual, expected } = v1WithEstados(id, v1Type, v1Before);
       const types = fieldTypesOf(type);
-      expect(actual).toEqual(withCurrentText(expected, actual, types));
-      expect(withoutAddedPreview(id, now.preview)).toEqual(
+      // B2 of #5493: the bottom app bar's "One action and button" example left with its action icons (they are
+      // `icon-button` children now).
+      const left = (e: { values?: Rec }): boolean =>
+        id === 'bottom-app-bar' && e.values?.['floatingActionButton'] === 'edit';
+      const wanted = withCurrentText(expected, actual, types) as {
+        examples?: { values?: Rec }[];
+      };
+      const wantedNow =
+        wanted.examples === undefined
+          ? wanted
+          : { ...wanted, examples: wanted.examples.filter((e) => !left(e)) };
+      expect(actual).toEqual(wantedNow);
+      if (nav) {
+        // The examples of the parent only set fields v1 set in its examples (the text and the added variants differ).
+        const v1Keys = new Set(
+          ((before.examples ?? []) as { values?: Rec }[]).flatMap((e) =>
+            // under the Compose key names (B3 of #5493: the rail's and drawer's `style` is `composable`)
+            Object.keys(renameV1Values(id, withoutMoved(e.values)) ?? {}),
+          ),
+        );
+        for (const e of (type.examples ?? []) as { values?: Rec }[])
+          for (const k of Object.keys(e.values ?? {}))
+            expect(k === 'interaction' || v1Keys.has(k), k).toBe(true);
+      }
+      const v1Preview = nav
+        ? withoutMoved(before.preview as Rec)
+        : (before.preview as Rec);
+      expect(now.preview).toEqual(
         previewWithCurrentText(
-          v1IconValues((before as { fields: unknown[] }).fields, before.preview as Rec),
+          renameV1Values(
+            id,
+            v1IconValues((v1Before as { fields: unknown[] }).fields, v1Preview),
+          ),
           now.preview,
           types,
         ),

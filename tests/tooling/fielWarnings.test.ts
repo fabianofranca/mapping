@@ -68,10 +68,10 @@ describe('fiel.mjs (R25.1)', () => {
       readFileSync(join(dir, 'components/top-app-bar.json'), 'utf8'),
     );
     if (!parsed.ok) throw new Error(parsed.errors.join('; '));
-    const heightOf = (style: string): number => {
+    const heightOf = (composable: string): number => {
       const { root } = instantiate(
         parsed.component,
-        { style },
+        { composable },
         { x: 0, y: 0, width: 140, height: 100 },
         { measure: approximateMeasurer },
       );
@@ -79,7 +79,9 @@ describe('fiel.mjs (R25.1)', () => {
       const box = [...walk(root)].find((n) => n.name === 'caixa');
       return box?.height ?? -1;
     };
-    expect(['small', 'center', 'medium'].map(heightOf)).toEqual([48, 68, 88]);
+    expect(
+      ['TopAppBar', 'CenterAlignedTopAppBar', 'MediumTopAppBar'].map(heightOf),
+    ).toEqual([48, 68, 88]);
   });
   it('flow-row: the five boxes wrap into 3 + 2, at x 10, 50, 90 and y 10 / 36 (R25.98)', () => {
     const dir = join(mkdtempSync(join(tmpdir(), 'fiel-')), 'm3-fiel');

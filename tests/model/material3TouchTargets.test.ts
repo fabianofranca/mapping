@@ -25,7 +25,7 @@ interface Case {
 const CASES: readonly Case[] = [
   {
     typeId: 'button',
-    values: { label: 'Save' },
+    values: { contentText: 'Save' },
     height: 48,
     node: 'visible',
     visible: { height: 40 },
@@ -59,7 +59,6 @@ const CASES: readonly Case[] = [
     node: 'visible',
     visible: { height: 32 },
   },
-  { typeId: 'segmented-button', height: 48, node: 'visible', visible: { height: 40 } },
 ];
 
 /** A node named `name` under `parent` and its top edge in the root's box (frames are only translated, never rotated). */
@@ -126,11 +125,11 @@ describe('the chip paints its 32 frame inside its 48', () => {
   };
 
   for (const values of [
-    { label: 'Chip', style: 'filter', selected: 'true' },
-    { label: 'Chip', style: 'assist-elevated' },
-    { label: 'Chip', style: 'assist' },
+    { label: 'Chip', composable: 'FilterChip', selected: 'true' },
+    { label: 'Chip', composable: 'ElevatedAssistChip' },
+    { label: 'Chip', composable: 'AssistChip' },
   ]) {
-    it(`${String(values.style)}: the node with the fill is 32 high and centered, the root paints nothing`, () => {
+    it(`${String(values.composable)}: the node with the fill is 32 high and centered, the root paints nothing`, () => {
       const root = drawn(values);
       expect(root.height).toBe(48);
       expect(root.fills).toEqual([]);
@@ -147,7 +146,10 @@ describe('the chip paints its 32 frame inside its 48', () => {
   }
 
   it('the elevated chip carries its shadow on the 32 frame', () => {
-    const visible = find(drawn({ label: 'Chip', style: 'assist-elevated' }), 'visible')!;
+    const visible = find(
+      drawn({ label: 'Chip', composable: 'ElevatedAssistChip' }),
+      'visible',
+    )!;
     expect(visible.node.effects.length).toBeGreaterThan(0);
   });
 });

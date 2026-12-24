@@ -21,8 +21,11 @@ const WIDTHS_KEY = 'mapping.tableColumns';
 
 let context: BrowserContext;
 let page: Page;
-/** The ids of the `Navigation` and `Form` annotations of `full-example`. */
-const NAVIGATION_ANNOTATION = 'c151d51b-4afb-4147-8a05-b6f22a7a434b';
+/**
+ * The ids of the `Register` (an `action`, its `parameters` table with one row) and `Form` (a `class`,
+ * its `attributes` table) annotations of `full-example`: the only table fields the example keeps.
+ */
+const PARAMETERS_ANNOTATION = '0d0fe78b-298c-445f-b00c-85dea38bc958';
 const FORM_ANNOTATION = '87c0cdec-b2fb-4c1d-aef6-dfc2f319b714';
 const EMAIL_ROW = 'b4e15dbd-07a0-4e31-892d-8bbb66da9f7c';
 
@@ -63,7 +66,7 @@ async function rowsOnDisk(
 }
 
 const labelsOnDisk = async () =>
-  (await rowsOnDisk(NAVIGATION_ANNOTATION, 'items')).map((r) => r['label']);
+  (await rowsOnDisk(PARAMETERS_ANNOTATION, 'parameters')).map((r) => r['name'] ?? '');
 
 const mappingText = () => readFolderText(page, FOLDER, 'mapping.json');
 
@@ -99,7 +102,7 @@ const savedWidths = () =>
 /** The window's label cells, in row order. */
 const windowLabels = () =>
   win()
-    .locator('[data-row-id] input[aria-label^="Label ("]')
+    .locator('[data-row-id] input[aria-label^="name ("]')
     .evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value));
 
 const undoButton = () => page.getByRole('button', { name: 'Undo', exact: true });
@@ -130,13 +133,13 @@ test('R93.1 — the Details summary of a table field has no cell editor', async 
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await waitSaved();
   hashAfterOpen = await mappingText();
-  const rowsBefore = await rowsOnDisk(NAVIGATION_ANNOTATION, 'items');
-  expect(rowsBefore).toHaveLength(3);
+  const rowsBefore = await rowsOnDisk(PARAMETERS_ANNOTATION, 'parameters');
+  expect(rowsBefore).toHaveLength(1);
   if (!(await details().isVisible())) await page.keyboard.press('Control+Shift+3');
   await expect(details()).toBeVisible();
-  await selectInTree('Navigation');
+  await selectInTree('Register');
   await expect(control()).toBeVisible();
-  await expect(control()).toHaveAccessibleName('Items: 3 rows. Edit table');
+  await expect(control()).toHaveAccessibleName('parameters: 1 row. Edit table');
   await expect(details().getByText('Row 1', { exact: true })).toHaveCount(0);
   await expect(details().getByRole('button', { name: '+ Row' })).toHaveCount(0);
   await expect(win()).toHaveCount(0);
@@ -157,54 +160,48 @@ test('R93.2 — Edit table opens the window and an edit redraws the canvas', asy
   expect(box.y).toBeGreaterThanOrEqual(area.y + area.height - 2);
   expect(box.y + box.height).toBeGreaterThan(center.y + center.height - 4);
   await expect(win().getByRole('navigation', { name: 'Path' })).toHaveText(
-    'Navigation›Items',
+    'Register›parameters',
   );
   const headers = win().getByRole('columnheader');
-  await expect(headers.filter({ hasText: /^Label/ })).toHaveCount(1);
-  await expect(headers.filter({ hasText: /^Icon$/ })).toHaveCount(1);
-  await expect(headers.filter({ hasText: /^Selected$/ })).toHaveCount(1);
-  // `selected` is a select (not a segmented control) showing false, false and true.
-  const selects = win().locator('select[aria-label^="Selected ("]');
-  await expect(selects).toHaveCount(3);
-  expect(
-    await selects.evaluateAll((els) => els.map((el) => (el as HTMLSelectElement).value)),
-  ).toEqual(['false', 'false', 'true']);
+  await expect(headers.filter({ hasText: /^name/ })).toHaveCount(1);
+  await expect(headers.filter({ hasText: /^value/ })).toHaveCount(1);
+  // Both columns are text cells: no select and no segmented control.
+  await expect(win().locator('select')).toHaveCount(0);
   await expect(
     win().locator('[role="radiogroup"], [role="tablist"] [data-cell-value]'),
   ).toHaveCount(0);
 
   await expect(undoButton()).toBeDisabled();
   const before = await canvas.screenshot();
-  const cell = win().getByLabel('Label (Row 1)');
-  await expect(cell).toHaveValue('Home');
+  const cell = win().getByLabel('name (Row 1)');
+  await expect(cell).toHaveValue('source');
   await cell.click();
-  await cell.fill('Start');
+  // The required `name` emptied is a pending item: the marking's indicator redraws the canvas.
+  await cell.fill('');
   await page.keyboard.press('Enter');
   await expect
     .poll(async () => (await canvas.screenshot()).equals(before), { timeout: 5000 })
     .toBe(false);
   await waitSaved();
-  await expect.poll(labelsOnDisk).toEqual(['Start', 'Search', 'Profile']);
+  await expect.poll(labelsOnDisk).toEqual(['']);
   await expect(undoButton()).toBeEnabled();
 
   await undoOnce();
-  await expect(win().getByLabel('Label (Row 1)')).toHaveValue('Home');
+  await expect(win().getByLabel('name (Row 1)')).toHaveValue('source');
   await expect
     .poll(async () => (await canvas.screenshot()).equals(before), { timeout: 5000 })
     .toBe(true);
   await expect(undoButton()).toBeDisabled();
-  await expect.poll(labelsOnDisk).toEqual(['Home', 'Search', 'Profile']);
+  await expect.poll(labelsOnDisk).toEqual(['source']);
   hashAfterEdit = await mappingText();
 });
 
 let width0 = 0;
 
 test('R93.3 — dragging a column separator resizes the column', async () => {
-  width0 = await columnWidth('Label');
-  const others = await Promise.all(
-    ['Icon', 'Icon description', 'Selected'].map(columnWidth),
-  );
-  const handle = separator('Label');
+  width0 = await columnWidth('name');
+  const others = await Promise.all(['value'].map(columnWidth));
+  const handle = separator('name');
   const box = (await handle.boundingBox())!;
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
@@ -213,19 +210,17 @@ test('R93.3 — dragging a column separator resizes the column', async () => {
   await page.mouse.move(x + 40, y, { steps: 4 });
   await page.mouse.move(x + 80, y, { steps: 4 });
   await page.mouse.up();
-  const width = await columnWidth('Label');
+  const width = await columnWidth('name');
   expect(Math.abs(width - (width0 + 80))).toBeLessThanOrEqual(2);
   // The other columns keep their widths (the grid grows instead).
-  expect(
-    await Promise.all(['Icon', 'Icon description', 'Selected'].map(columnWidth)),
-  ).toEqual(others);
+  expect(await Promise.all(['value'].map(columnWidth))).toEqual(others);
   expect(Number(await handle.getAttribute('aria-valuenow'))).toBe(Math.round(width));
   const stored = JSON.parse((await savedWidths())!) as {
     v: number;
     widths: Record<string, number>;
   };
   expect(stored.v).toBe(1);
-  const key = Object.keys(stored.widths).find((k) => k.endsWith('/label'));
+  const key = Object.keys(stored.widths).find((k) => k.endsWith('/name'));
   expect(key).toBeDefined();
   expect(stored.widths[key!]).toBe(Math.round(width));
   // A width is UI state: nothing was written.
@@ -233,44 +228,44 @@ test('R93.3 — dragging a column separator resizes the column', async () => {
 });
 
 test('R93.4 — double-clicking the separator fits the column to its content', async () => {
-  const dragged = await columnWidth('Label');
-  await separator('Label').dblclick();
-  await expect.poll(() => columnWidth('Label')).toBeLessThan(dragged - 70);
-  const fitted = await columnWidth('Label');
+  const dragged = await columnWidth('name');
+  await separator('name').dblclick();
+  await expect.poll(() => columnWidth('name')).toBeLessThan(dragged - 70);
+  const fitted = await columnWidth('name');
   expect(Math.abs(dragged - fitted - 80)).toBeLessThanOrEqual(2);
   expect(Math.abs(fitted - width0)).toBeLessThanOrEqual(2);
   const stored = JSON.parse((await savedWidths())!) as { widths: Record<string, number> };
-  const key = Object.keys(stored.widths).find((k) => k.endsWith('/label'));
+  const key = Object.keys(stored.widths).find((k) => k.endsWith('/name'));
   expect(stored.widths[key!]).toBe(Math.round(fitted));
 });
 
 let lastWidth = 0;
 
 test('R93.5 — the arrow keys resize the column within 64 and 640 px', async () => {
-  const handle = separator('Label');
+  const handle = separator('name');
   await handle.focus();
-  const w1 = await columnWidth('Label');
+  const w1 = await columnWidth('name');
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
-  await expect.poll(() => columnWidth('Label')).toBe(w1 + 48);
+  await expect.poll(() => columnWidth('name')).toBe(w1 + 48);
   await page.keyboard.press('Shift+ArrowRight');
-  await expect.poll(() => columnWidth('Label')).toBe(w1 + 112);
+  await expect.poll(() => columnWidth('name')).toBe(w1 + 112);
   await page.keyboard.press('ArrowLeft');
-  await expect.poll(() => columnWidth('Label')).toBe(w1 + 96);
+  await expect.poll(() => columnWidth('name')).toBe(w1 + 96);
   for (let i = 0; i < 10; i++) await page.keyboard.press('Shift+ArrowLeft');
-  await expect.poll(() => columnWidth('Label')).toBe(64);
+  await expect.poll(() => columnWidth('name')).toBe(64);
   expect(await handle.getAttribute('aria-valuemin')).toBe('64');
   for (let i = 0; i < 15; i++) await page.keyboard.press('Shift+ArrowRight');
-  await expect.poll(() => columnWidth('Label')).toBe(640);
+  await expect.poll(() => columnWidth('name')).toBe(640);
   expect(await handle.getAttribute('aria-valuemax')).toBe('640');
-  lastWidth = await columnWidth('Label');
+  lastWidth = await columnWidth('name');
 });
 
 test('R93.6 — the width survives a reload and never reaches the project', async () => {
   const stored = await savedWidths();
   await reopenEditing();
-  await selectInTree('Navigation');
+  await selectInTree('Register');
   await openTable();
-  await expect.poll(() => columnWidth('Label')).toBe(lastWidth);
+  await expect.poll(() => columnWidth('name')).toBe(lastWidth);
   expect(await savedWidths()).toBe(stored);
   expect(JSON.parse(stored!).widths).toBeDefined();
   expect(await mappingText()).toBe(hashAfterEdit);
@@ -313,28 +308,28 @@ test('R93.7 — a column with no saved width starts from its content', async () 
 test('R93.8 — Follow selection moves the window with the selection', async () => {
   const follow = win().getByRole('button', { name: 'Follow selection' });
   const path = win().getByRole('navigation', { name: 'Path' });
-  await selectInTree('Navigation');
-  await expect(path).toHaveText('Navigation›Items');
+  await selectInTree('Register');
+  await expect(path).toHaveText('Register›parameters');
   await selectInTree('Form');
   await expect(path).toHaveText('Form›attributes');
   await expect(win().locator(`[data-row-id="${EMAIL_ROW}"]`)).toBeVisible();
-  await selectInTree('Navigation');
-  await expect(path).toHaveText('Navigation›Items');
+  await selectInTree('Register');
+  await expect(path).toHaveText('Register›parameters');
   await expect(follow).toHaveAttribute('aria-pressed', 'true');
   await follow.click();
   await expect(follow).toHaveAttribute('aria-pressed', 'false');
   await selectInTree('Form');
-  await expect(path).toHaveText('Navigation›Items');
+  await expect(path).toHaveText('Register›parameters');
   await expect(win().locator(`[data-row-id="${EMAIL_ROW}"]`)).toHaveCount(0);
-  await selectInTree('Navigation');
-  await expect(path).toHaveText('Navigation›Items');
+  await selectInTree('Register');
+  await expect(path).toHaveText('Register›parameters');
   await follow.click();
   await expect(follow).toHaveAttribute('aria-pressed', 'true');
   // On again: the window follows from the next selection.
   await selectInTree('Form');
   await expect(path).toHaveText('Form›attributes');
-  await selectInTree('Navigation');
-  await expect(path).toHaveText('Navigation›Items');
+  await selectInTree('Register');
+  await expect(path).toHaveText('Register›parameters');
 });
 
 test('R93.9 — the control opens the window at the field', async () => {
@@ -343,25 +338,25 @@ test('R93.9 — the control opens the window at the field', async () => {
   await control().click();
   await expect(win()).toBeVisible();
   await expect(win().getByRole('navigation', { name: 'Path' })).toHaveText(
-    'Navigation›Items',
+    'Register›parameters',
   );
-  // The rest of the window is as in R93.2: three rows, `selected` a select.
-  await expect(win().locator('select[aria-label^="Selected ("]')).toHaveCount(3);
+  // The rest of the window is as in R93.2: one row.
+  await expect(win().locator('[data-row-id]')).toHaveCount(1);
 });
 
 test('R93.10 — Alt+Enter adds a row and dragging a row is one undo entry', async () => {
-  await win().getByLabel('Label (Row 2)').click();
+  await win().getByLabel('name (Row 1)').click();
   await page.keyboard.press('Alt+Enter');
-  await expect(win().locator('[data-row-id]')).toHaveCount(4);
-  await expect(win().getByLabel('Label (Row 4)')).toBeFocused();
+  await expect(win().locator('[data-row-id]')).toHaveCount(2);
+  await expect(win().getByLabel('name (Row 2)')).toBeFocused();
   await page.keyboard.type('Cart');
   await page.keyboard.press('Enter');
-  await expect(control()).toContainText('4 rows');
+  await expect(control()).toContainText('2 rows');
   await waitSaved();
-  await expect.poll(labelsOnDisk).toEqual(['Home', 'Search', 'Profile', 'Cart']);
+  await expect.poll(labelsOnDisk).toEqual(['source', 'Cart']);
   const revision = (await readFolderMapping(page, FOLDER)).revision;
 
-  const grip = win().getByRole('button', { name: 'Move row Row 4' });
+  const grip = win().getByRole('button', { name: 'Move row Row 2' });
   const first = win().locator('[data-row-id]').first();
   const g = (await grip.boundingBox())!;
   const f = (await first.boundingBox())!;
@@ -371,17 +366,17 @@ test('R93.10 — Alt+Enter adds a row and dragging a row is one undo entry', asy
   await page.mouse.move(x, g.y - 10, { steps: 4 });
   await page.mouse.move(x, f.y + 2, { steps: 6 });
   await page.mouse.up();
-  await expect.poll(windowLabels).toEqual(['Cart', 'Home', 'Search', 'Profile']);
-  await expect.poll(labelsOnDisk).toEqual(['Cart', 'Home', 'Search', 'Profile']);
+  await expect.poll(windowLabels).toEqual(['Cart', 'source']);
+  await expect.poll(labelsOnDisk).toEqual(['Cart', 'source']);
   await waitSaved();
   // One write for the whole gesture.
   expect((await readFolderMapping(page, FOLDER)).revision).toBe(revision + 1);
 
   await expect(undoButton()).toBeEnabled();
   await undoOnce();
-  await expect.poll(labelsOnDisk).toEqual(['Home', 'Search', 'Profile', 'Cart']);
-  await expect.poll(windowLabels).toEqual(['Home', 'Search', 'Profile', 'Cart']);
-  await expect(control()).toContainText('4 rows');
+  await expect.poll(labelsOnDisk).toEqual(['source', 'Cart']);
+  await expect.poll(windowLabels).toEqual(['source', 'Cart']);
+  await expect(control()).toContainText('2 rows');
 });
 
 async function setIdentity(): Promise<void> {
@@ -396,15 +391,15 @@ async function setIdentity(): Promise<void> {
 
 test('R93.11 — the row menu moves, copies, comments and removes a row', async () => {
   await setIdentity();
-  const cart = await rowsOnDisk(NAVIGATION_ANNOTATION, 'items');
+  const cart = await rowsOnDisk(PARAMETERS_ANNOTATION, 'parameters');
   const cartId = (
     (await readFolderMapping(page, FOLDER)).annotations.find(
-      (a) => a.id === NAVIGATION_ANNOTATION,
-    )!.values!['items'] as { _id: string }[]
-  )[3]!._id;
-  expect(cart[3]!['label']).toBe('Cart');
+      (a) => a.id === PARAMETERS_ANNOTATION,
+    )!.values!['parameters'] as { _id: string }[]
+  )[1]!._id;
+  expect(cart[1]!['name']).toBe('Cart');
 
-  const menuButton = win().getByRole('button', { name: 'Actions for row Row 4' });
+  const menuButton = win().getByRole('button', { name: 'Actions for row Row 2' });
   await menuButton.click();
   const menu = page.getByRole('menu');
   await expect(menu.getByRole('menuitem')).toHaveText([
@@ -420,31 +415,33 @@ test('R93.11 — the row menu moves, copies, comments and removes a row', async 
   await expect(cite).toHaveAttribute('title', 'Open a comment to cite');
   await expect(menu.getByRole('menuitem', { name: 'Move row down' })).toBeDisabled();
   await menu.getByRole('menuitem', { name: 'Move row up' }).click();
-  await expect.poll(windowLabels).toEqual(['Home', 'Search', 'Cart', 'Profile']);
-  await expect.poll(labelsOnDisk).toEqual(['Home', 'Search', 'Cart', 'Profile']);
-  // After the move the row is the third: Row 3.
-  await win().getByRole('button', { name: 'Actions for row Row 3' }).click();
+  await expect.poll(windowLabels).toEqual(['Cart', 'source']);
+  await expect.poll(labelsOnDisk).toEqual(['Cart', 'source']);
+  // After the move the row is the first: Row 1.
+  await win().getByRole('button', { name: 'Actions for row Row 1' }).click();
   await page.getByRole('menuitem', { name: 'Move row down' }).click();
-  await expect.poll(windowLabels).toEqual(['Home', 'Search', 'Profile', 'Cart']);
-  await expect.poll(labelsOnDisk).toEqual(['Home', 'Search', 'Profile', 'Cart']);
+  await expect.poll(windowLabels).toEqual(['source', 'Cart']);
+  await expect.poll(labelsOnDisk).toEqual(['source', 'Cart']);
   // Each move is one undo entry: two undos, then two redos.
   await undoOnce();
-  await expect.poll(windowLabels).toEqual(['Home', 'Search', 'Cart', 'Profile']);
+  await expect.poll(windowLabels).toEqual(['Cart', 'source']);
   await undoOnce();
-  await expect.poll(windowLabels).toEqual(['Home', 'Search', 'Profile', 'Cart']);
+  await expect.poll(windowLabels).toEqual(['source', 'Cart']);
   await page.keyboard.press('Control+Shift+z');
-  await expect.poll(windowLabels).toEqual(['Home', 'Search', 'Cart', 'Profile']);
+  await expect.poll(windowLabels).toEqual(['Cart', 'source']);
   await page.keyboard.press('Control+Shift+z');
-  await expect.poll(windowLabels).toEqual(['Home', 'Search', 'Profile', 'Cart']);
+  await expect.poll(windowLabels).toEqual(['source', 'Cart']);
   await waitSaved();
 
   await menuButton.click();
   await page.getByRole('menuitem', { name: 'Copy reference' }).click();
-  const annotationCode = NAVIGATION_ANNOTATION.slice(0, 8);
+  const annotationCode = PARAMETERS_ANNOTATION.slice(0, 8);
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
     .toMatch(
-      new RegExp(`^mapping://[^/]+/a/${annotationCode}/f/items/r/${cartId.slice(0, 8)}$`),
+      new RegExp(
+        `^mapping://[^/]+/a/${annotationCode}/f/parameters/r/${cartId.slice(0, 8)}$`,
+      ),
     );
 
   await menuButton.click();
@@ -454,9 +451,9 @@ test('R93.11 — the row menu moves, copies, comments and removes a row', async 
   await page.getByRole('menuitem', { name: 'Comment', exact: true }).click();
   const conversation = page.locator('[data-window="conversation"]');
   await expect(conversation).toBeVisible();
-  // The window names the row (`on <container> › <field> › <row>`; the Cart row is the 4th, so `#4`).
+  // The window names the row (`on <container> › <field> › <row>`; the Cart row is the 2nd, so `#2`).
   await expect(conversation.locator('.conversation-anchor')).toHaveText(
-    'on Navigation bar › Items › #4',
+    'on Action › parameters › #2',
   );
   await expect(
     conversation.getByRole('textbox', { name: 'Comment as Cloud Test' }),
@@ -466,17 +463,17 @@ test('R93.11 — the row menu moves, copies, comments and removes a row', async 
 
   // Remove row: the Cart row leaves the table; a confirmation appears only when something refers
   // to it (nothing does here, so a dialog would be a failure of the expectation below).
-  expect(await labelsOnDisk()).toEqual(['Home', 'Search', 'Profile', 'Cart']);
+  expect(await labelsOnDisk()).toEqual(['source', 'Cart']);
   await menuButton.click();
   await page.getByRole('menuitem', { name: 'Remove row' }).click();
   const confirm = page.getByRole('dialog');
   if (await confirm.isVisible())
     await confirm.getByRole('button', { name: 'Delete' }).click();
-  await expect.poll(labelsOnDisk).toEqual(['Home', 'Search', 'Profile']);
-  await expect.poll(windowLabels).toEqual(['Home', 'Search', 'Profile']);
+  await expect.poll(labelsOnDisk).toEqual(['source']);
+  await expect.poll(windowLabels).toEqual(['source']);
   await undoOnce();
-  await expect.poll(labelsOnDisk).toEqual(['Home', 'Search', 'Profile', 'Cart']);
-  await expect.poll(windowLabels).toEqual(['Home', 'Search', 'Profile', 'Cart']);
+  await expect.poll(labelsOnDisk).toEqual(['source', 'Cart']);
+  await expect.poll(windowLabels).toEqual(['source', 'Cart']);
 });
 
 test('R93.12 — a pending item links to the cell', async () => {
@@ -520,7 +517,7 @@ test('R93.12 — a pending item links to the cell', async () => {
 });
 
 test('R93.13 — Maximize and Restore height, and the strip icon toggles the window', async () => {
-  await selectInTree('Navigation');
+  await selectInTree('Register');
   await openTable();
   const strip = page.locator('[data-strip-window="table"]');
   const host = page.locator('.canvas-host');
@@ -549,7 +546,7 @@ test('R93.13 — Maximize and Restore height, and the strip icon toggles the win
     ),
   ).toBe(true);
   await reopenEditing();
-  await selectInTree('Navigation');
+  await selectInTree('Register');
   await openTable();
   await expect(center).toHaveClass(/is-bottom-maximized/);
   await expect(win().getByRole('button', { name: 'Restore height' })).toBeVisible();
@@ -669,9 +666,9 @@ test('R93.15 — View edits content and a newer schema opens read-only', async (
     'aria-pressed',
     'true',
   );
-  await selectInTree('Navigation');
+  await selectInTree('Register');
   await openTable();
-  const cell = win().getByLabel('Label (Row 1)');
+  const cell = win().getByLabel('name (Row 1)');
   await expect(cell).toBeEnabled();
   await expect(win().getByRole('button', { name: '+ Row' })).toBeEnabled();
   await expect(
@@ -681,9 +678,9 @@ test('R93.15 — View edits content and a newer schema opens read-only', async (
   await cell.fill('Viewed');
   await page.keyboard.press('Enter');
   await waitSaved();
-  await expect.poll(labelsOnDisk).toEqual(['Viewed', 'Search', 'Profile']);
+  await expect.poll(labelsOnDisk).toEqual(['Viewed']);
   await undoOnce();
-  await expect.poll(labelsOnDisk).toEqual(['Home', 'Search', 'Profile']);
+  await expect.poll(labelsOnDisk).toEqual(['source']);
 
   // `W93/ro`: a copy of the project with `schemaVersion` raised to 99.
   const files = new Map<string, Uint8Array | string>(
@@ -704,17 +701,17 @@ test('R93.15 — View edits content and a newer schema opens read-only', async (
     ),
   ).toBeVisible();
   await ro
-    .locator('.tree-label', { hasText: /^Navigation$/ })
+    .locator('.tree-label', { hasText: /^Register$/ })
     .first()
     .click();
   const roWin = ro.locator('[data-window="table"]');
   if (!(await roWin.isVisible())) await ro.locator('[data-strip-window="table"]').click();
   await expect(roWin).toBeVisible();
   // The window still shows the rows, every cell and **+ Row** are disabled.
-  await expect(roWin.locator('[data-row-id]')).toHaveCount(3);
-  await expect(roWin.getByLabel('Label (Row 1)')).toHaveValue('Home');
+  await expect(roWin.locator('[data-row-id]')).toHaveCount(1);
+  await expect(roWin.getByLabel('name (Row 1)')).toHaveValue('source');
   const cells = roWin.locator('[data-cell-value] :is(input, select)');
-  expect(await cells.count()).toBeGreaterThanOrEqual(9);
+  expect(await cells.count()).toBeGreaterThanOrEqual(2);
   expect(
     await cells.evaluateAll((els) =>
       els.every((el) => (el as HTMLInputElement).disabled),
@@ -722,7 +719,7 @@ test('R93.15 — View edits content and a newer schema opens read-only', async (
   ).toBe(true);
   await expect(roWin.getByRole('button', { name: '+ Row' })).toBeDisabled();
   // The row actions: move and remove are disabled in the row menu.
-  await roWin.getByRole('button', { name: 'Actions for row Row 2' }).click();
+  await roWin.getByRole('button', { name: 'Actions for row Row 1' }).click();
   for (const name of ['Move row up', 'Move row down', 'Remove row'])
     await expect(ro.getByRole('menuitem', { name })).toBeDisabled();
   await ro.keyboard.press('Escape');

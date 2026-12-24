@@ -84,7 +84,13 @@ const firstIcon = (d: Drawing) =>
 // button
 // ---------------------------------------------------------------------------------------------
 describe('MC5 group C — button, the height follows the label lines (Button.kt 144 to 150)', () => {
-  const STYLES = ['filled', 'tonal', 'outlined', 'text', 'elevated'];
+  const STYLES = [
+    'Button',
+    'FilledTonalButton',
+    'OutlinedButton',
+    'TextButton',
+    'ElevatedButton',
+  ];
 
   it('sizing.height is hug, the root keeps the minimum of 48 and the content and the label hug the height', () => {
     const comp = entryOf('button').component!;
@@ -98,11 +104,13 @@ describe('MC5 group C — button, the height follows the label lines (Button.kt 
   it.each(MODES)(
     'the 136-wide marking: 1 line measures 48 (the minimum) and 2 lines measure 56 (8 + 40 + 8) (%s)',
     (mode) => {
-      expect(arrange('button', { label: 'Save' }, 136, 48, mode)).toEqual({
+      expect(arrange('button', { contentText: 'Save' }, 136, 48, mode)).toEqual({
         width: 136,
         height: 48,
       });
-      expect(arrange('button', { label: 'Save and continue' }, 136, 40, mode)).toEqual({
+      expect(
+        arrange('button', { contentText: 'Save and continue' }, 136, 40, mode),
+      ).toEqual({
         width: 136,
         height: 56,
       });
@@ -113,8 +121,8 @@ describe('MC5 group C — button, the height follows the label lines (Button.kt 
     'the long-label example grows by lines: height = 16 + 20 × lines, width kept (%s)',
     (mode) => {
       const values = {
-        label: 'Save changes and keep editing',
-        style: 'filled',
+        contentText: 'Save changes and keep editing',
+        composable: 'Button',
       };
       const fit = arrange('button', values, 136, 40, mode);
       const { drawing } = drawFitted('button', values, mode, fit);
@@ -132,7 +140,11 @@ describe('MC5 group C — button, the height follows the label lines (Button.kt 
   it.each(STYLES.flatMap((style) => MODES.map((mode) => [style, mode] as const)))(
     'the %s button with a long label draws without warnings at the fitted size (%s)',
     (style, mode) => {
-      const values = { label: 'Save and continue', style, icon: 'add' };
+      const values = {
+        contentText: 'Save and continue',
+        composable: style,
+        contentIcon: 'add',
+      };
       const fit = arrange('button', values, 136, 40, mode);
       expect(fit.height).toBe(56);
       const { drawing } = drawFitted('button', values, mode, fit);
@@ -144,7 +156,7 @@ describe('MC5 group C — button, the height follows the label lines (Button.kt 
   );
 
   it('the one-line label stays centered by the capital letter in the 48 box', () => {
-    const { drawing } = drawFitted('button', { label: 'Save' }, 'light', {
+    const { drawing } = drawFitted('button', { contentText: 'Save' }, 'light', {
       width: 136,
       height: 48,
     });
@@ -222,7 +234,7 @@ describe('MC5 group C — chip, the height follows the label lines (Chip.kt 2059
         width: 232,
         height: 48,
       });
-      const values = { label: long, style: 'assist' };
+      const values = { label: long, composable: 'AssistChip' };
       const fit = arrange('chip', values, 232, 48, mode);
       const { drawing } = drawFitted('chip', values, mode, fit);
       expect(linesOf(drawing, 'label')).toBe(2);
@@ -232,13 +244,13 @@ describe('MC5 group C — chip, the height follows the label lines (Chip.kt 2059
   );
 
   const STYLES = [
-    'assist',
-    'assist-elevated',
-    'filter',
-    'filter-elevated',
-    'input',
-    'suggestion',
-    'suggestion-elevated',
+    'AssistChip',
+    'ElevatedAssistChip',
+    'FilterChip',
+    'ElevatedFilterChip',
+    'InputChip',
+    'SuggestionChip',
+    'ElevatedSuggestionChip',
   ];
   const ICONS: Values[] = [
     {},
@@ -257,7 +269,7 @@ describe('MC5 group C — chip, the height follows the label lines (Chip.kt 2059
   it.each(cases)(
     'the long label breaks in the width that is left: the content takes the marking width, without warnings ($style $name, $mode)',
     ({ style, icons, mode }) => {
-      const values = { label: long, style, ...icons };
+      const values = { label: long, composable: style, ...icons };
       const fit = arrange('chip', values, 200, 48, mode);
       const { drawing } = drawFitted('chip', values, mode, fit);
       const content = boxOf(drawing, visible(drawing, 'content')[0]!);
@@ -275,19 +287,20 @@ describe('MC5 group C — chip, the height follows the label lines (Chip.kt 2059
 describe.each(['text-field', 'secure-text-field'])(
   'MC5 group C — %s, the height by the style and the supporting text (TextFieldDefaults.kt 66 to 82, 466 to 470)',
   (id) => {
-    const filled = { label: 'Name', style: 'filled' };
+    const name = id === 'text-field' ? 'TextField' : 'SecureTextField';
+    const filled = { label: 'Name', composable: name };
     const support = { supportingText: 'At least 8 characters' };
     const cases: [string, Values, number][] = [
       ['filled without supporting text', filled, 56],
       ['filled with supporting text (56 + 4 + 16)', { ...filled, ...support }, 76],
       [
         'outlined without supporting text (8 + 56)',
-        { label: 'Name', style: 'outlined' },
+        { label: 'Name', composable: `Outlined${name}` },
         64,
       ],
       [
         'outlined with supporting text (8 + 56 + 4 + 16)',
-        { label: 'Name', style: 'outlined', ...support },
+        { label: 'Name', composable: `Outlined${name}`, ...support },
         84,
       ],
     ];
@@ -351,8 +364,8 @@ describe.each(['text-field', 'secure-text-field'])(
 // search-bar
 // ---------------------------------------------------------------------------------------------
 describe('MC5 group C — search-bar, the width limits of the root (SearchBar.kt 1356 to 1360, 665 and 2711 to 2714)', () => {
-  const bar = { placeholder: 'Search', leadingIcon: 'search', style: 'bar' };
-  const docked = { ...bar, style: 'docked' };
+  const bar = { placeholder: 'Search', leadingIcon: 'search', composable: 'SearchBar' };
+  const docked = { ...bar, composable: 'DockedSearchBar' };
 
   it('the root keeps minWidth 360 and maxWidth 720 (the docked one pins both at 360)', () => {
     const root = entryOf('search-bar').component!.template as unknown as Record<
@@ -390,8 +403,8 @@ describe('MC5 group C — search-bar, the width limits of the root (SearchBar.kt
           base: { width: 500, height: 56 },
         });
       expect(fit(docked)?.width).toBe(360);
-      // LA4: the bar keeps the width it has with `fill`; with `wrap` it hugs to the 360 floor of the root.
-      expect(fit({ ...bar, width: 'fill' })?.width ?? 500).toBe(500);
+      // LA4: the bar keeps the width it has with `fillMaxWidth`; with `wrap` it hugs to the 360 floor of the root.
+      expect(fit({ ...bar, width: 'fillMaxWidth' })?.width ?? 500).toBe(500);
       expect(fit(bar)?.width).toBe(360);
     },
   );

@@ -100,8 +100,8 @@ describe('the six types declare their named slots (decision 17)', () => {
     },
   );
 
-  it('the components are formatVersion 4 and the box of each slot does not depend on the default content', () => {
-    for (const id of SIX) expect(componentOf(id).formatVersion).toBe(4);
+  it('the components are formatVersion 4 or later and the box of each slot does not depend on the default content', () => {
+    for (const id of SIX) expect(componentOf(id).formatVersion).toBeGreaterThanOrEqual(4);
   });
 
   it('the types that stay out say why in the Fidelity section', () => {
@@ -219,7 +219,7 @@ describe('the child goes to its slot by the geometry, with the type as the filte
     const at = (direction: string) =>
       draw(
         put(base(), 'SW', 'swipe-to-dismiss', r(0, 0, 360, 72), {
-          values: { direction },
+          values: { initialValue: direction },
         }),
       ).get('SW')!;
     expect(at('Settled').slots.map((s) => s.id)).not.toContain('backgroundContent');
@@ -243,11 +243,7 @@ describe('the child goes to its slot by the geometry, with the type as the filte
 describe('with children the fallback goes away (the default content is replaced, decision 3)', () => {
   const bar = (children: 'none' | 'actions' | 'both'): ComponentDrawing => {
     let p = put(base(), 'BAB', 'bottom-app-bar', r(0, 720, 360, 80), {
-      values: {
-        actionIcon1: 'check',
-        actionIcon2: 'edit',
-        floatingActionButton: 'add',
-      },
+      values: { floatingActionButton: 'add' },
     });
     if (children !== 'none') {
       p = put(p, 'IB1', 'icon-button', r(4, 728, 48, 48), { parentId: 'BAB' });
@@ -258,31 +254,24 @@ describe('with children the fallback goes away (the default content is replaced,
     return draw(p).get('BAB')!;
   };
 
-  it('without children, the field icons and the button are drawn', () => {
+  it('without children, the button of the field is drawn', () => {
     const drawing = bar('none');
-    expect(names(drawing)).toEqual(
-      expect.arrayContaining(['action 1', 'floating button']),
-    );
+    expect(names(drawing)).toEqual(expect.arrayContaining(['floating button']));
     expect(drawing.slots.map((s) => [s.id, s.fallback])).toEqual([
-      ['actions', true],
+      ['actions', false],
       ['floatingActionButton', true],
     ]);
   });
 
-  it('with two icon-buttons in actions the action icons go away and the button stays', () => {
+  it('with two icon-buttons in actions the button stays', () => {
     const drawing = bar('actions');
-    expect(names(drawing)).not.toContain('action 1');
     expect(names(drawing)).toContain('floating button');
     expect(drawing.slots.map((s) => [s.id, s.children, s.fallback])).toEqual([
       ['actions', ['IB1', 'IB2'], false],
       ['floatingActionButton', [], true],
     ]);
-    expect([...drawing.inactiveFields]).toEqual(
-      expect.arrayContaining([
-        ['actionIcon1', 'actions'],
-        ['actionIcon2', 'actions'],
-      ]),
-    );
+    // B2 of #5493: the action icons are no longer fields, so no field goes inactive.
+    expect([...drawing.inactiveFields]).toEqual([]);
   });
 
   it('with the extended-fab in floatingActionButton the button of the field goes away too', () => {
@@ -379,14 +368,14 @@ describe('a child of a slot hidden by `visible` stays in it (#1978, option A)', 
   };
 
   it('with the direction on, a child in the strip is in backgroundContent', () => {
-    expect(slotOfMap(swipe({ direction: 'StartToEnd' }))).toEqual({
+    expect(slotOfMap(swipe({ initialValue: 'StartToEnd' }))).toEqual({
       BG: 'backgroundContent',
     });
   });
 
   it('with the direction off, the child stays in backgroundContent and gets slot-hidden', () => {
     const off = swipe({
-      direction: 'StartToEnd',
+      initialValue: 'StartToEnd',
       enableDismissFromStartToEnd: 'false',
     });
     expect(slotOfMap(off)).toEqual({ BG: 'backgroundContent' });
@@ -410,7 +399,7 @@ describe('a child of a slot hidden by `visible` stays in it (#1978, option A)', 
     },
   ])('direction $direction (#1984)', ({ direction, enable, rect }) => {
     it('with the matching enableDismiss off, the child stays in backgroundContent, hidden, slot-hidden', () => {
-      const off = swipe({ direction, [enable]: 'false' }, rect);
+      const off = swipe({ initialValue: direction, [enable]: 'false' }, rect);
       expect(slotOfMap(off)).toEqual({ BG: 'backgroundContent' });
       expect(off.slots.find((s) => s.id === 'backgroundContent')).toMatchObject({
         hidden: true,
@@ -420,7 +409,7 @@ describe('a child of a slot hidden by `visible` stays in it (#1978, option A)', 
     });
 
     it('with it on, the child is drawn in the same slot and there is no slot-hidden', () => {
-      const on = swipe({ direction }, rect);
+      const on = swipe({ initialValue: direction }, rect);
       expect(slotOfMap(on)).toEqual({ BG: 'backgroundContent' });
       expect(on.slots.find((s) => s.id === 'backgroundContent')?.hidden).toBe(false);
       expect(on.slotIssues).toEqual([]);
@@ -428,7 +417,7 @@ describe('a child of a slot hidden by `visible` stays in it (#1978, option A)', 
 
     it('get_code_hints keeps the child in backgroundContent with the direction off', () => {
       let p = put(base(), 'SW', 'swipe-to-dismiss', r(0, 0, 360, 72), {
-        values: { direction, [enable]: 'false' },
+        values: { initialValue: direction, [enable]: 'false' },
       });
       p = put(p, 'BG', 'icon', rect, { parentId: 'SW' });
       const root = codeBlueprint(p, 'SW', 'compose', { drawings: draw(p) }).root;
@@ -438,10 +427,10 @@ describe('a child of a slot hidden by `visible` stays in it (#1978, option A)', 
     });
   });
 
-  const OFF = { direction: 'StartToEnd', enableDismissFromStartToEnd: 'false' };
+  const OFF = { initialValue: 'StartToEnd', enableDismissFromStartToEnd: 'false' };
 
   it('turning the direction back on brings the child back, drawn, in the same slot', () => {
-    const on = swipe({ direction: 'StartToEnd' });
+    const on = swipe({ initialValue: 'StartToEnd' });
     expect(on.slots.find((s) => s.id === 'backgroundContent')?.hidden).toBe(false);
     expect(on.slotIssues).toEqual([]);
   });
@@ -504,17 +493,39 @@ describe('a child of a slot hidden by `visible` stays in it (#1978, option A)', 
 // B1 of #5319 (decision 16): `card`, `list-item`, `alert-dialog` and `navigation-drawer` gain content slots. The drawing
 // without children is the previous version's (`tests/mcp/material3SlotsReference.test.ts`); the creation and the
 // code hints are in `tests/mcp/material3ContentSlots.test.ts`.
+const EVERY_TYPE = spec.layers
+  .filter((l) => ['layout', 'content', 'components'].includes(l.id!))
+  .flatMap((l) => l.annotationTypes.map((t) => t.id));
+
 const CONTENT: Record<
   string,
-  readonly { id: string; parameter: string; max?: number; fallback: boolean }[]
+  readonly {
+    id: string;
+    parameter: string;
+    max?: number;
+    fallback: boolean;
+    accepts?: readonly string[];
+  }[]
 > = {
   card: [{ id: 'content', parameter: 'content', fallback: false }],
   'list-item': [
     { id: 'leading', parameter: 'leadingContent', max: 1, fallback: true },
     { id: 'trailing', parameter: 'trailingContent', max: 1, fallback: true },
   ],
-  'alert-dialog': [{ id: 'content', parameter: 'text', fallback: false }],
-  'navigation-drawer': [{ id: 'content', parameter: 'drawerContent', fallback: false }],
+  'alert-dialog': [
+    { id: 'icon', parameter: 'icon', max: 1, fallback: true, accepts: ['icon', 'image'] },
+    { id: 'title', parameter: 'title', max: 1, fallback: true, accepts: ['text', 'row'] },
+    // The body slot (`text`) takes every type of the library's three layers.
+    { id: 'content', parameter: 'text', fallback: true, accepts: EVERY_TYPE },
+  ],
+  'navigation-drawer': [
+    {
+      id: 'content',
+      parameter: 'drawerContent',
+      fallback: false,
+      accepts: ['navigation-drawer-item', 'divider', 'text'],
+    },
+  ],
 };
 const FOUR = Object.keys(CONTENT);
 
@@ -525,9 +536,15 @@ describe('the four content-slot types declare their slots (decision 16 of #5319)
     for (const want of CONTENT[id]!) {
       const slot = slots.find((s) => s.id === want.id)!;
       expect(slot.max, `${id}.${want.id} max`).toBe(want.max);
-      expect(slot.accepts, `${id}.${want.id} accepts`).toBeUndefined();
+      if (want.accepts === undefined) {
+        expect(slot.accepts, `${id}.${want.id} accepts`).toBeUndefined();
+      } else {
+        expect([...(slot.accepts ?? [])], `${id}.${want.id} accepts`).toEqual(
+          want.accepts,
+        );
+      }
     }
-    expect(componentOf(id).formatVersion).toBe(4);
+    expect(componentOf(id).formatVersion).toBeGreaterThanOrEqual(4);
     for (const slot of typeOf(id).slots ?? []) expect(slot.name, slot.id).toBeTruthy();
   });
 
@@ -556,7 +573,9 @@ describe('the four content-slot types declare their slots (decision 16 of #5319)
   it.each(FOUR)('%s: the document cites the slot with the pinned commit', (id) => {
     const doc = readFileSync(join(ROOT, 'docs', `${id}.md`), 'utf8');
     const fidelity = doc.slice(doc.search(/^#+ .*Fidelity/im));
-    expect(fidelity, id).toMatch(/Slots \(named, B1 of #5319\)/);
+    // The drawer's slot is documented in its own `## Slots` section (A4 of #5493), not under B1's bold heading.
+    if (id === 'navigation-drawer') expect(doc, id).toMatch(/^## Slots/m);
+    else expect(fidelity, id).toMatch(/Slots \(named, B1 of #5319\)/);
     expect(fidelity, id).toMatch(/5113b82a4ed6416d6344efa50e41db8cb65928ff/);
   });
 

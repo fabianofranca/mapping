@@ -81,7 +81,7 @@ describe('R25.121 and R25.122: the library with variables and its errors (VL1)',
     expect(reply.data['valid']).toBe(true);
     expect(reply.data['errors']).toEqual([]);
     expect(withoutFieldOnlyInCode(reply.data['warnings'])).toEqual([]);
-    expect(reply.data['summary']).toMatchObject({ level: 3, types: 51, components: 50 });
+    expect(reply.data['summary']).toMatchObject({ level: 3, types: 61, components: 60 });
     const spec = readJson(join(dir, 'material3-compose.spec.json'));
     expect(spec['tokens'].modes).toEqual(['light', 'dark']);
     // get_component brings the file as it is
@@ -106,7 +106,7 @@ describe('R25.121 and R25.122: the library with variables and its errors (VL1)',
     expect(card['template'].children[0].children[0].template.let).toEqual({ side: 20 });
     expect(Object.keys(card['template'].let)).toContain('tone');
     expect(g6bOthers(dir, 'card.json')).toEqual(g6bOthers(tokens, 'card.json'));
-    expect(Object.keys(g6bOthers(dir, 'card.json'))).toHaveLength(49);
+    expect(Object.keys(g6bOthers(dir, 'card.json'))).toHaveLength(59);
   });
 
   it('R25.122 — the variable errors, with name and path', async () => {

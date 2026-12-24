@@ -13,6 +13,7 @@ import {
   COMPONENT_FORMAT_VERSIONS,
   COMPONENT_FORMAT_VERSION_FIDELITY,
   COMPONENT_FORMAT_VERSION_LAYOUT,
+  COMPONENT_FORMAT_VERSION_SLOT_VALUES,
   COMPONENT_FORMAT_VERSION_WEIGHT_FILL,
   DIRECTIONS,
   IMAGE_FITS_V4,
@@ -47,6 +48,8 @@ import {
   isContainerFieldName,
   isStyleFieldName,
   isSiblingFieldName,
+  isSlotFieldName,
+  isSlotFieldShape,
   SIBLING_FIELDS,
   AUTHORSHIP_FIELDS,
   isAuthorshipFieldName,
@@ -946,6 +949,14 @@ function checkInherit(value: unknown, version: unknown, out: Ctx): void {
         'expected the name of a provided value (non-empty text)',
       );
   }
+}
+
+/** `provideTo` (format 7, D1 of #5608) on a slot: `"slot"`, only next to `provide`. */
+function checkProvideTo(value: Rec, path: string, out: Ctx): void {
+  if (!('provideTo' in value)) return;
+  const at = join(path, 'provideTo');
+  if (value.provideTo !== 'slot') return add(out, at, 'expected "slot"');
+  if (!('provide' in value)) add(out, at, 'provideTo is only valid with provide');
 }
 
 /** The slot's `provide` (v4): name → value, the name non-empty. */
@@ -2069,7 +2080,16 @@ function checkNode(
       'curve',
       'mirror',
     ],
-    slot: ['label', 'layout', 'clip', 'provide', 'id', 'fallback', 'childOverflow'],
+    slot: [
+      'label',
+      'layout',
+      'clip',
+      'provide',
+      'provideTo',
+      'id',
+      'fallback',
+      'childOverflow',
+    ],
     repeat: [
       'field',
       'count',
@@ -2167,6 +2187,7 @@ function checkNode(
       if ('layout' in value) checkLayout(value.layout, join(path, 'layout'), out, true);
       if ('clip' in value) checkBoolExpr(value.clip, join(path, 'clip'), out);
       if ('provide' in value) checkProvide(value.provide, join(path, 'provide'), out);
+      checkProvideTo(value, path, out);
       if ('id' in value) checkSlotId(value.id, join(path, 'id'), out);
       if ('fallback' in value)
         checkFallback(
@@ -2690,6 +2711,7 @@ function nestedRepeatIssues(version: unknown, template: unknown): ComponentIssue
 const V4_ONLY_MESSAGE = 'only allowed with formatVersion 4';
 
 const V6_ONLY_MESSAGE = `only allowed with formatVersion ${COMPONENT_FORMAT_VERSION_WEIGHT_FILL}`;
+const V7_ONLY_MESSAGE = `only allowed with formatVersion ${COMPONENT_FORMAT_VERSION_SLOT_VALUES}`;
 
 /** `weightFill` (v6, WF2 of #5622) on any template node or at the root in a version before 6, at the key's path. */
 function weightFillVersionIssues(
@@ -2708,6 +2730,22 @@ function weightFillVersionIssues(
       node.children.forEach((c: unknown, i) => walk(c, `${join(at, 'children')}[${i}]`));
     if (node.type === 'repeat') walk(node.template, join(at, 'template'));
     if (node.type === 'slot') walk(node.fallback, join(at, 'fallback'));
+  };
+  walk(template, 'template');
+  return out;
+}
+
+/** A slot's `provideTo` (v7, D1 of #5608) in a version before 7, at the key's path. */
+function provideToVersionIssues(version: unknown, template: unknown): ComponentIssue[] {
+  const out: ComponentIssue[] = [];
+  if (typeof version === 'number' && version >= COMPONENT_FORMAT_VERSION_SLOT_VALUES)
+    return out;
+  const walk = (node: unknown, at: string): void => {
+    if (!isRecord(node)) return;
+    if (node.type === 'slot' && 'provideTo' in node)
+      addIssue(out, join(at, 'provideTo'), V7_ONLY_MESSAGE);
+    if (Array.isArray(node.children))
+      node.children.forEach((c: unknown, i) => walk(c, `${join(at, 'children')}[${i}]`));
   };
   walk(template, 'template');
   return out;
@@ -3649,6 +3687,39 @@ function siblingFieldIssues(
 }
 
 /**
+ * `$slot.*` (what the nearest ancestor marking's slot offers, A2 of #5493): before 7 `only allowed with formatVersion 7`;
+ * in 6 the name after the prefix must be shaped like a `provide` name (another is `field does not exist: $slot.`). Which
+ * names an ancestor offers is not known here (it depends on the marking tree). Walks the template and the `sizing`
+ * (valid there too).
+ */
+function slotFieldIssues(
+  version: unknown,
+  root: unknown,
+  rootPath: string,
+): ComponentIssue[] {
+  const out: ComponentIssue[] = [];
+  const v7 =
+    typeof version === 'number' && version >= COMPONENT_FORMAT_VERSION_SLOT_VALUES;
+  const walk = (node: unknown, at: string): void => {
+    if (Array.isArray(node)) return node.forEach((n, i) => walk(n, `${at}[${i}]`));
+    if (!isRecord(node)) return;
+    for (const [key, value] of Object.entries(node)) {
+      const here = join(at, key);
+      const cited = citedField(key, value);
+      if (cited !== undefined && isSlotFieldName(cited.name)) {
+        const where = `${here}${cited.suffix}`;
+        if (!v7) addIssue(out, where, V7_ONLY_MESSAGE);
+        else if (!isSlotFieldShape(cited.name))
+          addIssue(out, where, `field does not exist: ${cited.name}`);
+      }
+      walk(value, here);
+    }
+  };
+  walk(root, rootPath);
+  return out;
+}
+
+/**
  * `$author.*` and `$editor.*` (the marking's creator and last editor, decision 22 of #4196): before 4 `only allowed with
  * formatVersion 4`; in 4 only the six names exist (another, such as `$author.photo`, is `field does not exist`). Walks the
  * template and the `sizing` (valid there too).
@@ -3935,6 +4006,7 @@ function rootExprIssues(value: unknown, version: unknown, key: string, out: Ctx)
   out.issues.push(...containerFieldIssues(version, value, key));
   out.issues.push(...styleFieldIssues(version, value, key));
   out.issues.push(...siblingFieldIssues(version, value, key));
+  out.issues.push(...slotFieldIssues(version, value, key));
   out.issues.push(...authorshipFieldIssues(version, value, key));
 }
 
@@ -3945,10 +4017,11 @@ function checkScreen(value: unknown, path: string, out: Ctx): void {
   if ('anchor' in value) oneOf(SCREEN_ANCHORS)(value.anchor, join(path, 'anchor'), out);
 }
 
-/** `anchor` (v4 only, root only): `side`, `align` and `offset { main, cross }`, all optional. */
+/** `anchor` (v4 only, root only): `side`, `align`, `offset { main, cross }` and, in v7, `flip`, all optional. */
 function checkAnchor(value: unknown, path: string, version: unknown, out: Ctx): void {
   if (!isRecord(value)) return add(out, path, 'expected an object');
-  checkKeys(value, ['side', 'align', 'offset'], path, out);
+  checkKeys(value, ['side', 'align', 'offset', 'flip'], path, out);
+  if ('flip' in value) checkAnchorFlip(value.flip, join(path, 'flip'), version, out);
   if ('side' in value) oneOf(ANCHOR_SIDES)(value.side, join(path, 'side'), out);
   if ('align' in value) oneOf(ANCHOR_ALIGNS)(value.align, join(path, 'align'), out);
   if (!('offset' in value)) return;
@@ -3958,6 +4031,13 @@ function checkAnchor(value: unknown, path: string, version: unknown, out: Ctx): 
   checkKeys(offset, ['main', 'cross'], at, out);
   for (const axis of ['main', 'cross'])
     if (axis in offset) checkOffsetAxis(offset[axis], join(at, axis), version, out);
+}
+
+/** `anchor.flip` (version 7): a boolean; an earlier version refuses it. */
+function checkAnchorFlip(value: unknown, path: string, version: unknown, out: Ctx): void {
+  if (typeof version === 'number' && version < COMPONENT_FORMAT_VERSION_SLOT_VALUES)
+    return add(out, path, V7_ONLY_MESSAGE);
+  checkBoolean(value, path, out);
 }
 
 /** An `anchor.offset` axis: a number or a numeric expression (evaluated with the instance's values, as `weight` is). */
@@ -4104,6 +4184,7 @@ function collectIssues(
       issues.push(...containerFieldIssues(version, input.sizing, 'sizing'));
       issues.push(...styleFieldIssues(version, input.sizing, 'sizing'));
       issues.push(...siblingFieldIssues(version, input.sizing, 'sizing'));
+      issues.push(...slotFieldIssues(version, input.sizing, 'sizing'));
       issues.push(...authorshipFieldIssues(version, input.sizing, 'sizing'));
     }
   }
@@ -4178,6 +4259,7 @@ function collectIssues(
     );
     issues.push(...fillMaxVersionIssues(version, template, input.sizing));
     issues.push(...weightFillVersionIssues(version, template, input));
+    issues.push(...provideToVersionIssues(version, template));
     issues.push(...layoutV5KeyIssues(version, template));
     issues.push(...shadowListVersionIssues(version, template));
     issues.push(...innerShadowVersionIssues(version, template));
@@ -4198,6 +4280,7 @@ function collectIssues(
     issues.push(...containerFieldIssues(version, template, 'template'));
     issues.push(...styleFieldIssues(version, template, 'template'));
     issues.push(...siblingFieldIssues(version, template, 'template'));
+    issues.push(...slotFieldIssues(version, template, 'template'));
     issues.push(...authorshipFieldIssues(version, template, 'template'));
     if (version === 1 || version === 2) {
       for (const node of nodesOfTypes(template, 'template', ['image'])) {

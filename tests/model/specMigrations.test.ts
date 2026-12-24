@@ -206,7 +206,7 @@ describe('migrations: keys per op', () => {
     expectIssue(
       spec,
       `${M0}.steps[0].op`,
-      'invalid "op"; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field", "add-field", "custom-columns", "section-rows" or "field-to-marking"',
+      'invalid "op"; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field", "add-field", "custom-columns", "section-rows", "field-to-marking", "rows-to-children", "fields-to-children" or "fields-to-anchor"',
     );
     expect(jsonValidator.safeParse(spec).success).toBe(false);
   });

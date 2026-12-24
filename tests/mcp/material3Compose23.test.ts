@@ -9,6 +9,8 @@ import {
   createMarking,
   serialize,
   type Project,
+  type Spec,
+  type SpecField,
 } from '../../src/model';
 import { NOW } from '../model/fixtures';
 import { annotationOf, setRaw } from '../model/libraryMigrationFixtures';
@@ -35,9 +37,29 @@ let base: string;
 let dir: string;
 let mcp: Connection;
 
+/** Version 22 had the `items` table of the bottom sheet (children since A6 of #5493), its icon column mapped by 22 -> 23. */
+function v22Spec(): Spec {
+  const items: SpecField = {
+    key: 'items',
+    label: 'items',
+    type: 'table',
+    columns: [
+      { key: 'label', label: 'label', type: 'string' },
+      { key: 'icon', label: 'icon', type: 'icon' },
+    ],
+  };
+  const layers = spec23.layers.map((l) => ({
+    ...l,
+    annotationTypes: l.annotationTypes.map((t) =>
+      t.id === 'bottom-sheet' ? { ...t, fields: [...t.fields, items] } : t,
+    ),
+  }));
+  return asVersion22({ ...spec23, layers });
+}
+
 /** The v22 project: a text field and an icon with Compose names, a text with a role color and a card. */
 function v22Project(): Project {
-  const v22 = asVersion22(spec23);
+  const v22 = v22Spec();
   let p = projectWithLayer({
     name: 'Screens',
     now: NOW,
@@ -90,7 +112,7 @@ beforeAll(async () => {
   cpSync(LIB, join(dir, 'specs', 'material3-compose'), { recursive: true });
   writeFileSync(
     join(dir, 'specs', 'material3-compose', 'material3-compose.spec.json'),
-    JSON.stringify(asVersion22(spec23)),
+    JSON.stringify(v22Spec()),
   );
   cpSync(LIB, join(base, 'root', 'v23', 'material3-compose'), { recursive: true });
   mcp = await serveRoots([join(base, 'root')]);
@@ -121,7 +143,7 @@ describe('a v22 project of material3-compose updated to v23 and then built on', 
         path: 'v23/material3-compose',
       }),
     );
-    expect(plan).toMatchObject({ from: 22, to: 26, decision: 'update', refused: false });
+    expect(plan).toMatchObject({ from: 22, to: 27, decision: 'update', refused: false });
     expect(plan.validation.errors).toEqual([]);
     expect(withoutFieldOnlyInCode(plan.validation.warnings)).toEqual([]);
     expect(plan.lossesTotal ?? 0).toBe(0);
@@ -136,7 +158,7 @@ describe('a v22 project of material3-compose updated to v23 and then built on', 
     updated = acceptAllAndApply(dir, proposed.proposal.id);
     expect(
       updated.specializations.find((s) => s.id === 'material3-compose')?.version,
-    ).toBe(26);
+    ).toBe(27);
     const values = (n: number) =>
       annotationOf(updated, `ffffffff-0000-4000-8000-00000000000${n}`).values ?? {};
     expect(values(1)).toMatchObject({
@@ -185,7 +207,7 @@ describe('a v22 project of material3-compose updated to v23 and then built on', 
         op: 'create_marking',
         as: '$next',
         container: newRef,
-        annotation: { type: T('button'), values: { label: 'Next' } },
+        annotation: { type: T('button'), values: { contentText: 'Next' } },
         rect: { x: 20, y: 700, width: 78, height: 48 },
       },
       { op: 'create_arrow', as: '$flow', from: '$empty', to: '$next' },

@@ -106,6 +106,14 @@ describe('list', () => {
     ).toBeNull();
   });
 
+  it('the "Design rules" entry of a library without file formats sits in no "File formats" region (R134.26)', () => {
+    view();
+    const list = screen.getByRole('navigation', { name: t('catalog.view.components') });
+    expect(within(list).queryByRole('region', { name: t('catalog.formats') })).toBeNull();
+    const rules = within(list).getByRole('region', { name: t('catalog.design') });
+    expect(within(rules).getByRole('button', { name: t('catalog.design') })).toBeTruthy();
+  });
+
   it('text search filters and warns when nothing matches', async () => {
     const { user } = view();
     const search = screen.getByRole('searchbox', { name: t('catalog.view.search') });

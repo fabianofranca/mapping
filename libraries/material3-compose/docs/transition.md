@@ -10,7 +10,7 @@ The arrow's name is its label. The direction is the arrow's: a back navigation p
 
 | Key    | Label | Type | Required | Options                                                                         | Default            | Description                                             |
 | ------ | ----- | ---- | -------- | ------------------------------------------------------------------------------- | ------------------ | ------------------------------------------------------- |
-| `kind` | Kind  | enum | no       | `forward-backward`, `container-transform`, `lateral`, `top-level`, `enter-exit` | `forward-backward` | The Material 3 transition pattern the arrow stands for. |
+| `kind` | kind  | enum | no       | `forward-backward`, `container-transform`, `lateral`, `top-level`, `enter-exit` | `forward-backward` | The Material 3 transition pattern the arrow stands for. |
 
 ## Look per kind
 

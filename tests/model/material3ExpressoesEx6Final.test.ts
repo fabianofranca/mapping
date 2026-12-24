@@ -65,7 +65,7 @@ describe('EX6 — the seven components without enumerated tables', () => {
 
   it('the value fields of the slider are number (0 to 1)', () => {
     const fields = typeOf('slider').fields;
-    for (const key of ['value', 'valueStart', 'valueEnd']) {
+    for (const key of ['value', 'valueStart', 'valueEndInclusive']) {
       const field = fields.find((f) => f.key === key);
       expect(field?.type, key).toBe('number');
     }

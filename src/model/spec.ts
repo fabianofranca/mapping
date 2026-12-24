@@ -1,3 +1,9 @@
+import {
+  ANCHOR_ALIGNS,
+  ANCHOR_SIDES,
+  type AnchorAlign,
+  type AnchorSide,
+} from './anchorSides';
 import { HEX_COLOR_RE } from './hexColor';
 import { z } from 'zod';
 import { isValidCodePath, isValidUrlTemplate } from './codeLocations';
@@ -241,6 +247,9 @@ const PLAIN_SOURCES_VERSION = 22;
 // version 48 is 47 plus `suggestions` on numbers (stage #5789, B1; the number is provisional until the closing; every
 // gate reads `SPEC_NUMBER_SUGGESTIONS_FORMAT_VERSION`): a `number` field, a `number` column at any level and a `number`
 // inner field of an object take a list of numbers. It never restricts the value and sits outside the version contract.
+// version 49 is 48 plus the migration steps that create markings of the delivery #5493, A1 (the number is provisional until
+// the closing; every gate reads `SPEC_CHILD_MARKINGS_FORMAT_VERSION`): `rows-to-children`, `fields-to-children` and
+// `fields-to-anchor` (see `libraryChildMigrations.ts`); each covers the `removed-field` break of what it consumes.
 // The zod here is the source of truth; `docs/spec.schema.json` mirrors it for those who do not
 // use TypeScript. No browser APIs: reusable by the MCP server.
 //
@@ -253,12 +262,12 @@ export const SPEC_FORMAT = 'mapping-spec';
 /** Value used before the product rename: import still accepts it. */
 export const LEGACY_SPEC_FORMAT = 'mapeador-spec';
 /** Current format version (the one that the documentation and new examples use). */
-export const SPEC_FORMAT_VERSION = 48;
+export const SPEC_FORMAT_VERSION = 49;
 /** Versions accepted on import. */
 export const SPEC_FORMAT_VERSIONS = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
   25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46,
-  47, 48,
+  47, 48, 49,
 ] as const;
 /**
  * First `formatVersion` of the field resources of stage #5100 (provisional until the closing renumbers it): `placeholder`,
@@ -308,6 +317,12 @@ export const SPEC_WEIGHT_FILL_FORMAT_VERSION = 47;
  * renumbers it). Every gate reads this constant, never a bare number.
  */
 export const SPEC_NUMBER_SUGGESTIONS_FORMAT_VERSION = 48;
+/**
+ * First `formatVersion` of the migration steps that create markings (delivery #5493, A1; provisional until the
+ * closing renumbers it): `rows-to-children`, `fields-to-children` and `fields-to-anchor`. Every gate reads this
+ * constant, never a bare number.
+ */
+export const SPEC_CHILD_MARKINGS_FORMAT_VERSION = 49;
 export type SpecFormatVersion = (typeof SPEC_FORMAT_VERSIONS)[number];
 
 export type SimpleFieldType =
@@ -539,6 +554,37 @@ export type SpecMigrationStep =
       field: string;
       property: FieldToMarkingProperty;
       values?: Record<string, string>;
+    }
+  // `SPEC_CHILD_MARKINGS_FORMAT_VERSION` only (delivery #5493, A1, decision 12): each row of the table `field` becomes a
+  // child marking of `childType` in the parent's `slot`; `columns` maps a column to the child's field, `parentFields`
+  // copies parent fields into every child.
+  | {
+      op: 'rows-to-children';
+      type: string;
+      field: string;
+      slot: string;
+      childType: string;
+      columns: Record<string, string>;
+      parentFields?: Record<string, string>;
+      when?: CopyFieldWhen;
+    }
+  // The same version (decision 13): each group of parent fields with a filled value becomes one child marking.
+  | {
+      op: 'fields-to-children';
+      type: string;
+      slot: string;
+      childType: string;
+      groups: Record<string, string>[];
+    }
+  // The same version (decision 14): a new marking of `childType` takes the source marking's place and the listed
+  // fields; the source marking is loose and anchored to it.
+  | {
+      op: 'fields-to-anchor';
+      type: string;
+      childType: string;
+      fields: Record<string, string>;
+      anchor: { side: AnchorSide; align?: AnchorAlign };
+      when?: CopyFieldWhen;
     };
 
 /** A column listed by `custom-columns`: its key, or its key as a boolean (a cell equal to `true` is true, any other filled one false). */
@@ -3472,10 +3518,49 @@ const migrationStepShape = z.discriminatedUnion(
         values: z.record(z.string(), nonEmpty).optional(),
       })
       .strict(),
+    // `SPEC_CHILD_MARKINGS_FORMAT_VERSION` only (the gate is in `specMigrationChecks.ts`).
+    z
+      .object({
+        op: z.literal('rows-to-children'),
+        type: nonEmpty,
+        field: nonEmpty,
+        slot: nonEmpty,
+        childType: nonEmpty,
+        columns: z.record(z.string(), nonEmpty),
+        parentFields: z.record(z.string(), nonEmpty).optional(),
+        when: copyFieldWhenShape.optional(),
+      })
+      .strict(),
+    z
+      .object({
+        op: z.literal('fields-to-children'),
+        type: nonEmpty,
+        slot: nonEmpty,
+        childType: nonEmpty,
+        groups: z.array(z.record(z.string(), nonEmpty)).min(1, 'cannot be an empty list'),
+      })
+      .strict(),
+    z
+      .object({
+        op: z.literal('fields-to-anchor'),
+        type: nonEmpty,
+        childType: nonEmpty,
+        fields: z.record(z.string(), nonEmpty),
+        anchor: z
+          .object({
+            side: z.enum(ANCHOR_SIDES, { error: `use ${ANCHOR_SIDES.join(', ')}` }),
+            align: z
+              .enum(ANCHOR_ALIGNS, { error: `use ${ANCHOR_ALIGNS.join(', ')}` })
+              .optional(),
+          })
+          .strict(),
+        when: copyFieldWhenShape.optional(),
+      })
+      .strict(),
   ],
   {
     error:
-      'invalid "op"; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field", "add-field", "custom-columns", "section-rows" or "field-to-marking"',
+      'invalid "op"; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field", "add-field", "custom-columns", "section-rows", "field-to-marking", "rows-to-children", "fields-to-children" or "fields-to-anchor"',
   },
 );
 
@@ -4682,6 +4767,7 @@ export const specSchema = z
         resourcesVersion: SPEC_FIELD_RESOURCES_FORMAT_VERSION,
         valueMappingVersion: SPEC_VALUE_MAPPING_FORMAT_VERSION,
         childLayoutVersion: SPEC_CHILD_LAYOUT_FORMAT_VERSION,
+        childMarkingsVersion: SPEC_CHILD_MARKINGS_FORMAT_VERSION,
         weightFillVersion: SPEC_WEIGHT_FILL_FORMAT_VERSION,
       });
     }

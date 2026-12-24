@@ -7,6 +7,7 @@ import { buildCatalog, findEntry } from '../../src/model/catalog';
 import { absoluteBoxes, walk } from '../../src/model/components/scene';
 import type { PathNode, SceneNode, TextNode } from '../../src/model/components/scene';
 import { compositeOver, expectComposite } from '../support/material3Composite';
+import { drawComposed } from '../support/material3Composed';
 import { drawIn, files, solid, plainTokens } from '../support/material3Library';
 
 const catalog = buildCatalog(files);
@@ -69,7 +70,7 @@ describe('M3 group C — slider', () => {
   const GAP = 8; // endGap = half the thumb (2) + ThumbTrackGapSize (6)
 
   it('single continuous: track of 16 (inactive secondary-container, active primary), 4 by 44 thumb and stop indicator', () => {
-    const { light, dark } = both('slider', { type: 'single', value: '0.5' });
+    const { light, dark } = both('slider', { composable: 'Slider', value: '0.5' });
     expect([light.root.width, light.root.height]).toEqual([W, 48]);
 
     const active = box(light, 'active track');
@@ -131,7 +132,7 @@ describe('M3 group C — slider', () => {
       '1',
     ]) {
       const f = Number(value);
-      const d = draw('slider', { type: 'single', value });
+      const d = draw('slider', { composable: 'Slider', value });
       near(box(d, 'handle').x, T * f);
       const active = shown(d, 'active track');
       const inactive = shown(d, 'inactive track');
@@ -147,7 +148,7 @@ describe('M3 group C — slider', () => {
 
   it('disabled (SliderTokens): thumb and active segment on-surface at 0.38, inactive segment at 0.12, composited over surface in an opaque color', () => {
     const { light, dark } = both('slider', {
-      type: 'single',
+      composable: 'Slider',
       value: '0.5',
       enabled: 'false',
     });
@@ -174,9 +175,9 @@ describe('M3 group C — slider', () => {
 
   it('range: two thumbs, active segment with inner corners of 2 and the outer segments with the outer corner of 8', () => {
     const { light, dark } = both('slider', {
-      type: 'range',
+      composable: 'RangeSlider',
       valueStart: '0.2',
-      valueEnd: '0.8',
+      valueEndInclusive: '0.8',
     });
     const [thumbA, thumbB] = allNamed(light, 'handle');
     near(boxOf(light, thumbA!).x, T * 0.2);
@@ -213,7 +214,7 @@ describe('M3 group C — slider', () => {
 
   it('steps: the ticks sit at 8 + (width - 16) * k / (steps + 1), the thumb lands on one of them and the colors invert per segment', () => {
     const { light, dark } = both('slider', {
-      type: 'single',
+      composable: 'Slider',
       value: '0.4',
       steps: 4,
     });
@@ -246,11 +247,11 @@ describe('M3 group C — slider', () => {
   });
 
   it('steps: at the first and last step the thumb goes to the end (full width), as in Slider.kt', () => {
-    const first = draw('slider', { type: 'single', value: '0', steps: 4 });
+    const first = draw('slider', { composable: 'Slider', value: '0', steps: 4 });
     near(box(first, 'handle').x, 0);
     expect(shown(first, 'active track')).toBeUndefined();
     near(box(first, 'inactive track').x, 2 + GAP);
-    const last = draw('slider', { type: 'single', value: '1', steps: 4 });
+    const last = draw('slider', { composable: 'Slider', value: '1', steps: 4 });
     near(box(last, 'handle').x, T);
     near(box(last, 'active track').width, T - GAP);
     expect(shown(last, 'inactive track')).toBeUndefined();
@@ -265,14 +266,14 @@ describe('M3 group C — slider', () => {
         (_, k) => 2 + 8 + ((T - 16) * k) / (steps + 1),
       );
       for (const values of [
-        { type: 'single', value: '0.5', steps },
-        { type: 'range', valueStart: '0.2', valueEnd: '0.8', steps },
+        { composable: 'Slider', value: '0.5', steps },
+        { composable: 'RangeSlider', valueStart: '0.2', valueEndInclusive: '0.8', steps },
       ]) {
         const d = draw('slider', values);
-        // EX6: the tick that would fall under a thumb is not drawn (the thumb covered it)
+        // EX6: the tick within a thumb's gap (8) is not drawn (Slider.kt); at an end the thumb is not inset
         const thumbs = allNamed(d, 'handle').map((n) => boxOf(d, n).x + 2);
         const expected = positions.filter((p) =>
-          thumbs.every((t) => Math.abs(t - p) > 0.01),
+          thumbs.every((t) => Math.abs(t - p) > 8.01),
         );
         const xs = [...new Set(dotCenters(d).map((x) => x.toFixed(3)))]
           .map(Number)
@@ -285,14 +286,14 @@ describe('M3 group C — slider', () => {
   });
 
   it('without steps there are no ticks besides the stop indicators', () => {
-    const xs = dotCenters(draw('slider', { type: 'single', value: '0.3' }));
+    const xs = dotCenters(draw('slider', { composable: 'Slider', value: '0.3' }));
     expect(xs).toHaveLength(1);
     near(xs[0], 2 + T - 8);
   });
 
   it('width: the track follows the rectangle (fill) keeping the thumb and gaps', () => {
     const entry = entryOf('slider');
-    const wide = instantiateAt(entry, { type: 'single', value: '0.5' }, 500);
+    const wide = instantiateAt(entry, { composable: 'Slider', value: '0.5' }, 500);
     near(box(wide, 'handle').x, (500 - 4) * 0.5);
     near(box(wide, 'inactive track').x + box(wide, 'inactive track').width, 498);
   });
@@ -362,7 +363,13 @@ function instantiateAt(
 }
 
 describe('M3 group C — segmented-button', () => {
-  const W = 328;
+  // The segments are child markings: the row and its segments are laid out and drawn together.
+  const draw = (_id: string, values: Values, mode: Mode = 'light') =>
+    drawComposed('segmented-button', values as never, mode) as unknown as Drawing;
+  const both = (id: string, values: Values) => ({
+    light: draw(id, values, 'light'),
+    dark: draw(id, values, 'dark'),
+  });
   const option = (label: string, selected = 'false', icon: string | null = null) => ({
     label,
     icon,
@@ -372,22 +379,34 @@ describe('M3 group C — segmented-button', () => {
   const segments = (d: Drawing) =>
     allNamed(d, 'segment').map((n) => ({ n, ...boxOf(d, n) }));
 
-  it('segments of equal width (repeat distribute fill) with 2, 3 and 4 options, height 48 (the touch target)', () => {
+  it('segments of equal width with 2, 3 and 4 options, the row 48 high (the touch target), overlapping by the border', () => {
     for (const count of [2, 3, 4]) {
       const options = Array.from({ length: count }, (_, i) =>
         option(`Option ${i + 1}`, i === 0 ? 'true' : 'false'),
       );
-      const d = draw('segmented-button', { options, selection: 'single' });
-      expect([d.root.width, d.root.height]).toEqual([W, 48]);
+      const d = draw('segmented-button', {
+        options,
+        composable: 'SingleChoiceSegmentedButtonRow',
+      } as never);
+      const row = (d as unknown as { parent: { width: number; height: number } }).parent;
+      expect(row.height).toBe(48);
       const segs = segments(d);
       expect(segs).toHaveLength(count);
+      // whole pixels: the shares of the row differ by 1 at most
       const widths = segs.map((s) => s.width);
-      widths.forEach((w) => near(w, widths[0]!));
-      segs.forEach((s) => expect(s.height).toBe(40));
-      // the segments touch and fill the whole row (the first advances 1 over the border, see the divider)
-      segs.slice(1).forEach((s, i) => near(s.x, segs[i]!.x + segs[i]!.width));
-      near(segs.at(-1)!.x + segs.at(-1)!.width, W);
-      expect(segs[0]!.x).toBeLessThanOrEqual(0);
+      expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
+      segs.forEach((s) => expect([s.height, s.y]).toEqual([40, 4]));
+      segs
+        .slice(1)
+        .forEach((s, i) =>
+          expect(Math.abs(s.x - (segs[i]!.x + segs[i]!.width - 1))).toBeLessThanOrEqual(
+            1,
+          ),
+        );
+      expect(segs[0]!.x).toBe(0);
+      expect(
+        Math.abs(segs.at(-1)!.x + segs.at(-1)!.width - row.width),
+      ).toBeLessThanOrEqual(1);
     }
   });
 
@@ -449,34 +468,30 @@ describe('M3 group C — segmented-button', () => {
     expect(iconOf(d, 'check').node).toBeDefined();
   });
 
-  it('1 outline in outline in the full shape, 1 dividers between segments and full radius at the ends', () => {
-    const { light, dark } = both('segmented-button', { options: three });
+  it('each segment has the outline of 1 in outline, with the full corners only on the ends of the row', () => {
+    const { light, dark } = both('segmented-button', { options: three } as never);
     for (const [d, mode] of [
       [light, 'light'],
       [dark, 'dark'],
     ] as const) {
-      expect(radiusOf(d.root)).toBe(Number(tok('corner-full', mode)));
-      const outline = named(d, 'outline')!;
-      expect(strokeOf(outline)).toBe(tok('outline', mode));
-      expect(outline.stroke?.width).toBe(1);
-      expect(radiusOf(outline)).toBe(Number(tok('corner-full', mode)));
-      const b = boxOf(d, outline);
-      // the 40 outline is centered in the 48 touch target: 4 below its top
-      expect([b.x, b.y, b.width, b.height]).toEqual([0, 4, W, 40]);
-      // inside the box there is a divider at each boundary between segments
-      const dividers = allNamed(d, 'divider')
-        .map((n) => ({ n, ...boxOf(d, n) }))
-        .filter((r) => r.x > 0);
-      const segs = segments(d);
-      expect(dividers.map((r) => r.x)).toEqual(segs.slice(1).map((s) => s.x));
-      dividers.forEach((r) => {
-        expect([r.width, r.height]).toEqual([1, 40]);
-        expect(fillOf(r.n)).toBe(tok('outline', mode));
-      });
+      const full = Number(tok('corner-full', mode));
+      const outlines = allNamed(d, 'outline');
+      expect(outlines).toHaveLength(3);
+      for (const outline of outlines) {
+        expect(strokeOf(outline)).toBe(tok('outline', mode));
+        expect(outline.stroke?.width).toBe(1);
+      }
+      // SegmentedButtonDefaults.itemShape(index, count)
+      expect(outlines.map(radiusOf)).toEqual([
+        [full, 0, 0, full],
+        [0, 0, 0, 0],
+        [0, full, full, 0],
+      ]);
+      expect(segments(d).map((s) => radiusOf(s.n))).toEqual(outlines.map(radiusOf));
     }
   });
 
-  it('disabled: outline and dividers outline at 0.12, icon and label on-surface at 0.38 and the selected one keeps its fill', () => {
+  it('disabled: outline at 0.12, icon and label on-surface at 0.38 and the selected one keeps its fill', () => {
     const { light, dark } = both('segmented-button', {
       options: three,
       enabled: 'false',
@@ -485,12 +500,9 @@ describe('M3 group C — segmented-button', () => {
       [light, 'light'],
       [dark, 'dark'],
     ] as const) {
-      const outline = named(d, 'outline')!;
-      expect(strokeOf(outline)).toBe(tok('outline', mode));
-      expect(outline.opacity).toBe(Number(tok('state-disabled-container', mode)));
-      for (const r of allNamed(d, 'divider')) {
-        expect(fillOf(r)).toBe(tok('outline', mode));
-        expect(r.opacity).toBe(Number(tok('state-disabled-container', mode)));
+      for (const outline of allNamed(d, 'outline')) {
+        expect(strokeOf(outline)).toBe(tok('outline', mode));
+        expect(outline.opacity).toBe(Number(tok('state-disabled-container', mode)));
       }
       // DisabledActiveContainerColor = SelectedContainerColor (no transparency)
       expect(fillOf(segments(d)[1]!.n)).toBe(tok('secondary-container', mode));
@@ -506,8 +518,14 @@ describe('M3 group C — segmented-button', () => {
   });
 
   it('the multi selector draws the same as the single one', () => {
-    const single = draw('segmented-button', { options: three, selection: 'single' });
-    const multi = draw('segmented-button', { options: three, selection: 'multi' });
+    const single = draw('segmented-button', {
+      options: three,
+      composable: 'SingleChoiceSegmentedButtonRow',
+    });
+    const multi = draw('segmented-button', {
+      options: three,
+      composable: 'MultiChoiceSegmentedButtonRow',
+    });
     expect(segments(multi).map((s) => [s.x, s.width])).toEqual(
       segments(single).map((s) => [s.x, s.width]),
     );

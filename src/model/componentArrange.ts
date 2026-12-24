@@ -15,8 +15,7 @@ import {
   slotScrollAxis,
 } from './components/arrange';
 import { alignInCell } from './components/gridLayout';
-import { assignSlots, componentSlots, slotKey } from './components/slots';
-import { slotInputsOf } from './componentSlotInputs';
+import { componentSlots, slotKey } from './components/slots';
 import type { ComponentFile, FieldValues } from './components/componentFormat';
 import type { InstanceAnchor } from './components/anchor';
 import { withContainer, type InstanceContainer } from './components/container';
@@ -41,9 +40,10 @@ import {
   markingComponent,
   type ComponentCatalog,
   type MarkingComponent,
+  markingSlotOffers,
+  markingSlotAssignment,
 } from './componentCatalog';
 import { mayLieOutside } from './edgeRule';
-import { typeSlots } from './specSlots';
 import {
   anchoredRect,
   clampedInto,
@@ -76,13 +76,7 @@ import {
   right,
   translateRect,
 } from './geometry';
-import {
-  effectiveDensity,
-  rectFromUnits,
-  rectToUnits,
-  unitSpaceOf,
-  unitsToPixels,
-} from './density';
+import { effectiveDensity, rectFromUnits, rectToUnits, unitsToPixels } from './density';
 import { settleFrom, type SettleOptions } from './hierarchySettle';
 import { markingLockStates } from './locks';
 import { modelMessage, type ModelMessage } from './modelMessage';
@@ -159,32 +153,10 @@ function kidsBySlot(
   const slots = componentSlots(drawn.component);
   const only = slots[0];
   if (slots.length === 1 && only !== undefined) return new Map([[slotKey(only), kids]]);
-  const space = unitSpaceOf(marking.rect, effectiveDensity(p, marking.containerId));
-  const options = { measure, idPrefix: marking.id, ...drawOptions(drawn) };
-  const { root } = instantiate(drawn.component, values, space.box, options);
   // A slot hidden by `visible` keeps its children (#1978): they are not arranged, and do not move into another slot.
-  const { inputs, revealed } = slotInputsOf({
-    component: drawn.component,
-    values,
-    target: space.box,
-    options,
-    probe: root,
-    space,
-    // The type's `accepts` decide too, as in the drawing (`planSlots`): both put a child in the same slot.
-    defs: new Map(
-      typeSlots(p, mc.specId, mc.typeId, mc.component).map((def) => [def.id, def]),
-    ),
-    hasKids: true,
-  });
-  const assignment = assignSlots(
-    inputs,
-    kids.map((kid) => ({
-      id: kid.id,
-      rect: kid.rect,
-      typeId: markingComponent(p, catalog, kid.id)?.type.id,
-      slot: kid.slot,
-    })),
-  );
+  const assigned = markingSlotAssignment(p, catalog, mc, values, measure);
+  if (assigned === null) return NO_KIDS;
+  const { assignment, revealed } = assigned;
   const byId = new Map(kids.map((kid) => [kid.id, kid]));
   return new Map(
     [...assignment.children]
@@ -252,6 +224,7 @@ function containerOf(
   const values = withContainer(
     drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people, {
       component: mc.component,
+      slotOffers: markingSlotOffers(p, catalog, markingId, mc, people),
     }).values,
     drawn.container,
   );
@@ -428,6 +401,7 @@ function kidWeight(
     return { messages: [] };
   const values = drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people, {
     component: mc.component,
+    slotOffers: markingSlotOffers(p, catalog, kid.id, mc, people),
   }).values;
   const drawn = {
     ...componentForDrawing(p, mc.component, kid.containerId, mc.specId, mc.annotation),
@@ -608,6 +582,7 @@ function workingAnchor(
   rects: ReadonlyMap<string, Rect>,
   fallback: (id: string) => Rect | undefined,
   values: FieldValues | undefined,
+  direction: ReadingDirection,
 ): InstanceAnchor | undefined {
   const { anchor } = marking;
   const rect = rects.get(marking.id);
@@ -620,6 +595,7 @@ function workingAnchor(
     side: anchor.side,
     component,
     density: 1,
+    direction,
     ...(values === undefined ? {} : { values }),
   });
 }
@@ -776,6 +752,7 @@ function arrangeOnce(
           drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, undefined, {
             component: mc.component,
           }).values,
+          effectiveDirection(p, (index.markings.get(id) as Marking).containerId),
         );
   };
   const labelOf = (id: string): string => {
@@ -1053,6 +1030,7 @@ function arrangeOnce(
     if (mc === null) return undefined;
     const values = drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people, {
       component: mc.component,
+      slotOffers: markingSlotOffers(p, catalog, kid.id, mc, people),
     }).values;
     const drawn = {
       ...componentForDrawing(p, mc.component, kid.containerId, mc.specId, mc.annotation),
@@ -1672,6 +1650,7 @@ function fitTargetOf(
   if (hasKids && componentSlots(mc.component).length > 0) return null;
   const values = drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people, {
     component: mc.component,
+    slotOffers: markingSlotOffers(p, catalog, marking.id, mc, people),
   }).values;
   const drawn = componentForDrawing(
     p,
@@ -1853,17 +1832,19 @@ function snappedRect(
     defaultsOf(options?.defaults, marking),
     effectiveDensity(p, marking.containerId),
   );
+  const container =
+    marking.containerId === null ? undefined : index.containers.get(marking.containerId);
+  const bounds = container === undefined ? undefined : imagePixelRect(container);
   const wanted = anchoredRect(
     target.rect,
     marking.rect,
     resolved,
     effectiveDirection(p, marking.containerId),
+    bounds,
   );
-  const container =
-    marking.containerId === null ? undefined : index.containers.get(marking.containerId);
-  return container === undefined
+  return bounds === undefined
     ? { rect: wanted, clamped: false }
-    : clampedInto(wanted, imagePixelRect(container));
+    : clampedInto(wanted, bounds);
 }
 
 /** The warning that the snap went past the container and was clamped inside it. */

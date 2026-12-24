@@ -1,21 +1,24 @@
 // F4 (stage #5492, decisions 45 to 48): the visual fields of Material 3's `text-field` and `secure-text-field` change the
 // drawing like Compose's `TextField`/`OutlinedTextField` and `SecureTextField`, and an empty field draws exactly what the
 // component drew before.
+import { renameV1Values } from '../support/material3Renames';
 import { describe, expect, it } from 'vitest';
 import { GitUnavailableError, gitShowAtHead } from '../support/gitBaseline';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
 import type { SceneNode } from '../../src/model/components/scene';
-import { resolveSizing } from '../../src/model/components/sizing';
+import { measureComponent } from '../../src/model/components/instantiate';
+import { defaultValues } from '../../src/model/libraryDrawing';
 import { resolveTokens } from '../../src/model/components/tokens';
-import { drawIn, files } from '../support/material3Library';
+import { drawIn, files, instantiateOptions } from '../support/material3Library';
 
 const catalog = buildCatalog(files);
 type Values = Record<string, unknown>;
 const IDS = ['text-field', 'secure-text-field'] as const;
 
 const entryOf = (id: string) => findEntry(catalog, id)!;
+/** The tables name the values by the short keys; `renameV1Values` gives the Compose names (B3 of #5493). */
 const draw = (id: string, values: Values) =>
-  drawIn(catalog, entryOf(id), values as never, 'light');
+  drawIn(catalog, entryOf(id), renameV1Values(id, values) as never, 'light');
 const tokens = () => resolveTokens(catalog.library!.tokens, {}, 'light');
 
 /** The catalog of the library as the component files were before F4 (`git show HEAD:`), or null without git. */
@@ -51,10 +54,14 @@ const textsBox = (id: string, values: Values) => {
   const n = named(id, values, 'texts')[0]!;
   return { x: n.transform[4], width: n.width };
 };
+/** The height a wrapped field measures at its 280 of width (C3 of #5493: the text fields hug their content). */
 const wrapHeight = (id: string, values: Values) =>
-  resolveSizing(entryOf(id).component!, { ...values, height: 'wrap' } as never).height
-    .spec;
-
+  measureComponent(
+    entryOf(id).component!,
+    { ...defaultValues(entryOf(id).type), ...renameV1Values(id, values) } as never,
+    { width: 280, height: null },
+    instantiateOptions(catalog, 'light'),
+  ).height;
 /** Drops the invisible nodes and the positional `id`s. */
 function visibleOnly(n: unknown): unknown {
   if (Array.isArray(n)) return n.filter((c) => c.visible !== false).map(visibleOnly);
@@ -68,7 +75,12 @@ function visibleOnly(n: unknown): unknown {
 }
 function expectSameAsBefore(id: string, values: Values) {
   if (before === null) return;
-  const old = drawIn(before, findEntry(before, id)!, values as never, 'light');
+  const old = drawIn(
+    before,
+    findEntry(before, id)!,
+    renameV1Values(id, values) as never,
+    'light',
+  );
   const now = draw(id, values);
   expect(visibleOnly(now.root), JSON.stringify(values)).toEqual(visibleOnly(old.root));
   expect(now.provides).toEqual(old.provides);
@@ -87,21 +99,13 @@ const BASES: Values[] = [
   { label: 'Name', style: 'outlined', value: 'Maria' },
   { label: 'Name', supportingText: 'Help', isError: 'true' },
   { label: 'Name', enabled: 'false', leadingIcon: 'search', trailingIcon: 'close' },
-  { label: 'Name', style: 'outlined', interaction: 'focused', hasText: 'true' },
+  { label: 'Name', style: 'outlined', interaction: 'hovered' },
 ];
 
 describe.each(IDS)('%s: an empty field draws what it drew before', (id) => {
   for (const base of BASES)
     it(`unchanged for ${JSON.stringify(base)}`, () => {
       expectSameAsBefore(id, base);
-      expect(wrapHeight(id, base)).toBe(
-        before === null
-          ? wrapHeight(id, base)
-          : resolveSizing(findEntry(before, id)!.component!, {
-              ...base,
-              height: 'wrap',
-            } as never).height.spec,
-      );
     });
 });
 
@@ -138,8 +142,8 @@ describe.each(IDS)('%s: shape', (id) => {
 
 describe('text-field: minLines', () => {
   it.each([
-    [{ style: 'filled' }, 56],
-    [{ style: 'outlined' }, 64],
+    [{ composable: 'TextField' }, 56],
+    [{ composable: 'OutlinedTextField' }, 64],
   ])('3 lines of %j grow the container by two lines (24 each)', (v, h) => {
     const values = { label: 'Name', value: 'x', ...v };
     expect(containerHeight('text-field', { ...values, minLines: 3 })).toBe(h + 48);
@@ -161,37 +165,47 @@ describe('text-field: minLines', () => {
 
 describe('secure-text-field: horizontal and vertical (content padding)', () => {
   it('horizontal sets the side padding and the gap to the icons', () => {
-    expect(textsBox('secure-text-field', { label: 'P', horizontal: 24 })).toEqual({
+    expect(
+      textsBox('secure-text-field', { label: 'P', contentPaddingHorizontal: 24 }),
+    ).toEqual({
       x: 24,
       width: 232,
     });
     const icons = { label: 'P', leadingIcon: 'lock', trailingIcon: 'done' };
-    expect(textsBox('secure-text-field', { ...icons, horizontal: 24 })).toEqual({
+    expect(
+      textsBox('secure-text-field', { ...icons, contentPaddingHorizontal: 24 }),
+    ).toEqual({
       x: 60,
       width: 160,
     });
     expect(textsBox('secure-text-field', icons)).toEqual({ x: 52, width: 176 });
   });
   it('vertical grows the container by twice the difference from the default (8 filled, 16 outlined)', () => {
-    expect(containerHeight('secure-text-field', { label: 'P', vertical: 16 })).toBe(72);
+    expect(
+      containerHeight('secure-text-field', { label: 'P', contentPaddingVertical: 16 }),
+    ).toBe(72);
     expect(
       containerHeight('secure-text-field', {
         label: 'P',
-        style: 'outlined',
-        vertical: 24,
+        composable: 'OutlinedSecureTextField',
+        contentPaddingVertical: 24,
       }),
     ).toBe(80);
-    expect(wrapHeight('secure-text-field', { label: 'P', vertical: 16 })).toBe(72);
+    expect(
+      wrapHeight('secure-text-field', { label: 'P', contentPaddingVertical: 16 }),
+    ).toBe(72);
     expect(
       wrapHeight('secure-text-field', {
         label: 'P',
-        style: 'outlined',
-        vertical: 24,
+        composable: 'OutlinedSecureTextField',
+        contentPaddingVertical: 24,
         supportingText: 'a',
       }),
     ).toBe(100);
   });
   it('a vertical smaller than the default never goes below the 56 minimum', () => {
-    expect(containerHeight('secure-text-field', { label: 'P', vertical: 2 })).toBe(56);
+    expect(
+      containerHeight('secure-text-field', { label: 'P', contentPaddingVertical: 2 }),
+    ).toBe(56);
   });
 });

@@ -9,6 +9,12 @@ import { approximateMeasurer, instantiate } from '../../src/model/components/ins
 import { resolveTokens } from '../../src/model/components/tokens';
 import { defaultValues } from '../../src/model/libraryDrawing';
 import type { Paint, SceneNode, TextNode } from '../../src/model/components/scene';
+import {
+  isV1Dropped,
+  isV1Weight,
+  renameV1Field,
+  renameV1Values,
+} from './material3Renames';
 
 export const ROOT = join(__dirname, '../../libraries/material3-compose');
 export const SPEC_FILE = 'material3-compose.spec.json';
@@ -313,7 +319,7 @@ const EX4_FIELDS: Record<string, string[]> = { 'date-picker': ['month', 'year'] 
 const MF5_FIELDS: Record<string, string[]> = {
   'date-picker': ['today'],
   chip: ['avatar'],
-  divider: ['color', 'insetStart', 'insetEnd'],
+  divider: ['color', 'paddingStart', 'paddingEnd'],
   'progress-indicator': ['trackColor', 'strokeCap'],
 };
 const MF5_EXAMPLES: Record<string, string[]> = {
@@ -332,6 +338,84 @@ const MF5_EXAMPLES: Record<string, string[]> = {
   'alert-dialog': ['Buttons on two lines'],
   'dropdown-menu': ['Items of different widths'],
 };
+/** Fields added after the import: the grid's cell width (`GridCells.FixedSize`) and the pager's snap (C2 of #5493). */
+const C2_FIELDS: Record<string, string[]> = {
+  'lazy-vertical-grid': ['columnWidth'],
+  'horizontal-pager': ['snapPosition'],
+};
+
+/** C3 of #5493: the parameters of decision 27 of the input types (and `initialText`, decision 29). */
+const stateColors = (states: readonly string[], parts: readonly string[]): string[] =>
+  parts.flatMap((part) => states.map((state) => `${state}${part}Color`));
+const FIELD_COLORS = stateColors(
+  ['focused', 'unfocused', 'disabled', 'error'],
+  [
+    'Text',
+    'Container',
+    'Indicator',
+    'Border',
+    'LeadingIcon',
+    'TrailingIcon',
+    'Label',
+    'Placeholder',
+    'SupportingText',
+    'Prefix',
+    'Suffix',
+  ],
+);
+/** The parameters C4 of #5493 added to the overlay types. */
+export const C4_FIELDS: Record<string, string[]> = {
+  tooltip: ['caretShape'],
+  'dropdown-menu': ['offsetX', 'offsetY'],
+  'icon-button': [
+    'containerColor',
+    'contentColor',
+    'disabledContainerColor',
+    'disabledContentColor',
+  ],
+  'icon-toggle-button': [
+    'containerColor',
+    'contentColor',
+    'disabledContainerColor',
+    'disabledContentColor',
+    'checkedContainerColor',
+    'checkedContentColor',
+  ],
+  'navigation-rail': ['arrangement'],
+};
+/** The fields that got the `default` the drawing already used when empty (C4 of #5493). */
+const C4_DEFAULTS: Record<string, string[]> = {
+  carousel: ['preferredItemWidth', 'itemWidth'],
+};
+export const C3_FIELDS: Record<string, string[]> = {
+  'text-field': ['textStyle', 'labelPosition', 'visualTransformation', ...FIELD_COLORS],
+  'secure-text-field': [
+    'initialText',
+    'textStyle',
+    'labelPosition',
+    'textObfuscationMode',
+    'textObfuscationCharacter',
+    ...FIELD_COLORS,
+  ],
+  'search-bar': stateColors(
+    ['focused', 'unfocused'],
+    ['Text', 'LeadingIcon', 'TrailingIcon', 'Placeholder'],
+  ),
+  'date-picker': [
+    'initialDisplayMode',
+    ...stateColors(['unfocused'], ['Text', 'Container', 'Border', 'Label']),
+  ],
+  'time-picker': ['layoutType'],
+};
+
+/** C2 of #5493: the grid's `columns` follows `minSize`, so that the filled `minSize` wins the `columns` argument. */
+function c2Order<T extends { key?: unknown }>(id: string, fields: T[]): T[] {
+  if (id !== 'lazy-vertical-grid') return fields;
+  const columns = fields.filter((f) => f.key === 'columns');
+  const rest = fields.filter((f) => f.key !== 'columns');
+  const at = rest.findIndex((f) => f.key === 'minSize') + 1;
+  return [...rest.slice(0, at), ...columns, ...rest.slice(at)];
+}
 /**
  * Fields that the import by signature (#1079, S5) added to each type: one per parameter of the `code` sheet
  * (`signatures/`), additively. v1 did not have them.
@@ -350,8 +434,8 @@ export const IMPORTED_FIELDS: Record<string, string[]> = {
     'containerColor',
     'contentColor',
     'tonalElevation',
-    'horizontal',
-    'vertical',
+    'contentPaddingHorizontal',
+    'contentPaddingVertical',
   ],
   'bottom-sheet': [
     'sheetMaxWidth',
@@ -381,9 +465,9 @@ export const IMPORTED_FIELDS: Record<string, string[]> = {
     'hoveredElevation',
     'disabledElevation',
     'borderWidth',
-    'color',
-    'horizontal',
-    'vertical',
+    'borderColor',
+    'contentPaddingHorizontal',
+    'contentPaddingVertical',
   ],
   card: [
     'shape',
@@ -400,14 +484,14 @@ export const IMPORTED_FIELDS: Record<string, string[]> = {
     'draggedElevation',
     'disabledElevation',
     'borderWidth',
-    'color',
+    'borderColor',
   ],
   carousel: [
     'userScrollEnabled',
     'minSmallItemWidth',
     'maxSmallItemWidth',
-    'horizontal',
-    'vertical',
+    'contentPaddingHorizontal',
+    'contentPaddingVertical',
     'maxItemWidth',
   ],
   checkbox: [
@@ -434,8 +518,8 @@ export const IMPORTED_FIELDS: Record<string, string[]> = {
     'hoveredElevation',
     'draggedElevation',
     'disabledElevation',
-    'width',
-    'color',
+    'borderWidth',
+    'borderColor',
     'iconColor',
     'disabledLeadingIconColor',
     'disabledTrailingIconColor',
@@ -480,8 +564,8 @@ export const IMPORTED_FIELDS: Record<string, string[]> = {
     'containerColor',
     'tonalElevation',
     'shadowElevation',
-    'width',
-    'color',
+    'borderWidth',
+    'borderColor',
   ],
   'extended-fab': [
     'shape',
@@ -500,8 +584,8 @@ export const IMPORTED_FIELDS: Record<string, string[]> = {
     'hoveredElevation',
   ],
   'horizontal-pager': ['horizontal', 'vertical', 'beyondViewportPageCount'],
-  'icon-button': ['shape', 'width', 'color'],
-  'icon-toggle-button': ['shape', 'width', 'color'],
+  'icon-button': ['shape', 'borderWidth', 'borderColor'],
+  'icon-toggle-button': ['shape', 'borderWidth', 'borderColor'],
   image: ['alpha'],
   'lazy-column': ['horizontal', 'vertical', 'userScrollEnabled'],
   'lazy-row': ['horizontal', 'vertical', 'userScrollEnabled'],
@@ -648,6 +732,7 @@ const SLIDER_NUMBERS: Record<string, number> = {
   value: 0.5,
   valueStart: 0.2,
   valueEnd: 0.8,
+  valueEndInclusive: 0.8,
 };
 const toNumbers = (values: Record<string, unknown> | undefined) =>
   values === undefined
@@ -717,7 +802,7 @@ const ADDED_COLUMNS: Record<string, Record<string, string[]>> = {
 
 /** The `<field>Description` fields that A4 (#1129) added next to the icon fields (accessibility); v1 did not have them. */
 const A4_FIELDS: Record<string, string[]> = {
-  'top-app-bar': ['navigationIcon', 'actionIcon1', 'actionIcon2'],
+  'top-app-bar': ['navigationIcon'],
   'bottom-app-bar': [
     ...['actionIcon1', 'actionIcon2', 'actionIcon3', 'actionIcon4'],
     'floatingActionButton',
@@ -729,8 +814,22 @@ const A4_FIELDS: Record<string, string[]> = {
   switch: ['thumbIcon'],
   'swipe-to-dismiss': ['icon'],
 };
+/** B2 and B3 (#5564, #5565): the label fields that follow the Compose `contentDescription` names. */
+const A4_RENAMED: Record<string, string[]> = {
+  'top-app-bar': ['navigationIconContentDescription'],
+  'text-field': ['leadingIconContentDescription', 'trailingIconContentDescription'],
+  'secure-text-field': [
+    'leadingIconContentDescription',
+    'trailingIconContentDescription',
+  ],
+  'search-bar': ['leadingIconContentDescription', 'trailingIconContentDescription'],
+  switch: ['thumbContentContentDescription'],
+  'swipe-to-dismiss': ['backgroundContentContentDescription'],
+  chip: ['leadingIconContentDescription', 'trailingIconContentDescription'],
+  'bottom-app-bar': ['floatingActionButtonContentDescription'],
+};
 const a4Keys = (id: string): string[] =>
-  (A4_FIELDS[id] ?? []).map((k) => `${k}Description`);
+  A4_RENAMED[id] ?? (A4_FIELDS[id] ?? []).map((k) => `${k}Description`);
 /** The examples that A4 added (labeled and unlabeled actions of the top app bar, for the accessibility script). */
 const A4_EXAMPLES: Record<string, string[]> = {
   'top-app-bar': ['Labeled actions', 'Actions without a label'],
@@ -776,7 +875,11 @@ function withoutAddedColumns(id: string, field: Raw): Raw {
  */
 function withoutA4Values(id: string, example: Raw): Raw {
   // The `fab` already had `contentDescription`; A4 only filled it in its examples (no label pending).
-  const drop = [...a4Keys(id), ...(id === 'fab' ? ['contentDescription'] : [])];
+  const drop = [
+    ...a4Keys(id),
+    ...(id === 'fab' ? ['contentDescription'] : []),
+    ...(id === 'secure-text-field' ? ['initialText'] : []),
+  ];
   if (example.values === undefined || drop.length === 0) return example;
   return {
     ...example,
@@ -797,6 +900,63 @@ function withoutTableValues(fields: readonly Raw[], example: Raw): Raw {
 }
 
 /**
+ * B1 of #5493 (library version 27): the frozen v1 fixtures predate the rename. The weight field moved to the marking, the
+ * width/height option `fill` became `fillMaxWidth`/`fillMaxHeight`, and some field keys were renamed (`RENAMED_KEYS`).
+ * The v1 side is brought to the new names before it is compared with the library.
+ */
+export const RENAMED_KEYS: Record<string, Record<string, string>> = {};
+const FILL_OPTION: Record<string, string> = {
+  width: 'fillMaxWidth',
+  height: 'fillMaxHeight',
+};
+/** The values of a v1 preview or example in the new names (see `v1Renamed`): run after `v1IconValues`, which reads the v1 keys. */
+export function renameValues(
+  id: string,
+  values: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+  if (values === undefined) return undefined;
+  return renameV1Values(id, values);
+}
+export function v1Renamed<T extends { fields: Raw[]; examples?: Raw[] }>(
+  id: string,
+  type: T,
+): T {
+  const fields = type.fields
+    .filter((f) => f.key !== 'weight')
+    .map((f) => {
+      const key = f.key === undefined ? undefined : (RENAMED_KEYS[id]?.[f.key] ?? f.key);
+      const options = (f as Raw & { options?: string[] }).options;
+      const fill = f.key === undefined ? undefined : FILL_OPTION[f.key];
+      return {
+        ...f,
+        ...(key === undefined ? {} : { key }),
+        ...(options !== undefined && fill !== undefined
+          ? { options: options.map((o) => (o === 'fill' ? fill : o)) }
+          : {}),
+        ...(f.default === 'fill' && fill !== undefined ? { default: fill } : {}),
+      };
+    });
+  // The example values keep their v1 keys here: `v1WithEstados` reads the icons by them and renames them afterwards.
+  const examples = type.examples?.map((e) =>
+    e.values === undefined
+      ? e
+      : {
+          ...e,
+          values: Object.fromEntries(
+            Object.entries(e.values).filter(([k]) => k !== 'weight'),
+          ),
+        },
+  );
+  return { ...type, fields, ...(examples === undefined ? {} : { examples }) };
+}
+
+/** C4 of #5493: the collapsed sheet is 128 high, so its title fits (it was only a minimum height). */
+function withCollapsedPeek(id: string, example: Raw): Raw {
+  if (id !== 'bottom-sheet' || example.values?.sheetPeekHeight !== 96) return example;
+  return { ...example, values: { ...example.values, sheetPeekHeight: 128 } };
+}
+
+/**
  * Compares the fields and the examples of a type with those of v1, without what the Material 3 with states stage added
  * (the `interaction` field and the examples that use it, and the examples of the ME2 limits) (the text is compared masked, see `TEXT_PLACEHOLDER`).
  */
@@ -806,27 +966,31 @@ export function v1WithEstados(
   beforeType: unknown,
 ): { actual: unknown; expected: unknown } {
   const now = nowType as { fields: Raw[]; examples?: Raw[] };
-  const before = beforeType as { fields: Raw[]; examples?: Raw[] };
+  const before = v1Renamed(id, beforeType as { fields: Raw[]; examples?: Raw[] });
   const noDefault = V1_NO_DEFAULT[id];
-  const expectedFields = before.fields.map(iconField).map((f) => {
-    if (id === 'slider' && f.key !== undefined && f.key in SLIDER_NUMBERS) {
-      const nowField = now.fields.find((n) => n.key === f.key);
-      return {
-        key: f.key,
-        label: (f as Raw & { label?: string }).label,
-        type: 'number',
-        default: SLIDER_NUMBERS[f.key],
-        description: nowField?.description,
-      };
-    }
-    if (f.key !== undefined && f.key === noDefault) {
-      const { default: _dropped, ...rest } = f as Raw & { default?: unknown };
-      void _dropped;
-      const nowField = now.fields.find((n) => n.key === f.key);
-      return { ...rest, description: nowField?.description };
-    }
-    return f;
-  });
+  const expectedFields = before.fields
+    .filter((f) => !isV1Weight(f) && !isV1Dropped(id, f))
+    .map((f) => renameV1Field(id, f))
+    .map(iconField)
+    .map((f) => {
+      if (id === 'slider' && f.key !== undefined && f.key in SLIDER_NUMBERS) {
+        const nowField = now.fields.find((n) => n.key === f.key);
+        return {
+          key: f.key,
+          label: (f as Raw & { label?: string }).label,
+          type: 'number',
+          default: SLIDER_NUMBERS[f.key],
+          description: nowField?.description,
+        };
+      }
+      if (f.key !== undefined && f.key === noDefault) {
+        const { default: _dropped, ...rest } = f as Raw & { default?: unknown };
+        void _dropped;
+        const nowField = now.fields.find((n) => n.key === f.key);
+        return { ...rest, description: nowField?.description };
+      }
+      return f;
+    });
   const isState = (e: Raw): boolean => e.values?.interaction !== undefined;
   const actualFields = now.fields
     .filter(
@@ -835,9 +999,15 @@ export function v1WithEstados(
         // LA4 (#3177): the Fixed width (dp) and Fixed height (dp) fields that the width/height options use.
         f.key !== 'fixedWidth' &&
         f.key !== 'fixedHeight' &&
+        // The per-axis content padding the lazy lists and the pager gained next to `contentPadding`.
+        f.key !== 'contentPaddingHorizontal' &&
+        f.key !== 'contentPaddingVertical' &&
         !EX4_FIELDS[id]?.includes(f.key as string) &&
         !MF5_FIELDS[id]?.includes(f.key as string) &&
         !IMPORTED_FIELDS[id]?.includes(f.key as string) &&
+        !C2_FIELDS[id]?.includes(f.key as string) &&
+        !C3_FIELDS[id]?.includes(f.key as string) &&
+        !C4_FIELDS[id]?.includes(f.key as string) &&
         !a4Keys(id).includes(f.key as string) &&
         !isFreeColorSibling(f),
     )
@@ -847,6 +1017,7 @@ export function v1WithEstados(
       delete copy.placeholder;
       // F1 (#5529): the non-visual fields are `codeOnly` now, which v1 does not have.
       delete (copy as { codeOnly?: unknown }).codeOnly;
+      if (C4_DEFAULTS[id]?.includes(f.key as string)) delete copy.default;
       return withoutCustomOption(withoutImportNotices(withoutAddedColumns(id, copy)));
     });
   const actualExamples = (now.examples ?? [])
@@ -860,16 +1031,21 @@ export function v1WithEstados(
     )
     .map((e) => withoutA4Values(id, withoutTableValues(now.fields, e)));
   const v1Examples = (before.examples ?? []).map((e) =>
-    e.values === undefined ? e : { ...e, values: v1IconValues(before.fields, e.values) },
+    e.values === undefined
+      ? e
+      : {
+          ...e,
+          values: renameV1Values(id, v1IconValues(before.fields, e.values)),
+        },
   );
   const expectedExamples =
     id === 'slider'
       ? v1Examples.map((e) => ({ ...e, values: toNumbers(e.values) }))
       : v1Examples
           .filter((e) => !L2_REMOVED_EXAMPLES[id]?.includes(e.name as string))
-          .map((e) => withoutA4Values(id, e));
+          .map((e) => withCollapsedPeek(id, withoutA4Values(id, e)));
   return {
     actual: maskType(actualFields, actualExamples),
-    expected: maskType(expectedFields, expectedExamples),
+    expected: maskType(c2Order(id, expectedFields), expectedExamples),
   };
 }

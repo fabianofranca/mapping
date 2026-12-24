@@ -6,16 +6,15 @@ Annotation type: `image` (Content layer).
 
 ## Fields
 
-| Key                  | Label             | Type   | Required | Options                                                                  | Default | Description                                                                                                                  |
-| -------------------- | ----------------- | ------ | -------- | ------------------------------------------------------------------------ | ------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `url`                | Image URL         | string | yes      |                                                                          |         | https:// address of the image. The component shows it on the canvas; in code it goes through the app's image loader.         |
-| `contentDescription` | Description       | string | no       |                                                                          |         | Accessibility text of the image. Empty = decorative (null).                                                                  |
-| `contentScale`       | Scale             | enum   | no       | `Crop`, `Fit`, `FillBounds`, `FillWidth`, `FillHeight`, `Inside`, `None` | `Fit`   | How the image fills the space (ContentScale).                                                                                |
-| `width`              | Width             | enum   | no       | `wrap`, `fill`, `fixed`                                                  | `wrap`  | wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp).                                   |
-| `fixedWidth`         | Fixed width (dp)  | number | no       |                                                                          |         | Width in dp when Width is fixed. Dragging the marking's edge writes it.                                                      |
-| `height`             | Height            | enum   | no       | `wrap`, `fill`, `fixed`                                                  | `wrap`  | wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp).                                 |
-| `fixedHeight`        | Fixed height (dp) | number | no       |                                                                          |         | Height in dp when Height is fixed. Dragging the marking's edge writes it.                                                    |
-| `weight`             | Weight            | number | no       |                                                                          |         | Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight. |
+| Key                  | Label              | Type   | Required | Options                                                                  | Default | Description                                                                                                          |
+| -------------------- | ------------------ | ------ | -------- | ------------------------------------------------------------------------ | ------- | -------------------------------------------------------------------------------------------------------------------- |
+| `url`                | url                | string | yes      |                                                                          |         | https:// address of the image. The component shows it on the canvas; in code it goes through the app's image loader. |
+| `contentDescription` | contentDescription | string | no       |                                                                          |         | Accessibility text of the image. Empty = decorative (null).                                                          |
+| `contentScale`       | contentScale       | enum   | no       | `Crop`, `Fit`, `FillBounds`, `FillWidth`, `FillHeight`, `Inside`, `None` | `Fit`   | How the image fills the space (ContentScale).                                                                        |
+| `width`              | width              | enum   | no       | `wrap`, `fillMaxWidth`, `fixed`                                          | `wrap`  | wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth.                         |
+| `fixedWidth`         | fixedWidth         | number | no       |                                                                          |         | Width in dp when Width is fixed. Dragging the marking's edge writes it.                                              |
+| `height`             | height             | enum   | no       | `wrap`, `fillMaxHeight`, `fixed`                                         | `wrap`  | wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight.                      |
+| `fixedHeight`        | fixedHeight        | number | no       |                                                                          |         | Height in dp when Height is fixed. Dragging the marking's edge writes it.                                            |
 
 ## Compose
 
@@ -48,8 +47,8 @@ Notes from `code` (what the tool hands to the agent):
 
 ## Examples
 
-- **Cropped cover**: url=https://example.com/cover.jpg, contentDescription=Album cover, contentScale=Crop, width=fill, height=fixed
-- **Whole illustration**: url=https://example.com/illustration.png, contentScale=Fit, width=fill
+- **Cropped cover**: url=https://example.com/cover.jpg, contentDescription=Album cover, contentScale=Crop, width=fillMaxWidth, height=fixed
+- **Whole illustration**: url=https://example.com/illustration.png, contentScale=Fit, width=fillMaxWidth
 
 ## Fidelity
 
@@ -69,7 +68,7 @@ Reference: Compose `foundation` of commit `5113b82a4ed6416d6344efa50e41db8cb6592
 
 **What still differs from Compose**
 
-- The MCP server draws the image placeholder (without the real image), so the new `fit` values only show in the app and in the viewer.
+- The MCP server draws the image placeholder, without the real image (decision of #1903), so the new `fit` values only show in the app and in the viewer.
 - There is no `alignment` or `colorFilter` (they are not fields of the type).
 - The image is only requested from the network with the origin's permission in the app, and the MCP server always draws the placeholder; Compose loads the image through the app's loader.
 - The `surface-variant` background is a drawing choice: Compose's `Image` has no background or placeholder.

@@ -44,14 +44,14 @@ const white = [255, 255, 255];
 
 describe('card: the media respects the rounded corner', () => {
   const cases: Record<string, string>[] = [
-    { style: 'filled' },
-    { style: 'elevated' },
-    { style: 'outlined' },
-    { style: 'filled', interaction: 'hovered' },
-    { style: 'elevated', interaction: 'dragged' },
+    { composable: 'Card' },
+    { composable: 'ElevatedCard' },
+    { composable: 'OutlinedCard' },
+    { composable: 'Card', interaction: 'hovered' },
+    { composable: 'ElevatedCard', interaction: 'dragged' },
   ];
   for (const values of cases) {
-    it(`${values.style} ${values.interaction ?? ''}`, () => {
+    it(`${values.composable} ${values.interaction ?? ''}`, () => {
       const px = rasterOf(values);
       // The top corner (radius 12): the exact corner pixel is not the media's.
       expect(px(20, 20)).not.toEqual(px(120, 30));

@@ -1319,8 +1319,10 @@ describe('components screen inside the CanvasController (Material 3)', () => {
 // Proposed view with 60 new components (PC1): switching to Proposed instantiates the 60 new scenes
 // at once (like the whole frame of the components screen: 1.5x the frame); pan and zoom
 // afterwards re-instantiate nothing and fit in the frame. Test text is lighter than Material 3,
-// so the limit is the same as the whole frame's, with headroom.
+// so pan and zoom keep the frame limit; the switch has its own.
 const PROPOSED_COUNT = 60;
+// The switch measures up to 28.6 ms on the CI runner, above the whole frame's limit (#5493, owner's request).
+const PROPOSED_SWITCH_BUDGET_MS = 30;
 describe('Proposed view with 60 new components', () => {
   const frames: FrameRequestCallback[] = [];
   const flush = (): void => {
@@ -1431,7 +1433,7 @@ describe('Proposed view with 60 new components', () => {
   });
 
   budgetIt(
-    `switching to Proposed (${PROPOSED_COUNT} new scenes) fits in ${FULL_FRAME_BUDGET_MS} ms`,
+    `switching to Proposed (${PROPOSED_COUNT} new scenes) fits in ${PROPOSED_SWITCH_BUDGET_MS} ms`,
     BUDGET_OPTIONS,
     async () => {
       const { controller, review } = await setup();
@@ -1444,7 +1446,7 @@ describe('Proposed view with 60 new components', () => {
         return performance.now() - start;
       };
       for (let i = 0; i < 3; i++) toggle(); // Warm-up.
-      expectBelow(medianOf(11, toggle), FULL_FRAME_BUDGET_MS);
+      expectBelow(medianOf(11, toggle), PROPOSED_SWITCH_BUDGET_MS);
       controller.destroy();
     },
   );

@@ -188,12 +188,13 @@ function componentParent(
   return undefined;
 }
 
-/** The slot of the parent the child sits in, only for a parent with more than one slot. */
+/** The slot of the parent the child sits in: for a parent with more than one slot, or a scoped one. */
 function slotOf(
   parent: ComponentDrawing | undefined,
   markingId: string,
 ): string | undefined {
-  if (parent === undefined || parent.slots.length <= 1) return undefined;
+  if (parent === undefined || (parent.slots.length <= 1 && !parent.scopedSlots))
+    return undefined;
   const id = parent.slotOf.get(markingId) ?? '';
   return id === '' ? undefined : id;
 }

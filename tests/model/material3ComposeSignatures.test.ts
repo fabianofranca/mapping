@@ -54,8 +54,8 @@ const noticesWithSheet = (): { type: string; field?: string; notice: SpecNotice 
   ]);
 
 describe('Material 3 (Compose): the library without sheets (decision 14 of #1079, decision 36 of #5492)', () => {
-  it('is formatVersion 45 (no sheets) and at least version 25 (each epic that changes the library raises it; the number is not fixed here)', () => {
-    expect(spec.formatVersion).toBe(45);
+  it('is formatVersion 49 (no sheets) and at least version 25 (each epic that changes the library raises it; the number is not fixed here)', () => {
+    expect(spec.formatVersion).toBe(49);
     expect(spec.version).toBeGreaterThanOrEqual(25);
   });
 
@@ -75,13 +75,13 @@ describe('Material 3 (Compose): the library without sheets (decision 14 of #1079
   }, 30_000);
 
   it('the parameters the acceptance proof lists became fields, with no hand modeling', () => {
-    // `PaddingValues` expands into `horizontal`/`vertical` and `BorderStroke` into `borderWidth`/`borderColor`
+    // `PaddingValues` expands into `contentPaddingHorizontal`/`contentPaddingVertical` and `BorderStroke` into `borderWidth`/`borderColor`
     // (or `width`/`color`, when there is no collision); the field is born with the parameter name.
     const wanted: Record<string, string[]> = {
       button: [
         'shape',
-        'horizontal',
-        'vertical',
+        'contentPaddingHorizontal',
+        'contentPaddingVertical',
         'containerColor',
         'contentColor',
         'disabledContainerColor',
@@ -92,7 +92,7 @@ describe('Material 3 (Compose): the library without sheets (decision 14 of #1079
       switch: ['checkedThumbColor', 'checkedTrackColor', 'uncheckedThumbColor'],
       divider: ['color'],
       surface: ['shadowElevation', 'borderWidth', 'borderColor'],
-      'top-app-bar': ['subtitle', 'containerColor', 'titleContentColor'],
+      'top-app-bar': ['containerColor', 'titleContentColor'],
       'text-field': ['prefix', 'suffix'],
       'secure-text-field': ['prefix', 'suffix'],
     };
@@ -107,18 +107,18 @@ describe('Material 3 (Compose): the library without sheets (decision 14 of #1079
     expect(code?.calls).toMatchObject({
       colors: 'androidx.compose.material3.ButtonDefaults.buttonColors',
     });
-    expect(code?.variants?.cases.outlined?.calls).toMatchObject({
+    expect(code?.variants?.cases.OutlinedButton?.calls).toMatchObject({
       colors: 'androidx.compose.material3.ButtonDefaults.outlinedButtonColors',
     });
     expect(code?.params).toMatchObject({
       shape: 'shape',
       containerColor: 'colors.containerColor',
-      horizontal: 'contentPadding.horizontal',
-      vertical: 'contentPadding.vertical',
+      contentPaddingHorizontal: 'contentPadding.horizontal',
+      contentPaddingVertical: 'contentPadding.vertical',
     });
     expect(code?.formats).toMatchObject({
-      horizontal: '{value}.dp',
-      vertical: '{value}.dp',
+      contentPaddingHorizontal: '{value}.dp',
+      contentPaddingVertical: '{value}.dp',
     });
   });
 
@@ -143,20 +143,20 @@ describe('Material 3 (Compose): the library without sheets (decision 14 of #1079
     expect(swipe?.calls).toMatchObject({
       state: 'androidx.compose.material3.rememberSwipeToDismissBoxState',
     });
-    expect(swipe?.params).toMatchObject({ direction: 'state.initialValue' });
+    expect(swipe?.params).toMatchObject({ initialValue: 'state.initialValue' });
 
     const picker = typeOf('time-picker').code?.compose;
     expect(picker?.calls).toMatchObject({
       state: 'androidx.compose.material3.rememberTimePickerState',
     });
     expect(picker?.params).toMatchObject({
-      hour: 'state.initialHour',
-      minute: 'state.initialMinute',
+      initialHour: 'state.initialHour',
+      initialMinute: 'state.initialMinute',
       is24Hour: 'state.is24Hour',
     });
 
     const rail = typeOf('navigation-rail').code?.compose;
-    for (const name of ['wide', 'modal-wide']) {
+    for (const name of ['WideNavigationRail', 'ModalWideNavigationRail']) {
       const kase = rail?.variants?.cases[name];
       expect(kase?.calls, name).toMatchObject({
         state: 'androidx.compose.material3.rememberWideNavigationRailState',
@@ -170,7 +170,10 @@ describe('Material 3 (Compose): the library without sheets (decision 14 of #1079
     expect(Object.values(type.code?.compose?.params ?? {})).not.toContain('enabled');
     expect(Object.keys(type.code?.compose?.params ?? {})).not.toContain('enabled');
     expect(fieldOf(type, 'enabled')?.notices ?? []).toEqual([]);
-    expect(type.code?.compose?.notes ?? '').toContain('enabled');
+    // A5 of #5493: the segments are child markings, and `enabled` is a field of theirs.
+    const item = typeOf('segmented-button-item');
+    expect(fieldOf(item, 'enabled')).toBeDefined();
+    expect(item.code?.compose?.notes ?? '').toContain('enabled');
   });
 
   it('get_code_hints writes the swipe-to-dismiss `state` with its remember call and the initial value', () => {
@@ -191,12 +194,12 @@ describe('Material 3 (Compose): the library without sheets (decision 14 of #1079
       layerId: layerOf(p, spec.id, layer?.id ?? ''),
       type: { specId: spec.id, typeId: 'swipe-to-dismiss' },
     });
-    p = setFieldValue(p, 'SW', 'direction', 'StartToEnd');
+    p = setFieldValue(p, 'SW', 'initialValue', 'StartToEnd');
     const annotation = codeBlueprint(p, 'MS', 'compose').root.annotations[0];
     const state = annotation?.params.find((param) => param.name === 'state');
     expect(state?.call).toBe('androidx.compose.material3.rememberSwipeToDismissBoxState');
     expect(state?.args).toContainEqual({
-      key: 'direction',
+      key: 'initialValue',
       name: 'initialValue',
       value: 'SwipeToDismissBoxValue.StartToEnd',
     });
@@ -238,25 +241,37 @@ describe('Material 3 (Compose): the drawing follows the imported fields (decisio
 
   it('button: containerColor and contentColor change the colors, and the disabled one wins', () => {
     for (const mode of ['light', 'dark'] as const) {
-      const base = draw('button', { label: 'Ok' }, mode);
-      const tertiary = draw('button', { label: 'Ok', containerColor: 'tertiary' }, mode);
+      const base = draw('button', { contentText: 'Ok' }, mode);
+      const tertiary = draw(
+        'button',
+        { contentText: 'Ok', containerColor: 'tertiary' },
+        mode,
+      );
       expect(fillOf(tertiary.root, 'container'), mode).toBeDefined();
       expect(fillOf(tertiary.root, 'container'), mode).not.toBe(
         fillOf(base.root, 'container'),
       );
-      const content = draw('button', { label: 'Ok', contentColor: 'error' }, mode);
+      const content = draw('button', { contentText: 'Ok', contentColor: 'error' }, mode);
       expect(textColor(content.root, NAMES.label), mode).not.toBe(
         textColor(base.root, NAMES.label),
       );
       expect(tertiary.warnings).toEqual([]);
       expect(content.warnings).toEqual([]);
     }
-    const light = draw('button', { label: 'Ok', containerColor: 'tertiary' }, 'light');
-    const dark = draw('button', { label: 'Ok', containerColor: 'tertiary' }, 'dark');
+    const light = draw(
+      'button',
+      { contentText: 'Ok', containerColor: 'tertiary' },
+      'light',
+    );
+    const dark = draw(
+      'button',
+      { contentText: 'Ok', containerColor: 'tertiary' },
+      'dark',
+    );
     expect(fillOf(light.root, 'container')).not.toBe(fillOf(dark.root, 'container'));
     const off = draw(
       'button',
-      { label: 'Ok', containerColor: 'tertiary', enabled: 'false' },
+      { contentText: 'Ok', containerColor: 'tertiary', enabled: 'false' },
       'light',
     );
     expect(fillOf(off.root, 'container')).not.toBe(fillOf(light.root, 'container'));
@@ -270,7 +285,7 @@ describe('Material 3 (Compose): the drawing follows the imported fields (decisio
       },
       'light',
     );
-    const offBase = draw('button', { label: 'Ok', enabled: 'false' }, 'light');
+    const offBase = draw('button', { contentText: 'Ok', enabled: 'false' }, 'light');
     expect(fillOf(offOwn.root, 'container')).not.toBe(fillOf(offBase.root, 'container'));
     expect(textColor(offOwn.root, NAMES.label)).not.toBe(
       textColor(offBase.root, NAMES.label),
@@ -278,18 +293,34 @@ describe('Material 3 (Compose): the drawing follows the imported fields (decisio
   });
 
   it('button: a small shape changes the radius and contentPadding changes the content box', () => {
-    const base = draw('button', { label: 'Ok' }, 'light');
-    const small = draw('button', { label: 'Ok', shape: 'small' }, 'light');
+    const base = draw('button', { contentText: 'Ok' }, 'light');
+    const small = draw('button', { contentText: 'Ok', shape: 'small' }, 'light');
     expect(radiusOf(small.root, 'container')).not.toEqual(
       radiusOf(base.root, 'container'),
     );
-    const wide = draw('button', { label: 'Ok', horizontal: 40 }, 'light');
-    const narrow = draw('button', { label: 'Ok', horizontal: 4 }, 'light');
+    const wide = draw(
+      'button',
+      { contentText: 'Ok', contentPaddingHorizontal: 40 },
+      'light',
+    );
+    const narrow = draw(
+      'button',
+      { contentText: 'Ok', contentPaddingHorizontal: 4 },
+      'light',
+    );
     expect(widthOf(wide.root, NAMES.content)).toBeGreaterThan(
       widthOf(narrow.root, NAMES.content) ?? 0,
     );
-    const tall = draw('button', { label: 'Ok', vertical: 20 }, 'light');
-    const flat = draw('button', { label: 'Ok', vertical: 2 }, 'light');
+    const tall = draw(
+      'button',
+      { contentText: 'Ok', contentPaddingVertical: 20 },
+      'light',
+    );
+    const flat = draw(
+      'button',
+      { contentText: 'Ok', contentPaddingVertical: 2 },
+      'light',
+    );
     const h = (r: SceneNode) => named(r, NAMES.content)?.height ?? 0;
     expect(h(tall.root)).toBeGreaterThan(h(flat.root));
   });
@@ -316,15 +347,12 @@ describe('Material 3 (Compose): the drawing follows the imported fields (decisio
     ).toBeDefined();
   });
 
-  it('top-app-bar: subtitle draws one more text, and the colors change the background and the title', () => {
-    const base = draw('top-app-bar', { title: 'Title', style: 'small' }, 'light');
-    const sub = draw(
+  it('top-app-bar: the colors change the background and the title', () => {
+    const base = draw(
       'top-app-bar',
-      { title: 'Title', style: 'small', subtitle: 'Sub' },
+      { title: 'Title', composable: 'TopAppBar' },
       'light',
     );
-    expect(allText(sub.root)).toContain('Sub');
-    expect(allText(base.root)).not.toContain('Sub');
     const colored = draw(
       'top-app-bar',
       { title: 'Title', containerColor: 'primary', titleContentColor: 'onPrimary' },
@@ -334,12 +362,6 @@ describe('Material 3 (Compose): the drawing follows the imported fields (decisio
     expect(textColor(colored.root, NAMES.title)).not.toBe(
       textColor(base.root, NAMES.title),
     );
-    for (const mode of ['light', 'dark'] as const) {
-      expect(
-        draw('top-app-bar', { title: 'T', subtitle: 'S' }, mode).warnings,
-        mode,
-      ).toEqual([]);
-    }
   });
 
   it('radio-button and switch: the colors change the drawing', () => {
@@ -384,7 +406,7 @@ describe('Material 3 (Compose): the drawing follows the imported fields (decisio
   it('text-field: prefix and suffix draw the texts (and the secure-text-field too)', () => {
     for (const id of ['text-field', 'secure-text-field']) {
       // the `text-field` shows the typed text (`value`); the `secure-text-field`, the dots (`hasText`)
-      const typed = id === 'text-field' ? { value: 'abc' } : { hasText: 'true' };
+      const typed = id === 'text-field' ? { value: 'abc' } : { initialText: 'secret12' };
       const base = draw(id, typed, 'light');
       const both = draw(id, { ...typed, prefix: 'R$', suffix: 'kg' }, 'light');
       expect(allText(both.root), id).toEqual(expect.arrayContaining(['R$', 'kg']));
@@ -424,12 +446,9 @@ const DROPPED: readonly {
   params: string[];
   slots: string[];
 }[] = [
-  { type: 'top-app-bar', kase: 'center', params: ['subtitle'], slots: [] },
-  { type: 'top-app-bar', kase: 'medium', params: ['subtitle'], slots: [] },
-  { type: 'top-app-bar', kase: 'large', params: ['subtitle'], slots: [] },
   {
     type: 'chip',
-    kase: 'filter',
+    kase: 'FilterChip',
     params: [
       'leadingIconContentColor',
       'trailingIconContentColor',
@@ -440,7 +459,7 @@ const DROPPED: readonly {
   },
   {
     type: 'chip',
-    kase: 'filter-elevated',
+    kase: 'ElevatedFilterChip',
     params: [
       'leadingIconContentColor',
       'trailingIconContentColor',
@@ -451,7 +470,7 @@ const DROPPED: readonly {
   },
   {
     type: 'chip',
-    kase: 'input',
+    kase: 'InputChip',
     params: [
       'leadingIconContentColor',
       'trailingIconContentColor',
@@ -462,7 +481,7 @@ const DROPPED: readonly {
   },
   {
     type: 'chip',
-    kase: 'suggestion',
+    kase: 'SuggestionChip',
     params: [
       'leadingIconContentColor',
       'trailingIconContentColor',
@@ -473,7 +492,7 @@ const DROPPED: readonly {
   },
   {
     type: 'chip',
-    kase: 'suggestion-elevated',
+    kase: 'ElevatedSuggestionChip',
     params: [
       'leadingIconContentColor',
       'trailingIconContentColor',
@@ -482,23 +501,33 @@ const DROPPED: readonly {
     ],
     slots: [],
   },
-  { type: 'card', kase: 'elevated', params: ['borderWidth', 'color'], slots: [] },
+  {
+    type: 'card',
+    kase: 'ElevatedCard',
+    params: ['borderWidth', 'borderColor'],
+    slots: [],
+  },
   {
     type: 'bottom-sheet',
-    kase: 'standard',
+    kase: 'BottomSheetScaffold',
     params: ['sheetGesturesEnabled', 'shape', 'tonalElevation', 'scrimColor'],
     slots: [],
   },
   {
     type: 'tooltip',
-    kase: 'rich',
+    kase: 'RichTooltip',
     params: ['contentColor', 'containerColor'],
     slots: [],
   },
-  { type: 'progress-indicator', kase: 'linear', params: ['strokeWidth'], slots: [] },
+  {
+    type: 'progress-indicator',
+    kase: 'LinearProgressIndicator',
+    params: ['strokeWidth'],
+    slots: [],
+  },
   {
     type: 'alert-dialog',
-    kase: 'basic',
+    kase: 'BasicAlertDialog',
     params: [
       'confirmButton',
       'shape',
@@ -511,47 +540,74 @@ const DROPPED: readonly {
       'title',
       'text',
     ],
-    slots: ['content'],
+    slots: ['icon', 'title', 'content'],
   },
   {
     type: 'dropdown-menu',
-    kase: 'exposed',
+    kase: 'ExposedDropdownMenu',
     params: [
       'shape',
       'containerColor',
       'tonalElevation',
       'shadowElevation',
-      'width',
-      'color',
+      'borderWidth',
+      'borderColor',
     ],
     slots: [],
   },
   {
     type: 'navigation-rail',
-    kase: 'wide',
+    kase: 'WideNavigationRail',
     params: ['containerColor', 'contentColor'],
     slots: [],
   },
   {
     type: 'navigation-rail',
-    kase: 'modal-wide',
+    kase: 'ModalWideNavigationRail',
     params: ['containerColor', 'contentColor'],
     slots: [],
   },
-  { type: 'navigation-drawer', kase: 'dismissible', params: ['scrimColor'], slots: [] },
   {
     type: 'navigation-drawer',
-    kase: 'permanent',
+    kase: 'DismissibleNavigationDrawer',
+    params: ['scrimColor'],
+    slots: [],
+  },
+  {
+    type: 'navigation-drawer',
+    kase: 'PermanentNavigationDrawer',
     params: ['gesturesEnabled', 'scrimColor'],
     slots: [],
   },
   {
     type: 'carousel',
-    kase: 'uncontained',
+    kase: 'HorizontalUncontainedCarousel',
     params: ['preferredItemWidth', 'minSmallItemWidth', 'maxSmallItemWidth'],
     slots: [],
   },
-  { type: 'carousel', kase: 'centered-hero', params: ['preferredItemWidth'], slots: [] },
+  {
+    type: 'carousel',
+    kase: 'HorizontalCenteredHeroCarousel',
+    params: ['preferredItemWidth'],
+    slots: [],
+  },
+];
+
+/** C3 of #5493 (decision 27): a parameter added to the base that a case does not have is a `null` there too. */
+const ADDED_NULLS = [
+  'time-picker/TimeInput/params/layoutType',
+  // C4 of #5493: the `ExposedDropdownMenu` has no `offset`.
+  'dropdown-menu/ExposedDropdownMenu/params/offsetX',
+  'dropdown-menu/ExposedDropdownMenu/params/offsetY',
+  // The outlined fields have a border and no indicator.
+  ...[
+    'text-field/OutlinedTextField',
+    'secure-text-field/OutlinedSecureTextField',
+  ].flatMap((at) =>
+    ['focused', 'unfocused', 'disabled', 'error'].map(
+      (state) => `${at}/params/${state}IndicatorColor`,
+    ),
+  ),
 ];
 
 describe('Material 3 (Compose): the resolved code stays what the sheets gave (decision 36 of #5492)', () => {
@@ -559,10 +615,10 @@ describe('Material 3 (Compose): the resolved code stays what the sheets gave (de
   const keysOf = (m: Record<string, string | null> | undefined): string[] =>
     Object.keys(m ?? {});
 
-  it('the table counts what the issue pinned: 20 cases, 59 params and 1 slots entry', () => {
-    expect(DROPPED).toHaveLength(20);
-    expect(DROPPED.reduce((n, d) => n + d.params.length, 0)).toBe(59);
-    expect(DROPPED.reduce((n, d) => n + d.slots.length, 0)).toBe(1);
+  it('the table counts what the issue pinned: 17 cases, 56 params and 3 slots entries', () => {
+    expect(DROPPED).toHaveLength(17);
+    expect(DROPPED.reduce((n, d) => n + d.params.length, 0)).toBe(56);
+    expect(DROPPED.reduce((n, d) => n + d.slots.length, 0)).toBe(3);
   });
 
   it('each dropped key is a `null` in its case, and no other `null` exists in the library', () => {
@@ -581,7 +637,7 @@ describe('Material 3 (Compose): the resolved code stays what the sheets gave (de
       ...d.params.map((k) => `${d.type}/${d.kase}/params/${k}`),
       ...d.slots.map((k) => `${d.type}/${d.kase}/slots/${k}`),
     ]);
-    expect(nulls.sort()).toEqual(expected.sort());
+    expect(nulls.sort()).toEqual([...expected, ...ADDED_NULLS].sort());
   });
 
   it('every case resolves to the inherited entries minus the dropped ones, and the rest as the plain merge', () => {
@@ -598,7 +654,9 @@ describe('Material 3 (Compose): the resolved code stays what the sheets gave (de
           Object.entries(kase.params ?? {}).filter(([, v]) => v !== null),
         );
         const params = Object.keys({ ...base, ...own }).filter(
-          (k) => !(dropped?.params ?? []).includes(k),
+          (k) =>
+            !(dropped?.params ?? []).includes(k) &&
+            !ADDED_NULLS.includes(`${type.id}/${name}/params/${k}`),
         );
         expect(keysOf(resolved.params).sort(), `${type.id}/${name} params`).toEqual(
           params.sort(),
@@ -639,7 +697,7 @@ describe('Material 3 (Compose): the resolved code stays what the sheets gave (de
         checked += 1;
       }
     }
-    expect(checked).toBe(49); // 48 + the button's `filled` case (B2, #5511)
-    expect(withDrops).toHaveLength(20);
+    expect(checked).toBe(48); // 49 before the badge lost its `style` field and its only case (B2, #5564)
+    expect(withDrops).toHaveLength(17);
   });
 });

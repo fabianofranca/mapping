@@ -713,7 +713,7 @@ test.describe('fiel: faithful components', () => {
 
   test('R25.14 — maxLines through a field expression', async () => {
     await frame(page, 'Text', 330);
-    const maxLines = page.getByLabel('Max lines', { exact: true });
+    const maxLines = page.getByLabel('maxLines', { exact: true });
     await maxLines.fill('3');
     await maxLines.press('Enter');
     // A click on the window title takes the focus out of the field (the shortcuts ignore it there).
@@ -793,7 +793,7 @@ test.describe('fiel: faithful components', () => {
     await openWindow(page, 'details');
     await addFromPalette(page, 'Screens', 'Chip', 20, 420, M3);
     await expectSize(page, 260, 116);
-    await expect(page.getByRole('textbox', { name: 'Label', exact: true })).toHaveValue(
+    await expect(page.getByRole('textbox', { name: 'label', exact: true })).toHaveValue(
       'novo',
     );
     const raw = await settled(page, FIEL);
@@ -928,7 +928,7 @@ test.describe('fiel: faithful components', () => {
     // Select the Chip on the canvas (the Tree is closed, as in the crop of R25.17).
     const box = (await page.locator('.canvas-host').boundingBox())!;
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    const label = page.getByRole('textbox', { name: 'Label', exact: true });
+    const label = page.getByRole('textbox', { name: 'label', exact: true });
     await expect(label).toHaveValue('novo');
     await label.fill('novidade');
     await label.press('Enter');
@@ -1016,7 +1016,7 @@ test.describe('fiel-tk: tokens and drawing mode', () => {
       async (line) => {
         await expect(line).toHaveText(NO_OWN_WARNING);
         const pkg = page.getByRole('dialog', { name: /^Package/ });
-        await expect(pkg).toContainText(/51 type\(s\)/);
+        await expect(pkg).toContainText(/61 type\(s\)/);
       },
     );
     await addFromPalette(page, 'Screens', 'Card', 30, 30, M3);
@@ -1043,7 +1043,7 @@ test.describe('fiel-tk: tokens and drawing mode', () => {
         'specs/material3-compose/material3-compose.spec.json',
       ),
     ) as { formatVersion: number; tokens: unknown };
-    expect(spec.formatVersion).toBe(45);
+    expect(spec.formatVersion).toBe(49);
     expect(spec.tokens).toBeTruthy();
     const card = await readFolderText(
       page,
@@ -1696,7 +1696,7 @@ test.describe('fiel-img: the button', () => {
         'specs/material3-compose/material3-compose.spec.json',
       ),
     ) as { formatVersion: number };
-    expect(spec.formatVersion).toBe(45);
+    expect(spec.formatVersion).toBe(49);
     const card = JSON.parse(
       await readFolderText(page, IMG, 'specs/material3-compose/components/card.json'),
     ) as { formatVersion: number };
@@ -2593,15 +2593,15 @@ test.describe('fiel-g3: MC0 to MC4 in the app', () => {
       height: 100,
       background: '#FFFFFF',
     });
-    for (const [x, style] of [
-      [0, 'small'],
-      [150, 'center'],
-      [300, 'medium'],
+    for (const [x, composable] of [
+      [0, 'TopAppBar'],
+      [150, 'CenterAlignedTopAppBar'],
+      [300, 'MediumTopAppBar'],
     ] as const) {
       await addFromPalette(page, 'Lines', 'Top app bar', x, 0);
       await page
-        .getByRole('combobox', { name: 'Style', exact: true })
-        .selectOption(style);
+        .getByRole('combobox', { name: 'composable', exact: true })
+        .selectOption(composable);
     }
     const raw = await settled(page, G3);
     await selectRow(page, 'Lines');
@@ -2645,7 +2645,7 @@ test.describe('fiel-g3: MC0 to MC4 in the app', () => {
     const r1 = await rectOf();
     expect(r1).toEqual({ x: 20, y: 20, width: 120, height: 40 });
     await expectSize(page, 120, 40);
-    const label = page.getByRole('textbox', { name: 'Label', exact: true });
+    const label = page.getByRole('textbox', { name: 'contentText', exact: true });
     const longLabel = Array.from({ length: 20 }, () => 'H').join(' ');
     await label.fill(longLabel);
     await label.press('Enter');
@@ -3585,7 +3585,7 @@ test.describe('fiel-hug: a fill label in a hug frame (HC5)', () => {
     ] as const;
     for (const [i, [name, label, expected]] of chips.entries()) {
       await addFromPalette(page, 'Hug', 'Chip', 20, 10 + 50 * i, M3);
-      await g6TypeField(page, 'Label', label);
+      await g6TypeField(page, 'label', label);
       const afterLabel = await settled(page, G6_HUG);
       const rect = g6Markings(afterLabel)[i]!.rect;
       // the width follows the label by itself, in the same save
@@ -3649,7 +3649,7 @@ test.describe('fiel-hug: a fill label in a hug frame (HC5)', () => {
     const focusOut = async (): Promise<void> => {
       await page.getByRole('heading', { name: 'Details' }).first().click();
     };
-    await g6TypeField(page, 'Label', 'Ok');
+    await g6TypeField(page, 'label', 'Ok');
     expect(await widthOf()).toEqual({ width: 96, label: 'Ok' });
     await focusOut();
     await page.keyboard.press('Control+z');
@@ -3699,8 +3699,8 @@ test.describe('fiel-hug2: two fill labels side by side (the app)', () => {
     ] as const;
     for (const [i, [label, second, expected]] of pairs.entries()) {
       await addFromPalette(page, 'Two', 'Chip', 20, 10 + 50 * i, M3);
-      await g6TypeField(page, 'Label', label);
-      await g6TypeField(page, 'Leading icon description', second);
+      await g6TypeField(page, 'label', label);
+      await g6TypeField(page, 'leadingIconContentDescription', second);
       const raw = await settled(page, G6_HUG2);
       const rect = g6Markings(raw)[i]!.rect;
       expect(rect.height).toBe(40);

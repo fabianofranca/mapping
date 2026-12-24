@@ -1,4 +1,6 @@
 import { isChildAlign, isChildSpan, isChildWeight } from './childLayout';
+import { runChildStep, type CreatedMarking } from './libraryChildMigrations';
+import { consumedKeys, isChildStep, type ChildStep } from './specMigrationChecks';
 import { annotationWithLinked } from './links';
 import { getIn, setIn } from './objectPath';
 import { projectIndex } from './projectIndex';
@@ -19,6 +21,7 @@ import {
   isEmptyValue,
   type ConvertOptions,
 } from './typed';
+import { styleLinkedValue, styleOf } from './styleResolve';
 import { withStyles } from './styles';
 import type {
   Annotation,
@@ -126,6 +129,8 @@ export interface MigrationLoss {
   readonly value?: JsonValue;
   /** The role the child had, in `cleared-role` and `unlinked`. */
   readonly role?: string;
+  /** The type style that loses the value (`annotationId` and `markingId` are `''`: a style has neither). */
+  readonly styleId?: string;
 }
 
 export interface MigrationStepReport {
@@ -146,6 +151,8 @@ export interface MigrationStepReport {
   readonly refs: number;
   /** Children that left the link with the owner (`remove-role` with `unlink`). */
   readonly unlinked: number;
+  /** Markings created (`rows-to-children`, `fields-to-children`, `fields-to-anchor`). */
+  readonly markings: number;
   readonly losses: readonly MigrationLoss[];
 }
 
@@ -155,13 +162,18 @@ export interface MigrationRun {
   readonly steps: readonly MigrationStepReport[];
   /** All the losses, in the order of the steps. */
   readonly losses: readonly MigrationLoss[];
+  /** The markings the steps created, with the parent and slot they were given (the nature pass keeps them). */
+  readonly created: readonly CreatedMarking[];
 }
 
-type Counts = Omit<MigrationStepReport, 'from' | 'to' | 'index' | 'step'>;
+export type StepCounts = Omit<MigrationStepReport, 'from' | 'to' | 'index' | 'step'>;
+type Counts = StepCounts;
 
 interface StepResult {
   readonly project: Project;
   readonly counts: Counts;
+  /** The markings a step that creates them made. */
+  readonly created?: readonly CreatedMarking[];
 }
 
 const NO_COUNTS: Counts = {
@@ -171,11 +183,12 @@ const NO_COUNTS: Counts = {
   deleted: 0,
   refs: 0,
   unlinked: 0,
+  markings: 0,
   losses: [],
 };
 
 /** Empty for the purpose of losses: `isEmptyValue` or a table without rows. */
-function isNothingToLose(value: JsonValue | undefined): boolean {
+export function isNothingToLose(value: JsonValue | undefined): boolean {
   return isEmptyValue(value) || (Array.isArray(value) && value.length === 0);
 }
 
@@ -288,7 +301,7 @@ function applyEdit(
 }
 
 /** Annotations of `specId` whose current type is `typeId` (the ones a step sees). */
-const isOfType = (a: Annotation, specId: string, typeId: string): boolean =>
+export const isOfType = (a: Annotation, specId: string, typeId: string): boolean =>
   a.type?.specId === specId && a.type.typeId === typeId;
 
 /** Rewrites `a.values` with `change`; an annotation without a change comes back the same. */
@@ -296,7 +309,7 @@ function withValues(a: Annotation, values: TypedValues): Annotation {
   return values === a.values ? a : { ...a, values };
 }
 
-function lossBase(a: Annotation, typeId: string) {
+export function lossBase(a: Annotation, typeId: string) {
   return { annotationId: a.id, markingId: a.markingId, typeId };
 }
 
@@ -607,18 +620,58 @@ function simpleFieldIn(
     : null;
 }
 
+/** A linked field stored empty that its style sets is not empty (`resolvedValues`): filling it would override it. */
+function followsStyle(
+  p: Project,
+  a: Annotation,
+  field: SpecSimpleColumn | null,
+): boolean {
+  const style = field ? styleOf(p, a) : undefined;
+  return !!style && !!field && styleLinkedValue(style, field) !== undefined;
+}
+
+/**
+ * Where a step's field ends in the version the project goes to: the later steps of the chain can rename the type or
+ * the field (or a table or object above it), and only that place has the final type to check a value against.
+ */
+function finalPlace(
+  later: readonly SpecMigrationStep[],
+  type: string,
+  field: string,
+): { type: string; field: string } {
+  let place = { type, field };
+  for (const s of later) {
+    if (s.op === 'rename-type' && s.from === place.type) place = { ...place, type: s.to };
+    if (s.op === 'rename-field' && s.type === place.type) {
+      place = { ...place, field: renamedRef(place.field, s.from, s.to) };
+    }
+  }
+  return place;
+}
+
+/** `ref` after `from` became `to`: itself, or a path below it. */
+const renamedRef = (ref: string, from: string, to: string): string =>
+  ref === from || ref.startsWith(`${from}.`) ? to + ref.slice(from.length) : ref;
+
 function fillField(
   p: Project,
   specId: string,
   next: Spec,
   step: Extract<SpecMigrationStep, { op: 'fill-field' }>,
+  later: readonly SpecMigrationStep[],
 ): StepResult {
   const target = parseTarget(step.field);
-  const field = simpleFieldIn(next, step.type, target);
+  const place = finalPlace(later, step.type, step.field);
+  const field = simpleFieldIn(next, place.type, parseTarget(place.field));
   const losses: MigrationLoss[] = [];
+  // A style sets top-level fields only: a row's or an object's cell never follows one.
+  // The values and the styles still use this step's key, not the final one.
+  const linked =
+    field && target.parents.length === 0 ? { ...field, key: target.key } : null;
   return mapAnnotations(p, specId, step.type, losses, (a) =>
     editCells(a.values ?? {}, target, (value, rowId) => {
-      if (isEmptyValue(value)) return { set: step.default };
+      if (isEmptyValue(value))
+        return followsStyle(p, a, linked) ? undefined : { set: step.default };
       // Only what is worth nothing in the field's type is replaced; `unknown-option` stays pending.
       if (field && checkSimpleValue(field, value as JsonValue) === 'invalid-value') {
         losses.push({
@@ -647,7 +700,10 @@ function matchesWhenValue(
   return stored === want;
 }
 
-function matchesWhen(values: TypedValues, when: CopyFieldWhen | undefined): boolean {
+export function matchesWhen(
+  values: TypedValues,
+  when: CopyFieldWhen | undefined,
+): boolean {
   if (!when) return true;
   return Object.entries(when).every(([key, want]) => {
     const stored = values[key];
@@ -1113,6 +1169,7 @@ function runAnnotationStep(
   next: Spec,
   step: SpecMigrationStep,
   options: ConvertOptions,
+  later: readonly SpecMigrationStep[] = [],
 ): StepResult {
   if (isRoleStep(step)) return runRoleStep(p, next.id, step);
   switch (step.op) {
@@ -1127,7 +1184,7 @@ function runAnnotationStep(
     case 'map-values':
       return mapValues(p, next.id, step);
     case 'fill-field':
-      return fillField(p, next.id, next, step);
+      return fillField(p, next.id, next, step, later);
     case 'copy-field':
       return copyField(p, next.id, step);
     default:
@@ -1141,9 +1198,19 @@ function runRestStep(
   next: Spec,
   step: Extract<
     SpecMigrationStep,
-    { op: 'add-field' | 'field-to-marking' | 'custom-columns' | 'section-rows' }
+    {
+      op:
+        | 'add-field'
+        | 'field-to-marking'
+        | 'custom-columns'
+        | 'section-rows'
+        | 'rows-to-children'
+        | 'fields-to-children'
+        | 'fields-to-anchor';
+    }
   >,
 ): StepResult {
+  if (isChildStep(step)) return runChildStep(p, next, step);
   if (step.op === 'field-to-marking') return fieldToMarking(p, next.id, step);
   // `add-field`: the field enters, or comes back; no value moves (an earlier `remove-field` already cleared the old ones).
   if (step.op === 'add-field') return { project: p, counts: NO_COUNTS };
@@ -1213,14 +1280,66 @@ function runStyleStep(
   );
 }
 
+/**
+ * The type styles after a step that creates markings: the keys it consumed leave them, and a non-empty one is a
+ * `removed-field` loss (a style has no marking to carry it to).
+ */
+function runChildStyleStep(
+  p: Project,
+  next: Spec,
+  step: ChildStep,
+  options: ConvertOptions,
+): { project: Project; losses: MigrationLoss[] } {
+  const own = (p.styles ?? []).filter(
+    (s) => s.type.specId === next.id && s.type.typeId === step.type,
+  );
+  const losses = own.flatMap((style) =>
+    consumedKeys(step).flatMap((key): MigrationLoss[] => {
+      const value = style.values[key];
+      return value === undefined || isNothingToLose(value)
+        ? []
+        : [
+            {
+              reason: 'removed-field',
+              annotationId: '',
+              markingId: '',
+              styleId: style.id,
+              typeId: step.type,
+              field: key,
+              value,
+            },
+          ];
+    }),
+  );
+  const project = consumedKeys(step).reduce(
+    (q, field) =>
+      runStyleStep(q, next, { op: 'remove-field', type: step.type, field }, options),
+    p,
+  );
+  return { project, losses };
+}
+
 function runStep(
   p: Project,
   next: Spec,
   step: SpecMigrationStep,
   options: ConvertOptions,
+  later: readonly SpecMigrationStep[],
 ): StepResult {
-  const result = runAnnotationStep(p, next, step, options);
-  return { ...result, project: runStyleStep(result.project, next, step, options) };
+  if (!isChildStep(step)) {
+    const result = runAnnotationStep(p, next, step, options, later);
+    return { ...result, project: runStyleStep(result.project, next, step, options) };
+  }
+  const result = runChildStep(p, next, step, later);
+  const styles = runChildStyleStep(result.project, next, step, options);
+  return {
+    ...result,
+    project: styles.project,
+    counts: {
+      ...result.counts,
+      losses: [...result.counts.losses, ...styles.losses],
+    },
+  };
 }
 
 /**
@@ -1235,11 +1354,16 @@ export function runLibraryMigrations(
   options: ConvertOptions = {},
 ): MigrationRun {
   const reports: MigrationStepReport[] = [];
+  const created: CreatedMarking[] = [];
   let project = p;
-  for (const migration of migrationChain(next, from) ?? []) {
+  const chain = migrationChain(next, from) ?? [];
+  const all = chain.flatMap((migration) => migration.steps);
+  let at = 0;
+  for (const migration of chain) {
     migration.steps.forEach((step, index) => {
-      const result = runStep(project, next, step, options);
+      const result = runStep(project, next, step, options, all.slice(++at));
       project = result.project;
+      created.push(...(result.created ?? []));
       reports.push({
         from: migration.from,
         to: migration.to,
@@ -1249,5 +1373,10 @@ export function runLibraryMigrations(
       });
     });
   }
-  return { project, steps: reports, losses: reports.flatMap((r) => r.losses) };
+  return {
+    project,
+    steps: reports,
+    losses: reports.flatMap((r) => r.losses),
+    created,
+  };
 }

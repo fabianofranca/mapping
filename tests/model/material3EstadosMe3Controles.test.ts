@@ -58,7 +58,7 @@ function interactionSuite({ id, states, same = [], variants, examples }: Suite) 
     it('is an optional enum with the token options, default none, outside the code', () => {
       expect(field).toMatchObject({
         key: 'interaction',
-        label: 'Interaction',
+        label: 'interaction',
         type: 'enum',
         default: 'none',
         options: ['none', ...states],
@@ -233,8 +233,8 @@ describe('switch (SwitchTokens.kt)', () => {
     variants: [
       { label: 'Wi-Fi', checked: 'false' },
       { label: 'Wi-Fi', checked: 'true' },
-      { label: 'Wi-Fi', checked: 'true', thumbIcon: 'true' },
-      { label: 'Wi-Fi', checked: 'false', thumbIcon: 'true' },
+      { label: 'Wi-Fi', checked: 'true', thumbContent: 'true' },
+      { label: 'Wi-Fi', checked: 'false', thumbContent: 'true' },
     ],
     examples: { hovered: 'Hovered', focused: 'Focused', pressed: 'Pressed' },
   });
@@ -272,10 +272,11 @@ describe('switch (SwitchTokens.kt)', () => {
           );
       }
       expect(
-        handle({ checked: 'false', thumbIcon: 'true', interaction: 'none' }, mode)?.width,
+        handle({ checked: 'false', thumbContent: 'true', interaction: 'none' }, mode)
+          ?.width,
       ).toBe(24);
       expect(
-        handle({ checked: 'false', thumbIcon: 'true', interaction: 'pressed' }, mode)
+        handle({ checked: 'false', thumbContent: 'true', interaction: 'pressed' }, mode)
           ?.width,
       ).toBe(28);
     }
@@ -309,10 +310,10 @@ describe('slider (SliderTokens.kt)', () => {
     // HoverHandleWidth (4) is the usual width and no color token changes on mouse over.
     same: ['hovered'],
     variants: [
-      { type: 'single', value: '0.5' },
-      { type: 'single', value: '0.4', steps: '4' },
-      { type: 'single', value: '0' },
-      { type: 'range', valueStart: '0.2', valueEnd: '0.8' },
+      { composable: 'Slider', value: '0.5' },
+      { composable: 'Slider', value: '0.4', steps: '4' },
+      { composable: 'Slider', value: '0' },
+      { composable: 'RangeSlider', valueStart: '0.2', valueEndInclusive: '0.8' },
     ],
     examples: { hovered: 'Hovered', focused: 'Focused', pressed: 'Pressed' },
   });
@@ -322,16 +323,28 @@ describe('slider (SliderTokens.kt)', () => {
 
   it('with focus or pressed the handle goes from 4 to 2 (FocusHandleWidth and PressedHandleWidth)', () => {
     for (const mode of MODES) {
-      expect(handleWidths({ type: 'single', interaction: 'none' }, mode)).toEqual([4]);
-      expect(handleWidths({ type: 'single', interaction: 'hovered' }, mode)).toEqual([4]);
-      expect(handleWidths({ type: 'single', interaction: 'focused' }, mode)).toEqual([2]);
-      expect(handleWidths({ type: 'single', interaction: 'pressed' }, mode)).toEqual([2]);
+      expect(handleWidths({ composable: 'Slider', interaction: 'none' }, mode)).toEqual([
+        4,
+      ]);
+      expect(
+        handleWidths({ composable: 'Slider', interaction: 'hovered' }, mode),
+      ).toEqual([4]);
+      expect(
+        handleWidths({ composable: 'Slider', interaction: 'focused' }, mode),
+      ).toEqual([2]);
+      expect(
+        handleWidths({ composable: 'Slider', interaction: 'pressed' }, mode),
+      ).toEqual([2]);
     }
   });
 
   it('in the range only the end handle (the single one) narrows; the start one stays at 4', () => {
     for (const mode of MODES) {
-      const base = { type: 'range', valueStart: '0.2', valueEnd: '0.8' };
+      const base = {
+        composable: 'RangeSlider',
+        valueStart: '0.2',
+        valueEndInclusive: '0.8',
+      };
       expect(handleWidths({ ...base, interaction: 'none' }, mode).sort()).toEqual([4, 4]);
       expect(handleWidths({ ...base, interaction: 'pressed' }, mode).sort()).toEqual([
         2, 4,
@@ -342,7 +355,10 @@ describe('slider (SliderTokens.kt)', () => {
   it('disabled keeps the 4 handle', () => {
     for (const mode of MODES)
       expect(
-        handleWidths({ type: 'single', enabled: 'false', interaction: 'pressed' }, mode),
+        handleWidths(
+          { composable: 'Slider', enabled: 'false', interaction: 'pressed' },
+          mode,
+        ),
       ).toEqual([4]);
   });
 
@@ -351,7 +367,7 @@ describe('slider (SliderTokens.kt)', () => {
       for (const value of ['0.5', '1', '0']) {
         const centers = (interaction: string) => {
           const root = drawer('slider')(
-            { type: 'single', value, interaction },
+            { composable: 'Slider', value, interaction },
             mode,
           ).root;
           const [node] = allNodes(root).filter(

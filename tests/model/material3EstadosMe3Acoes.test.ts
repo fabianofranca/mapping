@@ -72,7 +72,7 @@ function checkField(id: string, descriptionPattern: RegExp) {
   const field = type.fields.find((f) => f.key === 'interaction');
   expect(field).toMatchObject({
     key: 'interaction',
-    label: 'Interaction',
+    label: 'interaction',
     type: 'enum',
     default: 'none',
     options: ['none', 'hovered', 'focused', 'pressed'],
@@ -107,7 +107,7 @@ function checkExamples(id: string) {
 
 describe.each(['fab', 'extended-fab'])('%s: interaction field', (id) => {
   const base: Record<string, string> =
-    id === 'fab' ? { icon: 'add' } : { text: 'Create', icon: 'add' };
+    id === 'fab' ? { content: 'add' } : { text: 'Create', icon: 'add' };
 
   it('is an optional enum with the token options, default none, outside the code and the variants', () => {
     checkField(id, /no enabled|no disabled state/i);
@@ -209,6 +209,11 @@ describe('extended-fab: collapsed and text only', () => {
 });
 
 const BUTTON_STYLES = ['standard', 'filled', 'tonal', 'outlined'] as const;
+/** The Compose function the `composable` field names for a style of the icon button or of the toggle one. */
+const composableOf = (id: string, style: (typeof BUTTON_STYLES)[number]): string =>
+  `${{ standard: '', filled: 'Filled', tonal: 'FilledTonal', outlined: 'Outlined' }[style]}${
+    id === 'icon-button' ? 'IconButton' : 'IconToggleButton'
+  }`;
 const BUTTON_LAYER: Record<(typeof BUTTON_STYLES)[number], string> = {
   standard: 'on-surface-variant',
   filled: 'on-primary',
@@ -232,12 +237,20 @@ describe('icon-button: interaction field', () => {
     (style, mode) => {
       const none = json(
         'icon-button',
-        { icon: 'edit', style, interaction: 'none' },
+        {
+          content: 'edit',
+          composable: composableOf('icon-button', style),
+          interaction: 'none',
+        },
         mode,
       );
       const t = tokensOf(mode);
       for (const interaction of STATES) {
-        const values = { icon: 'edit', style, interaction };
+        const values = {
+          content: 'edit',
+          composable: composableOf('icon-button', style),
+          interaction,
+        };
         expect(draw('icon-button', values, mode).warnings).toEqual([]);
         expect(json('icon-button', values, mode), `${style} ${interaction}`).not.toBe(
           none,
@@ -248,7 +261,15 @@ describe('icon-button: interaction field', () => {
         });
       }
       expect(
-        layer('icon-button', { icon: 'edit', style, interaction: 'none' }, mode),
+        layer(
+          'icon-button',
+          {
+            content: 'edit',
+            composable: composableOf('icon-button', style),
+            interaction: 'none',
+          },
+          mode,
+        ),
       ).toBe(undefined);
     },
   );
@@ -257,12 +278,25 @@ describe('icon-button: interaction field', () => {
     '%s: with enabled false the interaction draws nothing',
     (style) => {
       for (const mode of MODES) {
-        const off = json('icon-button', { icon: 'edit', style, enabled: 'false' }, mode);
+        const off = json(
+          'icon-button',
+          {
+            content: 'edit',
+            composable: composableOf('icon-button', style),
+            enabled: 'false',
+          },
+          mode,
+        );
         for (const interaction of STATES) {
           expect(
             json(
               'icon-button',
-              { icon: 'edit', style, enabled: 'false', interaction },
+              {
+                content: 'edit',
+                composable: composableOf('icon-button', style),
+                enabled: 'false',
+                interaction,
+              },
               mode,
             ),
             `${style} ${interaction}`,
@@ -277,7 +311,15 @@ describe('icon-button: interaction field', () => {
       for (const interaction of STATES) {
         expect(
           shadows(
-            draw('icon-button', { icon: 'edit', style, interaction }, 'light').root,
+            draw(
+              'icon-button',
+              {
+                content: 'edit',
+                composable: composableOf('icon-button', style),
+                interaction,
+              },
+              'light',
+            ).root,
           ),
         ).toEqual([]);
       }
@@ -285,8 +327,11 @@ describe('icon-button: interaction field', () => {
     const outline = (interaction: string) =>
       JSON.stringify(
         byName(
-          draw('icon-button', { icon: 'edit', style: 'outlined', interaction }, 'light')
-            .root,
+          draw(
+            'icon-button',
+            { content: 'edit', composable: 'OutlinedIconButton', interaction },
+            'light',
+          ).root,
           NAMES.outline,
         ),
       );
@@ -321,11 +366,24 @@ describe('icon-toggle-button: interaction field', () => {
   it.each(cases)(
     '%s checked=%s (%s): hovered, focused and pressed differ from none, with the selection layer',
     (style, checked, mode) => {
-      const none = json('icon-toggle-button', { icon: 'favorite', style, checked }, mode);
+      const none = json(
+        'icon-toggle-button',
+        {
+          content: 'favorite',
+          composable: composableOf('icon-toggle-button', style),
+          checked,
+        },
+        mode,
+      );
       const t = tokensOf(mode);
       const [on, off] = TOGGLE_LAYER[style];
       for (const interaction of STATES) {
-        const values = { icon: 'favorite', style, checked, interaction };
+        const values = {
+          content: 'favorite',
+          composable: composableOf('icon-toggle-button', style),
+          checked,
+          interaction,
+        };
         expect(draw('icon-toggle-button', values, mode).warnings).toEqual([]);
         expect(
           json('icon-toggle-button', values, mode),
@@ -342,7 +400,12 @@ describe('icon-toggle-button: interaction field', () => {
   it.each(cases)(
     '%s checked=%s (%s): with enabled false the interaction draws nothing',
     (style, checked, mode) => {
-      const base = { icon: 'favorite', style, checked, enabled: 'false' };
+      const base = {
+        content: 'favorite',
+        composable: composableOf('icon-toggle-button', style),
+        checked,
+        enabled: 'false',
+      };
       const off = json('icon-toggle-button', base, mode);
       for (const interaction of STATES) {
         expect(json('icon-toggle-button', { ...base, interaction }, mode)).toBe(off);
@@ -356,7 +419,12 @@ describe('icon-toggle-button: interaction field', () => {
         byName(
           draw(
             'icon-toggle-button',
-            { icon: 'favorite', style: 'outlined', checked, interaction },
+            {
+              content: 'favorite',
+              composable: 'OutlinedIconToggleButton',
+              checked,
+              interaction,
+            },
             'light',
           ).root,
           NAMES.outline,

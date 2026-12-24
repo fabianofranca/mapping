@@ -15,6 +15,7 @@ import { deserialize, type Project } from '../src/model';
 import { TOOL_WINDOWS, WINDOW_NUMBER, type ToolWindowId } from '../src/store/toolWindows';
 import { renderTokensCss } from '../src/theme/tokens';
 import { GUIDE_MESSAGES, NAMES, type GuideMessages } from './guide/messages';
+import { EXAMPLE_SPECS } from './exampleProject.mjs';
 import { EXAMPLE_DIR } from './guide/exampleDir';
 import type { GuideLocale } from './guide/pickLocale';
 
@@ -49,11 +50,31 @@ function arrivalName(project: Project, rootId: string): string {
   return '';
 }
 
+/**
+ * Text of the specializations the example uses, by their `specs/` path, read from their sources in the
+ * repository. The model needs them to know which markings are materialized (the children of a slot).
+ */
+function exampleSpecs(root: string, mapping: string): Map<string, string> {
+  const { specializations } = JSON.parse(mapping) as {
+    specializations: { file: string }[];
+  };
+  return new Map(
+    specializations.map(({ file }) => {
+      const path = file.slice('specs/'.length);
+      const entry = EXAMPLE_SPECS.find(
+        (s) => path === s.target || path.startsWith(`${s.target}/`),
+      );
+      if (!entry) throw new Error(`${file}: not in the example's specializations`);
+      const source = join(root, entry.source, path.slice(entry.target.length));
+      return [file, readFileSync(source, 'utf8')];
+    }),
+  );
+}
+
 /** What the page knows of the project: the subset of `mapping.json` that it draws and inspects. */
 function guideData(root: string): unknown {
-  const parsed = deserialize(
-    readFileSync(join(root, EXAMPLE_DIR, 'mapping.json'), 'utf8'),
-  );
+  const mapping = readFileSync(join(root, EXAMPLE_DIR, 'mapping.json'), 'utf8');
+  const parsed = deserialize(mapping, undefined, exampleSpecs(root, mapping));
   if (!parsed.ok) {
     throw new Error(`${EXAMPLE_DIR}/mapping.json invalid: ${parsed.error.code}`);
   }

@@ -8,10 +8,10 @@ Annotation type: `checkbox` (Components layer).
 
 | Key           | Label       | Type   | Required | Options                                 | Default     | Description                                                                                                                                                                                            |
 | ------------- | ----------- | ------ | -------- | --------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `label`       | Label       | string | no       |                                         |             | Text next to the box (the Checkbox itself has no label).                                                                                                                                               |
-| `state`       | State       | enum   | no       | `unchecked`, `checked`, `indeterminate` | `unchecked` | unchecked, checked or indeterminate (TriStateCheckbox).                                                                                                                                                |
-| `enabled`     | Enabled     | enum   | no       | `true`, `false`                         | `true`      | false disables the box.                                                                                                                                                                                |
-| `interaction` | Interaction | enum   | no       | `none`, `hovered`, `focused`, `pressed` | `none`      | Still appearance of the interaction state: hovered, focused or pressed; none = no state layer. Only changes the drawing, does not enter the code. With enabled false it draws nothing (disabled wins). |
+| `label`       | label       | string | no       |                                         |             | Text next to the box (the Checkbox itself has no label).                                                                                                                                               |
+| `state`       | state       | enum   | no       | `unchecked`, `checked`, `indeterminate` | `unchecked` | unchecked, checked or indeterminate (TriStateCheckbox).                                                                                                                                                |
+| `enabled`     | enabled     | enum   | no       | `true`, `false`                         | `true`      | false disables the box.                                                                                                                                                                                |
+| `interaction` | interaction | enum   | no       | `none`, `hovered`, `focused`, `pressed` | `none`      | Still appearance of the interaction state: hovered, focused or pressed; none = no state layer. Only changes the drawing, does not enter the code. With enabled false it draws nothing (disabled wins). |
 
 ## Compose
 
@@ -19,10 +19,10 @@ Annotation type: `checkbox` (Components layer).
 - File (`path`): `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Checkbox.kt`
 - The `state` field chooses the symbol; values without their own case use the base one.
 
-| `state`                       | Symbol             |
-| ----------------------------- | ------------------ |
-| `unchecked`, `checked` (base) | `Checkbox`         |
-| `indeterminate`               | `TriStateCheckbox` |
+| `state`                       | state         |
+| ----------------------------- | ------------- |
+| `unchecked`, `checked` (base) | `Checkbox`    |
+| `indeterminate`               | indeterminate |
 
 How the annotation becomes the call (the values below are examples; the parameter names and expressions are those of `params` and `values` in the `code`):
 
@@ -86,7 +86,7 @@ The field chooses the still appearance of a state, as `enabled` chooses the disa
 - No animated ripple, no transition between states and no animation of the check stroke (`checkDrawFraction`): the drawing is a still frame of the final state. Compose defines no focus ring for this type in the pinned commit (none of its `*Tokens.kt` carries `FocusIndicatorColor`): none is drawn.
 - No error state, in Compose either: `CheckboxTokens.kt` defines the `Error` roles (`SelectedError*` and `UnselectedError*`, lines 34 to 44 and 61 to 67), but `Checkbox` and `TriStateCheckbox` have no error parameter and nothing in `Checkbox.kt` reads them at the pinned commit; an error look goes through `colors`.
 - The radius 2 comes from the token `corner-checkbox` (`compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/CheckboxTokens.kt`, line 26: `ContainerShape = RoundedCornerShape(2.0.dp)`); `corner-extra-small` is 4.
-- The drawing is as wide as the container and 48 high (`sizing` height 48), with a 48 by 48 frame of the minimum touch target at its left. With `onClick = null` Compose measures only 24 by 24.
+- The drawing hugs: the 48 by 48 frame of the minimum touch target and, with a `label`, the label beside it, as Compose measures a `Checkbox` with `onCheckedChange` (only with `onCheckedChange = null` does it measure 24 by 24).
 - The label at 0.38 when disabled is a drawing convention: Compose's `Text` inherits the content color and does not fade on its own.
 
 **Accessibility** (stage #1081; the unit is the dp, 1 dp = 1 component unit): the type has `accessibility.role` `checkbox` and reads the accessible name from the `label` field. It declares `touchTarget` `expanded` (48 × 48, inherited from the root): Compose enlarges the touch area to the minimum with `minimumInteractiveComponentSize`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Checkbox.kt` (line 297); the role is `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Checkbox.kt` (line 283: `Role.Checkbox`). The overlap of the expanded touch areas between neighbors is audited (`touch-target-overlap`).

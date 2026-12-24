@@ -50,7 +50,7 @@ describe('M2 group A — box', () => {
     const drawing = drawIn(
       catalog,
       entryOf('box'),
-      { padding: 16, width: 'fill', height: 'fixed' },
+      { padding: 16, width: 'fillMaxWidth', height: 'fixed' },
       'light',
     );
     const slot = drawing.root.children[0]!;
@@ -100,7 +100,10 @@ describe.each([
     );
     expect(slotLayoutOf(id, { [cross]: crossCenter }).align).toBe('center');
     expect(slotLayoutOf(id, { [cross]: crossEnd }).align).toBe('end');
-    const spaced = slotLayoutOf(id, { spacing: 8, padding: 16 });
+    const spaced = slotLayoutOf(id, {
+      [id === 'row' ? 'horizontalArrangementSpacedBy' : 'verticalArrangementSpacedBy']: 8,
+      padding: 16,
+    });
     expect(spaced.gap).toBe(8);
     expect(spaced.padding).toEqual({ top: 16, right: 16, bottom: 16, left: 16 });
   });

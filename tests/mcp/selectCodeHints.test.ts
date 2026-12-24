@@ -91,7 +91,8 @@ describe('get_code_hints with `select`', () => {
       const full = await text('get_code_hints', args);
       const tree = await text('get_code_hints', { ...args, select: { tree: true } });
       const doc = JSON.parse(tree) as Doc;
-      expect(Object.keys(doc)).toEqual(['tree']);
+      // Decision 30 of #5493: a tree-only selection also brings the notices of the types in the tree.
+      expect(Object.keys(doc).filter((k) => k !== 'treeNotices')).toEqual(['tree']);
       expect(doc.tree).toEqual((JSON.parse(full) as Doc).tree);
       console.info(
         `get_code_hints ${container}/${name}: full ${full.length} bytes, tree ${tree.length} bytes`,
@@ -105,7 +106,9 @@ describe('get_code_hints with `select`', () => {
     const args = { ref, platform: 'compose' };
     const full = await text('get_code_hints', args);
     const tree = await text('get_code_hints', { ...args, select: { tree: true } });
-    expect(Object.keys(JSON.parse(tree) as Doc)).toEqual(['tree']);
+    expect(
+      Object.keys(JSON.parse(tree) as Doc).filter((k) => k !== 'treeNotices'),
+    ).toEqual(['tree']);
     expect(tree.length).toBeLessThan(full.length);
   });
 

@@ -71,3 +71,50 @@ describe('EX6 — the text of the old slider enum in the migration to number', (
     expect(valuesOf(out.project, 'S2').value).toBe(0.5);
   });
 });
+
+// Retest finding M7 (#5896): in the real package, the `fill-field` of `valueEnd` is followed by a later
+// `rename-field` to `valueEndInclusive`; the text had to be checked against the field's final type.
+describe('EX6 — fill-field before a later rename of the field', () => {
+  it.each([
+    ['1→2→3', { from: 'valueEnd', to: 'valueEndInclusive', type: 'slider' }],
+    ['after the type is renamed', { from: 'slider', to: 'range', type: null }],
+  ])('%s swaps the old enum text for the default and reports it', (_case, rename) => {
+    const renamed = rename.type === null;
+    const finalType: SpecAnnotationType = renamed
+      ? { ...sliderNew, id: 'range' }
+      : {
+          ...sliderNew,
+          fields: sliderNew.fields.map((f) =>
+            f.key === 'valueEnd' ? { ...f, key: 'valueEndInclusive' } : f,
+          ),
+        };
+    const later: SpecMigrationStep = renamed
+      ? { op: 'rename-type', from: 'slider', to: 'range' }
+      : { op: 'rename-field', type: 'slider', from: rename.from, to: rename.to };
+    const p = libProject(libSpec(1, { c: [sliderOld] }), [
+      {
+        id: 'S1',
+        type: 'slider',
+        values: { value: '0.3', valueStart: '0.2', valueEnd: '0.9' },
+      },
+    ]);
+    const next = libSpec(
+      3,
+      { c: [finalType] },
+      {
+        migrations: [
+          { from: 1, to: 2, steps },
+          { from: 2, to: 3, steps: [later] },
+        ],
+      },
+    );
+    const out = runLibraryMigrations(p, next, 1, { newId: idGen('N') });
+    const key = renamed ? 'valueEnd' : 'valueEndInclusive';
+    expect(valuesOf(out.project, 'S1')[key]).toBe(0.8);
+    expect(out.losses.map((l) => [l.reason, l.value])).toEqual([
+      ['replaced-value', '0.3'],
+      ['replaced-value', '0.2'],
+      ['replaced-value', '0.9'],
+    ]);
+  });
+});

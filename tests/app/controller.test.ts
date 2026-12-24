@@ -570,8 +570,8 @@ describe('import zip', () => {
     expect(current.unexported.value).toBe(false);
     const project = current.session.store.project.value;
     expect(project?.containers).toHaveLength(4);
-    expect(project?.markings).toHaveLength(32);
-    expect(project?.annotations).toHaveLength(42);
+    expect(project?.markings).toHaveLength(37);
+    expect(project?.annotations).toHaveLength(47);
     expect(current.session.proposals.list.value).toHaveLength(1);
     // R11.4: opens with no pending item beyond the ones that depend on the text measurer (no `style` option left
     // over from the specialization's `title`/`body`/`caption` options). The example was laid out with the

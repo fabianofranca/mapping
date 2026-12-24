@@ -28,7 +28,7 @@ const topBar = { type: T('top-app-bar'), slot: 'topBar', values: { title: 'Title
 const content = {
   type: T('lazy-column'),
   slot: 'content',
-  values: { width: 'fill', height: 'fill' },
+  values: { width: 'fillMaxWidth', height: 'fillMaxHeight' },
 };
 const bottom = (type: string) => ({ type: T(type), slot: 'bottomBar' });
 
@@ -41,7 +41,7 @@ function screen(children: unknown[]): unknown[] {
       at: { x: 0, y: 0 },
       tree: {
         type: T('scaffold'),
-        values: { width: 'fill', height: 'fill' },
+        values: { width: 'fillMaxWidth', height: 'fillMaxHeight' },
         children,
       },
     },

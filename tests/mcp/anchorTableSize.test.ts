@@ -24,7 +24,8 @@ import { NOW } from '../model/fixtures';
 import { projectWithLayer } from '../support/projectWithLayer';
 
 // CL1, finding 1.2 (#1890): an anchored `dropdown-menu` created without `rect` is born at the size of the drawing
-// with the rows the batch itself provides (the `items` table), not that of the empty menu (112 × 16).
+// with the rows the batch itself provides (the menu items, child markings since A5 of #5493), not that of the
+// empty menu (112 × 16).
 
 const LIBRARY = resolve('libraries/material3-compose');
 const IMAGE = 'bbbbbbbb-0000-4000-8000-000000000001';
@@ -80,17 +81,24 @@ const batchOf = (menuExtra: Record<string, unknown>): Operation[] => [
     annotation: {
       type: 'material3-compose/dropdown-menu',
       values: {
-        style: 'menu',
+        composable: 'DropdownMenu',
         expanded: 'true',
-        items: [
-          { text: 'Edit', leadingIcon: 'edit' },
-          { text: 'Share', leadingIcon: 'share' },
-          { text: 'Delete', leadingIcon: 'delete' },
-        ],
       },
     },
     ...menuExtra,
   } as Operation,
+  ...['edit', 'share', 'delete'].map(
+    (icon) =>
+      ({
+        op: 'create_marking',
+        container: IMAGE,
+        inside: '$menu',
+        annotation: {
+          type: 'material3-compose/dropdown-menu-item',
+          values: { text: icon, leadingIcon: icon },
+        },
+      }) as Operation,
+  ),
 ];
 
 const menuRect = (r: BatchResult) =>
@@ -117,7 +125,7 @@ describe('create_marking without rect: the size includes the rows of the batch i
       ],
       io,
     );
-    expect(again.steps[2]!.description).toContain('nothing changes');
+    expect(again.steps.at(-1)!.description).toContain('nothing changes');
   }, 30_000);
 });
 
@@ -194,7 +202,7 @@ describe('create_marking: the preview only fills in what the batch does not prov
         make('$sn', 'snackbar', { message: 'Hi', actionLabel: '' }),
         make('$cd', 'card', {
           title: 'Title',
-          style: 'elevated',
+          composable: 'ElevatedCard',
           subtitle: '',
           supportingText: '',
           media: '',

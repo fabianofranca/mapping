@@ -28,7 +28,7 @@ type Expected = { role: string; label?: string[]; required?: false };
 
 /** Decision 11: role and label per type (`icon-toggle-button` is `checkbox`: `Role.Checkbox` in `IconButton.kt`). */
 const ROLES: Record<string, Expected> = {
-  button: { role: 'button', label: ['label'] },
+  button: { role: 'button', label: ['contentText'] },
   'extended-fab': { role: 'button', label: ['text'] },
   fab: { role: 'button', label: ['contentDescription'] },
   'icon-button': { role: 'button', label: ['contentDescription'] },
@@ -49,13 +49,40 @@ const ROLES: Record<string, Expected> = {
   'short-navigation-bar': { role: 'navigation' },
   'navigation-rail': { role: 'navigation' },
   'navigation-drawer': { role: 'navigation' },
+  // A4 of #5493: each destination is a child marking, so the old `items` row part became the role of its own type
+  ...Object.fromEntries(
+    [
+      ...['navigation-bar-item', 'short-navigation-bar-item', 'navigation-rail-item'],
+      ...['wide-navigation-rail-item', 'navigation-drawer-item'],
+    ].map((id): [string, Expected] => [
+      id,
+      { role: 'tab', label: ['label', 'iconContentDescription'] },
+    ]),
+  ),
 };
+
+// A5 of #5493: tabs, segments and menu items are child markings, each with its own role.
+for (const id of ['tab', 'leading-icon-tab'])
+  ROLES[id] = { role: 'tab', label: ['text', 'iconContentDescription'] };
+ROLES['segmented-button-item'] = {
+  role: 'radio',
+  label: ['label', 'iconContentDescription'],
+};
+ROLES['dropdown-menu-item'] = { role: 'menuitem', label: ['text'] };
 
 /** Types that the audit does not read by themselves (they have no `role`; their parts, if any, are still audited). */
 const NO_ROLE = [
   ...['tabs', 'dropdown-menu', 'segmented-button', 'top-app-bar', 'bottom-app-bar'],
   ...['swipe-to-dismiss', 'bottom-sheet', 'snackbar', 'tooltip', 'badge', 'card'],
-  ...['list-item', 'date-picker', 'time-picker', 'carousel', 'pull-to-refresh', 'text'],
+  ...[
+    'list-item',
+    'date-picker',
+    'time-picker',
+    'carousel',
+    'carousel-item',
+    'pull-to-refresh',
+    'text',
+  ],
   ...['divider', 'scaffold', 'surface', 'box', 'row', 'column', 'lazy-column'],
   ...['lazy-row', 'lazy-vertical-grid', 'flow-row', 'spacer', 'horizontal-pager'],
   'transition', // B4: an arrow-only type, so it has no role
@@ -76,104 +103,94 @@ type ExpectedPart = {
   required?: false;
 };
 
-const field = (key: string, role: string, required?: false): ExpectedPart => ({
+/** The label field of an icon field, `<field>ContentDescription` as Compose names it (B2 and B3 of #5493). */
+const descriptionKey = (key: string): string => `${key}ContentDescription`;
+const field = (
+  key: string,
+  role: string,
+  required?: false,
+  label = descriptionKey(key),
+): ExpectedPart => ({
   id: key,
   when: key,
   role,
-  label: [`${key}Description`],
+  label: [label],
   ...(required === undefined ? {} : { required }),
 });
-const row = (
-  id: string,
-  table: string,
-  role: string,
-  columns: string[],
-): ExpectedPart => ({
-  id,
-  when: table,
-  role,
-  label: columns.map((c) => `${table}.${c}`),
-});
-const NAVIGATION_ITEM = row('item', 'items', 'tab', ['label', 'iconDescription']);
-
-/** Decision 11: the parts by field and by table row. */
+/** Decision 11: the parts by field. */
 const PARTS: Record<string, ExpectedPart[]> = {
-  'top-app-bar': ['navigationIcon', 'actionIcon1', 'actionIcon2'].map((k) =>
-    field(k, 'button'),
-  ),
+  // B3 (#5565): the action icons are `icon-button` children of the `actions` slot.
+  'top-app-bar': [field('navigationIcon', 'button')],
+  // B2 (#5564): the action icons are `icon-button` children of the `actions` slot, so only the FAB stays a part.
   'bottom-app-bar': [
-    ...['actionIcon1', 'actionIcon2', 'actionIcon3', 'actionIcon4'],
-    'floatingActionButton',
-  ].map((k) => field(k, 'button')),
+    field(
+      'floatingActionButton',
+      'button',
+      undefined,
+      'floatingActionButtonContentDescription',
+    ),
+  ],
   'text-field': [field('leadingIcon', 'image', false), field('trailingIcon', 'button')],
   'secure-text-field': [
     field('leadingIcon', 'image', false),
     field('trailingIcon', 'button'),
   ],
   'search-bar': [field('leadingIcon', 'image', false), field('trailingIcon', 'button')],
-  chip: [field('leadingIcon', 'image', false), field('trailingIcon', 'image', false)],
-  switch: [field('thumbIcon', 'image', false)],
-  'swipe-to-dismiss': [field('icon', 'image', false)],
+  chip: [
+    field('leadingIcon', 'image', false, 'leadingIconContentDescription'),
+    field('trailingIcon', 'image', false, 'trailingIconContentDescription'),
+  ],
+  // B3 (#5565): the part ids stay, the fields they read follow Compose.
+  switch: [{ ...field('thumbContent', 'image', false), id: 'thumbIcon' }],
+  'swipe-to-dismiss': [{ ...field('backgroundContent', 'image', false), id: 'icon' }],
   'alert-dialog': [
     {
       id: 'icon',
       when: 'icon',
       role: 'image',
-      label: ['contentDescription'],
+      label: ['iconContentDescription'],
       required: false,
     },
   ],
-  'navigation-bar': [NAVIGATION_ITEM],
-  'short-navigation-bar': [NAVIGATION_ITEM],
-  'navigation-rail': [NAVIGATION_ITEM],
-  'navigation-drawer': [NAVIGATION_ITEM],
-  tabs: [{ ...NAVIGATION_ITEM, id: 'tab' }],
-  'dropdown-menu': [row('item', 'items', 'menuitem', ['text'])],
-  'segmented-button': [row('option', 'options', 'radio', ['label', 'iconDescription'])],
 };
 
 /** The new optional `string` fields (`<field>Description`) and the new columns (`iconDescription`). */
 const NEW_FIELDS: Record<string, string[]> = {
-  'top-app-bar': ['navigationIcon', 'actionIcon1', 'actionIcon2'],
-  'bottom-app-bar': [
-    ...['actionIcon1', 'actionIcon2', 'actionIcon3', 'actionIcon4'],
-    'floatingActionButton',
-  ],
+  'top-app-bar': ['navigationIcon'],
+  'bottom-app-bar': ['floatingActionButton'],
   'text-field': ['leadingIcon', 'trailingIcon'],
   'secure-text-field': ['leadingIcon', 'trailingIcon'],
   'search-bar': ['leadingIcon', 'trailingIcon'],
   chip: ['leadingIcon', 'trailingIcon'],
-  switch: ['thumbIcon'],
-  'swipe-to-dismiss': ['icon'],
+  switch: ['thumbContent'],
+  'swipe-to-dismiss': ['backgroundContent'],
+  tab: ['icon'],
+  'leading-icon-tab': ['icon'],
+  'segmented-button-item': ['icon'],
 };
-const NEW_COLUMNS: Record<string, string> = {
-  'navigation-bar': 'items',
-  'short-navigation-bar': 'items',
-  'navigation-rail': 'items',
-  'navigation-drawer': 'items',
-  tabs: 'items',
-  'segmented-button': 'options',
-};
-
 const accessibilityOf = (id: string) => typeAccessibility(spec, typeOf(id));
 
 describe('Material 3 (Compose): accessibility of the library (A4, decision 11)', () => {
-  it('is formatVersion 45, at least version 18, with the root touch target 48 x 48 expanded', () => {
-    expect(spec.formatVersion).toBe(45);
+  it('is formatVersion 49, at least version 18, with the root touch target 48 x 48 expanded', () => {
+    expect(spec.formatVersion).toBe(49);
     expect(spec.version).toBeGreaterThanOrEqual(18);
     expect(spec.accessibility).toEqual({
       touchTarget: { width: 48, height: 48, mode: 'expanded' },
     });
   });
 
-  it('adds no migration step for accessibility: the earlier ones stop at 22 and the only new entry is the icon one (22 to 23)', () => {
+  it('adds no migration step for accessibility: the earlier ones stop at 22 and the new entries are the icon one (22 to 23) and the rename ones (23, 24 and 25 to 26)', () => {
     expect(spec.migrations?.map((m) => [m.from, m.to])).toEqual([
       [1, 22],
       [2, 22],
       [3, 22],
       [4, 22],
       [5, 22],
-      [22, 23], // versions 24 and 25 (the Scaffold column; no sheets) have no migration step
+      [22, 23],
+      [23, 27], // versions 24 and 25 (the Scaffold column; no sheets) have no step of their own
+      [24, 27],
+      [25, 27],
+      [26, 27],
     ]);
     for (const migration of (spec.migrations ?? []).filter((m) => m.to === 22))
       expect(migration.steps.every((s) => s.op === 'fill-field')).toBe(true);
@@ -198,11 +215,11 @@ describe('Material 3 (Compose): accessibility of the library (A4, decision 11)',
   it('chip: the resolved role per style is checkbox for filter, filter-elevated and input, button for the rest', () => {
     const a = accessibilityOf('chip');
     expect(a?.role).toBe('button');
-    expect(a?.variants?.field).toBe('style');
-    const style = typeOf('chip').fields.find((f) => f.key === 'style');
+    expect(a?.variants?.field).toBe('composable');
+    const style = typeOf('chip').fields.find((f) => f.key === 'composable');
     const styles = style?.type === 'enum' ? style.options : [];
     expect(styles).toHaveLength(7);
-    const checkbox = ['filter', 'filter-elevated', 'input'];
+    const checkbox = ['FilterChip', 'ElevatedFilterChip', 'InputChip'];
     expect(Object.keys(a?.variants?.cases ?? {}).sort()).toEqual([...checkbox].sort());
     for (const style of styles) {
       const role = a?.variants?.cases[style]?.role ?? a?.role;
@@ -271,7 +288,7 @@ describe('Material 3 (Compose): accessibility of the library (A4, decision 11)',
   });
 });
 
-describe('Material 3 (Compose): the label fields and columns are new, optional and complete', () => {
+describe('Material 3 (Compose): the label fields are new, optional and complete', () => {
   const find = (type: SpecAnnotationType, key: string) =>
     type.fields.find((f) => f.key === key);
 
@@ -280,8 +297,8 @@ describe('Material 3 (Compose): the label fields and columns are new, optional a
     (id, keys) => {
       const type = typeOf(id);
       for (const key of keys) {
-        const f = find(type, `${key}Description`);
-        expect(f, `${id}.${key}Description`).toBeDefined();
+        const f = find(type, descriptionKey(key));
+        expect(f, `${id}.${descriptionKey(key)}`).toBeDefined();
         expect(f?.type).toBe('string');
         expect(f?.required ?? false).toBe(false);
         expect(
@@ -290,18 +307,6 @@ describe('Material 3 (Compose): the label fields and columns are new, optional a
         ).toBeUndefined();
         expect(find(type, key), `${id}.${key}: the icon field`).toBeDefined();
       }
-    },
-  );
-
-  it.each(Object.entries(NEW_COLUMNS))(
-    '%s: the table has the optional iconDescription column',
-    (id, table) => {
-      const f = find(typeOf(id), table);
-      expect(f?.type).toBe('table');
-      if (f?.type !== 'table') return;
-      const column = f.columns.find((c) => c.key === 'iconDescription');
-      expect(column?.type).toBe('string');
-      expect(column?.required ?? false).toBe(false);
     },
   );
 
@@ -416,21 +421,18 @@ describe('Material 3 (Compose): the examples are audited', () => {
     const id = [...ids.entries()].find(([, name]) => name === UNLABELED)?.[0] ?? '';
     const issues = audit.get(id)?.issues ?? [];
     expect(issues.map((i) => [i.code, i.key, i.part?.id])).toEqual([
-      ['accessible-label-missing', 'navigationIconDescription', 'navigationIcon'],
-      ['accessible-label-missing', 'actionIcon1Description', 'actionIcon1'],
-      ['accessible-label-missing', 'actionIcon2Description', 'actionIcon2'],
+      ['accessible-label-missing', 'navigationIconContentDescription', 'navigationIcon'],
     ]);
   });
 
-  it('the labeled example of the top app bar has the three actions named and no pending item', () => {
+  it('the labeled example of the top app bar has the navigation icon named and no pending item', () => {
     const id = [...ids.entries()].find(([, name]) => name === LABELED)?.[0] ?? '';
     expect(id).not.toBe('');
     expect(audit.get(id)).toBeUndefined();
     const values = typeOf('top-app-bar').examples?.find(
       (e) => `top-app-bar / ${e.name}` === LABELED,
     )?.values;
-    for (const key of ['navigationIcon', 'actionIcon1', 'actionIcon2'])
-      expect(values?.[`${key}Description`], key).toBeTruthy();
+    expect(values?.navigationIconContentDescription).toBeTruthy();
   });
 });
 
@@ -444,7 +446,9 @@ describe('Material 3 (Compose): the Fidelity cites the Compose and the roadmap i
 
   it('the types touched have a Fidelity that says the unit is the dp', () => {
     const touched = [
-      ...Object.keys(ROLES).filter((id) => ROLES[id]?.role !== 'navigation'),
+      ...Object.keys(ROLES).filter(
+        (id) => ROLES[id]?.role !== 'navigation' && !id.endsWith('-item'),
+      ),
       ...Object.keys(PARTS),
     ];
     for (const id of new Set(touched)) {
@@ -467,7 +471,7 @@ describe('Material 3 (Compose): the Fidelity cites the Compose and the roadmap i
     },
   );
 
-  it.each(['chip', 'segmented-button'])(
+  it.each(['chip', 'segmented-button-item'])(
     '%s: the Fidelity records the role of the base case and no longer cites the role-by-case roadmap',
     (id) => {
       const f = fidelity(id);
@@ -480,10 +484,6 @@ describe('Material 3 (Compose): the Fidelity cites the Compose and the roadmap i
     const f = fidelity('chip');
     expect(f).toContain('Role.Checkbox');
     expect(f).toContain('accessibility.variants');
-  });
-
-  it('the segmented button Fidelity says a case cannot change parts', () => {
-    expect(fidelity('segmented-button')).toMatch(/cannot change `parts`/);
   });
 
   it('the docs that registered the minimum as text no longer say it is not a field of the type', () => {

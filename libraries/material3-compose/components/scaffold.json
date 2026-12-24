@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 4,
+  "formatVersion": 5,
   "id": "scaffold",
   "name": "Scaffold",
   "description": "Material 3 screen structure: screen background and the slots for the top bar, the bottom bar, the floating action button, the snackbar and the content.",
@@ -13,30 +13,30 @@
       "$switch": "width",
       "cases": {
         "wrap": "hug",
-        "fill": "fill",
+        "fillMaxWidth": "fill-max",
         "fixed": {
           "$field": "fixedWidth"
         }
       },
-      "default": "fill"
+      "default": "fill-max"
     },
     "height": {
       "$switch": "height",
       "cases": {
         "wrap": "hug",
-        "fill": "fill",
+        "fillMaxHeight": "fill-max",
         "fixed": {
           "$field": "fixedHeight"
         }
       },
-      "default": "fill"
+      "default": "fill-max"
     }
   },
   "preview": {
     "containerColor": "background",
     "floatingActionButtonPosition": "End",
-    "width": "fill",
-    "height": "fill"
+    "width": "fillMaxWidth",
+    "height": "fillMaxHeight"
   },
   "template": {
     "type": "frame",

@@ -39,6 +39,34 @@ const panel = (id: string, clip?: boolean) => ({
     ],
   },
 });
+/** A clipping frame 40 high around a clip slot that goes past it (a collapsed sheet). */
+const PEEK = {
+  ...header,
+  id: 'peek',
+  name: 'peek',
+  size: { width: 300, height: 100 },
+  template: {
+    type: 'frame',
+    layout: { type: 'none' },
+    children: [
+      {
+        type: 'frame',
+        anchors: { left: 0, right: 0, top: 0 },
+        height: 40,
+        clip: true,
+        layout: { type: 'none' },
+        children: [
+          {
+            type: 'slot',
+            anchors: { left: 20, right: 20, top: 10 },
+            height: 80,
+            clip: true,
+          },
+        ],
+      },
+    ],
+  },
+};
 const FILES = [
   {
     path: 'clip.spec.json',
@@ -53,7 +81,7 @@ const FILES = [
           id: 'c',
           name: 'C',
           color: '#1E88E5',
-          annotationTypes: ['cut', 'open', 'dot'].map((id) => ({
+          annotationTypes: ['cut', 'open', 'peek', 'dot'].map((id) => ({
             id,
             name: id,
             component: `components/${id}.json`,
@@ -65,6 +93,7 @@ const FILES = [
   },
   { path: 'components/cut.json', text: JSON.stringify(panel('cut', true)) },
   { path: 'components/open.json', text: JSON.stringify(panel('open')) },
+  { path: 'components/peek.json', text: JSON.stringify(PEEK) },
   {
     path: 'components/dot.json',
     text: JSON.stringify({
@@ -140,6 +169,13 @@ describe('ScreenRenderer: slot clip', () => {
     // Slot on the screen: x 120..380, y 60..140. The child is at 360,120: the local clip starts at -240,-60.
     expect(clipOf('D')).toEqual([-240, -60, 260, 80]);
     expect(clipOf('P')).toBeNull();
+  });
+
+  it('a clipping ancestor that does not hold the slot also cuts the child', () => {
+    const { renderer, clipOf } = setup();
+    renderer.update(library, screenOf('peek'));
+    // Slot x 120..380, y 60..140; the frame ends at y 90.
+    expect(clipOf('D')).toEqual([-240, -60, 260, 30]);
   });
 
   it('without clip on the slot the child is not clipped', () => {

@@ -251,8 +251,28 @@ export function updateSpecialization(
   spec: Spec,
   options: SpecOpOptions = {},
 ): Project {
-  const { project } = planSpecializationUpdate(p, spec, options, true);
-  return applyNatureChanges(p, project, options);
+  const { project, run } = planSpecializationUpdate(p, spec, options, true);
+  if (run.created.length === 0) return applyNatureChanges(p, project, options);
+  // The markings the migration created are materialized from the start: their parent and slot are stored, not read
+  // from the geometry, so the nature pass keeps the parent and the slot is written back after it.
+  const knownParents = new Map<string, string | null>(options.knownParents ?? []);
+  for (const m of run.created) knownParents.set(m.id, m.parentId);
+  const settled = applyNatureChanges(p, project, { ...options, knownParents });
+  const stored = new Map(run.created.map((m) => [m.id, m] as const));
+  return {
+    ...settled,
+    markings: settled.markings.map((m) => {
+      const own = stored.get(m.id);
+      if (own === undefined) return m;
+      const { slot: _slot, ...rest } = m;
+      void _slot;
+      return {
+        ...rest,
+        parentId: own.parentId,
+        ...(own.slot === undefined ? {} : { slot: own.slot }),
+      };
+    }),
+  };
 }
 
 export type SpecRemovalMode = 'delete' | 'convert';
@@ -351,6 +371,8 @@ export function specializationRemovalImpact(
 }
 
 export interface SpecUpdateImpact {
+  /** The project after the update and its migrations: where the items the steps create exist. */
+  readonly after: Project;
   /** Layers that will be created. */
   readonly addedLayers: readonly SpecLayer[];
   /** Project layers that become free (disappeared in the new version). */
@@ -495,6 +517,7 @@ export function specializationUpdateImpact(
   );
   const missing = applied ? missingMigrations(applied, spec) : [];
   return {
+    after,
     addedLayers: spec.layers.filter((l) => !current.has(l.id)),
     freedLayers,
     brokenRefs: countBrokenRefs(p, after),

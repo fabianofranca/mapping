@@ -32,3 +32,6 @@ tests/fixtures/material3-mf4-before.json
 examples/libraries/data-model/examples/shop.openapi.yaml
 examples/libraries/data-model/examples/shop.attributes.csv
 examples/libraries/sdui-backend/examples/home.sdui.json
+
+# The example project before its library update, as the app wrote it (tests/mcp/exampleMigration.test.ts)
+tests/fixtures/full-example-m3-v26

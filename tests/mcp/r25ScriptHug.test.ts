@@ -76,7 +76,7 @@ describe('R25.126 to R25.130: the test tooltip and the $anchor.* (R3)', () => {
     const others = readdirSync(join(ancoraDir, 'components')).filter(
       (f) => f !== 'card.json',
     );
-    expect(others).toHaveLength(49);
+    expect(others).toHaveLength(59);
     for (const file of others)
       expect(readFileSync(join(ancoraDir, 'components', file), 'utf8'), file).toBe(
         readFileSync(join(original, file), 'utf8'),
@@ -330,8 +330,8 @@ describe('R25.134 to R25.135: a fill label in a hug frame (HC5)', () => {
         height: 200,
         background: '#FFFFFF',
       },
-      ...pairs.map(([label, leadingIconDescription], i) =>
-        noRect('Two', `Chip ${i}`, { label, leadingIconDescription }),
+      ...pairs.map(([label, leadingIconContentDescription], i) =>
+        noRect('Two', `Chip ${i}`, { label, leadingIconContentDescription }),
       ),
     ];
     const plan = await call('plan_changes', { project: 'fiel-hug2', operations });
@@ -425,8 +425,8 @@ describe('R25.131 and R25.133: the chip hug library and the MCP numbers', () => 
       expect(reply.isError, id).toBe(false);
       expect(reply.data['valid'], id).toBe(true);
       expect(reply.data['errors'], id).toEqual([]);
-      expect(reply.data['summary'], id).toMatchObject({ types: 51, components: 50 });
-      // The test drawing of `m3-hug2` also draws the chip's `leadingIconDescription` (a `codeOnly` field since F1 of
+      expect(reply.data['summary'], id).toMatchObject({ types: 61, components: 60 });
+      // The test drawing of `m3-hug2` also draws the chip's `leadingIconContentDescription` (a `codeOnly` field since F1 of
       // #5492): that `library.codeOnlyDrawn` is the fixture's, not what this step checks.
       const warnings = withoutFieldOnlyInCode(reply.data['warnings'] as Issue[]).filter(
         (w) => !w.message.includes('is marked codeOnly but the drawing'),
@@ -462,7 +462,7 @@ describe('R25.131 and R25.133: the chip hug library and the MCP numbers', () => 
       'fill',
     );
     expect(g6bOthers(dir, 'chip.json')).toEqual(g6bOthers(tokens, 'chip.json'));
-    expect(Object.keys(g6bOthers(dir, 'chip.json'))).toHaveLength(49);
+    expect(Object.keys(g6bOthers(dir, 'chip.json'))).toHaveLength(59);
   });
 
   it('R25.133 — fit_marking and the creation without rect, the same numbers in the MCP', async () => {

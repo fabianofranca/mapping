@@ -13,6 +13,7 @@ import {
   type Spec,
   type SpecChange,
   type SpecUpdateImpact,
+  projectIndex,
 } from '../src/model';
 import type { LibraryIssue, LibraryReport } from '../src/model/library';
 import { LocalFileChecker } from './codeFiles';
@@ -36,7 +37,7 @@ import {
 } from './library';
 import { MODEL_ERROR_MESSAGES } from './modelErrors';
 import type { Roots } from './paths';
-import { findProject, loadProject } from './projects';
+import { findProject, loadProject, type LoadedProject } from './projects';
 
 // Library update by the server (Library stage, B4): what `apply_specialization` and
 // `update_specialization` need to carry a v4 package in a proposal (validate, check the
@@ -193,6 +194,7 @@ export function updateSummary(impact: SpecUpdateImpact): string[] {
   if (impact.steps.length > 0) {
     const values = impact.steps.reduce((n, s) => n + s.values, 0);
     const refs = impact.steps.reduce((n, s) => n + s.refs, 0);
+    const markings = impact.steps.reduce((n, s) => n + s.markings, 0);
     const migration = [`migration in ${plural(impact.steps.length, 'step', 'steps')}`];
     if (values > 0) {
       migration.push(plural(values, 'value changed', 'values changed'));
@@ -211,6 +213,9 @@ export function updateSummary(impact: SpecUpdateImpact): string[] {
     }
     if (refs > 0) {
       migration.push(plural(refs, 'reference rewritten', 'references rewritten'));
+    }
+    if (markings > 0) {
+      migration.push(plural(markings, 'marking created', 'markings created'));
     }
     parts.push(migration.join(', '));
   }
@@ -271,6 +276,27 @@ const LOSS_TEXT: Record<MigrationLossReason, (field: string) => string> = {
   unlinked: () => 'the annotation leaves the link with its owner',
 };
 
+/**
+ * The refs that know the item: the current project's, or else those of the project after the update,
+ * for what a migration step creates (`plan_changes` refers to the items a batch creates the same way).
+ */
+type RefsFor = ((kind: 'a' | 'm', id: string) => Refs) & {
+  /** The name of a type style of the current project (its id when it is not there). */
+  readonly styleName: (id: string) => string;
+};
+
+function refsFor(loaded: LoadedProject, after: Project): RefsFor {
+  const current = new Refs(loaded);
+  const updated = new Refs({ ...loaded, project: after });
+  const index = projectIndex(current.project);
+  const refs = (kind: 'a' | 'm', id: string): Refs => {
+    const known = kind === 'a' ? index.annotations.has(id) : index.markings.has(id);
+    return known ? current : updated;
+  };
+  const styleName = (id: string): string => index.styles.get(id)?.name ?? id;
+  return Object.assign(refs, { styleName });
+}
+
 function previewValue(value: JsonValue): JsonValue {
   const text = JSON.stringify(value);
   return text.length <= MAX_VALUE_PREVIEW
@@ -278,14 +304,29 @@ function previewValue(value: JsonValue): JsonValue {
     : `${text.slice(0, MAX_VALUE_PREVIEW)}…`;
 }
 
-function lossView(refs: Refs, loss: MigrationLoss): Json {
+/** A type style that loses a value: it has a name and a type, no annotation and no marking. */
+function styleLossView(styleName: string, loss: MigrationLoss): Json {
+  return {
+    reason: loss.reason,
+    message: `the type style "${styleName}" loses the value of field "${loss.field ?? ''}"`,
+    style: styleName,
+    typeId: loss.typeId,
+    ...(loss.field === undefined ? {} : { field: loss.field }),
+    ...(loss.value === undefined ? {} : { value: previewValue(loss.value) }),
+  };
+}
+
+function lossView(refsOf: RefsFor, loss: MigrationLoss): Json {
+  if (loss.styleId !== undefined)
+    return styleLossView(refsOf.styleName(loss.styleId), loss);
   const field = loss.field ?? '';
+  const marking = refsOf('m', loss.markingId);
   return {
     reason: loss.reason,
     message: LOSS_TEXT[loss.reason](field),
-    annotation: refs.ref('a', loss.annotationId),
-    marking: refs.ref('m', loss.markingId),
-    markingLabel: refs.label('m', loss.markingId),
+    annotation: refsOf('a', loss.annotationId).ref('a', loss.annotationId),
+    marking: marking.ref('m', loss.markingId),
+    markingLabel: marking.label('m', loss.markingId),
     ...(loss.typeId === '' ? {} : { typeId: loss.typeId }),
     ...(loss.role === undefined ? {} : { role: loss.role }),
     ...(loss.field === undefined ? {} : { field: loss.field }),
@@ -308,7 +349,7 @@ function changeView(change: SpecChange): Json {
 }
 
 /** The steps with the counts and the losses of each. */
-function stepViews(refs: Refs, impact: SpecUpdateImpact): Json[] {
+function stepViews(refsOf: RefsFor, impact: SpecUpdateImpact): Json[] {
   return impact.steps.slice(0, MAX_LIST).map((s) => ({
     from: s.from,
     to: s.to,
@@ -320,12 +361,29 @@ function stepViews(refs: Refs, impact: SpecUpdateImpact): Json[] {
     deleted: s.deleted,
     refs: s.refs,
     unlinked: s.unlinked,
+    markings: s.markings,
     lossCount: s.losses.length,
-    losses: s.losses.slice(0, MAX_STEP_LOSSES).map((l) => lossView(refs, l)),
+    losses: s.losses.slice(0, MAX_STEP_LOSSES).map((l) => lossView(refsOf, l)),
   }));
 }
 
-function updateView(refs: Refs, impact: SpecUpdateImpact): Json {
+function pendingView(
+  refsOf: RefsFor,
+  { annotationId, issue }: SpecUpdateImpact['pending'][number],
+): Json {
+  const refs = refsOf('a', annotationId);
+  return {
+    annotation: refs.ref('a', annotationId),
+    label: refs.label('a', annotationId),
+    code: issue.code,
+    ...(issue.key === undefined ? {} : { field: issue.key }),
+    ...(issue.rowId === undefined ? {} : { rowId: issue.rowId }),
+    ...(issue.column === undefined ? {} : { column: issue.column }),
+  };
+}
+
+function updateView(loaded: LoadedProject, impact: SpecUpdateImpact): Json {
+  const refsOf = refsFor(loaded, impact.after);
   return {
     additive: impact.additive,
     refused: impact.refused,
@@ -335,20 +393,13 @@ function updateView(refs: Refs, impact: SpecUpdateImpact): Json {
     skippedVersions: skippedView(impact.skipped),
     changes: limited(impact.changes).map(changeView),
     changesTotal: impact.changes.length,
-    steps: stepViews(refs, impact),
+    steps: stepViews(refsOf, impact),
     stepsTotal: impact.steps.length,
     converted: impact.converted,
     deleted: impact.deleted,
-    losses: limited(impact.losses).map((l) => lossView(refs, l)),
+    losses: limited(impact.losses).map((l) => lossView(refsOf, l)),
     lossesTotal: impact.losses.length,
-    pending: limited(impact.pending).map(({ annotationId, issue }) => ({
-      annotation: refs.ref('a', annotationId),
-      label: refs.label('a', annotationId),
-      code: issue.code,
-      ...(issue.key === undefined ? {} : { field: issue.key }),
-      ...(issue.rowId === undefined ? {} : { rowId: issue.rowId }),
-      ...(issue.column === undefined ? {} : { column: issue.column }),
-    })),
+    pending: limited(impact.pending).map((item) => pendingView(refsOf, item)),
     pendingTotal: impact.pending.length,
     brokenRefs: impact.brokenRefs,
     addedLayers: impact.addedLayers.map((l) => ({ id: l.id, name: l.name })),
@@ -435,7 +486,6 @@ export async function planLibraryUpdate(
   const location = await findProject(roots, args.project);
   const loaded = await loadProject(roots, location);
   const p = loaded.project;
-  const refs = new Refs(loaded);
   const input: SpecInput =
     args.builtin !== undefined
       ? builtinSpecInput(args.builtin)
@@ -538,7 +588,7 @@ export async function planLibraryUpdate(
   return {
     ...base,
     ...identity,
-    ...updateView(refs, impact),
+    ...updateView(loaded, impact),
     hint: updateHint(
       impact,
       valid,

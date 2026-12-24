@@ -3,7 +3,7 @@
   "formatVersion": 4,
   "id": "navigation-drawer",
   "name": "Navigation drawer",
-  "description": "360-wide navigation sheet with an optional header and one destination per line of Items (56 item with full shape, icon, label and badge). The modal uses surface container low and 16 trailing corners; the dismissible and the permanent use surface with no corners. The scrim belongs to the composable.",
+  "description": "360-wide navigation sheet with an optional header; its destinations are child markings (`navigation-drawer-item`, with `divider` and `text` between them). The modal uses surface container low and 16 trailing corners; the dismissible and the permanent use surface with no corners. The scrim belongs to the composable.",
   "size": {
     "width": 360,
     "height": 400
@@ -14,32 +14,14 @@
   },
   "preview": {
     "headline": "Mapping",
-    "style": "modal",
-    "items": [
-      {
-        "label": "Inbox",
-        "icon": "email",
-        "selected": "true",
-        "badge": "24"
-      },
-      {
-        "label": "Favorites",
-        "icon": "favorite",
-        "selected": "false"
-      },
-      {
-        "label": "Settings",
-        "icon": "settings",
-        "selected": "false"
-      }
-    ]
+    "composable": "ModalNavigationDrawer"
   },
   "template": {
     "type": "frame",
     "name": "navigation drawer",
     "fill": {
       "$if": {
-        "$eq": ["style", "modal"]
+        "$eq": ["composable", "ModalNavigationDrawer"]
       },
       "then": {
         "$token": "surface-container-low"
@@ -50,7 +32,7 @@
     },
     "cornerRadius": {
       "$if": {
-        "$eq": ["style", "modal"]
+        "$eq": ["composable", "ModalNavigationDrawer"]
       },
       "then": [
         0,
@@ -102,199 +84,6 @@
         ]
       },
       {
-        "type": "repeat",
-        "name": "destinations",
-        "field": "items",
-        "direction": "column",
-        "width": "fill",
-        "template": {
-          "type": "frame",
-          "name": "item",
-          "width": "fill",
-          "height": "hug",
-          "layout": {
-            "type": "none"
-          },
-          "children": [
-            {
-              "type": "frame",
-              "name": "destination",
-              "width": "fill",
-              "height": "hug",
-              "minHeight": 56,
-              "cornerRadius": {
-                "$token": "corner-full"
-              },
-              "fill": {
-                "$if": {
-                  "$field": "selected"
-                },
-                "then": {
-                  "$token": "secondary-container"
-                },
-                "else": "none"
-              },
-              "layout": {
-                "type": "row",
-                "gap": 12,
-                "padding": [0, 24, 0, 16],
-                "align": "center"
-              },
-              "children": [
-                {
-                  "type": "icon",
-                  "name": {
-                    "$field": "icon"
-                  },
-                  "color": {
-                    "$if": {
-                      "$field": "selected"
-                    },
-                    "then": {
-                      "$token": "on-secondary-container"
-                    },
-                    "else": {
-                      "$token": "on-surface-variant"
-                    }
-                  },
-                  "width": 24,
-                  "height": 24,
-                  "visible": {
-                    "$has": "icon"
-                  }
-                },
-                {
-                  "type": "text",
-                  "name": "label",
-                  "text": {
-                    "$field": "label"
-                  },
-                  "font": {
-                    "$token": "label-large",
-                    "verticalAlign": "cap-middle"
-                  },
-                  "color": {
-                    "$if": {
-                      "$field": "selected"
-                    },
-                    "then": {
-                      "$token": "on-secondary-container"
-                    },
-                    "else": {
-                      "$token": "on-surface-variant"
-                    }
-                  },
-                  "visible": {
-                    "$has": "label"
-                  },
-                  "width": "fill"
-                },
-                {
-                  "type": "text",
-                  "name": "badge",
-                  "text": {
-                    "$field": "badge"
-                  },
-                  "font": {
-                    "$token": "label-large",
-                    "verticalAlign": "cap-middle"
-                  },
-                  "color": {
-                    "$if": {
-                      "$field": "selected"
-                    },
-                    "then": {
-                      "$token": "on-secondary-container"
-                    },
-                    "else": {
-                      "$token": "on-surface-variant"
-                    }
-                  },
-                  "visible": {
-                    "$has": "badge"
-                  }
-                }
-              ]
-            },
-            {
-              "type": "rect",
-              "name": "state",
-              "anchors": {
-                "left": 0,
-                "right": 0,
-                "top": 0,
-                "bottom": 0
-              },
-              "cornerRadius": {
-                "$token": "corner-full"
-              },
-              "fill": {
-                "$token": "on-secondary-container"
-              },
-              "opacity": {
-                "$switch": "interaction",
-                "cases": {
-                  "hovered": {
-                    "$token": "state-hover"
-                  },
-                  "focused": {
-                    "$token": "state-focus"
-                  },
-                  "pressed": {
-                    "$token": "state-pressed"
-                  }
-                },
-                "default": 0
-              },
-              "visible": {
-                "$and": [
-                  {
-                    "$field": "selected"
-                  },
-                  {
-                    "$not": {
-                      "$eq": ["interaction", "none"]
-                    }
-                  }
-                ]
-              }
-            },
-            {
-              "type": "rect",
-              "name": "focus ring",
-              "anchors": {
-                "left": 0,
-                "right": 0,
-                "top": 0,
-                "bottom": 0
-              },
-              "cornerRadius": {
-                "$token": "corner-full"
-              },
-              "fill": "none",
-              "stroke": {
-                "color": {
-                  "$token": "secondary"
-                },
-                "width": 3,
-                "align": "outside",
-                "offset": 2
-              },
-              "visible": {
-                "$and": [
-                  {
-                    "$field": "selected"
-                  },
-                  {
-                    "$eq": ["interaction", "focused"]
-                  }
-                ]
-              }
-            }
-          ]
-        }
-      },
-      {
         "type": "slot",
         "id": "content",
         "name": "content",
@@ -302,6 +91,12 @@
         "height": "hug",
         "layout": {
           "type": "column"
+        },
+        "provide": {
+          "interaction": {
+            "$field": "interaction",
+            "default": "none"
+          }
         }
       }
     ]

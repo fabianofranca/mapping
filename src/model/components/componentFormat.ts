@@ -48,8 +48,15 @@ export const COMPONENT_FORMAT_VERSION_LAYOUT = 5;
  * version is the error `only allowed with formatVersion 6`.
  */
 export const COMPONENT_FORMAT_VERSION_WEIGHT_FILL = 6;
+/**
+ * Version 7 (`component (provisional)`, the Material 3 Compose parity stage #5493, A2) adds the `$slot.<name>` pseudo-fields:
+ * a slot's `provide` offers every value (number, text, color) to its child markings, and the child reads
+ * `{ "$field": "$slot.<name>" }` in any position. The nearest ancestor marking that offers the name wins; empty with none.
+ * `$slot.*` in an earlier version is the error `only allowed with formatVersion 7`.
+ */
+export const COMPONENT_FORMAT_VERSION_SLOT_VALUES = 7;
 /** Accepted versions. */
-export const COMPONENT_FORMAT_VERSIONS = [1, 2, 3, 4, 5, 6] as const;
+export const COMPONENT_FORMAT_VERSIONS = [1, 2, 3, 4, 5, 6, 7] as const;
 export type ComponentFormatVersion = (typeof COMPONENT_FORMAT_VERSIONS)[number];
 
 // ---------------------------------------------------------------------------------------
@@ -1200,6 +1207,12 @@ export interface SlotTemplate extends TemplateNodeBase {
    * `CompositionLocal`. A value that produces nothing does not offer: the ancestor further up wins.
    */
   readonly provide?: Readonly<Record<string, Expr<string | number>>>;
+  /**
+   * `"slot"` (format 7, D1 of #5608): the whole `provide` reaches only the child markings in this slot
+   * (Compose's `CompositionLocalProvider` around one lambda), stacked on top of the marking-wide offer.
+   * Absent: the first slot with `provide` offers to the children of every slot.
+   */
+  readonly provideTo?: 'slot';
 }
 
 /**
@@ -1427,6 +1440,13 @@ export interface ComponentAnchor {
   readonly side?: AnchorSide;
   readonly align?: AnchorAlign;
   readonly offset?: { readonly main?: Expr<number>; readonly cross?: Expr<number> };
+  /**
+   * Version 7: when true, the snap uses the OPPOSITE side (`top`/`bottom`, `start`/`end`) if the rectangle on the
+   * declared side would pass the container's edge on that axis and the opposite side has room (a menu under a
+   * field near the container's bottom opens above it). Default false. `$anchor.side` reads the side used; the
+   * stored `anchor.side` is untouched.
+   */
+  readonly flip?: boolean;
 }
 
 export interface ComponentFile {

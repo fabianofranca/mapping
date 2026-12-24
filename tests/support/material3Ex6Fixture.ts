@@ -7,6 +7,7 @@ import { absoluteBoxes, walk } from '../../src/model/components/scene';
 import type { PathNode, SceneNode } from '../../src/model/components/scene';
 import { drawIn, files, solid } from './material3Library';
 import { currentNodeName } from './material3OldNames';
+import { renameV1Values } from './material3Renames';
 import fixture from '../fixtures/material3-ex6-v1.json';
 
 export type Mode = 'light' | 'dark';
@@ -56,7 +57,8 @@ export function oldScenes(prefix: string): OldScene[] {
     .map(([key, s]) => ({
       key,
       id: s['id'] as string,
-      values: s['values'] as Values,
+      // B2 (#5564): the v1 values come under the Compose key names and the `composable` function names.
+      values: renameV1Values(s['id'] as string, s['values'] as Values) as Values,
       mode: s['mode'] as Mode,
       nodes: (s['nodes'] as string[]).map(parseNode),
     }));
@@ -194,6 +196,39 @@ export function missingNodes(
         );
       }
       return true;
+    });
+    if (!found) missing.push(`${o.t} ${o.n} ${o.x ?? ''} ${o.r.join(',')}`);
+  }
+  return missing;
+}
+
+/**
+ * Like `missingNodes`, over several drawings that together make one scene (a parent and its child markings, each
+ * root already at its place in the container): each old node has to appear in one of them.
+ */
+export function missingNodesIn(
+  drawings: readonly { readonly root: SceneNode }[],
+  old: readonly OldNode[],
+  opts: CompareOptions = {},
+) {
+  const tol = opts.tol ?? 0.5;
+  const nodes = drawings.flatMap((drawing) => {
+    const boxes = absoluteBoxes(drawing.root);
+    return [...walk(drawing.root)]
+      .filter((n: SceneNode) => n.visible)
+      .map((n) => ({ n, b: boxes.get(n.id)! }));
+  });
+  const missing: string[] = [];
+  for (const o of old) {
+    if (opts.skip?.(o) === true) continue;
+    const name = opts.rename?.[o.n] ?? currentNodeName(opts.component, o.n);
+    const found = nodes.some(({ n, b }) => {
+      if (n.type !== o.t) return false;
+      if (o.t === 'text' ? (n as { text: string }).text !== o.x : n.name !== name)
+        return false;
+      if (!close([b.x, b.y, b.width, b.height], o.r, tol)) return false;
+      if (o.f !== undefined && solid(n.fills) !== o.f) return false;
+      return o.o === undefined || Math.abs(n.opacity - o.o) <= 0.01;
     });
     if (!found) missing.push(`${o.t} ${o.n} ${o.x ?? ''} ${o.r.join(',')}`);
   }

@@ -4,7 +4,7 @@
 // going past the neighboring segment, and the row does not report "content larger than the box".
 import { describe, expect, it } from 'vitest';
 import { absoluteBoxes, walk } from '../../src/model/components/scene';
-import { drawFitted } from '../support/material3Fitted';
+import { drawComposed } from '../support/material3Composed';
 
 const VALUES = {
   options: ['A', 'Whole week', 'Mon'].map((label, i) => ({
@@ -15,13 +15,16 @@ const VALUES = {
 };
 
 function rows(width: number, mode: 'light' | 'dark') {
-  const { drawing } = drawFitted('segmented-button', VALUES, mode, { width, height: 40 });
-  const boxes = absoluteBoxes(drawing.root);
-  const nodes = [...walk(drawing.root)];
+  const { root, warnings } = drawComposed('segmented-button', VALUES, mode, {
+    width,
+    height: 48,
+  });
+  const boxes = absoluteBoxes(root);
+  const nodes = [...walk(root)];
   const texts = nodes.filter((n) => n.name === 'label' && n.type === 'text');
   const cells = nodes.filter((n) => n.name === 'segment');
   return {
-    messages: drawing.messages.map((m) => m.text),
+    messages: warnings.map((w) => JSON.stringify(w)),
     rows: cells.map((cell, i) => ({
       cell: boxes.get(cell.id)!,
       text: boxes.get(texts[i]!.id)!,

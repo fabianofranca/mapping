@@ -1,4 +1,8 @@
-import { markingComponent, type ComponentCatalog } from './componentCatalog';
+import {
+  markingComponent,
+  markingSlotOffers,
+  type ComponentCatalog,
+} from './componentCatalog';
 import { drawingValues } from './componentValues';
 import { DEFAULT_LABEL_TEXTS } from './refs';
 import type { PeopleLookup } from './mentions';
@@ -37,6 +41,7 @@ export function sizeFieldsOf(
   );
   const values = drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people, {
     component: mc.component,
+    slotOffers: markingSlotOffers(p, catalog, marking.id, mc, people),
   }).values;
   const found = resolveSizingFields(drawn.component, values, drawn.tokens, {
     anchor: measuringAnchor(p, marking, mc.component),
@@ -84,7 +89,7 @@ function writeOne(
   const mc = markingComponent(p, catalog, id);
   const marking = projectIndex(p).markings.get(id);
   if (mc === null || marking === undefined) return p;
-  const write = emptyAxes(p, mc, marking, fields, people);
+  const write = emptyAxes(p, catalog, mc, marking, fields, people);
   if (Object.keys(write).length === 0) return p;
   try {
     return setFieldValues(p, mc.annotation.id, write);
@@ -98,6 +103,7 @@ function writeOne(
 /** `round(current size ÷ density)` of each axis whose field is empty: the axis fell back to the `size` silently. */
 function emptyAxes(
   p: Project,
+  catalog: ComponentCatalog,
   mc: NonNullable<ReturnType<typeof markingComponent>>,
   marking: Marking,
   fields: Partial<Record<SizingAxis, string>>,
@@ -115,6 +121,7 @@ function emptyAxes(
     drawn.component,
     drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people, {
       component: mc.component,
+      slotOffers: markingSlotOffers(p, catalog, marking.id, mc, people),
     }).values,
     drawn.tokens,
     {
@@ -151,6 +158,7 @@ export function sizeFieldWarnings(
     return [];
   const values = drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people, {
     component: mc.component,
+    slotOffers: markingSlotOffers(p, catalog, id, mc, people),
   }).values;
   const out: ModelMessage[] = [];
   for (const axis of ['width', 'height'] as const) {

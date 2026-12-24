@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 4,
+  "formatVersion": 5,
   "id": "swipe-to-dismiss",
   "name": "Swipe to dismiss",
   "description": "Item dismissed by swiping: the revealed background (primaryContainer when dragging to the end, errorContainer when dragging to the start) carries the icon on the side the item left; at rest only the item appears.",
@@ -13,7 +13,7 @@
       "$switch": "width",
       "cases": {
         "wrap": "hug",
-        "fill": "fill",
+        "fillMaxWidth": "fill-max",
         "fixed": {
           "$field": "fixedWidth"
         }
@@ -24,7 +24,7 @@
       "$switch": "height",
       "cases": {
         "wrap": 72,
-        "fill": "fill",
+        "fillMaxHeight": "fill-max",
         "fixed": {
           "$field": "fixedHeight"
         }
@@ -32,17 +32,15 @@
       "default": 72
     }
   },
-  "weight": { "$field": "weight" },
   "preview": {
-    "title": "Team meeting",
-    "supportingText": "Hoje, 14:00",
-    "direction": "EndToStart",
+    "headlineContent": "Team meeting",
+    "supportingContent": "Hoje, 14:00",
+    "initialValue": "EndToStart",
     "enableDismissFromStartToEnd": "true",
     "enableDismissFromEndToStart": "true",
-    "icon": "delete",
-    "width": "fill",
-    "height": "wrap",
-    "weight": null
+    "backgroundContent": "delete",
+    "width": "fillMaxWidth",
+    "height": "wrap"
   },
   "template": {
     "type": "frame",
@@ -55,7 +53,7 @@
       "$if": {
         "$and": [
           {
-            "$eq": ["direction", "StartToEnd"]
+            "$eq": ["initialValue", "StartToEnd"]
           },
           {
             "$not": {
@@ -71,7 +69,7 @@
         "$if": {
           "$and": [
             {
-              "$eq": ["direction", "EndToStart"]
+              "$eq": ["initialValue", "EndToStart"]
             },
             {
               "$not": {
@@ -103,7 +101,7 @@
             "$if": {
               "$and": [
                 {
-                  "$eq": ["direction", "StartToEnd"]
+                  "$eq": ["initialValue", "StartToEnd"]
                 },
                 {
                   "$not": {
@@ -117,7 +115,7 @@
               "$if": {
                 "$and": [
                   {
-                    "$eq": ["direction", "EndToStart"]
+                    "$eq": ["initialValue", "EndToStart"]
                   },
                   {
                     "$not": {
@@ -134,7 +132,7 @@
             "$if": {
               "$and": [
                 {
-                  "$eq": ["direction", "StartToEnd"]
+                  "$eq": ["initialValue", "StartToEnd"]
                 },
                 {
                   "$not": {
@@ -148,7 +146,7 @@
               "$if": {
                 "$and": [
                   {
-                    "$eq": ["direction", "EndToStart"]
+                    "$eq": ["initialValue", "EndToStart"]
                   },
                   {
                     "$not": {
@@ -201,7 +199,7 @@
                       "type": "text",
                       "name": "title",
                       "text": {
-                        "$field": "title",
+                        "$field": "headlineContent",
                         "default": "Title"
                       },
                       "width": "fill",
@@ -218,14 +216,14 @@
                       "type": "text",
                       "name": "support",
                       "text": {
-                        "$field": "supportingText"
+                        "$field": "supportingContent"
                       },
                       "width": "fill",
                       "color": {
                         "$token": "on-surface-variant"
                       },
                       "visible": {
-                        "$has": "supportingText"
+                        "$has": "supportingContent"
                       },
                       "font": {
                         "$token": "body-medium",
@@ -250,7 +248,7 @@
             {
               "$and": [
                 {
-                  "$eq": ["direction", "StartToEnd"]
+                  "$eq": ["initialValue", "StartToEnd"]
                 },
                 {
                   "$not": {
@@ -262,7 +260,7 @@
             {
               "$and": [
                 {
-                  "$eq": ["direction", "EndToStart"]
+                  "$eq": ["initialValue", "EndToStart"]
                 },
                 {
                   "$not": {
@@ -276,13 +274,13 @@
         "anchors": {
           "left": {
             "$if": {
-              "$eq": ["direction", "StartToEnd"]
+              "$eq": ["initialValue", "StartToEnd"]
             },
             "then": 0
           },
           "right": {
             "$if": {
-              "$eq": ["direction", "EndToStart"]
+              "$eq": ["initialValue", "EndToStart"]
             },
             "then": 0
           },
@@ -303,10 +301,10 @@
               "type": "icon",
               "name": {
                 "$if": {
-                  "$has": "icon"
+                  "$has": "backgroundContent"
                 },
                 "then": {
-                  "$field": "icon"
+                  "$field": "backgroundContent"
                 },
                 "else": "delete"
               },
@@ -322,7 +320,7 @@
               "visible": {
                 "$and": [
                   {
-                    "$eq": ["direction", "StartToEnd"]
+                    "$eq": ["initialValue", "StartToEnd"]
                   },
                   {
                     "$not": {
@@ -336,10 +334,10 @@
               "type": "icon",
               "name": {
                 "$if": {
-                  "$has": "icon"
+                  "$has": "backgroundContent"
                 },
                 "then": {
-                  "$field": "icon"
+                  "$field": "backgroundContent"
                 },
                 "else": "delete"
               },
@@ -355,7 +353,7 @@
               "visible": {
                 "$and": [
                   {
-                    "$eq": ["direction", "EndToStart"]
+                    "$eq": ["initialValue", "EndToStart"]
                   },
                   {
                     "$not": {

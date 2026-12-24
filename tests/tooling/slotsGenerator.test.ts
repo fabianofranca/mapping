@@ -216,7 +216,7 @@ describe('scripts/testing/slots.mjs propose', () => {
     for (const o of ops.filter((x) => x.op === 'create_annotation')) {
       const expected =
         o.type === 'material3-compose/swipe-to-dismiss'
-          ? { width: 'fill' }
+          ? { width: 'fillMaxWidth' }
           : o.type === 'material3-compose/scaffold'
             ? { width: 'fixed', fixedWidth: 360, height: 'fixed', fixedHeight: 240 }
             : {};

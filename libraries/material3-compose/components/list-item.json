@@ -16,10 +16,10 @@
     "headlineContent": "Ana Souza",
     "overlineContent": "",
     "supportingContent": "Shall we get lunch?",
-    "leadingIcon": "person",
-    "leadingImage": "",
-    "trailingContent": "12:30",
-    "trailingIcon": null
+    "leadingContentIcon": "person",
+    "leadingContentImage": "",
+    "trailingContentText": "12:30",
+    "trailingContentIcon": null
   },
   "template": {
     "type": "frame",
@@ -398,7 +398,11 @@
             "layout": {
               "type": "row",
               "align": "center",
-              "padding": [0, 16, 0, 0]
+              "padding": {
+                "$if": { "$direction": "rtl" },
+                "then": [0, 0, 0, 16],
+                "else": [0, 16, 0, 0]
+              }
             },
             "fallback": {
               "type": "frame",
@@ -409,14 +413,18 @@
                 "type": "row",
                 "gap": 16,
                 "align": "center",
-                "padding": [0, 16, 0, 0]
+                "padding": {
+                  "$if": { "$direction": "rtl" },
+                  "then": [0, 0, 0, 16],
+                  "else": [0, 16, 0, 0]
+                }
               },
               "children": [
                 {
                   "type": "image",
                   "name": "avatar",
                   "src": {
-                    "$field": "leadingImage"
+                    "$field": "leadingContentImage"
                   },
                   "fit": "cover",
                   "width": 40,
@@ -428,13 +436,13 @@
                     "$token": "primary-container"
                   },
                   "visible": {
-                    "$has": "leadingImage"
+                    "$has": "leadingContentImage"
                   }
                 },
                 {
                   "type": "icon",
                   "name": {
-                    "$field": "leadingIcon"
+                    "$field": "leadingContentIcon"
                   },
                   "width": 24,
                   "height": 24,
@@ -444,11 +452,11 @@
                   "visible": {
                     "$and": [
                       {
-                        "$has": "leadingIcon"
+                        "$has": "leadingContentIcon"
                       },
                       {
                         "$not": {
-                          "$has": "leadingImage"
+                          "$has": "leadingContentImage"
                         }
                       }
                     ]
@@ -458,10 +466,10 @@
               "visible": {
                 "$or": [
                   {
-                    "$has": "leadingImage"
+                    "$has": "leadingContentImage"
                   },
                   {
-                    "$has": "leadingIcon"
+                    "$has": "leadingContentIcon"
                   }
                 ]
               }
@@ -483,9 +491,7 @@
                   "$field": "overlineContent"
                 },
                 "font": {
-                  "$token": "label-small",
-                  "maxLines": 1,
-                  "ellipsis": true
+                  "$token": "label-small"
                 },
                 "color": {
                   "$var": "overline"
@@ -504,8 +510,6 @@
                 },
                 "font": {
                   "$token": "body-large",
-                  "maxLines": 1,
-                  "ellipsis": true,
                   "verticalAlign": "cap-middle"
                 },
                 "color": {
@@ -520,15 +524,7 @@
                   "$field": "supportingContent"
                 },
                 "font": {
-                  "$token": "body-medium",
-                  "maxLines": {
-                    "$if": {
-                      "$has": "overlineContent"
-                    },
-                    "then": 1,
-                    "else": 2
-                  },
-                  "ellipsis": true
+                  "$token": "body-medium"
                 },
                 "color": {
                   "$var": "supporting"
@@ -549,7 +545,11 @@
             "layout": {
               "type": "row",
               "align": "center",
-              "padding": [0, 0, 0, 16]
+              "padding": {
+                "$if": { "$direction": "rtl" },
+                "then": [0, 16, 0, 0],
+                "else": [0, 0, 0, 16]
+              }
             },
             "fallback": {
               "type": "frame",
@@ -560,14 +560,18 @@
                 "type": "row",
                 "gap": 16,
                 "align": "center",
-                "padding": [0, 0, 0, 16]
+                "padding": {
+                  "$if": { "$direction": "rtl" },
+                  "then": [0, 16, 0, 0],
+                  "else": [0, 0, 0, 16]
+                }
               },
               "children": [
                 {
                   "type": "text",
                   "name": "trailing content",
                   "text": {
-                    "$field": "trailingContent"
+                    "$field": "trailingContentText"
                   },
                   "font": {
                     "$token": "label-small",
@@ -577,13 +581,13 @@
                     "$var": "trailingIcon"
                   },
                   "visible": {
-                    "$has": "trailingContent"
+                    "$has": "trailingContentText"
                   }
                 },
                 {
                   "type": "icon",
                   "name": {
-                    "$field": "trailingIcon"
+                    "$field": "trailingContentIcon"
                   },
                   "width": 24,
                   "height": 24,
@@ -591,17 +595,17 @@
                     "$var": "trailingIcon"
                   },
                   "visible": {
-                    "$has": "trailingIcon"
+                    "$has": "trailingContentIcon"
                   }
                 }
               ],
               "visible": {
                 "$or": [
                   {
-                    "$has": "trailingContent"
+                    "$has": "trailingContentText"
                   },
                   {
-                    "$has": "trailingIcon"
+                    "$has": "trailingContentIcon"
                   }
                 ]
               }

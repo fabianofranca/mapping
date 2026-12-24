@@ -6,6 +6,7 @@ import { gitShowAtHead } from '../support/gitBaseline';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
 import type { SceneNode } from '../../src/model/components/scene';
 import { resolveTokens } from '../../src/model/components/tokens';
+import { drawComposed } from '../support/material3Composed';
 import { drawIn, files, solid, ROOT } from '../support/material3Library';
 
 type Mode = 'light' | 'dark';
@@ -38,7 +39,6 @@ const oldCatalog = headCatalog([
   'switch',
   'checkbox',
   'slider',
-  'segmented-button',
 ]);
 const drawOld = (id: string, values: Values, mode: Mode = 'light') =>
   drawIn(oldCatalog, entryOf(id, oldCatalog), values as never, mode);
@@ -67,6 +67,16 @@ const iconColor = (n: SceneNode) => fillOf(all(n).find((c) => c.type === 'path')
 // ---------------------------------------------------------------------------------------------------------------
 describe.each(['icon-button', 'icon-toggle-button'])('%s', (id) => {
   const base: Values = id === 'icon-toggle-button' ? { checked: 'false' } : {};
+  /** The composable of an old `style`: IconButton, FilledIconButton, FilledTonalIconButton, OutlinedIconButton. */
+  const composableOf = (style: string): string => {
+    const prefix = {
+      standard: '',
+      filled: 'Filled',
+      tonal: 'FilledTonal',
+      outlined: 'Outlined',
+    }[style];
+    return `${prefix}${id === 'icon-toggle-button' ? 'IconToggleButton' : 'IconButton'}`;
+  };
   const cases: [string, string][] = [
     ['none', 'corner-none'],
     ['extraSmall', 'corner-extra-small'],
@@ -83,7 +93,7 @@ describe.each(['icon-button', 'icon-toggle-button'])('%s', (id) => {
       const expected = Number(tokens()[token]);
       const { root } = draw(id, {
         ...base,
-        style: 'outlined',
+        composable: composableOf('outlined'),
         interaction: 'focused',
         shape,
       });
@@ -94,16 +104,24 @@ describe.each(['icon-button', 'icon-toggle-button'])('%s', (id) => {
   }
   it('shape empty keeps the full corner', () => {
     const expected = Number(tokens()['corner-full']);
-    const { root } = draw(id, { ...base, style: 'outlined', interaction: 'focused' });
+    const { root } = draw(id, {
+      ...base,
+      composable: composableOf('outlined'),
+      interaction: 'focused',
+    });
     for (const n of cornerNodes(root)) expect(radius(n), n.name).toBe(expected);
   });
 
   it.each([1, 3, 0.5])('width %s is the outlined border width', (width) => {
-    const { root } = draw(id, { ...base, style: 'outlined', width });
+    const { root } = draw(id, {
+      ...base,
+      composable: composableOf('outlined'),
+      borderWidth: width,
+    });
     expect(strokeOf(named(root, 'outline')[0]!)!.width).toBe(width);
   });
   it('width empty keeps the 1 dp border', () => {
-    const { root } = draw(id, { ...base, style: 'outlined' });
+    const { root } = draw(id, { ...base, composable: composableOf('outlined') });
     expect(strokeOf(named(root, 'outline')[0]!)!.width).toBe(1);
   });
   it.each(MODES)(
@@ -112,7 +130,12 @@ describe.each(['icon-button', 'icon-toggle-button'])('%s', (id) => {
       for (const enabled of ['true', 'false']) {
         const { root } = draw(
           id,
-          { ...base, style: 'outlined', enabled, color: 'error' },
+          {
+            ...base,
+            composable: composableOf('outlined'),
+            enabled,
+            borderColor: 'error',
+          },
           mode,
         );
         expect(strokeOf(named(root, 'outline')[0]!)!.paints[0]!.color).toBe(
@@ -122,7 +145,7 @@ describe.each(['icon-button', 'icon-toggle-button'])('%s', (id) => {
     },
   );
   it('color empty keeps the on-surface border', () => {
-    const { root } = draw(id, { ...base, style: 'outlined' });
+    const { root } = draw(id, { ...base, composable: composableOf('outlined') });
     expect(strokeOf(named(root, 'outline')[0]!)!.paints[0]!.color).toBe(
       tokens()['on-surface'],
     );
@@ -130,19 +153,24 @@ describe.each(['icon-button', 'icon-toggle-button'])('%s', (id) => {
   it.each(['standard', 'filled', 'tonal'])(
     'width and color apply only to the outlined style (%s draws as before)',
     (style) => {
-      const plain = draw(id, { ...base, style });
-      expect(draw(id, { ...base, style, width: 4, color: 'error' }).root).toEqual(
-        plain.root,
-      );
+      const plain = draw(id, { ...base, composable: composableOf(style) });
+      expect(
+        draw(id, {
+          ...base,
+          composable: composableOf(style),
+          borderWidth: 4,
+          borderColor: 'error',
+        }).root,
+      ).toEqual(plain.root);
     },
   );
   it('outlined with a filled width and color: the toggle outline is only drawn unchecked', () => {
     if (id !== 'icon-toggle-button') return;
     const { root } = draw(id, {
-      style: 'outlined',
+      composable: composableOf('outlined'),
       checked: 'true',
-      width: 4,
-      color: 'error',
+      borderWidth: 4,
+      borderColor: 'error',
     });
     expect(named(root, 'outline')).toHaveLength(0);
   });
@@ -152,7 +180,13 @@ describe.each(['icon-button', 'icon-toggle-button'])('%s', (id) => {
     for (const enabled of ['true', 'false'])
       for (const interaction of ['none', 'hovered', 'focused', 'pressed'])
         for (const checked of id === 'icon-toggle-button' ? ['true', 'false'] : ['false'])
-          matrix.push({ ...base, style, enabled, interaction, checked });
+          matrix.push({
+            ...base,
+            composable: composableOf(style),
+            enabled,
+            interaction,
+            checked,
+          });
   it.each(MODES)('empty fields draw exactly what it drew before (%s)', (mode) => {
     for (const v of matrix) sameAsBefore(id, v, mode);
   });
@@ -160,7 +194,7 @@ describe.each(['icon-button', 'icon-toggle-button'])('%s', (id) => {
 
 // ---------------------------------------------------------------------------------------------------------------
 describe('switch icon colors', () => {
-  const base: Values = { thumbIcon: 'true' };
+  const base: Values = { thumbContent: 'true' };
   /** The visible icons of the thumb: [name, color, opacity]. */
   const icons = (values: Values, mode: Mode = 'light') =>
     all(draw('switch', { ...base, ...values }, mode).root)
@@ -201,7 +235,11 @@ describe('switch icon colors', () => {
       for (const enabled of ['true', 'false'])
         for (const thumbIcon of ['true', 'false'])
           for (const interaction of ['none', 'pressed', 'focused'])
-            sameAsBefore('switch', { checked, enabled, thumbIcon, interaction }, mode);
+            sameAsBefore(
+              'switch',
+              { checked, enabled, thumbContent: thumbIcon, interaction },
+              mode,
+            );
   });
 });
 
@@ -297,8 +335,17 @@ describe('checkbox colors', () => {
   it.each(MODES)('empty fields draw exactly what it drew before (%s)', (mode) => {
     for (const state of ['checked', 'unchecked', 'indeterminate'])
       for (const enabled of ['true', 'false'])
-        for (const interaction of ['none', 'hovered', 'focused', 'pressed'])
-          sameAsBefore('checkbox', { state, enabled, interaction, label: 'Label' }, mode);
+        for (const interaction of ['none', 'hovered', 'focused', 'pressed']) {
+          const values = { state, enabled, interaction, label: 'Label' };
+          // #5493: the checkbox hugs, so the label is as wide as its text: compared without the label's width
+          const scene = (root: SceneNode) =>
+            JSON.stringify(root, (key, v: unknown) =>
+              key === 'width' && typeof v === 'number' && [152, 46.5].includes(v) ? 0 : v,
+            );
+          expect(scene(draw('checkbox', values, mode).root)).toBe(
+            scene(drawOld('checkbox', values, mode).root),
+          );
+        }
   });
 });
 
@@ -312,11 +359,11 @@ describe('slider colors', () => {
     ['inactiveTickColor', 'tick'],
   ] as const;
   const shapes: Values[] = [
-    { type: 'single', steps: 4, value: 0.5 },
-    { type: 'range', steps: 4, valueStart: 0.25, valueEnd: 0.75 },
-    { type: 'single', value: 0.5 },
-    { type: 'single', steps: 400, value: 0.5 },
-    { type: 'range', steps: 400, valueStart: 0.25, valueEnd: 0.75 },
+    { composable: 'Slider', steps: 4, value: 0.5 },
+    { composable: 'RangeSlider', steps: 4, valueStart: 0.25, valueEndInclusive: 0.75 },
+    { composable: 'Slider', value: 0.5 },
+    { composable: 'Slider', steps: 400, value: 0.5 },
+    { composable: 'RangeSlider', steps: 400, valueStart: 0.25, valueEndInclusive: 0.75 },
   ];
   const drawn = (values: Values, mode: Mode = 'light') =>
     draw('slider', values, mode).root;
@@ -406,14 +453,11 @@ describe('segmented-button space', () => {
     { label: 'Week', icon: null, selected: 'true' },
     { label: 'Month', icon: null, selected: 'false' },
   ];
-  const WIDTH = 328;
-  const segments = (values: Values) => {
-    const { root } = draw('segmented-button', { options, ...values });
-    return named(root, 'segment').map((n) => {
-      const t = (n as unknown as { transform: number[] }).transform;
-      return { x: t[4]!, width: (n as unknown as { width: number }).width };
-    });
-  };
+  // The segments are child markings: their places are the layout's, in whole pixels.
+  const rowOf = (values: Values) =>
+    drawComposed('segmented-button', { options, ...values });
+  const segments = (values: Values) =>
+    rowOf(values).kids.map((n) => ({ x: n.transform[4], width: n.width }));
   it.each([0, 1, 4, 8])(
     'space %s overlaps consecutive segments by that many dp',
     (space) => {
@@ -421,25 +465,17 @@ describe('segmented-button space', () => {
       expect(s).toHaveLength(3);
       expect(s[0]!.x).toBeCloseTo(0, 6);
       for (let k = 0; k < 2; k++)
-        expect(s[k + 1]!.x - s[k]!.x).toBeCloseTo(s[k]!.width - space, 6);
-      const last = s[2]!;
-      expect(last.x + last.width).toBeCloseTo(WIDTH, 6);
-      expect(s[0]!.width).toBeCloseTo((WIDTH + 2 * space) / 3, 6);
+        expect(
+          Math.abs(s[k + 1]!.x - s[k]!.x - (s[k]!.width - space)),
+        ).toBeLessThanOrEqual(1);
     },
   );
-  it('a filled space hides the first divider, which sits on the outline', () => {
-    const { root } = draw('segmented-button', { options, space: 4 });
-    expect(named(root, 'divider')).toHaveLength(2);
-  });
-  it('empty keeps the segments exactly as before', () => {
-    for (const enabled of ['true', 'false'])
-      for (const interaction of ['none', 'hovered', 'pressed'])
-        for (const selection of ['single', 'multi'])
-          sameAsBefore('segmented-button', { options, enabled, interaction, selection });
+  it('empty overlaps by 1, the border width', () => {
+    expect(segments({})).toEqual(segments({ space: 1 }));
   });
   it('selection draws the same in single and multi (it is code only)', () => {
-    expect(draw('segmented-button', { options, selection: 'multi' }).root).toEqual(
-      draw('segmented-button', { options, selection: 'single' }).root,
+    expect(rowOf({ composable: 'MultiChoiceSegmentedButtonRow' }).root).toEqual(
+      rowOf({ composable: 'SingleChoiceSegmentedButtonRow' }).root,
     );
   });
 });

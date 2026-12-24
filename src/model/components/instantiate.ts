@@ -157,6 +157,7 @@ import {
   extendProvided,
   fitInherited,
   providingSlot,
+  scopedSlots,
 } from './provided';
 import { resolveSizing } from './sizingResolve';
 import { slotKey } from './slots';
@@ -171,7 +172,7 @@ import type { ModelMessage } from '../modelMessage';
 import { polylineGeometry, polylinePointsOf, type PolylinePoint } from './polyline';
 import { linkBoxesOf, linkOf, type LinkBox } from './nodeAction';
 import { expandRepeats } from './repeat';
-import { flowExtent } from './flexShare';
+import { fillContent, flowExtent } from './flexShare';
 import { applyGaps } from './strokeGaps';
 import { approximateExtents, lineBaseline, type CapMetrics } from './baseline';
 import { withMeasureMemo } from './measureCache';
@@ -489,6 +490,8 @@ export interface Instantiated {
    * offers nothing.
    */
   readonly provides?: ProvidedValues;
+  /** What each slot with `provideTo` offers only to its own children, by `slotKey`; absent = none does. */
+  readonly slotProvides?: ReadonlyMap<string, ProvidedValues>;
   readonly warnings: readonly string[];
   /** The same warnings with code and parameters (the interface translates them): `warnings` = their texts. */
   readonly messages: readonly ModelMessage[];
@@ -2543,11 +2546,18 @@ function createEngine(
   };
 
   /** A `slot` node's content size on an axis: its children's, or (empty) its default content's. */
-  const slotInner = (node: TemplateNode, axis: Axis): number | undefined => {
+  const slotInner = (
+    node: TemplateNode,
+    axis: Axis,
+    otherSize?: number,
+  ): number | undefined => {
     if (node.type !== 'slot') return undefined;
     const given = slotContentOf(node);
     if (given !== undefined) return given[axis === 'w' ? 'width' : 'height'];
-    return slotFilled(node) ? undefined : fallbackSize(node, axis, undefined);
+    // The height is measured at the already resolved width, so wrapped default text grows the slot.
+    return slotFilled(node)
+      ? undefined
+      : fallbackSize(node, axis, axis === 'h' ? otherSize : undefined);
   };
 
   /** A `slot` node with content: the size of the arranged children or of the default content (see the top of the file). */
@@ -2557,8 +2567,9 @@ function createEngine(
     axis: Axis,
     content: number | null,
     anchors: ResolvedAnchors | undefined,
+    otherSize?: number,
   ): number | undefined => {
-    const inner = slotInner(node, axis);
+    const inner = slotInner(node, axis, otherSize);
     if (inner === undefined) return undefined;
     const takesContent =
       spec === 'hug' ||
@@ -2816,7 +2827,7 @@ function createEngine(
     const early =
       anchoredSize(anchors, space.content) ??
       (typeof spec === 'number' ? spec : undefined) ??
-      slotSize(node, spec, axis, space.content, anchors);
+      slotSize(node, spec, axis, space.content, anchors, otherSize);
     if (early !== undefined) return early;
     if (isIntrinsicSize(spec)) return intrinsicKid(node, axis, spec, otherSize, space);
     if (spec === 'hug') return hugKid(node, axis, space, otherSize, layout, anchors);
@@ -3105,45 +3116,6 @@ function createEngine(
       return cut;
     });
     return { sizes, asked };
-  };
-
-  /** Are the `fill` shares at `free` each at least what that `fill` asks for? */
-  const fillsFit = (
-    limits: readonly SizeLimit[],
-    weights: readonly number[],
-    asks: readonly number[],
-    free: number,
-  ): boolean =>
-    distributeFill(limits, free, weights).every(
-      (size, i) => size >= (asks[i] ?? 0) - FLEX_EPS,
-    );
-
-  /**
-   * The smallest main size of the `fill`s at which `distributeFill` gives each one at least what it
-   * asks for (the intrinsic main size of CSS Flexbox, §9.9.1; decision 3 of #2164). A single `fill`
-   * is its own ask; with several, the split is monotonic, so a search over it finds the size.
-   */
-  const fillContent = (
-    limits: readonly SizeLimit[],
-    weights: readonly number[],
-    asks: readonly number[],
-  ): number => {
-    const floor = asks.reduce((sum, ask) => sum + ask, 0);
-    if (asks.length < 2 || fillsFit(limits, weights, asks, floor)) return floor;
-    const total = weights.reduce((sum, w) => sum + w, 0);
-    let high = Math.max(
-      floor,
-      ...asks.map((ask, i) => (ask * total) / (weights[i] ?? 1)),
-    );
-    for (let n = 0; n < 32 && !fillsFit(limits, weights, asks, high); n++) high *= 2;
-    let low = floor;
-    for (let n = 0; n < 48; n++) {
-      const mid = (low + high) / 2;
-      if (fillsFit(limits, weights, asks, mid)) high = mid;
-      else low = mid;
-    }
-    const snapped = Math.round(high * 1e6) / 1e6;
-    return fillsFit(limits, weights, asks, snapped) ? snapped : high;
   };
 
   /**
@@ -5479,6 +5451,15 @@ function createEngine(
   const provides = (): ProvidedValues | undefined =>
     colorOffers(offeredBy(providingSlot(component)?.provide));
 
+  const slotProvides = (): ReadonlyMap<string, ProvidedValues> | undefined => {
+    const out = new Map<string, ProvidedValues>();
+    for (const slot of scopedSlots(component)) {
+      const offered = colorOffers(offeredBy(slot.provide));
+      if (offered !== undefined) out.set(slotKey(slot), offered);
+    }
+    return out.size === 0 ? undefined : out;
+  };
+
   const buildRoot = (box: Box): FrameNode =>
     filtered(
       component.template,
@@ -5491,6 +5472,7 @@ function createEngine(
     messages: messageSet.list,
     shortfalls,
     provides,
+    slotProvides,
     planFrame,
     intrinsicWidth,
     buildRoot,
@@ -5552,6 +5534,7 @@ export function instantiate(
     (e) => e.buildRoot(box),
   );
   const provides = engine.provides();
+  const slotProvides = engine.slotProvides();
   const messages = engine.messages();
   const firstBaseline = engine.rootBaseline(box);
   const links = linkBoxesOf(root);
@@ -5560,6 +5543,7 @@ export function instantiate(
     ...(firstBaseline === undefined ? {} : { firstBaseline }),
     ...(links.length === 0 ? {} : { links }),
     ...(provides === undefined ? {} : { provides }),
+    ...(slotProvides === undefined ? {} : { slotProvides }),
     warnings: textsOf(messages),
     messages,
     shortfalls: Object.fromEntries(engine.shortfalls),

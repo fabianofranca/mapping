@@ -1,5 +1,5 @@
 // Material 3 stage with interaction states (#869), phase ME4 (#916): the `interaction` field of
-// `text-field`, `secure-text-field`, `search-bar`, `dropdown-menu` and `list-item`, following the
+// `text-field`, `secure-text-field`, `search-bar`, `dropdown-menu-item` and `list-item`, following the
 // `button` pattern (ME1, `material3Estados.test.ts`). Reference: Compose `material3` 1.4.0, commit 5113b82a….
 import { describe, expect, it } from 'vitest';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
@@ -84,7 +84,7 @@ function interactionSuite({
     it('is an optional enum with the options of the tokens, default none, outside the code', () => {
       expect(field).toMatchObject({
         key: 'interaction',
-        label: 'Interaction',
+        label: 'interaction',
         type: 'enum',
         default: 'none',
         options: ['none', ...states],
@@ -146,8 +146,9 @@ const FIELD_EXAMPLES = { hovered: 'Hovered', focused: 'Focused' };
 
 function textFieldSuite(id: 'text-field' | 'secure-text-field', base: Values) {
   describe(`${id} (FilledTextFieldTokens.kt, OutlinedTextFieldTokens.kt)`, () => {
-    const filled = { ...base, style: 'filled' };
-    const outlined = { ...base, style: 'outlined' };
+    const name = id === 'text-field' ? 'TextField' : 'SecureTextField';
+    const filled = { ...base, composable: name };
+    const outlined = { ...base, composable: `Outlined${name}` };
     const err = { isError: 'true' };
 
     interactionSuite({
@@ -159,7 +160,7 @@ function textFieldSuite(id: 'text-field' | 'secure-text-field', base: Values) {
         { ...filled, ...err },
         outlined,
         { ...outlined, ...err, trailingIcon: 'lock' },
-        { ...outlined, ...(id === 'text-field' ? { value: '' } : { hasText: 'false' }) },
+        { ...outlined, ...(id === 'text-field' ? { value: '' } : { initialText: '' }) },
       ],
     });
 
@@ -205,7 +206,7 @@ function textFieldSuite(id: 'text-field' | 'secure-text-field', base: Values) {
     });
 
     // With a value, the minimized label opens the gap in the outline; without value or hint, the label stays inside and there is no gap.
-    const hasValue = base.hasText !== undefined || base.value !== undefined;
+    const hasValue = base.initialText !== undefined || base.value !== undefined;
     const labelName = hasValue ? 'minimized label' : 'label';
     const outlineOf = (values: Values, mode: Mode) => {
       const nodes = visibleNamed(id, values, mode, 'outline');
@@ -263,7 +264,7 @@ function textFieldSuite(id: 'text-field' | 'secure-text-field', base: Values) {
 }
 
 textFieldSuite('text-field', { label: 'Name', value: 'Maria' });
-textFieldSuite('secure-text-field', { label: 'Password', hasText: 'true' });
+textFieldSuite('secure-text-field', { label: 'Password', initialText: 'secret12' });
 
 describe('search-bar (SearchBarTokens.kt)', () => {
   interactionSuite({
@@ -273,8 +274,8 @@ describe('search-bar (SearchBarTokens.kt)', () => {
     examples: { hovered: 'Hovered', focused: 'Focused', pressed: 'Pressed' },
     variants: [
       { placeholder: 'Search' },
-      { query: 'coffee', style: 'bar' },
-      { query: 'coffee', style: 'docked', expanded: 'true' },
+      { query: 'coffee', composable: 'SearchBar' },
+      { query: 'coffee', composable: 'DockedSearchBar', expanded: 'true' },
     ],
   });
 
@@ -338,114 +339,26 @@ describe('list-item (ListTokens.kt)', () => {
   });
 });
 
-describe('dropdown-menu (MenuTokens.kt)', () => {
-  const row = (text: string, leadingIcon: string, selected?: string) => ({
-    text,
-    leadingIcon,
-    trailingIcon: '',
-    enabled: 'true',
-    ...(selected === undefined ? {} : { selected }),
-  });
-  const items = [
-    row('Edit', 'edit', 'true'),
-    row('Share', 'share'),
-    row('Delete', 'delete'),
-  ];
-  const one = items.slice(0, 1);
+describe('dropdown-menu-item (MenuTokens.kt)', () => {
   interactionSuite({
-    id: 'dropdown-menu',
+    id: 'dropdown-menu-item',
     states: FIELD_STATES,
-    hasEnabled: false,
     examples: FIELD_EXAMPLES,
     variants: [
-      { style: 'menu', expanded: 'true', items },
-      { style: 'exposed', expanded: 'false', label: 'Country', value: 'Brazil', items },
-      {
-        style: 'exposed',
-        expanded: 'true',
-        label: 'Language',
-        value: 'Portuguese',
-        items: one,
-      },
+      { text: 'Edit', leadingIcon: 'edit' },
+      { text: 'Share', trailingIcon: 'share' },
     ],
   });
 
-  it('the description says the state applies to the field and to the selected item', () => {
-    const d =
-      typeOf('dropdown-menu').fields.find((f) => f.key === 'interaction')?.description ??
-      '';
-    expect(d).toMatch(/field/i);
-    expect(d).toMatch(/selected/i);
-  });
-
-  it('the exposed field has the indicator of 2 in primary with focus', () => {
+  it('the state layer covers the item, and only a focused one gets the ring', () => {
     for (const mode of MODES) {
-      const v = {
-        style: 'exposed',
-        expanded: 'false',
-        label: 'Country',
-        value: 'Brazil',
-        items,
-        interaction: 'focused',
-      };
-      expect(strokeOf('dropdown-menu', v, mode, 'indicator')).toEqual({
-        width: 2,
-        color: hex('primary', mode),
-      });
-      expect(paintedWith('dropdown-menu', v, mode, 'label', 'primary')).toBe(true);
-    }
-  });
-
-  it('in the menu only the selected item gets the layer; with no selected item, nothing changes', () => {
-    for (const mode of MODES) {
-      const layers = (its: unknown[], interaction: string) =>
-        visibleNamed(
-          'dropdown-menu',
-          { style: 'menu', expanded: 'true', items: its, interaction },
-          mode,
-          'state',
-        );
-      expect(layers(items, 'hovered')).toHaveLength(1);
-      expect(layers(items, 'none')).toHaveLength(0);
-      const none = items.map((r) => ({ ...r, selected: 'false' }));
-      const base = json(
-        'dropdown-menu',
-        { style: 'menu', expanded: 'true', items: none },
-        mode,
-      );
+      const nodes = (interaction: string, name: string) =>
+        visibleNamed('dropdown-menu-item', { text: 'Edit', interaction }, mode, name);
+      expect(nodes('none', 'state')).toHaveLength(0);
       for (const interaction of FIELD_STATES)
-        expect(
-          json(
-            'dropdown-menu',
-            { style: 'menu', expanded: 'true', items: none, interaction },
-            mode,
-          ),
-        ).toBe(base);
-    }
-  });
-
-  it('the selected and disabled item ignores the state', () => {
-    for (const mode of MODES) {
-      const its = [{ ...row('Edit', 'edit', 'true'), enabled: 'false' }];
-      const layers = visibleNamed(
-        'dropdown-menu',
-        { style: 'menu', expanded: 'true', items: its, interaction: 'focused' },
-        mode,
-        'state',
-      );
-      expect(layers).toHaveLength(0);
-    }
-  });
-
-  it('the selected and disabled item does not get the secondary-container background', () => {
-    for (const mode of MODES) {
-      const its = [{ ...row('Edit', 'edit', 'true'), enabled: 'false' }];
-      const on = json(
-        'dropdown-menu',
-        { style: 'menu', expanded: 'true', items: its },
-        mode,
-      );
-      expect(on.toLowerCase()).not.toContain(hex('secondary-container', mode));
+        expect(nodes(interaction, 'state')).toHaveLength(1);
+      expect(nodes('focused', 'focus ring')).toHaveLength(1);
+      expect(nodes('hovered', 'focus ring')).toHaveLength(0);
     }
   });
 });

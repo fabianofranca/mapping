@@ -223,7 +223,7 @@ function* walk0(node: unknown): Generator<Record<string, unknown>> {
 
 describe('MC5 group A: tooltip rich', () => {
   const rich = (extra: Values = {}): Values => ({
-    style: 'rich',
+    composable: 'RichTooltip',
     text: 'Turns off Wi-Fi.',
     ...extra,
   });
@@ -247,14 +247,14 @@ describe('MC5 group A: tooltip rich', () => {
     expect(body).toBeDefined();
   });
 
-  it('heights of a line of text: text only 28, with title 78, with title and action 126, with action 93 (TooltipTest.kt 260 and 265)', () => {
+  it('heights of a line of text: text only 28, with title 78, with title and action 134, with action 101 (TooltipTest.kt 260 and 265)', () => {
     for (const mode of MODES) {
       expect(richBox({}, mode).fit.height).toBe(28);
       expect(richBox({ title: 'Airplane mode' }, mode).fit.height).toBe(78);
       expect(
         richBox({ title: 'Airplane mode', action: 'Learn more' }, mode).fit.height,
-      ).toBe(126);
-      expect(richBox({ action: 'Learn more' }, mode).fit.height).toBe(93);
+      ).toBe(134);
+      expect(richBox({ action: 'Learn more' }, mode).fit.height).toBe(101);
       const extras: Values[] = [
         {},
         { title: 'T' },
@@ -274,9 +274,9 @@ describe('MC5 group A: tooltip rich', () => {
     expect(baselineOf(drawing, 'title')).toBeCloseTo(28, 6);
     // Compose: subheadBound.bottom (13 + 20) + 24 = 57
     expect(baselineOf(drawing, 'text')).toBeCloseTo(33 + 24, 6);
-    // the action comes 16 below the end of the text (textBound.bottom = baseline + 5)
+    // the action's 48 area comes 16 below the end of the text (textBound.bottom = baseline + 5)
     expect(box(drawing, 'action button').y).toBeCloseTo(
-      baselineOf(drawing, 'text') + 5 + 16,
+      baselineOf(drawing, 'text') + 5 + 16 + 4,
       0,
     );
   });
@@ -292,7 +292,7 @@ describe('MC5 group A: tooltip rich', () => {
   it('action only: the text baseline at 24 from the top and 16 to the action', () => {
     const { drawing } = richBox({ action: 'Learn more' });
     expect(baselineOf(drawing, 'text')).toBeCloseTo(24, 6);
-    expect(box(drawing, 'action button').y).toBeCloseTo(24 + 5 + 16, 0);
+    expect(box(drawing, 'action button').y).toBeCloseTo(24 + 5 + 16 + 4, 0);
   });
 
   it('text only: 4 above and below (padding, no baseline) and the text at 4 from the top', () => {

@@ -1,0 +1,257 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 7,
+  "id": "navigation-drawer-item",
+  "name": "Navigation drawer item",
+  "description": "56-high destination of the navigation drawer with the full shape: icon, label and badge (the selected one in secondary container). The icon and the badge are slots whose default content is the `icon` and `badge` fields.",
+  "size": {
+    "width": 336,
+    "height": 56
+  },
+  "sizing": {
+    "width": "fill",
+    "height": "hug"
+  },
+  "preview": {
+    "label": "Inbox",
+    "icon": "email",
+    "selected": "true",
+    "badge": "24"
+  },
+  "template": {
+    "type": "frame",
+    "name": "navigation drawer item",
+    "width": "fill",
+    "height": "hug",
+    "layout": {
+      "type": "none"
+    },
+    "children": [
+      {
+        "type": "frame",
+        "name": "destination",
+        "width": "fill",
+        "height": "hug",
+        "minHeight": 56,
+        "cornerRadius": {
+          "$token": "corner-full"
+        },
+        "fill": {
+          "$if": {
+            "$field": "selected"
+          },
+          "then": {
+            "$token": "secondary-container"
+          },
+          "else": "none"
+        },
+        "layout": {
+          "type": "row",
+          "gap": 12,
+          "padding": [0, 24, 0, 16],
+          "align": "center"
+        },
+        "children": [
+          {
+            "type": "slot",
+            "id": "icon",
+            "name": "icon",
+            "width": "hug",
+            "height": 24,
+            "layout": {
+              "type": "none"
+            },
+            "fallback": {
+              "type": "frame",
+              "name": "icon",
+              "width": 24,
+              "height": 24,
+              "visible": {
+                "$has": "icon"
+              },
+              "layout": {
+                "type": "none"
+              },
+              "children": [
+                {
+                  "type": "icon",
+                  "name": {
+                    "$field": "icon"
+                  },
+                  "color": {
+                    "$if": {
+                      "$field": "selected"
+                    },
+                    "then": {
+                      "$token": "on-secondary-container"
+                    },
+                    "else": {
+                      "$token": "on-surface-variant"
+                    }
+                  },
+                  "width": 24,
+                  "height": 24
+                }
+              ]
+            }
+          },
+          {
+            "type": "text",
+            "name": "label",
+            "text": {
+              "$field": "label"
+            },
+            "font": {
+              "$token": "label-large",
+              "verticalAlign": "cap-middle"
+            },
+            "color": {
+              "$if": {
+                "$field": "selected"
+              },
+              "then": {
+                "$token": "on-secondary-container"
+              },
+              "else": {
+                "$token": "on-surface-variant"
+              }
+            },
+            "visible": {
+              "$has": "label"
+            },
+            "width": "fill"
+          },
+          {
+            "type": "slot",
+            "id": "badge",
+            "name": "badge",
+            "width": "hug",
+            "height": "hug",
+            "layout": {
+              "type": "none"
+            },
+            "fallback": {
+              "type": "frame",
+              "name": "badge",
+              "width": "hug",
+              "height": "hug",
+              "visible": {
+                "$has": "badge"
+              },
+              "layout": {
+                "type": "none"
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "badge",
+                  "text": {
+                    "$field": "badge"
+                  },
+                  "font": {
+                    "$token": "label-large",
+                    "verticalAlign": "cap-middle"
+                  },
+                  "color": {
+                    "$if": {
+                      "$field": "selected"
+                    },
+                    "then": {
+                      "$token": "on-secondary-container"
+                    },
+                    "else": {
+                      "$token": "on-surface-variant"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "type": "rect",
+        "name": "state",
+        "anchors": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+        },
+        "cornerRadius": {
+          "$token": "corner-full"
+        },
+        "fill": {
+          "$token": "on-secondary-container"
+        },
+        "opacity": {
+          "$switch": "$slot.interaction",
+          "cases": {
+            "hovered": {
+              "$token": "state-hover"
+            },
+            "focused": {
+              "$token": "state-focus"
+            },
+            "pressed": {
+              "$token": "state-pressed"
+            }
+          },
+          "default": 0
+        },
+        "visible": {
+          "$and": [
+            {
+              "$field": "selected"
+            },
+            {
+              "$or": [
+                {
+                  "$eq": ["$slot.interaction", "hovered"]
+                },
+                {
+                  "$eq": ["$slot.interaction", "focused"]
+                },
+                {
+                  "$eq": ["$slot.interaction", "pressed"]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "type": "rect",
+        "name": "focus ring",
+        "anchors": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+        },
+        "cornerRadius": {
+          "$token": "corner-full"
+        },
+        "fill": "none",
+        "stroke": {
+          "color": {
+            "$token": "secondary"
+          },
+          "width": 3,
+          "align": "outside",
+          "offset": 2
+        },
+        "visible": {
+          "$and": [
+            {
+              "$field": "selected"
+            },
+            {
+              "$eq": ["$slot.interaction", "focused"]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

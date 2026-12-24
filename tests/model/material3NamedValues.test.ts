@@ -8,7 +8,10 @@ import { MODES, allScenes, resolvedTokens } from '../support/material3NamedValue
 
 interface Before {
   readonly removed: Record<string, Record<string, string | number>>;
-  readonly scenes: Record<string, { nodes: string[] }>;
+  readonly scenes: Record<
+    string,
+    { id: string; example: string; mode: string; nodes: string[] }
+  >;
 }
 const before = fixture as unknown as Before;
 
@@ -18,8 +21,35 @@ const before = fixture as unknown as Before;
  */
 const SLOT_WRAPPERS: Record<string, readonly string[]> = {
   card: ['texts', 'content slot'],
-  'alert-dialog': ['content'],
+  // C3 of #5493: the frames that lay the clock beside the display (`layoutType`).
+  'time-picker': ['body', 'display'],
+  // C4 of #5493: the dialog's icon, title and text are slots with default frames.
+  'alert-dialog': [
+    'icon slot',
+    'icon (default)',
+    'title slot',
+    'title (default)',
+    'title lines',
+    'text slot',
+    'text (default)',
+    'frame',
+  ],
+  'bottom-sheet': ['sheet body'],
+  // C4 of #5493: the snackbar's actions and the tooltip's rich action are slots with default frames.
+  snackbar: [
+    'actions',
+    'action slot',
+    'action (default)',
+    'dismissAction slot',
+    'dismissAction (default)',
+    'frame',
+  ],
+  tooltip: ['action slot', 'action (default)', 'touch target (action)', 'frame'],
   'navigation-drawer': ['content'],
+  // #5569: the box that clips the large title below the top row.
+  'top-app-bar': ['large title (box)'],
+  // #5493: the FAB's icon is the default content of its `content` slot.
+  fab: ['content slot', 'frame', 'icon (default)'],
   'list-item': [
     'leading',
     'leading (default)',
@@ -31,6 +61,69 @@ const SLOT_WRAPPERS: Record<string, readonly string[]> = {
 
 const withoutSlotWrappers = (id: string, nodes: readonly string[]): string[] =>
   nodes.filter((line) => !(SLOT_WRAPPERS[id] ?? []).includes(line.split('|')[1] ?? ''));
+
+/**
+ * C3 of #5493 (decision 29): the secure field draws one bullet per character of `initialText` in place of the single node
+ * of eight bullets, so both sides are compared without the typed text (material3NoticesInputs covers it).
+ */
+const withoutTypedText = (id: string, nodes: readonly string[]): string[] =>
+  id === 'secure-text-field'
+    ? nodes.filter(
+        (line) => !/^(value|bullets|bullet cell|bullet)$/.test(line.split('|')[1]!),
+      )
+    : [...nodes];
+
+/** C3 of #5493: the date picker's grid always has 6 rows, so both sides are compared without the grid's own height. */
+const withoutGridHeight = (id: string, nodes: readonly string[]): string[] =>
+  id === 'date-picker'
+    ? nodes.map((line) => line.replace(/^(frame\|grid\|0,\d+,360),\d+/, '$1'))
+    : [...nodes];
+
+/** The sizing words the labels of the recorded scenes carry: `fill` is `fillMaxWidth`/`fillMaxHeight` since the rename (#5493). */
+const legacySizing = (nodes: readonly string[]): string[] =>
+  nodes.map((line) => line.replace(/fillMax(?:Width|Height)/g, 'fill'));
+
+/**
+ * The `measurements` caption of a spacer no longer ends with `· weight N` (the weight left the type for the marking, #5493), so
+ * its text and the width of its centered box differ from the recording: both sides compare it without them.
+ */
+const withoutWeightCaption = (nodes: readonly string[]): string[] =>
+  nodes.map((line) => {
+    const parts = line.split('|');
+    if (parts[1] !== 'measurements') return line;
+    parts[2] = '';
+    return parts.join('|').replace(/ · weight \d+/, '');
+  });
+
+/**
+ * B3 (#5565): the action icons of the top app bar left the type (they are `icon-button` children now), so the recording
+ * keeps what was drawn in the 96 at the end of the bar, and the title, which no longer reserves that room, is wider.
+ * Both sides compare the top app bar without those lines.
+ */
+const withoutTopBarActions = (id: string, nodes: readonly string[]): string[] =>
+  id !== 'top-app-bar'
+    ? [...nodes]
+    : nodes.filter((line) => {
+        const [, name, rect] = line.split('|');
+        const [x, , width] = (rect ?? '').split(',').map(Number) as number[];
+        return (
+          !/^(title|title \(box\)|subtitle)$/.test(name ?? '') &&
+          !(x! >= 312 && width! <= 96)
+        );
+      });
+
+/** #5493: the checkbox hugs, so its label is as wide as the text instead of filling the box: compared without the width. */
+const hugCheckboxLabel = (
+  id: string,
+  recorded: readonly string[],
+  drawn: readonly string[],
+): string[] =>
+  recorded.map((line) => {
+    const own = drawn.find((l) => l.startsWith('text|label|'));
+    return id === 'checkbox' && line.startsWith('text|label|') && own !== undefined
+      ? own
+      : line;
+  });
 
 /** A2 (#5441): the old height of each control that now lays out at 48, with the old root's width kept for the others. */
 const TOUCH_HEIGHT: Record<string, number> = {
@@ -109,16 +202,103 @@ describe('Material 3 named values — parity with the loose tokens', () => {
   it('every example draws the recorded scene, in light and dark', () => {
     const now = allScenes();
     // C1 (#5619): the card's "Disabled" example (the eighth) did not exist when the scenes were recorded.
-    const added = new Set(['card-ex7-light', 'card-ex7-dark']);
-    expect(Object.keys(now).filter((k) => !added.has(k))).toEqual(
-      Object.keys(before.scenes),
-    );
-    for (const [key, recorded] of Object.entries(before.scenes)) {
-      expect(
-        withoutSlotWrappers(now[key]!.id, undoTouchTarget(now[key]!.id, now[key]!.nodes)),
-        key,
-      ).toEqual(recorded.nodes);
+    // A4 (#5493): the four navigation parents lost their `items`-table examples (the destinations are children of
+    // the new item types now), and the five item types come with examples of their own.
+    const ITEM_TYPES = [
+      'navigation-bar-item',
+      'short-navigation-bar-item',
+      'navigation-rail-item',
+      'wide-navigation-rail-item',
+      'navigation-drawer-item',
+      // A5 (#5493): the tabs, segments and menu items are item types too.
+      'tab',
+      'leading-icon-tab',
+      'segmented-button-item',
+      'dropdown-menu-item',
+      // A6 (#5493): and the carousel items.
+      'carousel-item',
+    ];
+    const PARENTS = new Set([
+      'navigation-bar',
+      'navigation-rail',
+      'short-navigation-bar',
+      'navigation-drawer',
+      // A6 (#5493): the sheet's rows and the carousel's items are children too (their drawing:
+      // material3Mf4Regression and material3ExpressoesEx6Carousel).
+      'bottom-sheet',
+      'carousel',
+    ]);
+    // B2 (#5564): the bottom app bar's scenes left the recording: `actionIcon1` to `actionIcon4` are gone (the
+    // actions are `icon-button` children now), so its examples draw no action icons and are not compared.
+    const BAB = 'bottom-app-bar';
+    // A5 (#5493): the three parents of the new item types were redrawn: their scenes left the recording too.
+    const REDRAWN = new Set([BAB, 'tabs', 'segmented-button', 'dropdown-menu']);
+    // C3 of #5493: the "Outlined with hint" example is unfocused, so it draws the expanded label and no hint, as Compose does.
+    const UNFOCUSED_HINT = /^text-field-ex1-/;
+    const isNew = (k: string): boolean =>
+      k.startsWith('card-ex7-') ||
+      PARENTS.has(now[k]!.id) ||
+      REDRAWN.has(now[k]!.id) ||
+      ITEM_TYPES.some((t) => k.startsWith(`${t}-ex`));
+    // The parents' examples are renumbered: they are matched with the recording by id, name and mode.
+    const recordedOf = (key: string): Before['scenes'][string] | undefined => {
+      const now1 = now[key]!;
+      if (REDRAWN.has(now1.id)) return undefined;
+      if (!PARENTS.has(now1.id)) return before.scenes[key];
+      return Object.values(before.scenes).find(
+        (r) => r.id === now1.id && r.example === now1.example && r.mode === now1.mode,
+      );
+    };
+    const fresh = Object.keys(now).filter((k) => recordedOf(k) === undefined);
+    expect(fresh.filter((k) => !isNew(k))).toEqual([]);
+    expect(fresh.filter((k) => !k.startsWith('card-ex7-')).length).toBeGreaterThan(0);
+    for (const key of Object.keys(before.scenes)) {
+      if (PARENTS.has(before.scenes[key]!.id) || REDRAWN.has(before.scenes[key]!.id))
+        continue;
+      expect(key in now, `${key} is still drawn`).toBe(true);
     }
+    let compared = 0;
+    for (const key of Object.keys(now)) {
+      const recorded = recordedOf(key);
+      if (recorded === undefined || UNFOCUSED_HINT.test(key)) continue;
+      compared++;
+      const drawn = withoutGridHeight(
+        now[key]!.id,
+        withoutTypedText(
+          now[key]!.id,
+          withoutWeightCaption(
+            withoutSlotWrappers(
+              now[key]!.id,
+              undoTouchTarget(now[key]!.id, legacySizing(now[key]!.nodes)),
+            ),
+          ),
+        ),
+      );
+      const wanted = withoutGridHeight(
+        now[key]!.id,
+        hugCheckboxLabel(
+          now[key]!.id,
+          withoutTypedText(
+            now[key]!.id,
+            withoutTopBarActions(now[key]!.id, withoutWeightCaption(recorded.nodes)),
+          ),
+          drawn,
+        ),
+      );
+      if (!PARENTS.has(now[key]!.id)) {
+        expect(withoutTopBarActions(now[key]!.id, drawn), key).toEqual(wanted);
+        continue;
+      }
+      // The example no longer carries the `items` rows (they are child markings now, drawn by the item types), so the
+      // parent draws only its own nodes: each one equals a recorded line, in order, and the destinations are gone.
+      const rest = [...wanted];
+      for (const line of drawn.filter((l) => !/\|(destinations|content)\|/.test(l))) {
+        const at = rest.indexOf(line);
+        expect(at, `${key}: ${line}`).toBeGreaterThanOrEqual(0);
+        rest.splice(0, at + 1);
+      }
+    }
+    expect(compared).toBeGreaterThan(400);
   });
 
   it('each composite field equals the removed loose token, in both modes', () => {

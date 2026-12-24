@@ -122,6 +122,7 @@ export * from './catalogUsage';
 export * from './catalogSheet';
 export * from './specVersions';
 export * from './libraryMigrations';
+export { isChildStep } from './specMigrationChecks';
 export * from './typed';
 export * from './styles';
 export * from './iconPacks';

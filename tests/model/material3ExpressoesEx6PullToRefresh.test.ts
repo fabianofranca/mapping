@@ -175,6 +175,11 @@ describe('EX6 pull-to-refresh — regression against the scenes from before', ()
       expect(
         missingNodes(draw(s.id, s.values, s.mode), s.nodes, {
           component: 'pull-to-refresh',
+          // B1 (#5564): the box's size names are the Compose `fillMaxWidth` and `fillMaxHeight`.
+          rename: {
+            'PullToRefreshBox · TopStart · fill × fill':
+              'PullToRefreshBox · TopStart · fillMaxWidth × fillMaxHeight',
+          },
         }),
         s.key,
       ).toEqual([]);

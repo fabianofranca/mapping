@@ -86,7 +86,7 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Next 1"
+                "contentText": "Next 1"
               },
               "as": "$go0",
               "name": "Next"
@@ -94,15 +94,16 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Back"
+                "contentText": "Back"
               },
               "as": "$back0",
               "name": "Back"
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -172,7 +173,7 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Next 2"
+                "contentText": "Next 2"
               },
               "as": "$go1",
               "name": "Next"
@@ -180,15 +181,16 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Back"
+                "contentText": "Back"
               },
               "as": "$back1",
               "name": "Back"
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -266,7 +268,7 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Next 3"
+                "contentText": "Next 3"
               },
               "as": "$go2",
               "name": "Next"
@@ -274,15 +276,16 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Back"
+                "contentText": "Back"
               },
               "as": "$back2",
               "name": "Back"
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -352,7 +355,7 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Next 4"
+                "contentText": "Next 4"
               },
               "as": "$go3",
               "name": "Next"
@@ -360,15 +363,16 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Back"
+                "contentText": "Back"
               },
               "as": "$back3",
               "name": "Back"
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -446,7 +450,7 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Next 5"
+                "contentText": "Next 5"
               },
               "as": "$go4",
               "name": "Next"
@@ -454,15 +458,16 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Back"
+                "contentText": "Back"
               },
               "as": "$back4",
               "name": "Back"
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -532,7 +537,7 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Next 6"
+                "contentText": "Next 6"
               },
               "as": "$go5",
               "name": "Next"
@@ -540,15 +545,16 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Back"
+                "contentText": "Back"
               },
               "as": "$back5",
               "name": "Back"
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -626,7 +632,7 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Next 7"
+                "contentText": "Next 7"
               },
               "as": "$go6",
               "name": "Next"
@@ -634,15 +640,16 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Back"
+                "contentText": "Back"
               },
               "as": "$back6",
               "name": "Back"
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -712,7 +719,7 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Next 8"
+                "contentText": "Next 8"
               },
               "as": "$go7",
               "name": "Next"
@@ -720,15 +727,16 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Back"
+                "contentText": "Back"
               },
               "as": "$back7",
               "name": "Back"
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -806,7 +814,7 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Next 9"
+                "contentText": "Next 9"
               },
               "as": "$go8",
               "name": "Next"
@@ -814,15 +822,16 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Back"
+                "contentText": "Back"
               },
               "as": "$back8",
               "name": "Back"
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -892,7 +901,7 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Next 10"
+                "contentText": "Next 10"
               },
               "as": "$go9",
               "name": "Next"
@@ -900,15 +909,16 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Back"
+                "contentText": "Back"
               },
               "as": "$back9",
               "name": "Back"
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -986,7 +996,7 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Next 11"
+                "contentText": "Next 11"
               },
               "as": "$go10",
               "name": "Next"
@@ -994,15 +1004,16 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Back"
+                "contentText": "Back"
               },
               "as": "$back10",
               "name": "Back"
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -1072,7 +1083,7 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Next 12"
+                "contentText": "Next 12"
               },
               "as": "$go11",
               "name": "Next"
@@ -1080,15 +1091,16 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Back"
+                "contentText": "Back"
               },
               "as": "$back11",
               "name": "Back"
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -1166,7 +1178,7 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Next 13"
+                "contentText": "Next 13"
               },
               "as": "$go12",
               "name": "Next"
@@ -1174,15 +1186,16 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Back"
+                "contentText": "Back"
               },
               "as": "$back12",
               "name": "Back"
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -1252,7 +1265,7 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Next 14"
+                "contentText": "Next 14"
               },
               "as": "$go13",
               "name": "Next"
@@ -1260,15 +1273,16 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Back"
+                "contentText": "Back"
               },
               "as": "$back13",
               "name": "Back"
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -1346,7 +1360,7 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Next 15"
+                "contentText": "Next 15"
               },
               "as": "$go14",
               "name": "Next"
@@ -1354,15 +1368,16 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Back"
+                "contentText": "Back"
               },
               "as": "$back14",
               "name": "Back"
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -1432,7 +1447,7 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Next 16"
+                "contentText": "Next 16"
               },
               "as": "$go15",
               "name": "Next"
@@ -1440,15 +1455,16 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Back"
+                "contentText": "Back"
               },
               "as": "$back15",
               "name": "Back"
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -1526,7 +1542,7 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Next 17"
+                "contentText": "Next 17"
               },
               "as": "$go16",
               "name": "Next"
@@ -1534,15 +1550,16 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Back"
+                "contentText": "Back"
               },
               "as": "$back16",
               "name": "Back"
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -1612,7 +1629,7 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Next 18"
+                "contentText": "Next 18"
               },
               "as": "$go17",
               "name": "Next"
@@ -1620,15 +1637,16 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Back"
+                "contentText": "Back"
               },
               "as": "$back17",
               "name": "Back"
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -1706,7 +1724,7 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Next 19"
+                "contentText": "Next 19"
               },
               "as": "$go18",
               "name": "Next"
@@ -1714,15 +1732,16 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Back"
+                "contentText": "Back"
               },
               "as": "$back18",
               "name": "Back"
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -1792,7 +1811,7 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Next 20"
+                "contentText": "Next 20"
               },
               "as": "$go19",
               "name": "Next"
@@ -1800,15 +1819,16 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Back"
+                "contentText": "Back"
               },
               "as": "$back19",
               "name": "Back"
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -1886,7 +1906,7 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Next 21"
+                "contentText": "Next 21"
               },
               "as": "$go20",
               "name": "Next"
@@ -1894,15 +1914,16 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Back"
+                "contentText": "Back"
               },
               "as": "$back20",
               "name": "Back"
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -1972,7 +1993,7 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Next 22"
+                "contentText": "Next 22"
               },
               "as": "$go21",
               "name": "Next"
@@ -1980,15 +2001,16 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Back"
+                "contentText": "Back"
               },
               "as": "$back21",
               "name": "Back"
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -2066,7 +2088,7 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Next 23"
+                "contentText": "Next 23"
               },
               "as": "$go22",
               "name": "Next"
@@ -2074,15 +2096,16 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Back"
+                "contentText": "Back"
               },
               "as": "$back22",
               "name": "Back"
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]
@@ -2152,7 +2175,7 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Next 24"
+                "contentText": "Next 24"
               },
               "as": "$go23",
               "name": "Next"
@@ -2160,15 +2183,16 @@
             {
               "type": "material3-compose/button",
               "values": {
-                "label": "Back"
+                "contentText": "Back"
               },
               "as": "$back23",
               "name": "Back"
             }
           ],
           "values": {
-            "spacing": 16,
-            "contentPadding": 16
+            "verticalArrangementSpacedBy": 16,
+            "contentPaddingHorizontal": 16,
+            "contentPaddingVertical": 16
           }
         }
       ]

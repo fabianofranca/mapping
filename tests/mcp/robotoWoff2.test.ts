@@ -107,18 +107,25 @@ const make = (
   }) as Operation;
 
 const OPS: Operation[] = [
-  make('$button', 'button', { label: 'Save the changes now' }),
+  make('$button', 'button', { contentText: 'Save the changes now' }),
   make('$snack', 'snackbar', {
     message: 'The file was saved to the shared folder and the team was told about it',
     actionLabel: 'Undo',
   }),
-  make('$seg', 'segmented-button', {
-    options: [
-      { label: 'Day', icon: '', selected: 'false' },
-      { label: 'Week', icon: '', selected: 'true' },
-      { label: 'Month', icon: '', selected: 'false' },
-    ],
-  }),
+  make('$seg', 'segmented-button', {}),
+  // A5 (#5493): the segments are child markings.
+  ...['Day', 'Week', 'Month'].map(
+    (label) =>
+      ({
+        op: 'create_marking',
+        container: IMAGE,
+        inside: '$seg',
+        annotation: {
+          type: 'material3-compose/segmented-button-item',
+          values: { label, selected: label === 'Week' ? 'true' : 'false' },
+        },
+      }) as Operation,
+  ),
   // Too small for its content (R25.54): `component-overflow`. Since stage #3136 the layout gives a card its
   // `hug` height, so it always fits; the checkbox has a fixed 40 px height, and a label this long does not fit it
   // (the rectangle given here only sets the position: the size is the layout's).

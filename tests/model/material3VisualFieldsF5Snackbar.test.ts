@@ -1,5 +1,6 @@
 // F5 (stage #5492, decisions 45 to 48): the visual fields of Material 3's `snackbar` and `tooltip` change the drawing like
 // Compose's `Snackbar`, `PlainTooltip` and `RichTooltip`, and an empty field draws exactly what the component drew before.
+import { renameV1Values } from '../support/material3Renames';
 import { describe, expect, it } from 'vitest';
 import { GitUnavailableError, gitShowAtHead } from '../support/gitBaseline';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
@@ -14,14 +15,16 @@ import {
   solid,
   typeOf,
 } from '../support/material3Library';
+import { paintedNodes } from '../support/paintedNodes';
 
 const catalog = buildCatalog(files);
 type Mode = 'light' | 'dark';
 type Values = Record<string, unknown>;
 const IDS = ['snackbar', 'tooltip'];
 
+/** The tables name the values by the short keys; `renameV1Values` gives the Compose names (B3 of #5493). */
 const draw = (id: string, values: Values, mode: Mode = 'light') =>
-  drawIn(catalog, findEntry(catalog, id)!, values as never, mode);
+  drawIn(catalog, findEntry(catalog, id)!, renameV1Values(id, values) as never, mode);
 const tokens = (mode: Mode = 'light') => resolveTokens(catalog.library!.tokens, {}, mode);
 const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
@@ -73,9 +76,14 @@ function visibleOnly(n: unknown): unknown {
 }
 function expectSameAsBefore(id: string, values: Values, mode: Mode = 'light') {
   if (before === null) return;
-  const old = drawIn(before, findEntry(before, id)!, values as never, mode);
+  const old = drawIn(
+    before,
+    findEntry(before, id)!,
+    renameV1Values(id, values) as never,
+    mode,
+  );
   const now = draw(id, values, mode);
-  expect(visibleOnly(now.root), JSON.stringify(values)).toEqual(visibleOnly(old.root));
+  expect(paintedNodes(now.root), JSON.stringify(values)).toEqual(paintedNodes(old.root));
   expect(now.provides).toEqual(old.provides);
 }
 
@@ -191,11 +199,17 @@ describe('snackbar contentColor, actionContentColor and dismissActionContentColo
 
 describe('tooltip colors (plain: containerColor and contentColor; rich: the color set)', () => {
   const plain = (values: Values, mode: Mode = 'light') =>
-    draw('tooltip', { style: 'plain', text: 'Hint', ...values }, mode).root;
+    draw('tooltip', { composable: 'PlainTooltip', text: 'Hint', ...values }, mode).root;
   const rich = (values: Values, mode: Mode = 'light') =>
     draw(
       'tooltip',
-      { style: 'rich', text: 'Body', title: 'Title', action: 'Go', ...values },
+      {
+        composable: 'RichTooltip',
+        text: 'Body',
+        title: 'Title',
+        action: 'Go',
+        ...values,
+      },
       mode,
     ).root;
   for (const mode of ['light', 'dark'] as const)
@@ -245,7 +259,10 @@ describe('tooltip colors (plain: containerColor and contentColor; rich: the colo
       const entry = findEntry(catalog, 'tooltip')!;
       const drawn = instantiate(
         entry.component!,
-        { ...defaultValues(entry.type), style, text: 'Hint', ...values } as never,
+        {
+          ...defaultValues(entry.type),
+          ...renameV1Values('tooltip', { style, text: 'Hint', ...values }),
+        } as never,
         { x: 0, y: 0, ...entry.component!.size },
         {
           ...instantiateOptions(catalog, 'light'),
@@ -267,15 +284,15 @@ describe('tooltip shape', () => {
   for (const shape of options('tooltip', 'shape')) {
     it(`shape ${shape} rounds the plain and the rich tooltip`, () => {
       const want = tokens()[SHAPES[shape]!];
-      const p = draw('tooltip', { style: 'plain', text: 'Hint', shape }).root;
-      const r = draw('tooltip', { style: 'rich', text: 'Body', shape }).root;
+      const p = draw('tooltip', { composable: 'PlainTooltip', text: 'Hint', shape }).root;
+      const r = draw('tooltip', { composable: 'RichTooltip', text: 'Body', shape }).root;
       expect(radiusOf(named(p, 'plain')[0]!)).toBe(want);
       expect(radiusOf(named(r, 'rich')[0]!)).toBe(want);
     });
   }
   it('empty keeps corner-extra-small (plain) and corner-medium (rich)', () => {
-    const p = draw('tooltip', { style: 'plain', text: 'Hint' }).root;
-    const r = draw('tooltip', { style: 'rich', text: 'Body' }).root;
+    const p = draw('tooltip', { composable: 'PlainTooltip', text: 'Hint' }).root;
+    const r = draw('tooltip', { composable: 'RichTooltip', text: 'Body' }).root;
     expect(radiusOf(named(p, 'plain')[0]!)).toBe(tokens()['corner-extra-small']);
     expect(radiusOf(named(r, 'rich')[0]!)).toBe(tokens()['corner-medium']);
   });
@@ -283,16 +300,24 @@ describe('tooltip shape', () => {
 
 describe('tooltip maxWidth', () => {
   it('limits the plain tooltip and its text (the padding counts, like the Compose sizeIn)', () => {
-    const root = draw('tooltip', { style: 'plain', text: LONG, maxWidth: 120 }).root;
+    const root = draw('tooltip', {
+      composable: 'PlainTooltip',
+      text: LONG,
+      maxWidth: 120,
+    }).root;
     expect(named(root, 'plain')[0]!.width).toBe(120);
     expect(named(root, 'text')[0]!.width).toBeLessThanOrEqual(104);
   });
   it('empty keeps the 200 of the plain tooltip', () => {
-    const root = draw('tooltip', { style: 'plain', text: LONG }).root;
+    const root = draw('tooltip', { composable: 'PlainTooltip', text: LONG }).root;
     expect(named(root, 'plain')[0]!.width).toBe(200);
   });
   it('limits the rich tooltip', () => {
-    const root = draw('tooltip', { style: 'rich', text: LONG, maxWidth: 150 }).root;
+    const root = draw('tooltip', {
+      composable: 'RichTooltip',
+      text: LONG,
+      maxWidth: 150,
+    }).root;
     expect(named(root, 'rich')[0]!.width).toBe(150);
   });
 });
@@ -375,13 +400,13 @@ describe('empty fields draw what they drew before', () => {
   const cases: [string, Values][] = [
     ...SNACK_VARIANTS.map((v, i) => [`snackbar variant ${i}`, v] as [string, Values]),
     ['snackbar', { message: 'Only a message' }],
-    ['tooltip plain', { style: 'plain', text: 'Hint' }],
-    ['tooltip plain long', { style: 'plain', text: LONG }],
-    ['tooltip rich', { style: 'rich', text: 'Body', title: 'Title', action: 'Go' }],
-    ['tooltip rich text only', { style: 'rich', text: 'Body' }],
+    ['tooltip plain', { composable: 'PlainTooltip', text: 'Hint' }],
+    ['tooltip plain long', { composable: 'PlainTooltip', text: LONG }],
+    // A rich action sits in a 48 target since C4 of #5493 (material3NoticesComponents).
+    ['tooltip rich text only', { composable: 'RichTooltip', text: 'Body' }],
     [
       'tooltip 0 elevations',
-      { style: 'rich', text: 'Body', tonalElevation: 0, shadowElevation: 0 },
+      { composable: 'RichTooltip', text: 'Body', tonalElevation: 0, shadowElevation: 0 },
     ],
   ];
   for (const [name, values] of cases)

@@ -1,0 +1,1017 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 7,
+  "id": "carousel-item",
+  "name": "Carousel item",
+  "description": "One item of a carousel: the image with the extra large corner, a scrim and the label at its base. Inside a carousel its width is the keyline width of the carousel style, from the item place among its siblings.",
+  "size": {
+    "width": 186,
+    "height": 205
+  },
+  "sizing": {
+    "width": {
+      "$if": {
+        "$has": "$slot.availableWidth"
+      },
+      "then": {
+        "$max": [
+          0,
+          {
+            "$switch": "$slot.composable",
+            "cases": {
+              "HorizontalUncontainedCarousel": {
+                "$min": [
+                  {
+                    "$field": "$slot.itemWidth",
+                    "default": 140
+                  },
+                  {
+                    "$sub": [
+                      {
+                        "$field": "$slot.availableWidth",
+                        "default": 360
+                      },
+                      {
+                        "$mul": [
+                          {
+                            "$field": "$sibling.index",
+                            "default": 0
+                          },
+                          {
+                            "$add": [
+                              {
+                                "$field": "$slot.itemWidth",
+                                "default": 140
+                              },
+                              {
+                                "$field": "$slot.itemSpacing",
+                                "default": 8
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "HorizontalCenteredHeroCarousel": {
+                "$if": {
+                  "$lt": [
+                    {
+                      "$field": "$sibling.index",
+                      "default": 0
+                    },
+                    {
+                      "$field": "$slot.heroCount",
+                      "default": 1
+                    }
+                  ]
+                },
+                "then": {
+                  "$if": {
+                    "$and": [
+                      {
+                        "$not": {
+                          "$gte": [
+                            {
+                              "$field": "$sibling.count",
+                              "default": 1
+                            },
+                            3
+                          ]
+                        }
+                      },
+                      {
+                        "$lte": [
+                          {
+                            "$field": "$slot.heroCount",
+                            "default": 1
+                          },
+                          1
+                        ]
+                      }
+                    ]
+                  },
+                  "then": {
+                    "$if": {
+                      "$gte": [
+                        {
+                          "$field": "$slot.availableWidth",
+                          "default": 360
+                        },
+                        {
+                          "$add": [
+                            {
+                              "$mul": [
+                                {
+                                  "$field": "$slot.minSmallWidth",
+                                  "default": 40
+                                },
+                                1
+                              ]
+                            },
+                            50
+                          ]
+                        }
+                      ]
+                    },
+                    "then": {
+                      "$sub": [
+                        {
+                          "$sub": [
+                            {
+                              "$field": "$slot.availableWidth",
+                              "default": 360
+                            },
+                            {
+                              "$field": "$slot.minSmallWidth",
+                              "default": 40
+                            }
+                          ]
+                        },
+                        {
+                          "$field": "$slot.itemSpacing",
+                          "default": 8
+                        }
+                      ]
+                    },
+                    "else": {
+                      "$field": "$slot.availableWidth",
+                      "default": 360
+                    }
+                  },
+                  "else": {
+                    "$field": "$slot.heroWidth",
+                    "default": 186
+                  }
+                },
+                "else": {
+                  "$if": {
+                    "$lt": [
+                      {
+                        "$field": "$sibling.index",
+                        "default": 0
+                      },
+                      {
+                        "$add": [
+                          {
+                            "$field": "$slot.heroCount",
+                            "default": 1
+                          },
+                          {
+                            "$if": {
+                              "$gte": [
+                                {
+                                  "$field": "$sibling.count",
+                                  "default": 1
+                                },
+                                3
+                              ]
+                            },
+                            "then": {
+                              "$if": {
+                                "$gte": [
+                                  {
+                                    "$field": "$slot.availableWidth",
+                                    "default": 360
+                                  },
+                                  {
+                                    "$add": [
+                                      {
+                                        "$mul": [
+                                          {
+                                            "$field": "$slot.minSmallWidth",
+                                            "default": 40
+                                          },
+                                          2
+                                        ]
+                                      },
+                                      50
+                                    ]
+                                  }
+                                ]
+                              },
+                              "then": 2,
+                              "else": 0
+                            },
+                            "else": {
+                              "$if": {
+                                "$gte": [
+                                  {
+                                    "$field": "$slot.availableWidth",
+                                    "default": 360
+                                  },
+                                  {
+                                    "$add": [
+                                      {
+                                        "$mul": [
+                                          {
+                                            "$field": "$slot.minSmallWidth",
+                                            "default": 40
+                                          },
+                                          1
+                                        ]
+                                      },
+                                      50
+                                    ]
+                                  }
+                                ]
+                              },
+                              "then": 1,
+                              "else": 0
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "then": {
+                    "$field": "$slot.minSmallWidth",
+                    "default": 40
+                  },
+                  "else": 0
+                }
+              }
+            },
+            "default": {
+              "$if": {
+                "$eq": ["$slot.compact", 1]
+              },
+              "then": {
+                "$if": {
+                  "$lt": [
+                    {
+                      "$field": "$sibling.index",
+                      "default": 0
+                    },
+                    1
+                  ]
+                },
+                "then": {
+                  "$if": {
+                    "$gte": [
+                      {
+                        "$field": "$sibling.count",
+                        "default": 1
+                      },
+                      2
+                    ]
+                  },
+                  "then": {
+                    "$sub": [
+                      {
+                        "$sub": [
+                          {
+                            "$field": "$slot.availableWidth",
+                            "default": 360
+                          },
+                          {
+                            "$field": "$slot.itemSpacing",
+                            "default": 8
+                          }
+                        ]
+                      },
+                      {
+                        "$field": "$slot.compactSmall",
+                        "default": 40
+                      }
+                    ]
+                  },
+                  "else": {
+                    "$field": "$slot.wideWidth",
+                    "default": 186
+                  }
+                },
+                "else": {
+                  "$field": "$slot.compactSmall",
+                  "default": 40
+                }
+              },
+              "else": {
+                "$if": {
+                  "$eq": ["$slot.remainderLarge", 1]
+                },
+                "then": {
+                  "$if": {
+                    "$gte": [
+                      {
+                        "$field": "$sibling.count",
+                        "default": 1
+                      },
+                      {
+                        "$add": [
+                          {
+                            "$field": "$slot.fitCount",
+                            "default": 1
+                          },
+                          2
+                        ]
+                      }
+                    ]
+                  },
+                  "then": {
+                    "$if": {
+                      "$lt": [
+                        {
+                          "$field": "$sibling.index",
+                          "default": 0
+                        },
+                        {
+                          "$field": "$slot.fitCount",
+                          "default": 1
+                        }
+                      ]
+                    },
+                    "then": {
+                      "$field": "$slot.filledBeforeMedium",
+                      "default": 186
+                    },
+                    "else": {
+                      "$if": {
+                        "$lt": [
+                          {
+                            "$field": "$sibling.index",
+                            "default": 0
+                          },
+                          {
+                            "$add": [
+                              {
+                                "$field": "$slot.fitCount",
+                                "default": 1
+                              },
+                              1
+                            ]
+                          }
+                        ]
+                      },
+                      "then": {
+                        "$field": "$slot.mediumWidth",
+                        "default": 118
+                      },
+                      "else": {
+                        "$field": "$slot.smallWidth",
+                        "default": 40
+                      }
+                    }
+                  },
+                  "else": {
+                    "$if": {
+                      "$lt": [
+                        {
+                          "$field": "$sibling.index",
+                          "default": 0
+                        },
+                        {
+                          "$field": "$slot.fitCountPadded",
+                          "default": 1
+                        }
+                      ]
+                    },
+                    "then": {
+                      "$field": "$slot.largeWidth",
+                      "default": 186
+                    },
+                    "else": {
+                      "$field": "$slot.filledAfterLarge",
+                      "default": 40
+                    }
+                  }
+                },
+                "else": {
+                  "$if": {
+                    "$gte": [
+                      {
+                        "$field": "$sibling.count",
+                        "default": 1
+                      },
+                      {
+                        "$add": [
+                          {
+                            "$field": "$slot.fitCount",
+                            "default": 1
+                          },
+                          1
+                        ]
+                      }
+                    ]
+                  },
+                  "then": {
+                    "$if": {
+                      "$lt": [
+                        {
+                          "$field": "$sibling.index",
+                          "default": 0
+                        },
+                        {
+                          "$field": "$slot.fitCount",
+                          "default": 1
+                        }
+                      ]
+                    },
+                    "then": {
+                      "$field": "$slot.filledBeforeSmall",
+                      "default": 186
+                    },
+                    "else": {
+                      "$field": "$slot.lastSmallWidth",
+                      "default": 40
+                    }
+                  },
+                  "else": {
+                    "$field": "$slot.wideWidth",
+                    "default": 186
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "else": "fill"
+    },
+    "height": "fill"
+  },
+  "preview": {
+    "image": "https://example.com/praia.jpg",
+    "label": "Beach"
+  },
+  "template": {
+    "type": "frame",
+    "name": "keyline",
+    "width": "fill",
+    "height": "fill",
+    "layout": {
+      "type": "none"
+    },
+    "children": [
+      {
+        "type": "frame",
+        "name": "item",
+        "width": {
+          "$if": {
+            "$and": [
+              {
+                "$eq": ["$slot.composable", "HorizontalUncontainedCarousel"]
+              },
+              {
+                "$gt": [
+                  {
+                    "$field": "$sibling.index",
+                    "default": 0
+                  },
+                  0
+                ]
+              },
+              {
+                "$lt": [
+                  {
+                    "$sub": [
+                      {
+                        "$field": "$slot.availableWidth",
+                        "default": 360
+                      },
+                      {
+                        "$mul": [
+                          {
+                            "$field": "$sibling.index",
+                            "default": 0
+                          },
+                          {
+                            "$add": [
+                              {
+                                "$field": "$slot.itemWidth",
+                                "default": 140
+                              },
+                              {
+                                "$field": "$slot.itemSpacing",
+                                "default": 8
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "$add": [
+                      {
+                        "$field": "$slot.itemWidth",
+                        "default": 140
+                      },
+                      {
+                        "$field": "$slot.itemSpacing",
+                        "default": 8
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "then": {
+            "$if": {
+              "$gt": [
+                {
+                  "$max": [
+                    {
+                      "$mul": [
+                        {
+                          "$sub": [
+                            {
+                              "$field": "$slot.availableWidth",
+                              "default": 360
+                            },
+                            {
+                              "$mul": [
+                                {
+                                  "$field": "$sibling.index",
+                                  "default": 0
+                                },
+                                {
+                                  "$add": [
+                                    {
+                                      "$field": "$slot.itemWidth",
+                                      "default": 140
+                                    },
+                                    {
+                                      "$field": "$slot.itemSpacing",
+                                      "default": 8
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        1.5
+                      ]
+                    },
+                    10
+                  ]
+                },
+                {
+                  "$mul": [
+                    {
+                      "$add": [
+                        {
+                          "$field": "$slot.itemWidth",
+                          "default": 140
+                        },
+                        {
+                          "$field": "$slot.itemSpacing",
+                          "default": 8
+                        }
+                      ]
+                    },
+                    0.85
+                  ]
+                }
+              ]
+            },
+            "then": {
+              "$min": [
+                {
+                  "$max": [
+                    {
+                      "$mul": [
+                        {
+                          "$add": [
+                            {
+                              "$field": "$slot.itemWidth",
+                              "default": 140
+                            },
+                            {
+                              "$field": "$slot.itemSpacing",
+                              "default": 8
+                            }
+                          ]
+                        },
+                        0.85
+                      ]
+                    },
+                    {
+                      "$mul": [
+                        {
+                          "$sub": [
+                            {
+                              "$field": "$slot.availableWidth",
+                              "default": 360
+                            },
+                            {
+                              "$mul": [
+                                {
+                                  "$field": "$sibling.index",
+                                  "default": 0
+                                },
+                                {
+                                  "$add": [
+                                    {
+                                      "$field": "$slot.itemWidth",
+                                      "default": 140
+                                    },
+                                    {
+                                      "$field": "$slot.itemSpacing",
+                                      "default": 8
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        1.2
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "$add": [
+                    {
+                      "$field": "$slot.itemWidth",
+                      "default": 140
+                    },
+                    {
+                      "$field": "$slot.itemSpacing",
+                      "default": 8
+                    }
+                  ]
+                }
+              ]
+            },
+            "else": {
+              "$max": [
+                {
+                  "$mul": [
+                    {
+                      "$sub": [
+                        {
+                          "$field": "$slot.availableWidth",
+                          "default": 360
+                        },
+                        {
+                          "$mul": [
+                            {
+                              "$field": "$sibling.index",
+                              "default": 0
+                            },
+                            {
+                              "$add": [
+                                {
+                                  "$field": "$slot.itemWidth",
+                                  "default": 140
+                                },
+                                {
+                                  "$field": "$slot.itemSpacing",
+                                  "default": 8
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    1.5
+                  ]
+                },
+                10
+              ]
+            }
+          },
+          "else": "fill"
+        },
+        "height": "fill",
+        "visible": {
+          "$or": [
+            {
+              "$not": {
+                "$has": "$slot.availableWidth"
+              }
+            },
+            {
+              "$and": [
+                {
+                  "$eq": ["$slot.composable", "HorizontalUncontainedCarousel"]
+                },
+                {
+                  "$or": [
+                    {
+                      "$eq": ["$sibling.index", 0]
+                    },
+                    {
+                      "$gt": [
+                        {
+                          "$sub": [
+                            {
+                              "$field": "$slot.availableWidth",
+                              "default": 360
+                            },
+                            {
+                              "$mul": [
+                                {
+                                  "$field": "$sibling.index",
+                                  "default": 0
+                                },
+                                {
+                                  "$add": [
+                                    {
+                                      "$field": "$slot.itemWidth",
+                                      "default": 140
+                                    },
+                                    {
+                                      "$field": "$slot.itemSpacing",
+                                      "default": 8
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        0
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "$eq": ["$slot.composable", "HorizontalCenteredHeroCarousel"]
+                },
+                {
+                  "$lt": [
+                    {
+                      "$field": "$sibling.index",
+                      "default": 0
+                    },
+                    {
+                      "$add": [
+                        {
+                          "$field": "$slot.heroCount",
+                          "default": 1
+                        },
+                        {
+                          "$if": {
+                            "$gte": [
+                              {
+                                "$field": "$sibling.count",
+                                "default": 1
+                              },
+                              3
+                            ]
+                          },
+                          "then": {
+                            "$if": {
+                              "$gte": [
+                                {
+                                  "$field": "$slot.availableWidth",
+                                  "default": 360
+                                },
+                                {
+                                  "$add": [
+                                    {
+                                      "$mul": [
+                                        {
+                                          "$field": "$slot.minSmallWidth",
+                                          "default": 40
+                                        },
+                                        2
+                                      ]
+                                    },
+                                    50
+                                  ]
+                                }
+                              ]
+                            },
+                            "then": 2,
+                            "else": 0
+                          },
+                          "else": {
+                            "$if": {
+                              "$gte": [
+                                {
+                                  "$field": "$slot.availableWidth",
+                                  "default": 360
+                                },
+                                {
+                                  "$add": [
+                                    {
+                                      "$mul": [
+                                        {
+                                          "$field": "$slot.minSmallWidth",
+                                          "default": 40
+                                        },
+                                        1
+                                      ]
+                                    },
+                                    50
+                                  ]
+                                }
+                              ]
+                            },
+                            "then": 1,
+                            "else": 0
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "$not": {
+                    "$eq": ["$slot.composable", "HorizontalUncontainedCarousel"]
+                  }
+                },
+                {
+                  "$not": {
+                    "$eq": ["$slot.composable", "HorizontalCenteredHeroCarousel"]
+                  }
+                },
+                {
+                  "$lt": [
+                    {
+                      "$field": "$sibling.index",
+                      "default": 0
+                    },
+                    {
+                      "$if": {
+                        "$eq": ["$slot.compact", 1]
+                      },
+                      "then": 2,
+                      "else": {
+                        "$if": {
+                          "$eq": ["$slot.remainderLarge", 1]
+                        },
+                        "then": {
+                          "$if": {
+                            "$gte": [
+                              {
+                                "$field": "$sibling.count",
+                                "default": 1
+                              },
+                              {
+                                "$add": [
+                                  {
+                                    "$field": "$slot.fitCount",
+                                    "default": 1
+                                  },
+                                  2
+                                ]
+                              }
+                            ]
+                          },
+                          "then": {
+                            "$add": [
+                              {
+                                "$field": "$slot.fitCount",
+                                "default": 1
+                              },
+                              2
+                            ]
+                          },
+                          "else": {
+                            "$add": [
+                              {
+                                "$field": "$slot.fitCountPadded",
+                                "default": 1
+                              },
+                              1
+                            ]
+                          }
+                        },
+                        "else": {
+                          "$if": {
+                            "$gte": [
+                              {
+                                "$field": "$sibling.count",
+                                "default": 1
+                              },
+                              {
+                                "$add": [
+                                  {
+                                    "$field": "$slot.fitCount",
+                                    "default": 1
+                                  },
+                                  1
+                                ]
+                              }
+                            ]
+                          },
+                          "then": {
+                            "$add": [
+                              {
+                                "$field": "$slot.fitCount",
+                                "default": 1
+                              },
+                              1
+                            ]
+                          },
+                          "else": {
+                            "$field": "$slot.fitCountWide",
+                            "default": 1
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "cornerRadius": {
+          "$token": "corner-extra-large"
+        },
+        "clip": true,
+        "layout": {
+          "type": "none"
+        },
+        "children": [
+          {
+            "type": "image",
+            "name": "image",
+            "src": {
+              "$field": "image"
+            },
+            "fit": "cover",
+            "width": "fill",
+            "height": "fill",
+            "fill": {
+              "$token": "surface-container-highest"
+            }
+          },
+          {
+            "type": "rect",
+            "name": "scrim",
+            "height": 48,
+            "anchors": {
+              "left": 0,
+              "right": 0,
+              "bottom": 0
+            },
+            "fill": {
+              "type": "linear",
+              "angle": 270,
+              "stops": [
+                {
+                  "offset": 0,
+                  "color": {
+                    "$token": "scrim",
+                    "alpha": 0.55
+                  }
+                },
+                {
+                  "offset": 0.75,
+                  "color": {
+                    "$token": "scrim",
+                    "alpha": 0.55
+                  }
+                },
+                {
+                  "offset": 1,
+                  "color": {
+                    "$token": "scrim",
+                    "alpha": 0
+                  }
+                }
+              ]
+            },
+            "visible": {
+              "$has": "label"
+            }
+          },
+          {
+            "type": "text",
+            "name": "label",
+            "text": {
+              "$field": "label"
+            },
+            "color": {
+              "$token": "secondary-fixed"
+            },
+            "anchors": {
+              "left": 16,
+              "right": 16,
+              "bottom": 14
+            },
+            "font": {
+              "$token": "label-large",
+              "maxLines": 1,
+              "ellipsis": true,
+              "verticalAlign": "cap-middle"
+            },
+            "visible": {
+              "$has": "label"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

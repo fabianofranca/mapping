@@ -21,12 +21,12 @@ function slotLayout(id: string, values: Record<string, string | number>) {
 const version = (id: string) => entry(id).component!.formatVersion;
 
 describe('M2 group B — foundation in format 4', () => {
-  it('lazy-column: Arrangement and Alignment become the justify and align of the slot; spacing and contentPadding, gap and padding', () => {
-    expect(version('lazy-column')).toBe(4);
+  it('lazy-column: Arrangement and Alignment become the justify and align of the slot; verticalArrangementSpacedBy and contentPadding, gap and padding', () => {
+    expect(version('lazy-column')).toBe(5);
     const bottom = slotLayout('lazy-column', {
       verticalArrangement: 'Bottom',
       horizontalAlignment: 'CenterHorizontally',
-      spacing: 8,
+      verticalArrangementSpacedBy: 8,
       contentPadding: 16,
     });
     expect(bottom).toMatchObject({
@@ -75,11 +75,11 @@ describe('M2 group B — foundation in format 4', () => {
   });
 
   it('lazy-row: horizontalArrangement and verticalAlignment become the justify and align of the slot', () => {
-    expect(version('lazy-row')).toBe(4);
+    expect(version('lazy-row')).toBe(5);
     const l = slotLayout('lazy-row', {
       horizontalArrangement: 'End',
       verticalAlignment: 'CenterVertically',
-      spacing: 12,
+      horizontalArrangementSpacedBy: 12,
       contentPadding: 16,
     });
     expect(l).toMatchObject({ type: 'row', gap: 12, justify: 'end', align: 'center' });
@@ -97,11 +97,11 @@ describe('M2 group B — foundation in format 4', () => {
   });
 
   it('lazy-vertical-grid: format 4, grid and contentPadding in the slot (L5)', () => {
-    expect(version('lazy-vertical-grid')).toBe(4);
+    expect(version('lazy-vertical-grid')).toBe(5);
     const layout = slotLayout('lazy-vertical-grid', {
       contentPadding: 16,
-      horizontalSpacing: 8,
-      verticalSpacing: 12,
+      horizontalArrangementSpacedBy: 8,
+      verticalArrangementSpacedBy: 12,
     });
     expect(layout).toMatchObject({
       type: 'grid',
@@ -111,12 +111,12 @@ describe('M2 group B — foundation in format 4', () => {
     });
   });
 
-  it('flow-row: horizontalArrangement and itemVerticalAlignment become justify and align; spacing, gap', () => {
-    expect(version('flow-row')).toBe(4);
+  it('flow-row: horizontalArrangement and itemVerticalAlignment become justify and align; horizontalArrangementSpacedBy, gap', () => {
+    expect(version('flow-row')).toBe(5);
     const l = slotLayout('flow-row', {
       horizontalArrangement: 'Center',
       itemVerticalAlignment: 'CenterVertically',
-      spacing: 12,
+      horizontalArrangementSpacedBy: 12,
     });
     expect(l).toMatchObject({ type: 'row', gap: 12, justify: 'center', align: 'center' });
     expect(slotLayout('flow-row', { horizontalArrangement: 'End' }).justify).toBe('end');
@@ -124,7 +124,7 @@ describe('M2 group B — foundation in format 4', () => {
   });
 
   it('spacer: stroke and measures in tokens (outline-variant and outline), light and dark; radius and font by token', () => {
-    expect(version('spacer')).toBe(4);
+    expect(version('spacer')).toBe(5);
     for (const m of ['light', 'dark'] as const) {
       const root = drawIn(catalog, entry('spacer'), {}, m).root;
       expect(solid(root.stroke?.paints ?? [])).toBe(mode('outline-variant', m));
@@ -140,7 +140,7 @@ describe('M2 group B — foundation in format 4', () => {
   });
 
   it('horizontal-pager: verticalAlignment becomes align; pageSpacing, gap; contentPadding, padding', () => {
-    expect(version('horizontal-pager')).toBe(4);
+    expect(version('horizontal-pager')).toBe(5);
     const l = slotLayout('horizontal-pager', { pageSpacing: 16, contentPadding: 32 });
     expect(l).toMatchObject({ type: 'row', gap: 16, justify: 'start', align: 'center' });
     expect(l.padding).toEqual({ top: 32, right: 32, bottom: 32, left: 32 });

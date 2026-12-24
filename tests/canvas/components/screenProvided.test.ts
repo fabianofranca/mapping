@@ -53,7 +53,10 @@ const FILES = [
             ['shell', []],
             ['label', []],
             ['wrap', []],
+            ['duo', []],
             ['dot', []],
+            ['holder', []],
+            ['reader', []],
           ].map(([id, fields]) => ({
             id,
             name: id,
@@ -70,7 +73,33 @@ const FILES = [
       container('panel', { ink: { $field: 'ink', default: '#0000ff' } }),
     ),
   },
-  { path: 'components/shell.json', text: JSON.stringify(container('shell')) },
+  {
+    // D1 (#5608): slot `a` offers only to its own children; slot `b` offers marking-wide.
+    path: 'components/duo.json',
+    text: JSON.stringify({
+      ...header,
+      formatVersion: 7,
+      id: 'duo',
+      name: 'duo',
+      size: { width: 300, height: 100 },
+      template: {
+        type: 'frame',
+        layout: { type: 'none' },
+        children: [
+          {
+            ...slot({ ink: '#ff0000' }),
+            id: 'a',
+            provideTo: 'slot',
+          },
+          { ...slot({ ink: '#0000ff' }), id: 'b' },
+        ],
+      },
+    }),
+  },
+  {
+    path: 'components/shell.json',
+    text: JSON.stringify(container('shell')),
+  },
   {
     path: 'components/label.json',
     text: JSON.stringify({
@@ -117,6 +146,49 @@ const FILES = [
     }),
   },
 ];
+// `$slot.*` (A2 of #5493): a number the parent offers sizes the child, marking-wide or only to its slot.
+FILES.push(
+  {
+    path: 'components/holder.json',
+    text: JSON.stringify({
+      ...header,
+      formatVersion: 7,
+      id: 'holder',
+      name: 'holder',
+      size: { width: 300, height: 100 },
+      template: {
+        type: 'frame',
+        layout: { type: 'none' },
+        children: [
+          { ...slot({ w: 70 }), id: 'a', provideTo: 'slot' },
+          { ...slot({ h: 9 }), id: 'b' },
+        ],
+      },
+    }),
+  },
+  {
+    path: 'components/reader.json',
+    text: JSON.stringify({
+      ...header,
+      formatVersion: 7,
+      id: 'reader',
+      name: 'reader',
+      size: { width: 100, height: 40 },
+      template: {
+        type: 'frame',
+        layout: { type: 'none' },
+        children: [
+          {
+            type: 'rect',
+            width: { $field: '$slot.w', default: 10 },
+            height: { $field: '$slot.h', default: 5 },
+            fill: '#123456',
+          },
+        ],
+      },
+    }),
+  },
+);
 const library = loadLibrary(FILES);
 
 const box = (x: number) => ({ x, y: 0, width: 100, height: 40 });
@@ -218,5 +290,70 @@ describe('ScreenRenderer: inherited color through a component node (decision 10 
     expect(textColor('X')).toBe('#999999');
     expect(renderer.nodeOf('W')?.children[0]).not.toBe(before);
     expect(renderer.nodeOf('D')?.children[0]).toBe(sibling);
+  });
+});
+
+describe('ScreenRenderer: provideTo', () => {
+  it('a child of the scoped slot draws its color, the others the marking-wide one', () => {
+    const { renderer, textColor } = setup();
+    const label = (id: string, parentId: string, slotId?: string) => ({
+      id,
+      typeId: 'label',
+      box: box(0),
+      values: {},
+      parentId,
+      ...(slotId === undefined ? {} : { slot: slotId }),
+    });
+    renderer.update(library, {
+      ...SCREEN,
+      instances: [
+        { id: 'U', typeId: 'duo', box: box(0), values: {} },
+        label('LA', 'U', 'a'),
+        label('LB', 'U', 'b'),
+        { id: 'S2', typeId: 'shell', box: box(0), values: {}, parentId: 'U', slot: 'a' },
+        label('G', 'S2'),
+      ],
+    });
+    expect(textColor('LA')).toBe('#ff0000');
+    expect(textColor('LB')).toBe('#0000ff');
+    expect(textColor('G')).toBe('#ff0000');
+  });
+});
+
+describe('ScreenRenderer: `$slot.*`', () => {
+  const inSlot = (id: string, slotId: string) => ({
+    id,
+    typeId: 'reader',
+    box: box(0),
+    values: {},
+    parentId: 'H',
+    slot: slotId,
+  });
+  const screen: Screen = {
+    ...SCREEN,
+    instances: [
+      {
+        id: 'H',
+        typeId: 'holder',
+        box: { x: 0, y: 0, width: 300, height: 100 },
+        values: {},
+      },
+      inSlot('A', 'a'),
+      inSlot('B', 'b'),
+    ],
+  };
+
+  it('a child reads what the parent offers: marking-wide, and only to its slot with `provideTo`', () => {
+    const { renderer } = setup();
+    renderer.update(library, screen);
+    const size = (id: string): [number, number] | undefined => {
+      const rect = renderer
+        .nodeOf(id)
+        ?.find('Rect')
+        .find((r) => (r as Konva.Rect).fill() === '#123456') as Konva.Rect | undefined;
+      return rect && [rect.width(), rect.height()];
+    };
+    expect(size('A')).toEqual([70, 9]);
+    expect(size('B')).toEqual([10, 9]);
   });
 });

@@ -2,6 +2,7 @@
 // material3-compose draw by computing (arithmetic, `repeat` by count, `$sin`/`$cos`), without the
 // tables of before, and gain the `interaction` field. The regression against the scenes from before the stage
 // (tests/fixtures/material3-ex4-v1.json) and the limits on `$switch` and `$eq` live here too.
+import { renameV1Values } from '../support/material3Renames';
 import { describe, expect, it } from 'vitest';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
 import { absoluteBoxes, walk } from '../../src/model/components/scene';
@@ -25,8 +26,19 @@ const datePicker = findEntry(catalog, 'date-picker')!;
 const timePicker = findEntry(catalog, 'time-picker')!;
 const drawDate = (v: Values, mode: Mode = 'light'): Drawing =>
   drawIn(catalog, datePicker, v, mode);
+/** The recorded scenes carry the v1 `selection` field, which the date-picker now calls `composable`. */
+const drawOldDate = (v: Values, mode: Mode = 'light'): Drawing => {
+  const { selection, ...rest } = v as Values & { selection?: string };
+  return drawDate(
+    selection === undefined
+      ? rest
+      : { ...rest, composable: selection === 'range' ? 'DateRangePicker' : 'DatePicker' },
+    mode,
+  );
+};
+/** The recorded scenes carry the v1 keys (`mode`, `hour`, `minute`), renamed to the Compose ones (B3, #5565). */
 const drawTime = (v: Values, mode: Mode = 'light'): Drawing =>
-  drawIn(catalog, timePicker, v, mode);
+  drawIn(catalog, timePicker, renameV1Values('time-picker', v) as Values, mode);
 
 const tokens = plainTokens;
 const tok = (name: string, mode: Mode): string => {
@@ -83,15 +95,16 @@ function shownDays(d: Drawing): Map<number, number[]> {
 function expectMonth(year: number, month: number, values: Values = {}) {
   const d = drawDate({
     displayedMonth: 'x',
-    selection: 'single',
+    composable: 'DatePicker',
     ...values,
     month,
     year,
   });
   const { offset, days } = calendar(year, month);
   const grid = gridOf(d);
+  // C3 of #5493: the grid always has 6 rows.
   const rows = Math.ceil((offset + days) / 7);
-  expect(grid.height, `${month}/${year} rows`).toBe(rows * 48);
+  expect(grid.height, `${month}/${year}`).toBe(288);
   const shown = shownDays(d);
   expect([...shown.keys()].sort((a, b) => a - b)).toEqual(
     Array.from({ length: days }, (_, i) => i + 1),
@@ -109,9 +122,9 @@ function expectMonth(year: number, month: number, values: Values = {}) {
 }
 
 describe('EX4 date-picker — the calendar from month and year', () => {
-  it('February 2028: 29 days, day 1 on Tuesday, in 5 rows', () => {
+  it('February 2028: 29 days, day 1 on Tuesday', () => {
     const { d, grid } = expectMonth(2028, 2);
-    expect(grid.height).toBe(240);
+    expect(grid.height).toBe(288);
     expect(shownDays(d).get(1)![0]).toBe(grid.x + 2 * 48);
     expect(shownDays(d).has(30)).toBe(false);
   });
@@ -121,9 +134,9 @@ describe('EX4 date-picker — the calendar from month and year', () => {
     expect(grid.height).toBe(288);
   });
 
-  it('a 28-day month that starts on Sunday (February 2026) has 4 rows', () => {
+  it('a 28-day month that starts on Sunday (February 2026) still has 6 rows', () => {
     const { grid } = expectMonth(2026, 2);
-    expect(grid.height).toBe(192);
+    expect(grid.height).toBe(288);
   });
 
   it('checks the grid of every month of the years that exercise the leap-year rule', () => {
@@ -137,12 +150,12 @@ describe('EX4 date-picker — the calendar from month and year', () => {
     for (const values of [{}, { month: 2 }, { year: 2028 }] as Values[]) {
       const d = drawDate({
         displayedMonth: 'October 2025',
-        selection: 'single',
+        composable: 'DatePicker',
         ...values,
       });
       const grid = gridOf(d);
       const shown = shownDays(d);
-      expect(grid.height).toBe(240);
+      expect(grid.height).toBe(288);
       expect(shown.size).toBe(31);
       expect(shown.get(1)![0]).toBe(grid.x + 3 * 48);
     }
@@ -160,7 +173,7 @@ describe('EX4 date-picker — the calendar from month and year', () => {
     ]);
     const none = drawDate({
       displayedMonth: 'x',
-      selection: 'single',
+      composable: 'DatePicker',
       month: 2,
       year: 2028,
       selectedDay: 30,
@@ -171,7 +184,7 @@ describe('EX4 date-picker — the calendar from month and year', () => {
   it('the range crosses weeks: the band goes from the center of the start day to that of the end day, row by row', () => {
     const d = drawDate({
       displayedMonth: 'x',
-      selection: 'range',
+      composable: 'DateRangePicker',
       month: 2,
       year: 2028,
       rangeStartDay: 3,
@@ -222,7 +235,7 @@ describe('EX4 date-picker — interaction (the chosen item)', () => {
   it('without a state, no state layer draws', () => {
     expect(
       named(
-        drawDate({ displayedMonth: 'x', selection: 'single', selectedDay: 15 }),
+        drawDate({ displayedMonth: 'x', composable: 'DatePicker', selectedDay: 15 }),
         'state',
       ),
     ).toEqual([]);
@@ -230,7 +243,7 @@ describe('EX4 date-picker — interaction (the chosen item)', () => {
       named(
         drawDate({
           displayedMonth: 'x',
-          selection: 'single',
+          composable: 'DatePicker',
           selectedDay: 15,
           interaction: 'none',
         }),
@@ -243,7 +256,7 @@ describe('EX4 date-picker — interaction (the chosen item)', () => {
     for (const mode of ['light', 'dark'] as const) {
       for (const [interaction, token] of STATES) {
         const d = drawDate(
-          { displayedMonth: 'x', selection: 'single', selectedDay: 15, interaction },
+          { displayedMonth: 'x', composable: 'DatePicker', selectedDay: 15, interaction },
           mode,
         );
         const layers = named(d, 'state');
@@ -260,7 +273,7 @@ describe('EX4 date-picker — interaction (the chosen item)', () => {
   it('range: applies to the start day', () => {
     const d = drawDate({
       displayedMonth: 'x',
-      selection: 'range',
+      composable: 'DateRangePicker',
       rangeStartDay: 9,
       rangeEndDay: 16,
       interaction: 'focused',
@@ -276,7 +289,7 @@ describe('EX4 date-picker — interaction (the chosen item)', () => {
   it('without a choice, day 1, in on-surface', () => {
     const d = drawDate({
       displayedMonth: 'x',
-      selection: 'single',
+      composable: 'DatePicker',
       interaction: 'hovered',
     });
     const layers = named(d, 'state');
@@ -340,9 +353,9 @@ function underHandle(d: Drawing): string | undefined {
 describe('EX4 time-picker — pointer, dial and PM without tables', () => {
   it('at 10:37 in 24 hours, choosing the minute, the handle sits at minute 37 (222°), on the outer radius', () => {
     const d = drawTime({
-      mode: 'picker',
-      hour: 10,
-      minute: 37,
+      composable: 'TimePicker',
+      initialHour: 10,
+      initialMinute: 37,
       is24Hour: 'true',
       selection: 'minute',
     });
@@ -356,9 +369,9 @@ describe('EX4 time-picker — pointer, dial and PM without tables', () => {
 
   it('at 10:37, choosing the hour, the handle sits at hour 10 (300°)', () => {
     const d = drawTime({
-      mode: 'picker',
-      hour: 10,
-      minute: 37,
+      composable: 'TimePicker',
+      initialHour: 10,
+      initialMinute: 37,
       is24Hour: 'true',
       selection: 'hour',
     });
@@ -368,9 +381,9 @@ describe('EX4 time-picker — pointer, dial and PM without tables', () => {
 
   it('at 22:05 in 24 hours, the hour handle goes to the inner ring (radius 69, 20 h = 300°)', () => {
     const d = drawTime({
-      mode: 'picker',
-      hour: 22,
-      minute: 5,
+      composable: 'TimePicker',
+      initialHour: 22,
+      initialMinute: 5,
       is24Hour: 'true',
       selection: 'hour',
     });
@@ -379,7 +392,12 @@ describe('EX4 time-picker — pointer, dial and PM without tables', () => {
   });
 
   it('at 22:05 in 12 hours: PM, hour 10, minute with a leading zero, handle at minute 5', () => {
-    const base: Values = { mode: 'picker', hour: 22, minute: 5, is24Hour: 'false' };
+    const base: Values = {
+      composable: 'TimePicker',
+      initialHour: 22,
+      initialMinute: 5,
+      is24Hour: 'false',
+    };
     const minute = drawTime({ ...base, selection: 'minute' });
     expect(textIn(minute, 'hour')).toBe('10');
     expect(textIn(minute, 'minute')).toBe('05');
@@ -395,7 +413,12 @@ describe('EX4 time-picker — pointer, dial and PM without tables', () => {
   });
 
   it('at 10:37 in 12 hours: AM', () => {
-    const d = drawTime({ mode: 'picker', hour: 10, minute: 37, is24Hour: 'false' });
+    const d = drawTime({
+      composable: 'TimePicker',
+      initialHour: 10,
+      initialMinute: 37,
+      is24Hour: 'false',
+    });
     expect(solid(named(d, 'AM')[0]!.fills)).toBe(tok('tertiary-container', 'light'));
     expect(solid(named(d, 'PM')[0]!.fills)).toBeUndefined();
   });
@@ -405,7 +428,7 @@ describe('EX4 time-picker — pointer, dial and PM without tables', () => {
       visibleNodes(drawTime(v))
         .filter((n): n is TextNode => n.type === 'text' && n.name === 'number')
         .map((n) => n.text);
-    const base: Values = { mode: 'picker', hour: 3, minute: 20 };
+    const base: Values = { composable: 'TimePicker', initialHour: 3, initialMinute: 20 };
     expect(labels({ ...base, is24Hour: 'false', selection: 'hour' })).toEqual([
       '12',
       '1',
@@ -469,7 +492,12 @@ describe('EX4 time-picker — interaction (the chosen selector)', () => {
     ['focused', 'state-focus'],
     ['pressed', 'state-pressed'],
   ];
-  const base: Values = { mode: 'picker', hour: 14, minute: 30, is24Hour: 'true' };
+  const base: Values = {
+    composable: 'TimePicker',
+    initialHour: 14,
+    initialMinute: 30,
+    is24Hour: 'true',
+  };
 
   it('the field exists, with none, hovered, focused and pressed, and none by default', () => {
     const field = typeOf('time-picker').fields.find((f) => f.key === 'interaction');
@@ -502,7 +530,7 @@ describe('EX4 time-picker — interaction (the chosen selector)', () => {
   it('also applies in input mode', () => {
     const d = drawTime({
       ...base,
-      mode: 'input',
+      composable: 'TimeInput',
       selection: 'minute',
       interaction: 'pressed',
     });
@@ -685,7 +713,7 @@ describe('EX4 regression — the scenes from before the tables, within ≤ 0.5 p
     for (const [key, value] of Object.entries(scenes)) {
       if (!key.startsWith('date-')) continue;
       const scene = value as Scene;
-      const d = compareScene(scene, drawDate);
+      const d = compareScene(scene, drawOldDate);
       const rows = bandRows(d);
       expect(Object.keys(rows).sort(), `${key} bands`).toEqual(
         Object.keys(scene.bands).sort(),
@@ -720,9 +748,9 @@ describe('EX4 regression — the scenes from before the tables, within ≤ 0.5 p
       const [kind, is24, value] = key.split('-') as [string, string, string];
       const d = drawTime({
         title: 'x',
-        mode: 'picker',
-        hour: kind === 'h' ? Number(value) : 3,
-        minute: kind === 'm' ? Number(value) : 7,
+        composable: 'TimePicker',
+        initialHour: kind === 'h' ? Number(value) : 3,
+        initialMinute: kind === 'm' ? Number(value) : 7,
         is24Hour: is24,
         selection: kind === 'h' ? 'hour' : 'minute',
       });

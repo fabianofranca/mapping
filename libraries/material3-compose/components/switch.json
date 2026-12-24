@@ -16,7 +16,7 @@
     "label": "Notifications",
     "checked": "true",
     "enabled": "true",
-    "thumbIcon": "false"
+    "thumbContent": "false"
   },
   "template": {
     "type": "frame",
@@ -1238,7 +1238,7 @@
                               "$field": "checked"
                             },
                             {
-                              "$eq": ["thumbIcon", "true"]
+                              "$eq": ["thumbContent", "true"]
                             }
                           ]
                         },
@@ -1267,7 +1267,7 @@
                               "$field": "checked"
                             },
                             {
-                              "$eq": ["thumbIcon", "true"]
+                              "$eq": ["thumbContent", "true"]
                             }
                           ]
                         },
@@ -1869,7 +1869,7 @@
                           "visible": {
                             "$and": [
                               {
-                                "$eq": ["thumbIcon", "true"]
+                                "$eq": ["thumbContent", "true"]
                               },
                               {
                                 "$field": "checked"
@@ -1917,7 +1917,7 @@
                           "visible": {
                             "$and": [
                               {
-                                "$eq": ["thumbIcon", "true"]
+                                "$eq": ["thumbContent", "true"]
                               },
                               {
                                 "$not": {
@@ -1945,7 +1945,7 @@
                           "visible": {
                             "$and": [
                               {
-                                "$eq": ["thumbIcon", "true"]
+                                "$eq": ["thumbContent", "true"]
                               },
                               {
                                 "$not": {

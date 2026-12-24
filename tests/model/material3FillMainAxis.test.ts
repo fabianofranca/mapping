@@ -1,4 +1,4 @@
-// Decision 19 of #5441, measured target: a Material 3 `button` with `width: "fill"` in a `row` 328 wide takes the
+// Decision 19 of #5441, measured target: a Material 3 `button` with `width: "fillMaxWidth"` in a `row` 328 wide takes the
 // row's width (328 less its padding), where the main axis used to stay the type's own size (136).
 import { describe, expect, it } from 'vitest';
 import {
@@ -25,7 +25,7 @@ const catalog: ComponentCatalog = new Map([
   ],
 ]);
 
-function build(width: 'fill' | 'wrap'): Project {
+function build(width: 'fillMaxWidth' | 'wrap'): Project {
   let p = applySpecialization(emptyProject(), spec, {
     newId: (() => {
       let n = 0;
@@ -66,7 +66,7 @@ const arranged = (p: Project): Project =>
 
 describe('a Material 3 button with a fill width in a row', () => {
   it('takes the row width once arranged', () => {
-    const p = arranged(build('fill'));
+    const p = arranged(build('fillMaxWidth'));
     expect(widthOf(p)).toBe(328);
   });
 

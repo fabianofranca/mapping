@@ -41,6 +41,32 @@ describe('component.schema.json', () => {
     expect(checkSchema(schema, node).length).toBeGreaterThan(0);
   });
 
+  it('accepts a boolean anchor.flip and rejects another type', () => {
+    const base = { ...clone(), formatVersion: 7 };
+    expect(
+      checkSchema(schema, { ...base, anchor: { side: 'bottom', flip: true } }),
+    ).toEqual([]);
+    expect(
+      checkSchema(schema, { ...base, anchor: { flip: 'yes' } }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('accepts provideTo "slot" on a slot only', () => {
+    const at = (node: Record<string, unknown>) => ({
+      ...clone(),
+      formatVersion: 7,
+      template: { type: 'frame', children: [node] },
+    });
+    const slot = { type: 'slot', provide: { ink: '#ff0000' }, provideTo: 'slot' };
+    expect(checkSchema(schema, at(slot))).toEqual([]);
+    expect(checkSchema(schema, at({ ...slot, provideTo: 'all' })).length).toBeGreaterThan(
+      0,
+    );
+    expect(
+      checkSchema(schema, at({ type: 'rect', provideTo: 'slot' })).length,
+    ).toBeGreaterThan(0);
+  });
+
   it('rejects an invalid node type', () => {
     const c = clone();
     (c.template as { children: Record<string, unknown>[] }).children[0] = {
@@ -555,7 +581,7 @@ describe('component.schema.json', () => {
       }
     });
 
-    it('rejects invalid values and formatVersion 7', () => {
+    it('rejects invalid values and formatVersion 8', () => {
       for (const stroke of [
         { cap: 'pontudo' },
         { join: 'redondo' },
@@ -566,7 +592,7 @@ describe('component.schema.json', () => {
           checkSchema(schema, v4(stroke)).length,
           JSON.stringify(stroke),
         ).toBeGreaterThan(0);
-      expect(checkSchema(schema, { ...v4({}), formatVersion: 7 }).length).toBeGreaterThan(
+      expect(checkSchema(schema, { ...v4({}), formatVersion: 8 }).length).toBeGreaterThan(
         0,
       );
     });

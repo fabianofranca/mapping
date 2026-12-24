@@ -32,7 +32,7 @@ function list(typeId: 'lazy-row' | 'lazy-column', cardCount: number): Project {
       parentId: 'L',
       slot: 'content',
       rect: { x: 0, y: 0, width: 120, height: 80 },
-      values: values({ width: 'fill', height: 'fill' }),
+      values: values({ width: 'fillMaxWidth', height: 'fillMaxHeight' }),
     });
   }
   return layoutTrees(p, catalog, approximateMeasurer).project;

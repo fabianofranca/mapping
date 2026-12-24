@@ -70,8 +70,9 @@ Button and menu names are the app's English texts. On the home screen: **Open fo
 - The chip's role follows its style (`accessibility.variants`): `checkbox` for filter, filter-elevated and input, `button` for the others.
 - The Roboto 400 and 500 fonts as `.woff2` (`fonts`), so the texts come out in Roboto and validation gives no warnings.
 - Components with room for children (the `slot` node): Scaffold, Surface, Box, Row, Column, LazyColumn, LazyRow, LazyVerticalGrid, FlowRow, HorizontalPager and PullToRefresh.
-- Drawn tables (`repeat`, in the column and in the row): Navigation bar, Navigation rail, Navigation drawer, Tabs, Segmented button, Dropdown menu, Bottom sheet, Carousel and Short navigation bar.
-- Remote image (the `image` node with `fit` `cover`, `contain` and `fill`): Image, Card (`media`), List item (`leadingImage`) and Carousel. Without the origin's consent, the gray placeholder appears.
+- Drawn tables (`repeat`, in the column and in the row): Date picker, Slider and Time picker.
+- Items as child markings in a slot: the navigation bars, rails and drawer, Tabs, Segmented button, Dropdown menu, Bottom sheet and Carousel.
+- Remote image (the `image` node with `fit` `cover`, `contain` and `fill`): Image, Card (`media`), List item (`leadingImage`) and Carousel item. Without the origin's consent, the gray placeholder appears.
 - Icons and shapes: the `path` node (most types), `ellipse` (Switch, Radio button, Slider, Progress indicator) and `rect`.
 - Official minimum size (`minSize`) only where Compose defines it on both axes: Button 58 × 40, Text field 280 × 56, FAB 40 × 40 and others.
 - Text suggestions on the icon fields (`suggestions`: `Home`, `Search`, `Add`…).

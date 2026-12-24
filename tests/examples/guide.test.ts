@@ -287,7 +287,7 @@ describe('interactive guide', () => {
     }
   });
 
-  it('carries the example data: 4 screens, 31 markings, 41 annotations and 10 layers', () => {
+  it('carries the example data: 4 screens, 36 markings, 46 annotations and 12 layers', () => {
     const script = blocks(html, 'script').find((s) => s.includes('const D ='));
     const json = /const D = (\{.*\});\n/.exec(script ?? '')?.[1];
     expect(json).toBeDefined();
@@ -299,9 +299,9 @@ describe('interactive guide', () => {
       files: Record<string, string>;
     };
     expect(data.images).toHaveLength(4);
-    expect(data.markings).toHaveLength(31);
-    expect(data.annotations).toHaveLength(41);
-    expect(data.layers).toHaveLength(10); // the Notes layer stays in the list; the floating note and its annotation do not go to the guide
+    expect(data.markings).toHaveLength(36);
+    expect(data.annotations).toHaveLength(46);
+    expect(data.layers).toHaveLength(12); // the Notes layer stays in the list; the floating note and its annotation do not go to the guide
     expect(Object.keys(data.files)).toEqual(['images/signup.png', 'images/login.png']);
   });
 

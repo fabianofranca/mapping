@@ -83,10 +83,9 @@ const PENDING_AFTER_REMOVAL: string[] = [];
  */
 const MISSING_TODAY: string[] = [
   // The notes library v13 (stage #5100, D2) counts data rows with `$sections` and strips no prefix any more, so
-  // `$join`, `$length` and `$slice` have no distributed example; covered by tests/model/components/.
+  // `$join` has no distributed example; covered by tests/model/components/. (`$length` and `$slice` are used by the
+  // Material 3 text fields since C3 of #5570.)
   'component:expr.$join',
-  'component:expr.$length',
-  'component:expr.$slice',
   // `$sum` (stage #5128, C1): no distributed example yet; covered by tests/model/components/sumExpression.test.ts.
   'component:expr.$sum',
   // `code.<platform>.rows`, in the base and in a `variants` case (formatVersion 42, delivery #5128, B2; decisions 22 and 23): no
@@ -271,19 +270,22 @@ const MISSING_TODAY: string[] = [
   'spec:layers[].annotationTypes[].code{}.variants.cases{}.signature',
   'spec:layers[].annotationTypes[].notices[].kind=pending',
   'spec:layers[].annotationTypes[].sources[].signature',
-  // `when` of the `copy-field` migration step (formatVersion 19, stage #2164, CF1): the notes library uses the step
-  // without it; covered by tests/model/specCopyField.test.ts.
-  'spec:migrations[].steps[].when',
-  // Child layout code (formatVersion 46, stage #5491, A6): `platforms[].layout` and the `field-to-marking` step. The
-  // Material 3 library adopts them in #5493 (decision 15); covered by tests/model/platformLayoutCode.test.ts,
-  // tests/model/libraryMigrationFieldToMarking.test.ts and tests/mcp/codeHintsLayout.test.ts.
-  'spec:platforms[].layout',
-  'spec:migrations[].steps[].op=field-to-marking',
-  'spec:migrations[].steps[].property',
+  // Steps that create markings (formatVersion 49, delivery #5493, A1): the Material 3 library adopts them in A4 to A6;
+  // covered by tests/model/migrationChildren.test.ts.
+  'spec:migrations[].steps[].anchor.align=center',
+  'spec:migrations[].steps[].anchor.align=corner-end',
+  'spec:migrations[].steps[].anchor.align=corner-start',
+  'spec:migrations[].steps[].anchor.align=end',
+  'spec:migrations[].steps[].anchor.side=end',
+  'spec:migrations[].steps[].anchor.side=start',
+  'spec:migrations[].steps[].anchor.side=top',
   'spec:migrations[].steps[].property=align',
   'spec:migrations[].steps[].property=justify',
   'spec:migrations[].steps[].property=span',
-  'spec:migrations[].steps[].property=weight',
+  // A5 (#5493): the tab row and the segmented row lay out child markings in a slot, so no distributed library
+  // distributes a repeat anymore; covered by tests/model/components. (`repeat.layout` is used by the bullets of the
+  // Material 3 secure text field since C3 of #5570.)
+  'component:node.repeat.distribute',
   // `weightFill` (formatVersion 47, stage #5622, WF4): no distributed library cites it (decision 17: Material 3 follows in
   // a later stage); covered by tests/model/weightFillCode.test.ts, libraryMigrationWeightFill.test.ts and
   // tests/mcp/codeHintsWeightFill.test.ts.
@@ -330,11 +332,9 @@ const MISSING_TODAY: string[] = [
   'component:run.background',
   'component:run.radius',
   'component:run.padding',
-  // Rich runs and text that shrinks to fit (stage #2916, RT1 to RT6): `font.fit`, `font.fitSizes`, the icon run
-  // (`run.icon`) and `run.baselineShift`. No distributed library adopts them in this stage; covered by
-  // `tests/fixtures/rich-runs/`, tests/model/richRunsFixture.test.ts, the RT unit tests and by script R51.
-  'component:font.fit',
-  'component:font.fitSizes',
+  // Rich runs (stage #2916, RT1 to RT6): the icon run (`run.icon`) and `run.baselineShift`. No distributed library
+  // adopts them in this stage; covered by `tests/fixtures/rich-runs/`, tests/model/richRunsFixture.test.ts, the RT unit
+  // tests and by script R51. (`font.fit` and `font.fitSizes` are used by the Material 3 text since C2 of #5569.)
   'component:run.icon',
   'component:run.baselineShift',
   // The `markup` run item (component formatVersion 4, delivery #4300, workstream B, B2; decision 19 of #4558): no
@@ -373,7 +373,6 @@ const MISSING_TODAY: string[] = [
   // textOpsParse.test.ts, textUnits.test.ts and tests/model/libraryTextOps.test.ts), by the fixture
   // tests/fixtures/text-expressions/ (pinned by tests/model/textExpressionsFixture.test.ts) and, in the app and
   // the MCP, by script R68.
-  'component:expr.$charAt',
   'component:expr.$lower',
   'component:expr.$trim',
   // Icons (formatVersion 15, stage #747, CF7): the `icons` root and the `icon` node already have an example in the
@@ -388,7 +387,6 @@ const MISSING_TODAY: string[] = [
   // layoutDirection.test.ts, tests/mcp/directionRaster.test.ts and by script R27.
   'component:node.direction',
   // The logical anchors `start` and `end` already have an example: the arrow of the Material 3 tooltip (stage #1096, R5).
-  'component:cond.$direction',
   'component:node.icon.mirror',
   // Anchor (stage #1096, R3 and R5): `anchor` on the component root and the `$anchor.*` already have an example in the tooltip,
   // the badge and the Material 3 menu, and the `mirror` of `path`, in the tooltip arrow (R5).

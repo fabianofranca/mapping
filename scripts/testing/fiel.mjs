@@ -391,7 +391,7 @@ if (version >= 4) {
 // MC2 (R25.95 and R25.96): the `top-app-bar` becomes a 140 × 100 piece with the height by lines. A
 // red box (`#B71C1C`) `hug` in height, with `minHeight` 48 or 68 by the `$lines` of the `msg` text,
 // and the text of 1, 2 or 3 lines (white `H`s, 20 line height, 14 of breathing room above and below)
-// by the `style` (`small`, `center` and `medium`): the box measures 48, 68 and 88. Only in version 4 (`$lines` does not
+// by the `composable` (`TopAppBar`, `CenterAlignedTopAppBar` and `MediumTopAppBar`): the box measures 48, 68 and 88. Only in version 4 (`$lines` does not
 // exist before it; R25.2 still has the eight pieces and 15 errors).
 if (version >= 4) {
   write(
@@ -419,8 +419,12 @@ if (version >= 4) {
               type: 'text',
               name: 'msg',
               text: {
-                $switch: 'style',
-                cases: { small: 'H', center: 'H\nH', medium: 'H\nH\nH' },
+                $switch: 'composable',
+                cases: {
+                  TopAppBar: 'H',
+                  CenterAlignedTopAppBar: 'H\nH',
+                  MediumTopAppBar: 'H\nH\nH',
+                },
                 default: 'H',
               },
               color: '#FFFFFF',
@@ -456,7 +460,7 @@ if (version >= 4) {
         {
           type: 'text',
           name: 'rotulo',
-          text: { $field: 'label', default: '' },
+          text: { $field: 'contentText', default: '' },
           color: '#FFFFFF',
           width: 'fill',
           height: 'hug',
@@ -468,10 +472,10 @@ if (version >= 4) {
       minSize: { width: 48, height: 40 },
       sizing: { height: 'hug' },
       preview: {
-        label: 'H H H',
-        style: 'filled',
+        contentText: 'H H H',
+        composable: 'Button',
         enabled: 'true',
-        icon: '',
+        contentIcon: '',
       },
     },
   );
@@ -550,6 +554,42 @@ if (version >= 4)
   for (const layer of spec.layers)
     for (const type of layer.annotationTypes)
       if (type.id === 'top-app-bar') delete type.slots;
+// The swapped `navigation-bar` draws the rows of an `items` table, not child markings: it gets the table back and loses
+// the `content` slot (A4 of #5493 moved the destinations to the `navigation-bar-item` children).
+for (const layer of spec.layers)
+  for (const type of layer.annotationTypes)
+    if (type.id === 'navigation-bar') {
+      delete type.slots;
+      if (type.code?.compose?.slots !== undefined) delete type.code.compose.slots;
+      if (!type.fields.some((f) => f.key === 'items'))
+        type.fields.unshift({
+          key: 'items',
+          label: 'items',
+          type: 'table',
+          columns: [
+            { key: 'label', label: 'Label', type: 'string' },
+            { key: 'icon', label: 'Icon', type: 'icon' },
+            { key: 'iconDescription', label: 'Icon description', type: 'string' },
+            {
+              key: 'selected',
+              label: 'Selected',
+              type: 'enum',
+              options: ['true', 'false'],
+            },
+          ],
+        });
+    }
+// The steps that turn the table's rows into children belong to the real type, not to this swapped one.
+for (const migration of spec.migrations ?? [])
+  migration.steps = migration.steps.filter(
+    (s) => !(s.op === 'rows-to-children' && s.type === 'navigation-bar'),
+  );
+// The swapped `text-field` draws no `interaction` (removed above): the step that moves the menu's field into the
+// text field (A5 of #5493) must not carry it either.
+for (const migration of spec.migrations ?? [])
+  for (const step of migration.steps)
+    if (step.op === 'fields-to-anchor' && step.childType === 'text-field')
+      delete step.fields.interaction;
 // The `button`'s long-label example only fits the adjusted size, and the proof at `size` warns (MC3).
 for (const layer of spec.layers)
   for (const type of layer.annotationTypes)
@@ -560,4 +600,4 @@ for (const layer of spec.layers)
         throw new Error('example "Long label" of the button not found');
     }
 fs.writeFileSync(specFile, JSON.stringify(spec, null, 2));
-dropSlots(process.argv[2], ['card', 'list-item']);
+dropSlots(process.argv[2], ['card', 'list-item', 'snackbar']);

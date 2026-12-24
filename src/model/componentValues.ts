@@ -2,6 +2,8 @@ import type { InstanceAnchor } from './components/anchor';
 import type { InstanceContainer } from './components/container';
 import { specContainerClasses, unitsOf } from './containerClasses';
 import { effectiveDensity } from './density';
+import { effectiveDrawingMode } from './drawingMode';
+import { applyTokens } from './components/tokens';
 import { projectIndex } from './projectIndex';
 import { authorshipDrawingValues } from './components/authorship';
 import {
@@ -11,6 +13,7 @@ import {
   TAG_FIELD_PREFIX,
   columnsKey,
   placeholderKey,
+  sizeKey,
   tagsKey,
 } from './components/expressions';
 import { tagsOfSet } from './tags';
@@ -18,6 +21,18 @@ import { isSectionRow, tableColumnsOf, type ResolvedColumn } from './tableColumn
 import { resolvedPlain, styleOf } from './styleResolve';
 import { siblingPositionOf } from './siblingPosition';
 import { siblingFieldValues, usesSibling } from './components/sibling';
+import {
+  extendProvided,
+  NO_PROVIDED,
+  scopedOffersOf,
+  scopedSlots,
+  slotFieldValues,
+  slotOffersOf,
+  slotReads,
+  type ProvidedValues,
+} from './components/provided';
+import type { MarkingComponent } from './componentCatalog';
+import type { ComponentFile } from './components/componentFormat';
 import type {
   AnchorSide,
   FieldObject,
@@ -560,6 +575,7 @@ export function drawingValues(
   if (style !== undefined) values[STYLE_NAME_FIELD] = style.name;
   // The position among the siblings (`$sibling.*`, A4 of #5491): a root has none, so the four stay absent.
   addSiblingValues(p, annotation, values, options.component);
+  addSlotValues(values, options);
   // The mentions' stored text and faces, for the chip a `markdown` item draws (read by nobody yet).
   if (people !== undefined) Object.assign(values, mentionReserved(type, raw, people));
   addAuthorship(p, annotation, values, people);
@@ -578,6 +594,18 @@ function addSiblingValues(
   Object.assign(values, siblingFieldValues(siblingPositionOf(p, annotation.markingId)));
 }
 
+/** What the nearest ancestor's slot offers (`$slot.*`, A2 of #5493): only the names the component reads. */
+function addSlotValues(
+  values: Record<string, FieldValue>,
+  options: DrawingValuesOptions,
+): void {
+  if (options.component === undefined || options.slotOffers === undefined) return;
+  Object.assign(
+    values,
+    slotFieldValues(options.component as ComponentFile, options.slotOffers),
+  );
+}
+
 /** What `drawingValues` adds beyond the annotation's own values. */
 export interface DrawingValuesOptions {
   /**
@@ -587,6 +615,117 @@ export interface DrawingValuesOptions {
   readonly placeholders?: boolean;
   /** The component the values are for: without it the position among siblings is always delivered; with it, only if it cites `$sibling.*`. */
   readonly component?: object;
+  /**
+   * What the ancestor markings' slots offer (`slotOffersFor`): the child's `$slot.<name>` reads. Absent = nothing is
+   * offered (the top level, a drawing proof, the Catalog), and every `$slot.*` takes its `default`.
+   */
+  readonly slotOffers?: ProvidedValues;
+}
+
+/**
+ * The slot (`slotKey`) of the marking `childId` in its parent, which draws `parent` with `values`; `undefined` when
+ * the drawing puts it in none. The drawing cache answers from the parent's drawing, the rest from the same assignment.
+ */
+export type SlotOfChild = (
+  parent: MarkingComponent,
+  values: FieldValues,
+  childId: string,
+) => string | undefined;
+
+/** An ancestor that draws a component, and its direct child on the way down to the marking. */
+interface Ancestor {
+  readonly mc: MarkingComponent;
+  readonly childId: string;
+}
+
+/** The components of the ancestor markings that draw one, from the top down (a cycle in the parents ends the walk). */
+function ancestorComponents(
+  p: Project,
+  componentOf: (markingId: string) => MarkingComponent | null,
+  markingId: string,
+): Ancestor[] {
+  const markings = projectIndex(p).markings;
+  const chain: Ancestor[] = [];
+  let childId = markingId;
+  const seen = new Set<string>([markingId]);
+  for (
+    let id = markings.get(markingId)?.parentId ?? null;
+    id !== null && !seen.has(id);
+    id = markings.get(id)?.parentId ?? null
+  ) {
+    seen.add(id);
+    const mc = componentOf(id);
+    if (mc !== null) chain.unshift({ mc, childId });
+    childId = id;
+  }
+  return chain;
+}
+
+/**
+ * What the slots of the ancestor markings of `markingId` offer, by name: from the top down, each ancestor that
+ * offers a name replaces what its own ancestors offered (the nearest wins), and one that offers nothing is
+ * crossed. Each ancestor's `provide` is evaluated with its own values (its own `$slot.*` included). `NO_PROVIDED`
+ * without a parent, and straight away when the component reads no `$slot.*` (the common case: no walk at all).
+ */
+export function slotOffersFor(
+  p: Project,
+  componentOf: (markingId: string) => MarkingComponent | null,
+  markingId: string,
+  component: ComponentFile,
+  slotOfChild: SlotOfChild,
+  texts: LabelTexts = DEFAULT_LABEL_TEXTS,
+  people?: PeopleLookup,
+): ProvidedValues {
+  if (slotReads(component).length === 0) return NO_PROVIDED;
+  const chain = ancestorComponents(p, componentOf, markingId);
+  let scope: ProvidedValues = NO_PROVIDED;
+  for (const { mc: ancestor, childId } of chain) {
+    const mc = { ...ancestor, component: tokenized(p, ancestor) };
+    const { values } = drawingValues(p, mc.annotation, mc.type, texts, people, {
+      component: mc.component,
+      slotOffers: scope,
+    });
+    // `$size` in a `provide` is the ancestor's own size, in component units (what its drawing reads).
+    const rect = projectIndex(p).markings.get(mc.annotation.markingId)?.rect;
+    const density = effectiveDensity(
+      p,
+      projectIndex(p).markings.get(mc.annotation.markingId)?.containerId ?? null,
+    );
+    const sized =
+      rect === undefined
+        ? values
+        : {
+            ...values,
+            [sizeKey('width')]: rect.width / density,
+            [sizeKey('height')]: rect.height / density,
+          };
+    scope = extendProvided(scope, slotOffersOf(mc.component, sized));
+    scope = extendProvided(scope, scopedOffers(mc, sized, childId, slotOfChild));
+  }
+  return scope;
+}
+
+/** The ancestor's component with the space's tokens in place, as its drawing reads it (a `$token` in `provide`). */
+function tokenized(p: Project, mc: MarkingComponent): ComponentFile {
+  const { containerId = null } =
+    projectIndex(p).markings.get(mc.annotation.markingId) ?? {};
+  const mode = effectiveDrawingMode(p, containerId);
+  const tokens =
+    (mode === undefined ? undefined : mc.component.tokenTables?.get(mode)) ??
+    mc.component.resolvedTokens;
+  return tokens === undefined ? mc.component : applyTokens(mc.component, tokens);
+}
+
+/** What the slot the child is in offers only to it (`provideTo`); nothing without such a slot. */
+function scopedOffers(
+  mc: MarkingComponent,
+  values: FieldValues,
+  childId: string,
+  slotOfChild: SlotOfChild,
+): ProvidedValues | undefined {
+  if (scopedSlots(mc.component).length === 0) return undefined;
+  const key = slotOfChild(mc, values, childId);
+  return key === undefined ? undefined : scopedOffersOf(mc.component, values, key);
 }
 
 /** The `placeholder` of each field that declares one, under the reserved key `$placeholder` reads. */

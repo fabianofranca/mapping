@@ -6,12 +6,12 @@ Annotation type: `icon` (Content layer).
 
 ## Fields
 
-| Key                  | Label          | Type   | Required | Options                                                  | Default | Description                                                                                                                                                    |
-| -------------------- | -------------- | ------ | -------- | -------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `imageVector`        | Icon           | icon   | yes      | name of an icon of the set (`home`, `search`, `person`…) | `home`  | Name of the icon in Icons.Default (for example Home). The list suggests the 164 icons of the library's set; a name outside it draws the placeholder and warns. |
-| `contentDescription` | Description    | string | no       |                                                          |         | Accessibility text of the icon. Empty = decorative (null).                                                                                                     |
-| `tint`               | Color          | enum   | no       | `ColorScheme` roles and `custom`                         |         | Theme color role used for the icon. Empty = content color (LocalContentColor).                                                                                 |
-| `tintCustom`         | Color (custom) | color  | no       | free `#RRGGBB`                                           |         | Free color used when `tint` is `custom`. Code: `Color(0xFFRRGGBB)`.                                                                                            |
+| Key                  | Label              | Type   | Required | Options                                                  | Default | Description                                                                                                                                                    |
+| -------------------- | ------------------ | ------ | -------- | -------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `imageVector`        | imageVector        | icon   | yes      | name of an icon of the set (`home`, `search`, `person`…) | `home`  | Name of the icon in Icons.Default (for example Home). The list suggests the 164 icons of the library's set; a name outside it draws the placeholder and warns. |
+| `contentDescription` | contentDescription | string | no       |                                                          |         | Accessibility text of the icon. Empty = decorative (null).                                                                                                     |
+| `tint`               | tint               | enum   | no       | `ColorScheme` roles and `custom`                         |         | Theme color role used for the icon. Empty = content color (LocalContentColor).                                                                                 |
+| `tintCustom`         | tintCustom         | color  | no       | free `#RRGGBB`                                           |         | Free color used when `tint` is `custom`. Code: `Color(0xFFRRGGBB)`.                                                                                            |
 
 ## Compose
 
@@ -59,7 +59,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 **What still differs from Compose**
 
 - The set is the whole Material Icons Filled variant (`Icons.Default`, 2122 icons). A name outside it is an `invalid-value` pending item and draws the placeholder (an outlined square); to use another icon, add it to the set (`icons/LEIA-ME.txt`).
-- Only the `Filled` variant: `Outlined`, `Rounded`, `Sharp` and `TwoTone` are outside the stage.
+- Only the `Filled` variant: `Outlined`, `Rounded`, `Sharp` and `TwoTone` are out of scope (decisions of #833 and #5319).
 - The set (`formatVersion` 2) marks with `mirror: true` the 24 icons that androidx puts in `Icons.AutoMirrored.Filled` (`arrow_back`, `arrow_forward`, `keyboard_arrow_left`, `keyboard_arrow_right`, `list`, `send`, `help`…, read from the `material-icons-core` and `-extended` 1.7.8 artifacts: the pinned commit does not carry the icon files, which are generated and published separately). In `rtl` (the direction of the container or of the project) the drawing flips them horizontally, as `AutoMirrored` does with `LayoutDirection.Rtl`; in `ltr` nothing changes. The other icons never flip (a clock, a camera).
 - `PhotoCamera` and the other icons of the package that have shapes beyond `<path>` (a circle, for example) are not in the subset.
 

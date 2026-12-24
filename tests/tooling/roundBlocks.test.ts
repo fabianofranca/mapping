@@ -64,7 +64,8 @@ import { describe, expect, it } from 'vitest';
 // R127 of #5128 (library format requests, 36 steps, about 43 thousand characters) went to block 5, the smallest (about 353,500): it measures 396,754 with it, so the ceiling went up by 29,000 (368,000 -> 397,000).
 // Closing of #5128, after bringing `main` in: block 5 measures 397,359 with the guide text of `main`, so the ceiling went up by 1,000 (397,000 -> 398,000).
 // INT of #5319 (the new script R134, Material 3 v23, 30 steps, about 51,500 characters) went to block 3, the one with the fewest steps and, with block 4, the lightest (338,047 before), next to R120, which it extends: it measures 384,257 with it, so the ceiling stays 398,000.
-const MAX_BLOCK_GUIDE_CHARS = 398_000;
+// INT of #5493, after bringing `main` in (R93 moved to block 4 there): R147 (8 thousand characters) fits no block of 398,000; it stays in block 4, which measures 405,409 with it, so the ceiling went up by 8,000 (398,000 -> 406,000).
+const MAX_BLOCK_GUIDE_CHARS = 406_000;
 
 /**
  * Stage #1533 (TE1, decisions 3 and 5): the limit above measures what the tester reads, the block's guide without the
@@ -104,7 +105,7 @@ const { automatedMark } = (await import('../../scripts/testing/round-guide.mjs')
 /** The steps with the `**Automated:**` mark (stage #4525, decision 6): the Steps column does not count them. */
 const automatedSteps = new Set<string>();
 
-/** The steps of the main test scripts (R0 to R146), in the order of the guide, outside the on-demand test scripts. */
+/** The steps of the main test scripts (R0 to R147), in the order of the guide, outside the on-demand test scripts. */
 function guideSteps(): string[] {
   const lines = GUIDE.split('\n');
   const start = lines.findIndex((l) => /^## 8\. Test scripts/.test(l));
@@ -197,7 +198,7 @@ const blockOf = (step: string): number[] =>
   blocks.filter((b) => b.steps.includes(step)).map((b) => b.n);
 
 describe('split of the full round into blocks (stages #424, #841, #2024 and #2625)', () => {
-  it('the guide has the steps from R0 to R146 and the table has 8 blocks numbered 1 to 8', () => {
+  it('the guide has the steps from R0 to R147 and the table has 8 blocks numbered 1 to 8', () => {
     expect(steps.length).toBeGreaterThan(200);
     expect(steps.some((s) => s.startsWith('R17.'))).toBe(true);
     expect(steps.some((s) => s.startsWith('R27.'))).toBe(true);
@@ -321,9 +322,13 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R146.'))).toHaveLength(32);
     expect(blockOf('R146.1')).toEqual([2]);
     expect(blockOf('R146.32')).toEqual([2]);
+    // R147 (Material 3 like Compose, #5493 INT): 33 steps in four parts (shell, `jq`, ImageMagick and the MCP, no app), in block 4, the only one that holds it under the size caps (288 -> 321).
+    expect(steps.filter((s) => s.startsWith('R147.'))).toHaveLength(33);
+    expect(blockOf('R147.1')).toEqual([4]);
+    expect(blockOf('R147.33')).toEqual([4]);
   });
 
-  it('every step from R0 to R146 is in exactly one block, and R0 in all of them', () => {
+  it('every step from R0 to R147 is in exactly one block, and R0 in all of them', () => {
     for (const s of steps) {
       const where = blockOf(s);
       if (scriptOf(s) === 'R0') expect(where, s).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);

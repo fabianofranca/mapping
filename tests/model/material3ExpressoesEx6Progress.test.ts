@@ -24,13 +24,19 @@ const tok = (name: string, mode: Mode = 'light'): string => {
 const drawCircular = (progress?: unknown, mode: Mode = 'light'): Drawing =>
   draw(
     'progress-indicator',
-    { shape: 'circular', ...(progress === undefined ? {} : { progress }) } as Values,
+    {
+      composable: 'CircularProgressIndicator',
+      ...(progress === undefined ? {} : { progress }),
+    } as Values,
     mode,
   );
 const drawLinear = (progress?: unknown, mode: Mode = 'light'): Drawing =>
   draw(
     'progress-indicator',
-    { shape: 'linear', ...(progress === undefined ? {} : { progress }) } as Values,
+    {
+      composable: 'LinearProgressIndicator',
+      ...(progress === undefined ? {} : { progress }),
+    } as Values,
     mode,
   );
 
@@ -286,7 +292,9 @@ describe('EX6 regression — the progress-indicator from before the tables, with
       // L2 (#1078): the band of width 0 (nothing to draw) and the stop without a lane of 4 are no longer drawn.
       const rest =
         WIDTH * (1 - Math.min(Math.max(Number(scene.values['progress']), 0), 1));
-      const linear = scene.values['shape'] === 'linear' && 'progress' in scene.values;
+      const linear =
+        scene.values['composable'] === 'LinearProgressIndicator' &&
+        'progress' in scene.values;
       const missing = missingNodes(
         // The scenes were recorded in the 240 × 48 box of before #5511 (decision 16 made it 240 × 40).
         draw(scene.id, scene.values, scene.mode, { width: 240, height: 48 }),

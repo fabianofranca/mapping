@@ -56,7 +56,6 @@ describe('structure preview of empty layout containers', () => {
     'lazy-row',
     'lazy-vertical-grid',
     'flow-row',
-    'horizontal-pager',
   ];
 
   it.each(CONTAINERS)('%s has three 48 × 32 sample slot blocks', (id) => {
@@ -67,6 +66,11 @@ describe('structure preview of empty layout containers', () => {
       expect(node.type === 'unknown' && node.sourceType).toBe('slot');
       expect([node.width, node.height]).toEqual([48, 32]);
     }
+  });
+
+  it('horizontal-pager samples are pages as wide as the pager (#5569)', () => {
+    const found = samples(draw('horizontal-pager').root);
+    expect(found.map((n) => [n.width, n.height])).toEqual(Array(3).fill([360, 32]));
   });
 
   it('lays them out in a row, a column and a grid', () => {
@@ -89,9 +93,9 @@ describe('structure preview of empty layout containers', () => {
     expect(draw('column').size.height).toBeGreaterThanOrEqual(3 * 32);
   });
 
-  it('puts the row blocks `spacing` apart', () => {
+  it('puts the row blocks `horizontalArrangementSpacedBy` apart', () => {
     for (const spacing of [8, 24]) {
-      const { root } = draw('row', { spacing });
+      const { root } = draw('row', { horizontalArrangementSpacedBy: spacing });
       const [a, b] = absolute(root, samples(root));
       expect(b!.x - (a!.x + a!.width)).toBe(spacing);
     }
@@ -102,16 +106,28 @@ describe('structure preview of empty layout containers', () => {
     expect(samples(root).length).toBeGreaterThan(0);
   });
 
-  it.each([
-    'top-app-bar',
-    'bottom-sheet',
-    'bottom-app-bar',
-    'switch',
-    'swipe-to-dismiss',
-    'lazy-column',
-    'pull-to-refresh',
-  ])('%s draws as before', (id) => {
-    expect(samples(draw(id).root)).toHaveLength(0);
+  it.each(['switch', 'swipe-to-dismiss', 'lazy-column', 'pull-to-refresh'])(
+    '%s draws as before',
+    (id) => {
+      expect(samples(draw(id).root)).toHaveLength(0);
+    },
+  );
+
+  it('top-app-bar draws sample blocks only in its `actions` row slot', () => {
+    // B3 (#5565): the two `actionIcon` fields became icon-button children of the `actions` slot.
+    const { root } = draw('top-app-bar');
+    expect(samples(root)).toHaveLength(3);
+  });
+
+  it('bottom-sheet draws sample blocks in its `content` slot, empty since its items are children', () => {
+    // A6 (#5493): the `items` table became list-item children of `content`.
+    expect(samples(draw('bottom-sheet').root)).toHaveLength(3);
+  });
+
+  it('bottom-app-bar draws sample blocks only in its `actions` row slot', () => {
+    // B2 (#5564): the four `actionIcon` fields became icon-button children of the `actions` slot.
+    const { root } = draw('bottom-app-bar');
+    expect(samples(root)).toHaveLength(3);
   });
 
   it('a marking on the canvas has no blocks', () => {

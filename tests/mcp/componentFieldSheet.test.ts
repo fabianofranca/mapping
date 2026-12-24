@@ -103,8 +103,10 @@ describe('list_components with fields: true', () => {
     for (const c of out.components as Entry[]) expect(c).not.toHaveProperty('optionSets');
   });
 
-  it('keeps the sheet of the material3-compose library within 40,000 bytes', async () => {
+  // A5 (#5493): four more item types (tab, leading icon tab, segment, menu item) in the sheet.
+  // C3 (#5570): the owner raised the budget from 45,000 (decision 27 color fields; C4 to come).
+  it('keeps the sheet of the material3-compose library within 55,000 bytes', async () => {
     const out = await sheet(true);
-    expect(Buffer.byteLength(JSON.stringify(out))).toBeLessThanOrEqual(40_000);
+    expect(Buffer.byteLength(JSON.stringify(out))).toBeLessThanOrEqual(55_000);
   });
 });

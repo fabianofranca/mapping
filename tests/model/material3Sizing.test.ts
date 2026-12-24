@@ -1,9 +1,11 @@
 // LA4 (#3177, stage #1905, decision 11): the `sizing` of the 22 Material 3 types with the Width/Height option follows
-// the option: `wrap` hugs the content (or keeps the type's size), `fill` fills and `fixed` lands on the
+// the option: `wrap` hugs the content (or keeps the type's size), `fillMaxWidth`/`fillMaxHeight` fill and `fixed` lands on the
 // `fixedWidth`/`fixedHeight` number field, which the edge handles write (#3136, decision 15). The 28 other types
 // keep their `sizing` (decision 20).
 import { describe, expect, it } from 'vitest';
 import { sizeFieldsOf } from '../../src/model';
+import { measureComponent } from '../../src/model/components/instantiate';
+import { defaultValues } from '../../src/model/libraryDrawing';
 import type { FieldValues } from '../../src/model/components/componentFormat';
 import {
   resolveSizing,
@@ -11,8 +13,8 @@ import {
   type SizingAxis,
 } from '../../src/model/components/sizing';
 import { base, catalog, component, put } from '../support/material3Adoption';
-import { entryOf } from '../support/material3Fitted';
-import { files } from '../support/material3Library';
+import { catalog as fitted, entryOf } from '../support/material3Fitted';
+import { files, instantiateOptions } from '../support/material3Library';
 import otherSizing from '../fixtures/material3-other-sizing.json';
 
 type Spec = number | string;
@@ -44,11 +46,11 @@ const TYPES: Record<string, readonly SizingAxis[]> = {
   'swipe-to-dismiss': BOTH,
 };
 
-/** The option's default per axis: `fill` for these, `fixed` for `spacer`, `wrap` for the rest. */
+/** The option's default per axis: `fillMax*` for these, `fixed` for `spacer`, `wrap` for the rest. */
 const DEFAULT: Record<string, Partial<Record<SizingAxis, string>>> = {
-  scaffold: { width: 'fill', height: 'fill' },
-  'lazy-column': { width: 'fill', height: 'fill' },
-  slider: { width: 'fill' },
+  scaffold: { width: 'fillMaxWidth', height: 'fillMaxHeight' },
+  'lazy-column': { width: 'fillMaxWidth', height: 'fillMaxHeight' },
+  slider: { width: 'fillMaxWidth' },
   spacer: { width: 'fixed', height: 'fixed' },
 };
 const defaultOf = (id: string, axis: SizingAxis): string => DEFAULT[id]?.[axis] ?? 'wrap';
@@ -57,22 +59,28 @@ const defaultOf = (id: string, axis: SizingAxis): string => DEFAULT[id]?.[axis] 
 const WRAP: Record<string, Partial<Record<SizingAxis, Spec>>> = {
   spacer: { width: 96, height: 24 },
   image: { width: 160, height: 120 },
-  carousel: { height: 205 },
+  // A6 (#5565): the carousel keeps its own width too: hugging its item children never converged.
+  carousel: { width: 360, height: 205 },
   'swipe-to-dismiss': { height: 72 },
+  // Compose's pager takes the available width also when it wraps (#5569).
+  'horizontal-pager': { width: 'fill' },
   'search-bar': { height: 64 },
-  // The height by style (outlined 64 / 84 with supporting text, else 56 / 76), here the plain `filled` one.
-  'text-field': { height: 56 },
-  'secure-text-field': { height: 56 },
+  // C3 of #5493: the text fields hug their content (the supporting text wraps and grows them) and wrap it at their width.
+  'text-field': { width: 'min-content' },
+  'secure-text-field': { width: 'min-content' },
 };
 const wrapOf = (id: string, axis: SizingAxis): Spec => WRAP[id]?.[axis] ?? 'hug';
 
 /** The values that pick one `style` branch (the `sizing` of these reads it), the plain one. */
 const STYLE: Record<string, FieldValues> = {
-  'text-field': { style: 'filled' },
-  'secure-text-field': { style: 'filled' },
-  'search-bar': { style: 'bar' },
+  'text-field': { composable: 'TextField' },
+  'secure-text-field': { composable: 'SecureTextField' },
+  'search-bar': { composable: 'SearchBar' },
 };
 const fixedKey = (axis: SizingAxis) => (axis === 'width' ? 'fixedWidth' : 'fixedHeight');
+/** The fill option's name per axis (`fillMaxWidth` / `fillMaxHeight`). */
+const fillKey = (axis: SizingAxis) =>
+  axis === 'width' ? 'fillMaxWidth' : 'fillMaxHeight';
 const sized = (id: string, values: FieldValues, axis: SizingAxis): Spec =>
   resolveSizing(entryOf(id).component!, { ...STYLE[id], ...values })[axis].spec as Spec;
 const fieldsOf = (id: string, values: FieldValues) =>
@@ -90,12 +98,17 @@ describe('the 22 types: the sizing follows the Width/Height option (decision 11)
       expect(sized(id, { [axis]: 'wrap' }, axis)).toBe(wrapOf(id, axis));
     });
 
-    it('fill fills', () => expect(sized(id, { [axis]: 'fill' }, axis)).toBe('fill'));
+    it('fillMax draws as fill-max (spec fill, flag fillMax)', () => {
+      const values = { ...STYLE[id], [axis]: fillKey(axis) };
+      const resolved = resolveSizing(entryOf(id).component!, values)[axis];
+      expect(resolved.spec).toBe('fill');
+      expect(resolved.fillMax).toBe(true);
+    });
 
     it('fixed reads its number field, and only then the axis has a field', () => {
       expect(sized(id, { [axis]: 'fixed', [fixedKey(axis)]: 120 }, axis)).toBe(120);
       expect(fieldsOf(id, { [axis]: 'fixed' })[axis]).toBe(fixedKey(axis));
-      for (const other of ['wrap', 'fill'])
+      for (const other of ['wrap', fillKey(axis)])
         expect(fieldsOf(id, { [axis]: other })[axis]).toBeUndefined();
     });
 
@@ -119,21 +132,36 @@ describe('the 22 types: the sizing follows the Width/Height option (decision 11)
   });
 
   it('search-bar: docked keeps its 360 width on wrap', () => {
-    expect(sized('search-bar', { style: 'docked', width: 'wrap' }, 'width')).toBe(360);
-    expect(sized('search-bar', { style: 'bar', width: 'wrap' }, 'width')).toBe('hug');
+    expect(
+      sized('search-bar', { composable: 'DockedSearchBar', width: 'wrap' }, 'width'),
+    ).toBe(360);
+    expect(sized('search-bar', { composable: 'SearchBar', width: 'wrap' }, 'width')).toBe(
+      'hug',
+    );
   });
 
   it.each([
-    [{ style: 'filled' }, 56],
-    [{ style: 'filled', supportingText: 'Help' }, 76],
-    [{ style: 'outlined' }, 64],
-    [{ style: 'outlined', supportingText: 'Help' }, 84],
+    [{ composable: 'SecureTextField' }, 56],
+    [{ composable: 'SecureTextField', supportingText: 'Help' }, 76],
+    [{ composable: 'OutlinedSecureTextField' }, 64],
+    [{ composable: 'OutlinedSecureTextField', supportingText: 'Help' }, 84],
   ])('text-field and secure-text-field: the wrap height by style %j is %i', (v, h) => {
-    for (const id of ['text-field', 'secure-text-field'])
-      expect(sized(id, { ...v, height: 'wrap' }, 'height')).toBe(h);
+    // the same two styles of each field, named by its own function
+    for (const [id, values] of [
+      ['text-field', { ...v, composable: v.composable.replace('Secure', '') }],
+      ['secure-text-field', v],
+    ] as const) {
+      const measured = measureComponent(
+        entryOf(id).component!,
+        { ...defaultValues(entryOf(id).type), ...values } as never,
+        { width: 280, height: null },
+        instantiateOptions(fitted, 'light'),
+      );
+      expect(measured.height).toBe(h);
+    }
   });
 
-  it('box: the height no longer reads the option by itself (`fixed` is the field, not `fill`)', () => {
+  it('box: the height no longer reads the option by itself (`fixed` is the field, not `fillMaxHeight`)', () => {
     expect(sized('box', { height: 'fixed', fixedHeight: 90 }, 'height')).toBe(90);
   });
 });
@@ -187,9 +215,47 @@ describe('the 28 other types keep their sizing (decision 20)', () => {
     expect(Object.keys(otherSizing).every((id) => !(id in TYPES))).toBe(true);
   });
 
+  // A5 of #5493: the tabs row grows with its tabs, and the exposed menu takes the width of its anchor.
+  const REDRAWN: Record<string, unknown> = {
+    tabs: { width: 'fill', height: 'hug' },
+    // #5493: the generated Checkbox is the 48 touch target, not the container's width.
+    checkbox: { width: 'hug', height: 48 },
+    // C3 of #5493: the horizontal time picker is wider.
+    'time-picker': {
+      width: {
+        $if: {
+          $and: [
+            { $eq: ['layoutType', 'Horizontal'] },
+            { $not: { $eq: ['composable', 'TimeInput'] } },
+          ],
+        },
+        then: 556,
+        else: 328,
+      },
+      height: 'hug',
+    },
+  };
+
   it.each(Object.entries(otherSizing))('%s', (id, sizing) => {
     const file = files.find((f) => f.path === `components/${id}.json`)!;
     const found = (JSON.parse(file.text!) as { sizing?: unknown }).sizing ?? '__none__';
-    expect(found).toEqual(sizing);
+    // B2 of #5493: the dropdown menu's `style` field is `composable`, and `exposed` is `ExposedDropdownMenu`.
+    const renamed = JSON.parse(
+      JSON.stringify(sizing)
+        .replace('"style","exposed"', '"composable","ExposedDropdownMenu"')
+        // B3 of #5493: the progress indicator's `shape` and the top app bar's `style` are `composable` too.
+        .replaceAll('"shape","linear"', '"composable","LinearProgressIndicator"')
+        .replace('"$switch":"style"', '"$switch":"composable"')
+        .replace('"small":', '"TopAppBar":')
+        .replace('"center":', '"CenterAlignedTopAppBar":')
+        .replace('"medium":', '"MediumTopAppBar":')
+        .replace('"large":', '"LargeTopAppBar":'),
+    ) as unknown;
+    if (id === 'dropdown-menu') {
+      expect(found).toMatchObject({ width: { else: 'hug' } });
+      expect(JSON.stringify(found)).toContain('$anchor.width');
+      return;
+    }
+    expect(found).toEqual(REDRAWN[id] ?? renamed);
   });
 });

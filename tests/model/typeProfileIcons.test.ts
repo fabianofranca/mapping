@@ -80,11 +80,11 @@ describe('typeProfile: no emphasis from icon or color enums', () => {
 });
 
 describe('typeProfile: the Material 3 library (R120.4)', () => {
-  it('Chip has no inferred emphasis and Button keeps its `style` field', () => {
+  it('Chip has no inferred emphasis and Button keeps its `composable` field', () => {
     expect(typeProfile(material3Type('chip')).emphasis).toBeUndefined();
     expect(typeProfile(material3Type('button')).emphasis).toMatchObject({
-      field: 'style',
-      high: ['filled'],
+      field: 'composable',
+      high: ['Button'],
     });
   });
 });

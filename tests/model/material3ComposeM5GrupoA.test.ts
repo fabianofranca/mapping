@@ -20,6 +20,7 @@ import type {
   TextNode,
 } from '../../src/model/components/scene';
 import { files, solid, plainTokens } from '../support/material3Library';
+import { drawWithItems } from './material3Children';
 
 const NAMES = {
   dialog: 'dialog',
@@ -300,12 +301,19 @@ describe('M5 group A — bottom-sheet', () => {
     { label: 'Edit', icon: 'edit' },
     { label: 'Settings', icon: 'settings' },
   ];
+  // The rows are `list-item` children (A6 of #5493), each one drawn as the node `item`; the sheet hugs them.
   const sheet = (extra: Values = {}, mode: Mode = 'light') =>
-    drawHug(
+    drawWithItems(
       'bottom-sheet',
-      { title: 'Share', style: 'modal', dragHandle: 'true', items, ...extra },
-      WIDTH,
+      {
+        title: 'Share',
+        composable: 'ModalBottomSheet',
+        dragHandle: 'true',
+        items,
+        ...extra,
+      } as never,
       mode,
+      { width: WIDTH, height: null },
     );
 
   it('sheet in surface-container-low with 28 top corners (ExpandedShape) and square bottom ones', () => {
@@ -321,8 +329,8 @@ describe('M5 group A — bottom-sheet', () => {
 
   it('modal without a shadow (the tonalElevation of Level1 casts none); standard with the level 1 shadow', () => {
     for (const mode of MODES) {
-      expect(sheet({ style: 'modal' }, mode).root.effects).toEqual([]);
-      const standard = sheet({ style: 'standard' }, mode).root.effects;
+      expect(sheet({ composable: 'ModalBottomSheet' }, mode).root.effects).toEqual([]);
+      const standard = sheet({ composable: 'BottomSheetScaffold' }, mode).root.effects;
       expectElevation(standard, 1, mode);
     }
   });
@@ -382,23 +390,17 @@ describe('M5 group A — bottom-sheet', () => {
     }
   });
 
-  it('a long label stays on one line and ends in … (the item stays 56)', () => {
+  it('a long label wraps and the item grows, as the headline of a ListItem does', () => {
     const d = sheet({
       items: [{ label: 'A very long action label '.repeat(6), icon: 'share' }],
     });
     const label = textIn(d, 'item')!;
-    expect(label.style).toMatchObject({ maxLines: 1, ellipsis: true });
-    expect(box(d, 'item').height).toBe(56);
+    expect(label.style).not.toHaveProperty('maxLines');
+    expect(box(d, 'item').height).toBeGreaterThan(56);
   });
 
   it('height hugs: handle 48 + header (8 + 28 + 16) + 3 items of 56 + 16', () => {
-    expect(
-      hugHeight(
-        'bottom-sheet',
-        { title: 'Share', dragHandle: 'true', style: 'modal', items },
-        WIDTH,
-      ),
-    ).toBe(48 + (8 + 28 + 16) + 3 * 56 + 16);
+    expect(sheet().root.height).toBe(48 + (8 + 28 + 16) + 3 * 56 + 16);
   });
 
   it('standard hugs at least the collapsed height (requiredHeightIn(min = peekHeight)) and the width reaches 640', () => {
@@ -407,7 +409,7 @@ describe('M5 group A — bottom-sheet', () => {
       measureComponent(
         entryOf('bottom-sheet').component!,
         valuesOf('bottom-sheet', {
-          style: 'standard',
+          composable: 'BottomSheetScaffold',
           sheetPeekHeight: peek,
           dragHandle: 'true',
         }),
@@ -419,7 +421,7 @@ describe('M5 group A — bottom-sheet', () => {
     const modal = measureComponent(
       entryOf('bottom-sheet').component!,
       valuesOf('bottom-sheet', {
-        style: 'modal',
+        composable: 'ModalBottomSheet',
         sheetPeekHeight: 300,
         dragHandle: 'true',
       }),

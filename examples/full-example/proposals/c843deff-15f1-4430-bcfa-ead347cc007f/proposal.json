@@ -40,7 +40,7 @@
         "type": "Top app bar",
         "values": {
           "title": "Profile",
-          "style": "small",
+          "composable": "TopAppBar",
           "navigationIcon": "arrow_back"
         }
       }
@@ -61,7 +61,7 @@
         "values": {
           "headlineContent": "Marina",
           "supportingContent": "marina@example.com",
-          "trailingIcon": "keyboard_arrow_right"
+          "trailingContentIcon": "keyboard_arrow_right"
         }
       }
     },
@@ -81,8 +81,8 @@
         "values": {
           "headlineContent": "Addresses",
           "supportingContent": "2 saved",
-          "leadingIcon": "home",
-          "trailingIcon": "keyboard_arrow_right"
+          "leadingContentIcon": "home",
+          "trailingContentIcon": "keyboard_arrow_right"
         }
       }
     },
@@ -100,8 +100,8 @@
       "annotation": {
         "type": "material3-compose/button",
         "values": {
-          "label": "Sign out",
-          "style": "outlined"
+          "composable": "OutlinedButton",
+          "contentText": "Sign out"
         }
       }
     }
@@ -130,7 +130,8 @@
         },
         "markingColor": null,
         "locked": false,
-        "source": null
+        "source": null,
+        "parentId": null
       }
     },
     {
@@ -155,7 +156,6 @@
       "from": null,
       "to": {
         "id": "67dbf95b-3ac0-40f6-8b06-f27d670b6c98",
-        "imageId": "016609d7-c04a-460c-8d68-3b629afd2f49",
         "parentId": null,
         "name": "Bar",
         "rect": {
@@ -166,7 +166,9 @@
         },
         "needsReview": false,
         "locked": false,
-        "source": null
+        "source": null,
+        "containerId": "016609d7-c04a-460c-8d68-3b629afd2f49",
+        "floating": false
       }
     },
     {
@@ -180,7 +182,6 @@
       "from": null,
       "to": {
         "id": "99b50852-55a9-4d26-a409-7ab000b62e51",
-        "imageId": "016609d7-c04a-460c-8d68-3b629afd2f49",
         "parentId": null,
         "name": "Account details",
         "rect": {
@@ -191,7 +192,9 @@
         },
         "needsReview": false,
         "locked": false,
-        "source": null
+        "source": null,
+        "containerId": "016609d7-c04a-460c-8d68-3b629afd2f49",
+        "floating": false
       }
     },
     {
@@ -205,7 +208,6 @@
       "from": null,
       "to": {
         "id": "394827fd-557d-49ea-a2a7-3f91270b39b4",
-        "imageId": "016609d7-c04a-460c-8d68-3b629afd2f49",
         "parentId": null,
         "name": "Addresses",
         "rect": {
@@ -216,7 +218,9 @@
         },
         "needsReview": false,
         "locked": false,
-        "source": null
+        "source": null,
+        "containerId": "016609d7-c04a-460c-8d68-3b629afd2f49",
+        "floating": false
       }
     },
     {
@@ -230,18 +234,19 @@
       "from": null,
       "to": {
         "id": "a34c81b9-49a7-4319-a80f-9021bfdd46da",
-        "imageId": "016609d7-c04a-460c-8d68-3b629afd2f49",
         "parentId": null,
         "name": "Sign out",
         "rect": {
           "x": 120,
           "y": 300,
-          "width": 120,
-          "height": 40
+          "width": 101,
+          "height": 48
         },
         "needsReview": false,
         "locked": false,
-        "source": null
+        "source": null,
+        "containerId": "016609d7-c04a-460c-8d68-3b629afd2f49",
+        "floating": false
       }
     },
     {
@@ -265,9 +270,8 @@
         },
         "values": {
           "title": "Profile",
-          "style": "small",
           "navigationIcon": "arrow_back",
-          "actionIcon1": "more_vert"
+          "composable": "TopAppBar"
         },
         "entries": []
       }
@@ -294,8 +298,8 @@
         "values": {
           "headlineContent": "Marina",
           "supportingContent": "marina@example.com",
-          "leadingIcon": "person",
-          "trailingIcon": "keyboard_arrow_right"
+          "leadingContentIcon": "person",
+          "trailingContentIcon": "keyboard_arrow_right"
         },
         "entries": []
       }
@@ -322,8 +326,8 @@
         "values": {
           "headlineContent": "Addresses",
           "supportingContent": "2 saved",
-          "leadingIcon": "home",
-          "trailingIcon": "keyboard_arrow_right"
+          "leadingContentIcon": "home",
+          "trailingContentIcon": "keyboard_arrow_right"
         },
         "entries": []
       }
@@ -348,9 +352,9 @@
           "typeId": "button"
         },
         "values": {
-          "label": "Sign out",
-          "style": "outlined",
-          "enabled": "true"
+          "enabled": "true",
+          "contentText": "Sign out",
+          "composable": "OutlinedButton"
         },
         "entries": []
       }

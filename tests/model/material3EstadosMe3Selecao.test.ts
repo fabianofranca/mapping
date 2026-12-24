@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
 import type { SceneNode } from '../../src/model/components/scene';
+import { drawComposed } from '../support/material3Composed';
 import { drawIn, files, typeOf } from '../support/material3Library';
 
 const NAMES = {
@@ -54,7 +55,7 @@ function describeField(id: string, options: string[]) {
   it('is an optional enum with the Compose token options, default none, outside the code', () => {
     expect(field).toMatchObject({
       key: 'interaction',
-      label: 'Interaction',
+      label: 'interaction',
       type: 'enum',
       default: 'none',
       options,
@@ -95,8 +96,29 @@ describe('chip: interaction field', () => {
   const entry = findEntry(catalog, 'chip')!;
   exampleFor('chip', entry, ['hovered', 'focused', 'pressed', 'dragged']);
 
-  const draw = (values: Values, mode: 'light' | 'dark') =>
-    drawIn(catalog, entry, { label: 'Open now', ...values }, mode);
+  // B2 (#5564): the style keeps the table's short name, and the field that carries it is `composable`.
+  const COMPOSABLES: Record<string, string> = {
+    assist: 'AssistChip',
+    'assist-elevated': 'ElevatedAssistChip',
+    filter: 'FilterChip',
+    'filter-elevated': 'ElevatedFilterChip',
+    input: 'InputChip',
+    suggestion: 'SuggestionChip',
+    'suggestion-elevated': 'ElevatedSuggestionChip',
+  };
+  const draw = (values: Values, mode: 'light' | 'dark') => {
+    const { style, ...rest } = values as Record<string, unknown>;
+    return drawIn(
+      catalog,
+      entry,
+      {
+        label: 'Open now',
+        ...rest,
+        ...(style === undefined ? {} : { composable: COMPOSABLES[style as string] }),
+      } as Parameters<typeof drawIn>[2],
+      mode,
+    );
+  };
   const CASES: [string, string][] = [
     ['assist', 'false'],
     ['assist-elevated', 'false'],
@@ -246,8 +268,24 @@ describe('card: interaction field', () => {
   const entry = findEntry(catalog, 'card')!;
   exampleFor('card', entry, ['hovered', 'focused', 'pressed', 'dragged']);
 
-  const draw = (values: Values, mode: 'light' | 'dark') =>
-    drawIn(catalog, entry, { title: 'Rosa Beach', ...values }, mode);
+  const COMPOSABLES: Record<string, string> = {
+    filled: 'Card',
+    elevated: 'ElevatedCard',
+    outlined: 'OutlinedCard',
+  };
+  const draw = (values: Values, mode: 'light' | 'dark') => {
+    const { style, ...rest } = values as Record<string, unknown>;
+    return drawIn(
+      catalog,
+      entry,
+      {
+        title: 'Rosa Beach',
+        ...rest,
+        ...(style === undefined ? {} : { composable: COMPOSABLES[style as string] }),
+      } as Parameters<typeof drawIn>[2],
+      mode,
+    );
+  };
   const STYLES = ['filled', 'elevated', 'outlined'];
   const STATES = ['hovered', 'focused', 'pressed', 'dragged'];
 
@@ -334,8 +372,27 @@ describe('segmented-button: interaction field', () => {
       icon: '',
       selected: s ? 'true' : 'false',
     }));
-  const draw = (values: Values, mode: 'light' | 'dark') =>
-    drawIn(catalog, entry, { options: rows(false, true, false), ...values }, mode);
+  // The segments are child markings: the row and its segments are laid out and drawn together.
+  // B3 (#5565): the table keeps the short name of the selection; the field that carries it is `composable`.
+  const draw = (values: Values, mode: 'light' | 'dark') => {
+    const { selection, ...rest } = values as Record<string, unknown>;
+    return drawComposed(
+      'segmented-button',
+      {
+        options: rows(false, true, false),
+        ...rest,
+        ...(selection === undefined
+          ? {}
+          : {
+              composable:
+                selection === 'multi'
+                  ? 'MultiChoiceSegmentedButtonRow'
+                  : 'SingleChoiceSegmentedButtonRow',
+            }),
+      } as Parameters<typeof drawComposed>[1],
+      mode,
+    );
+  };
   const STATES = ['hovered', 'focused', 'pressed'];
 
   it.each(['single', 'multi'].flatMap((s) => MODES.map((m) => [s, m] as const)))(
@@ -355,12 +412,20 @@ describe('segmented-button: interaction field', () => {
 
   it('the state lands on each selected item (multiple selection with two) and only on them', () => {
     const two = draw(
-      { selection: 'multi', options: rows(true, false, true), interaction: 'hovered' },
+      {
+        composable: 'MultiChoiceSegmentedButtonRow',
+        options: rows(true, false, true),
+        interaction: 'hovered',
+      },
       'light',
     );
     expect(layers(two.root)).toHaveLength(2);
     const none = draw(
-      { selection: 'multi', options: rows(false, false, false), interaction: 'hovered' },
+      {
+        composable: 'MultiChoiceSegmentedButtonRow',
+        options: rows(false, false, false),
+        interaction: 'hovered',
+      },
       'light',
     );
     expect(layers(none.root)).toHaveLength(0);

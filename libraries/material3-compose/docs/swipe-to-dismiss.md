@@ -6,20 +6,19 @@ Annotation type: `swipe-to-dismiss` (layer Components).
 
 ## Fields
 
-| Key                           | Label                       | Type   | Required | Options                                                  | Default   | Description                                                                                                                                                      |
-| ----------------------------- | --------------------------- | ------ | -------- | -------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `title`                       | Title                       | string | yes      |                                                          |           | Main line of the dismissable item (the content belongs to the app; the drawing shows a list item).                                                               |
-| `supportingText`              | Supporting text             | string | no       |                                                          |           | Supporting line below the title. Empty = no line.                                                                                                                |
-| `direction`                   | Swipe state                 | enum   | no       | `Settled`, `StartToEnd`, `EndToStart`                    | `Settled` | Settled is the item at rest; StartToEnd and EndToStart show the swiped item and the revealed background (SwipeToDismissBoxValue).                                |
-| `enableDismissFromStartToEnd` | Dismiss from start to end   | enum   | no       | `true`, `false`                                          | `true`    | false prevents swiping in the reading direction (enableDismissFromStartToEnd).                                                                                   |
-| `enableDismissFromEndToStart` | Dismiss from end to start   | enum   | no       | `true`, `false`                                          | `true`    | false prevents swiping against the reading direction (enableDismissFromEndToStart).                                                                              |
-| `icon`                        | Background icon             | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |           | Icon of the revealed background (the drawing shows Delete, Done, Check, Favorite, Edit, Star, Share, Add and Close; others fall back to Delete). Empty = Delete. |
-| `iconDescription`             | Background icon description | string | no       | free text                                                |           | Accessible description of the background icon, read by a screen reader. Empty = the icon is decorative and is not announced.                                     |
-| `width`                       | Width                       | enum   | no       | `wrap`, `fill`, `fixed`                                  | `wrap`    | wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp).                                                                       |
-| `fixedWidth`                  | Fixed width (dp)            | number | no       |                                                          |           | Width in dp when Width is fixed. Dragging the marking's edge writes it.                                                                                          |
-| `height`                      | Height                      | enum   | no       | `wrap`, `fill`, `fixed`                                  | `wrap`    | wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp).                                                                     |
-| `fixedHeight`                 | Fixed height (dp)           | number | no       |                                                          |           | Height in dp when Height is fixed. Dragging the marking's edge writes it.                                                                                        |
-| `weight`                      | Weight                      | number | no       |                                                          |           | Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight.                                     |
+| Key                                   | Label                               | Type   | Required | Options                                                  | Default   | Description                                                                                                                                                      |
+| ------------------------------------- | ----------------------------------- | ------ | -------- | -------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `headlineContent`                     | headlineContent                     | string | yes      |                                                          |           | Main line of the dismissable item (the content belongs to the app; the drawing shows a list item).                                                               |
+| `supportingContent`                   | supportingContent                   | string | no       |                                                          |           | Supporting line below the title. Empty = no line.                                                                                                                |
+| `initialValue`                        | initialValue                        | enum   | no       | `Settled`, `StartToEnd`, `EndToStart`                    | `Settled` | Settled is the item at rest; StartToEnd and EndToStart show the swiped item and the revealed background (SwipeToDismissBoxValue).                                |
+| `enableDismissFromStartToEnd`         | enableDismissFromStartToEnd         | enum   | no       | `true`, `false`                                          | `true`    | false prevents swiping in the reading direction (enableDismissFromStartToEnd).                                                                                   |
+| `enableDismissFromEndToStart`         | enableDismissFromEndToStart         | enum   | no       | `true`, `false`                                          | `true`    | false prevents swiping against the reading direction (enableDismissFromEndToStart).                                                                              |
+| `backgroundContent`                   | backgroundContent                   | icon   | no       | name of an icon of the set (`home`, `search`, `person`…) |           | Icon of the revealed background (the drawing shows Delete, Done, Check, Favorite, Edit, Star, Share, Add and Close; others fall back to Delete). Empty = Delete. |
+| `backgroundContentContentDescription` | backgroundContentContentDescription | string | no       | free text                                                |           | Accessible description of the background icon, read by a screen reader. Empty = the icon is decorative and is not announced.                                     |
+| `width`                               | width                               | enum   | no       | `wrap`, `fillMaxWidth`, `fixed`                          | `wrap`    | wrap fits the content, fillMaxWidth takes all the available width and fixed uses fixedWidth.                                                                     |
+| `fixedWidth`                          | fixedWidth                          | number | no       |                                                          |           | Width in dp when Width is fixed. Dragging the marking's edge writes it.                                                                                          |
+| `height`                              | height                              | enum   | no       | `wrap`, `fillMaxHeight`, `fixed`                         | `wrap`    | wrap fits the content, fillMaxHeight takes all the available height and fixed uses fixedHeight.                                                                  |
+| `fixedHeight`                         | fixedHeight                         | number | no       |                                                          |           | Height in dp when Height is fixed. Dragging the marking's edge writes it.                                                                                        |
 
 ## Compose
 
@@ -31,7 +30,7 @@ How the annotation becomes the call (the values below are examples; the paramete
 
 ```kotlin
 val state = rememberSwipeToDismissBoxState(
-    initialValue = SwipeToDismissBoxValue.Settled,    // direction
+    initialValue = SwipeToDismissBoxValue.Settled,    // initialValue
 )
 
 SwipeToDismissBox(
@@ -49,13 +48,13 @@ SwipeToDismissBox(
         }
     },
 ) {
-    ListItem(headlineContent = { Text("Team meeting") })    // title, supportingText
+    ListItem(headlineContent = { Text("Team meeting") })    // headlineContent, supportingContent
 }
 ```
 
 `code` notes (what the tool hands to the agent):
 
-> Stable, no opt-in. Use the overload with `onDismiss` (the one that only takes `content` and `backgroundContent` and reads `state.currentValue` is `@Deprecated`). `state = rememberSwipeToDismissBoxState(initialValue = <direction>)`: the `direction` field is the `initialValue` of the state (it is not a `SwipeToDismissBox` parameter) and usually stays at `Settled`; the two `enableDismiss…` are box parameters. `onDismiss = { value -> … }` removes the item (the app handles `StartToEnd` and `EndToStart`). `backgroundContent` (a `RowScope`) is the revealed background: a `Box(Modifier.fillMaxSize().background(<color>).padding(horizontal = 24.dp), contentAlignment = if (state.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd) { Icon(Icons.Filled.<icon>, contentDescription = null) }`; the background colors belong to the app. The `content` (a `RowScope`) is the item, usually a `ListItem` or `Card` (the child marking, or what the app already has). Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).
+> Stable, no opt-in. Use the overload with `onDismiss` (the one that only takes `content` and `backgroundContent` and reads `state.currentValue` is `@Deprecated`). `state = rememberSwipeToDismissBoxState(initialValue = <initialValue>)`: the `initialValue` field is the `initialValue` of the state (it is not a `SwipeToDismissBox` parameter) and usually stays at `Settled`; the two `enableDismiss…` are box parameters. `onDismiss = { value -> … }` removes the item (the app handles `StartToEnd` and `EndToStart`). `backgroundContent` (a `RowScope`) is the revealed background: a `Box(Modifier.fillMaxSize().background(<color>).padding(horizontal = 24.dp), contentAlignment = if (state.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd) { Icon(Icons.Filled.<icon>, contentDescription = null) }`; the background colors belong to the app. The `content` (a `RowScope`) is the item, usually a `ListItem` or `Card` (the child marking, or what the app already has). Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).
 
 ## Drawing
 
@@ -63,9 +62,9 @@ The drawing shows the swipe state: at rest (`Settled`) only the item; in `StartT
 
 ## Examples
 
-- **Resting**: title=Team meeting, supportingText=Today, 2:00 PM, direction=Settled, icon=delete, width=fill
-- **Delete by dragging to the start**: title=Team meeting, supportingText=Today, 2:00 PM, direction=EndToStart, enableDismissFromStartToEnd=false, icon=delete, width=fill
-- **Complete by dragging to the end**: title=Invitation from Ana, direction=StartToEnd, enableDismissFromEndToStart=false, icon=done, width=fill
+- **Resting**: headlineContent=Team meeting, supportingContent=Today, 2:00 PM, initialValue=Settled, backgroundContent=delete, width=fillMaxWidth
+- **Delete by dragging to the start**: headlineContent=Team meeting, supportingContent=Today, 2:00 PM, initialValue=EndToStart, enableDismissFromStartToEnd=false, backgroundContent=delete, width=fillMaxWidth
+- **Complete by dragging to the end**: headlineContent=Invitation from Ana, initialValue=StartToEnd, enableDismissFromEndToStart=false, backgroundContent=done, width=fillMaxWidth
 
 ## Fidelity
 
@@ -86,8 +85,8 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 **Slots (named, `formatVersion` 17)**
 
-- `content` (`RowScope.() -> Unit`, `SwipeToDismissBox.kt` lines 305 to 357) is the whole item, which moves with the swipe (its box is shifted by 56 to the side that the `direction` reveals); `backgroundContent` (`RowScope.() -> Unit`, line 331, the `Row(content = backgroundContent, Modifier.matchParentSize())`) is a 56 wide strip on the side that the item left, visible only when the swipe is enabled in that direction. The compose commit is `5113b82a4ed6416d6344efa50e41db8cb65928ff`.
-- A child in `content` replaces the item with `title` and `supportingText`; a child in `backgroundContent` replaces the `icon` field's icon; the `get_code_hints` writes `content = { ... }` and `backgroundContent = { ... }`. Without children the drawing is the one of before.
+- `content` (`RowScope.() -> Unit`, `SwipeToDismissBox.kt` lines 305 to 357) is the whole item, which moves with the swipe (its box is shifted by 56 to the side that the `initialValue` reveals); `backgroundContent` (`RowScope.() -> Unit`, line 331, the `Row(content = backgroundContent, Modifier.matchParentSize())`) is a 56 wide strip on the side that the item left, visible only when the swipe is enabled in that direction. The compose commit is `5113b82a4ed6416d6344efa50e41db8cb65928ff`.
+- A child in `content` replaces the item with `headlineContent` and `supportingContent`; a child in `backgroundContent` replaces the `backgroundContent` field's icon; the `get_code_hints` writes `content = { ... }` and `backgroundContent = { ... }`. Without children the drawing is the one of before.
 - A child's `weight` shares the free space of the slot it sits in (the layout applies it); the strip is 56 wide, not the whole width that Compose gives the `Row` (the background that the item leaves uncovered).
 
 **What still differs from Compose**
@@ -97,4 +96,4 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 - Long support text ends in `…` on one line, which keeps the item at 72; the three-line `ListItem` (88) is not drawn.
 - No gesture, no animation, no dismiss velocity (`DismissVelocityThreshold`), no `onDismiss` and no focused or pressed state; `gesturesEnabled` is a field and code, but the drawing does not use it.
 
-**Accessibility** (stage #1081; the unit is the dp, 1 dp = 1 component unit): the type has no `accessibility.role` of its own; the `icon` is an `image` part with the optional `iconDescription` field (the background icon is decorative by default). Compose declares no `Role` in `SwipeToDismissBox.kt`.
+**Accessibility** (stage #1081; the unit is the dp, 1 dp = 1 component unit): the type has no `accessibility.role` of its own; the `icon` is an `image` part with the optional `backgroundContentContentDescription` field (the background icon is decorative by default). Compose declares no `Role` in `SwipeToDismissBox.kt`.

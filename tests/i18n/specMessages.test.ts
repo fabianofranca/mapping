@@ -1303,6 +1303,10 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
   ],
   ['spec.migrationOpInvalid', steps({ op: 'zz' })],
   [
+    'spec.migrationPropertyInvalid',
+    steps({ op: 'field-to-marking', type: 't', field: 'k', property: 'zz' }),
+  ],
+  [
     'spec.notEmptyList',
     (s) => ((s.version = 2), (s.migrations = [{ from: 1, to: 2, steps: [] }])),
   ],
@@ -1610,10 +1614,57 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
       })(s)
     ),
   ],
+  // Steps that create markings (formatVersion 49, delivery #5493, A1)
+  [
+    'spec.childTypeNoComponent',
+    (s) => (
+      (s.formatVersion = 49),
+      steps({
+        op: 'rows-to-children',
+        type: 't',
+        field: 'gone',
+        slot: 'a',
+        childType: 'u',
+        columns: {},
+      })(s)
+    ),
+  ],
+  [
+    'spec.slotNotOfType',
+    (s) => (
+      (s.formatVersion = 49),
+      (type(s).slots = [{ id: 'a' }]),
+      (type(s, 1).component = 'components/u.json'),
+      steps({
+        op: 'rows-to-children',
+        type: 't',
+        field: 'gone',
+        slot: 'zz',
+        childType: 'u',
+        columns: {},
+      })(s)
+    ),
+  ],
+  [
+    'spec.slotNotAccepting',
+    (s) => (
+      (s.formatVersion = 49),
+      (type(s).slots = [{ id: 'a', accepts: ['t'] }]),
+      (type(s, 1).component = 'components/u.json'),
+      steps({
+        op: 'rows-to-children',
+        type: 't',
+        field: 'gone',
+        slot: 'a',
+        childType: 'u',
+        columns: {},
+      })(s)
+    ),
+  ],
   [
     'spec.fieldToMarkingBoolean',
     (s) => (
-      (s.formatVersion = 47),
+      (s.formatVersion = 49),
       steps({
         op: 'field-to-marking',
         type: 't',
@@ -1626,7 +1677,7 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
   [
     'spec.layoutWeightFillValue',
     (s) => (
-      (s.formatVersion = 47),
+      (s.formatVersion = 49),
       (s.platforms = [
         {
           id: 'a',

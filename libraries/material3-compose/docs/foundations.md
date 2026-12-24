@@ -84,20 +84,21 @@ The `font` group has one token: `font-sans` (`Roboto, sans-serif`).
 
 ## Shape
 
-The corner radii of `ShapeDefaults` (`ShapeTokens.kt`), in dp, which the library draws as component units (1 dp = 1 component unit). `corner-full` is the fully rounded corner (a radius larger than any component, so the shape is a pill or a circle). `corner-checkbox`, `corner-track-inside` and `corner-track-outer` are not part of the shape scale: each is the radius that one component draws (the checkbox's container and the inside and outer ends of a track).
+The corner radii of `ShapeDefaults` (`ShapeTokens.kt`), in dp, which the library draws as component units (1 dp = 1 component unit). `corner-full` is the fully rounded corner (a radius larger than any component, so the shape is a pill or a circle). `corner-checkbox`, `corner-tab-indicator`, `corner-track-inside` and `corner-track-outer` are not part of the shape scale: each is the radius that one component draws (the checkbox's container, the top of the primary tab indicator and the inside and outer ends of a track).
 
-| Token                 | Radius (dp) |
-| --------------------- | ----------- |
-| `corner-none`         | 0           |
-| `corner-extra-small`  | 4           |
-| `corner-small`        | 8           |
-| `corner-medium`       | 12          |
-| `corner-large`        | 16          |
-| `corner-extra-large`  | 28          |
-| `corner-full`         | 9999        |
-| `corner-checkbox`     | 2           |
-| `corner-track-inside` | 2           |
-| `corner-track-outer`  | 8           |
+| Token                  | Radius (dp) |
+| ---------------------- | ----------- |
+| `corner-none`          | 0           |
+| `corner-extra-small`   | 4           |
+| `corner-small`         | 8           |
+| `corner-medium`        | 12          |
+| `corner-large`         | 16          |
+| `corner-extra-large`   | 28          |
+| `corner-full`          | 9999        |
+| `corner-checkbox`      | 2           |
+| `corner-tab-indicator` | 3           |
+| `corner-track-inside`  | 2           |
+| `corner-track-outer`   | 8           |
 
 ## Elevation
 

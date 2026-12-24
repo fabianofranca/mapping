@@ -56,6 +56,8 @@ const MSG_31 = 'only allowed with formatVersion 31';
 const MSG_41 = 'only allowed with formatVersion 41';
 const MSG_43 = 'only allowed with formatVersion 43';
 const MSG_45 = 'only allowed with formatVersion 45';
+const MSG_46 = 'only allowed with formatVersion 46';
+const MSG_47 = 'only allowed with formatVersion 47';
 const MSG_32 = 'only allowed with formatVersion 32';
 
 /**
@@ -103,10 +105,29 @@ function onlyVersionErrors(
       e.message === '"imageVector" must be an enum field of the type' ||
       // A4 (#5343): the 15 free color fields translate `custom` to `null` and format `{hex}` (43).
       (e.message === MSG_43 &&
-        /\.code\.compose\.(values\.\w+\.(custom|true)|formats\.\w+)$/.test(e.path)) ||
+        /\.code\.compose\.(values\.\w+\.(custom|true|false)|formats\.\w+)$/.test(
+          e.path,
+        )) ||
       // D3 (#5527): a case's `null` removes an inherited `params` or `slots` entry (45).
       (e.message === MSG_45 &&
         /\.code\.compose\.variants\.cases\.[^.]+\.(params|slots)\.\w+$/.test(e.path)) ||
+      // A4 (#5562): the four navigation parents lost `items` and their migrations turn the rows into children (`rows-to-children`, 47);
+      // below 47 the steps that still name the table fail on the fields that left.
+      (e.message === MSG_47 && /^migrations\[\d+\]\.steps\[\d+\]\.op$/.test(e.path)) ||
+      (/^"items" is not a field of the type "(navigation-bar|short-navigation-bar|navigation-rail|navigation-drawer)"$/.test(
+        e.message,
+      ) &&
+        /^migrations\[\d+\]\.steps\[\d+\]\.field$/.test(e.path)) ||
+      // The package declares `platforms[].layout` and a migration step of a later operation (`formatVersion` 46).
+      (e.message === MSG_46 &&
+        (/^platforms\[\d+\]\.layout$/.test(e.path) ||
+          /^migrations\[\d+\]\.steps\[\d+\]\.op$/.test(e.path))) ||
+      // B2 (#5564): the migrations that turn fields into child markings (`fields-to-children`, `formatVersion` 49).
+      (e.message === 'only allowed with formatVersion 49' &&
+        /^migrations\[\d+\]\.steps\[\d+\]\.op$/.test(e.path)) ||
+      // B2 (#5564): below 43 the `map-values` steps (A3) are not understood, so the field they name before its rename (`icon`, `leadingIcon`...) is not found.
+      (/^".+" is not a field of the type ".+"$/.test(e.message) &&
+        /^migrations\[\d+\]\.steps\[\d+\]\.field$/.test(e.path)) ||
       (e.message === MSG_16 &&
         (e.path === 'fieldModels' || e.path.includes('.code.compose.'))),
   );
@@ -238,7 +259,7 @@ describe('R25.43 and R25.44: the screen folders of the guide', () => {
 
   it('m3-tela-st: one error, the structural type with a component', () => {
     expect(issues(st)).toEqual([
-      'material3-compose.spec.json:layers[2].annotationTypes[25].structural:a structural type does not draw: it cannot have a component',
+      'material3-compose.spec.json:layers[2].annotationTypes[27].structural:a structural type does not draw: it cannot have a component',
     ]);
   });
 
@@ -250,6 +271,6 @@ describe('R25.43 and R25.44: the screen folders of the guide', () => {
         .filter((e) => e.message === MSG_15)
         .map((e) => e.path)
         .sort(),
-    ).toEqual(['icons', 'layers[2].annotationTypes[25].structural', 'tokens']);
+    ).toEqual(['icons', 'layers[2].annotationTypes[27].structural', 'tokens']);
   }, 30_000);
 });

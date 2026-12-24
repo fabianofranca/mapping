@@ -73,7 +73,7 @@ import {
   stackLinesAligned,
   type StackedLines,
 } from './wrapLines';
-import { flowExtent, shareByWeight } from './flexShare';
+import { fillContent, flowExtent, shareByWeight } from './flexShare';
 
 /**
  * The tracks of the grid (`layout.type: "grid"`): `count` (`columns`/`rows`) or `min`
@@ -467,7 +467,7 @@ export function clippedSlotBox(root: FrameNode, id?: string): Box | undefined {
   return undefined;
 }
 
-/** A rounded frame that cuts the child of a slot (`slotClipShapes`), in the scene's units. */
+/** A frame above a slot that cuts its child (`slotClipShapes`), in the scene's units. */
 export interface SlotClipShape {
   readonly box: Box;
   readonly radius: CornerRadius;
@@ -475,6 +475,26 @@ export interface SlotClipShape {
 
 const hasRadius = (radius: CornerRadius): boolean =>
   typeof radius === 'number' ? radius > 0 : radius.some((r) => r > 0);
+
+const holds = (outer: Box, inner: Box): boolean =>
+  inner.x >= outer.x &&
+  inner.y >= outer.y &&
+  inner.x + inner.width <= outer.x + outer.width &&
+  inner.y + inner.height <= outer.y + outer.height;
+
+function clipShapeOf(
+  node: SceneNode,
+  boxes: ReadonlyMap<string, Box>,
+  slot: Box | undefined,
+): SlotClipShape | undefined {
+  if (node.type !== 'frame' || !node.clip) return undefined;
+  const box = boxes.get(node.id);
+  if (box === undefined) return undefined;
+  const cuts = slot !== undefined && !holds(box, slot);
+  return hasRadius(node.cornerRadius) || cuts
+    ? { box, radius: node.cornerRadius }
+    : undefined;
+}
 
 /** The ancestors of the node `target` (from the root), or `undefined` when it is not in the tree. */
 function ancestorsOf(root: SceneNode, target: SceneNode): SceneNode[] | undefined {
@@ -488,10 +508,11 @@ function ancestorsOf(root: SceneNode, target: SceneNode): SceneNode[] | undefine
 }
 
 /**
- * The rounded shapes that also cut the child of the slot `id` (decision 23): the frames above the slot
- * node with `clip` true and a `cornerRadius` greater than 0, outermost first, with their absolute box
- * and radius in the scene's units. Only when the slot itself has `clip` (a slot with `clip` false shows
- * its child whole, inside a rounded frame or not); empty when no frame is rounded.
+ * The shapes that also cut the child of the slot `id` (decision 23): the frames above the slot node with
+ * `clip` true that are rounded (`cornerRadius` greater than 0) or do not hold the whole slot box (a
+ * collapsed sheet), outermost first, with their absolute box and radius in the scene's units. Only when
+ * the slot itself has `clip` (a slot with `clip` false shows its child whole, inside such a frame or
+ * not); empty when no frame cuts it.
  */
 export function slotClipShapes(root: FrameNode, id?: string): readonly SlotClipShape[] {
   const slot = [...walk(root)].find((node) => isSlotNode(node, id));
@@ -499,11 +520,11 @@ export function slotClipShapes(root: FrameNode, id?: string): readonly SlotClipS
     return [];
   const above = ancestorsOf(root, slot) ?? [];
   const boxes = absoluteBoxes(root);
+  const own = boxes.get(slot.id);
   const shapes: SlotClipShape[] = [];
   for (const node of above) {
-    if (node.type !== 'frame' || !node.clip || !hasRadius(node.cornerRadius)) continue;
-    const box = boxes.get(node.id);
-    if (box !== undefined) shapes.push({ box, radius: node.cornerRadius });
+    const shape = clipShapeOf(node, boxes, own);
+    if (shape !== undefined) shapes.push(shape);
   }
   return shapes;
 }
@@ -646,6 +667,25 @@ function askedMain(child: LayoutChild, row: boolean): number {
   const floor = mainOf(child, row);
   if (child.weight === undefined || child.contentMain === undefined) return floor;
   return Math.max(floor, Math.min(child.contentMain, child.maxMain ?? Infinity));
+}
+
+/**
+ * What the `fill` children of a hugging `row` ask, as a frame's do (`fillContent`): each one its share of the smallest
+ * size that gives all of them their content, so equal weights make `n` times the largest.
+ */
+function fillTracks(
+  children: readonly LayoutChild[],
+  asked: readonly number[],
+): readonly number[] {
+  const fills = children.flatMap((c, i) => (c.contentMain === undefined ? [] : [i]));
+  const limits = fills.map((i) => ({
+    min: children[i]?.minMain ?? 0,
+    max: children[i]?.maxMain ?? Infinity,
+  }));
+  const weights = fills.map((i) => children[i]?.weight ?? 1);
+  const asks = fills.map((i) => asked[i] ?? 0);
+  const shares = shareByWeight(limits, fillContent(limits, weights, asks), weights);
+  return asked.map((size, i) => shares[fills.indexOf(i)] ?? size);
 }
 
 /**
@@ -1125,7 +1165,7 @@ export function contentExtent(
   const row = layout.type === 'row';
   // `"fill"` has no extent to give here: the children ask for their own size.
   children = imposedMain(layout, row, children, null);
-  const mains = children.map((c) => askedMain(c, row));
+  const asked = children.map((c) => askedMain(c, row));
   // The lines break by the floors, as `layoutPhysical` breaks them: what a child asks does not move its line.
   const floors = children.map((c) => mainOf(c, row));
   const lines =
@@ -1136,12 +1176,12 @@ export function contentExtent(
           maxPerLine: layout.maxPerLine,
           maxLines: layout.maxLines,
         }).lines;
-  const used = lines.map((line) =>
-    flowExtent(
-      line.map((i) => mains[i] ?? 0),
-      layout.gap,
-    ),
-  );
+  // The `fill` tracks are shared within each line, as the layout shares the space.
+  const used = lines.map((line) => {
+    const wanted = line.map((i) => asked[i] ?? 0);
+    const members = line.map((i) => children[i] as LayoutChild);
+    return flowExtent(row ? fillTracks(members, wanted) : wanted, layout.gap);
+  });
   const crosses = lines.map((line) =>
     lineExtent(
       layout,

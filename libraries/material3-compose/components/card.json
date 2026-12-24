@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 4,
+  "formatVersion": 5,
   "id": "card",
   "name": "Card",
   "description": "Material 3 card (CardDefaults): medium shape (12), optional media at the top, title, subtitle and text; filled (surface container highest), elevated (surface container low, elevation 1) or outlined (surface with a 1 outline variant outline); enabled false draws the disabled look of Compose (dimmed container, content and outline).",
@@ -13,7 +13,7 @@
       "$switch": "width",
       "cases": {
         "wrap": "hug",
-        "fill": "fill",
+        "fillMaxWidth": "fill-max",
         "fixed": {
           "$field": "fixedWidth"
         }
@@ -24,7 +24,7 @@
       "$switch": "height",
       "cases": {
         "wrap": "hug",
-        "fill": "fill",
+        "fillMaxHeight": "fill-max",
         "fixed": {
           "$field": "fixedHeight"
         }
@@ -32,15 +32,12 @@
       "default": "hug"
     }
   },
-  "weight": {
-    "$field": "weight"
-  },
   "preview": {
     "title": "Praia do Rosa",
     "subtitle": "Santa Catarina",
     "supportingText": "Sunny weekend.",
     "media": "https://example.com/praia.jpg",
-    "style": "elevated"
+    "composable": "ElevatedCard"
   },
   "template": {
     "type": "frame",
@@ -81,7 +78,7 @@
                   {
                     "$and": [
                       {
-                        "$eq": ["style", "elevated"]
+                        "$eq": ["composable", "ElevatedCard"]
                       },
                       {
                         "$not": {
@@ -120,10 +117,10 @@
                       {
                         "$or": [
                           {
-                            "$eq": ["style", "filled"]
+                            "$eq": ["composable", "Card"]
                           },
                           {
-                            "$eq": ["style", "outlined"]
+                            "$eq": ["composable", "OutlinedCard"]
                           }
                         ]
                       },
@@ -171,7 +168,7 @@
                   {
                     "$and": [
                       {
-                        "$eq": ["style", "elevated"]
+                        "$eq": ["composable", "ElevatedCard"]
                       },
                       {
                         "$not": {
@@ -210,10 +207,10 @@
                       {
                         "$or": [
                           {
-                            "$eq": ["style", "filled"]
+                            "$eq": ["composable", "Card"]
                           },
                           {
-                            "$eq": ["style", "outlined"]
+                            "$eq": ["composable", "OutlinedCard"]
                           }
                         ]
                       },
@@ -538,7 +535,7 @@
             {
               "$and": [
                 {
-                  "$eq": ["style", "elevated"]
+                  "$eq": ["composable", "ElevatedCard"]
                 },
                 {
                   "$and": [
@@ -591,10 +588,10 @@
                 {
                   "$or": [
                     {
-                      "$eq": ["style", "filled"]
+                      "$eq": ["composable", "Card"]
                     },
                     {
-                      "$eq": ["style", "outlined"]
+                      "$eq": ["composable", "OutlinedCard"]
                     }
                   ]
                 },
@@ -656,7 +653,7 @@
             {
               "$and": [
                 {
-                  "$eq": ["style", "elevated"]
+                  "$eq": ["composable", "ElevatedCard"]
                 },
                 {
                   "$and": [
@@ -998,7 +995,7 @@
             },
             {
               "$not": {
-                "$eq": ["style", "outlined"]
+                "$eq": ["composable", "OutlinedCard"]
               }
             }
           ]
@@ -1123,14 +1120,10 @@
             }
           },
           "default": {
-            "$switch": "style",
+            "$switch": "composable",
             "cases": {
-              "elevated": {
-                "$token": "surface"
-              },
-              "outlined": {
-                "$token": "surface"
-              }
+              "ElevatedCard": { "$token": "surface" },
+              "OutlinedCard": { "$token": "surface" }
             },
             "default": {
               "$token": "surface-variant",
@@ -1257,14 +1250,10 @@
             }
           },
           "default": {
-            "$switch": "style",
+            "$switch": "composable",
             "cases": {
-              "elevated": {
-                "$token": "surface-container-low"
-              },
-              "outlined": {
-                "$token": "surface"
-              }
+              "ElevatedCard": { "$token": "surface-container-low" },
+              "OutlinedCard": { "$token": "surface" }
             },
             "default": {
               "$token": "surface-container-highest"
@@ -1511,11 +1500,11 @@
               "$eq": ["enabled", "false"]
             },
             {
-              "$eq": ["style", "outlined"]
+              "$eq": ["composable", "OutlinedCard"]
             },
             {
               "$not": {
-                "$has": "color"
+                "$has": "borderColor"
               }
             },
             {
@@ -1536,7 +1525,7 @@
           "$if": {
             "$or": [
               {
-                "$eq": ["style", "outlined"]
+                "$eq": ["composable", "OutlinedCard"]
               },
               {
                 "$has": "borderWidth"
@@ -1545,10 +1534,10 @@
           },
           "then": {
             "$if": {
-              "$has": "color"
+              "$has": "borderColor"
             },
             "then": {
-              "$switch": "color",
+              "$switch": "borderColor",
               "cases": {
                 "primary": {
                   "$token": "primary"
@@ -1806,7 +1795,7 @@
             "$and": [
               {
                 "$not": {
-                  "$eq": ["style", "outlined"]
+                  "$eq": ["composable", "OutlinedCard"]
                 }
               },
               {
@@ -2057,7 +2046,7 @@
             "$and": [
               {
                 "$not": {
-                  "$eq": ["style", "outlined"]
+                  "$eq": ["composable", "OutlinedCard"]
                 }
               },
               {

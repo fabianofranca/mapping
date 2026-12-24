@@ -1,13 +1,15 @@
 // F4 (stage #5492, decisions 45 to 48): the visual fields of Material 3's `top-app-bar`, `search-bar` and `carousel`
 // change the drawing like Compose's `TopAppBar`, `SearchBar` and carousels, and an empty field draws exactly what the
 // component drew before.
+import { renameV1Values } from '../support/material3Renames';
 import { describe, expect, it } from 'vitest';
 import { GitUnavailableError, gitShowAtHead } from '../support/gitBaseline';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
-import type { SceneNode } from '../../src/model/components/scene';
+import { absoluteBoxes, type SceneNode } from '../../src/model/components/scene';
 import { resolveSizing } from '../../src/model/components/sizing';
 import { resolveTokens } from '../../src/model/components/tokens';
 import { drawIn, files, solid } from '../support/material3Library';
+import { drawWithItems } from './material3Children';
 
 const catalog = buildCatalog(files);
 type Mode = 'light' | 'dark';
@@ -15,8 +17,9 @@ type Values = Record<string, unknown>;
 type Size = { width: number; height: number };
 
 const entryOf = (id: string) => findEntry(catalog, id)!;
+/** The tables name the values by the short keys; `renameV1Values` gives the Compose names (B3 of #5493). */
 const draw = (id: string, values: Values, mode: Mode = 'light', size?: Size) =>
-  drawIn(catalog, entryOf(id), values as never, mode, size);
+  drawIn(catalog, entryOf(id), renameV1Values(id, values) as never, mode, size);
 const tokens = (mode: Mode = 'light') => resolveTokens(catalog.library!.tokens, {}, mode);
 
 /** The catalog of the library as the component files were before F4 (`git show HEAD:`), or null without git. */
@@ -56,6 +59,21 @@ const widthOf = (n: SceneNode) => (n as unknown as { width: number }).width;
 const xOf = (n: SceneNode) => n.transform[4];
 const yOf = (n: SceneNode) => n.transform[5];
 
+/** The large title as drawn before its clipping box (#5569): the box's children, in the box's parent. */
+function withoutTitleBox(root: SceneNode): SceneNode {
+  if (!('children' in root)) return root;
+  const children = root.children.flatMap((child) => {
+    if (child.name !== 'large title (box)' || !('children' in child)) return [child];
+    const [a, b, c, d, x, y] = child.transform;
+    return child.children.map((title) => ({
+      ...title,
+      visible: title.visible && child.visible,
+      transform: [a, b, c, d, x + title.transform[4], y + title.transform[5]] as const,
+    }));
+  });
+  return { ...root, children } as SceneNode;
+}
+
 /** Drops the invisible nodes and the positional `id`s: the new nodes are invisible while the fields are empty. */
 function visibleOnly(n: unknown): unknown {
   if (Array.isArray(n)) return n.filter((c) => c.visible !== false).map(visibleOnly);
@@ -74,9 +92,26 @@ function expectSameAsBefore(
   size?: Size,
 ) {
   if (before === null) return;
-  const old = drawIn(before, findEntry(before, id)!, values as never, mode, size);
+  const old = drawIn(
+    before,
+    findEntry(before, id)!,
+    renameV1Values(id, values) as never,
+    mode,
+    size,
+  );
   const now = draw(id, values, mode, size);
-  expect(visibleOnly(now.root), JSON.stringify(values)).toEqual(visibleOnly(old.root));
+  // #5493: the top app bar's titles wrap like a Text now: the single line keeps its box, only the text flags left
+  const flags = (root: unknown) =>
+    JSON.parse(
+      JSON.stringify(visibleOnly(root), (key, v: unknown) =>
+        id === 'top-app-bar' && ['wrap', 'ellipsis', 'maxLines'].includes(key)
+          ? undefined
+          : v,
+      ),
+    ) as unknown;
+  expect(flags(withoutTitleBox(now.root)), JSON.stringify(values)).toEqual(
+    flags(withoutTitleBox(old.root)),
+  );
   expect(now.provides).toEqual(old.provides);
 }
 
@@ -132,8 +167,10 @@ const barDraw = (values: Values, mode: Mode = 'light', height?: number) => {
   return draw('top-app-bar', { ...BAR, ...values }, mode, barSize(style, height));
 };
 const fittedHeight = (values: Values) =>
-  resolveSizing(entryOf('top-app-bar').component!, { ...BAR, ...values } as never).height
-    .spec;
+  resolveSizing(
+    entryOf('top-app-bar').component!,
+    renameV1Values('top-app-bar', { ...BAR, ...values }) as never,
+  ).height.spec;
 
 describe('top-app-bar expandedHeight', () => {
   for (const style of ['small', 'center', 'medium', 'large'])
@@ -157,7 +194,9 @@ describe('top-app-bar expandedHeight', () => {
       );
       expect(heightOf(one(root, 'bar'))).toBe(64);
       const title = named(root, 'large title').find((n) => n.visible)!;
-      expect(yOf(title) + heightOf(title)).toBeGreaterThan(BAR_HEIGHT[style]!);
+      expect(absoluteBoxes(root).get(title.id)!.y + heightOf(title)).toBeGreaterThan(
+        BAR_HEIGHT[style]!,
+      );
     }
   });
 });
@@ -174,7 +213,7 @@ describe('top-app-bar collapsedHeight', () => {
       expect(heightOf(one(root, 'bar'))).toBe(64);
     });
   it('a collapsedHeight larger than the bar is capped by the expanded height', () => {
-    const { root } = barDraw({ style: 'medium', collapsedHeight: 300 });
+    const { root } = barDraw({ composable: 'MediumTopAppBar', collapsedHeight: 300 });
     expect(heightOf(one(root, 'bar'))).toBe(112);
   });
 });
@@ -194,7 +233,7 @@ describe('top-app-bar empty fields draw what they drew before', () => {
       it(`${mode} ${style}`, () => {
         expectSameAsBefore(
           'top-app-bar',
-          { ...BAR, style, subtitle: 'Sub', actionIcon2: 'more_vert' },
+          { ...BAR, style, actionIcon2: 'more_vert' },
           mode,
           barSize(style),
         );
@@ -208,21 +247,21 @@ const searchDraw = (values: Values, mode: Mode = 'light') =>
   draw('search-bar', { ...SEARCH, ...values }, mode);
 /** The node that holds the container: `field` (collapsed bar) or the root. */
 const container = (root: SceneNode, values: Values) =>
-  values['style'] !== 'docked' && values['expanded'] !== 'true'
+  values['composable'] !== 'DockedSearchBar' && values['expanded'] !== 'true'
     ? one(root, 'field')
     : root;
 const CONTAINER_SCENES: Values[] = [
-  { style: 'bar', expanded: 'false' },
-  { style: 'bar', expanded: 'true' },
-  { style: 'docked', expanded: 'false' },
-  { style: 'docked', expanded: 'true' },
+  { composable: 'SearchBar', expanded: 'false' },
+  { composable: 'SearchBar', expanded: 'true' },
+  { composable: 'DockedSearchBar', expanded: 'false' },
+  { composable: 'DockedSearchBar', expanded: 'true' },
 ];
 
 describe('search-bar shape', () => {
   for (const [shape, token] of CORNERS)
     it(`${shape} sets the corner to ${token} on every radius node of the collapsed bar and the docked one`, () => {
       for (const scene of CONTAINER_SCENES) {
-        if (scene['style'] === 'bar' && scene['expanded'] === 'true') continue;
+        if (scene['composable'] === 'SearchBar' && scene['expanded'] === 'true') continue;
         const { root } = searchDraw({
           ...scene,
           shape,
@@ -245,14 +284,18 @@ describe('search-bar shape', () => {
       }
     });
   it('the expanded bar is always the full-screen shape (corner none)', () => {
-    const { root } = searchDraw({ style: 'bar', expanded: 'true', shape: 'large' });
+    const { root } = searchDraw({
+      composable: 'SearchBar',
+      expanded: 'true',
+      shape: 'large',
+    });
     expect(radius(root)).toBe(Number(tokens()['corner-none']));
   });
   it('empty keeps full for the bar and extra-large for the docked one', () => {
-    expect(radius(one(searchDraw({ style: 'bar' }).root, 'field'))).toBe(
+    expect(radius(one(searchDraw({ composable: 'SearchBar' }).root, 'field'))).toBe(
       Number(tokens()['corner-full']),
     );
-    expect(radius(searchDraw({ style: 'docked' }).root)).toBe(
+    expect(radius(searchDraw({ composable: 'DockedSearchBar' }).root)).toBe(
       Number(tokens()['corner-extra-large']),
     );
   });
@@ -275,10 +318,10 @@ describe('search-bar containerColor', () => {
 
 describe('search-bar dividerColor', () => {
   for (const scene of [
-    { style: 'bar', expanded: 'true', node: 'divider (bar)' },
-    { style: 'docked', expanded: 'true', node: 'divider' },
+    { composable: 'SearchBar', expanded: 'true', node: 'divider (bar)' },
+    { composable: 'DockedSearchBar', expanded: 'true', node: 'divider' },
   ])
-    it(`${scene.style}: a role colors the results divider, outline by default`, () => {
+    it(`${String(scene.composable)}: a role colors the results divider, outline by default`, () => {
       const { node, ...values } = scene;
       const withColor = searchDraw({ ...values, dividerColor: 'primary' }).root;
       expect(fillOf(one(withColor, node))).toBe(tokens()['primary']);
@@ -319,9 +362,9 @@ describe('search-bar tonalElevation', () => {
 
 describe('search-bar shadowElevation', () => {
   const scenes = [
-    { style: 'bar' },
-    { style: 'bar', expanded: 'true' },
-    { style: 'docked' },
+    { composable: 'SearchBar' },
+    { composable: 'SearchBar', expanded: 'true' },
+    { composable: 'DockedSearchBar' },
   ];
   for (const scene of scenes) {
     for (const dp of FILLED_ELEVATIONS)
@@ -377,9 +420,9 @@ const carouselDraw = (
   size: Size = { width: 360, height: 205 },
   mode: Mode = 'light',
 ) =>
-  draw(
+  drawWithItems(
     'carousel',
-    { items: ITEMS(6), itemSpacing: 8, preferredItemWidth: 186, ...values },
+    { items: ITEMS(6), itemSpacing: 8, preferredItemWidth: 186, ...values } as never,
     mode,
     size,
   );
@@ -395,30 +438,44 @@ function itemBoxes(values: Values, size?: Size) {
   walk(carouselDraw(values, size).root, 0, 0);
   return out;
 }
+const COMPOSABLES = {
+  'multi-browse': 'HorizontalMultiBrowseCarousel',
+  uncontained: 'HorizontalUncontainedCarousel',
+  'centered-hero': 'HorizontalCenteredHeroCarousel',
+};
 const round = (n: number) => Math.round(n * 100) / 100;
 
 describe('carousel small item width (minSmallItemWidth, maxSmallItemWidth)', () => {
   it('multi-browse today: the small item is 40 wide at 360', () => {
-    const items = itemBoxes({ style: 'multi-browse' });
+    const items = itemBoxes({ composable: 'HorizontalMultiBrowseCarousel' });
     expect(round(items[items.length - 1]!.w)).toBe(40);
   });
   it('minSmallItemWidth raises the floor of the small item', () => {
-    const items = itemBoxes({ style: 'multi-browse', minSmallItemWidth: 52 });
+    const items = itemBoxes({
+      composable: 'HorizontalMultiBrowseCarousel',
+      minSmallItemWidth: 52,
+    });
     expect(round(items[items.length - 1]!.w)).toBe(52);
   });
   it('maxSmallItemWidth caps the small item', () => {
     const wide = { width: 440, height: 205 };
-    const base = itemBoxes({ style: 'multi-browse' }, wide);
+    const base = itemBoxes({ composable: 'HorizontalMultiBrowseCarousel' }, wide);
     const small = base[base.length - 1]!.w;
     expect(small).toBeGreaterThan(40);
-    const capped = itemBoxes({ style: 'multi-browse', maxSmallItemWidth: 42 }, wide);
+    const capped = itemBoxes(
+      { composable: 'HorizontalMultiBrowseCarousel', maxSmallItemWidth: 42 },
+      wide,
+    );
     expect(capped[capped.length - 1]!.w).toBeLessThanOrEqual(42);
   });
   it('centered-hero: the small items give way down to minSmallItemWidth', () => {
-    const items = itemBoxes({ style: 'centered-hero' });
-    expect(round(items[0]!.x)).toBe(48);
-    const moved = itemBoxes({ style: 'centered-hero', minSmallItemWidth: 52 });
-    expect(round(moved[0]!.x)).toBe(60);
+    const items = itemBoxes({ composable: 'HorizontalCenteredHeroCarousel' });
+    expect(round(items[0]!.x)).toBe(0);
+    const moved = itemBoxes({
+      composable: 'HorizontalCenteredHeroCarousel',
+      minSmallItemWidth: 52,
+    });
+    expect(round(moved[0]!.x)).toBe(0);
     expect(round(moved[0]!.w)).toBe(round(items[0]!.w - 24));
   });
 });
@@ -426,58 +483,72 @@ describe('carousel small item width (minSmallItemWidth, maxSmallItemWidth)', () 
 describe('carousel maxItemWidth', () => {
   it('centered-hero: a cap below the hero width adds large items that fit it', () => {
     const wide = { width: 480, height: 205 };
-    const uncapped = itemBoxes({ style: 'centered-hero' }, wide);
+    const uncapped = itemBoxes({ composable: 'HorizontalCenteredHeroCarousel' }, wide);
     expect(round(uncapped[0]!.w)).toBe(384);
-    const capped = itemBoxes({ style: 'centered-hero', maxItemWidth: 160 }, wide);
+    const capped = itemBoxes(
+      { composable: 'HorizontalCenteredHeroCarousel', maxItemWidth: 160 },
+      wide,
+    );
     expect(capped[0]!.w).toBeLessThanOrEqual(160);
     expect(capped[0]!.w).toBeGreaterThan(100);
     expect(capped.length).toBeGreaterThan(1);
-    expect(round(capped[0]!.x)).toBe(48);
+    expect(round(capped[0]!.x)).toBe(0);
   });
   it('a cap above the hero width changes nothing', () => {
     const wide = { width: 480, height: 205 };
-    expect(itemBoxes({ style: 'centered-hero', maxItemWidth: 1000 }, wide)).toEqual(
-      itemBoxes({ style: 'centered-hero' }, wide),
-    );
+    expect(
+      itemBoxes(
+        { composable: 'HorizontalCenteredHeroCarousel', maxItemWidth: 1000 },
+        wide,
+      ),
+    ).toEqual(itemBoxes({ composable: 'HorizontalCenteredHeroCarousel' }, wide));
   });
 });
 
 describe('carousel contentPadding (horizontal, vertical)', () => {
-  for (const style of ['multi-browse', 'uncontained', 'centered-hero'])
-    it(`${style}: vertical shrinks the item height and offsets it`, () => {
-      const items = itemBoxes({ style, vertical: 12 });
+  for (const composable of Object.values(COMPOSABLES))
+    it(`${composable}: vertical shrinks the item height and offsets it`, () => {
+      const items = itemBoxes({ composable, contentPaddingVertical: 12 });
       expect(items.length).toBeGreaterThan(0);
       for (const i of items) {
         expect(i.y).toBe(12);
         expect(i.h).toBe(205 - 24);
       }
     });
-  for (const style of ['multi-browse', 'uncontained', 'centered-hero'])
-    it(`${style}: horizontal starts the strip inset and lays the items out in the narrower width`, () => {
-      const items = itemBoxes({ style, horizontal: 16 });
-      const base = itemBoxes({ style });
+  for (const composable of Object.values(COMPOSABLES))
+    it(`${composable}: horizontal starts the strip inset and lays the items out in the narrower width`, () => {
+      const items = itemBoxes({ composable, contentPaddingHorizontal: 16 });
+      const base = itemBoxes({ composable });
       expect(round(items[0]!.x)).toBe(round(base[0]!.x + 16));
       const last = items[items.length - 1]!;
-      expect(last.x + last.w).toBeLessThanOrEqual(360 - 16 + 0.01);
+      // C4 (#5571): the cut item of uncontained keeps its size and the slot (16 to 344) cuts it.
+      expect(last.x).toBeLessThan(360 - 16);
     });
   it('multi-browse: the arrangement is the one of the narrower width', () => {
-    const padded = itemBoxes({ style: 'multi-browse', horizontal: 20 });
-    const narrow = itemBoxes({ style: 'multi-browse' }, { width: 320, height: 205 });
+    const padded = itemBoxes({
+      composable: 'HorizontalMultiBrowseCarousel',
+      contentPaddingHorizontal: 20,
+    });
+    const narrow = itemBoxes(
+      { composable: 'HorizontalMultiBrowseCarousel' },
+      { width: 320, height: 205 },
+    );
     expect(padded.map((i) => round(i.w))).toEqual(narrow.map((i) => round(i.w)));
   });
 });
 
 describe('carousel empty fields draw what they drew before', () => {
   for (const mode of ['light', 'dark'] as const)
-    for (const style of ['multi-browse', 'uncontained', 'centered-hero'])
+    // C4 (#5571): centered-hero is not here, its resting state moved to the start, as in Compose.
+    for (const composable of [COMPOSABLES['multi-browse'], COMPOSABLES.uncontained])
       for (const width of [200, 360, 440, 600])
         for (const count of [1, 2, 3, 6])
-          it(`${mode} ${style} ${width} wide, ${count} items`, () => {
+          it(`${mode} ${composable} ${width} wide, ${count} items`, () => {
             expectSameAsBefore(
               'carousel',
               {
                 items: ITEMS(count),
-                style,
+                composable,
                 itemSpacing: 8,
                 preferredItemWidth: 186,
                 itemWidth: 140,

@@ -20,7 +20,10 @@ function screen(bottom: Bottom | null, order: Order): Project {
     markingId: 'S',
     typeId: 'scaffold',
     rect: { x: 0, y: 0, width: 360, height: 800 },
-    values: { width: 'fill', height: 'fill' } as NewComponentArgs['values'],
+    values: {
+      width: 'fillMaxWidth',
+      height: 'fillMaxHeight',
+    } as NewComponentArgs['values'],
   });
   const bars = (p0: Project): Project => {
     const top = put(p0, {
@@ -29,7 +32,7 @@ function screen(bottom: Bottom | null, order: Order): Project {
       parentId: 'S',
       slot: 'topBar',
       rect: { x: 0, y: 0, width: 360, height: 64 },
-      values: { style: 'small', title: 'Title' } as NewComponentArgs['values'],
+      values: { composable: 'TopAppBar', title: 'Title' } as NewComponentArgs['values'],
     });
     return bottom === null
       ? top
@@ -48,7 +51,10 @@ function screen(bottom: Bottom | null, order: Order): Project {
       parentId: 'S',
       slot: 'content',
       rect: { x: 0, y: 0, width: 10, height: 10 },
-      values: { width: 'fill', height: 'fill' } as NewComponentArgs['values'],
+      values: {
+        width: 'fillMaxWidth',
+        height: 'fillMaxHeight',
+      } as NewComponentArgs['values'],
     });
   p = order === 'bars-first' ? content(bars(p)) : bars(content(p));
   return layoutTrees(p, catalog, approximateMeasurer).project;

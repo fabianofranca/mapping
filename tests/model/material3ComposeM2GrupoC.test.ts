@@ -29,7 +29,11 @@ const kinds = (root: SceneNode, type: string): SceneNode[] =>
 describe('M2 group C — Compose values', () => {
   it('button: height 48 (the touch target, the 40 look inside), full shape, label in label-large, 18 icon drawn by the icon node', () => {
     for (const mode of MODES) {
-      const d = draw('button', { label: 'Save', style: 'filled', icon: 'add' }, mode);
+      const d = draw(
+        'button',
+        { contentText: 'Save', composable: 'Button', contentIcon: 'add' },
+        mode,
+      );
       expect(d.warnings.filter((w) => /unknown icon/.test(w))).toEqual([]);
       expect(d.root.height).toBe(48);
       const container = named(d.root, 'container');
@@ -54,7 +58,11 @@ describe('M2 group C — Compose values', () => {
 
   it('button: elevated has the level 1 shadow, tonal and text take the Defaults colors, outlined has an outline-variant outline', () => {
     for (const mode of MODES) {
-      const elevated = draw('button', { label: 'A', style: 'elevated' }, mode);
+      const elevated = draw(
+        'button',
+        { contentText: 'A', composable: 'ElevatedButton' },
+        mode,
+      );
       const box = named(elevated.root, 'container')!;
       expect(solid(box.fills)).toBe(color('surface-container-low', mode));
       expect(box.effects).toHaveLength(2);
@@ -66,10 +74,14 @@ describe('M2 group C — Compose values', () => {
       }
       expect(solid(findText(elevated.root)!.fills)).toBe(color('primary', mode));
 
-      const filled = draw('button', { label: 'A', style: 'filled' }, mode);
+      const filled = draw('button', { contentText: 'A', composable: 'Button' }, mode);
       expect(named(filled.root, 'container')!.effects).toEqual([]);
 
-      const tonal = draw('button', { label: 'A', style: 'tonal' }, mode);
+      const tonal = draw(
+        'button',
+        { contentText: 'A', composable: 'FilledTonalButton' },
+        mode,
+      );
       expect(solid(named(tonal.root, 'container')!.fills)).toBe(
         color('secondary-container', mode),
       );
@@ -77,11 +89,19 @@ describe('M2 group C — Compose values', () => {
         color('on-secondary-container', mode),
       );
 
-      const textual = draw('button', { label: 'A', style: 'text' }, mode);
+      const textual = draw(
+        'button',
+        { contentText: 'A', composable: 'TextButton' },
+        mode,
+      );
       expect(named(textual.root, 'container')!.fills).toEqual([]);
       expect(solid(findText(textual.root)!.fills)).toBe(color('primary', mode));
 
-      const outlined = draw('button', { label: 'A', style: 'outlined' }, mode);
+      const outlined = draw(
+        'button',
+        { contentText: 'A', composable: 'OutlinedButton' },
+        mode,
+      );
       const ring = named(outlined.root, 'outline')!;
       expect(ring.visible).toBe(true);
       expect(ring.stroke?.width).toBe(1);
@@ -94,7 +114,11 @@ describe('M2 group C — Compose values', () => {
 
   it('button: disabled uses on-surface at 0.1 on the container and 0.38 on the content', () => {
     for (const mode of MODES) {
-      const d = draw('button', { label: 'A', style: 'filled', enabled: 'false' }, mode);
+      const d = draw(
+        'button',
+        { contentText: 'A', composable: 'Button', enabled: 'false' },
+        mode,
+      );
       const box = named(d.root, 'container')!;
       expect(solid(box.fills)).toBe(color('on-surface', mode));
       expect(box.opacity).toBe(0.1);
@@ -103,7 +127,7 @@ describe('M2 group C — Compose values', () => {
       expect(label.opacity).toBe(number('state-disabled-content'));
       const tonal = draw(
         'button',
-        { label: 'A', style: 'tonal', enabled: 'false' },
+        { contentText: 'A', composable: 'FilledTonalButton', enabled: 'false' },
         mode,
       );
       expect(named(tonal.root, 'container')!.opacity).toBe(
@@ -112,7 +136,11 @@ describe('M2 group C — Compose values', () => {
       expect(solid(findText(tonal.root)!.fills)).toBe(color('on-surface', mode));
       expect(
         named(
-          draw('button', { label: 'A', style: 'elevated', enabled: 'false' }, mode).root,
+          draw(
+            'button',
+            { contentText: 'A', composable: 'ElevatedButton', enabled: 'false' },
+            mode,
+          ).root,
           'container',
         )!.effects,
       ).toEqual([]);
@@ -121,7 +149,11 @@ describe('M2 group C — Compose values', () => {
 
   it('icon-button: 48 touch target over the 40 container, full shape, centered 24 icon, colors by style', () => {
     for (const mode of MODES) {
-      const d = draw('icon-button', { icon: 'add', style: 'filled' }, mode);
+      const d = draw(
+        'icon-button',
+        { content: 'add', composable: 'FilledIconButton' },
+        mode,
+      );
       expect(d.warnings.filter((w) => /unknown icon/.test(w))).toEqual([]);
       expect(d.root.width).toBe(48);
       expect(d.root.height).toBe(48);
@@ -134,17 +166,25 @@ describe('M2 group C — Compose values', () => {
       expect(kinds(icon, 'path').length).toBeGreaterThan(0);
       expect(solid(kinds(icon, 'path')[0]!.fills)).toBe(color('on-primary', mode));
 
-      const tonal = draw('icon-button', { icon: 'add', style: 'tonal' }, mode);
+      const tonal = draw(
+        'icon-button',
+        { content: 'add', composable: 'FilledTonalIconButton' },
+        mode,
+      );
       expect(solid(named(tonal.root, 'container')!.fills)).toBe(
         color('secondary-container', mode),
       );
-      const outlined = draw('icon-button', { icon: 'add', style: 'outlined' }, mode);
+      const outlined = draw(
+        'icon-button',
+        { content: 'add', composable: 'OutlinedIconButton' },
+        mode,
+      );
       expect(solid(named(outlined.root, 'outline')!.stroke?.paints ?? [])).toBe(
         color('on-surface', mode),
       );
       const off = draw(
         'icon-button',
-        { icon: 'add', style: 'filled', enabled: 'false' },
+        { content: 'add', composable: 'FilledIconButton', enabled: 'false' },
         mode,
       );
       expect(named(off.root, 'container')!.opacity).toBe(0.1);
@@ -155,9 +195,15 @@ describe('M2 group C — Compose values', () => {
 
   it('icon-toggle-button: on and off swap the colors of each style', () => {
     for (const mode of MODES) {
+      const composables: Record<string, string> = {
+        standard: 'IconToggleButton',
+        filled: 'FilledIconToggleButton',
+        tonal: 'FilledTonalIconToggleButton',
+        outlined: 'OutlinedIconToggleButton',
+      };
       const v = (style: string, checked: string, enabled = 'true') => ({
-        icon: 'favorite',
-        style,
+        content: 'favorite',
+        composable: composables[style]!,
         checked,
         enabled,
       });
@@ -198,14 +244,14 @@ describe('M2 group C — Compose values', () => {
 
   it('badge: 6 dot and 16 counter in corner-full, error / on-error and label-small', () => {
     for (const mode of MODES) {
-      const dot = draw('badge', { style: 'small' }, mode);
+      const dot = draw('badge', {}, mode);
       const point = named(dot.root, 'dot')!;
       expect(point.visible).toBe(true);
       expect([point.width, point.height]).toEqual([6, 6]);
       expect(point.type === 'frame' && point.cornerRadius).toBe(number('corner-full'));
       expect(solid(point.fills)).toBe(color('error', mode));
 
-      const one = draw('badge', { style: 'large', count: '3' }, mode);
+      const one = draw('badge', { content: '3' }, mode);
       const pill = named(one.root, 'counter')!;
       expect(pill.visible).toBe(true);
       expect([pill.width, pill.height]).toEqual([16, 16]);
@@ -219,10 +265,7 @@ describe('M2 group C — Compose values', () => {
       expect(label.style.fontFamily).toMatch(/Roboto/);
       expect(solid(label.fills)).toBe(color('on-error', mode));
 
-      const many = named(
-        draw('badge', { style: 'large', count: '999+' }, mode).root,
-        'counter',
-      )!;
+      const many = named(draw('badge', { content: '999+' }, mode).root, 'counter')!;
       expect(many.width).toBeGreaterThan(16);
       expect(many.height).toBe(16);
     }

@@ -110,7 +110,9 @@ describe('Material 3 stopgaps replaced by the new keys (decision 24)', () => {
         if (typeof o === 'number' && o > 0 && o < 1) found.push(`${p}/opacity=${o}`);
       });
     expect(found).toEqual([]);
-    const carousel = JSON.stringify(components.find((c) => c.id === 'carousel')?.json);
+    const carousel = JSON.stringify(
+      components.find((c) => c.id === 'carousel-item')?.json,
+    );
     expect(carousel).toContain('"alpha":0.55');
     expect(carousel).toContain('"alpha":0');
   });
@@ -141,24 +143,10 @@ const RING: { id: string; values: Record<string, unknown>; node?: string }[] = [
   { id: 'search-bar', values: { style: 'bar' } },
   { id: 'search-bar', values: { style: 'docked' } },
   { id: 'switch', values: {} },
-  {
-    id: 'dropdown-menu',
-    values: {
-      style: 'menu',
-      expanded: 'true',
-      items: [
-        {
-          text: 'Edit',
-          leadingIcon: 'edit',
-          trailingIcon: '',
-          enabled: 'true',
-          selected: 'true',
-        },
-        { text: 'Delete', leadingIcon: 'delete', trailingIcon: '', enabled: 'true' },
-      ],
-    },
-  },
-  { id: 'navigation-drawer', values: { style: 'modal', headline: 'Mapping' } },
+  // A5 (#5493): the menu's ring is on the focused item.
+  { id: 'dropdown-menu-item', values: { text: 'Edit', leadingIcon: 'edit' } },
+  // A4 (#5493): the drawer's ring moved to its destination, which gets `interaction` from the slot.
+  { id: 'navigation-drawer-item', values: { label: 'Inbox', selected: 'true' } },
 ];
 
 // pt-BR kept: node names of libraries/material3-compose are Portuguese data
@@ -181,12 +169,17 @@ describe('focus ring on interaction: focused (A15, by stroke.offset)', () => {
     it(`${label}: the secondary ring of 3, offset 2, outside the shape in focused, and none in none`, () => {
       for (const mode of MODES) {
         const base = { ...(entryOf(id).previewValues ?? {}), ...values };
-        const none = drawIn(catalog, entryOf(id), { ...base, interaction: 'none' }, mode);
+        const none = drawIn(
+          catalog,
+          entryOf(id),
+          { ...base, interaction: 'none', '$slot.interaction': 'none' },
+          mode,
+        );
         expect(rings(none.root), `${label} ${mode} none`).toEqual([]);
         const focused = drawIn(
           catalog,
           entryOf(id),
-          { ...base, interaction: 'focused' },
+          { ...base, interaction: 'focused', '$slot.interaction': 'focused' },
           mode,
         );
         const found = rings(focused.root);
@@ -213,7 +206,7 @@ describe('focus ring on interaction: focused (A15, by stroke.offset)', () => {
         entryOf('card'),
         {
           ...(entryOf('card').previewValues ?? {}),
-          style: 'outlined',
+          composable: 'OutlinedCard',
           interaction: 'focused',
         },
         mode,
@@ -303,14 +296,14 @@ describe('library update (version 4 → 5)', () => {
     // these tests compare do not change
     expect(
       (spec.migrations ?? [])
-        .filter((m) => m.to !== 23)
+        .filter((m) => m.to < 23)
         .flatMap((m) => m.steps.map((s) => `${s.op}:${'type' in s ? s.type : ''}`)),
     ).toEqual(
       Array(5)
         .fill(['fill-field:slider', 'fill-field:slider', 'fill-field:slider'])
         .flat(),
     );
-    // the icon-field migration (22 to 23) is the only other entry
+    // the icon-field migration (22 to 23) and the rename ones (23, 24 and 25 to 26) are the only other entries
     expect(
       (spec.migrations ?? []).filter((m) => m.from === 22 && m.to === 23),
     ).toHaveLength(1);

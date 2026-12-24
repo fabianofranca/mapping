@@ -12,8 +12,8 @@ import {
 
 // B1 of #5319 (decision 16): `card`, `list-item`, `alert-dialog` and `navigation-drawer` hold child markings in content
 // slots. `create_tree` puts the children in the slot asked for, `get_code_hints` places them in the Compose parameter
-// the type's `code.compose.slots` names (`content`, `trailingContent`, `text`, `drawerContent`), and a list item with
-// nothing in `leading` still draws its `leadingIcon`.
+// the type's `code.compose.slots` names (`content`, `trailingContentText`, `text`, `drawerContent`), and a list item with
+// nothing in `leading` still draws its `leadingContentIcon`.
 
 const M3: ScreenLibrary = {
   id: 'material3-compose',
@@ -77,23 +77,21 @@ const TREES: Record<
   },
   'alert-dialog': {
     tree: node('alert-dialog', { title: 'Discard draft?' }, undefined, [
-      node('button', { label: 'Keep' }, 'content'),
-      node('button', { label: 'Discard' }, 'content'),
+      node('button', { contentText: 'Keep' }, 'content'),
+      node('button', { contentText: 'Discard' }, 'content'),
     ]),
     slot: 'content',
     parameter: 'text',
     inside: ['button', 'button'],
   },
   'navigation-drawer': {
-    tree: node(
-      'navigation-drawer',
-      { headline: 'Mail', items: [{ label: 'Inbox', icon: 'home' }] },
-      undefined,
-      [node('text', { text: 'Storage 80%' }, 'content')],
-    ),
+    tree: node('navigation-drawer', { headline: 'Mail' }, undefined, [
+      node('navigation-drawer-item', { label: 'Inbox', icon: 'home' }, 'content'),
+      node('text', { text: 'Storage 80%' }, 'content'),
+    ]),
     slot: 'content',
     parameter: 'drawerContent',
-    inside: ['text'],
+    inside: ['navigation-drawer-item', 'text'],
   },
 };
 
@@ -119,9 +117,11 @@ describe.each(Object.keys(TREES))('%s: a child in the content slot', (id) => {
     const parent = markingOf(project, root!.ref!);
     const children = project.markings.filter((m) => m.parentId === parent.id);
     expect(children.length).toBe(inside.length);
-    // A type with a single slot never stores `slot` (docs/FORMAT.md, v27); `list-item` has two.
+    // A type with a single slot never stores `slot` (docs/FORMAT.md, v27); `list-item` and the dialog have more.
     for (const child of children)
-      expect(child.slot, id).toBe(id === 'list-item' ? slot : undefined);
+      expect(child.slot, id).toBe(
+        id === 'list-item' || id === 'alert-dialog' ? slot : undefined,
+      );
   });
 
   it(`get_code_hints places them in \`${parameter}\``, async () => {
@@ -146,12 +146,12 @@ describe('list-item: a slot with no child still draws the field', () => {
     const plain = renderCase('list-item', { headlineContent: 'Inbox' }, 'light');
     const leading = renderCase(
       'list-item',
-      { headlineContent: 'Inbox', leadingIcon: 'home' },
+      { headlineContent: 'Inbox', leadingContentIcon: 'home' },
       'light',
     );
     const trailing = renderCase(
       'list-item',
-      { headlineContent: 'Inbox', trailingIcon: 'check' },
+      { headlineContent: 'Inbox', trailingContentIcon: 'check' },
       'light',
     );
     expect(leading.raster.data).not.toEqual(plain.raster.data);

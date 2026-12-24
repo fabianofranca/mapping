@@ -1,5 +1,5 @@
 // A2 (#5504, stage #5492): Material 3's `surface` draws Compose's tonal overlay by `$ln` and the
-// `badge` root anchor offset follows `style`.
+// `badge` root anchor offset follows `content`.
 import { describe, expect, it } from 'vitest';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
 import { componentAnchorDefaults } from '../../src/model/components/anchor';
@@ -39,15 +39,16 @@ describe('surface: the tonal overlay is Compose’s formula', () => {
   });
 });
 
-describe('badge: the anchor offset follows `style`', () => {
+describe('badge: the anchor offset follows `content`', () => {
   const file = () => findEntry(catalog, 'badge')!.component!;
-  const offset = (style: string) => componentAnchorDefaults(file(), 1, { style }).offset;
+  const offset = (values: Record<string, string>) =>
+    componentAnchorDefaults(file(), 1, values).offset;
 
-  it('large: main −12, cross −2', () => {
-    expect(offset('large')).toEqual({ main: -12, cross: -2 });
+  it('with content (the counter): main −12, cross −2', () => {
+    expect(offset({ content: '3' })).toEqual({ main: -12, cross: -2 });
   });
-  it('small: main −6, cross 0', () => {
-    expect(offset('small')).toEqual({ main: -6, cross: 0 });
+  it('without content (the dot): main −6, cross 0', () => {
+    expect(offset({})).toEqual({ main: -6, cross: 0 });
   });
 });
 
@@ -56,10 +57,9 @@ describe('Material 3 notices of A2', () => {
   it('notice 3 (the tonal table) is gone', () => {
     expect(text).not.toContain('the tonal overlay is tabled');
   });
-  it('notice 86 keeps only what is still true', () => {
+  // C4 (#5571): the badge notice is gone, the anchor offsets already follow `BadgedBox`.
+  it('notice 86 is gone', () => {
     expect(text).not.toContain('for the `large` counter declare offset main -12');
-    expect(text).toContain(
-      "compose: `BadgedBox` is not drawn; the position is the marking's anchor",
-    );
+    expect(text).not.toContain('compose: `BadgedBox` is not drawn');
   });
 });

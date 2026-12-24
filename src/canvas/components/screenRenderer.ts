@@ -23,7 +23,7 @@ import {
 } from './renderScene';
 import { DEFAULT_PALETTE, type RenderPalette } from './palette';
 import type { RenderWarning } from './renderWarnings';
-import { slotsOfScene } from '../../model/components/arrange';
+import { slotClipShapes, slotsOfScene } from '../../model/components/arrange';
 import { componentSlots, slotForPlacement, slotKey } from '../../model/components/slots';
 import { type Box, intersectClips } from '../../model/components/box';
 import type { Direction, FieldValues } from '../../model/components/componentFormat';
@@ -48,6 +48,7 @@ import {
   sameProvided,
   type ProvidedValues,
 } from '../../model/components/provided';
+import { screenSlotValues } from '../../model/components/screenSlots';
 import { type Instance, type Screen, renderOrder } from '../../model/components/screen';
 import { konvaMeasurer } from './konvaMeasurer';
 
@@ -132,10 +133,14 @@ interface Mounted {
   packageKeys: readonly string[];
   /** Inherited color: the values offered by the ancestors that the last drawing read. */
   provided: ProvidedValues;
+  /** The `$slot.*` values of the last drawing. */
+  slots: FieldValues;
   /** The part of the screen's container the last drawing read (`readContainer`); `undefined` = it read none. */
   read: InstanceContainer | undefined;
   /** What the instance's slot offers its children in the last drawing (`provide`). */
   offers: ProvidedValues | undefined;
+  /** What each slot with `provideTo` offers only to its own children in the last drawing. */
+  slotOffers: ReadonlyMap<string, ProvidedValues> | undefined;
   /** Box (on the screen) of each slot (by `slotKey`) that has `clip`: its children only appear inside it. */
   slotClips: ReadonlyMap<string, Box | undefined>;
   /**
@@ -150,6 +155,13 @@ interface Mounted {
 }
 
 const NO_SLOTS: ReadonlySet<string> = new Set();
+const NO_SLOT_VALUES: FieldValues = Object.freeze({});
+
+/** The same `$slot.*` names with the same values. */
+function sameSlotValues(a: FieldValues, b: FieldValues): boolean {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
+}
 const NO_LINKS: readonly LinkBox[] = [];
 
 /** The instance's link boxes (its own space) on the screen: the instance's position added. */
@@ -239,11 +251,17 @@ export class ScreenRenderer {
     // offers on top), top to bottom in drawing order; one that offers nothing is passed through.
     const scopes = new Map<string, ProvidedValues>();
     const filled = this.filledSlots(screen);
+    const slotted = screenSlotValues(screen.instances, {
+      componentOf: (typeId) => this.typesById.get(typeId)?.component,
+      slotOfChild: (child, parent) => this.slotOfChild(child, parent),
+    });
     renderOrder(screen).forEach((instance, index) => {
       seen.add(instance.id);
       order.push(instance.id);
       const own = filled.get(instance.id) ?? NO_SLOTS;
-      if (this.syncInstance(instance, zBase + index, force, scopes, own)) changed = true;
+      const slots = slotted.get(instance.id) ?? NO_SLOT_VALUES;
+      if (this.syncInstance(instance, zBase + index, force, scopes, own, slots))
+        changed = true;
     });
     if (this.dropGone(seen)) changed = true;
     this.order = order;
@@ -316,17 +334,20 @@ export class ScreenRenderer {
     force: boolean,
     scopes: Map<string, ProvidedValues>,
     filled: ReadonlySet<string>,
+    slots: FieldValues,
   ): boolean {
     const current = this.mounted.get(instance.id);
-    const inherited = scopes.get(instance.parentId ?? '') ?? NO_PROVIDED;
+    const inherited = this.inheritedBy(instance, scopes);
     const provided = this.readProvided(instance, inherited);
-    if (current && !force && this.isFresh(current, instance, provided, filled)) {
+    const fresh = current && sameSlotValues(current.slots, slots);
+    if (current && !force && fresh && this.isFresh(current, instance, provided, filled)) {
       scopes.set(instance.id, extendProvided(inherited, current.offers));
       const clipped = this.clipByParent(current);
       return this.setZ(current.node, z) || clipped;
     }
     const entry = current ?? this.mount(instance);
     entry.filled = filled;
+    entry.slots = slots;
     this.renderInto(entry, instance, provided);
     if (!current) this.options.onInstanceCreated?.(instance.id, entry.node);
     scopes.set(instance.id, extendProvided(inherited, entry.offers));
@@ -368,6 +389,24 @@ export class ScreenRenderer {
     return applyClip(entry.node, local) || overlayClipped;
   }
 
+  /** The parent's scope and, on top, what the slot the child is in offers only to its children (`provideTo`). */
+  private inheritedBy(
+    instance: Instance,
+    scopes: Map<string, ProvidedValues>,
+  ): ProvidedValues {
+    const scope = scopes.get(instance.parentId ?? '') ?? NO_PROVIDED;
+    return extendProvided(scope, this.scopedOffer(instance));
+  }
+
+  private scopedOffer(instance: Instance): ProvidedValues | undefined {
+    const parent = this.mounted.get(instance.parentId ?? '');
+    if (parent?.slotOffers === undefined) return undefined;
+    // Like the editor's drawing, a `screen` component assigns no slot.
+    if (this.typesById.get(parent.instance.typeId)?.component?.screen) return undefined;
+    const slot = this.slotOfChild(instance, parent.instance);
+    return slot === undefined ? undefined : parent.slotOffers.get(slot);
+  }
+
   /** Of the inherited values, those the instance's component reads (none if it reads nothing). */
   private readProvided(instance: Instance, inherited: ProvidedValues): ProvidedValues {
     const component = this.typesById.get(instance.typeId)?.component;
@@ -386,8 +425,10 @@ export class ScreenRenderer {
       imageUrls: [],
       packageKeys: [],
       provided: NO_PROVIDED,
+      slots: NO_SLOT_VALUES,
       read: undefined,
       offers: undefined,
+      slotOffers: undefined,
       slotClips: new Map(),
       childClips: new Map(),
       filled: NO_SLOTS,
@@ -614,6 +655,7 @@ export class ScreenRenderer {
     entry.packageKeys = [];
     entry.provided = provided;
     entry.offers = undefined;
+    entry.slotOffers = undefined;
     entry.slotClips = new Map();
     entry.links = NO_LINKS;
     node.destroyChildren();
@@ -630,7 +672,8 @@ export class ScreenRenderer {
       return;
     }
     entry.read = readContainer(type.component, this.container);
-    const result = instantiate(type.component, instance.values as FieldValues, local, {
+    const values = { ...(instance.values as FieldValues), ...entry.slots };
+    const result = instantiate(type.component, values, local, {
       measure: this.measure,
       idPrefix: instance.id,
       container: this.container,
@@ -639,6 +682,7 @@ export class ScreenRenderer {
       ...filledOption(entry.filled),
     });
     entry.offers = result.provides;
+    entry.slotOffers = result.slotProvides;
     entry.links = linksOnScreen(result.links, instance.box);
     entry.slotClips = slotClipsOf(result.root, instance.box);
     const rendered = renderScene(
@@ -670,14 +714,24 @@ export class ScreenRenderer {
   }
 }
 
-/** The clip of each slot (by `slotKey`) of the instantiated component, on the screen (none: without `clip`). */
+/**
+ * The clip of each slot (by `slotKey`) of the instantiated component, on the screen (none: without `clip`):
+ * the slot box inside the boxes of the frames that also cut it (`slotClipShapes`; corners are not rounded).
+ */
 function slotClipsOf(root: FrameNode, origin: Box): ReadonlyMap<string, Box | undefined> {
   // One pass over the scene for all the slots (their boxes and `clip` flags).
   return new Map(
     [...slotsOfScene(root)].map(([key, slot]) => [
       key,
-      slot.clip ? offsetBox(slot.box, origin) : undefined,
+      slot.clip ? offsetBox(cutSlotBox(root, key, slot.box), origin) : undefined,
     ]),
+  );
+}
+
+function cutSlotBox(root: FrameNode, key: string, box: Box): Box | undefined {
+  return slotClipShapes(root, key).reduce<Box | undefined>(
+    (cut, shape) => intersectClips(cut, shape.box),
+    box,
   );
 }
 

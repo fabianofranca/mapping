@@ -36,6 +36,13 @@ async function selectNavigation(page: Page): Promise<void> {
     .click();
 }
 
+async function selectRegister(page: Page): Promise<void> {
+  await page
+    .locator('.tree-label', { hasText: /^Register$/ })
+    .first()
+    .click();
+}
+
 async function selectForm(page: Page): Promise<void> {
   await page
     .locator('.tree-label', { hasText: /^Form$/ })
@@ -56,15 +63,17 @@ test.describe('main flow at 1280x860', () => {
 
   test('a cell edit redraws the canvas', async ({ page }) => {
     await openExample(page, ['tree', 'details']);
-    await selectNavigation(page);
+    await selectForm(page);
     const win = await openTable(page);
     const canvas = page.locator('.canvas-area canvas').first();
     const before = await canvas.screenshot();
     const cell = win.locator('[data-row-id] [data-cell-value] input').first();
     await expect(cell).toBeVisible();
-    await cell.fill('Zebra quartz');
+    // Emptying the required `name` cell of the `Form` class makes a pending item: the marking's
+    // indicator is drawn on the canvas (no table field of the example is drawn as content).
+    await cell.fill('');
     await cell.blur();
-    await expect(cell).toHaveValue('Zebra quartz');
+    await expect(cell).toHaveValue('');
     await expect
       .poll(async () => (await canvas.screenshot()).equals(before), { timeout: 5000 })
       .toBe(false);
@@ -74,9 +83,9 @@ test.describe('main flow at 1280x860', () => {
     page,
   }) => {
     await openExample(page, ['tree', 'details']);
-    await selectNavigation(page);
+    await selectRegister(page);
     const win = await openTable(page);
-    const handle = win.getByRole('separator', { name: /^Width of column Label/i });
+    const handle = win.getByRole('separator', { name: /^Width of column name/i });
     await expect(handle).toBeVisible();
     const start = Number(await handle.getAttribute('aria-valuenow'));
     const box = (await handle.boundingBox())!;
@@ -94,16 +103,16 @@ test.describe('main flow at 1280x860', () => {
       WIDTHS_KEY,
     );
     const widths = (stored as { widths: Record<string, number> }).widths;
-    const key = Object.keys(widths).find((k) => k.endsWith('/items/label'));
+    const key = Object.keys(widths).find((k) => k.endsWith('/parameters/name'));
     expect(key).toBeDefined();
     expect(widths[key!]).toBe(dragged);
 
     await page.reload();
     await loadZip(page);
-    await selectNavigation(page);
+    await selectRegister(page);
     const again = await openTable(page);
     await expect(
-      again.getByRole('separator', { name: /^Width of column Label/i }),
+      again.getByRole('separator', { name: /^Width of column name/i }),
     ).toHaveAttribute('aria-valuenow', String(dragged));
   });
 

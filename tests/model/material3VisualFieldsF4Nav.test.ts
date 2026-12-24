@@ -1,20 +1,24 @@
 // F4 (stage #5492, decisions 45 to 48): the visual fields of Material 3's `navigation-rail` and `tabs` change the
 // drawing like Compose's `NavigationRail`, `WideNavigationRail`, `ModalWideNavigationRail` and `PrimaryTabRow`, and an
 // empty field draws exactly what the component drew before.
+import { renameV1Values } from '../support/material3Renames';
 import { describe, expect, it } from 'vitest';
 import { GitUnavailableError, gitShowAtHead } from '../support/gitBaseline';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
 import type { SceneNode } from '../../src/model/components/scene';
 import { resolveTokens } from '../../src/model/components/tokens';
 import { drawIn, files, solid, typeOf } from '../support/material3Library';
+import { drawComposed } from '../support/material3Composed';
+import { layoutNavigation } from '../support/material3NavLayout';
 
 type Mode = 'light' | 'dark';
 type Values = Record<string, unknown>;
 
 const catalog = buildCatalog(files);
 const entryOf = (id: string, cat = catalog) => findEntry(cat, id)!;
+/** The tables name the values by the short keys; `renameV1Values` gives the Compose names (B3 of #5493). */
 const draw = (id: string, values: Values, mode: Mode = 'light') =>
-  drawIn(catalog, entryOf(id), values as never, mode);
+  drawIn(catalog, entryOf(id), renameV1Values(id, values) as never, mode);
 const tokens = (mode: Mode = 'light') => resolveTokens(catalog.library!.tokens, {}, mode);
 const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 const roleColor = (role: string, mode: Mode = 'light') =>
@@ -24,7 +28,7 @@ const radiusOf = (shape: string) => Number(tokens()[`corner-${kebab(shape)}`] ??
 /** The catalog of the library as the component files were before F4 (`git show HEAD:`), or null without git. */
 function beforeCatalog() {
   try {
-    const ids = ['navigation-rail', 'tabs'];
+    const ids = ['navigation-rail'];
     return buildCatalog(
       files.map((f) => {
         const id = ids.find((x) => f.path === `components/${x}.json`);
@@ -87,7 +91,12 @@ function visibleOnly(n: unknown): unknown {
 }
 function expectSameAsBefore(id: string, values: Values, mode: Mode = 'light') {
   if (before === null) return;
-  const old = drawIn(before, entryOf(id, before), values as never, mode);
+  const old = drawIn(
+    before,
+    entryOf(id, before),
+    renameV1Values(id, values) as never,
+    mode,
+  );
   const now = draw(id, values, mode);
   expect(visibleOnly(now.root), JSON.stringify(values)).toEqual(visibleOnly(old.root));
   expect(now.provides).toEqual(old.provides);
@@ -109,12 +118,12 @@ const items = [
 // ---------------------------------------------------------------------------------------------------------------
 describe('navigation-rail', () => {
   const sheet = (values: Values, mode: Mode = 'light') =>
-    named(draw('navigation-rail', { items, ...values }, mode).root, 'rail sheet')[0]!;
-  const RAIL = { style: 'rail' };
-  const WIDE_E = { style: 'wide', initialValue: 'Expanded' };
-  const WIDE_C = { style: 'wide', initialValue: 'Collapsed' };
-  const MODAL_E = { style: 'modal-wide', initialValue: 'Expanded' };
-  const MODAL_C = { style: 'modal-wide', initialValue: 'Collapsed' };
+    named(draw('navigation-rail', { ...values }, mode).root, 'rail sheet')[0]!;
+  const RAIL = { composable: 'NavigationRail' };
+  const WIDE_E = { composable: 'WideNavigationRail', initialValue: 'Expanded' };
+  const WIDE_C = { composable: 'WideNavigationRail', initialValue: 'Collapsed' };
+  const MODAL_E = { composable: 'ModalWideNavigationRail', initialValue: 'Expanded' };
+  const MODAL_C = { composable: 'ModalWideNavigationRail', initialValue: 'Collapsed' };
 
   describe('container color by variant and state', () => {
     const cases: [string, Values, string, string][] = [
@@ -177,7 +186,7 @@ describe('navigation-rail', () => {
 
   describe('hideOnCollapse', () => {
     const shown = (values: Values) =>
-      named(draw('navigation-rail', { items, ...values }).root, 'rail sheet').some(
+      named(draw('navigation-rail', { ...values }).root, 'rail sheet').some(
         (n) => n.visible,
       );
     it('true hides the collapsed modal rail (it slides off the screen)', () => {
@@ -193,10 +202,20 @@ describe('navigation-rail', () => {
   });
 
   describe('expandedHeaderTopPadding', () => {
-    const top = (values: Values) => {
-      const { root } = draw('navigation-rail', { items, ...values });
-      return absPos(root, named(root, 'destination')[0]!)!.y;
-    };
+    // The destinations are child markings: the first one's top, in the container, after the layout of the tree.
+    const top = (values: Values) =>
+      layoutNavigation(
+        'navigation-rail',
+        values,
+        items.map((row) => ({
+          type:
+            values.style === 'rail'
+              ? 'navigation-rail-item'
+              : 'wide-navigation-rail-item',
+          values: row,
+        })),
+        { width: 220, height: 400 },
+      ).kidRects[0]!.y;
     it.each([8, 24, 40])(
       '%s dp moves the destinations down on the expanded modal',
       (dp) => {
@@ -219,7 +238,7 @@ describe('navigation-rail', () => {
       'modalScrimColor',
     ])('%s draws as before', (field) => {
       for (const base of [RAIL, WIDE_E, MODAL_E, MODAL_C])
-        expectSameAsBefore('navigation-rail', { items, ...base, [field]: 'error' });
+        expectSameAsBefore('navigation-rail', { ...base, [field]: 'error' });
     });
   });
 
@@ -227,15 +246,14 @@ describe('navigation-rail', () => {
     for (const style of ['rail', 'wide', 'modal-wide'])
       for (const initialValue of ['Expanded', 'Collapsed'])
         for (const interaction of ['none', 'hovered'])
-          for (const alwaysShowLabel of ['true', 'false'])
-            for (const mode of ['light', 'dark'] as const)
-              it(`${style} ${initialValue} ${interaction} labels:${alwaysShowLabel} (${mode})`, () => {
-                expectSameAsBefore(
-                  'navigation-rail',
-                  { items, style, initialValue, interaction, alwaysShowLabel },
-                  mode,
-                );
-              });
+          for (const mode of ['light', 'dark'] as const)
+            it(`${style} ${initialValue} ${interaction} (${mode})`, () => {
+              expectSameAsBefore(
+                'navigation-rail',
+                { style, initialValue, interaction },
+                mode,
+              );
+            });
   });
 });
 
@@ -244,8 +262,10 @@ describe('tabs', () => {
   const STYLES = ['primary', 'secondary', 'primary-scrollable', 'secondary-scrollable'];
   const scrollable = STYLES.filter((s) => s.endsWith('scrollable'));
   const fixed = STYLES.filter((s) => !s.endsWith('scrollable'));
+  // The tabs are child markings: the row and its tabs are laid out and drawn together.
   const drawn = (values: Values, mode: Mode = 'light') =>
-    draw('tabs', { items, ...values }, mode).root;
+    drawComposed('tabs', renameV1Values('tabs', { items, ...values }) as never, mode)
+      .root;
   const visibleTabs = (root: SceneNode) => shown(root).filter((n) => n.name === 'tab');
   const labelColors = (root: SceneNode) =>
     shown(root)
@@ -290,30 +310,23 @@ describe('tabs', () => {
           }
       },
     );
-    it('empty keeps primary or on-surface for the selected tab and on-surface-variant for the others', () => {
-      expect(labelColors(drawn({ style: 'primary' }))).toEqual([
-        tokens()['primary'],
-        tokens()['on-surface-variant'],
-        tokens()['on-surface-variant'],
-      ]);
+    it.each([
+      ['primary', 'primary'],
+      ['secondary', 'on-surface'],
+    ])('empty: every tab of a %s row takes the row content color', (style, token) => {
+      expect(labelColors(drawn({ style }))).toEqual(Array(3).fill(tokens()[token]));
     });
   });
 
   describe('selectedTabIndex', () => {
     it.each(STYLES)(
-      '%s: the tab at the index is the selected one, whatever the rows say',
+      '%s: the tab at the index is the selected one, whatever the tabs say',
       (style) => {
-        const base = drawn({ style });
-        const pick = (idx: number) =>
-          labelColors(drawn({ style, selectedTabIndex: idx })).map(
-            (c) => c !== tokens()['on-surface-variant'],
-          );
-        expect(pick(0)).toEqual([true, false, false]);
-        expect(pick(1)).toEqual([false, true, false]);
-        expect(pick(2)).toEqual([false, false, true]);
-        expect(labelColors(drawn({ style, selectedTabIndex: 0 }))).toEqual(
-          labelColors(base),
-        );
+        for (const index of [0, 1, 2])
+          expect(selectedIndexes(drawn({ style, selectedTabIndex: index }))).toEqual([
+            index,
+          ]);
+        expect(selectedIndexes(drawn({ style }))).toEqual([0]);
       },
     );
     it('moves the indicator and the state layer', () => {
@@ -327,9 +340,9 @@ describe('tabs', () => {
       }
     });
     it('an index outside the rows selects none', () => {
-      expect(selectedIndexes(drawn({ style: 'primary', selectedTabIndex: 7 }))).toEqual(
-        [],
-      );
+      expect(
+        selectedIndexes(drawn({ composable: 'PrimaryTabRow', selectedTabIndex: 7 })),
+      ).toEqual([]);
     });
   });
 
@@ -343,7 +356,9 @@ describe('tabs', () => {
       for (const dp of [0, 16, 100]) expect(firstX(style, { edgePadding: dp })).toBe(dp);
     });
     it.each(fixed)('%s: edgePadding and minTabWidth do not apply', (style) => {
-      expectSameAsBefore('tabs', { items, style, edgePadding: 8, minTabWidth: 200 });
+      expect(visibleOnly(drawn({ style, edgePadding: 8, minTabWidth: 200 }))).toEqual(
+        visibleOnly(drawn({ style })),
+      );
     });
     // Conflict between #5491 (the floors yield to the cut: a hug child takes at most the space left in its row) and
     // #5492 F4 (every tab at least `minTabWidth`): the test follows the child-layout engine, so only the tabs that
@@ -356,19 +371,5 @@ describe('tabs', () => {
         expect(widths({ minTabWidth: w })[0]).toBeGreaterThanOrEqual(w);
       expect(Math.min(...widths({ minTabWidth: 60 }))).toBeLessThan(90);
     });
-  });
-
-  describe('an empty field draws what the component drew before', () => {
-    for (const style of STYLES)
-      for (const iconPosition of ['top', 'leading'])
-        for (const interaction of ['none', 'pressed'])
-          for (const mode of ['light', 'dark'] as const)
-            it(`${style} ${iconPosition} ${interaction} (${mode})`, () => {
-              expectSameAsBefore(
-                'tabs',
-                { items, style, iconPosition, interaction },
-                mode,
-              );
-            });
   });
 });

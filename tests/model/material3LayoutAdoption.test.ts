@@ -1,6 +1,6 @@
 // L5 (#1101, decisions 24 and 25 of #1078): Material 3 (Compose) adopts the engine's new layout.
 //  - `box`: the `none` slot aligned by `contentAlignment` (Arrange puts the child where Compose puts it);
-//  - `lazy-vertical-grid`: the `grid` slot with `columns`/`minColumnWidth` and the spacings;
+//  - `lazy-vertical-grid`: the `grid` slot with `columns`/`minSize` and the spacings;
 //  - `segmented-button`: the segments in a grid of equal columns (the `IntrinsicSize.Min`);
 //  - `row`, `column`, `lazy-column`, `lazy-row` and the lazy grid: the slot with `clip`.
 import { describe, expect, it } from 'vitest';
@@ -11,17 +11,14 @@ import {
   type NewComponentArgs,
   type Project,
 } from '../../src/model';
-import { absoluteBoxes, walk } from '../../src/model/components/scene';
-import { drawFitted, fittedSize } from '../support/material3Fitted';
+import { drawComposed } from '../support/material3Composed';
 import {
   at,
   catalog,
   clipProject,
-  component,
   layoutOf,
   slotOf,
   withButtons,
-  type Json,
 } from '../support/material3Adoption';
 
 describe('box: Arrange puts the child by contentAlignment (Compose)', () => {
@@ -103,9 +100,9 @@ describe('lazy-vertical-grid: Arrange puts the children in a grid', () => {
       'lazy-vertical-grid',
       { x: 20, y: 20, width: 360, height: 400 },
       // LA4: the default width is `wrap` (the grid hugs its cells); these tests lay out a 360 px grid.
-      { width: 'fill', ...values },
+      { width: 'fillMaxWidth', ...values },
       n,
-      // A `fill` grid takes the room to the image edge: the image ends where the 360 px grid does.
+      // A `fillMaxWidth` grid takes the room to the image edge: the image ends where the 360 px grid does.
       380,
     );
     return arrangeMarking(p, catalog, 'C', approximateMeasurer).project;
@@ -116,12 +113,12 @@ describe('lazy-vertical-grid: Arrange puts the children in a grid', () => {
       return [r.x, r.y];
     });
 
-  it('columns 2: 5 children in 3 rows, with horizontalSpacing and verticalSpacing', () => {
+  it('columns 2: 5 children in 3 rows, with horizontalArrangementSpacedBy and verticalArrangementSpacedBy', () => {
     const p = arrange({
       columns: 2,
-      minColumnWidth: null,
-      horizontalSpacing: 8,
-      verticalSpacing: 12,
+      minSize: null,
+      horizontalArrangementSpacedBy: 8,
+      verticalArrangementSpacedBy: 12,
       contentPadding: 0,
     });
     // Columns of (360 − 8) / 2 = 176: the second starts at 20 + 184; rows of 48 + 12.
@@ -134,12 +131,12 @@ describe('lazy-vertical-grid: Arrange puts the children in a grid', () => {
     ]);
   });
 
-  it('minColumnWidth 100 (Adaptive): floor((360 + 8) / 108) = 3 columns', () => {
+  it('minSize 100 (Adaptive): floor((360 + 8) / 108) = 3 columns', () => {
     const p = arrange({
       columns: 2,
-      minColumnWidth: 100,
-      horizontalSpacing: 8,
-      verticalSpacing: 12,
+      minSize: 100,
+      horizontalArrangementSpacedBy: 8,
+      verticalArrangementSpacedBy: 12,
       contentPadding: 0,
     });
     // Three columns of (360 − 16) / 3 ≈ 114.7: step of 122.7.
@@ -155,8 +152,8 @@ describe('lazy-vertical-grid: Arrange puts the children in a grid', () => {
   it('the slot is a grid and the label no longer summarizes Fixed/Adaptive', () => {
     const layout = layoutOf('lazy-vertical-grid');
     expect(layout.type).toBe('grid');
-    expect(layout.gap).toMatchObject({ $field: 'horizontalSpacing' });
-    expect(layout.lineGap).toMatchObject({ $field: 'verticalSpacing' });
+    expect(layout.gap).toMatchObject({ $field: 'horizontalArrangementSpacedBy' });
+    expect(layout.lineGap).toMatchObject({ $field: 'verticalArrangementSpacedBy' });
     const label = JSON.stringify(slotOf('lazy-vertical-grid').label);
     expect(label).not.toMatch(/Fixed|Adaptive/);
   });
@@ -164,57 +161,45 @@ describe('lazy-vertical-grid: Arrange puts the children in a grid', () => {
 
 describe('segmented-button: segments of equal width set by the widest', () => {
   const options = (...labels: string[]) =>
-    labels.map((label, i) => ({ label, icon: '', selected: i === 0 ? 'true' : 'false' }));
+    labels.map((label, i) => ({
+      label,
+      icon: null,
+      selected: i === 0 ? 'true' : 'false',
+    }));
 
-  /** The widths of the `segmento` nodes of the drawing. */
-  const widths = (values: Json, mode: 'light' | 'dark' = 'light') => {
-    const { drawing, box } = drawFitted('segmented-button', values, mode);
-    const boxes = absoluteBoxes(drawing.root);
-    const cells = [...walk(drawing.root)].filter((n) => n.name === 'segment');
+  // The segments are child markings: the row hugs them.
+  const rowOf = (labels: string[], mode: 'light' | 'dark' = 'light') => {
+    const { parent, kids } = drawComposed(
+      'segmented-button',
+      { options: options(...labels) },
+      mode,
+      { width: 1000, height: 100 },
+    );
     return {
-      box,
-      widths: cells.map((n) => boxes.get(n.id)!.width),
-      heights: cells.map((n) => boxes.get(n.id)!.height),
+      width: parent.width,
+      widths: kids.map((k) => k.width),
+      heights: kids.map((k) => k.height),
     };
   };
+  const LONG = ['A', 'Advanced application settings'];
 
   it('"A" and "Advanced application settings": both segments measure the same (the widest) (#898)', () => {
-    const values = { options: options('A', 'Advanced application settings') };
-    const fitted = fittedSize('segmented-button', values);
-    const { box, widths: w } = widths(values);
+    const { width, widths: w } = rowOf(LONG);
     expect(w).toHaveLength(2);
     expect(Math.abs((w[0] as number) - (w[1] as number))).toBeLessThanOrEqual(1);
-    // The fitted size is twice the widest segment; the "A" does not shrink to its label.
-    expect(Math.abs(fitted.width - 2 * (w[0] as number))).toBeLessThanOrEqual(2);
-    expect(box.width).toBe(fitted.width);
-    expect(w[0]).toBeGreaterThan(150);
+    // The widest segment alone, not squeezed by the row: the row is twice that, less the 1 overlap.
+    const widest = rowOf(['Advanced application settings']).width;
+    expect(Math.abs(width - (2 * widest - 1))).toBeLessThanOrEqual(2);
   });
 
-  it('with the 328 box, the three segments split the width equally', () => {
-    const { widths: w, heights: h } = widths({
-      options: options('Day', 'Week', 'Month'),
-    });
+  it('the three segments split the row equally, each 40 high', () => {
+    const { widths: w, heights: h } = rowOf(['Day', 'Week', 'Month']);
     expect(Math.max(...w) - Math.min(...w)).toBeLessThanOrEqual(1);
-    // The segments have the height of the row (40), not just that of the content.
     expect(h).toEqual([40, 40, 40]);
   });
 
   it('in light and dark the drawing is the same (only the colors change)', () => {
-    const values = { options: options('A', 'Advanced application settings') };
-    expect(widths(values, 'dark').widths).toEqual(widths(values, 'light').widths);
-  });
-
-  it('the segments are a grid with one column per option', () => {
-    // The segments sit in the `visible` frame (the 40-high look centered in the 48 touch target).
-    const visible = (component('segmented-button').template as Json).children as Json[];
-    const repeat = (visible[0]!.children ?? []) as Json[];
-    const grid = repeat.find((c) => c.type === 'repeat') as Json;
-    // Empty `space` is the equal-column grid; a filled one (F3) is a row with a negative gap that overlaps the segments.
-    expect(grid.layout).toMatchObject({
-      type: { $if: { $has: 'space' }, then: 'row', else: 'grid' },
-      columns: { $rows: 'options' },
-    });
-    expect(grid.direction).toBeUndefined();
+    expect(rowOf(LONG, 'dark').widths).toEqual(rowOf(LONG).widths);
   });
 });
 

@@ -83,22 +83,22 @@ const DATE_SINGLE: Values = {
   displayedMonth: 'October 2025',
   month: 10,
   year: 2025,
-  selection: 'single',
+  composable: 'DatePicker',
   selectedDay: 15,
 };
 const DATE_TODAY: Values = { ...DATE_SINGLE, today: 22 };
 const DATE_RANGE: Values = {
   ...DATE_SINGLE,
-  selection: 'range',
+  composable: 'DateRangePicker',
   rangeStartDay: 10,
   rangeEndDay: 20,
 };
 const DATE_PLAIN: Values = { ...DATE_SINGLE, selectedDay: undefined };
 const TIME_24: Values = {
   title: 'Select time',
-  mode: 'picker',
-  hour: 14,
-  minute: 30,
+  composable: 'TimePicker',
+  initialHour: 14,
+  initialMinute: 30,
   is24Hour: 'true',
   selection: 'hour',
 };
@@ -329,8 +329,8 @@ describe('empty fields draw what they drew before', () => {
     ['time-picker', TIME_24],
     ['time-picker', TIME_12],
     ['time-picker', { ...TIME_24, selection: 'minute' }],
-    ['time-picker', { ...TIME_12, selection: 'minute', hour: 3 }],
-    ['time-picker', { ...TIME_24, mode: 'input' }],
+    ['time-picker', { ...TIME_12, selection: 'minute', initialHour: 3 }],
+    ['time-picker', { ...TIME_24, composable: 'TimeInput' }],
     ['time-picker', {}],
   ];
   for (const [id, values] of scenes)

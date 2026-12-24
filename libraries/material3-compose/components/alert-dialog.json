@@ -13,13 +13,13 @@
     "height": "hug"
   },
   "preview": {
-    "style": "standard",
+    "composable": "AlertDialog",
     "title": "Discard draft?",
     "text": "The draft will be deleted and cannot be recovered.",
     "confirmButton": "Discard",
     "dismissButton": "Cancel",
     "icon": "delete",
-    "contentDescription": ""
+    "iconContentDescription": ""
   },
   "template": {
     "type": "frame",
@@ -95,162 +95,265 @@
         "position": "absolute"
       },
       {
-        "type": "frame",
-        "name": "icon",
+        "type": "slot",
+        "id": "icon",
+        "name": "icon slot",
         "width": "fill",
         "height": "hug",
-        "visible": {
-          "$has": "icon"
-        },
         "layout": {
           "type": "row",
           "padding": [0, 0, 16, 0],
           "justify": "center"
         },
-        "children": [
-          {
-            "type": "icon",
-            "name": {
-              "$field": "icon"
-            },
-            "color": {
-              "$var": "iconColor"
-            },
-            "width": 24,
-            "height": 24
-          }
-        ]
-      },
-      {
-        "type": "frame",
-        "name": "title",
-        "width": "fill",
-        "height": "hug",
-        "visible": {
-          "$or": [
+        "fallback": {
+          "type": "frame",
+          "name": "icon (default)",
+          "width": "fill",
+          "height": "hug",
+          "layout": {
+            "type": "column"
+          },
+          "children": [
             {
-              "$has": "title"
-            },
-            {
-              "$and": [
+              "type": "frame",
+              "name": "icon",
+              "width": "fill",
+              "height": "hug",
+              "visible": {
+                "$has": "icon"
+              },
+              "layout": {
+                "type": "row",
+                "padding": [0, 0, 16, 0],
+                "justify": "center"
+              },
+              "children": [
                 {
-                  "$not": {
-                    "$has": "title"
-                  }
-                },
-                {
-                  "$not": {
-                    "$has": "text"
-                  }
-                },
-                {
-                  "$not": {
-                    "$has": "confirmButton"
-                  }
+                  "type": "icon",
+                  "name": {
+                    "$field": "icon"
+                  },
+                  "color": {
+                    "$var": "iconColor"
+                  },
+                  "width": 24,
+                  "height": 24
                 }
               ]
             }
           ]
-        },
+        }
+      },
+      {
+        "type": "slot",
+        "id": "title",
+        "name": "title slot",
+        "width": "fill",
+        "height": "hug",
         "layout": {
           "type": "column",
           "padding": [0, 0, 16, 0]
         },
-        "children": [
-          {
-            "type": "text",
-            "name": "title",
-            "text": {
-              "$field": "title",
-              "default": "Title"
-            },
-            "width": "fill",
-            "font": {
-              "$token": "headline-small",
-              "align": {
-                "$if": {
-                  "$has": "icon"
-                },
-                "then": "center",
-                "else": "left"
-              }
-            },
-            "color": {
-              "$if": {
-                "$has": "title"
-              },
-              "then": {
-                "$var": "titleColor"
-              },
-              "else": {
-                "$token": "on-surface-variant"
-              }
-            }
-          }
-        ]
-      },
-      {
-        "type": "frame",
-        "name": "text",
-        "width": "fill",
-        "height": "hug",
-        "visible": {
-          "$or": [
+        "fallback": {
+          "type": "frame",
+          "name": "title (default)",
+          "width": "fill",
+          "height": "hug",
+          "layout": {
+            "type": "column"
+          },
+          "children": [
             {
-              "$has": "text"
-            },
-            {
-              "$and": [
-                {
-                  "$not": {
+              "type": "frame",
+              "name": "title",
+              "width": "fill",
+              "height": "hug",
+              "visible": {
+                "$or": [
+                  {
                     "$has": "title"
+                  },
+                  {
+                    "$and": [
+                      {
+                        "$not": {
+                          "$has": "title"
+                        }
+                      },
+                      {
+                        "$not": {
+                          "$has": "text"
+                        }
+                      },
+                      {
+                        "$not": {
+                          "$has": "confirmButton"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "layout": {
+                "type": "column",
+                "padding": [0, 0, 16, 0]
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "title",
+                  "text": {
+                    "$field": "title",
+                    "default": "Title"
+                  },
+                  "width": "fill",
+                  "font": {
+                    "$token": "headline-small",
+                    "align": {
+                      "$if": {
+                        "$and": [
+                          {
+                            "$has": "icon"
+                          },
+                          {
+                            "$not": {
+                              "$gt": [
+                                {
+                                  "$lines": "title lines"
+                                },
+                                1
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      "then": "center",
+                      "else": "left"
+                    }
+                  },
+                  "color": {
+                    "$if": {
+                      "$has": "title"
+                    },
+                    "then": {
+                      "$var": "titleColor"
+                    },
+                    "else": {
+                      "$token": "on-surface-variant"
+                    }
                   }
                 },
                 {
-                  "$not": {
-                    "$has": "text"
-                  }
-                },
-                {
-                  "$not": {
-                    "$has": "confirmButton"
+                  "type": "text",
+                  "name": "title lines",
+                  "text": {
+                    "$field": "title"
+                  },
+                  "width": "fill",
+                  "font": {
+                    "$token": "headline-small",
+                    "align": "left"
+                  },
+                  "color": {
+                    "$if": {
+                      "$has": "title"
+                    },
+                    "then": {
+                      "$var": "titleColor"
+                    },
+                    "else": {
+                      "$token": "on-surface-variant"
+                    }
+                  },
+                  "position": "absolute",
+                  "opacity": 0,
+                  "anchors": {
+                    "left": 0,
+                    "right": 0,
+                    "top": 0
+                  },
+                  "visible": {
+                    "$has": "title"
                   }
                 }
               ]
             }
           ]
-        },
-        "layout": {
-          "type": "column",
-          "padding": [0, 0, 24, 0]
-        },
-        "children": [
-          {
-            "type": "text",
-            "name": "text",
-            "text": {
-              "$field": "text",
-              "default": "Supporting text"
-            },
-            "width": "fill",
-            "font": {
-              "$token": "body-medium"
-            },
-            "color": {
-              "$var": "textColor"
-            }
-          }
-        ]
+        }
       },
       {
         "type": "slot",
         "id": "content",
-        "name": "content",
+        "name": "text slot",
         "width": "fill",
         "height": "hug",
         "layout": {
           "type": "column",
           "padding": [0, 0, 24, 0]
+        },
+        "fallback": {
+          "type": "frame",
+          "name": "text (default)",
+          "width": "fill",
+          "height": "hug",
+          "layout": {
+            "type": "column"
+          },
+          "children": [
+            {
+              "type": "frame",
+              "name": "text",
+              "width": "fill",
+              "height": "hug",
+              "visible": {
+                "$or": [
+                  {
+                    "$has": "text"
+                  },
+                  {
+                    "$and": [
+                      {
+                        "$not": {
+                          "$has": "title"
+                        }
+                      },
+                      {
+                        "$not": {
+                          "$has": "text"
+                        }
+                      },
+                      {
+                        "$not": {
+                          "$has": "confirmButton"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "layout": {
+                "type": "column",
+                "padding": [0, 0, 24, 0]
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "text",
+                  "text": {
+                    "$field": "text",
+                    "default": "Supporting text"
+                  },
+                  "width": "fill",
+                  "font": {
+                    "$token": "body-medium"
+                  },
+                  "color": {
+                    "$var": "textColor"
+                  }
+                }
+              ]
+            }
+          ]
         }
       },
       {

@@ -3,11 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import {
-  parseSpec,
-  SPEC_FORMAT_VERSION,
-  SPEC_NUMBER_SUGGESTIONS_FORMAT_VERSION,
-} from '../../src/model/spec';
+import { parseSpec, SPEC_NUMBER_SUGGESTIONS_FORMAT_VERSION } from '../../src/model/spec';
 import { writtenSpec } from '../../src/model/serialization';
 import { diffSpecs } from '../../src/model/specVersions';
 import { checkSimpleValue } from '../../src/model/fieldValues';
@@ -72,8 +68,8 @@ function issuesOf(input: unknown): { path: string; message: string }[] {
 }
 
 describe('suggestions on numbers', () => {
-  it('the version of the raise is the current one', () => {
-    expect(SPEC_NUMBER_SUGGESTIONS_FORMAT_VERSION).toBe(SPEC_FORMAT_VERSION);
+  it('the version of the raise is 48', () => {
+    expect(SPEC_NUMBER_SUGGESTIONS_FORMAT_VERSION).toBe(48);
   });
 
   it.each(PLACES)('is valid on %s, in the order written', (_, wrap, path) => {
