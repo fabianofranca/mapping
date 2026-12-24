@@ -562,11 +562,15 @@ A marking can be **decorative**: a child like any marking that is never a parent
 
 ### Change in 0.143.0 — Material 3 scrollable tabs honor `minTabWidth` (stage #5674)
 
-Minor: no tool, argument or error code changes. The server accepts component `formatVersion` 8 and the Material 3 library is at `version` 28. The version and the component format are provisional until the closing of `epic/m3-scrollable-tabs`; schema, specialization and proposal formats do not change.
+Minor: no tool, argument or error code changes. The server accepts component `formatVersion` 8 and the Material 3 library is at `version` 29. The version and the component format are provisional until the closing of `epic/m3-scrollable-tabs`; schema, specialization and proposal formats do not change.
 
 - **`layout.scroll` by condition** (component `formatVersion` 8). A slot's `layout.scroll` also takes a condition on the instance's fields, so one slot can scroll in some styles and not in others. `validate_library` refuses an expression in a file below version 8 (`only allowed with formatVersion 8`, at `layout.scroll`).
 - **Material 3 scrollable tab rows.** `primary-scrollable` and `secondary-scrollable` keep `minTabWidth` and `edgePadding` on both sides, as Compose does: what goes past the box is clipped instead of the tabs being cut to the space left.
 - **Material 3 `Row` and `Column`.** With `horizontalScroll` or `verticalScroll` set to `true`, their children are no longer cut. A row or column already laid out is listed as "Size differs from its materialization" until Fit; no data moves.
+
+### Change in 0.141.1 — Material 3 writes `Modifier.weight(…, fill = false)` (stage #5692)
+
+Patch: no tool, argument or error changes, and no format does. The Material 3 reference library (`material3-compose`, `version` 28) cites `{weightFill}` in its Compose `platforms[].layout`, so `get_code_hints` writes `Modifier.weight(<weight>f, fill = false)` for a child of a `row` or `column` with `weightFill: false`, and `Modifier.weight(<weight>f)` when it is absent or `true`. Its migrations from versions 23 to 26 now end at 28, with the same steps. The version is provisional until the closing of `epic/m3-weight-fill`.
 
 ### Change in 0.141.0 — Material 3 like Compose (delivery #5493)
 
