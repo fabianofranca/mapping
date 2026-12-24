@@ -391,7 +391,7 @@ describe('CanvasController: mirrors', () => {
     document.body.append(container);
     const display = createDisplayImages<ImageBitmap>(() => new Promise(() => undefined));
     const ensure = vi.spyOn(display, 'ensure');
-    const page = { id: signal('P2') };
+    expect(session.page.open('P2')).toBe(true);
     const controller = new CanvasController({
       container,
       store: session.store,
@@ -401,9 +401,7 @@ describe('CanvasController: mirrors', () => {
       derived,
       view: createCanvasViewState(),
       review,
-      page: page as unknown as NonNullable<
-        ConstructorParameters<typeof CanvasController>[0]['page']
-      >,
+      page: session.page,
     });
     flush();
     expect(ensure.mock.calls.map(([file]) => file).join()).toContain('new.png');
