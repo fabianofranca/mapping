@@ -15,6 +15,7 @@ import type { Frame } from '../../src/canvas/frame';
 import {
   addBackgroundContainer,
   approximateMeasurer,
+  createArrow,
   setContainerDrawingMode,
   type Project,
 } from '../../src/model';
@@ -159,6 +160,44 @@ describe('CanvasController: the drawing mode the person sees', () => {
     const after = internals.frame.peek();
     expect(after.viewProject).toBe(before.viewProject);
     expect(after.drawings).toBe(before.drawings);
+    controller.destroy();
+  });
+
+  // L23 of #5896: a token color of an arrow look is read in the mode the person sees, like the drawings.
+  it('a dark view repaints the token-colored arrows and not the ones of a pinned container', () => {
+    const { controller, ui, store, internals } = setup();
+    let p = store.project.value as Project;
+    p = withText(p, catalog, 'T3', 'B1');
+    p = withText(p, catalog, 'T4', 'B2');
+    p = createArrow(p, { id: 'R1', from: 'T1', to: 'T3' });
+    p = createArrow(p, { id: 'R2', from: 'T2', to: 'T4' });
+    p = {
+      ...p,
+      specializations: p.specializations.map((applied) => ({
+        ...applied,
+        spec: {
+          ...applied.spec,
+          layers: applied.spec.layers.map((layer) => ({
+            ...layer,
+            annotationTypes: layer.annotationTypes.map((type) =>
+              type.id === 'text'
+                ? { ...type, arrows: { color: { $token: 'bg' } } }
+                : type,
+            ),
+          })),
+        },
+      })),
+    };
+    store.load(p);
+    flush();
+    const colors = () => internals.frame.peek().arrows.map((a) => a.look.color);
+    expect(colors()).toEqual([LIGHT.toUpperCase(), LIGHT.toUpperCase()]);
+    ui.viewDrawingMode.value = { mode: { theme: 'dark' }, lastAxis: 'theme' };
+    flush();
+    expect(colors()).toEqual([DARK.toUpperCase(), LIGHT.toUpperCase()]);
+    ui.viewDrawingMode.value = { mode: {}, lastAxis: 'theme' };
+    flush();
+    expect(colors()).toEqual([LIGHT.toUpperCase(), LIGHT.toUpperCase()]);
     controller.destroy();
   });
 });

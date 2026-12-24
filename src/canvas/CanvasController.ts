@@ -82,7 +82,12 @@ import {
   type QuickFrame,
   type RemovedGhost,
 } from './frame';
-import { arrowShape, visibleArrowShapes, type ArrowShape } from './arrowGeometry';
+import {
+  arrowShape,
+  visibleArrowShapes,
+  withViewLooks,
+  type ArrowShape,
+} from './arrowGeometry';
 import { EMPTY_DRAG, dragSetOf, mergeDrag, type DragSet } from './dragSet';
 import { ComponentLayerRenderer } from './components/componentLayer';
 import { konvaMeasurer } from './components/konvaMeasurer';
@@ -637,7 +642,7 @@ export class CanvasController {
   /**
    * The drawn project with the drawing mode the person sees (stage #4347, decision 15): the project
    * itself while they have no view of their own. Only what is PAINTED reads it (the drawings, the container
-   * backgrounds, both ghosts); picking, placement and the layout keep `drawnProject` and `hitProject`.
+   * backgrounds, the arrows' colors, both ghosts); picking, placement and the layout keep `drawnProject` and `hitProject`.
    */
   private readonly viewProject = computed(() =>
     withViewDrawingMode(this.drawnProject.value, this.ui.viewDrawingMode.value),
@@ -711,10 +716,11 @@ export class CanvasController {
    */
   private readonly arrowShapes = computed((): readonly ArrowShape[] => {
     if (!this.filterFrame.value.arrows) return NO_ARROWS;
-    return visibleArrowShapes(
+    const shapes = visibleArrowShapes(
       this.drawnProject.value,
       this.derived.markingVisibility.value,
     );
+    return withViewLooks(shapes, this.viewProject.value);
   });
 
   /**
