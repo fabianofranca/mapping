@@ -166,6 +166,7 @@ import type { LibraryIssue } from '../src/model/library';
 import { checkpoint, isCancelled } from './cancel';
 import { applyClassChoices } from './containerClassOps';
 import { applyVariantLink, applyVariantUnlink } from './containerVariantOps';
+import { addMirror, refuseMirrorChange, refuseMirrorContent } from './containerMirrorOps';
 import { backgroundText, checkBackgroundInput } from './backgroundInput';
 import { drawingModeMap } from './drawingModeInput';
 import { ToolError, type ToolErrorCode } from './errors';
@@ -2127,6 +2128,7 @@ class Batch {
     op: Extract<Operation, { op: 'add_container' }>,
     p: Project,
   ): Promise<Step> {
+    if (op.mirrorOf !== undefined) return this.addMirrorStep(op, op.mirrorOf, p);
     const step =
       op.file !== undefined || op.base64 !== undefined
         ? await this.addContainerFromFile(op, p)
@@ -2153,6 +2155,40 @@ class Batch {
     }
     if (op.variantOf != null) result = this.linkVariantStep(result, id, op.variantOf);
     return result;
+  }
+
+  /** `add_container` with `mirrorOf`: a mirror of the referenced container, beside it unless placed elsewhere. */
+  private addMirrorStep(
+    op: Extract<Operation, { op: 'add_container' }>,
+    reference: string,
+    p: Project,
+  ): Step {
+    refuseMirrorContent(op);
+    const of = this.containerItem(reference, p);
+    const beside = this.besideId(op, p);
+    const id = crypto.randomUUID();
+    const source = op.source === undefined ? undefined : toSource(op.source);
+    const project = addMirror(p, {
+      id,
+      of,
+      // Without `page` or `beside` the mirror stays on the original's page.
+      ...(op.page === undefined && beside === undefined
+        ? {}
+        : this.containerPage(op, p, beside)),
+      ...(beside === undefined ? {} : { beside }),
+      ...(op.center === undefined ? {} : { center: op.center }),
+      ...(op.name === undefined ? {} : { name: op.name }),
+      ...(source === undefined ? {} : { source }),
+    });
+    const mirror = projectIndex(project).containers.get(id)!;
+    const labels = this.refs(project);
+    return {
+      project,
+      description: `Add the container "${labels.imageLabel(id)}" as a mirror of "${labels.imageLabel(mirror.mirrorOf!)}" (${mirror.width}×${mirror.height} px${
+        source === undefined ? '' : `, ${sourceLabel(source)}`
+      })`,
+      created: [{ kind: 'i', id }],
+    };
   }
 
   /** `variantOf` of `add_container`: links the new container to the referenced one. */
@@ -2250,6 +2286,7 @@ class Batch {
     id: string,
     p: Project,
   ): Step {
+    refuseMirrorChange(op);
     let project = p;
     const changes: string[] = [];
     if (op.locked === false) {
@@ -2509,7 +2546,11 @@ class Batch {
     const impact = containerDeletionImpact(p, id);
     return {
       project: removeContainer(p, id),
-      description: `Delete the container "${this.refs(p).imageLabel(id)}" (${impact.markings} marking(s), ${impact.annotations} annotation(s))`,
+      description: `Delete the container "${this.refs(p).imageLabel(id)}" (${impact.markings} marking(s), ${impact.annotations} annotation(s)${
+        impact.mirrors === 0
+          ? ''
+          : `, ${impact.mirrors} mirror(s) with ${impact.mirrorMarkings} marking(s)`
+      })`,
     };
   }
 

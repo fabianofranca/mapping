@@ -249,6 +249,8 @@ export function imageName(names: ReviewNames, id: string): string {
     const record = entityRecord(c);
     const name = text(record?.name) ?? text(record?.file) ?? backgroundName(record);
     if (name) return name;
+    // A mirror has no file or background: unnamed, it reads as the app shows it.
+    if (record?.mirrorOf) return t('image.containerUntitled');
   }
   return id;
 }
@@ -995,6 +997,17 @@ function createdVariantText(
   return ids.size === 0 ? '' : variantGroupText(names, { ...c, to: group }, group);
 }
 
+/** "Mirror of: …" on a created mirror (decision 20 of #5513); nothing on any other container. */
+function createdMirrorText(
+  names: ReviewNames,
+  c: Change,
+  value: Record<string, JsonValue>,
+): string {
+  const original = text(value.mirrorOf);
+  if (c.kind !== 'create' || !original) return '';
+  return t('review.value.mirrorOf', { name: imageName(names, original) });
+}
+
 /** The `project` entity: the drawing mode and, when pinned, "Direction: …". */
 function projectSummary(value: Record<string, JsonValue>): string {
   const parts = [
@@ -1026,7 +1039,12 @@ function entitySummary(names: ReviewNames, c: Change, value: JsonValue): string 
         typeof value.width === 'number' && typeof value.height === 'number'
           ? t('image.dimensions', { width: value.width, height: value.height })
           : '';
-      return [name, size, createdVariantText(names, c, value)]
+      return [
+        name,
+        size,
+        createdVariantText(names, c, value),
+        createdMirrorText(names, c, value),
+      ]
         .filter(Boolean)
         .join(' · ');
     }
